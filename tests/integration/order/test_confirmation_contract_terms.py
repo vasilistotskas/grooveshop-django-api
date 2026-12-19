@@ -389,3 +389,43 @@ def test_a_resumed_order_back_in_its_first_language_carries_that_terms():
     message, _text, _html = _send(order)
 
     assert _pdf_text(message.attachments[1][1]).startswith("terms (en)")
+
+
+def _placed_before_the_pointer(order: Order) -> None:
+    """*order* as the release before ``Order.terms_version`` left it: its
+    acceptance rows, and no pointer."""
+    Order.objects.filter(pk=order.pk).update(terms_version=None)
+    order.refresh_from_db()
+
+
+def test_an_order_placed_before_the_pointer_carries_its_recorded_terms():
+    order = _order()
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+    _placed_before_the_pointer(order)
+
+    message, text, _html = _send(order)
+
+    assert [name for name, _content, _mimetype in message.attachments] == [
+        f"withdrawal-form-{order.id}.pdf",
+        f"terms-of-use-{order.id}.pdf",
+    ]
+    assert _pdf_text(message.attachments[1][1]).startswith("terms (en)")
+    assert (
+        "Attached to this email: the model withdrawal form and the terms "
+        "of use your order was placed under.\n"
+    ) in text
+
+
+def test_without_the_pointer_the_terms_are_those_of_the_orders_language():
+    """English, Greek, then English again, before the pointer: the Greek
+    row is the latest by time, but the order's language is that of its
+    last placement."""
+    order = _order()
+    for language in ("en", "el", "en"):
+        OrderLegalAcceptanceService.record(order, checkout_acceptance(language))
+    Order.objects.filter(pk=order.pk).update(language_code="en")
+    _placed_before_the_pointer(order)
+
+    message, _text, _html = _send(order)
+
+    assert _pdf_text(message.attachments[1][1]).startswith("terms (en)")

@@ -12,8 +12,8 @@ Services). So the confirmation (``order.received`` or
   email's language (``order.withdrawals.model_form``), with the store's
   legal identity where the form leaves the trader's details;
 - the terms of use the order was last placed under: the
-  ``LegalDocumentVersion`` it points at (``Order.terms_version``), the exact
-  text it recorded, not the page as it reads today. An order that recorded none (one staff created)
+  ``LegalDocumentVersion`` it recorded (``placed_under_terms``), the exact
+  text, not the page as it reads today. An order that recorded none (one staff created)
   has no terms to send, and gets the form alone.
 
 PDFs rather than more body text: the form is printed and filled in by
@@ -32,6 +32,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 
+from django.db.models import Case, When
 from django.template.loader import render_to_string
 from django.utils import translation
 from django.utils.translation import gettext
@@ -44,12 +45,46 @@ from core.utils.tenant_urls import get_tenant_base_url
 from emails.transport import Attachment
 from order.models import Order
 from order.withdrawals.model_form import MODEL_WITHDRAWAL_FORMS
+from page_config.legal_documents import TERMS_SLUG
 from page_config.models import LegalDocumentVersion
 from tenant import legal_identity
 
 logger = logging.getLogger(__name__)
 
 PDF_MIMETYPE = "application/pdf"
+
+
+def placed_under_terms(order: Order) -> LegalDocumentVersion | None:
+    """The terms of use *order* was last placed under, or ``None`` for an
+    order that recorded none (and for a preview sample, which was never
+    placed).
+
+    ``Order.terms_version`` from this release on. Transition, for the
+    deploy only: an order placed before this release, or by a pod of the
+    release still serving while this one rolls out, has its acceptance rows
+    but no pointer, and may still be paid and confirmed after the deploy.
+    Its terms are read from those rows: the latest in the order's language,
+    the language of its last placement (``Order.language_code``, set with
+    the acceptance at creation and at every resume), by time and then id.
+    The next release backfills the pointer from the same rows, once no
+    writer that leaves it empty is serving, and removes this read.
+    """
+    if order.terms_version_id is not None or order._state.adding:
+        return order.terms_version
+    acceptance = (
+        order.legal_acceptances.select_related("document")
+        .filter(document__page__slug=TERMS_SLUG)
+        .order_by(
+            Case(
+                When(document__language_code=order.language_code, then=0),
+                default=1,
+            ),
+            "-accepted_at",
+            "-id",
+        )
+        .first()
+    )
+    return acceptance.document if acceptance else None
 
 
 def _pdf(template: str, context: dict[str, object]) -> bytes:
@@ -140,7 +175,7 @@ def confirmation_attachments(order: Order) -> list[Attachment]:
             lambda: withdrawal_form_attachment(order, language=language),
         )
     ]
-    terms = order.terms_version
+    terms = placed_under_terms(order)
     if terms is not None:
         documents.append(
             (

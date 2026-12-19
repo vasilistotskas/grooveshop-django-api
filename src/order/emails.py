@@ -309,7 +309,7 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     """
     language = env.language
     attached = {attachment.filename for attachment in env.attachments}
-    recorded = order.terms_version_id is not None
+    recorded = confirmation_documents.placed_under_terms(order) is not None
     withdrawal_url = withdrawal_function_url(language=language)
     return_fees = store_setting("RETURN_FEES")
     return {

@@ -637,34 +637,60 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
 
     def test_each_malformed_entry_is_refused_with_its_own_code(self, *_mocks):
         """The codes ``docs/order/creation-records.md`` §3.6 lists, for a
-        request judged on its legal texts alone."""
+        request judged on its legal texts alone: what is refused at the
+        entry's index, by field or as a whole."""
         privacy = self._served()[1]
+        valid = "a" * 64
         entries = {
-            "blank": {"slug": "terms", "contentHash": ""},
-            "null": {"slug": "terms", "contentHash": None},
-            "required": {"slug": "terms"},
-            "invalid_choice": {"slug": "", "contentHash": "a" * 64},
+            "empty hash": (
+                {"slug": "terms", "contentHash": ""},
+                {"contentHash": ["blank"]},
+            ),
+            "null hash": (
+                {"slug": "terms", "contentHash": None},
+                {"contentHash": ["null"]},
+            ),
+            "hash left out": ({"slug": "terms"}, {"contentHash": ["required"]}),
+            "empty slug": (
+                {"slug": "", "contentHash": valid},
+                {"slug": ["invalid_choice"]},
+            ),
+            "NUL in the hash": (
+                {"slug": "terms", "contentHash": "a" * 63 + "\x00"},
+                {"contentHash": ["invalid", "null_characters_not_allowed"]},
+            ),
+            "lone surrogate in the hash": (
+                {"slug": "terms", "contentHash": "a" * 63 + "\ud800"},
+                {
+                    "contentHash": [
+                        "invalid",
+                        "surrogate_characters_not_allowed",
+                    ]
+                },
+            ),
+            "null entry": (None, ["null"]),
+            "number entry": (5, {"nonFieldErrors": ["invalid"]}),
+            "string entry": ("terms", {"nonFieldErrors": ["invalid"]}),
         }
 
-        for code, entry in entries.items():
-            with self.subTest(code):
-                response = self._send({"legalDocuments": [entry, privacy]})
+        for case, (entry, expected) in entries.items():
+            with self.subTest(case):
+                # As JSON escapes it: a lone surrogate has no UTF-8 form.
+                response = self.client.post(
+                    self.url,
+                    json.dumps({"legalDocuments": [entry, privacy]}),
+                    content_type="application/json",
+                    **self._headers(),
+                )
 
                 assert response.status_code == status.HTTP_400_BAD_REQUEST
                 refused = response.json()["fields"]["legalDocuments"]
                 assert list(refused) == ["0"]
-                assert [
-                    error["code"]
-                    for errors in refused["0"].values()
-                    for error in errors
-                ] == [code]
+                assert _codes(refused["0"]) == expected
 
         response = self._send({"legalDocuments": None})
         assert response.status_code == status.HTTP_400_BAD_REQUEST
-        assert [
-            error["code"]
-            for error in response.json()["fields"]["legalDocuments"]
-        ] == ["null"]
+        assert _codes(response.json()["fields"]["legalDocuments"]) == ["null"]
         assert not Order.objects.exists()
 
     def test_a_text_left_out_is_refused(self, *_mocks):
@@ -734,3 +760,11 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
                         "not_a_list"
                     ]
                     assert not Order.objects.exists()
+
+
+def _codes(errors):
+    """The codes of a field-error answer, keeping its shape: a list of
+    errors, or a map of field to its list."""
+    if isinstance(errors, list):
+        return [error["code"] for error in errors]
+    return {field: _codes(nested) for field, nested in errors.items()}

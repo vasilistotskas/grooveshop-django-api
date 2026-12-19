@@ -302,8 +302,11 @@ at the terms of this placement.
   outside them `invalid_choice` (the empty one included), an empty hash
   `blank`, any other hash that is not a string of 64 lowercase hex digits
   `invalid` (compared as sent: never trimmed, never a number read as
-  digits), and an entry that is not an object `invalid` under
-  `nonFieldErrors`. The list is refused under `fields.legalDocuments`:
+  digits; one holding a NUL character or a lone surrogate gets DRF's
+  `null_characters_not_allowed` or `surrogate_characters_not_allowed`
+  beside it), a null entry `null` (the index holds `[{code: "null"}]`),
+  and any other entry that is not an object (a number, a string, a list)
+  `invalid` under the index's `nonFieldErrors`. The list is refused under `fields.legalDocuments`:
   null `null`, a slug named twice `legal_document_repeated`, one left out
   (an empty list included) `legal_document_missing`. A form or multipart body names them by
   index (`legalDocuments[0]slug`, `legalDocuments[0]contentHash`); any other

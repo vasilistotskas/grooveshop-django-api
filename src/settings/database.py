@@ -7,7 +7,7 @@ from os import getenv
 from django.core.exceptions import ImproperlyConfigured
 from psycopg_pool import ConnectionPool, PoolTimeout
 
-from settings.env import PRODUCTION_PROFILE, SYSTEM_ENV
+from settings.env import PRODUCTION_PROFILE
 
 # Use psycopg connection pool to bound DB connections per process. Each
 # process maintains a pool of <DB_POOL_MAX_SIZE> connections regardless of
@@ -168,15 +168,3 @@ PUBLIC_SCHEMA_URLCONF = "tenant.urls_public"
 # savepoint rollback, so on 3.x a cached path could outlive it and the
 # connection read another schema's rows. Keep the pin at >=4.0.
 TENANT_LIMIT_SET_CALLS = True
-
-if SYSTEM_ENV == "ci":
-    DATABASES = {
-        "default": {
-            "ENGINE": "core.db.backend",
-            "NAME": getenv("DB_NAME", "postgres"),
-            "USER": getenv("DB_USER", "postgres"),
-            "PASSWORD": DB_PASSWORD,
-            "HOST": "127.0.0.1",
-            "PORT": "5432",
-        }
-    }

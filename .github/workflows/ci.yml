@@ -33,6 +33,9 @@ permissions:
 
 env:
   SYSTEM_ENV: ci
+  # The PostgreSQL each job starts listens here. CI uses the DATABASES every
+  # other environment uses (src/settings/database.py), options included.
+  DB_HOST: 127.0.0.1
   DEBUG: 'True'
   MEILI_HOST: 127.0.0.1
   # The key of the throwaway Meilisearch service the test jobs start, so not

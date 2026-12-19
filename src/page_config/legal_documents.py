@@ -39,8 +39,12 @@ RETURN_POLICY_SLUG = "return-policy"
 gives Google, so the admin reminds whoever saves this page to keep the
 two in step."""
 
+TERMS_SLUG = "terms"
+"""The terms of use: the one document an order is a contract under, which
+the order confirmation sends with it (``order.confirmation_documents``)."""
+
 LEGAL_ROUTE_BY_SLUG: dict[str, str] = {
-    "terms": "/terms-of-use",
+    TERMS_SLUG: "/terms-of-use",
     "privacy": "/privacy-policy",
     "cookies": "/cookies-policy",
     RETURN_POLICY_SLUG: "/return-policy",
@@ -54,20 +58,22 @@ ContentPage must resolve through this map or it would point the whole
 footer at a 301.
 """
 
-LEGAL_DOCUMENT_SLUGS: tuple[str, ...] = ("terms", "privacy", "cookies")
+LEGAL_DOCUMENT_SLUGS: tuple[str, ...] = (TERMS_SLUG, "privacy", "cookies")
 """Slugs whose seeded body is a real document rather than a placeholder.
 
 Kept in step with the storefront's ``LEGAL_ROUTE_SLUGS``, which maps the
 same slugs to their dedicated routes.
 """
 
-CHECKOUT_CONSENT_SLUGS: tuple[str, ...] = ("terms", "privacy")
-"""The documents a shopper accepts by placing an order.
+CHECKOUT_CONSENT_SLUGS: tuple[str, ...] = (TERMS_SLUG, "privacy")
+"""The documents in force when an order is placed, whose version each
+order records (``order.OrderLegalAcceptance``).
 
-The storefront's checkout consent names both ("I agree to the terms of
-use and have read the privacy policy"), and the agent checkouts link
-both. Every order records the version of each it was placed under
-(``order.OrderLegalAcceptance``).
+The storefront's checkout notice, above the order button, links both:
+placing the order accepts the terms of use, and the privacy policy is the
+information GDPR art. 13 requires at collection, recorded so the order
+shows what its buyer was told. The agent checkouts link both. A page with
+no published text in the order's language refuses the order.
 """
 
 
@@ -191,8 +197,26 @@ stamps the pages still carrying the previous platform text (see
 ``src/page_config/migrations/0032_privacy_server_logs_section.py``).
 """
 
-LEGAL_TEXT_REVISION: int = max(update.revision for update in LEGAL_TEXT_UPDATES)
-"""The revision the current ``LEGAL_DOCUMENTS`` text incorporates."""
+
+def current_legal_revision(slug: str) -> int | None:
+    """The revision a page of ``slug`` holding the platform's current text
+    is at: the newest update to that slug, None for a slug the platform
+    never updated.
+
+    Revisions are numbered across every document, so the newest of all
+    is no page's revision: a privacy policy is current at the privacy
+    policy's newest update, whatever came to the cookie policy after it.
+    Every writer of ``ContentPage.legal_text_revision`` stamps this value
+    (the seed, the rollout migrations, the review action, the demo).
+    """
+    return max(
+        (
+            update.revision
+            for update in LEGAL_TEXT_UPDATES
+            if update.slug == slug
+        ),
+        default=None,
+    )
 
 
 def pending_legal_updates(

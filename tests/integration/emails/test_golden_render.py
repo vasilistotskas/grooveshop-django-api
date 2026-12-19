@@ -33,6 +33,7 @@ from extra_settings.models import Setting
 from phonenumber_field.phonenumber import PhoneNumber
 
 from country.models import Country
+from order.checkout.legal_acceptance import OrderLegalAcceptanceService
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -66,6 +67,7 @@ from shipping_boxnow.factories import (
 )
 from shipping_boxnow.tasks import boxnow_send_arrival_notification
 from tests.utils.golden import assert_golden, snapshot
+from tests.utils.legal import checkout_acceptance
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -246,6 +248,34 @@ def build_order(language: str, *, items: bool = True, **fields) -> Order:
     return Order.objects.get(pk=order.pk)
 
 
+#: The seller the confirmations name, as the merchant fills it in.
+SELLER = {
+    "INVOICE_SELLER_NAME": "Acme Gadgets",
+    "INVOICE_SELLER_LEGAL_FORM": "IKE",
+    "INVOICE_SELLER_VAT_ID": "EL123456789",
+    "INVOICE_SELLER_REGISTRATION_NUMBER": "123456701000",
+    "INVOICE_SELLER_ADDRESS_LINE_1": "Tsimiski 10",
+    "INVOICE_SELLER_POSTAL_CODE": "54624",
+    "INVOICE_SELLER_CITY": "Thessaloniki",
+    "INVOICE_SELLER_COUNTRY": "GR",
+    "INVOICE_SELLER_EMAIL": STORE_INBOX,
+}
+
+
+def contract_terms(order: Order, *, return_fees: str) -> None:
+    """What a confirmation prints and carries as the contract's record:
+    the seller, who pays a return, and the terms the order recorded when
+    it was placed (``order.confirmation_documents``)."""
+    for name, value in {**SELLER, "RETURN_FEES": return_fees}.items():
+        Setting.objects.update_or_create(
+            name=name,
+            defaults={"value_type": Setting.TYPE_STRING, "value_string": value},
+        )
+    OrderLegalAcceptanceService.record(
+        order, checkout_acceptance(order.language_code)
+    )
+
+
 def assert_sent(name: str, language: str) -> None:
     [message] = mail.outbox
     assert_golden(GOLDEN, name, language, snapshot(message))
@@ -254,6 +284,7 @@ def assert_sent(name: str, language: str) -> None:
 class TestCustomerOrderEmails:
     def test_order_received(self, language):
         order = build_order(language)
+        contract_terms(order, return_fees="customer")
 
         assert send_order_confirmation_email.run(order.id) is True
 
@@ -265,6 +296,7 @@ class TestCustomerOrderEmails:
             pay_way=pay_way("online"),
             payment_status=PaymentStatus.COMPLETED,
         )
+        contract_terms(order, return_fees="free")
 
         assert send_order_confirmation_email.run(order.id) is True
 

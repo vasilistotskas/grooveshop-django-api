@@ -32,6 +32,7 @@
 {% endif %}{% trans "Total Paid" %}: {{ order.amount_due }}
 {% include "emails/base/_suggestions.txt" %}{% trans "We will notify you again once your order ships." %}
 
+{% include "emails/base/_contract_terms.txt" %}
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}
 {{ SITE_URL }}

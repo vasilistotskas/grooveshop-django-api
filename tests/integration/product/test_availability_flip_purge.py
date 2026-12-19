@@ -12,7 +12,7 @@ from decimal import Decimal
 from unittest import mock
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
 
 from builder import data_purge
 from builder.models import BuilderReference, ReferenceKind
@@ -30,7 +30,7 @@ DATA = "cache:nitro:functions:builderDataProduct*"
 
 @pytest.fixture(autouse=True)
 def _connected():
-    invalidation._pending_codes().clear()
+    invalidation._pending_codes(connection.schema_name).clear()
     invalidation.connect_surface_invalidation(force=True)
     availability.connect(force=True)
     data_purge.connect(force=True)
@@ -38,7 +38,7 @@ def _connected():
     data_purge.disconnect()
     availability.disconnect()
     invalidation.disconnect_surface_invalidation()
-    invalidation._pending_codes().clear()
+    invalidation._pending_codes(connection.schema_name).clear()
 
 
 @pytest.fixture

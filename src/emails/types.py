@@ -21,6 +21,7 @@ from django_stubs_ext import StrOrPromise
 
 from emails.gates import Gate
 from emails.recipients import Recipient
+lazy from emails.transport import Attachment
 
 #: ``order.shipped``: lower-case ASCII words joined by dots. It is also the
 #: ``EmailSwitch`` and ``EmailOptOut`` key (64 characters), the provider tag
@@ -75,6 +76,8 @@ class RenderEnv:
     language: str
     recipient: Recipient
     is_preview: bool = False
+    #: The files the message travels with, for a body that names them.
+    attachments: Sequence[Attachment] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -10,7 +10,7 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
-from django.db import transaction
+from django.db import connection, transaction
 
 from builder.errors import DocumentInvalid
 from builder.services import drafts, publishing
@@ -31,11 +31,11 @@ HOME = "template:home"
 
 @pytest.fixture(autouse=True)
 def _connected():
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
     connect_surface_invalidation(force=True)
     yield
     disconnect_surface_invalidation()
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
 
 
 @pytest.fixture

@@ -42,7 +42,7 @@ from typing import Any
 
 from django.conf import settings
 from django.utils import timezone, translation
-from django.utils.html import strip_tags
+from django.utils.html import format_html, strip_tags
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
@@ -60,6 +60,7 @@ from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate, StoreSwitchGate
 from emails.recipients import Recipient, customer_of
 from emails.types import EmailType, Kind, RenderEnv
+from order import confirmation_documents
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models import (
@@ -73,12 +74,14 @@ from order.models import (
 )
 from order.payments.payment import payment_provider_label
 from order.payments.payment_ledger import PaymentLedger
+from order.storefront_links import withdrawal_function_url
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from product.models import Product
 from product.models.review import ProductReview
 from recommendation.order_email import EmailStrip, order_email_strip
 from shipping.interfaces import get_provider
+from tenant import legal_identity
 from tenant.credentials import tenant_site_name
 from tenant.features import feature_on
 
@@ -197,7 +200,7 @@ def suggestion_strip_of(order: Order) -> EmailStrip | None:
     return getattr(order, _STRIP_ATTRIBUTE, None)
 
 
-def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
+def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     """The context shared by the two confirmation emails."""
     pay_way = order.pay_way
 
@@ -257,7 +260,7 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
     # lose it: a failure building them is logged and the
     # confirmation goes out without the strip.
     try:
-        suggestion_strip = order_email_strip(order, language=language)
+        suggestion_strip = order_email_strip(order, language=env.language)
     except Exception:
         logger.exception(
             "Order #%s confirmation: suggestions failed, sending without them",
@@ -268,6 +271,7 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
     setattr(order, _STRIP_ATTRIBUTE, suggestion_strip)
 
     return {
+        **_contract_terms_context(order, env),
         "order_id": order.id,
         "order": order,
         "items": _lines(order),
@@ -286,6 +290,50 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
     }
 
 
+def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
+    """What the confirmation carries as the contract's durable record
+    (art. 8(7) of Directive 2011/83/EU): the right of withdrawal and who
+    the seller is. The model withdrawal form and the terms the order was
+    placed under travel with it as PDFs (``order.confirmation_documents``).
+
+    The period is the one the order recorded when it was placed
+    (``Order.withdrawal_period_days``), the one the withdrawal function
+    enforces; who pays the return is the store's ``RETURN_FEES`` now, which
+    is when the shopper reads it, and says nothing when the store has not
+    stated it.
+
+    The body names only the documents the message carries (a PDF that
+    could not be rendered is left out, ``order.confirmation_documents``);
+    a preview, which carries none, shows the message as it is meant to
+    go.
+    """
+    language = env.language
+    attached = {attachment.filename for attachment in env.attachments}
+    recorded = confirmation_documents.placed_under_terms(order) is not None
+    withdrawal_url = withdrawal_function_url(language=language)
+    return_fees = store_setting("RETURN_FEES")
+    return {
+        "withdrawal_days": order.withdrawal_period_days,
+        "withdrawal_url": withdrawal_url,
+        "withdrawal_link": format_html(
+            '<a href="{}">{}</a>', withdrawal_url, withdrawal_url
+        ),
+        "form_attached": env.is_preview
+        or confirmation_documents.withdrawal_form_filename(
+            order, language=language
+        )
+        in attached,
+        "terms_attached": (env.is_preview and recorded)
+        or confirmation_documents.terms_filename(order, language=language)
+        in attached,
+        "store_pays_return": return_fees == "free",
+        "customer_pays_return": return_fees == "customer",
+        "seller_lines": legal_identity.identity_lines(
+            legal_identity.merchant_legal_identity()
+        ),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Builders: ``build_context(obj, env)`` of each type
 # ---------------------------------------------------------------------------
@@ -293,7 +341,7 @@ def _confirmation_context(order: Order, language: str) -> dict[str, Any]:
 
 def _confirmation(order: Order, env: RenderEnv) -> dict[str, Any]:
     with _email_language(order, env.language):
-        return _confirmation_context(order, env.language)
+        return _confirmation_context(order, env)
 
 
 def unreviewed_products(order: Order) -> dict[int, Product]:

@@ -1058,6 +1058,17 @@ EXTRA_SETTINGS_DEFAULTS = [
         "description": "Seller contact email (falls back to INFO_EMAIL).",
     },
     {
+        "name": "DATA_PROTECTION_OFFICER_CONTACT",
+        "type": "string",
+        "value": "",
+        "description": (
+            "How to reach the store's data protection officer, when it has "
+            "appointed one (GDPR art. 37): a name and an email or address. "
+            "The privacy policy states it (art. 13(1)(b)); empty states "
+            "nothing, for a store that has none."
+        ),
+    },
+    {
         "name": "INVOICE_SELLER_IN_LIQUIDATION",
         "type": "bool",
         "value": False,

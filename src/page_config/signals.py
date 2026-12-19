@@ -1,16 +1,62 @@
-"""Meilisearch indexing signals for ``ContentPage`` changes."""
+"""``ContentPage`` signals: its search index, and the purge of the legal
+pages when a fact their generated blocks state changes."""
 
 from __future__ import annotations
 
+from django import db
 from django.conf import settings
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django_tenants.utils import get_public_schema_name
 
+from core.cache.invalidation import mark_model_stale
 from core.publication import went_live
 from meili.batching import queue_documents
 from meili.tasks import delete_document_task
+from page_config.legal_disclosures import (
+    SETTING_KEYS,
+    TENANT_FIELDS,
+)
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.celery import dispatch_on_commit
+from tenant.switches import on_switch_change
+
+# The legal pages state what the store has switched on
+# (``page_config.legal_disclosures``). A ``Tenant`` field (agent
+# commerce's plan flag among them) is saved on the shared row, outside the
+# store's schema, so its change queues the purge in the store's schema.
+# The store's own settings are saved in its schema and purge at once
+# (below), as do its pay ways and carriers
+# (``page_config.cache_surfaces``).
+on_switch_change(
+    setting_keys=(),
+    plan_flags=TENANT_FIELDS,
+    task="page_config.tasks.purge_legal_disclosures",
+)
+
+_DISCLOSURE_SETTINGS = frozenset(SETTING_KEYS)
+
+
+@receiver(
+    post_save,
+    sender="extra_settings.Setting",
+    dispatch_uid="page_config.purge_legal_disclosures_on_setting",
+)
+def purge_legal_disclosures_on_setting(sender, instance, **kwargs):
+    """A setting a legal page states (the seller, the data protection
+    officer, myDATA, the agent-commerce switch) was saved: purge the
+    content pages after the commit.
+
+    Only a store's own row: ``Setting`` is both shared and per store, and
+    a row in the public schema is the platform's (one ``migrate`` writes
+    there when it seeds a new setting's default), which no storefront
+    reads, while a purge from ``public`` reaches every store.
+    """
+    if kwargs.get("raw") or instance.name not in _DISCLOSURE_SETTINGS:
+        return
+    if db.connection.schema_name == get_public_schema_name():
+        return
+    mark_model_stale(ContentPage)
 
 
 @receiver(

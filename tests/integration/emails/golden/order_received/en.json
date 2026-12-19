@@ -1,5 +1,14 @@
 {
-  "attachments": [],
+  "attachments": [
+    [
+      "withdrawal-form-900001.pdf",
+      "application/pdf"
+    ],
+    [
+      "terms-of-use-900001.pdf",
+      "application/pdf"
+    ]
+  ],
   "from": "Acme Gadgets <noreply@platform.test>",
   "headers": {
     "List-ID": "<order_confirmation.shop.example>",

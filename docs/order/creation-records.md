@@ -237,25 +237,41 @@ catalogue can no longer change.
 
 ## 3.6 Legal acceptance (`OrderLegalAcceptance`, `LegalDocumentVersion`)
 
-The buyer accepts the store's terms of use and privacy policy by
-ordering (`CHECKOUT_CONSENT_SLUGS` in `src/page_config/legal_documents.py`).
+An order records the version of the store's terms of use and privacy
+policy in force when it was placed (`CHECKOUT_CONSENT_SLUGS` in
+`src/page_config/legal_documents.py`): placing it accepts the terms, and
+the privacy policy is the information GDPR art. 13 requires at
+collection, recorded so the order shows what its buyer was told.
 `OrderCreateFromCartSerializer.terms_accepted` (write-only boolean) says
 so; `false` is refused with `terms_not_accepted`. With it, the view
 resolves the acceptance (`OrderLegalAcceptanceService.accept`) before it
 creates anything, and order creation stores it
 (`OrderLegalAcceptanceService.record`, `src/order/checkout/legal_acceptance.py`) right after
 the attribution, inside the creation transaction: one
-`OrderLegalAcceptance` row per document.
+`OrderLegalAcceptance` row per document, and `Order.terms_version` pointing
+at the terms of this placement.
+
+- **A resumed order.** Resuming the unpaid order of the same checkout
+  (`src/order/checkout/same_checkout.py`) records the acceptance again: a text
+  the order already recorded keeps its row, a new text (an edit, or another
+  language) gets one, and `Order.terms_version` moves to this placement's
+  terms. The rows are every text the buyer accepted for the order; a row is
+  reused when the same text comes back (English, Greek, then English again),
+  so their times cannot tell which one the order was finally placed under,
+  and the confirmation's terms PDF reads `Order.terms_version`.
 
 - **Which text.** `LegalDocumentVersion.objects.in_force(slug, language)`
   (`src/page_config/models.py`) snapshots the `ContentPage` translation in the
   order's language (`active_language_code`, what `Order.language_code`
   stores), exactly that language and only while the page is `published()`
   (a page scheduled for later is hidden), as the storefront's legal routes
-  render it. A version is the title and body keyed by `legal_text_hash`
+  render it, its generated blocks filled in with the store's facts of
+  that moment (`src/page_config/legal_disclosures.py`), so the version
+  holds the services and recipients the buyer was shown. A version is
+  the title and body keyed by `legal_text_hash`
   (SHA-256 of the JSON pair, so no separator can move between them):
   reused while the text stays the same, a new row once the merchant edits
-  the page, and never changed or deleted (`PROTECT` from both the
+  the page or the store's setup changes a generated block, and never changed or deleted (`PROTECT` from both the
   acceptance and the page). The admin shows the order's acceptances inline,
   and every version read-only under Content → Accepted legal texts.
 - **How.** `source` is `agent_checkout` when the request carries the
@@ -278,7 +294,11 @@ the attribution, inside the creation transaction: one
   `create_order_from_cart` takes the resolved `LegalAcceptance` as a
   required argument, so
   no order is created without both rows. Orders placed before the field
-  existed (`0092_legal_acceptance`, no backfill) have none.
+  existed (`0092_legal_acceptance`, no backfill) have none, and orders
+  placed before `Order.terms_version` existed (`0134`) have rows but no
+  `terms_version`: their confirmation reads the rows
+  (`order.confirmation_documents.placed_under_terms`) until the next release
+  fills the field from them.
 
 ## 3.7 A placed order's lines are a record (`OrderItem.product_name`, `OrderItem.sku`)
 

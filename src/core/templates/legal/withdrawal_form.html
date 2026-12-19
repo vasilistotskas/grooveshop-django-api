@@ -1,0 +1,32 @@
+{% load i18n %}<!DOCTYPE html>
+{# The model withdrawal form of Directive 2011/83/EU, Annex I(B), as order.confirmation_documents attaches it. The wording is the Directive's (order.withdrawals.model_form); only the trader's details are filled in. #}
+<html lang="{{ language }}">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ form.title }}</title>
+  <style>
+    @page { size: A4; margin: 22mm 20mm; }
+    body { font-family: "Helvetica", "Arial", sans-serif; font-size: 11pt; color: #111; line-height: 1.5; }
+    h1 { font-size: 16pt; margin: 0 0 4px; }
+    .instruction { margin: 0 0 20px; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { margin: 0 0 22px; }
+    li::before { content: "— "; }
+    .addressee { margin-left: 1.4em; }
+    .blank { display: block; border-bottom: 1px solid #555; height: 22px; margin-top: 4px; }
+    .footnote { margin-top: 28px; font-size: 9.5pt; }
+    .order { margin-top: 28px; font-size: 9pt; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>{{ form.title }}</h1>
+  <p class="instruction">{{ form.instruction }}</p>
+  <ul>
+    <li>{{ form.addressee }}:{% if seller_lines %}<div class="addressee">{% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}<br>{% endfor %}</div>{% else %}<span class="blank"></span>{% endif %}</li>
+    {% for line in form.lines %}<li>{{ line }}<span class="blank"></span></li>
+    {% endfor %}
+  </ul>
+  <p class="footnote">{{ form.footnote }}</p>
+  <p class="order">{% blocktrans with order_id=order.id %}Sent with the confirmation of order #{{ order_id }}.{% endblocktrans %}</p>
+</body>
+</html>

@@ -21,7 +21,7 @@ are back.
 | `OrderWithdrawal`, `OrderWithdrawalItem` | `src/order/models/withdrawal.py` |
 | The refunds made for a statement | `RefundAttempt.withdrawal` (`src/order/models/refund_attempt.py`), `src/order/refunds/refund_lines.py` |
 | API | `src/order/views/withdrawal.py`, `src/order/serializers/withdrawal.py` |
-| Emails | `order.withdrawal_received`, `team.withdrawal_received` (`src/order/emails.py`), sent by `src/order/tasks/withdrawal.py` |
+| Emails | `order.withdrawal_received`, `team.withdrawal_received` (`src/order/emails.py`), sent by `src/order/tasks/withdrawal.py`; before any statement, the order confirmation states the withdrawal terms for the order's period and attaches the model withdrawal form (`src/order/confirmation_documents.py`, [§6](emails-and-notifications.md)) |
 | Admin | `src/order/admin/withdrawal.py` (the statement page and "Refund this statement"), `src/order/admin/return_refund.py` (the refund and restock it shares with the order), and a read-only tab on the order |
 
 ### Until when
@@ -47,7 +47,11 @@ public-holiday calendar the delivery dates use. A statement is judged by the
 moment the customer confirmed it, which is also its `submitted_at`, not by
 when the order's lock was granted. The 14
 is the law's and a constant (`LEGAL_WITHDRAWAL_DAYS`): a store can lengthen
-the period and never shorten it.
+the period and never shorten it. The rule is one function,
+`core.withdrawal_period.withdrawal_period_days` (`src/core/withdrawal_period.py`):
+the order records its period with it, and `GET /api/v1/settings/public`
+serves `withdrawalPeriodDays` with it, the period an order placed now gets,
+which the storefront states at checkout before the order.
 
 "Delivered" is the first `OrderHistory` STATUS row whose new status is
 DELIVERED (`OrderHistory.objects.deliveries()`, which the review reminder reads

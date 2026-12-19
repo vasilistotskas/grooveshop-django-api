@@ -127,5 +127,7 @@ class ResendWebhookView(APIView):
             if removal is not None:
                 email_tasks.apply_suppression_removal.delay(*removal)
             return Response(status=status.HTTP_200_OK)
-        email_tasks.process_provider_event.delay(svix_id, payload)
+        email_tasks.process_provider_event.delay(
+            svix_id, events.queued_form(payload)
+        )
         return Response(status=status.HTTP_200_OK)

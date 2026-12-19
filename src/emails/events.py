@@ -95,6 +95,42 @@ class RemovalIncomplete(Exception):
         self.schemas = schemas
 
 
+def queued_form(payload: dict[str, Any]) -> dict[str, Any]:
+    """The parts of a verified event that :func:`process` reads, the only
+    form the receiver queues: its type and time, the provider's message id,
+    our ``schema`` and ``log`` tags, and the detail tokens (``_detail``).
+
+    A provider event also names the message's recipients and sender
+    (``data.to``, ``data.from``), its subject, and in a bounce the
+    provider's message, which can quote the address. A task's arguments
+    reach its failure log (``MonitoredTask.on_failure``) and its stored
+    result, so none of that is queued: :func:`process` gives the same
+    outcome for this form as for the whole event.
+    """
+    kind = payload.get("type")
+    created_at = payload.get("created_at")
+    data = payload.get("data")
+    data = data if isinstance(data, dict) else {}
+    tags = data.get("tags")
+    tags = tags if isinstance(tags, dict) else {}
+    email_id = data.get("email_id")
+    queued: dict[str, Any] = {
+        "email_id": email_id if isinstance(email_id, str) else None,
+        "tags": {
+            key: tags[key] for key in (SCHEMA_TAG, LOG_TAG) if key in tags
+        },
+    }
+    kind = kind if isinstance(kind, str) else ""
+    section = _SECTION.get(kind)
+    if section is not None:
+        queued[section] = _detail(kind, payload)
+    return {
+        "type": kind,
+        "created_at": created_at if isinstance(created_at, str) else None,
+        "data": queued,
+    }
+
+
 def _token(value: Any) -> str:
     return value if isinstance(value, str) and _TOKEN.fullmatch(value) else ""
 

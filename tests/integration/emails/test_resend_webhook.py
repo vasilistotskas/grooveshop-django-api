@@ -8,6 +8,7 @@ the real task body (``route``), so a signed payload goes the whole way.
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 from datetime import UTC, datetime
@@ -15,6 +16,7 @@ from unittest import mock
 
 import pytest
 from django.core import mail
+from django_celery_results.models import TaskResult
 from rest_framework.test import APIClient
 from standardwebhooks.webhooks import Webhook
 
@@ -29,6 +31,7 @@ from emails.models import (
 from emails.send import Status, send_email
 from emails.tasks import apply_suppression_removal, process_provider_event
 from emails.types import Kind
+from tests.utils.dispatch import trace_attempt
 from tests.utils.emails import probe, probe_object
 
 pytestmark = pytest.mark.django_db
@@ -88,6 +91,25 @@ def _event(log: EmailLog, kind: str, schema: str, **data) -> dict:
     }
 
 
+def _bounce(log: EmailLog, schema: str) -> dict:
+    """A hard bounce as Resend sends it, with the address in every field
+    that can hold one."""
+    payload = _event(
+        log,
+        "email.bounced",
+        schema,
+        bounce={
+            "type": "Permanent",
+            "subType": "General",
+            "message": f"550 5.1.1 <{ADDRESS}>: user unknown",
+        },
+    )
+    payload["data"].update(
+        {"from": f"Shop <{ADDRESS}>", "subject": f"For {ADDRESS}"}
+    )
+    return payload
+
+
 def _post(
     payload, *, secret=SECRET, timestamp=None, message_id="msg_1", body=None
 ):
@@ -112,7 +134,76 @@ class TestVerification:
             response = _post(payload)
 
         assert response.status_code == 200
-        delay.assert_called_once_with("msg_1", payload)
+        delay.assert_called_once_with(
+            "msg_1",
+            {
+                "type": "email.delivered",
+                "created_at": "2026-11-02T10:00:00.000Z",
+                "data": {
+                    "email_id": log.provider_message_id,
+                    "tags": {
+                        "schema": tenant.schema_name,
+                        "log": str(log.uuid),
+                    },
+                },
+            },
+        )
+
+    def test_a_bounce_is_queued_without_any_address(self, tenant):
+        """Only what ``events.process`` reads is queued: the recipients,
+        the sender, the subject and the provider's message stay out of the
+        task's arguments."""
+        log = _log()
+        payload = _bounce(log, tenant.schema_name)
+
+        with mock.patch.object(process_provider_event, "delay") as delay:
+            assert _post(payload).status_code == 200
+
+        delay.assert_called_once_with(
+            "msg_1",
+            {
+                "type": "email.bounced",
+                "created_at": "2026-11-02T10:00:00.000Z",
+                "data": {
+                    "email_id": log.provider_message_id,
+                    "tags": {
+                        "schema": tenant.schema_name,
+                        "log": str(log.uuid),
+                    },
+                    "bounce": {"type": "Permanent", "subType": "General"},
+                },
+            },
+        )
+
+    def test_a_failed_event_task_logs_and_stores_no_address(
+        self, tenant, caplog
+    ):
+        """Run as a worker runs its last attempt, for an event whose row is
+        not there: ``MonitoredTask.on_failure`` logs the arguments and the
+        result backend stores them."""
+        log = _log()
+        payload = _bounce(log, tenant.schema_name)
+        payload["data"]["email_id"] = "never-written"
+        with mock.patch.object(process_provider_event, "delay") as delay:
+            _post(payload)
+        [queued] = delay.call_args_list
+
+        with caplog.at_level(logging.DEBUG):
+            trace_attempt(
+                tenant,
+                process_provider_event,
+                queued.args,
+                retries=process_provider_event.max_retries,
+            )
+
+        row = TaskResult.objects.get(task_id="attempt-id")
+        assert row.status == "FAILURE"
+        assert "EmailLogNotFound" in row.traceback
+        stored = " ".join(str(value) for value in vars(row).values())
+        assert ADDRESS not in stored
+        failed = [r for r in caplog.records if r.name == "core.monitored_task"]
+        assert [r.levelname for r in failed] == ["ERROR"]
+        assert ADDRESS not in caplog.text
 
     def test_a_removal_is_queued_as_the_hash_and_the_time(self, tenant):
         """A task's arguments reach its failure log and stored row, so the

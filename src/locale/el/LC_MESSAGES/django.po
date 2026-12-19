@@ -18427,6 +18427,9 @@ msgstr "Τι έκανε τη δήλωση «Επιστράφηκαν τα χρή
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα, χωρίς ΦΠΑ. Αντιγράφεται σε κάθε γραμμή παραγγελίας όταν πουλιέται, οπότε μια μεταγενέστερη αλλαγή δεν αλλάζει ποτέ μια περασμένη πώληση. Κενό σημαίνει άγνωστο: η αναφορά κέρδους καταγράφει τέτοιες πωλήσεις ως πωλήσεις χωρίς κόστος, δεν τις μετράει ποτέ ως δωρεάν."
 
+msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed`` and ``legal_document_changed``, whose ``error.type`` is ``invalid_order_data``."
+msgstr "Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``, εκτός από τα ``total_changed``, ``cart_changed`` και ``legal_document_changed``, των οποίων το ``error.type`` είναι ``invalid_order_data``."
+
 msgid "What shoppers look for most."
 msgstr "Τι αναζητούν περισσότερο οι πελάτες."
 

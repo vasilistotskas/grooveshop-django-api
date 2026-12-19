@@ -45930,7 +45930,9 @@ components:
           type: string
         code:
           type: string
-          description: Η ίδια τιμή με το ``error.type``.
+          description: 'Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``,
+            εκτός από τα ``total_changed``, ``cart_changed`` και ``legal_document_changed``,
+            των οποίων το ``error.type`` είναι ``invalid_order_data``.'
         error:
           $ref: '#/components/schemas/OrderCreateErrorDetail'
         cart:

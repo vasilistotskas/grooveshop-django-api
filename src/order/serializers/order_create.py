@@ -924,7 +924,13 @@ class OrderCreateErrorSerializer(serializers.Serializer):
 
     detail = serializers.CharField(required=False)
     code = serializers.CharField(
-        required=False, help_text=_("The same value as ``error.type``.")
+        required=False,
+        help_text=_(
+            "What refused the order: the same value as ``error.type``, "
+            "except ``total_changed``, ``cart_changed`` and "
+            "``legal_document_changed``, whose ``error.type`` is "
+            "``invalid_order_data``."
+        ),
     )
     error = OrderCreateErrorDetailSerializer(required=False)
     cart = serializers.ListField(

@@ -24,9 +24,12 @@ def _category(name: str = "Misc"):
     # The factory gives a post a random existing category, so a test that
     # searches by category name names the category itself.
     category = BlogCategoryFactory()
-    category.set_current_language("el")
-    category.name = name
-    category.save()
+    # Every language: the search matches any translation, so a factory
+    # name left in another language could match a term by chance.
+    for language in category.get_available_languages():
+        category.set_current_language(language)
+        category.name = name
+        category.save()
     return category
 
 
@@ -38,11 +41,14 @@ def _post(
     category=None,
 ):
     post = BlogPostFactory(is_published=True, category=category or _category())
-    post.set_current_language("el")
-    post.title = title
-    post.subtitle = subtitle
-    post.body = body
-    post.save()
+    # Every language, as for the category: the factory's English title
+    # ("How to Build Strong Relationships") would match "strong".
+    for language in post.get_available_languages():
+        post.set_current_language(language)
+        post.title = title
+        post.subtitle = subtitle
+        post.body = body
+        post.save()
     return post
 
 

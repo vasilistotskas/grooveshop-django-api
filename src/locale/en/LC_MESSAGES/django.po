@@ -8138,6 +8138,15 @@ msgstr "Inactive Tags"
 msgid "Inactive Users"
 msgstr "Inactive Users"
 
+msgid "Inbox hash"
+msgstr "Inbox hash"
+
+msgid "Inbox notice"
+msgstr "Inbox notice"
+
+msgid "Inbox notices"
+msgstr "Inbox notices"
+
 msgid "Include related surfaces"
 msgstr "Include related surfaces"
 
@@ -11019,8 +11028,8 @@ msgstr "Owner"
 msgid "Owner Email"
 msgstr "Owner Email"
 
-msgid "Owner told at"
-msgstr "Owner told at"
+msgid "Owner address hash"
+msgstr "Owner address hash"
 
 msgid "PAYMENT CONFIRMED"
 msgstr "PAYMENT CONFIRMED"
@@ -17091,6 +17100,9 @@ msgstr "Token has exceeded its maximum lifetime. Please log in again."
 msgid "Token hash"
 msgstr "Token hash"
 
+msgid "Told at"
+msgstr "Told at"
+
 msgid "Tone is required for every language the store serves."
 msgstr "Tone is required for every language the store serves."
 
@@ -18484,9 +18496,6 @@ msgstr "When the retained records were finally erased. Null while retention is s
 
 msgid "When the schema and non-retained data were erased."
 msgstr "When the schema and non-retained data were erased."
-
-msgid "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
-msgstr "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
 
 msgid "When the subscriber submitted the consent."
 msgstr "When the subscriber submitted the consent."
@@ -20333,6 +20342,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Out of Stock (0)"
 #~ msgstr "Out of Stock (0)"
 
+#~ msgid "Owner told at"
+#~ msgstr "Owner told at"
+
 #~ msgid "PAYMENT FAILED"
 #~ msgstr "PAYMENT FAILED"
 
@@ -20811,6 +20823,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "When the download link stops working."
+
+#~ msgid "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
+#~ msgstr "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
 
 #~ msgid "Where the provider should send the shopper back to"
 #~ msgstr "Where the provider should send the shopper back to"

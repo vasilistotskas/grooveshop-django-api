@@ -5,7 +5,7 @@ sent to each owner on their own, never at a suppressed address)."""
 from __future__ import annotations
 
 import smtplib
-from datetime import timedelta
+from datetime import datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -17,13 +17,14 @@ from django.utils import timezone
 from emails import events, inboxes, optout, suppression
 from emails import tasks as email_tasks
 from emails.emails import CHECK_KEY, SUPPRESSED_KEY
-from emails.models import EmailLog, EmailSuppression
+from emails.models import EmailInboxNotice, EmailLog, EmailSuppression
 from emails.recipients import Recipient
 from emails.registry import registry
 from emails.send import Status, send_email
 from emails.types import Audience, Owner, RenderEnv
 from tenant.enum import TenantMembershipRole
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.dispatch import apply_in
 from tests.utils.staff import store_staff
 from tests.utils.store_inboxes import (
     NOTICE_SUBJECT,
@@ -83,8 +84,7 @@ class TestTheOwnersAreTold:
         assert notice.subject == NOTICE_SUBJECT
         assert notice.to == [OWNER_ACCOUNT]
         assert "Contact Email" in notice.body
-        row = EmailSuppression.objects.get()
-        assert row.owner_notified_at is not None
+        assert set(_marks()) == {OWNER_ACCOUNT}
 
     def test_a_marketing_only_row_on_an_inbox_tells_nobody(self, tenant, owner):
         log = alert_log()
@@ -116,7 +116,7 @@ class TestTheOwnersAreTold:
         )
 
         assert mail.outbox == []
-        assert EmailSuppression.objects.get().owner_notified_at is None
+        assert not EmailInboxNotice.objects.exists()
 
     def test_it_never_goes_to_a_suppressed_address(self, tenant):
         """The owner's account address is the suppressed inbox itself: the
@@ -155,12 +155,35 @@ class TestTheOwnersAreTold:
         ) == [Status.SKIPPED_NO_RECIPIENT]
 
 
+def _told(owner: str = OWNER_ACCOUNT, *, hours_ago: float) -> datetime:
+    """*owner* was told about the inbox *hours_ago*."""
+    at = timezone.now() - timedelta(hours=hours_ago)
+    EmailInboxNotice.objects.create(
+        address_hash=optout.address_hash(STORE_INBOX),
+        recipient_hash=optout.address_hash(owner),
+        notified_at=at,
+    )
+    return at
+
+
+def _marks() -> dict[str, datetime]:
+    """When each owner (by address) was last told about the inbox."""
+    owners = {
+        optout.address_hash(address): address
+        for address in (OWNER_ACCOUNT, SECOND_OWNER, STORE_INBOX)
+    }
+    return {
+        owners[owner]: at
+        for owner, at in EmailInboxNotice.objects.filter(
+            address_hash=optout.address_hash(STORE_INBOX)
+        ).values_list("recipient_hash", "notified_at")
+    }
+
+
 class TestLaterSkips:
     def test_a_skip_inside_the_interval_tells_nobody_again(self, owner):
-        row = suppressed_row()
-        EmailSuppression.objects.filter(pk=row.pk).update(
-            owner_notified_at=timezone.now() - timedelta(hours=23)
-        )
+        suppressed_row()
+        _told(hours_ago=23)
 
         deliveries = send_staff_alert()
 
@@ -174,10 +197,7 @@ class TestLaterSkips:
         """Every alert to the inbox is a skip: inside the interval none of
         them may queue a task, only for the task to find it told."""
         row = suppressed_row()
-        EmailSuppression.objects.filter(pk=row.pk).update(
-            owner_notified_at=timezone.now() - timedelta(hours=23)
-        )
-        row.refresh_from_db()
+        _told(hours_ago=23)
 
         with mock.patch.object(
             email_tasks.tell_owners_inbox_suppressed, "apply_async"
@@ -185,20 +205,17 @@ class TestLaterSkips:
             inboxes.report(row)
             assert queued.call_count == 0
 
-            EmailSuppression.objects.filter(pk=row.pk).update(
-                owner_notified_at=timezone.now() - timedelta(hours=25)
+            EmailInboxNotice.objects.update(
+                notified_at=timezone.now() - timedelta(hours=25)
             )
-            row.refresh_from_db()
             inboxes.report(row)
 
         assert queued.call_count == 1
-        assert queued.call_args.kwargs["args"] == [row.pk]
+        assert queued.call_args.kwargs["args"] == [row.address_hash]
 
     def test_a_skip_after_the_interval_tells_the_owner_once_more(self, owner):
-        row = suppressed_row()
-        EmailSuppression.objects.filter(pk=row.pk).update(
-            owner_notified_at=timezone.now() - timedelta(hours=25)
-        )
+        suppressed_row()
+        _told(hours_ago=25)
 
         send_staff_alert()
         send_staff_alert()
@@ -232,63 +249,59 @@ class TestLaterSkips:
         ):
             inboxes.report(row)
 
-        row.refresh_from_db()
-        assert row.owner_notified_at is None
+        assert _marks() == {}
 
 
 class TestTheNoticeTask:
-    """``tell_owners_inbox_suppressed`` re-reads the row and claims the
-    notice before it sends, so copies of the task send it once."""
+    """``tell_owners_inbox_suppressed`` reads the inbox's holds again and
+    each owner's last notice under its lock, so copies of the task tell
+    each owner once."""
 
-    def _run(self, row: EmailSuppression) -> str:
-        return email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+    def _run(self) -> str:
+        return email_tasks.tell_owners_inbox_suppressed.run(
+            optout.address_hash(STORE_INBOX)
+        )
 
-    def test_two_runs_for_one_row_send_one_notice(self, owner):
-        row = suppressed_row()
+    def test_two_runs_for_one_inbox_send_one_notice(self, owner):
+        suppressed_row()
 
-        assert self._run(row) == "sent"
-        assert self._run(row) == "told_recently"
+        assert self._run() == "sent"
+        assert self._run() == "told_recently"
 
         assert [m.to for m in notices()] == [[OWNER_ACCOUNT]]
 
-    def test_a_stamp_inside_the_interval_sends_nothing(self, owner):
-        row = suppressed_row()
-        told = timezone.now() - timedelta(hours=23)
-        EmailSuppression.objects.filter(pk=row.pk).update(
-            owner_notified_at=told
-        )
+    def test_a_mark_inside_the_interval_sends_nothing(self, owner):
+        suppressed_row()
+        told = _told(hours_ago=23)
 
-        assert self._run(row) == "told_recently"
+        assert self._run() == "told_recently"
 
         assert notices() == []
-        row.refresh_from_db()
-        assert row.owner_notified_at == told
+        assert _marks() == {OWNER_ACCOUNT: told}
 
-    def test_a_lifted_row_sends_nothing(self, owner):
-        row = suppressed_row()
-        EmailSuppression.objects.filter(pk=row.pk).delete()
+    def test_a_lifted_inbox_sends_nothing(self, owner):
+        suppressed_row(scope=EmailSuppression.Scope.MARKETING)
 
-        assert self._run(row) == "lifted"
+        assert self._run() == "lifted"
 
         assert mail.outbox == []
 
-    def test_a_row_that_is_not_an_inbox_sends_nothing(self, owner):
+    def test_an_address_that_is_not_an_inbox_sends_nothing(self, owner):
         row = suppressed_row(SHOPPER)
 
-        assert self._run(row) == "not_an_inbox"
+        assert (
+            email_tasks.tell_owners_inbox_suppressed.run(row.address_hash)
+            == "not_an_inbox"
+        )
 
         assert mail.outbox == []
-        row.refresh_from_db()
-        assert row.owner_notified_at is None
+        assert not EmailInboxNotice.objects.exists()
 
-    def test_a_failed_send_leaves_the_earlier_stamp(self, owner):
+    def test_a_failed_send_leaves_the_earlier_mark(self, owner):
         """A notice due again (the last one is older than the interval)
         whose send fails leaves the last notice's time, so it stays due."""
-        row = suppressed_row()
-        told = timezone.now() - timedelta(hours=25)
-        EmailSuppression.objects.filter(pk=row.pk).update(
-            owner_notified_at=told
-        )
+        suppressed_row()
+        told = _told(hours_ago=25)
 
         with (
             mock.patch(
@@ -297,15 +310,15 @@ class TestTheNoticeTask:
             ),
             pytest.raises(ConnectionError),
         ):
-            email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+            self._run()
 
-        row.refresh_from_db()
-        assert row.owner_notified_at == told
+        assert _marks() == {OWNER_ACCOUNT: told}
 
 
 class TestEachOwnerIsToldOnItsOwn:
-    """One owner's mailbox never keeps the notice from another, and a run
-    that told nobody leaves the notice due."""
+    """One owner's mailbox never keeps the notice from another, each
+    owner's final outcome is kept at once, and a transient failure is left
+    for the retry, which tells that owner alone."""
 
     @pytest.fixture
     def second(self, tenant, owner):
@@ -313,69 +326,126 @@ class TestEachOwnerIsToldOnItsOwn:
             tenant, role=TenantMembershipRole.OWNER, email=SECOND_OWNER
         )
 
-    def _first_owner_fails(self, error: Exception):
+    def _owner_fails(self, address: str, error: Exception, *, times: int):
+        """Sending to *address* raises *error* the first *times* times."""
         send = EmailMultiAlternatives.send
+        left = [times]
 
-        def fail_for_the_first(message, fail_silently=False):
-            if message.to == [OWNER_ACCOUNT]:
+        def fail(message, fail_silently=False):
+            if message.to == [address] and left[0] > 0:
+                left[0] -= 1
                 raise error
             return send(message, fail_silently)
 
         return mock.patch.object(
-            EmailMultiAlternatives,
-            "send",
-            autospec=True,
-            side_effect=fail_for_the_first,
+            EmailMultiAlternatives, "send", autospec=True, side_effect=fail
         )
 
-    def _stamp(self, row: EmailSuppression):
-        row.refresh_from_db()
-        return row.owner_notified_at
+    def _task(self, tenant, task_id: str, args=None):
+        """One worker run of a dispatch (its own task id), as two skips
+        queue two."""
+        return apply_in(
+            tenant,
+            email_tasks.tell_owners_inbox_suppressed,
+            args or [optout.address_hash(STORE_INBOX)],
+            task_id=task_id,
+        )
 
     def test_a_refused_owner_does_not_keep_it_from_the_next(self, second):
-        row = suppressed_row()
+        suppressed_row()
         refused = smtplib.SMTPRecipientsRefused(
             {OWNER_ACCOUNT: (550, b"no such user")}
         )
 
-        with self._first_owner_fails(refused):
-            outcome = email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+        with self._owner_fails(OWNER_ACCOUNT, refused, times=1):
+            outcome = email_tasks.tell_owners_inbox_suppressed.run(
+                optout.address_hash(STORE_INBOX)
+            )
 
         assert outcome == "failed, sent"
         assert [m.to for m in notices()] == [[SECOND_OWNER]]
-        assert self._stamp(row) is not None
+        assert set(_marks()) == {OWNER_ACCOUNT, SECOND_OWNER}
 
-    def test_a_transient_failure_tries_the_next_then_retries_unstamped(
-        self, second
+    def test_a_refusal_is_not_tried_again_inside_the_interval(
+        self, tenant, second
     ):
-        row = suppressed_row()
+        """Refused for good: a later task in the interval (another skip's)
+        does not send to that owner again."""
+        suppressed_row()
+        refused = smtplib.SMTPRecipientsRefused(
+            {OWNER_ACCOUNT: (550, b"no such user")}
+        )
+        with self._owner_fails(OWNER_ACCOUNT, refused, times=1):
+            self._task(tenant, "first")
 
+        later = self._task(tenant, "second")
+
+        assert later.get() == "told_recently, told_recently"
+        assert list(
+            EmailLog.objects.filter(type_key=SUPPRESSED_KEY)
+            .order_by("pk")
+            .values_list("recipient_hash", "status")
+        ) == [
+            (optout.address_hash(OWNER_ACCOUNT), Status.FAILED),
+            (optout.address_hash(SECOND_OWNER), Status.SENT),
+        ]
+
+    def test_two_tasks_for_one_inbox_tell_each_owner_once(self, tenant, second):
+        """Two skips queued two tasks. The first told the first owner and
+        failed for the second for now; the second task must not tell the
+        first owner again, whatever its own task id."""
+        suppressed_row()
         with (
-            self._first_owner_fails(ConnectionError("relay down")),
-            pytest.raises(ConnectionError),
+            self._owner_fails(SECOND_OWNER, ConnectionError("down"), times=1),
+            pytest.raises(Retry),
         ):
-            email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+            self._task(tenant, "first")
 
+        assert self._task(tenant, "second").get() == "told_recently, sent"
+
+        assert [m.to for m in notices()] == [[OWNER_ACCOUNT], [SECOND_OWNER]]
+
+    def test_the_retry_of_a_transient_failure_tells_that_owner_alone(
+        self, tenant, second
+    ):
+        suppressed_row()
+        with (
+            self._owner_fails(OWNER_ACCOUNT, ConnectionError("down"), times=1),
+            pytest.raises(Retry) as retried,
+        ):
+            self._task(tenant, "notice")
         assert [m.to for m in notices()] == [[SECOND_OWNER]]
-        assert self._stamp(row) is None
+        assert set(_marks()) == {SECOND_OWNER}
 
-    def test_a_run_that_told_nobody_leaves_the_notice_due(self, owner):
-        row = suppressed_row()
+        retry = self._task(tenant, "notice", retried.value.sig.args)
+
+        assert retry.get() == "sent, told_recently"
+        assert [m.to for m in notices()] == [[SECOND_OWNER], [OWNER_ACCOUNT]]
+        assert set(_marks()) == {OWNER_ACCOUNT, SECOND_OWNER}
+
+    def test_an_owner_at_a_suppressed_address_is_marked(self, owner):
+        """The skip is final inside the interval: no later task skips and
+        logs it again."""
+        suppressed_row()
         suppressed_row(OWNER_ACCOUNT)
 
-        outcome = email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+        outcome = email_tasks.tell_owners_inbox_suppressed.run(
+            optout.address_hash(STORE_INBOX)
+        )
 
         assert outcome == "skipped_suppressed"
         assert notices() == []
-        assert self._stamp(row) is None
+        assert set(_marks()) == {OWNER_ACCOUNT}
 
-    def test_a_store_without_an_owner_leaves_the_notice_due(self, tenant):
-        row = suppressed_row()
+    def test_a_store_without_an_owner_marks_nobody(self, tenant):
+        suppressed_row()
 
-        outcome = email_tasks.tell_owners_inbox_suppressed.run(row.pk)
+        outcome = email_tasks.tell_owners_inbox_suppressed.run(
+            optout.address_hash(STORE_INBOX)
+        )
 
         assert outcome == "skipped_no_recipient"
-        assert self._stamp(row) is None
+        assert _marks() == {}
 
 
 def test_suppress_widening_to_all_reports_and_a_repeat_does_not(tenant, owner):

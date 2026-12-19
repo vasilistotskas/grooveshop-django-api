@@ -306,17 +306,6 @@ class EmailSuppression(TimeStampMixinModel):
         ),
     )
     created_by_staff = StaffActor()
-    owner_notified_at = models.DateTimeField(
-        _("Owner told at"),
-        null=True,
-        blank=True,
-        help_text=_(
-            "When the store's owner was last emailed that this address, one "
-            "the store's alerts go to, is suppressed. Empty for any other "
-            "address."
-        ),
-    )
-
     team = models.CharField(
         _("Held by"),
         max_length=16,
@@ -385,3 +374,28 @@ class EmailSuppressionRemoval(models.Model):
 
     def __str__(self) -> str:
         return f"{self.team}: {self.removed_at:%Y-%m-%d %H:%M}"
+
+
+class EmailInboxNotice(models.Model):
+    """When an owner of the store was last told that one of its inboxes is
+    suppressed (``emails.tasks.tell_owners_inbox_suppressed``), by hash: one
+    row per inbox and owner, so each owner is told at most once per
+    ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS``, however many tasks run and
+    whichever holds come and go."""
+
+    address_hash = models.CharField(_("Inbox hash"), max_length=64)
+    recipient_hash = models.CharField(_("Owner address hash"), max_length=64)
+    notified_at = models.DateTimeField(_("Told at"))
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Inbox notice")
+        verbose_name_plural = _("Inbox notices")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["address_hash", "recipient_hash"],
+                name="email_inbox_notice_once_per_owner",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.notified_at:%Y-%m-%d %H:%M}"

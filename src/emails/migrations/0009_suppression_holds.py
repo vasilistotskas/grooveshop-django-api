@@ -25,7 +25,7 @@ class Migration(migrations.Migration):
     contract_of = [("emails", "0007_log_test_sends")]
 
     dependencies = [
-        ("emails", "0008_suppression_owner_notice"),
+        ("emails", "0008_inbox_notices"),
     ]
 
     operations = [

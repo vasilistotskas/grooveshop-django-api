@@ -8146,6 +8146,15 @@ msgstr "Ανενεργές ετικέτες"
 msgid "Inactive Users"
 msgstr "Ανενεργοί χρήστες"
 
+msgid "Inbox hash"
+msgstr "Κατακερματισμός διεύθυνσης ειδοποιήσεων"
+
+msgid "Inbox notice"
+msgstr "Ενημέρωση για διεύθυνση ειδοποιήσεων"
+
+msgid "Inbox notices"
+msgstr "Ενημερώσεις για διευθύνσεις ειδοποιήσεων"
+
 msgid "Include related surfaces"
 msgstr "Συμπερίληψη σχετικών επιφανειών"
 
@@ -11027,8 +11036,8 @@ msgstr "Ιδιοκτήτης"
 msgid "Owner Email"
 msgstr "Email Ιδιοκτήτη"
 
-msgid "Owner told at"
-msgstr "Ο ιδιοκτήτης ενημερώθηκε στις"
+msgid "Owner address hash"
+msgstr "Κατακερματισμός διεύθυνσης ιδιοκτήτη"
 
 msgid "PAYMENT CONFIRMED"
 msgstr "Η ΠΛΗΡΩΜΗ ΕΠΙΒΕΒΑΙΩΘΗΚΕ"
@@ -17093,6 +17102,9 @@ msgstr "Το token έχει υπερβεί τη μέγιστη διάρκεια 
 msgid "Token hash"
 msgstr "Αποτύπωμα κωδικού"
 
+msgid "Told at"
+msgstr "Ενημερώθηκε στις"
+
 msgid "Tone is required for every language the store serves."
 msgstr "Ο τόνος είναι υποχρεωτικός για κάθε γλώσσα που υποστηρίζει το κατάστημα."
 
@@ -18486,9 +18498,6 @@ msgstr "Πότε διαγράφηκαν οριστικά οι διατηρημέ
 
 msgid "When the schema and non-retained data were erased."
 msgstr "Πότε διαγράφηκαν το schema και τα δεδομένα που δεν διατηρήθηκαν."
-
-msgid "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
-msgstr "Πότε στάλθηκε τελευταία φορά email στον ιδιοκτήτη του καταστήματος ότι αυτή η διεύθυνση, όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, είναι αποκλεισμένη. Κενό για κάθε άλλη διεύθυνση."
 
 msgid "When the subscriber submitted the consent."
 msgstr "Πότε υπέβαλε ο συνδρομητής τη συγκατάθεση."
@@ -20836,6 +20845,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Output file path (default: analytics_export.json)"
 #~ msgstr "Διαδρομή αρχείου εξόδου (προεπιλογή: analytics_export.json)"
 
+#~ msgid "Owner told at"
+#~ msgstr "Ο ιδιοκτήτης ενημερώθηκε στις"
+
 #~ msgid "PAYMENT FAILED"
 #~ msgstr "Η ΠΛΗΡΩΜΗ ΑΠΕΤΥΧΕ"
 
@@ -21592,6 +21604,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "Πότε σταματά να λειτουργεί ο σύνδεσμος λήψης."
+
+#~ msgid "When the store's owner was last emailed that this address, one the store's alerts go to, is suppressed. Empty for any other address."
+#~ msgstr "Πότε στάλθηκε τελευταία φορά email στον ιδιοκτήτη του καταστήματος ότι αυτή η διεύθυνση, όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, είναι αποκλεισμένη. Κενό για κάθε άλλη διεύθυνση."
 
 #~ msgid "Where the provider should send the shopper back to"
 #~ msgstr "Πού πρέπει ο πάροχος να επιστρέψει τον πελάτη"

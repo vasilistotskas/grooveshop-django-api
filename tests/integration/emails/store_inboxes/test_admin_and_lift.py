@@ -18,9 +18,14 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut
-from emails import lift, suppression
+from emails import lift, optout, suppression
 from emails.emails import CHECK_KEY
-from emails.models import EmailLog, EmailSuppression, EmailSuppressionRemoval
+from emails.models import (
+    EmailInboxNotice,
+    EmailLog,
+    EmailSuppression,
+    EmailSuppressionRemoval,
+)
 from emails.resend import SUPPRESSIONS_URL
 from emails.send import Status
 from tenant.enum import TenantMembershipRole
@@ -29,6 +34,7 @@ from tests.integration.texts.conftest import staff_client
 from tests.utils.store_inboxes import (
     DIALOG,
     INBOX_MASKED,
+    OWNER_ACCOUNT,
     PLATFORM_KEY,
     SHOPPER,
     STAFF_ALERT,
@@ -38,6 +44,7 @@ from tests.utils.store_inboxes import (
     lift_via_admin,
     notices,
     resend_answer,
+    send_staff_alert,
     suppressed_row,
 )
 
@@ -294,11 +301,11 @@ class TestLiftAndTest:
         settings.EMAIL_TRANSPORT = "smtp"
         client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
         row = suppressed_row()
-        told = timezone.now() - timedelta(hours=1)
-        EmailSuppression.objects.filter(pk=row.pk).update(
-            owner_notified_at=told
+        EmailInboxNotice.objects.create(
+            address_hash=row.address_hash,
+            recipient_hash=optout.address_hash(OWNER_ACCOUNT),
+            notified_at=timezone.now() - timedelta(hours=1),
         )
-        row.refresh_from_db()
 
         with mock.patch(
             "emails.transport.EmailMultiAlternatives.send",
@@ -319,7 +326,6 @@ class TestLiftAndTest:
             back.scope,
             back.team,
             back.held_since,
-            back.owner_notified_at,
         ) == (
             row.address_hash,
             row.recipient_masked,
@@ -327,7 +333,6 @@ class TestLiftAndTest:
             row.scope,
             "",
             None,
-            told,
         )
         refused = (
             f"{INBOX_MASKED} refused the test email, so it is suppressed "
@@ -336,6 +341,7 @@ class TestLiftAndTest:
         assert [str(m) for m in get_messages(response.wsgi_request)] == [
             refused
         ]
+        send_staff_alert()
         assert notices() == []
 
     def test_a_test_resend_rejects_puts_the_row_back(

@@ -294,30 +294,35 @@ inbox addresses), not by the mail that bounced, and only for rows of scope
 `all` in a store's schema: a complaint (marketing) blocks no alert, and the
 platform's `public` rows have no store to tell.
 
-- **The owners' email.** When such a row is written or widened to `all`
-  (`suppression.suppress`, from `email.bounced` Permanent and
-  `email.suppressed`) and on every skip of an inbox alert because of it
+- **The owners' email.** When a hold for every email is written on such an
+  address (`suppression.suppress`, from `email.bounced` Permanent and
+  `email.suppressed`) and on every skip of an inbox alert because of one
   (`send_email`), `inboxes.report` queues
-  `emails.tasks.tell_owners_inbox_suppressed` if the last notice is older than
+  `emails.tasks.tell_owners_inbox_suppressed` with the inbox's hash, unless
+  an owner was told about that inbox within
   `EMAIL_INBOX_NOTICE_INTERVAL_HOURS` (env, default 24). The task holds an
-  advisory lock on the row (`core.db.locks.held_across_calls`), so two copies
-  or two queued tasks run one after the other, and reads the row again
-  (lifted, or the store changed its address: nothing is sent; told within the
-  interval: nothing is sent). It then sends `team.inbox_suppressed` to each
-  of the store's active OWNER memberships on its own, at their own account
-  addresses (read in `public`, where the platform's accounts are): a failure
-  for one owner is logged on that owner's row and the others are still told.
-  `EmailSuppression.owner_notified_at` is stamped only after a notice was
-  sent, so a worker stopped mid-run leaves the notice due and the next event
-  or skip sends it. A transient failure (`core.retry.is_permanent_failure`
-  false) is raised after the other owners are tried, unstamped, and the retry
-  skips the owners already told: `deliver_to` dedupes per recipient by the
-  task id. One the store has suppressed (the inbox itself, when it is also an
-  owner's account address) is skipped and logged by `send_email` like any
-  suppressed address, and a store with nobody to tell logs a
-  `skipped_no_recipient` row; neither stamps. It names the masked address,
-  the setting, the reason, the date and the alerts skipped since, and links to
-  the row.
+  advisory lock on the inbox (`core.db.locks.held_across_calls`), so tasks
+  queued by two skips, and a task's retries, run one after the other, and
+  reads the inbox's holds again (lifted, or the store changed its address:
+  nothing is sent). It then sends `team.inbox_suppressed` to each of the
+  store's active OWNER memberships on its own, at their own account
+  addresses (read in `public`, where the platform's accounts are), skipping
+  an owner told about this inbox within the interval: a failure for one
+  owner is logged on that owner's row and the others are still told. Each
+  owner's outcome is kept in `EmailInboxNotice` (inbox hash, owner hash,
+  time) as soon as it is final: sent, skipped, or refused for good
+  (`core.retry.is_permanent_failure`), which another attempt inside the
+  interval would not change. A transient failure is left unmarked and
+  raised after the other owners are tried, so the retry sends it to that
+  owner alone, and a worker stopped mid-run leaves the rest due for the next
+  event or skip. The marks belong to the inbox, not to a hold: a lift, a
+  restored hold or another team's hold does not tell an owner again inside
+  the interval. One the store has suppressed (the inbox itself, when it is
+  also an owner's account address) is skipped and logged by `send_email`
+  like any suppressed address, and a store with nobody to tell logs a
+  `skipped_no_recipient` row and marks nobody. It names the masked address,
+  the setting, the reason, the date and the alerts skipped since, and links
+  to the row.
 - **The admin.** The store dashboard (`StoreAlerts`, for whoever may view the
   suppression list) and the store profile (`TenantAdmin`, above the tabs, on
   the store's own admin) show one alert per suppressed inbox, built once in
@@ -364,8 +369,9 @@ platform's `public` rows have no store to tell.
   event suppresses it again and the warning returns. If the transport refuses
   the test for good at once (`core.retry.is_permanent_failure`: an SMTP 5xx, a
   Resend 4xx other than 408 and 429), no event follows, so `lift.restore` puts
-  the row back as a hold of ours alone (no team, no `held_since`, the owner's
-  last notice kept so they are not told again at once) and the warning
+  the row back as a hold of ours alone (no team, no `held_since`; the
+  owners' notices are the inbox's, so they are not told again at once) and
+  the warning
   returns; a failure that may pass (an SMTP 4xx, a timeout, a Resend 5xx)
   leaves the address lifted and says the test could not be sent.
 - **`suppression.removed`** (`events.removed`): an address taken off Resend's
@@ -398,9 +404,9 @@ keeps everything, validator `emails.log.validate_retention_days_setting`).
 `emails.tasks.purge_expired_email_logs` deletes through
 `core.retention.delete_in_batches`, in public from beat and per store through
 `tenant.tasks.fanout_purge_expired_email_logs` (`include_suspended=True`);
-events cascade, suppressions and removal times stay. Staging anonymisation
-deletes all four
-tables (`src/devtools/anonymise/rules.py`).
+events cascade; suppressions, removal times and the owners' notice marks
+stay. Staging anonymisation deletes every one of these tables, the opt-outs
+included (`src/devtools/anonymise/rules.py`).
 
 ## Not built yet
 
@@ -435,7 +441,8 @@ tables (`src/devtools/anonymise/rules.py`).
   `tests/utils/store_inboxes.py`): which types go to the
   inboxes, the owners' notice (each event that writes the row, the widening,
   the interval and the task it does not queue, a suppressed owner address
-  skipped, each owner told on their own, the stamp only after a sent notice),
+  skipped, each owner told on their own and marked once final, two tasks
+  for one inbox and a transient failure's retry telling each owner once),
   the dashboard and store-profile alerts, Lift and test with Resend
   mocked at `requests` (the exact request, every answer that keeps the row,
   the store's own key, SMTP, a shopper's row, STAFF, the allowance, holds

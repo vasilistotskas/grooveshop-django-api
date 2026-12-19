@@ -165,8 +165,8 @@ def restore(row: EmailSuppression) -> None:
     refused its test for good at send time. No provider holds it (no event
     follows such a refusal), so it is a hold of ours alone: no team and no
     hold time, and no removal at the provider lifts it. A hold an event
-    wrote meanwhile stays beside it. The owner's last notice is kept, so
-    they are not told again at once."""
+    wrote meanwhile stays beside it. The owners' notices are kept apart
+    (``EmailInboxNotice``), so they are not told again at once."""
     with suppression.lock(row.address_hash):
         EmailSuppression.objects.get_or_create(
             address_hash=row.address_hash,
@@ -177,7 +177,6 @@ def restore(row: EmailSuppression) -> None:
                 "reason": row.reason,
                 "source_log_id": row.source_log_id,
                 "created_by_staff_id": row.created_by_staff_id,
-                "owner_notified_at": row.owner_notified_at,
             },
         )
 

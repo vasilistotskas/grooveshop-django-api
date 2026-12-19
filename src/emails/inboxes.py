@@ -11,9 +11,9 @@ losing its own order alerts, so it is never silent:
   to the setting that names the address (``suppressed``);
 * the store's owners are emailed at their own account addresses (a
   suppressed one is skipped like any other), when the row is written and on
-  a later skip, at most
-  once per ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` (``report``,
-  ``emails.tasks.tell_owners_inbox_suppressed``).
+  a later skip, each owner at most once per
+  ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` per inbox (``report``,
+  ``emails.tasks.tell_owners_inbox_suppressed``, ``EmailInboxNotice``).
 
 Whether an address is an inbox is decided by the address, not by the mail
 that bounced: an owner who once ordered from the store with the same address
@@ -34,7 +34,7 @@ from django_tenants import utils as tenant_utils
 
 from core.utils.i18n import store_language
 from emails import optout
-from emails.models import EmailLog, EmailSuppression
+from emails.models import EmailInboxNotice, EmailLog, EmailSuppression
 from emails.recipients import STORE_INBOX_FIELDS, Recipient
 from emails.registry import registry
 from emails.status import Status
@@ -151,30 +151,55 @@ def inbox_of(suppression: EmailSuppression) -> SuppressedInbox | None:
     )
 
 
-def _interval() -> timedelta:
-    return timedelta(hours=settings.EMAIL_INBOX_NOTICE_INTERVAL_HOURS)
+def oldest_hold(address_hash: str) -> EmailSuppression | None:
+    """The oldest hold that suppresses *address_hash* for every email, the
+    one the store's alerts were first skipped by; ``None`` when there is
+    none (lifted, or marketing only)."""
+    return (
+        EmailSuppression.objects.filter(
+            address_hash=address_hash, scope=Scope.ALL
+        )
+        .order_by("created_at", "pk")
+        .first()
+    )
 
 
-def notice_due(suppression: EmailSuppression, now: datetime) -> bool:
-    """Whether the owners' last notice about *suppression* is older than
-    ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` (or there was none)."""
-    told = suppression.owner_notified_at
-    return told is None or told <= now - _interval()
+def _since(now: datetime) -> datetime:
+    return now - timedelta(hours=settings.EMAIL_INBOX_NOTICE_INTERVAL_HOURS)
+
+
+def told_recently(address_hash: str, now: datetime) -> set[str]:
+    """The owners (by address hash) told about this inbox within
+    ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` of *now*."""
+    return set(
+        EmailInboxNotice.objects.filter(
+            address_hash=address_hash, notified_at__gt=_since(now)
+        ).values_list("recipient_hash", flat=True)
+    )
+
+
+def mark_told(address_hash: str, recipient_hash: str, now: datetime) -> None:
+    """Keep *now* as the time this owner was last told about this inbox."""
+    EmailInboxNotice.objects.update_or_create(
+        address_hash=address_hash,
+        recipient_hash=recipient_hash,
+        defaults={"notified_at": now},
+    )
 
 
 def report(suppression: EmailSuppression) -> None:
-    """Queue the owners' notice for *suppression* when it suppresses one of
-    the bound store's inboxes and the last notice is older than the
-    interval, so a skip inside the interval queues no task. Called when the
-    row is written or widened to ``all`` (``suppression.suppress``) and on
-    every skip because of it (``send_email``); the task checks again under
-    its lock, so copies send once."""
+    """Queue the owners' notice for the inbox *suppression* holds, when it
+    is one of the bound store's inboxes and no owner was told about it
+    within the interval, so a skip inside the interval queues no task.
+    Called when a hold for every email is written (``suppression.suppress``)
+    and on every skip because of one (``send_email``); the task checks
+    each owner again under its lock, so copies tell each owner once."""
     if not named_by(suppression):
         return
-    if not notice_due(suppression, timezone.now()):
+    if told_recently(suppression.address_hash, timezone.now()):
         return
     tenant_celery.dispatch_on_commit(
-        email_tasks.tell_owners_inbox_suppressed, [suppression.pk]
+        email_tasks.tell_owners_inbox_suppressed, [suppression.address_hash]
     )
 
 

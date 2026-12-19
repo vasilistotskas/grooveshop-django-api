@@ -788,7 +788,6 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
         "team",
         "held_since",
         "created_at",
-        "owner_notified_at",
     )
     fields = readonly_fields
     actions_detail = ["lift_and_test"]

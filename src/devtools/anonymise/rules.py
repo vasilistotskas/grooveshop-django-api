@@ -482,6 +482,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "emails.EmailEvent": Delete(),
     "emails.EmailSuppression": Delete(),
     "emails.EmailSuppressionRemoval": Delete(),
+    "emails.EmailInboxNotice": Delete(),
     "admin.LogEntry": Delete(),
     # A share-preview link is a bearer credential to unpublished pages.
     "builder.BuilderPreviewLink": Delete(),

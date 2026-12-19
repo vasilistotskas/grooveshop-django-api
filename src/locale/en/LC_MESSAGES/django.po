@@ -11728,6 +11728,9 @@ msgstr "Platform storefront"
 msgid "Platform superusers"
 msgstr "Platform superusers"
 
+msgid "Platform text"
+msgstr "Platform text"
+
 msgid "Platform update to review"
 msgstr "Platform update to review"
 
@@ -15473,9 +15476,6 @@ msgstr "Text overrides"
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 
-msgid "Text to add"
-msgstr "Text to add"
-
 msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
 
@@ -16210,6 +16210,9 @@ msgstr "The platform manages this text (legal, consent, cookie or error wording)
 
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
+
+msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+msgstr "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 
 msgid "The platform's emails are failing"
 msgstr "The platform's emails are failing"
@@ -20563,9 +20566,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 #~ msgstr "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 
-#~ msgid "Platform text"
-#~ msgstr "Platform text"
-
 #~ msgid "Please provide a valid email address"
 #~ msgstr "Please provide a valid email address"
 
@@ -20769,6 +20769,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Testimonials"
 #~ msgstr "Testimonials"
 
+#~ msgid "Text to add"
+#~ msgstr "Text to add"
+
 #, python-format
 #~ msgid "Thank you for staying connected with %(site_name)s!"
 #~ msgstr "Thank you for shopping with us!"
@@ -20783,9 +20786,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."
-
-#~ msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
-#~ msgstr "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "The previous payment could not be closed."

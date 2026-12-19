@@ -24,10 +24,7 @@ from django.test import TestCase
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
-from page_config.legal_documents import (
-    LEGAL_DOCUMENTS,
-    PRIVACY_SERVER_LOGS_SECTION,
-)
+from page_config.legal_texts import PRIVACY_SERVER_LOGS_SECTION
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
 
@@ -236,14 +233,17 @@ class TestPrivacyServerLogsSection(TestCase):
 
 
 class TestMigrationCopiesMatchTheLiveText(TestCase):
-    """The migration carries its own copies of both texts. The current
-    one must be the live document, or new tenants (seeded by the live
-    module) and migrated tenants would end up on different text."""
+    """The migration carries its own copies of both texts. Its current one
+    was the live document until revision 3 rewrote it, so it is one of the
+    texts ``page_config`` 0042 brings forward: a page this migration left
+    on revision 1 is not stranded there."""
 
-    def test_current_body_is_the_live_privacy_document(self):
-        assert (
-            migration_module.CURRENT_BODY == LEGAL_DOCUMENTS["privacy"]["body"]
+    def test_current_body_is_rewritten_by_the_next_revision(self):
+        rewrite = importlib.import_module(
+            "page_config.migrations.0042_legal_texts_compliance_review"
         )
+
+        assert migration_module.CURRENT_BODY in rewrite.PREVIOUS["privacy"]
 
     def test_current_body_is_the_previous_one_plus_the_section(self):
         assert (

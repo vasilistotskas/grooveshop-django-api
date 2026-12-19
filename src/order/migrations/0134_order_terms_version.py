@@ -2,10 +2,9 @@
 
 Adds only ``Order.terms_version``, nullable: the release still serving never
 names it, and the orders it places during the rollout leave it empty, as
-every order placed before has. Their confirmation reads their acceptance
-rows (``order.confirmation_documents.placed_under_terms``); the next release
-fills the field from those rows, once no writer that leaves it empty is
-serving. No index: nothing looks orders up by it.
+every order placed before has. Their confirmation read their acceptance
+rows until ``0135``, in the next release, filled the field from them. No
+index: nothing looks orders up by it.
 """
 
 import django.db.models.deletion

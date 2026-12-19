@@ -1,0 +1,11 @@
+kind: improved
+area: content
+audience: staff
+feature: null
+guide: /admin/content/pages
+el:
+  title: Νέοι όροι χρήσης, πολιτική απορρήτου και πολιτική cookies
+  body: 'Τα τρία κείμενα γράφτηκαν ξανά μετά από νομικό έλεγχο. Οι σελίδες με το κείμενο της πλατφόρμας ενημερώθηκαν μόνες τους. Αν το κείμενο είναι δικό σας, η σελίδα δεν άλλαξε: το νέο κείμενο είναι στην ενότητα Ενημέρωση της πλατφόρμας προς έλεγχο.'
+en:
+  title: New terms of use, privacy policy and cookie policy
+  body: 'All three texts were rewritten after a legal review. Pages that held the platform text were updated for you. If the text is your own, the page was not changed: the new text is under Platform update to review.'

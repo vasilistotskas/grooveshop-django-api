@@ -10,11 +10,17 @@ from datetime import timedelta
 
 import pytest
 from django.utils import timezone
+from django_tenants.utils import get_public_schema_name
 
 from core.db.locks import LockWaitRanOut
 from emails import events, lift, optout, suppression
 from emails import tasks as email_tasks
-from emails.models import EmailSuppression, EmailSuppressionRemoval
+from emails.models import (
+    EmailEvent,
+    EmailSuppression,
+    EmailSuppressionRemoval,
+)
+from emails.status import Status
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.store_inboxes import (
@@ -22,6 +28,7 @@ from tests.utils.store_inboxes import (
     TEAM,
     alert_log,
     hold_now,
+    provider_event,
     suppressed_row,
 )
 
@@ -282,6 +289,44 @@ class TestOneWriterOfAnAddressAtATime:
             )
 
         assert not EmailSuppression.objects.exists()
+
+    @pytest.mark.django_db(transaction=True)
+    def test_an_event_that_waits_too_long_is_applied_by_its_retry(self):
+        """The event's record and its effects commit together: a lock wait
+        that runs out leaves neither, so the task's retry (it retries a
+        transient database error) applies the event in full instead of
+        finding it recorded and doing nothing."""
+        log = alert_log()
+        payload = events.queued_form(
+            provider_event(
+                log,
+                "email.bounced",
+                get_public_schema_name(),
+                bounce={"type": events.PERMANENT, "subType": "General"},
+            )
+        )
+        assert issubclass(
+            LockWaitRanOut, email_tasks.process_provider_event.autoretry_for
+        )
+
+        with lock_held_elsewhere(self._lock()), pytest.raises(LockWaitRanOut):
+            email_tasks.process_provider_event.run("msg_wait", payload)
+
+        log.refresh_from_db()
+        assert log.status == Status.SENT
+        assert not EmailEvent.objects.exists()
+        assert not EmailSuppression.objects.exists()
+
+        assert email_tasks.process_provider_event.run("msg_wait", payload)
+
+        log.refresh_from_db()
+        assert log.status == Status.BOUNCED
+        assert list(
+            EmailEvent.objects.values_list("provider_event_id", flat=True)
+        ) == ["msg_wait"]
+        assert list(
+            EmailSuppression.objects.values_list("team", "scope", "reason")
+        ) == [(TEAM, suppression.Scope.ALL, suppression.Reason.HARD_BOUNCE)]
 
     @pytest.mark.django_db(transaction=True)
     def test_a_removal_waits(self):

@@ -219,7 +219,11 @@ There is no fallback between the two secrets, and a host with none answers
    the send's write of the id) retries up to four times with backoff, then
    ends as a recorded task failure.
 5. **Dedupe:** `EmailEvent.provider_event_id` is the `svix-id`, unique per
-   schema; a repeated delivery is recorded once and changes nothing.
+   schema; a repeated delivery is recorded once and changes nothing. The
+   record and the effect below commit in one transaction, taken under the
+   address's lock (`suppression.lock`) before any row is written, so a lock
+   wait that runs out (a transient database error the task retries) leaves
+   neither, and the retry applies the event in full.
 6. **Effect:**
 
 | Event | Row status | Also |
@@ -436,7 +440,8 @@ tables (`src/devtools/anonymise/rules.py`).
   (only the endpoint team's older holds, a late older event writing nothing,
   a newer hold surviving a delayed removal, each team's hold of each scope
   apart, a complaint and a bounce around a removal in any order) and the
-  address's lock taken by each writer. `tests_mt/test_email_webhook_routing.py` proves the team each
+  address's lock taken by each writer (an event that waits too long applied
+  by its retry). `tests_mt/test_email_webhook_routing.py` proves the team each
   endpoint records and that a removal reaches only its team's rows, in every
   schema; `tests_mt/test_email_lift_shared_team.py` which other schemas'
   rows hold a lift back.

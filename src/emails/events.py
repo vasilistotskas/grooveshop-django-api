@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Any
 
@@ -297,8 +298,16 @@ def _clear(address_hash: str, team: str, removed_at: datetime) -> None:
 
 
 def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
-    """Record the event and move its row; ``False`` for a duplicate. A
-    suppression it writes is *team*'s hold (:func:`endpoint_team`).
+    """Record the event and apply it to its row, in one transaction;
+    ``False`` for a duplicate. A suppression it writes is *team*'s hold
+    (:func:`endpoint_team`).
+
+    The address's lock (``suppression.lock``) is taken first, before any
+    row is written or locked, so the event's record and its effects (the
+    status, the suppression, a complaint's opt-out) commit together or not
+    at all: a lock wait that runs out (``LockWaitRanOut``, a transient
+    database error the task retries) or any other failure leaves no record,
+    and the retry applies the event in full.
 
     Raises :class:`EmailLogNotFound` when no row matches (yet).
     """
@@ -318,19 +327,28 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
     occurred_at: datetime = (
         parse_datetime(str(payload.get("created_at", ""))) or timezone.now()
     )
-    try:
-        with transaction.atomic():
-            EmailEvent.objects.create(
-                log=log,
-                provider_event_id=svix_id,
-                type=kind,
-                occurred_at=occurred_at,
-                detail=detail,
-            )
-    except IntegrityError:
-        return False  # the same delivery, retried by the provider
-    _move(log, kind, detail, occurred_at)
-    _suppress(log, kind, detail, team=team, occurred_at=occurred_at)
+    address_lock = (
+        suppression.lock(log.recipient_hash)
+        if log.recipient_hash
+        else nullcontext()
+    )
+    with address_lock, transaction.atomic():
+        try:
+            with transaction.atomic():
+                EmailEvent.objects.create(
+                    log=log,
+                    provider_event_id=svix_id,
+                    type=kind,
+                    occurred_at=occurred_at,
+                    detail=detail,
+                )
+        except IntegrityError:
+            return False  # the same delivery, retried by the provider
+        # Read again under the lock: another event of this message may have
+        # moved it since.
+        log.refresh_from_db()
+        _move(log, kind, detail, occurred_at)
+        _suppress(log, kind, detail, team=team, occurred_at=occurred_at)
     return True
 
 

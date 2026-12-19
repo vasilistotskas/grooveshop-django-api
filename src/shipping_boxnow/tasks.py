@@ -40,6 +40,7 @@ from shipping_boxnow.exceptions import (
     BoxNowCancelRefusedError,
     BoxNowConfigError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
 from shipping_boxnow.models.shipment import TERMINAL_STATES
@@ -184,6 +185,32 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
         )
         return {
             "status": "boxnow_not_configured",
+            "order_id": order_id,
+            "message": str(exc),
+        }
+    except BoxNowUnresolvedParcelError as exc:
+        # BoxNow may still hold a parcel staff have not dealt with: a new
+        # one is not created over it, and a retry cannot change that. The
+        # creation alert's usual remedy (fix the locker) would be wrong.
+        logger.error(
+            "BoxNow shipment not created for order %s: %s",
+            order_id,
+            exc,
+            extra={"order_id": order_id},
+        )
+        shipping_alerts.alert_admins_shipment_creation_failed(
+            order_id=order_id,
+            carrier="BoxNow",
+            error=str(exc),
+            remedy=(
+                "Check with BOX NOW for the parcel, cancel it there, then "
+                "press “Release the order's delivery lock” on the BoxNow "
+                "shipment and “Create BoxNow parcel now”."
+            ),
+        )
+        BoxNowUncertainCreation.record_staff_alerted(order_id)
+        return {
+            "status": "unresolved_parcel",
             "order_id": order_id,
             "message": str(exc),
         }

@@ -19,6 +19,7 @@ from shipping_boxnow.exceptions import (
     BoxNowBusyError,
     BoxNowCancelRefusedError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.models import (
     BoxNowShipment,
@@ -557,7 +558,10 @@ class BoxNowCancellation:
         state returns to ``PENDING_CREATION`` and the normal creation path
         issues the new parcel. Refuses unless the parcel is CANCELED, and
         while a parcel created after the cancel is still being cancelled at
-        BoxNow (:meth:`_cancel_at_boxnow_in_flight`).
+        BoxNow (:meth:`_cancel_at_boxnow_in_flight`), and while a parcel BoxNow
+        may still hold is unresolved
+        (``BoxNowMintClaims.holds_an_unresolved_parcel``), judged here on the
+        locked row.
         """
         with transaction.atomic():
             locked = BoxNowShipment.objects.select_for_update().get(
@@ -585,6 +589,15 @@ class BoxNowCancellation:
                         f"BoxNow right now (created {age:.1f}s ago). "
                         "Reissue once that is done."
                     ),
+                )
+            # Judged on the locked row: a parcel recorded since the caller
+            # looked (a cancel that failed meanwhile) is seen here.
+            if BoxNowMintClaims.holds_an_unresolved_parcel(metadata):
+                raise BoxNowUnresolvedParcelError(
+                    f"BoxNow may still hold a parcel for shipment "
+                    f"{locked.pk} that was created after its cancel or "
+                    "beside another: check with BOX NOW and release the "
+                    "order's delivery lock first."
                 )
             if locked.has_parcel:
                 metadata.setdefault("previous_parcels", []).append(

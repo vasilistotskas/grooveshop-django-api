@@ -27,6 +27,7 @@ from shipping_boxnow.exceptions import (
     BoxNowConfigError,
     BoxNowError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.models import (
     BoxNowLocker,
@@ -139,6 +140,20 @@ class BoxNowShipmentCreation:
             # payment all went back, which leaves the order PROCESSING.
             if shipment.order.ships_nothing:
                 raise ShipmentNotNeededError(order.id)
+
+            # A parcel BoxNow may still hold (created after a cancel, or
+            # beside the saved one) is settled by staff first: a new
+            # parcel is not a statement about it. Judged on the locked row.
+            if BoxNowMintClaims.holds_an_unresolved_parcel(
+                shipment.metadata or {}
+            ):
+                raise BoxNowUnresolvedParcelError(
+                    f"BoxNow may still hold a parcel for shipment "
+                    f"{shipment.pk} (order {order.id}) that was created after "
+                    "its cancel or beside another: check with BOX NOW and "
+                    "release the order's delivery lock before a new parcel "
+                    "is created."
+                )
 
             # Before the claim is stamped, so a store that fills the
             # field in can dispatch again at once instead of waiting

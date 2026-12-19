@@ -24,6 +24,7 @@ from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.exceptions import (
     BoxNowAPIError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.services.cancellation import BoxNowCancellation
 from shipping_boxnow.services.claims import BoxNowMintClaims, Release
@@ -305,18 +306,13 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
                 id="canceled-at-boxnow",
             ),
             pytest.param(
-                {"cancel_error": "BoxNow API 503"},
+                {"staff_resolved_at": "2026-11-14T00:00:00+00:00"},
                 timedelta(0),
-                id="cancel-refused",
-            ),
-            pytest.param(
-                {},
-                timedelta(seconds=BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS + 1),
-                id="no-cancel-running-any-more",
+                id="staff-resolved",
             ),
         ],
     )
-    def test_a_reissue_once_that_cancel_is_over_goes_through(
+    def test_a_reissue_once_that_parcel_is_dealt_with_goes_through(
         self, outcome, minted_ago
     ):
         shipment = _pending_shipment(
@@ -337,6 +333,126 @@ class TestAParcelCreatedForAShipmentCanceledMeanwhile:
 
         shipment.refresh_from_db()
         assert shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
+
+    @pytest.mark.parametrize(
+        ("key", "entry"),
+        [
+            pytest.param(
+                "minted_after_cancel",
+                {"cancel_error": "BoxNow API 503"},
+                id="cancel-refused",
+            ),
+            pytest.param(
+                "minted_after_cancel",
+                {},
+                id="no-cancel-running-any-more",
+            ),
+            pytest.param(
+                "orphan_delivery_requests",
+                {},
+                id="a-second-parcel",
+            ),
+        ],
+    )
+    def test_the_reissue_refuses_a_parcel_recorded_since_the_caller_looked(
+        self, key, entry
+    ):
+        """The admin read the shipment with nothing unresolved; the entry
+        is recorded before the reset takes the shipment lock. The reset
+        judges the locked row, not the instance it was handed."""
+        shipment = _pending_shipment()
+        type(shipment).objects.filter(pk=shipment.pk).update(
+            parcel_state=BoxNowParcelState.CANCELED
+        )
+        shipment.refresh_from_db()
+        assert not BoxNowMintClaims.holds_an_unresolved_parcel(
+            shipment.metadata
+        )
+        recorded = {
+            "delivery_request_id": "42224",
+            "parcel_id": "9219709201",
+            "minted_at": (
+                timezone.now()
+                - timedelta(
+                    seconds=BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS + 1
+                )
+            ).isoformat(),
+            **entry,
+        }
+        type(shipment).objects.filter(pk=shipment.pk).update(
+            metadata={key: [recorded]}
+        )
+
+        with pytest.raises(BoxNowUnresolvedParcelError) as refused:
+            BoxNowCancellation.reset_shipment_for_reissue(shipment)
+
+        assert str(shipment.pk) in str(refused.value)
+        shipment.refresh_from_db()
+        assert shipment.parcel_state == BoxNowParcelState.CANCELED
+        assert shipment.metadata == {key: [recorded]}
+
+
+class TestNoParcelIsCreatedOverAnUnresolvedOne:
+    """A creation dispatched before staff were handed an unresolved parcel
+    must not mint another beside it."""
+
+    @pytest.mark.parametrize(
+        "metadata",
+        [
+            pytest.param(
+                {
+                    "orphan_delivery_requests": [
+                        {"delivery_request_id": "42224", "parcel_id": "1"}
+                    ]
+                },
+                id="orphan",
+            ),
+            pytest.param(
+                {
+                    "minted_after_cancel": [
+                        {
+                            "delivery_request_id": "42224",
+                            "parcel_id": "1",
+                            "cancel_error": "BoxNow API 503",
+                        }
+                    ]
+                },
+                id="cancel-refused",
+            ),
+        ],
+    )
+    def test_the_creation_refuses_with_no_call_to_boxnow(self, http, metadata):
+        order = _paid_order()
+        shipment = _pending_shipment(order, **metadata)
+
+        with pytest.raises(BoxNowUnresolvedParcelError):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
+
+        assert http.routes() == []
+        shipment.refresh_from_db()
+        assert shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
+        assert shipment.metadata == metadata
+
+    def test_the_task_tells_staff_and_does_not_retry(self, http):
+        order = _paid_order()
+        _pending_shipment(
+            order,
+            orphan_delivery_requests=[
+                {"delivery_request_id": "42224", "parcel_id": "1"}
+            ],
+        )
+
+        with patch(
+            "shipping.alerts.alert_admins_shipment_creation_failed"
+        ) as alert:
+            result = create_boxnow_shipment_for_order.run(order.id)
+
+        assert result["status"] == "unresolved_parcel"
+        assert result["order_id"] == order.id
+        alert.assert_called_once()
+        assert alert.call_args.kwargs["carrier"] == "BoxNow"
+        assert "Release" in alert.call_args.kwargs["remedy"]
+        assert http.routes() == []
 
 
 class TestStaffAreToldWhenBoxNowCannotBeAsked:

@@ -49,6 +49,7 @@ from tests.utils.checkout_quote import (
     _store_settings,
 )
 from tests.utils.fake_stripe import fake_stripe
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 
 pytestmark = [
@@ -275,6 +276,7 @@ class TestOrderCreation:
                 **_address(checkout),
                 "pay_way_id": checkout.pay_way.id,
                 "terms_accepted": True,
+                "legal_documents": shown_legal_documents(),
                 "expected_total": quote["expectedTotal"],
             },
             format="json",
@@ -607,6 +609,7 @@ class TestTheQuoteTakesWhatTheOrderTakes:
             **_address(checkout),
             "pay_way_id": checkout.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
         }
         quote = checkout.client.post(
             reverse("cart-quote"),

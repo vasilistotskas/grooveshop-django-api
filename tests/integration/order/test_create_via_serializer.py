@@ -30,6 +30,7 @@ from region.factories import RegionFactory
 from shipping.models import ShippingProvider
 from shipping_boxnow.factories import BoxNowLockerFactory
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -66,6 +67,7 @@ class TestOrderCreateSerializerValidation(APITestCase):
         data = {
             "pay_way_id": self.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "first_name": "John",
             "last_name": "Doe",
             "email": "john@example.com",
@@ -87,6 +89,7 @@ class TestOrderCreateSerializerValidation(APITestCase):
         data = {
             "pay_way_id": self.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "first_name": "Jane",
             "last_name": "Doe",
             "email": "jane@example.com",
@@ -321,6 +324,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             **self._base_address(),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
         }
 
         self.client.force_authenticate(user=self.user)
@@ -356,6 +360,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             **self._base_address(),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
         }
 
         self.client.force_authenticate(user=self.user)
@@ -401,6 +406,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
                         **self._base_address(),
                         "pay_way_id": pay_way.id,
                         "terms_accepted": True,
+                        "legal_documents": shown_legal_documents(language),
                     },
                     HTTP_X_CART_ID=str(cart.uuid),
                     HTTP_X_LANGUAGE=language,
@@ -434,6 +440,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             **self._base_address(),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
         }
 
         self.client.force_authenticate(user=self.user)
@@ -469,6 +476,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             **self._base_address(),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
         }
 
         self.client.force_authenticate(user=self.user)
@@ -508,6 +516,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             **self._base_address(),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "shipping_provider_code": "boxnow",
             "shipping_kind": "pickup_point",
             "boxnow_locker_id": "123",
@@ -522,6 +531,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
         """Serializer catches missing pay_way_id before any DB lookup."""
         data = {
             **self._base_address(),
+            "legal_documents": shown_legal_documents(),
             # deliberately no pay_way_id
         }
 
@@ -543,6 +553,7 @@ class TestOrderCreateBothFlowsViaSerializer(APITestCase):
             **self._base_address(),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "floor": FloorChoicesEnum.SECOND_FLOOR,
             "location_type": LocationChoicesEnum.OFFICE,
         }

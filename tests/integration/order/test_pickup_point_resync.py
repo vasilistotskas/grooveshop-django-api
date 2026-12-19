@@ -29,6 +29,7 @@ from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.models import BoxNowLocker
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 from tests.utils.checkout_quote import _checkout
+from tests.utils.legal import shown_legal_documents
 from tests.utils.locker_orders import (
     BUYER,
     default_compartment_size,
@@ -260,6 +261,7 @@ class TestALockerTheCatalogueDoesNotHoldYet:
                 "country_id": locker_checkout.country.alpha_2,
                 "pay_way_id": locker_checkout.pay_way.id,
                 "terms_accepted": True,
+                "legal_documents": shown_legal_documents(),
                 "shipping_kind": "pickup_point",
                 "shipping_provider_code": "boxnow",
                 "boxnow_locker_id": "9" * 65,

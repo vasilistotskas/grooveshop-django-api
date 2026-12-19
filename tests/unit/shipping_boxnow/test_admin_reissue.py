@@ -21,7 +21,7 @@ from kombu.exceptions import OperationalError
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from shipping.services import ShippingService
-from shipping_boxnow.admin import BoxNowShipmentAdmin
+from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
 from shipping_boxnow.enum import BoxNowParcelState
 from shipping_boxnow.exceptions import BoxNowBusyError
 from shipping_boxnow.factories import BoxNowShipmentFactory

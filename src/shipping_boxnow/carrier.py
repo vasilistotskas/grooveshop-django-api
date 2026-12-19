@@ -57,7 +57,7 @@ from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
 from tenant import celery as tenant_celery
-lazy from shipping_boxnow.admin import BoxNowShipmentOrderInline
+lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 

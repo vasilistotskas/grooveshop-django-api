@@ -10,7 +10,7 @@ from django.contrib.admin import AdminSite
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 
-from shipping_boxnow.admin import BoxNowLockerAdmin
+from shipping_boxnow.admin.lockers import BoxNowLockerAdmin
 from shipping_boxnow.models import BoxNowLocker
 
 

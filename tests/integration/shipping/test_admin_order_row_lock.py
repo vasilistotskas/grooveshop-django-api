@@ -26,7 +26,7 @@ from order.factories.order import OrderFactory
 from order.models.order import Order
 from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.models import AcsShipment
-from shipping_boxnow.admin import BoxNowShipmentAdmin
+from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
 from shipping_boxnow.models import BoxNowShipment
 from tests.utils.admin_forms import submit_change_page
 from tests.utils.concurrency import in_thread

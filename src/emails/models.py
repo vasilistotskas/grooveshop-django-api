@@ -262,10 +262,11 @@ class EmailSuppression(TimeStampMixinModel):
     Kept until removed: a protective record, holding only the hash and the
     masked form. ``scope`` says how much it blocks. An address can have
     several holds, each lifted on its own: one per provider team that
-    suppressed it (``team``) and per scope; one written before holds had
-    teams has no team (unknown).
-    The address is blocked while any hold whose scope covers the email is
-    there (``emails.suppression.blocking``).
+    suppressed it (``team``) and per scope. One no provider holds is
+    ``Team.NONE`` (the mail server refused a store's test, from the next
+    release), and one written before holds had teams has no team
+    (unknown). The address is blocked while any hold whose scope covers the
+    email is there (``emails.suppression.blocking``).
     """
 
     class Reason(models.TextChoices):

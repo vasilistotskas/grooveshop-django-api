@@ -7,8 +7,10 @@ a complaint about a newsletter is no reason to withhold a receipt). Rows
 hold a hash and a masked form only, and are kept until removed.
 
 A hold is keyed by the address, the provider team that suppressed it
-(``team``, the team whose endpoint reported the event) and its scope, and
-keeps the time of its team's latest event of that scope (``held_since``).
+(``team``, the team whose endpoint reported the event; ``Team.NONE`` for a
+hold no provider holds, which the next release writes when the mail server
+refuses a store's test) and its scope, and keeps the time of its team's
+latest event of that scope (``held_since``).
 In this release an address still has one row (``address_hash`` is unique
 until the release before stops writing by it): a hold of another team or
 scope widens a marketing one to every email and leaves one for every email

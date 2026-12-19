@@ -327,10 +327,13 @@ class StoreInboxSuppressed:
 
 
 def _team_label(team: str) -> StrOrPromise:
-    """The provider team whose suppressions page lifts the hold: the
-    page opens on the team chosen in the provider's dashboard, so the
-    notice names the team to choose. A store's own team is the one its
-    sending key is in (``emails.resend.api_key``)."""
+    """What lifts the hold, for the operators. A team's hold: that team's
+    suppressions page at the provider, which opens on the team chosen in
+    the dashboard, so the notice names the team to choose (a store's own
+    team is the one its sending key is in, ``emails.resend.api_key``). A
+    hold of unknown team: either team's page (``emails.events._clear``).
+    One no provider holds (``Team.NONE``): a deletion in the store's
+    admin."""
     match team:
         case "":
             return _(

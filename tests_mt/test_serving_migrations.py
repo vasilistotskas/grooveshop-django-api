@@ -7,7 +7,8 @@ before it still serves every schema. ``record_serving_migrations`` (the
 PostSync hook) recorded that release in each schema; the preflight leaves out
 what each schema applied beyond its record, with the real router deciding
 which operations a schema runs (``shipping`` is a store app, so ``public``
-has no finding for it). Each case migrates inside the test's transaction.
+has no finding for it). Each case migrates inside the test's transaction,
+and the counts come from each schema's loader and record.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from core.db.serving_migrations import schema_names
+from core.db.serving_migrations import read_record, schema_names, use_schema
 from tests.utils.migrations import migrate
 
 NOTIFICATION_SERVES = (
@@ -56,6 +57,22 @@ def _served_at(target: tuple[str, str]) -> None:
     call_command("record_serving_migrations", stdout=StringIO())
 
 
+def _line(schema_name: str) -> str:
+    """The schema's preflight line, from its loader and record: every node
+    of the graph outside what the record and the schema share is pending."""
+    with schema_context(schema_name):
+        use_schema(connection, schema_name)
+        record = read_record(connection)
+        loader = MigrationLoader(connection)
+    assert record is not None
+    graph = frozenset(loader.graph.nodes)
+    applied = frozenset(loader.applied_migrations)
+    line = f"{schema_name}: {len(graph - (applied & record))} pending"
+    if beyond := len((applied & graph) - record):
+        line += f", {beyond} applied that the serving release does not have"
+    return line
+
+
 @pytest.mark.django_db
 def test_a_retry_with_public_done_and_a_store_half_done_passes(mt_tenant):
     _served_at(NOTIFICATION_SERVES)
@@ -65,16 +82,8 @@ def test_a_retry_with_public_done_and_a_store_half_done_passes(mt_tenant):
 
     call_command("migration_preflight", stdout=out, stderr=StringIO())
 
-    public = get_public_schema_name()
-    note = "applied that the serving release does not have"
     assert out.getvalue().splitlines() == [
-        f"{public}: 2 pending, 2 {note}",
-        *(
-            f"{name}: 2 pending, 1 {note}"
-            if name == mt_tenant.schema_name
-            else f"{name}: 2 pending"
-            for name in _stores()
-        ),
+        *(_line(name) for name in [get_public_schema_name(), *_stores()]),
         "migration preflight: safe",
     ]
 

@@ -1,35 +1,56 @@
-"""Which migrations the release that serves a schema has.
+"""Which migrations the releases that may serve a schema have.
 
 A deploy migrates before its pods roll (the Argo CD PreSync hook), so what a
 schema has applied is the serving release's migrations only while no deploy
-is half done. One that stopped after committing some migrations (a lock
-timeout), that failed after ``migrate_schemas`` (a later gate of the hook, the
-rollout), or a rollback of the image to an earlier release, leaves migrations
-applied that no serving pod has.
+is half done. An attempt that stopped after committing some migrations (a
+lock timeout) or failed after ``migrate_schemas`` (a later gate of the hook)
+leaves applied migrations no pod has: the release before still serves. A
+hook that passed is followed by a rolling update, which can stall part way
+or leave the sync unhealthy, so the new release may serve beside the old
+one, or alone, without the sync ever confirming it. A rollback of the image
+leaves the newer release's migrations applied while the older one serves.
 
-``record_serving_migrations`` runs as the PostSync hook, which Argo CD runs
-only once the sync's resources are healthy, so the image that runs it is the
-one that serves. It records in each schema what that image's migration graph
-holds of what the schema has applied. ``migration_preflight`` reads it: a
-migration of the deploy's graph that the schema has applied and the record
-lacks is not the serving release's (``docs/migrations.md``).
+So each schema keeps two records, kept out of the migration state as
+``django_migrations`` is (``MigrationRecorder``), and a schema dropped with
+its store takes them along:
 
-The record is a table of its own in each schema, kept out of the migration
-state as ``django_migrations`` is (``MigrationRecorder``), so a schema dropped
-with its store takes its record along. Every function takes the connection
-and works on the schema it is set to.
+* the record (``serving_migrations``): what the graph of the release that
+  serves holds of what the schema has applied. ``record_serving_migrations``
+  writes it as the PostSync hook, which Argo CD runs only once the sync's
+  resources are healthy, so the image that runs it is the one that serves;
+  it also clears the markers below.
+* the markers (``serving_migrations_unconfirmed``): one per release whose
+  PreSync hook finished every migration step, with the same content for its
+  graph, written by ``mark_migrations_may_serve`` as the hook's last step.
+  Such a release may serve until a PostSync hook confirms one.
+
+``migration_preflight`` judges a deploy from the record, and from each
+pending marker as well (``docs/migrations.md``). Both writers hold one
+transaction-level advisory lock. Every function takes the connection and
+works on the schema it is set to.
 """
 
 from __future__ import annotations
 
+import hashlib
+import zlib
+from collections import defaultdict
+from collections.abc import Callable
+
 from django.apps.registry import Apps
-from django.db import models
+from django.db import models, transaction
 from django.db.backends.base.base import BaseDatabaseWrapper
-from django_tenants.utils import get_public_schema_name, get_tenant_model
+from django.db.migrations.loader import MigrationLoader
+from django_tenants import utils as tenant_utils
 
 from core.db.migration_safety import MigrationKey
 
 type Keys = frozenset[MigrationKey]
+
+_apps = Apps()
+
+# pg_advisory_xact_lock's key: a stable number of this module's own.
+LOCK_KEY = zlib.crc32(b"serving_migrations")
 
 
 class ServingMigration(models.Model):
@@ -39,19 +60,49 @@ class ServingMigration(models.Model):
     name = models.CharField(max_length=255)
 
     class Meta:
-        apps = Apps()
+        apps = _apps
         app_label = "serving_migrations"
         db_table = "serving_migrations"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["app", "name"], name="serving_migrations_unique"
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.app}.{self.name}"
 
 
+class UnconfirmedMigration(models.Model):
+    """One migration of a release that may serve this schema: its PreSync
+    hook finished, and no PostSync hook has confirmed a release since."""
+
+    # The SHA-256 of the release's sorted keys, so marking the same release
+    # twice writes one marker.
+    release = models.CharField(max_length=64)
+    app = models.CharField(max_length=255)
+    name = models.CharField(max_length=255)
+
+    class Meta:
+        apps = _apps
+        app_label = "serving_migrations"
+        db_table = "serving_migrations_unconfirmed"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["release", "app", "name"],
+                name="serving_migrations_unconfirmed_unique",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.release[:12]} {self.app}.{self.name}"
+
+
 def schema_names(connection: BaseDatabaseWrapper) -> list[str]:
     """``public`` first, then every tenant row — ``migrate_schemas``'s set."""
-    public = get_public_schema_name()
+    public = tenant_utils.get_public_schema_name()
     connection.set_schema_to_public()
-    tenant_model = get_tenant_model()
+    tenant_model = tenant_utils.get_tenant_model()
     if (
         tenant_model._meta.db_table
         not in connection.introspection.table_names()
@@ -73,16 +124,32 @@ def use_schema(connection: BaseDatabaseWrapper, schema_name: str) -> None:
     connection.set_schema(schema_name, include_public=False)
 
 
-def _has_table(connection: BaseDatabaseWrapper) -> bool:
+def release_keys(connection: BaseDatabaseWrapper) -> Keys:
+    """What this image's graph holds of the applied migrations of the
+    schema the connection is set to."""
+    loader = MigrationLoader(connection)
+    return frozenset(loader.applied_migrations) & frozenset(loader.graph.nodes)
+
+
+def _has_table(
+    connection: BaseDatabaseWrapper, model: type[models.Model]
+) -> bool:
     with connection.cursor() as cursor:
         tables = connection.introspection.table_names(cursor)
-    return ServingMigration._meta.db_table in tables
+    return model._meta.db_table in tables
+
+
+def _ensure_table(
+    connection: BaseDatabaseWrapper, model: type[models.Model]
+) -> None:
+    if not _has_table(connection, model):
+        with connection.schema_editor() as editor:
+            editor.create_model(model)
 
 
 def read_record(connection: BaseDatabaseWrapper) -> Keys | None:
-    """The record of the schema the connection is set to; ``None`` when it
-    has none."""
-    if not _has_table(connection):
+    """The record; ``None`` when the schema has none."""
+    if not _has_table(connection, ServingMigration):
         return None
     return frozenset(
         ServingMigration.objects.using(connection.alias).values_list(
@@ -91,14 +158,71 @@ def read_record(connection: BaseDatabaseWrapper) -> Keys | None:
     )
 
 
+def read_unconfirmed(connection: BaseDatabaseWrapper) -> list[Keys]:
+    """Every pending marker, in a stable order."""
+    if not _has_table(connection, UnconfirmedMigration):
+        return []
+    releases: dict[str, set[MigrationKey]] = defaultdict(set)
+    rows = UnconfirmedMigration.objects.using(connection.alias).values_list(
+        "release", "app", "name"
+    )
+    for release, app, name in rows:
+        releases[release].add((app, name))
+    return [frozenset(releases[release]) for release in sorted(releases)]
+
+
 def write_record(connection: BaseDatabaseWrapper, keys: Keys) -> None:
-    """Make ``keys`` the record of the schema the connection is set to,
-    replacing the one before."""
-    if not _has_table(connection):
-        with connection.schema_editor() as editor:
-            editor.create_model(ServingMigration)
+    """Make ``keys`` the record, replacing the one before, and clear every
+    marker: the release that serves is confirmed."""
+    _ensure_table(connection, ServingMigration)
     rows = ServingMigration.objects.using(connection.alias)
     rows.all().delete()
     rows.bulk_create(
         ServingMigration(app=app, name=name) for app, name in sorted(keys)
     )
+    if _has_table(connection, UnconfirmedMigration):
+        UnconfirmedMigration.objects.using(connection.alias).all().delete()
+
+
+def write_unconfirmed(connection: BaseDatabaseWrapper, keys: Keys) -> None:
+    """Add the marker of a release whose graph holds ``keys`` of what the
+    schema has applied, unless it is pending already."""
+    _ensure_table(connection, UnconfirmedMigration)
+    release = hashlib.sha256(
+        "\n".join(f"{app}.{name}" for app, name in sorted(keys)).encode()
+    ).hexdigest()
+    rows = UnconfirmedMigration.objects.using(connection.alias)
+    if rows.filter(release=release).exists():
+        return
+    rows.bulk_create(
+        UnconfirmedMigration(release=release, app=app, name=name)
+        for app, name in sorted(keys)
+    )
+
+
+def write_every_schema(
+    connection: BaseDatabaseWrapper,
+    write: Callable[[BaseDatabaseWrapper, Keys], None],
+) -> list[tuple[str, int | None]]:
+    """``write`` this image's keys in every schema, in one transaction
+    under the advisory lock. Returns each schema with the number of keys
+    written, or ``None`` for one whose store was deleted after the tenant
+    rows were read."""
+    written: list[tuple[str, int | None]] = []
+    try:
+        with transaction.atomic(using=connection.alias):
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK_KEY])
+            for schema_name in schema_names(connection):
+                if not tenant_utils.schema_exists(
+                    schema_name, connection.alias
+                ):
+                    written.append((schema_name, None))
+                    continue
+                use_schema(connection, schema_name)
+                keys = release_keys(connection)
+                write(connection, keys)
+                written.append((schema_name, len(keys)))
+    finally:
+        connection.set_schema_to_public()
+    return written

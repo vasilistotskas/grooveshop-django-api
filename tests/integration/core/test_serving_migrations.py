@@ -1,32 +1,48 @@
-"""``record_serving_migrations`` and the preflight that judges from its record.
+"""The serving records and the preflight that judges from them.
 
-A deploy migrates in the PreSync hook and its pods roll only once the sync is
-healthy, so what a schema has applied is not always what serves it: an attempt
-that stopped half way, a hook that failed after ``migrate_schemas``, and a
-rollback of the image all leave migrations applied that no serving pod has.
-The PostSync hook records what serves; the preflight leaves out of the
-applied set every migration of its graph the record lacks.
+A deploy migrates in the PreSync hook and its pods roll only once the hook
+passed, so what a schema has applied is not always what serves it: an
+attempt that stopped half way, or a hook that failed after
+``migrate_schemas``, leaves migrations applied that no pod has. A hook that
+passed starts a rollout that may stall or never be confirmed, and a rollback
+leaves the newer release's migrations applied. The PostSync hook records
+what serves (``record_serving_migrations``); the PreSync hook's last step
+marks a release that may serve (``mark_migrations_may_serve``). The
+preflight judges from the record and from every pending marker.
 
 Each case migrates the test database back and forth inside the ``TestCase``
 transaction (transactional DDL), so the worker's database ends where it began.
 The real graph supplies both shapes: ``notification`` 0021 adds a column and
 0022 builds a unique constraint on it in a migration of its own; ``shipping``
 0027 takes a column out of state and 0028 drops it with ``contract_of`` 0027.
+A release older than the test's graph is a loader without a migration and
+everything that depends on it. Counts are derived from the loader, so a
+migration added later to these apps keeps the cases true.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from io import StringIO
 
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.loader import MigrationLoader
 from django.test import TestCase
 from django_tenants.utils import get_public_schema_name
 
-from core.db.serving_migrations import Keys, read_record, use_schema
+from core.db.serving_migrations import (
+    LOCK_KEY,
+    Keys,
+    ServingMigration,
+    read_record,
+    read_unconfirmed,
+    use_schema,
+)
+from tenant.models import Tenant
 from tests.utils.migrations import migrate
 
 NOTIFICATION_SERVES = (
@@ -38,22 +54,51 @@ NOTIFICATION_UNIQUE = ("notification", "0022_notification_dispatch_key_unique")
 SHIPPING_SERVES = ("shipping", "0026_shipping_rate_zone_rerun")
 SHIPPING_EXPAND = ("shipping", "0027_shipping_rate_country_out_of_state")
 SHIPPING_CONTRACT = ("shipping", "0028_shipping_rate_drop_country_column")
+LOADER = "core.db.serving_migrations.MigrationLoader"
+
+UNIQUE_BLOCK = (
+    "BLOCK notification.0022_notification_dispatch_key_unique: Create "
+    "unique constraint notification_dispatch_key_unique on notification "
+    "(concurrently when not already in a transaction; refuses existing "
+    "duplicates)"
+)
+CONTRACT_BLOCK = (
+    "BLOCK shipping.0028_shipping_rate_drop_country_column: Raw SQL operation"
+)
+CONTRACT_PENDING = (
+    "      contract_of shipping.0027_shipping_rate_country_out_of_state is "
+    "pending in this same deploy; deploy the release that contains it first"
+)
 
 
 def _migrate_to_the_end() -> None:
     migrate(*MigrationLoader(connection).graph.leaf_nodes())
 
 
-def _record() -> str:
+def _record(*older: tuple[str, str]) -> str:
+    """The PostSync hook, run by a release whose graph lacks ``older``."""
+    return _call("record_serving_migrations", older)
+
+
+def _mark(*older: tuple[str, str]) -> str:
+    """The PreSync hook's last step, run by a release whose graph lacks
+    ``older``."""
+    return _call("mark_migrations_may_serve", older)
+
+
+def _call(command: str, older: tuple[tuple[str, str], ...]) -> str:
     out = StringIO()
-    call_command("record_serving_migrations", stdout=out)
+    with pytest.MonkeyPatch.context() as patch:
+        if older:
+            patch.setattr(LOADER, _loader_without(*older))
+        call_command(command, stdout=out)
     return out.getvalue()
 
 
-def _record_of_public() -> Keys | None:
+def _in_public[T](read: Callable[[BaseDatabaseWrapper], T]) -> T:
     use_schema(connection, get_public_schema_name())
     try:
-        return read_record(connection)
+        return read(connection)
     finally:
         connection.set_schema_to_public()
 
@@ -63,24 +108,52 @@ def _applied_in_the_graph() -> Keys:
     return frozenset(loader.applied_migrations) & frozenset(loader.graph.nodes)
 
 
-def _preflight() -> str:
+def _line(record: Keys, unconfirmed: int = 0) -> str:
+    """Public's preflight line, from the loader: every node of the graph
+    outside what the record and the schema share is pending."""
+    loader = MigrationLoader(connection)
+    graph = frozenset(loader.graph.nodes)
+    applied = frozenset(loader.applied_migrations)
+    line = f"{get_public_schema_name()}: {len(graph - (applied & record))} "
+    line += "pending"
+    if beyond := len((applied & graph) - record):
+        line += f", {beyond} applied that the serving release does not have"
+    if unconfirmed:
+        line += (
+            f"; judged too from {unconfirmed} release(s) that may serve, "
+            "unconfirmed"
+        )
+    return line
+
+
+def _preflight() -> list[str]:
     out = StringIO()
     call_command("migration_preflight", stdout=out, stderr=StringIO())
-    return out.getvalue()
+    return out.getvalue().splitlines()
 
 
-def _refusal() -> list[str]:
-    err = StringIO()
+def _public_and_verdict(lines: list[str]) -> list[str]:
+    """Public's line and the verdict: this lane's store rows have schemas
+    with nothing applied, whose lines say only how much is pending."""
+    return [lines[0], lines[-1]]
+
+
+def _refusal() -> tuple[list[str], list[str]]:
+    out, err = StringIO(), StringIO()
     with pytest.raises(CommandError, match="would break the release"):
-        call_command("migration_preflight", stdout=StringIO(), stderr=err)
-    return err.getvalue().splitlines()
+        call_command("migration_preflight", stdout=out, stderr=err)
+    return out.getvalue().splitlines(), err.getvalue().splitlines()
 
 
-class TestTheRecord(TestCase):
+def _blocks(lines: list[str]) -> list[str]:
+    return [line for line in lines if line.startswith("BLOCK ")]
+
+
+class TestTheRecords(TestCase):
     def test_it_records_what_the_schema_applied_of_the_graph(self):
         out = _record()
 
-        assert _record_of_public() == _applied_in_the_graph()
+        assert _in_public(read_record) == _applied_in_the_graph()
         assert out.splitlines()[0] == (
             f"{get_public_schema_name()}: {len(_applied_in_the_graph())} "
             "recorded"
@@ -92,44 +165,160 @@ class TestTheRecord(TestCase):
 
         _record()
 
-        record = _record_of_public()
+        record = _in_public(read_record)
         assert record == _applied_in_the_graph()
         assert NOTIFICATION_COLUMN not in record
 
-    def test_the_preflight_writes_no_record(self):
+    def test_the_preflight_writes_nothing(self):
         migrate(NOTIFICATION_SERVES)
 
         _preflight()
 
-        assert _record_of_public() is None
+        assert _in_public(read_record) is None
+        assert _in_public(read_unconfirmed) == []
 
-
-class TestJudgedFromTheServingRelease(TestCase):
-    def test_a_retry_after_a_partial_apply_passes(self):
-        # The first attempt committed 0021; 0022 timed out on its lock.
+    def test_a_mark_adds_the_release_beside_the_record(self):
         migrate(NOTIFICATION_SERVES)
         _record()
         migrate(NOTIFICATION_COLUMN)
 
-        out = _preflight()
+        out = _mark()
 
-        assert (
-            "public: 2 pending, 1 applied that the serving release does not "
-            "have\n"
-        ) in out
-        assert out.endswith("migration preflight: safe\n")
+        assert _in_public(read_unconfirmed) == [_applied_in_the_graph()]
+        assert NOTIFICATION_COLUMN not in _in_public(read_record)
+        assert out.splitlines()[0] == (
+            f"{get_public_schema_name()}: {len(_applied_in_the_graph())} marked"
+        )
+
+    def test_marking_the_same_release_twice_keeps_one_marker(self):
+        _mark()
+
+        _mark()
+
+        assert _in_public(read_unconfirmed) == [_applied_in_the_graph()]
+
+    def test_a_record_clears_the_markers(self):
+        migrate(NOTIFICATION_COLUMN)
+        _mark()
+        _mark(NOTIFICATION_COLUMN)
+
+        _record()
+
+        assert _in_public(read_unconfirmed) == []
+
+    def test_a_store_deleted_since_the_rows_were_read_is_skipped(self):
+        # Its row is still listed and its schema is gone: a store deleted
+        # between the listing and its write.
+        gone = Tenant(
+            schema_name="gone_store",
+            name="Gone",
+            slug="gone",
+            owner_email="gone@example.com",
+        )
+        gone.auto_create_schema = False
+        gone.save()
+
+        lines = _record().splitlines()
+
+        assert "gone_store: gone, skipped" in lines
+        assert _in_public(read_record) == _applied_in_the_graph()
+
+    def test_a_migration_is_recorded_once(self):
+        _record()
+        app, name = NOTIFICATION_COLUMN
+
+        use_schema(connection, get_public_schema_name())
+        try:
+            with pytest.raises(IntegrityError), transaction.atomic():
+                ServingMigration.objects.create(app=app, name=name)
+        finally:
+            connection.set_schema_to_public()
+
+
+def _holds_the_lock() -> bool:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' "
+            "AND pid = pg_backend_pid() AND objid = %s",
+            [LOCK_KEY],
+        )
+        return cursor.fetchone() == (1,)
+
+
+# A transaction-level lock lasts until the class's transaction ends, so each
+# writer is checked in a class of its own.
+class TestTheRecordTakesTheLock(TestCase):
+    def test_it_holds_the_advisory_lock(self):
+        assert not _holds_the_lock()
+
+        _record()
+
+        assert _holds_the_lock()
+
+
+class TestTheMarkTakesTheLock(TestCase):
+    def test_it_holds_the_advisory_lock(self):
+        assert not _holds_the_lock()
+
+        _mark()
+
+        assert _holds_the_lock()
+
+
+class TestJudgedFromTheServingRelease(TestCase):
+    def test_a_retry_after_a_partial_apply_passes(self):
+        # The first attempt committed 0021; 0022 timed out on its lock, so
+        # the hook never reached its last step and marked nothing.
+        migrate(NOTIFICATION_SERVES)
+        _record()
+        migrate(NOTIFICATION_COLUMN)
+
+        lines = _preflight()
+
+        assert _in_public(read_unconfirmed) == []
+        assert _public_and_verdict(lines) == [
+            _line(_in_public(read_record)),
+            "migration preflight: safe",
+        ]
 
     def test_without_a_record_what_is_applied_serves(self):
         migrate(NOTIFICATION_COLUMN)
 
-        lines = _refusal()
+        _out, err = _refusal()
 
-        assert lines[0] == (
-            "BLOCK notification.0022_notification_dispatch_key_unique: "
-            "Create unique constraint notification_dispatch_key_unique on "
-            "notification (concurrently when not already in a transaction; "
-            "refuses existing duplicates)"
-        )
+        assert err[0] == UNIQUE_BLOCK
+
+    def test_a_release_whose_hook_finished_counts_as_serving(self):
+        # The hook of the release with 0021 finished and marked it; its
+        # rollout never became healthy, so the record still names the one
+        # before. Its pods may serve: 0022 constrains a column they write.
+        migrate(NOTIFICATION_SERVES)
+        _record()
+        migrate(NOTIFICATION_COLUMN)
+        _mark(NOTIFICATION_UNIQUE)
+
+        out, err = _refusal()
+
+        assert out[0] == _line(_in_public(read_record), unconfirmed=1)
+        assert _blocks(err) == [UNIQUE_BLOCK]
+
+    def test_a_confirmed_rollback_judges_from_the_record_alone(self):
+        # The release with 0021 marked itself and never became healthy; the
+        # pin went back to the release before, whose hook marked its graph
+        # and whose PostSync hook recorded it. Then the deploy is pinned
+        # again: judged from the release that serves, as an accurate record.
+        migrate(NOTIFICATION_COLUMN)
+        _mark(NOTIFICATION_UNIQUE)
+        _mark(NOTIFICATION_COLUMN)
+        _record(NOTIFICATION_COLUMN)
+
+        lines = _preflight()
+
+        assert NOTIFICATION_COLUMN not in _in_public(read_record)
+        assert _public_and_verdict(lines) == [
+            _line(_in_public(read_record)),
+            "migration preflight: safe",
+        ]
 
     def test_a_contract_after_a_hook_that_failed_past_migrate_is_refused(self):
         # The deploy applied its expand everywhere, then a later gate of the
@@ -139,19 +328,26 @@ class TestJudgedFromTheServingRelease(TestCase):
         _record()
         _migrate_to_the_end()
 
-        lines = _refusal()
+        _out, err = _refusal()
 
-        assert [line for line in lines if line[:6] == "BLOCK "] == [
-            (
-                "BLOCK shipping.0028_shipping_rate_drop_country_column: Raw "
-                "SQL operation"
-            )
-        ]
-        assert (
-            "      contract_of shipping.0027_shipping_rate_country_out_of_"
-            "state is pending in this same deploy; deploy the release that "
-            "contains it first"
-        ) in lines
+        assert _blocks(err) == [CONTRACT_BLOCK]
+        assert CONTRACT_PENDING in err
+
+    def test_a_contract_after_a_rollback_whose_postsync_failed_is_refused(
+        self,
+    ):
+        # The release with the expand served and was recorded; the image
+        # rolled back to the release before it, whose hook marked its graph
+        # and whose PostSync hook failed. That release may serve, and reads
+        # the column the contract drops.
+        migrate(SHIPPING_EXPAND)
+        _record(SHIPPING_CONTRACT)
+        _mark(SHIPPING_EXPAND)
+
+        _out, err = _refusal()
+
+        assert _blocks(err) == [CONTRACT_BLOCK]
+        assert CONTRACT_PENDING in err
 
     def test_a_retry_still_refuses_an_unsafe_pending_migration(self):
         migrate(
@@ -160,9 +356,9 @@ class TestJudgedFromTheServingRelease(TestCase):
         _record()
         migrate(NOTIFICATION_COLUMN)
 
-        lines = _refusal()
+        _out, err = _refusal()
 
-        assert [line for line in lines if line[:6] == "BLOCK "] == [
+        assert _blocks(err) == [
             "BLOCK blog.0037_remove_shared_seo_fields: Remove field "
             f"shared_seo_{field} from blogpost"
             for field in ("description", "keywords", "title")
@@ -173,28 +369,29 @@ class TestJudgedFromTheServingRelease(TestCase):
         # the release before, whose graph has neither 0021 nor 0022, and its
         # PostSync hook recorded what serves. Then the deploy is pinned again.
         migrate(NOTIFICATION_COLUMN)
-        with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(
-                "core.management.commands.record_serving_migrations."
-                "MigrationLoader",
-                _loader_without(NOTIFICATION_UNIQUE, NOTIFICATION_COLUMN),
-            )
-            _record()
+        _record(NOTIFICATION_COLUMN)
 
-        assert NOTIFICATION_COLUMN not in _record_of_public()
-        assert (
-            "public: 2 pending, 1 applied that the serving release does not "
-            "have\n"
-        ) in _preflight()
+        lines = _preflight()
+
+        record = _in_public(read_record)
+        assert NOTIFICATION_COLUMN not in record
+        assert _public_and_verdict(lines) == [
+            _line(record),
+            "migration preflight: safe",
+        ]
 
 
 def _loader_without(*keys: tuple[str, str]) -> type[MigrationLoader]:
-    """A loader whose graph lacks ``keys``, leaves first: an older image."""
+    """A loader whose graph lacks ``keys`` and every migration that depends
+    on them, in any app: an older image, whatever was added since."""
 
     class OlderLoader(MigrationLoader):
         def build_graph(self) -> None:
             super().build_graph()
-            for key in keys:
+            newer = {
+                node for key in keys for node in self.graph.backwards_plan(key)
+            }
+            for key in newer:
                 node = self.graph.node_map.pop(key)
                 for parent in node.parents:
                     parent.children.discard(node)

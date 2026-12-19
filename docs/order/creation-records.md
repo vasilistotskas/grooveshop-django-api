@@ -274,6 +274,42 @@ at the terms of this placement.
   the page or the store's setup changes a generated block, and never changed or deleted (`PROTECT` from both the
   acceptance and the page). The admin shows the order's acceptances inline,
   and every version read-only under Content → Accepted legal texts.
+  `LegalDocumentVersion.objects.in_force` and the content page's response
+  read a text through one function, `served_text`, so what a page serves and
+  what an order records are the same title and body.
+- **The text the buyer was shown** (#1140). The storefront caches a content
+  page (ten minutes, then served stale while it revalidates) and the agent
+  gateway links it, so a buyer can read a text that an edit, or a store
+  change that rewrites a generated block, has since replaced. The content
+  page's response (`ContentPageDetailSerializer.content_hashes`, on the wire
+  `contentHashes`) carries, for a page in `CHECKOUT_CONSENT_SLUGS`, the
+  `legal_text_hash` of the text it serves in each language, keyed by
+  language code (a language whose body shows nothing is left out); any
+  other page has `null`. The request sends back what it showed:
+  `legalDocuments: [{slug, contentHash}]`
+  (`OrderCreateFromCartSerializer.legal_documents`), the hash of the
+  order's language, each of `CHECKOUT_CONSENT_SLUGS` once. A slug outside
+  them is refused 400 `invalid_choice`, a hash that is not 64 lowercase hex
+  digits `invalid`, a slug named twice `legal_document_repeated`, one left
+  out `legal_document_missing`. `OrderLegalAcceptanceService.accept`
+  compares each with the version in force in the order's language, after
+  resolving it and before anything is created (a resumed order included):
+  a difference answers **409** `{detail, error: {type:
+  "invalid_order_data", documents: [slug, ...]}, code:
+  "legal_document_changed"}`, naming every text that changed in
+  `CHECKOUT_CONSENT_SLUGS` order, and creates no order, no acceptance and so
+  no payment. The client shows the texts again (fetched fresh) and places
+  the order with their new hashes. The version rows the comparison resolved
+  stay: they are the texts in force, shared by every acceptance of them.
+  - **A code, not an enum value.** As `cart_changed`,
+    `legal_document_changed` is sent under `error.type`
+    `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)
+    until the storefront and the gateway in production list it.
+  - **Two releases.** The field is optional in its first release: without
+    it the order records the texts in force, as before. It becomes required
+    once the storefront and the agent gateway in production and staging send
+    it on every order (the accepted break "a request field every live
+    consumer already sends becomes required", `api-contract/README.md`).
 - **How.** `source` is `agent_checkout` when the request carries the
   agent gateway's shared secret (`X-Internal-Gateway`,
   `is_internal_caller`), whose UCP/ACP checkouts link both documents for

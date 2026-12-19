@@ -41,16 +41,10 @@ TEXTS = {
 }
 
 
-@pytest.mark.django_db
-@patch(
-    "order.checkout.validation.CheckoutValidation.validate_shipping_address",
-    return_value=None,
-)
-@patch(
-    "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout",
-    return_value={"valid": True, "errors": [], "warnings": []},
-)
-class TestOrderLegalAcceptanceOnCreate(APITestCase):
+class _LegalCheckout(APITestCase):
+    """A store with both checkout legal texts in two languages, and a
+    signed-in buyer's cart."""
+
     def setUp(self):
         super().setUp()
         patcher = patch(
@@ -137,6 +131,17 @@ class TestOrderLegalAcceptanceOnCreate(APITestCase):
             for row in rows
         }
 
+
+@pytest.mark.django_db
+@patch(
+    "order.checkout.validation.CheckoutValidation.validate_shipping_address",
+    return_value=None,
+)
+@patch(
+    "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout",
+    return_value={"valid": True, "errors": [], "warnings": []},
+)
+class TestOrderLegalAcceptanceOnCreate(_LegalCheckout):
     def test_the_checkout_consent_records_both_texts_in_force(self, *_mocks):
         response = self._post(self._cod(), termsAccepted=True)
 
@@ -256,3 +261,226 @@ class TestOrderLegalAcceptanceOnCreate(APITestCase):
             "required"
         )
         assert not Order.objects.exists()
+
+
+@pytest.mark.django_db
+@patch(
+    "order.checkout.validation.CheckoutValidation.validate_shipping_address",
+    return_value=None,
+)
+@patch(
+    "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout",
+    return_value={"valid": True, "errors": [], "warnings": []},
+)
+class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
+    """``legalDocuments`` names the version of each text the buyer was
+    shown, as the content page served it (``contentHashes``). A version
+    that is not the one in force refuses the order (409
+    ``legal_document_changed``) before anything is created; without the
+    field, the order records the texts in force (#1140)."""
+
+    def _served(self, language="el") -> list[dict[str, str]]:
+        """``legalDocuments`` as a client builds it from the pages it
+        showed in *language*."""
+        shown = []
+        for slug in ("terms", "privacy"):
+            response = self.client.get(f"/api/v1/content-page/{slug}")
+            assert response.status_code == status.HTTP_200_OK
+            shown.append(
+                {
+                    "slug": slug,
+                    "contentHash": response.json()["contentHashes"][language],
+                }
+            )
+        return shown
+
+    def _edit(self, slug, body, language="el"):
+        translation = ContentPageTranslation.objects.get(
+            master=self.pages[slug], language_code=language
+        )
+        translation.body = body
+        translation.save()
+
+    def _recorded_hashes(self, order_id) -> dict[str, str]:
+        return {
+            row.document.page.slug: row.document.content_hash
+            for row in OrderLegalAcceptance.objects.filter(
+                order_id=order_id
+            ).select_related("document__page")
+        }
+
+    def _changed(self, response, documents):
+        assert response.status_code == status.HTTP_409_CONFLICT
+        assert response.json()["code"] == "legal_document_changed"
+        assert response.json()["error"] == {
+            "type": OrderCreateErrorType.INVALID_ORDER_DATA,
+            "documents": documents,
+        }
+
+    def test_the_hash_served_is_the_version_the_order_records(self, *_mocks):
+        shown = self._served()
+
+        response = self._post(
+            self._cod(), termsAccepted=True, legalDocuments=shown
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
+        assert self._recorded_hashes(response.json()["id"]) == {
+            document["slug"]: document["contentHash"] for document in shown
+        }
+
+    def test_a_text_edited_after_it_was_shown_refuses_the_order(self, *_mocks):
+        shown = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+
+        response = self._post(
+            self._cod(), termsAccepted=True, legalDocuments=shown
+        )
+
+        self._changed(response, ["terms"])
+        assert not Order.objects.exists()
+        assert not OrderLegalAcceptance.objects.exists()
+
+    def test_every_text_that_changed_is_named(self, *_mocks):
+        shown = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+        self._edit("privacy", "<p>Νέο απόρρητο</p>")
+
+        response = self._post(
+            self._cod(), termsAccepted=True, legalDocuments=shown
+        )
+
+        self._changed(response, ["terms", "privacy"])
+        assert not Order.objects.exists()
+
+    def test_a_card_order_is_refused_before_it_exists(self, *_mocks):
+        """No order, so no payment is ever opened for it."""
+        shown = self._served()
+        self._edit("privacy", "<p>Νέο απόρρητο</p>")
+        pay_way = PayWayFactory(
+            provider_code="stripe",
+            settlement=PaySettlement.ONLINE,
+            active=True,
+        )
+
+        response = self._post(pay_way, termsAccepted=True, legalDocuments=shown)
+
+        self._changed(response, ["privacy"])
+        assert not Order.objects.exists()
+
+    def test_the_text_shown_again_places_the_order(self, *_mocks):
+        self._edit("terms", "<p>Νέοι όροι</p>")
+
+        response = self._post(
+            self._cod(), termsAccepted=True, legalDocuments=self._served()
+        )
+
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
+        assert self._accepted(response)["terms"][2] == "<p>Νέοι όροι</p>"
+
+    def test_the_version_is_that_of_the_order_language(self, *_mocks):
+        shown = self._served(language="en")
+
+        refused = self._post(
+            self._cod(), language="el", termsAccepted=True, legalDocuments=shown
+        )
+        placed = self._post(
+            self._cod(), language="en", termsAccepted=True, legalDocuments=shown
+        )
+
+        self._changed(refused, ["terms", "privacy"])
+        assert placed.status_code == status.HTTP_201_CREATED, placed.json()
+
+    @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="gateway-secret")
+    def test_an_agent_checkout_is_refused_too(self, *_mocks):
+        shown = self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+
+        response = self._post(
+            self._cod(),
+            gateway_secret="gateway-secret",
+            termsAccepted=True,
+            legalDocuments=shown,
+        )
+
+        self._changed(response, ["terms"])
+        assert not Order.objects.exists()
+
+    def test_without_the_versions_the_texts_in_force_are_recorded(
+        self, *_mocks
+    ):
+        self._served()
+        self._edit("terms", "<p>Νέοι όροι</p>")
+
+        response = self._post(self._cod(), termsAccepted=True)
+
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
+        assert self._accepted(response)["terms"][2] == "<p>Νέοι όροι</p>"
+
+    def test_a_resumed_order_is_refused_and_keeps_what_it_recorded(
+        self, *_mocks
+    ):
+        pay_way = PayWayFactory(
+            provider_code="stripe",
+            settlement=PaySettlement.ONLINE,
+            active=True,
+        )
+        shown = self._served()
+        placed = self._post(pay_way, termsAccepted=True, legalDocuments=shown)
+        assert placed.status_code == status.HTTP_201_CREATED, placed.json()
+        order = Order.objects.get()
+        recorded = self._recorded_hashes(order.id)
+        self._edit("terms", "<p>Νέοι όροι</p>")
+
+        refused = self._post(pay_way, termsAccepted=True, legalDocuments=shown)
+        resumed = self._post(
+            pay_way, termsAccepted=True, legalDocuments=self._served()
+        )
+
+        self._changed(refused, ["terms"])
+        assert resumed.status_code == status.HTTP_201_CREATED, resumed.json()
+        assert resumed.json()["id"] == order.id
+        assert Order.objects.count() == 1
+        now = self._recorded_hashes(order.id)
+        assert now["privacy"] == recorded["privacy"]
+        assert now["terms"] != recorded["terms"]
+        order.refresh_from_db()
+        assert order.terms_version.body == "<p>Νέοι όροι</p>"
+
+    def _refused_field(self, legal_documents) -> list[dict[str, str]]:
+        response = self._post(
+            self._cod(), termsAccepted=True, legalDocuments=legal_documents
+        )
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert not Order.objects.exists()
+        return response.json()["fields"]["legalDocuments"]
+
+    def test_a_page_that_is_not_a_checkout_legal_text_is_refused(self, *_mocks):
+        shown = self._served()
+        shown[1] = {"slug": "cookies", "contentHash": shown[1]["contentHash"]}
+
+        fields = self._refused_field(shown)
+
+        assert fields["1"]["slug"][0]["code"] == "invalid_choice"
+
+    def test_a_malformed_version_is_refused(self, *_mocks):
+        shown = self._served()
+        shown[0]["contentHash"] = shown[0]["contentHash"].upper()
+
+        fields = self._refused_field(shown)
+
+        assert fields["0"]["contentHash"][0]["code"] == "invalid"
+
+    def test_a_text_left_out_is_refused(self, *_mocks):
+        fields = self._refused_field(self._served()[:1])
+
+        assert [error["code"] for error in fields] == ["legal_document_missing"]
+
+    def test_a_text_named_twice_is_refused(self, *_mocks):
+        terms = self._served()[0]
+
+        fields = self._refused_field([terms, terms])
+
+        assert [error["code"] for error in fields] == [
+            "legal_document_repeated"
+        ]

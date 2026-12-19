@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
+from functools import cached_property
 from typing import Self
 
 from django.core.exceptions import ValidationError
@@ -122,6 +124,18 @@ class ContentPage(
     def __str__(self) -> str:
         title = self.safe_translation_getter("title", any_language=True)
         return title or self.slug
+
+    @cached_property
+    def served_texts(self) -> dict[str, LegalText]:
+        """The page's text in each language it has one, as a shopper
+        reads it (``served_text``), read once per instance: the content
+        page's response serves each body and, for a checkout legal page,
+        the hash of each (``ContentPageDetailSerializer``)."""
+        return {
+            translation.language_code: text
+            for translation in self.translations.all()
+            if (text := served_text(translation)) is not None
+        }
 
     def clean(self) -> None:
         # A legal page stays published at its slug (page_config.legal_guard).
@@ -274,6 +288,41 @@ def legal_text_hash(title: str, body: str) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class LegalText:
+    """A page's title and body in one language, as a shopper reads it."""
+
+    title: str
+    body: str
+
+    @property
+    def content_hash(self) -> str:
+        """The version of the text: the ``LegalDocumentVersion`` an
+        acceptance of it records has this ``content_hash``."""
+        return legal_text_hash(self.title, self.body)
+
+
+def served_text(translation: ContentPageTranslation) -> LegalText | None:
+    """*translation*'s text as the shopper reads it, or None when its body
+    shows nothing (the storefront 404s the page in that language).
+
+    Its generated blocks are filled in with the bound store's facts of
+    now (``legal_disclosures``), so a store that switches a service on
+    serves, and makes the next acceptance record, a new version. The one
+    reading of a page's text that the content page's response and an
+    order's acceptance share, so the hash a shopper is served is the hash
+    checkout compares (``OrderLegalAcceptanceService.accept``).
+    """
+    if not (translation.body or "").strip():
+        return None
+    return LegalText(
+        title=translation.title,
+        body=legal_disclosures.expand_generated_blocks(
+            translation.body, language=translation.language_code
+        ),
+    )
+
+
 class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
     def in_force(self, slug: str, language_code: str) -> LegalDocumentVersion:
         """The text of legal page *slug* a shopper reads in
@@ -296,21 +345,14 @@ class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
             )
             .first()
         )
-        if translation is None or not (translation.body or "").strip():
+        text = served_text(translation) if translation is not None else None
+        if text is None:
             raise LegalDocumentUnavailableError(slug, language_code)
-        title = translation.title
-        # The text as the shopper reads it: its generated blocks filled in
-        # with the store's facts of now (``legal_disclosures``), so a store
-        # that switches a service on makes the next acceptance a new
-        # version.
-        body = legal_disclosures.expand_generated_blocks(
-            translation.body, language=language_code
-        )
         version, _created = self.get_or_create(
             page=translation.master,
             language_code=language_code,
-            content_hash=legal_text_hash(title, body),
-            defaults={"title": title, "body": body},
+            content_hash=text.content_hash,
+            defaults={"title": text.title, "body": text.body},
         )
         return version
 

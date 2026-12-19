@@ -1,7 +1,11 @@
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from page_config.models import ContentPage
+from page_config.models import (
+    ContentPage,
+    ContentPageTranslation,
+    legal_text_hash,
+)
 from user.factories.account import UserAccountFactory
 
 
@@ -92,6 +96,27 @@ class TestContentPageViewSet(TestCase):
 
         assert data["translations"]["el"]["body"] == "<p>Body</p>"
         assert data["translatedLocales"] == ["el"]
+
+    def test_a_checkout_legal_page_carries_the_version_of_each_text(self):
+        """Keyed by language; a language whose body shows nothing has no
+        text to accept and is left out (#1140)."""
+        ContentPageTranslation.objects.create(
+            master=self.published, language_code="en", title="Terms", body=" "
+        )
+
+        data = self.client.get("/api/v1/content-page/terms").json()
+
+        assert data["contentHashes"] == {
+            "el": legal_text_hash("Όροι Χρήσης", "<p>Body</p>")
+        }
+
+    def test_another_page_carries_no_version(self):
+        for slug in ("cookies", "about"):
+            _make_content_page(slug, slug, is_published=True)
+
+            data = self.client.get(f"/api/v1/content-page/{slug}").json()
+
+            assert data["contentHashes"] is None
 
     def test_staff_sees_unpublished_in_list(self):
         staff = UserAccountFactory(is_staff=True, is_superuser=True)

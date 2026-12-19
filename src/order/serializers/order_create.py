@@ -33,6 +33,7 @@ from order.serializers.quote import (
     ExpectedTotalSerializer,
     PickupPointSerializer,
 )
+from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
 from region.models import Region
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import ShippingKind
@@ -187,6 +188,22 @@ class OrderAttributionInputSerializer(serializers.Serializer):
         help_text=_(
             "Set by the agent gateway for an order an AI agent placed "
             "over UCP, ACP or MCP."
+        ),
+    )
+
+
+class ShownLegalDocumentSerializer(serializers.Serializer):
+    """The version of a checkout legal text the buyer was shown."""
+
+    slug = serializers.ChoiceField(
+        choices=CHECKOUT_CONSENT_SLUGS,
+        help_text=_("The legal page's slug."),
+    )
+    content_hash = serializers.RegexField(
+        r"^[0-9a-f]{64}\Z",
+        help_text=_(
+            "The page's contentHashes entry for the order's language, as "
+            "served with the text shown."
         ),
     )
 
@@ -560,6 +577,19 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
         ),
     )
 
+    legal_documents = ShownLegalDocumentSerializer(
+        many=True,
+        required=False,
+        write_only=True,
+        help_text=_(
+            "The version of each of the terms of use and the privacy "
+            "policy the buyer was shown, each named once. A version that "
+            "is no longer the one in force refuses the order with 409 "
+            "legal_document_changed. Optional for now; it will be "
+            "required."
+        ),
+    )
+
     def validate_terms_accepted(self, value: bool) -> bool:
         if not value:
             raise serializers.ValidationError(
@@ -567,6 +597,28 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
                 code="terms_not_accepted",
             )
         return value
+
+    def validate_legal_documents(
+        self, value: list[dict[str, str]]
+    ) -> dict[str, str]:
+        """The version shown of each checkout legal text, by slug."""
+        shown = {
+            document["slug"]: document["content_hash"] for document in value
+        }
+        if len(shown) != len(value):
+            raise serializers.ValidationError(
+                _("Name each legal document once."),
+                code="legal_document_repeated",
+            )
+        if set(shown) != set(CHECKOUT_CONSENT_SLUGS):
+            raise serializers.ValidationError(
+                _(
+                    "Send the version of both the terms of use and the "
+                    "privacy policy."
+                ),
+                code="legal_document_missing",
+            )
+        return shown
 
     def validate_email(self, value: str) -> str:
         """Validate email is not from disposable domain."""
@@ -869,6 +921,21 @@ class OrderCreateErrorDetailSerializer(serializers.Serializer):
     code = serializers.CharField(
         required=False, help_text=_("``invalid_coupon`` only.")
     )
+    document = serializers.CharField(
+        required=False,
+        help_text=_(
+            "``legal_document_unavailable`` only: the slug of the legal "
+            "page the store cannot show."
+        ),
+    )
+    documents = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text=_(
+            "``legal_document_changed`` only: the slug of each legal page "
+            "whose version shown is no longer the one in force."
+        ),
+    )
     reason = serializers.CharField(
         required=False,
         help_text=_("``invalid_coupon`` / ``invalid_gift_card`` only."),
@@ -891,9 +958,10 @@ class OrderCreateErrorSerializer(serializers.Serializer):
     store cannot show in the order's language) or ``total_changed``
     (the request's ``expectedTotal`` is not the amount due computed
     now) or ``cart_changed`` (its ``expectedCartDigest`` is not the
-    cart digest computed now). Tell those two by ``code`` and the
-    status: their ``error.type`` is ``invalid_order_data`` until every
-    client lists the new values.
+    cart digest computed now) or ``legal_document_changed`` (a
+    ``legalDocuments`` version is not the one in force). Tell the last
+    three by ``code`` and the status: their ``error.type`` is
+    ``invalid_order_data`` until every client lists the new values.
 
     A refusal the order service understands carries ``error.type``; a
     malformed payload is DRF's field-error map instead (``{field:

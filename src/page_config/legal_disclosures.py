@@ -8,8 +8,9 @@ seller is. A sentence typed once goes stale the day a store switches
 TikTok on, so those parts are a marker in the text,
 ``<div id="cookie-services">`` and its siblings in ``GENERATED_BLOCKS``,
 which :func:`expand_generated_blocks` replaces with the store's current
-facts when the page is read (``ContentPageDetailSerializer``) and when an
-order records the text it was placed under
+facts in the one reading of a page's text (``page_config.models.served_text``)
+that serves the page (``ContentPageDetailSerializer``) and that an order
+records the text it was placed under by
 (``LegalDocumentVersion.objects.in_force``). The marker's own content is
 a note for the merchant, shown in the admin's editor and never served.
 

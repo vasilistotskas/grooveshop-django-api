@@ -254,8 +254,12 @@ class OrderCreateMixin:
 
         # The legal texts the buyer accepts, resolved before anything is
         # created: a text the store cannot show
-        # refuses the checkout here (``LegalDocumentUnavailableError``).
-        legal_acceptance = OrderLegalAcceptanceService.accept(request)
+        # refuses the checkout here (``LegalDocumentUnavailableError``), and
+        # so does one the buyer was shown in another version
+        # (``LegalDocumentChangedError``).
+        legal_acceptance = OrderLegalAcceptanceService.accept(
+            request, shown=validated_data.get("legal_documents")
+        )
 
         # Step 5: Create order from cart
         order = CheckoutService.create_order_from_cart(

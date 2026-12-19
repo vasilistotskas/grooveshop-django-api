@@ -12,10 +12,11 @@ import pytest
 from django.test import override_settings
 from django.utils import translation
 from extra_settings.models import Setting
-from rest_framework.test import APIClient
+from rest_framework.test import APIClient, APIRequestFactory
 
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
+    LegalDocumentChangedError,
     OrderLegalAcceptanceService,
 )
 from order.enum.legal_acceptance import LegalAcceptanceSource
@@ -362,6 +363,50 @@ def test_an_order_records_the_policy_the_shopper_was_served(store):
     assert "<td>Stripe</td>" not in read_first
     assert "<td>Stripe</td>" in read_second
     assert (recorded(first), recorded(second)) == (read_first, read_second)
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+def test_the_version_served_follows_the_store_and_is_the_one_checkout_compares(
+    store,
+):
+    """The hash a legal page is served with is the version checkout
+    records, generated blocks included: a store change that rewrites one
+    moves the hash with the text, and an order that sends the hash shown
+    before is refused, naming that text alone (#1140)."""
+    publish_checkout_legal_documents()
+    ContentPageTranslation.objects.filter(
+        master__slug="privacy", language_code="en"
+    ).update(body='<div id="data-recipients"><p>note</p></div>')
+
+    def shown() -> dict[str, str]:
+        return {
+            slug: APIClient()
+            .get(f"/api/v1/content-page/{slug}")
+            .json()["contentHashes"]["en"]
+            for slug in ("terms", "privacy")
+        }
+
+    def in_force() -> dict[str, str]:
+        documents = OrderLegalAcceptanceService.documents_in_force("en")
+        return {
+            document.page.slug: document.content_hash for document in documents
+        }
+
+    first = shown()
+    assert first == in_force()
+    PayWayFactory.create_online_payment(provider_code="stripe")
+    second = shown()
+
+    assert second == in_force()
+    assert second["terms"] == first["terms"]
+    assert second["privacy"] != first["privacy"]
+    request = APIRequestFactory().post("/api/v1/order")
+    with (
+        translation.override("en"),
+        pytest.raises(LegalDocumentChangedError) as refused,
+    ):
+        OrderLegalAcceptanceService.accept(request, shown=first)
+    assert refused.value.documents == ("privacy",)
 
 
 @override_settings(EMAIL_TRANSPORT="smtp")

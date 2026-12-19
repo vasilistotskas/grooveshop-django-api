@@ -125,10 +125,13 @@ stable discriminator already existed, `code` now repeats it:
   with the message under
   `fieldErrors.shippingProviderCode` for the same three.
 - `{"detail", "error": {"type"}}` (order create and cancel): `code` equals
-  `error.type`. One exception, for now: an order refused because its total
-  changed is 409 `code: total_changed` with `error.type`
-  `invalid_order_data` (`docs/order/creation.md` §3.0 says why and until
-  when).
+  `error.type`. Three exceptions, for now, each a 409 with `error.type`
+  `invalid_order_data` until the clients in production list the code: an
+  order refused because its total changed (`code: total_changed`) or its
+  cart changed (`code: cart_changed`), both in `docs/order/creation.md`
+  §3.0, and one whose buyer was shown another version of a legal text
+  (`code: legal_document_changed`, `error.documents`;
+  `docs/order/creation-records.md` §3.6).
 - Plain `{"detail"}` responses of the cart, order, account and alert views
   carry a `code` too.
 

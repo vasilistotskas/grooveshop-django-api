@@ -9616,6 +9616,9 @@ msgstr "Δώσε από 1 έως %(limit)s αναγνωριστικά αρχεί
 msgid "Name each item only once."
 msgstr "Δηλώστε κάθε προϊόν μόνο μία φορά."
 
+msgid "Name each legal document once."
+msgstr "Δηλώστε κάθε νομικό κείμενο μόνο μία φορά."
+
 #, python-format
 msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
 msgstr "Μήκος ονόματος: %(name_len)d χαρακτήρες — Μήκος κωδικού: %(code_len)d χαρακτήρες — Έχει όνομα: %(has_name)s — Θέση ταξινόμησης: %(sort)s"
@@ -10409,6 +10412,9 @@ msgstr "Μόνο αφού έχετε ελέγξει με το BOX NOW ότι δ�
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Επιστροφή χρημάτων γίνεται μόνο για δήλωση υπαναχώρησης που έχει γίνει αποδεκτή· αυτή είναι: %(status)s."
+
+msgid "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
+msgstr "Μόνο για σελίδα της οποίας την αποδοχή καταγράφει η παραγγελία (οι όροι χρήσης και η πολιτική απορρήτου), αλλιώς null: η έκδοση του κειμένου που σερβίρεται σε κάθε γλώσσα, με κλειδί τον κωδικό γλώσσας· μια γλώσσα χωρίς κείμενο παραλείπεται. Στείλτε αυτή της γλώσσας της παραγγελίας ως legalDocuments[].contentHash όταν δημιουργείτε παραγγελία αφού δείξατε αυτό το κείμενο."
 
 msgid "Only for goods that are fit to sell again. Recorded on the stock log with your name."
 msgstr "Μόνο για προϊόντα που μπορούν να πουληθούν ξανά. Καταγράφεται στο ιστορικό αποθέματος με το όνομά σας."
@@ -13957,6 +13963,9 @@ msgstr "Αποστολή της απόδειξης στο myDATA"
 msgid "Send the revision you are changing in If-Match."
 msgstr "Στείλε στο If-Match την αναθεώρηση που αλλάζεις."
 
+msgid "Send the version of both the terms of use and the privacy policy."
+msgstr "Στείλτε την έκδοση και των όρων χρήσης και της πολιτικής απορρήτου."
+
 msgid "Sender Name"
 msgstr "Όνομα αποστολέα"
 
@@ -16016,6 +16025,9 @@ msgstr "Η επιστροφή του καθολικού που πιστώνει 
 msgid "The legal obligation the retention rests on."
 msgstr "Η νομική υποχρέωση στην οποία βασίζεται η διατήρηση."
 
+msgid "The legal page's slug."
+msgstr "Το slug της νομικής σελίδας."
+
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "Η γραμμή από την οποία προήλθε μια γραμμή προϊόντων· κενό σε κάθε άλλη περίπτωση."
 
@@ -16129,6 +16141,9 @@ msgstr "Η παράδοση της παραγγελίας παραμένει κ�
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "Ο φιλοξενούμενος σύνδεσμος πληρωμής της παραγγελίας (Stripe ή Viva Wallet). Όσο ένας σύνδεσμος της παραγγελίας μπορεί ακόμη να πληρωθεί, επιστρέφεται ξανά, με τη δική του λήξη, και τα successUrl και cancelUrl είναι αυτά με τα οποία άνοιξε· μόνο όταν κανένας δεν μπορεί να πληρωθεί ανοίγει νέος. 409 payment_in_progress: έγινε πληρωμή και επιβεβαιώνεται, οπότε δεν ανοίγει σύνδεσμος· διαβάστε ξανά την παραγγελία μετά το Retry-After. 503 payment_provider_unavailable: ο πάροχος δεν μπορεί να πει αν ένας σύνδεσμος πληρώνεται ακόμη· δοκιμάστε ξανά μετά το Retry-After."
+
+msgid "The page's contentHashes entry for the order's language, as served with the text shown."
+msgstr "Η τιμή contentHashes της σελίδας για τη γλώσσα της παραγγελίας, όπως σερβιρίστηκε μαζί με το κείμενο που εμφανίστηκε."
 
 msgid "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
 msgstr "Οι σελίδες, το θέμα και οι ενότητες που δημοσίευσε ένα κατάστημα με το Page Builder, και κάθε σελίδα που εμφανίζεται με αυτά. Καθαρίζει μόνη της όταν δημοσιεύεται ή επαναφέρεται μια έκδοση· η αποθήκευση πρόχειρου δεν καθαρίζει τίποτα."
@@ -16463,6 +16478,9 @@ msgstr "Ο ιδιοκτήτης του καταστήματος έλαβε τη�
 msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
 msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η παραγγελία δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."
 
+msgid "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
+msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την παραγγελία."
+
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "Δεν ήταν δυνατή η επικοινωνία με το κατάστημα για τον έλεγχο της αλλαγής. Δοκίμασε ξανά σε λίγο."
 
@@ -16560,6 +16578,9 @@ msgstr "Η αξία με την οποία κρίνονται τα δωρεάν 
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "Η κρίση για κάθε κωδικό κουπονιού που είναι συνδεδεμένος με το καλάθι, όπως την αποφάσισαν οι προωθήσεις αυτής της προσφοράς τιμής."
+
+msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed. Optional for now; it will be required."
+msgstr "Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που εμφανίστηκαν στον αγοραστή, η καθεμία μία φορά. Μια έκδοση που δεν ισχύει πλέον απορρίπτει την παραγγελία με 409 legal_document_changed. Προαιρετικό προς το παρόν· θα γίνει υποχρεωτικό."
 
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "Η έκδοση των όρων χρήσης του καταστήματος υπό την οποία καταχωρήθηκε τελευταία η παραγγελία. Κενό για παραγγελία που δεν κατέγραψε καμία."
@@ -19480,6 +19501,12 @@ msgstr "Μόνο για ``invalid_coupon`` / ``invalid_gift_card``."
 
 msgid "``invalid_coupon`` only."
 msgstr "Μόνο για ``invalid_coupon``."
+
+msgid "``legal_document_changed`` only: the slug of each legal page whose version shown is no longer the one in force."
+msgstr "Μόνο για ``legal_document_changed``: το slug κάθε νομικής σελίδας της οποίας η έκδοση που εμφανίστηκε δεν ισχύει πλέον."
+
+msgid "``legal_document_unavailable`` only: the slug of the legal page the store cannot show."
+msgstr "Μόνο για ``legal_document_unavailable``: το slug της νομικής σελίδας που το κατάστημα δεν μπορεί να εμφανίσει."
 
 msgid "``pending_confirmation`` for every visitor: an email may follow, never promised. ``already_subscribed`` only when the signed-in account submitted one of its own verified addresses and the account's subscription to the newsletter is already confirmed; no email is sent then."
 msgstr "``pending_confirmation`` για κάθε επισκέπτη: μπορεί να ακολουθήσει email, χωρίς υπόσχεση. ``already_subscribed`` μόνο όταν ο συνδεδεμένος λογαριασμός υπέβαλε δική του επαληθευμένη διεύθυνση και η συνδρομή του λογαριασμού στο newsletter είναι ήδη επιβεβαιωμένη· τότε δεν στέλνεται email."

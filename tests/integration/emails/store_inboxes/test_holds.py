@@ -1,8 +1,9 @@
-"""Whose hold a suppression row is (django#1130): each team's hold of each
-scope is a row of its own, ``suppression.removed`` lifts only its own
-team's older holds, a late older event writes nothing, a newer hold
-survives a delayed removal, and every writer of an address's rows takes its
-lock."""
+"""Whose hold a suppression row is (django#1130). In this release an address
+keeps one row (``TestOneRowPerAddressThisRelease``); from the next release
+each team's hold of each scope is a row of its own. ``suppression.removed``
+lifts only its own team's older holds (and older holds of unknown team),
+a late older event writes nothing, a newer hold survives a delayed removal,
+and every writer of an address's rows takes its lock."""
 
 from __future__ import annotations
 

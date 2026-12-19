@@ -449,15 +449,19 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
 
         # The service refuses an unpaid online order
         # (``ShipmentAwaitingPaymentError``), but inside a Celery task
-        # whose refusal never reaches this page — so say it here.
-        if shipment.order.awaits_online_payment:
+        # whose refusal never reaches this page — so say it here. An order
+        # that ships nothing (canceled, or its payment all went back) gets
+        # the refusal below instead, whatever its payment status: no
+        # payment ships it.
+        if (
+            shipment.order.awaits_online_payment
+            and not shipment.order.ships_nothing
+        ):
             # The creation refuses a canceled shipment, so the payment's
             # own dispatch would create nothing for it: pressing the button
             # resets it now, as it does for a paid order, and that dispatch
-            # then creates the parcel. (A canceled order, or one whose
-            # payment went back, falls through to the message below, and is
-            # refused again after it.)
-            if reissue and not shipment.order.ships_nothing:
+            # then creates the parcel.
+            if reissue:
                 if self._reset_for_reissue(request, shipment):
                     messages.info(
                         request,

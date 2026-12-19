@@ -170,8 +170,8 @@ def test_a_cancelled_parcel_of_a_cancelled_unpaid_order_is_left_alone():
     assert shipment.parcel_id is not None
     assert messages == [
         (
-            f"Order #{shipment.order_id} has not been paid yet — the parcel "
-            "is created automatically once the online payment is confirmed."
+            f"Order #{shipment.order_id} is canceled or its payment was "
+            "refunded in full — a parcel would ship an order nobody pays for."
         )
     ]
 

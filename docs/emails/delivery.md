@@ -86,9 +86,11 @@ All three are inert while `EMAIL_TRANSPORT=smtp`.
 Every failure is a `requests` exception, so `core.retry` decides as for any
 HTTP call. A timeout, a dropped connection, a 5xx and a 429 are retried by
 the calling task (`MAIL_TRANSIENT_ERRORS`); any other 4xx is permanent
-(`is_permanent_http_failure`). The exception text is `Resend answered 422
+(`is_permanent_http_failure`). An `HTTPError`'s text is `Resend answered 422
 validation_error`: the status and Resend's error name, never its message
-(which can quote the address) or the request. The key is never logged.
+(which can quote the address) or the request. A connection error or a timeout
+keeps `requests`' own text, which names the host and URL and never the body.
+The key is never logged.
 
 The idempotency key is the delivery's uuid (see Delivery identity across
 retries), so a task retry after a lost response sends the same key and Resend
@@ -153,7 +155,11 @@ raises a failure again as the same `smtplib` class with its codes kept (the
 retry rules in `core.retry` read them), refused recipients and senders
 masked, and the server's reply dropped; any other `smtplib` error keeps its
 class with the class name as its text, since the library writes a reply into
-some of those too (`transport._without_addresses`).
+some of those too (`transport._without_addresses`). Django's SMTP backend
+refuses an address or header value it cannot encode (`"a\x01b"@example.com`
+passes `validate_email`) with a `ValueError` that can quote it;
+`_deliver_smtp` raises that again as "The mail backend refused the message"
+without the text.
 `tests/integration/emails/test_email_log.py` scans every column, every
 captured log record of a failed SMTP and Resend send, and a task's stored
 failure row.
@@ -212,7 +218,7 @@ There is no fallback between the two secrets, and a host with none answers
    so no value of another shape (an address where an id belongs) is queued
    either: the type must be one about a message we sent
    (`events.MESSAGE_EVENTS`: not `email.received` or an account event), the
-   time must name a real moment, `data.email_id` and the `log` tag must be
+   time must name a real moment with a zone (no bare date or zoneless time), `data.email_id` and the `log` tag must be
    uuids and the `schema` tag a schema name in the characters a Resend tag
    holds. Any other event, a malformed one included, is answered 200 and
    dropped, since a retry would bring the same.

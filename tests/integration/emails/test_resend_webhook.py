@@ -182,6 +182,8 @@ class TestVerification:
             ("type", None),
             ("created_at", "yesterday"),
             ("created_at", "2026-02-31T12:00:00Z"),
+            ("created_at", "2026-11-02T10:00:00"),
+            ("created_at", "2026-11-02"),
             ("created_at", None),
             ("data", [{"email_id": "x"}]),
             ("email_id", ADDRESS),

@@ -15,12 +15,17 @@ mailboxes are dropped on both transports.
 
 No failure that leaves here holds an address: it reaches the task's
 failure log (``MonitoredTask.on_failure``), the stored failure row
-(``django_celery_results``) and every caller's own log line. Resend's are
-worded by ``emails.resend``. An SMTP server's reply can quote the recipient,
-and ``SMTPRecipientsRefused`` is keyed by it, so :func:`_without_addresses`
-raises the same ``smtplib`` class again with each code kept (``core.retry``
-decides a retry by them, and ``is_recipient_refused`` by the class), the
-recipients masked and the server's text left out.
+(``django_celery_results``) and every caller's own log line. Resend's
+``HTTPError`` is worded by ``emails.resend`` (``_failure_text``); its
+connection errors and timeouts keep ``requests``' own text, which names the
+host and URL and never the body. An SMTP server's reply can quote the
+recipient, and ``SMTPRecipientsRefused`` is keyed by it, so
+:func:`_without_addresses` raises the same ``smtplib`` class again with each
+code kept (``core.retry`` decides a retry by them, and
+``is_recipient_refused`` by the class), the recipients masked and the
+server's text left out. Django's backend refuses an address or header it
+cannot put on the wire with a ``ValueError`` that can quote it
+(``EmailBackend.prep_address``); that one is raised again without the text.
 """
 
 from __future__ import annotations
@@ -125,6 +130,11 @@ def _deliver_smtp(
         message.send()
     except smtplib.SMTPException as error:
         raise _without_addresses(error) from None
+    except ValueError:
+        raise ValueError(
+            "The mail backend refused the message: an address or a header "
+            "value is invalid"
+        ) from None
     return Receipt(provider=EmailProvider.SMTP)
 
 

@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import Any
 
 from django.db import IntegrityError, connection, transaction
+from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
 
@@ -144,15 +145,19 @@ def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _is_time(value: Any) -> bool:
-    """An ISO 8601 time that names a real moment: ``parse_datetime`` answers
-    ``None`` for another format and raises ``ValueError`` for a well-formed
-    impossible one (``2026-02-31T12:00:00Z``)."""
+    """An ISO 8601 time with a zone that names a real moment:
+    ``parse_datetime`` answers ``None`` for another format (a bare date
+    included) and raises ``ValueError`` for a well-formed impossible one
+    (``2026-02-31T12:00:00Z``). A time without a zone, a bare date included
+    (``parse_datetime`` reads it as midnight), is refused: it would be stored
+    as a moment the provider never named."""
     if not isinstance(value, str):
         return False
     try:
-        return parse_datetime(value) is not None
+        parsed = parse_datetime(value)
     except ValueError:
         return False
+    return parsed is not None and timezone.is_aware(parsed)
 
 
 def _is_uuid(value: Any) -> bool:

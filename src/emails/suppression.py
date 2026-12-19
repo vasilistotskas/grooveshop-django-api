@@ -20,9 +20,9 @@ Resend's dashboard; nothing here calls Resend to remove one) lifts only its
 own team's holds made before it, and leaves its time
 (``EmailSuppressionRemoval``) so a suppression event older than the
 removal, delivered late, cannot suppress the address again. A hold of ours
-alone (added by hand, written when the mail server refused a store's test
-for good, or written before holds had teams) has no team, no removal at the
-provider lifts it, and it is deleted in the admin. Every writer of an
+alone (written when the mail server refused a store's test for good, or
+before holds had teams) has no team, no removal at the provider lifts it,
+and it is deleted in the admin. Every writer of an
 address's holds takes :func:`lock`.
 """
 

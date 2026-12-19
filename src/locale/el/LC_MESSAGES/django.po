@@ -12645,8 +12645,8 @@ msgstr "Επανέλεγχος παρακολούθησης για τις επι
 msgid "Read a blog post"
 msgstr "Ανάγνωση άρθρου blog"
 
-msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then remove the address on the provider's suppressions page. The provider reports the removal back, and the store's warning goes."
-msgstr "Δείτε τη διεύθυνση στις ρυθμίσεις του καταστήματος, ελέγξτε με το κατάστημα ότι το γραμματοκιβώτιο υπάρχει και δέχεται email και μετά αφαιρέστε τη διεύθυνση στη σελίδα αποκλεισμών του παρόχου. Ο πάροχος αναφέρει την αφαίρεση πίσω και η προειδοποίηση του καταστήματος φεύγει."
+msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
+msgstr "Δείτε τη διεύθυνση στις ρυθμίσεις του καταστήματος, ελέγξτε με το κατάστημα ότι το γραμματοκιβώτιο υπάρχει και δέχεται email και μετά, στον πίνακα ελέγχου του παρόχου, επιλέξτε κάθε ομάδα στης οποίας τη λίστα είναι η διεύθυνση (παραπάνω) και αφαιρέστε τη διεύθυνση στη σελίδα αποκλεισμών αυτής της ομάδας. Ο πάροχος αναφέρει την αφαίρεση πίσω και η προειδοποίηση του καταστήματος φεύγει."
 
 msgid "Read the guide"
 msgstr "Διαβάστε τον οδηγό"
@@ -16341,6 +16341,9 @@ msgstr "Της πλατφόρμας"
 msgid "The platform's emails are failing"
 msgstr "Τα email της πλατφόρμας αποτυγχάνουν"
 
+msgid "The platform's team at the email provider"
+msgstr "Η ομάδα της πλατφόρμας στον πάροχο email"
+
 msgid "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 msgstr "Οι πόντοι που θα κέρδιζε ο συνδεδεμένος πελάτης ανά προϊόν, για κάθε προϊόν της λίστας που υπάρχει. Ένα προϊόν που δεν υπάρχει παραλείπεται."
 
@@ -16641,6 +16644,9 @@ msgstr "Ο κατάλογος του καταστήματος δεν είναι 
 
 msgid "The stores on this platform, their plans and the health of background work."
 msgstr "Τα καταστήματα της πλατφόρμας, τα πλάνα τους και η κατάσταση των εργασιών παρασκηνίου."
+
+msgid "The team at the email provider of the store's own sending key"
+msgstr "Η ομάδα στον πάροχο email του δικού κλειδιού αποστολής του καταστήματος"
 
 msgid "The team member whose AI app asked for this can no longer make this change through it."
 msgstr "Το μέλος της ομάδας του οποίου η εφαρμογή AI ζήτησε αυτή την αλλαγή δεν μπορεί πλέον να την κάνει μέσω αυτής."

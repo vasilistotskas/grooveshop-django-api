@@ -129,6 +129,41 @@ class TestSuppressionRemoved:
             after,
         )
 
+    @pytest.mark.parametrize(
+        "removals", [(3, 1), (1, 3)], ids=["later-first", "earlier-first"]
+    )
+    def test_the_later_of_two_removals_is_kept(self, removals):
+        """Two removals of the address delivered in either order: the later
+        one is kept, so an event from between the two writes nothing."""
+        start = timezone.now()
+        for second in removals:
+            self._apply(
+                self._removed(
+                    STORE_INBOX, (start + timedelta(seconds=second)).isoformat()
+                )
+            )
+
+        suppression.suppress(
+            alert_log(),
+            reason=suppression.Reason.HARD_BOUNCE,
+            scope=suppression.Scope.ALL,
+            team=TEAM,
+            occurred_at=start + timedelta(seconds=2),
+        )
+
+        assert not EmailSuppression.objects.exists()
+        assert list(
+            EmailSuppressionRemoval.objects.values_list(
+                "address_hash", "team", "removed_at"
+            )
+        ) == [
+            (
+                optout.address_hash(STORE_INBOX),
+                TEAM,
+                start + timedelta(seconds=3),
+            )
+        ]
+
     def test_a_newer_event_keeps_the_hold_from_a_delayed_removal(self):
         """Bounced, removed at Resend, bounced again; the removal arrives
         after the second bounce. The second hold is Resend's now."""
@@ -385,6 +420,29 @@ class TestOneWriterOfAnAddressAtATime:
             )
 
         assert EmailSuppression.objects.count() == 2
+
+    def test_a_bulk_deletion_deletes_only_the_addresses_it_locked(self):
+        """A row of another address, written while the deletion takes its
+        locks, is not deleted without its lock."""
+        suppressed_row()
+        written = []
+        take = suppression.lock
+
+        def write_then_lock(key):
+            if not written:
+                written.append(suppressed_row(SHOPPER).pk)
+            return take(key)
+
+        with mock.patch.object(
+            suppression, "lock", side_effect=write_then_lock
+        ):
+            _admin().delete_queryset(
+                RequestFactory().post("/"), EmailSuppression.objects.all()
+            )
+
+        assert list(EmailSuppression.objects.values_list("pk", flat=True)) == (
+            written
+        )
 
     def test_a_bulk_deletion_locks_in_hash_order(self):
         """Every bulk deletion takes the same locks in the same order, so

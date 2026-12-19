@@ -292,7 +292,9 @@ on its side. What differs is that the store is told. Whether a row is an
 inbox's is decided by the address (its hash against the store's current
 inbox addresses), not by the mail that bounced, and only for rows of scope
 `all` in a store's schema: a complaint (marketing) blocks no alert, and the
-platform's `public` rows have no store to tell.
+platform's `public` rows have no store to tell, even where the platform's
+own `Tenant` row is bound (a request to the platform's host: its addresses
+are no store's inboxes).
 
 - **The owners' email.** When a hold for every email is written on such an
   address (`suppression.suppress`, from `email.bounced` Permanent and

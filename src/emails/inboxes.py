@@ -27,6 +27,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django import db
 from django.conf import settings
 from django.utils import timezone
 from django_stubs_ext import StrOrPromise
@@ -124,9 +125,15 @@ def suppressed(tenant: Tenant) -> list[SuppressedInbox]:
 def _match(suppression: EmailSuppression) -> tuple[str, tuple[str, ...]]:
     """``(address, fields)`` of the bound store's inbox this row
     suppresses, or ``("", ())`` for any other address, a marketing-only
-    row, or no store bound. Reads no table."""
+    row, or no store bound. Only in a store's schema: on ``public`` the
+    platform's own ``Tenant`` row can be bound (a request to the platform's
+    host), and its addresses are no store's inboxes. Reads no table."""
     tenant = bound_tenant()
-    if tenant is None or suppression.scope != Scope.ALL:
+    if (
+        tenant is None
+        or db.connection.schema_name == tenant_utils.get_public_schema_name()
+        or suppression.scope != Scope.ALL
+    ):
         return "", ()
     return _inboxes(tenant).get(suppression.address_hash, ("", ()))
 

@@ -95,29 +95,6 @@ RANK = {
     Status.COMPLAINED: 5,
 }
 
-#: The events about a message we sent, the only ones applied
-#: (https://resend.com/docs/webhooks/event-types). ``email.received`` is
-#: inbound mail, and the other families are about the account.
-MESSAGE_EVENTS = frozenset(
-    {
-        "email.sent",
-        "email.scheduled",
-        "email.delivered",
-        "email.delivery_delayed",
-        "email.bounced",
-        "email.complained",
-        "email.opened",
-        "email.clicked",
-        "email.failed",
-        "email.suppressed",
-    }
-)
-
-#: Our ``schema`` tag: a schema name (at most 63 bytes) in the characters a
-#: Resend tag value can hold, ASCII letters, digits, ``_`` and ``-``
-#: (https://resend.com/docs/api-reference/emails/send-email).
-_SCHEMA_NAME = re.compile(r"[A-Za-z0-9_-]{1,63}")
-
 #: The payload section that holds each event's details.
 _SECTION = {
     "email.bounced": "bounce",

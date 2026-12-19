@@ -502,6 +502,37 @@ class TestASquashedRelease(TestCase):
             "migration preflight: safe",
         ]
 
+    def test_a_squash_served_in_part_judges_from_its_originals(self):
+        # The release that serves has 0021 and not 0022 (its record lacks
+        # 0022); the schema has both. For the serving rows the squash is part
+        # applied, so Django keeps the originals: 0022 constrains a column the
+        # serving release writes, and the drop removes one it reads.
+        _record(NOTIFICATION_UNIQUE)
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squashed_image(drop=True)
+            )
+            _out, err = _refusal()
+
+        assert _blocks(err) == [UNIQUE_BLOCK, DROP_BLOCK]
+
+    def test_a_squash_none_of_which_serves_is_new_in_the_deploy(self):
+        # The release that serves has neither 0021 nor 0022: the squash and
+        # the drop after it are both new in this deploy, on columns no
+        # serving pod reads.
+        _record(NOTIFICATION_COLUMN)
+        out, err = StringIO(), StringIO()
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squashed_image(drop=True)
+            )
+            call_command("migration_preflight", stdout=out, stderr=err)
+
+        assert err.getvalue() == ""
+        assert out.getvalue().splitlines()[-1] == "migration preflight: safe"
+
     def test_a_squash_row_the_record_lacks_still_counts_as_served(self):
         # The squash image ran once and migrate wrote the squash's own row;
         # the pin then went back to a release without the squash, whose

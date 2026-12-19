@@ -243,10 +243,13 @@ class BlogPostViewSet(BaseModelViewSet):
             ]
         return [IsBlogEnabled(), AllowAny()]
 
+    # What a reader sees as it is stored. The body is rich-text HTML, so
+    # an ``icontains`` over it matched markup (``div``, ``href``, an
+    # image's file name); shoppers' body search is Meilisearch, which
+    # indexes the body's visible text (``BlogPostTranslation.MeiliMeta``).
     search_fields = [
         "translations__title",
         "translations__subtitle",
-        "translations__body",
         "category__translations__name",
         "tags__translations__name",
     ]

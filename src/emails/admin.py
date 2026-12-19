@@ -13,12 +13,14 @@ required email stays on.
 ``EmailLogAdmin`` and ``EmailSuppressionAdmin`` are the read-only log and the
 suppression list. Neither ever shows an address: a row holds a hash and a
 masked form, and an exact address typed in the search box is hashed here and
-matched on the hash.
+matched on the hash. A row that suppresses one of the store's own inboxes
+says which setting names it (``emails.inboxes``).
 """
 
 from __future__ import annotations
 
 import logging
+from contextlib import ExitStack
 from urllib.parse import urlencode
 
 from django import forms
@@ -52,7 +54,7 @@ from admin.base import BaseModelAdmin
 from admin.displays import label_cell, relative_time
 from core.utils.i18n import active_language_code
 from core.utils.ids import parse_id
-from emails import figures, switches, testsend
+from emails import figures, inboxes, suppression, switches, testsend
 from emails.models import (
     EmailEvent,
     EmailLog,
@@ -726,7 +728,13 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
     """
 
     address_hash_field = "address_hash"
-    list_display = ("recipient_masked", "reason", "scope", "created_at")
+    list_display = (
+        "recipient_masked",
+        "inbox",
+        "reason",
+        "scope",
+        "created_at",
+    )
     list_filter = (
         ("reason", ChoicesDropdownFilter),
         ("scope", ChoicesDropdownFilter),
@@ -738,12 +746,26 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
     ordering = ("-created_at",)
     readonly_fields = (
         "recipient_masked",
+        "inbox",
         "reason",
         "scope",
         "source_log",
+        "team",
+        "held_since",
         "created_at",
     )
     fields = readonly_fields
+
+    @display(description=_("Your store's alerts"))
+    def inbox(self, obj: EmailSuppression) -> str:
+        """The settings that name this address when it is one of the
+        store's inboxes: its alerts to them are not sent."""
+        fields = inboxes.named_by(obj)
+        if not fields:
+            return "—"
+        return label_cell(
+            ", ".join(str(label) for label in inboxes.labels(fields)), "danger"
+        )
 
     def has_view_permission(self, request, obj=None) -> bool:
         return request.user.has_perm("emails.view_emailsuppression")
@@ -756,3 +778,23 @@ class EmailSuppressionAdmin(HashedAddressSearch, BaseModelAdmin):
 
     def has_delete_permission(self, request, obj=None) -> bool:
         return request.user.has_perm("emails.delete_emailsuppression")
+
+    def delete_model(self, request, obj) -> None:
+        """Under the address's lock, like every writer of its holds
+        (``suppression.lock``), so a deletion never lands between an
+        event's read of a hold and its write."""
+        with suppression.lock(obj.address_hash):
+            super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset) -> None:
+        """Under every selected address's lock, taken in hash order, so two
+        bulk deletions never wait on each other's locks in turn. Only the
+        addresses locked are deleted: a row of another address written
+        while the locks are taken is not."""
+        keys = sorted(set(queryset.values_list("address_hash", flat=True)))
+        with ExitStack() as held:
+            for key in keys:
+                held.enter_context(suppression.lock(key))
+            super().delete_queryset(
+                request, queryset.filter(address_hash__in=keys)
+            )

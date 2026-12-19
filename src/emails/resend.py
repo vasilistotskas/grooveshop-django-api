@@ -27,6 +27,11 @@ from emails import sender
 from tenant.credentials import tenant_resend_api_key
 
 API_URL = "https://api.resend.com/emails"
+#: The team's suppression list in Resend's dashboard, where the platform's
+#: operators remove an address: nothing here removes one, since a sending
+#: key may not (https://resend.com/docs/dashboard/emails/email-suppressions,
+#: https://resend.com/docs/dashboard/api-keys/permissions).
+DASHBOARD_SUPPRESSIONS_URL = "https://resend.com/emails/suppressions"
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 #: The two hidden tags every message carries, which is how a provider event
 #: finds its log row. They are tags, never headers: a header is visible.

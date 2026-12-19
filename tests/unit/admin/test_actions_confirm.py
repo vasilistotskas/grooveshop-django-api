@@ -47,7 +47,16 @@ def _routed_actions():
                     yield model_admin, name
 
 
-ROUTED = list(_routed_actions())
+# ``all_sites`` is a WeakSet, whose order differs between processes: sorted,
+# so every pytest-xdist worker collects the same parameters in one order.
+ROUTED = sorted(
+    _routed_actions(),
+    key=lambda pair: (
+        type(pair[0]).__module__,
+        type(pair[0]).__name__,
+        pair[1],
+    ),
+)
 IDS = [f"{type(ma).__name__}.{name}" for ma, name in ROUTED]
 
 

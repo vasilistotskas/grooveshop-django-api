@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import pytest
 
+from settings.database import PUBLIC_SCHEMA_URLCONF
 from tests.utils.emails import (  # noqa: F401
     catalogue,
     open_email_gates,
@@ -14,6 +15,14 @@ from tests.utils.staff import (
 )
 
 STORE_INBOX = "owner@store.test"
+
+
+@pytest.fixture(autouse=True)
+def _platform_urlconf(settings):
+    """The platform's urlconf, which ``tests/conftest.py`` removes: the
+    operators' notice about a store's inbox links to the platform admin
+    (``tenant.emails``), and every type here is rendered."""
+    settings.PUBLIC_SCHEMA_URLCONF = PUBLIC_SCHEMA_URLCONF
 
 
 @pytest.fixture

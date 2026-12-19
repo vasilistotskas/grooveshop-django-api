@@ -13,6 +13,7 @@ PLATFORM_KEYS = {
     "platform.staff_password_reset",
     "platform.health_alert",
     "platform.backup_failed",
+    "platform.store_inbox_suppressed",
 }
 
 
@@ -38,4 +39,5 @@ def test_every_operator_alert_goes_to_the_platform_operators():
         "platform.billing_stage_copy",
         "platform.health_alert",
         "platform.backup_failed",
+        "platform.store_inbox_suppressed",
     }

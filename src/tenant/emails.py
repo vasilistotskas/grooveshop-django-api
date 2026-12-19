@@ -1,6 +1,7 @@
 """The platform's own mail: billing notices and the staff password reset
 to a store, and the operators' alerts about the platform itself (a failed
-health check, a failed backup). Their types, builders and samples.
+health check, a failed backup) and about a store's alert address that the
+email provider suppressed. Their types, builders and samples.
 
 Sent by the platform, from ``public``: a store's mail in the store's own
 language, an operators' alert to ``settings.ADMINS`` in the platform's.
@@ -12,18 +13,23 @@ language, an operators' alert to ``settings.ADMINS`` in the platform's.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
+from django import urls
 from django.conf import settings
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 from django_stubs_ext import StrOrPromise
+from django_tenants.utils import get_public_schema_urlconf
 
+from core.utils.tenant_urls import get_tenant_api_base_url
 from emails.declare import operator_alert, platform_email
+from emails.models import EmailSuppression
 from emails.recipients import Recipient
+from emails.resend import DASHBOARD_SUPPRESSIONS_URL
 from emails.types import Audience, RenderEnv
 from tenant.credentials import tenant_site_name
 from tenant.enum import TenantPlan
@@ -293,4 +299,116 @@ operator_alert(
     subject=gettext_noop("[{site}] ALERT: Scheduled Database Backup Failed"),
     build_context=_backup_failed,
     sample=lambda env: BackupFailed(error="Broker unreachable"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class StoreInboxSuppressed:
+    """A store's alert address that the email provider suppressed for
+    every email, as the store's schema holds it (``emails.inboxes``). Read
+    there by ``emails.tasks.tell_platform_inbox_suppressed``: the mail is
+    built under ``public``, which has no store's rows, and it holds no
+    address, only the masked form and the settings that name it."""
+
+    tenant: Tenant
+    address_masked: str
+    #: The ``Tenant`` fields that name the address.
+    fields: tuple[str, ...]
+    reason: str
+    #: Each provider team that holds it (``EmailSuppression.Team``), ``""``
+    #: for a hold whose team is unknown (written before holds had teams).
+    teams: tuple[str, ...]
+    since: datetime
+    #: The oldest hold, linked to in the store's own admin.
+    hold_id: int
+    #: The store's API origin (``get_tenant_api_base_url`` in its schema),
+    #: where its admin is served.
+    store_api_url: str
+
+
+def _team_label(team: str) -> StrOrPromise:
+    """What lifts the hold, for the operators. A team's hold: that team's
+    suppressions page at the provider, which opens on the team chosen in
+    the dashboard, so the notice names the team to choose (a store's own
+    team is the one its sending key is in, ``emails.resend.api_key``). A
+    hold of unknown team: either team's page (``emails.events._clear``).
+    One no provider holds (``Team.NONE``): a deletion in the store's
+    admin."""
+    match team:
+        case "":
+            return _(
+                "Unknown team: remove the address on either team's "
+                "suppressions page at the email provider"
+            )
+        case EmailSuppression.Team.PLATFORM:
+            return _("The platform's team at the email provider")
+        case EmailSuppression.Team.OWN:
+            return _(
+                "The team at the email provider of the store's own sending key"
+            )
+        case EmailSuppression.Team.NONE:
+            return _("No provider: delete the hold in the store's admin")
+    raise ValueError(f"Unknown provider team: {team!r}")
+
+
+def _store_inbox_suppressed(
+    notice: StoreInboxSuppressed, env: RenderEnv
+) -> dict[str, Any]:
+    tenant = notice.tenant
+    return {
+        "site": tenant_site_name(),
+        "store": _store_name(tenant),
+        "address": notice.address_masked,
+        "settings": ", ".join(
+            str(Tenant._meta.get_field(field).verbose_name)
+            for field in notice.fields
+        ),
+        "reason": EmailSuppression.Reason(notice.reason).label,
+        "teams": ", ".join(str(_team_label(team)) for team in notice.teams),
+        "since": date_format(timezone.localtime(notice.since)),
+        "store_url": get_tenant_api_base_url()
+        + urls.reverse(
+            "platform_admin:tenant_tenant_change",
+            # The platform's own urlconf: the mail is built without a
+            # request to take it from.
+            urlconf=get_public_schema_urlconf(),
+            args=[tenant.pk],
+        ),
+        "hold_url": notice.store_api_url
+        + urls.reverse(
+            "admin:emails_emailsuppression_change",
+            urlconf=settings.ROOT_URLCONF,
+            args=[notice.hold_id],
+        ),
+        "resend_url": DASHBOARD_SUPPRESSIONS_URL,
+    }
+
+
+def _sample_store_inbox_suppressed(env: RenderEnv) -> StoreInboxSuppressed:
+    return StoreInboxSuppressed(
+        tenant=Tenant(pk=1, name=SAMPLE_STORE_NAME),
+        address_masked="o***@a***.example",
+        fields=("contact_email",),
+        reason=EmailSuppression.Reason.HARD_BOUNCE,
+        teams=(EmailSuppression.Team.PLATFORM,),
+        since=timezone.now(),
+        hold_id=1,
+        store_api_url="https://api.acme.example",
+    )
+
+
+operator_alert(
+    "platform.store_inbox_suppressed",
+    title=_("A store's alerts are not reaching its address"),
+    description=_(
+        "Tells the platform's operators that the email provider suppressed "
+        "an address a store's alerts go to, so they can take it off the "
+        "provider's suppression list once the mailbox accepts mail."
+    ),
+    templates=f"{OPS_TEMPLATE_DIR}/store_inbox_suppressed",
+    subject=gettext_noop(
+        "[{site}] {store}: the store's alerts are not reaching {address}"
+    ),
+    build_context=_store_inbox_suppressed,
+    sample=_sample_store_inbox_suppressed,
 )

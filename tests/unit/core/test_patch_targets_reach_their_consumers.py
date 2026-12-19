@@ -881,7 +881,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "devtools.anonymise.scan",
         "devtools.utils.profiler",
         "emails.admin",
-        "emails.events",
         "emails.optout",
         "emails.render",
         "emails.sender",

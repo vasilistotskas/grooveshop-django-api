@@ -210,8 +210,11 @@ plain `default=` is dropped right after `ADD COLUMN`. A constraint on an
 existing table is a contract too: it declares `contract_of` a migration of
 the release whose writes already obey it.
 `manage.py migration_preflight` enforces this in CI and as PreSync step
-0; `accepted_downtime = "<reason>"` on a migration is the reported
-escape hatch. Full rule and the worked SEO example: `docs/migrations.md`.
+0, judging from the release that serves (which the PostSync hook's
+`manage.py record_serving_migrations` records in every schema) and from
+every release whose PreSync hook finished since (`mark_migrations_may_serve`);
+`accepted_downtime = "<reason>"` on a migration is the reported escape
+hatch. Full rule and the worked SEO example: `docs/migrations.md`.
 
 ### API fields follow the same rule, storefront first
 

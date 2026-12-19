@@ -122,7 +122,7 @@ def _send_to(
 ) -> Delivery:
     if optout.is_opted_out(recipient.address, email_type):
         return _skip(email_type, Status.SKIPPED_OPTED_OUT, recipient=recipient)
-    if suppression.blocks(recipient.address, email_type):
+    if suppression.blocking(recipient.address, email_type) is not None:
         if not email_type.opt_out_applies:
             # A required mail (a receipt, a security code) is never silently
             # lost: the row says so and the log line is a warning.

@@ -27,10 +27,12 @@ from unittest import mock
 import psycopg
 import pytest
 from django.conf import settings as django_settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import DEFAULT_DB_ALIAS, OperationalError, connections
 from psycopg_pool import PoolTimeout
 
 from core.db import pool_watch
+from core.db.backend import base
 from core.db.backend.base import DatabaseWrapper
 from core.logging import JsonFormatter
 
@@ -171,6 +173,73 @@ def test_giving_back_a_live_connection_clears_its_record(watch):
     assert watch._out[pool] == {weakref.ref(connection): mock.ANY}
     watch.given_back(pool, connection)
     assert watch._out[pool] == {}
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"connect_timeout": 0},
+        {"connect_timeout": -1},
+        {"connect_timeout": "bad"},
+        {"connect_timeout": True},
+        {"connect_timeout": float("inf")},
+        {"connect_timeout": float("nan")},
+    ],
+)
+def test_the_probe_requires_a_positive_connect_timeout(params):
+    server = mock.MagicMock()
+    with pytest.raises(ImproperlyConfigured) as raised:
+        base._database_answers(server, params)
+    assert str(raised.value) == (
+        "Set DATABASES OPTIONS connect_timeout to a finite positive number "
+        "of seconds for the pool watch."
+    )
+    server.connect.assert_not_called()
+
+
+def test_a_stalled_probe_bounds_the_wait_and_prevents_another(settings, caplog):
+    settings.DB_STATEMENT_TIMEOUT_MS = 75
+    params = {"connect_timeout": 0.125}
+    release = threading.Event()
+    entered = threading.Event()
+    server = mock.MagicMock()
+
+    def stall(query):
+        entered.set()
+        assert release.wait(timeout=3), "the test never released the probe"
+
+    server.connect.return_value.__enter__.return_value.execute.side_effect = (
+        stall
+    )
+    try:
+        start = time.monotonic()
+        assert base._database_answers(server, params) is False
+        elapsed = time.monotonic() - start
+        assert 0.2 <= elapsed < 1
+        assert entered.wait(timeout=1), "the probe never ran its query"
+        assert [
+            (record.levelname, record.getMessage())
+            for record in caplog.records
+            if record.name == base.__name__
+        ] == [("ERROR", "The pool watch probe exceeded its 0.2 s deadline.")]
+        assert base._database_answers(server, params) is False
+        assert server.connect.call_count == 1
+    finally:
+        release.set()
+        thread = base._probe_thread
+        if thread is not None:
+            thread.join(timeout=3)
+            assert not thread.is_alive(), "the released probe never ended"
+
+    assert thread is not None
+    assert (thread.name, thread.daemon) == ("pool-watch-probe", True)
+    assert base._database_answers(server, params) is True
+    assert server.connect.call_count == 2
+    server.connect.side_effect = psycopg.OperationalError(
+        "the database is away"
+    )
+    assert base._database_answers(server, params) is False
 
 
 def test_the_settings_use_the_watched_backend():

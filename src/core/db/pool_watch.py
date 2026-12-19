@@ -24,7 +24,9 @@ from a leak only while requests hold a connection for less than the bound.
 When a wait runs out, the worker checks that the pool has no connection
 free and that every connection it may open has been out longer than the
 bound. If so, it opens one connection beside the pool, the way the pool
-makes one. If the database accepts it and the pool is still in that state,
+makes one. It waits up to the connection timeout plus the statement
+timeout and skips further probes while that one still runs. If the
+database answers in time and the pool is still in that state,
 the worker logs an ERROR and sends itself SIGTERM. Gunicorn starts a new
 worker with a new pool. If the database refuses the connection, a new
 process would fare no better. The worker stays in service.

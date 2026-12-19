@@ -111,9 +111,13 @@ default 3000). Without it the only bound was the session's 30 s
   statement due to lock timeout`, and the migration rolls back. The PreSync
   Job runs the hook again after a pause (its `backoffLimit`), and the next
   attempt resumes after the last migration that committed. The preflight runs
-  again too, and judges the whole deploy from the release that serves, as on
-  the first attempt: what that attempt committed is not the serving release's
-  (see "What it judges against" below). When every
+  again too. In a schema with a record of the release that serves, it judges
+  the whole deploy from that release, as on the first attempt: what that
+  attempt committed is not the serving release's. In a schema without one
+  (before the first PostSync hook, or a store created since the last), it
+  judges from what the schema has applied, so it can refuse a migration that
+  builds on what the failed attempt committed; the way on is under "What it
+  judges against" below. When every
   attempt fails the sync stops, the old pods keep serving, and Argo CD does
   not retry the same commit: find what holds the lock (`pg_blocking_pids`,
   a long report or a dump) and sync again.
@@ -251,15 +255,25 @@ judges the whole plan once from the record (the schema's rows, less every
 migration it has a file for that the record lacks, with Django's squash
 rules run on the rest, so a squash of migrations the record names counts as
 applied) and once from each pending marker, and blocks on every finding of any of them.
-So a retry after a half-done attempt is judged from the release that serves,
-as the first attempt was: before, it took the first attempt's column for one
+So in a schema with a record, a retry after a half-done attempt is judged
+from the release that serves, as the first attempt was: before, it took the first attempt's column for one
 the serving release writes and refused the unique constraint built on it in
 the next migration (`notification` 0021 and 0022, `order` 0107 and 0108). A
 release whose hook passed counts as serving until confirmed or replaced: a
 plain drop, a NOT NULL or a constraint on a column it added is refused, and
 so is a contract naming an expand that only a failed deploy applied. A schema
 without a record (none written yet, a store provisioned since) is judged
-against what it has applied. The preflight itself writes nothing. Each
+against what it has applied, as before the record existed, and so is a retry
+there: a migration that builds on what the failed attempt committed is
+refused (`notification` 0021 then 0022), although nothing that serves writes
+to it. The old pods keep serving meanwhile. If the release that serves has
+`record_serving_migrations` (a store provisioned since the last PostSync
+hook), run it in a pod of that release, as the PostSync runbook in
+`grooveshop-infrastructure/docs/deploying.md` does, then sync again: the
+retry is then judged from that release. If it has not (the first deploy with
+the hooks), read the refused migration: when it builds only on what the
+failed attempt committed, ship the commit again with `accepted_downtime` on
+it, saying so. The preflight itself writes nothing. Each
 schema's line counts what it has applied that the release of its record does
 not have, and the markers it was judged from as well: `public: 2 pending, 1
 applied that the serving release does not have; judged too from 1 release(s)

@@ -11,6 +11,7 @@ are, and no other.
 
 from __future__ import annotations
 
+import uuid
 from datetime import timedelta
 from unittest import mock
 
@@ -108,8 +109,8 @@ def test_a_store_tag_with_another_stores_provider_id_updates_nothing(
     mt_tenant, mt_tenant_b
 ):
     """A's schema tag with B's email_id: both must match one row."""
-    own = _log(mt_tenant.schema_name, email_id="own-id")
-    foreign = _log(mt_tenant_b.schema_name, email_id="foreign-id")
+    own = _log(mt_tenant.schema_name, email_id=str(uuid.uuid4()))
+    foreign = _log(mt_tenant_b.schema_name, email_id=str(uuid.uuid4()))
     payload = _event(own, mt_tenant.schema_name)
     payload["data"]["email_id"] = foreign.provider_message_id
 

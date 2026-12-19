@@ -90,7 +90,9 @@ def webhook_secret() -> str:
 class ResendWebhookView(APIView):
     """Verify a Resend delivery and queue its event.
 
-    * 200: verified and queued (also for an event type nothing acts on).
+    * 200: verified, and queued when it is an event about a message we
+      sent in the shape the provider sends (``events.queued_form``); any
+      other is dropped, since a retry would bring the same.
     * 400: not a fresh, correctly signed delivery, or not a JSON object.
     * 413: the body is larger than ``RESEND_WEBHOOK_MAX_BODY_BYTES``.
     * 503: this host has no webhook secret, so it cannot tell a real
@@ -127,7 +129,7 @@ class ResendWebhookView(APIView):
             if removal is not None:
                 email_tasks.apply_suppression_removal.delay(*removal)
             return Response(status=status.HTTP_200_OK)
-        email_tasks.process_provider_event.delay(
-            svix_id, events.queued_form(payload)
-        )
+        queued = events.queued_form(payload)
+        if queued is not None:
+            email_tasks.process_provider_event.delay(svix_id, queued)
         return Response(status=status.HTTP_200_OK)

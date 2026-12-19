@@ -175,6 +175,54 @@ class TestVerification:
             },
         )
 
+    @pytest.mark.parametrize(
+        ("change", "value"),
+        [
+            ("type", "contact.created"),
+            ("type", "email.received"),
+            ("type", None),
+            ("created_at", "yesterday"),
+            ("created_at", None),
+            ("email_id", ADDRESS),
+            ("email_id", None),
+            ("log", ADDRESS),
+            ("log", None),
+            ("schema", ADDRESS),
+            ("schema", "x" * 64),
+            ("schema", None),
+            ("tags", [{"name": "log", "value": "x"}]),
+        ],
+        ids=lambda value: str(value)[:24],
+    )
+    def test_an_event_not_ours_or_of_another_shape_is_not_queued(
+        self, tenant, caplog, change, value
+    ):
+        """Only an event about a message we sent, with a time that parses,
+        uuids for the provider's id and our log tag and a schema name for
+        our schema tag, is queued: no value of another shape (an address
+        where an id belongs) reaches a task's arguments. Answered 200, as
+        a retry would bring the same."""
+        payload = _event(_log(), "email.delivered", tenant.schema_name)
+        data = payload["data"]
+        target = (
+            payload
+            if change in ("type", "created_at")
+            else data
+            if change in ("email_id", "tags")
+            else data["tags"]
+        )
+        if value is None:
+            del target[change]
+        else:
+            target[change] = value
+
+        with mock.patch.object(process_provider_event, "delay") as delay:
+            response = _post(payload)
+
+        assert response.status_code == 200
+        delay.assert_not_called()
+        assert ADDRESS not in caplog.text
+
     def test_a_failed_event_task_logs_and_stores_no_address(
         self, tenant, caplog
     ):
@@ -183,7 +231,7 @@ class TestVerification:
         result backend stores them."""
         log = _log()
         payload = _bounce(log, tenant.schema_name)
-        payload["data"]["email_id"] = "never-written"
+        payload["data"]["email_id"] = str(uuid.uuid4())
         with mock.patch.object(process_provider_event, "delay") as delay:
             _post(payload)
         [queued] = delay.call_args_list
@@ -530,7 +578,7 @@ class TestMatching:
     def test_another_rows_provider_id_updates_nothing(self):
         log = _log()
         payload = _event(log, "email.delivered", "s")
-        payload["data"]["email_id"] = "someone-elses-id"
+        payload["data"]["email_id"] = str(uuid.uuid4())
 
         with pytest.raises(events.EmailLogNotFound):
             events.process("msg_x", payload, team=TEAM)
@@ -562,7 +610,7 @@ class TestMatching:
         """A fast event can beat the send's write of the provider id."""
         log = _log()
         payload = _event(log, "email.delivered", "s")
-        payload["data"]["email_id"] = "not-written-yet"
+        payload["data"]["email_id"] = str(uuid.uuid4())
 
         with pytest.raises(events.EmailLogNotFound):
             events.process("msg_x", payload, team=TEAM)

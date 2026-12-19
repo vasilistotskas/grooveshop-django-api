@@ -31,7 +31,6 @@ from typing import Any
 
 from django import db
 from django.db import DatabaseError, IntegrityError, transaction
-from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
 
@@ -72,6 +71,29 @@ RANK = {
     Status.COMPLAINED: 5,
 }
 
+#: The events about a message we sent, the only ones applied
+#: (https://resend.com/docs/webhooks/event-types). ``email.received`` is
+#: inbound mail, and the other families are about the account.
+MESSAGE_EVENTS = frozenset(
+    {
+        "email.sent",
+        "email.scheduled",
+        "email.delivered",
+        "email.delivery_delayed",
+        "email.bounced",
+        "email.complained",
+        "email.opened",
+        "email.clicked",
+        "email.failed",
+        "email.suppressed",
+    }
+)
+
+#: Our ``schema`` tag: a schema name (at most 63 bytes) in the characters a
+#: Resend tag value can hold, ASCII letters, digits, ``_`` and ``-``
+#: (https://resend.com/docs/api-reference/emails/send-email).
+_SCHEMA_NAME = re.compile(r"[A-Za-z0-9_-]{1,63}")
+
 #: The payload section that holds each event's details.
 _SECTION = {
     "email.bounced": "bounce",
@@ -96,40 +118,62 @@ class RemovalIncomplete(Exception):
         self.schemas = schemas
 
 
-def queued_form(payload: dict[str, Any]) -> dict[str, Any]:
+def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
     """The parts of a verified event that :func:`process` reads, the only
     form the receiver queues: its type and time, the provider's message id,
     our ``schema`` and ``log`` tags, and the detail tokens (``_detail``).
+    ``None`` when the event is not one to apply, which the receiver drops:
+    a type that is not about a message we sent (:data:`MESSAGE_EVENTS`), a
+    time that does not parse, or an id or a tag of another shape (the
+    provider's message id and our ``log`` tag are uuids, the ``schema`` tag
+    a schema name in the characters a tag can hold).
 
     A provider event also names the message's recipients and sender
     (``data.to``, ``data.from``), its subject, and in a bounce the
     provider's message, which can quote the address. A task's arguments
     reach its failure log (``MonitoredTask.on_failure``) and its stored
-    result, so none of that is queued: :func:`process` gives the same
+    result, so none of that is queued, and what is queued is checked to
+    have the shape it should, so no value of another shape (an address
+    where an id belongs) is queued either: :func:`process` gives the same
     outcome for this form as for the whole event.
     """
     kind = payload.get("type")
-    created_at = payload.get("created_at")
+    if kind not in MESSAGE_EVENTS:
+        logger.info("Email event not queued: not about a message we sent")
+        return None
     data = payload.get("data")
     data = data if isinstance(data, dict) else {}
     tags = data.get("tags")
     tags = tags if isinstance(tags, dict) else {}
+    created_at = payload.get("created_at")
     email_id = data.get("email_id")
+    log = tags.get(LOG_TAG)
+    schema = tags.get(SCHEMA_TAG)
+    if (
+        not isinstance(created_at, str)
+        or parse_datetime(created_at) is None
+        or not _is_uuid(email_id)
+        or not _is_uuid(log)
+        or not isinstance(schema, str)
+        or not _SCHEMA_NAME.fullmatch(schema)
+    ):
+        logger.warning(
+            "Email event not queued: its time, id or tags are not of the "
+            "shape the provider sends"
+        )
+        return None
     queued: dict[str, Any] = {
-        "email_id": email_id if isinstance(email_id, str) else None,
-        "tags": {
-            key: tags[key] for key in (SCHEMA_TAG, LOG_TAG) if key in tags
-        },
+        "email_id": email_id,
+        "tags": {SCHEMA_TAG: schema, LOG_TAG: log},
     }
-    kind = kind if isinstance(kind, str) else ""
     section = _SECTION.get(kind)
     if section is not None:
         queued[section] = _detail(kind, payload)
-    return {
-        "type": kind,
-        "created_at": created_at if isinstance(created_at, str) else None,
-        "data": queued,
-    }
+    return {"type": kind, "created_at": created_at, "data": queued}
+
+
+def _is_uuid(value: Any) -> bool:
+    return isinstance(value, str) and _uuid_or_none(value) is not None
 
 
 def _token(value: Any) -> str:
@@ -324,9 +368,9 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
     if log is None:
         raise EmailLogNotFound(kind)
     detail = _detail(kind, payload)
-    occurred_at: datetime = (
-        parse_datetime(str(payload.get("created_at", ""))) or timezone.now()
-    )
+    occurred_at = parse_datetime(payload["created_at"])
+    if occurred_at is None:
+        raise ValueError("An email event's time does not parse")
     address_lock = (
         suppression.lock(log.recipient_hash)
         if log.recipient_hash

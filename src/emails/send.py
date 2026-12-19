@@ -17,7 +17,7 @@ from django.core.cache import cache
 from django.utils import translation
 from django.utils.translation import gettext
 
-from core.retry import is_permanent_failure
+from core.retry import MAIL_TRANSIENT_ERRORS, is_permanent_failure
 from emails import inboxes, log, optout, sender, suppression, transport
 from emails.headers import build_headers
 from emails.models import EmailSwitch
@@ -106,10 +106,11 @@ def _send(
 
     One recipient's failure (logged and on its ``EmailLog`` row by
     :func:`deliver_to`) never keeps the mail from the next: the failures are
-    raised once every recipient was tried. The first transient one is
-    raised over a permanent one, so a task retries it and its copy sends
-    only to those not sent yet (``emails.log.delivering``); with none, the
-    first permanent one. A single recipient's failure is raised as it was.
+    raised once every recipient was tried. The first one a mail task
+    retries (``core.retry.MAIL_TRANSIENT_ERRORS``, not permanent) is raised
+    over the others, so the task retries it and its copy sends only to
+    those not sent yet (``emails.log.delivering``); with none, the first
+    failure. A single recipient's failure is raised as it was.
     """
     closed = next((g for g in email_type.gates if not g.is_open()), None)
     if closed is not None:
@@ -130,7 +131,12 @@ def _send(
             failures.append(error)
     if failures:
         raise next(
-            (error for error in failures if not is_permanent_failure(error)),
+            (
+                error
+                for error in failures
+                if isinstance(error, MAIL_TRANSIENT_ERRORS)
+                and not is_permanent_failure(error)
+            ),
             failures[0],
         )
     return deliveries

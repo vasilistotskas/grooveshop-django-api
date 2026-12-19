@@ -28,10 +28,12 @@ calling task's own `autoretry_for=MAIL_TRANSIENT_ERRORS` applies. With
 several recipients (a store's contact and owner addresses), every one is
 tried first: one refused or unreachable mailbox never keeps the mail from the
 next, and the failures are raised after the loop (`send._send`). The first
-transient one is raised over a permanent one (`core.retry.is_permanent_failure`),
-so the task retries, and its copy sends only to the recipients not sent yet
-(`emails.log.delivering`: a row the provider has is not sent again); with
-none, the first permanent one. A retry also tries again a recipient refused
+one a mail task retries is raised over the others: one of
+`core.retry.MAIL_TRANSIENT_ERRORS` that `core.retry.is_permanent_failure`
+does not stop (a `ValueError` for an address the backend cannot encode is
+neither). So the task retries, and its copy sends only to the recipients not
+sent yet (`emails.log.delivering`: a row the provider has is not sent
+again); with none, the first failure. A retry also tries again a recipient refused
 for good, which is refused again. A single recipient's failure is raised as
 it always was. The
 caller keeps its idempotency claim and its bookkeeping: the pipeline does

@@ -93,7 +93,7 @@ keeps `requests`' own text, which names the host and URL and never the body.
 The key is never logged.
 
 A mail to several recipients tries every one before it raises, the first
-transient failure over a permanent one (`sending.md`).
+failure a mail task retries over the others (`sending.md`).
 
 The idempotency key is the delivery's uuid (see Delivery identity across
 retries), so a task retry after a lost response sends the same key and Resend
@@ -469,8 +469,8 @@ included (`src/devtools/anonymise/rules.py`).
 - `tests/integration/emails/test_send_each_recipient.py`: a store staff mail
   to a contact and an owner address tries both before it raises (a refusal,
   a transient failure and its retry sending only to the one not sent, the
-  transient raised over a refusal), and one recipient's failure is raised as
-  it was.
+  transient raised over a refusal and over a `ValueError`), and one
+  recipient's failure is raised as it was.
 - `tests/unit/emails/test_webhook_signature.py`, `tests/integration/emails/test_resend_webhook.py`
   and `tests_mt/test_email_webhook_routing.py`: the queued form (an event not ours or of another shape dropped, no address
   in the arguments, the failure log or the stored result), verification (changed byte,

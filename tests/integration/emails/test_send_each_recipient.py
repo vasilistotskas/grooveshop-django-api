@@ -1,10 +1,10 @@
 """A mail to several recipients tries each one before it raises
 (django#1161): a store's staff mail goes to its contact address and its
 owner address, and one refused or unreachable mailbox never keeps it from
-the other. The first transient failure is raised over a permanent one, so a
-task retries it and its copy sends only to those not sent yet
-(``emails.log.delivering``); a single recipient's failure is raised as it
-was."""
+the other. The first failure a mail task retries is raised over the others
+(a refusal for good, a ``ValueError``), so the task retries it and its copy
+sends only to those not sent yet (``emails.log.delivering``); a single
+recipient's failure is raised as it was."""
 
 from __future__ import annotations
 
@@ -136,6 +136,34 @@ class TestTwoInboxes:
             send_email(STAFF_TYPE, contact)
 
         assert _sent_to() == []
+        assert _rows() == [
+            (optout.address_hash(STORE_INBOX), Status.FAILED),
+            (optout.address_hash(OWNER_INBOX), Status.FAILED),
+        ]
+
+    def test_a_retryable_failure_is_raised_over_one_no_retry_catches(
+        self, contact
+    ):
+        """An address the backend cannot encode raises a ``ValueError``:
+        not permanent, and no mail task retries it. The outage after it is
+        what the task retries (``MAIL_TRANSIENT_ERRORS``)."""
+        errors = {
+            STORE_INBOX: ValueError("cannot encode the address"),
+            OWNER_INBOX: ConnectionError("down"),
+        }
+
+        def fail(message, fail_silently=False):
+            [address] = message.to
+            raise errors[address]
+
+        with (
+            mock.patch.object(
+                EmailMultiAlternatives, "send", autospec=True, side_effect=fail
+            ),
+            pytest.raises(ConnectionError),
+        ):
+            send_email(STAFF_TYPE, contact)
+
         assert _rows() == [
             (optout.address_hash(STORE_INBOX), Status.FAILED),
             (optout.address_hash(OWNER_INBOX), Status.FAILED),

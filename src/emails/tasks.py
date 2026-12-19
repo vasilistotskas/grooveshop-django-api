@@ -4,7 +4,6 @@ and the platform operators' notices about a suppressed inbox."""
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
 from datetime import datetime, timedelta
 
 from django import db
@@ -26,7 +25,6 @@ from emails import send as email_send
 from emails.emails import SUPPRESSED_KEY
 from emails.events import EmailLogNotFound, RemovalIncomplete, route
 from emails.models import EmailLog, EmailSuppression
-from emails.recipients import Recipient
 from emails.status import Status
 from tenant.emails import StoreInboxSuppressed
 from tenant.membership import bound_tenant
@@ -118,12 +116,12 @@ def tell_owners_inbox_suppressed(address_hash: str) -> str:
     by two skips, and a task's retries, tell each owner once: the inbox's
     holds are read again (it may have been lifted, or the store may have
     changed the address), and each owner is sent the notice on its own
-    through ``send_email``, unless told within the interval
-    (``inboxes.told_recently``), so one owner's refused mailbox does not
-    keep the notice from the next. Each owner's outcome is kept
-    (``inboxes.mark_told``) as soon as it is final: sent, skipped (the
-    owner's own address suppressed) or refused for good, which no attempt
-    within the interval would change. A transient failure is left unmarked
+    (one ``send_email`` per owner, so each owner's outcome is known),
+    unless told within the interval (``inboxes.told_recently``); one owner's
+    refused mailbox does not keep the notice from the next. Each owner's
+    outcome is kept (``inboxes.mark_told``) as soon as it is final: sent,
+    skipped (the owner's own address suppressed) or refused for good, which
+    no attempt within the interval would change. A transient failure is left unmarked
     and raised once every owner was tried, so the retry sends it to that
     owner alone; a worker that dies mid-run leaves the rest unmarked in the
     same way. A store with no owner to tell marks nobody.
@@ -163,12 +161,11 @@ def tell_platform_inbox_suppressed(address_hash: str) -> str:
     (the address may have been removed meanwhile, or the store may have
     changed it, and nothing is sent), and the notice is built here, with
     every team that holds the address, since it is sent from ``public``.
-    Each operator is sent the notice on its own (:func:`_send_to_each`), so
-    one operator's refused mailbox does not keep it from the next; a
-    transient failure is raised once every operator was tried. A copy of
-    the task (that retry, a message delivered twice) sends each operator
-    one mail (``emails.log.delivering``), so the retry sends only to those
-    not sent it yet.
+    ``send_email`` tries every operator before it raises, so one
+    operator's refused mailbox does not keep the notice from the next, and
+    a transient failure is retried: a copy of the task (that retry, a
+    message delivered twice) sends each operator one mail
+    (``emails.log.delivering``), so it sends only to those not sent yet.
     """
     row = inboxes.oldest_hold(address_hash)
     if row is None:
@@ -195,10 +192,10 @@ def tell_platform_inbox_suppressed(address_hash: str) -> str:
         hold_id=row.pk,
         store_api_url=get_tenant_api_base_url(),
     )
-    outcomes, transient = _send_to_each(PLATFORM_NOTICE_KEY, notice)
-    if transient is not None:
-        raise transient
-    return ", ".join(str(outcome) for outcome in outcomes)
+    return ", ".join(
+        str(each.status)
+        for each in email_send.send_email(PLATFORM_NOTICE_KEY, notice)
+    )
 
 
 #: An owner told within the interval, not sent the notice again.
@@ -208,60 +205,35 @@ TOLD_RECENTLY = "told_recently"
 def _tell_each_owner(
     inbox: inboxes.SuppressedInbox,
 ) -> tuple[list[str], Exception | None]:
-    """Each owner's outcome and the first transient failure
-    (:func:`_send_to_each`): an owner told within the interval is skipped,
-    and each final outcome is kept (``inboxes.mark_told``)."""
-    key = inbox.suppression.address_hash
-    told = inboxes.told_recently(key, timezone.now())
-    return _send_to_each(
-        SUPPRESSED_KEY,
-        inbox,
-        told=lambda recipient: optout.address_hash(recipient.address) in told,
-        settled=lambda recipient: inboxes.mark_told(
-            key, optout.address_hash(recipient.address), timezone.now()
-        ),
-    )
-
-
-def _send_to_each(
-    type_key: str,
-    obj: object,
-    *,
-    told: Callable[[Recipient], bool] | None = None,
-    settled: Callable[[Recipient], None] | None = None,
-) -> tuple[list[str], Exception | None]:
-    """Send *type_key*'s mail about *obj* to each of its recipients
-    (``send.recipients_of``) on its own, so one refused mailbox does not
-    keep it from the next. Returns each recipient's outcome (a ``Status``,
-    ``failed`` when it raised, :data:`TOLD_RECENTLY` for one *told* says
-    was told already) and the first transient failure, for the task to
-    raise once every recipient was tried. *settled* is called for each
-    recipient whose outcome is final: sent, skipped or refused for good.
-    With no recipient, one ``send_email`` call logs the
+    """Each owner's outcome (a ``Status``, ``failed`` when it raised,
+    :data:`TOLD_RECENTLY`) and the first transient failure, if any, for the
+    task to retry. With no owner, one ``send_email`` call logs the
     ``skipped_no_recipient`` row."""
-    recipients = email_send.recipients_of(type_key, obj)
+    recipients = inboxes.owners(inbox)
     if not recipients:
         return [
-            each.status for each in email_send.send_email(type_key, obj)
+            each.status for each in email_send.send_email(SUPPRESSED_KEY, inbox)
         ], None
+    key = inbox.suppression.address_hash
+    told = inboxes.told_recently(key, timezone.now())
     outcomes: list[str] = []
     transient: Exception | None = None
     for recipient in recipients:
-        if told is not None and told(recipient):
+        owner = optout.address_hash(recipient.address)
+        if owner in told:
             outcomes.append(TOLD_RECENTLY)
             continue
         try:
             [delivery] = email_send.send_email(
-                type_key, obj, recipient=recipient
+                SUPPRESSED_KEY, inbox, recipient=recipient
             )
         except Exception as error:
-            # Logged and on the recipient's EmailLog row by ``send_email``.
+            # Logged and on the owner's EmailLog row by ``send_email``.
             outcomes.append(Status.FAILED)
             if not is_permanent_failure(error):
                 transient = transient or error
                 continue
         else:
             outcomes.append(delivery.status)
-        if settled is not None:
-            settled(recipient)
+        inboxes.mark_told(key, owner, timezone.now())
     return outcomes, transient

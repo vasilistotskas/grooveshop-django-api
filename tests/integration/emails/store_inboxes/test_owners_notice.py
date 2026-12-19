@@ -24,6 +24,7 @@ from emails.types import Audience, Owner, RenderEnv
 from tenant.enum import TenantMembershipRole
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.dispatch import apply_in
+from tests.utils.emails import fails_for
 from tests.utils.staff import store_staff
 from tests.utils.store_inboxes import (
     OWNER_ACCOUNT,
@@ -32,7 +33,6 @@ from tests.utils.store_inboxes import (
     SHOPPER,
     TEAM,
     alert_log,
-    fails_for,
     hold_now,
     notices,
     platform_notices,

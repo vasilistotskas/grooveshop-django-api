@@ -26,12 +26,12 @@ from settings.database import PUBLIC_SCHEMA_URLCONF
 from tenant.models import Tenant, TenantDomain
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.dispatch import apply_in
+from tests.utils.emails import fails_for
 from tests.utils.store_inboxes import (
     PLATFORM_OPERATOR,
     SHOPPER,
     TEAM,
     alert_log,
-    fails_for,
     platform_notices,
     provider_event,
     send_staff_alert,
@@ -234,9 +234,9 @@ SECOND_OPERATOR = "oncall@platform.test"
 
 
 class TestEachOperatorIsToldOnItsOwn:
-    """One operator's mailbox never keeps the notice from another, and a
-    transient failure is raised once every operator was tried, so the retry
-    sends it to that operator alone."""
+    """One operator's mailbox never keeps the notice from another: the
+    failure is raised once every operator was tried (``send_email``), so a
+    transient one's retry sends it to that operator alone."""
 
     @pytest.fixture(autouse=True)
     def _two_operators(self, settings):
@@ -263,12 +263,14 @@ class TestEachOperatorIsToldOnItsOwn:
             {PLATFORM_OPERATOR: (550, b"no such user")}
         )
 
-        with fails_for(PLATFORM_OPERATOR, refused, times=1):
-            outcome = email_tasks.tell_platform_inbox_suppressed.run(
+        with (
+            fails_for(PLATFORM_OPERATOR, refused, times=1),
+            pytest.raises(smtplib.SMTPRecipientsRefused),
+        ):
+            email_tasks.tell_platform_inbox_suppressed.run(
                 optout.address_hash(STORE_INBOX)
             )
 
-        assert outcome == "failed, sent"
         assert self._sent_to() == [[SECOND_OPERATOR]]
 
     def test_the_retry_of_a_transient_failure_tells_that_operator_alone(

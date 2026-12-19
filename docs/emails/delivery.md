@@ -92,6 +92,9 @@ validation_error`: the status and Resend's error name, never its message
 keeps `requests`' own text, which names the host and URL and never the body.
 The key is never logged.
 
+A mail to several recipients tries every one before it raises, the first
+transient failure over a permanent one (`sending.md`).
+
 The idempotency key is the delivery's uuid (see Delivery identity across
 retries), so a task retry after a lost response sends the same key and Resend
 answers with the first message instead of sending a second one.
@@ -343,12 +346,11 @@ its addresses are no store's inboxes).
   per new hold (a renewed hold and a skip queue nothing). The task runs in
   the store's schema and reads the holds again (lifted, a marketing hold
   only, or the store changed its address: nothing is sent), then sends
-  `platform.store_inbox_suppressed` from `public` to each address in
-  `settings.ADMINS` on its own, in the platform's language: a refused
-  mailbox is logged on its row and the other operators are still told, and
-  a transient failure is raised after the others are tried, so the retry
-  sends it to that operator alone (`emails.log.delivering` keeps the ones
-  already sent from a second mail). It names the store, the masked address, the
+  `platform.store_inbox_suppressed` from `public` to `settings.ADMINS`, in
+  the platform's language; `send_email` tries every operator before it
+  raises (`sending.md`), so a refused mailbox does not keep the notice from
+  the others, and the retry of a transient failure sends it only to those
+  not sent yet. It names the store, the masked address, the
   setting, the reason, the date of the oldest hold and every team that
   holds the address (`_team_label`: the platform's team, or the team of
   the store's own sending key), and links to the store's page in the
@@ -464,6 +466,11 @@ included (`src/devtools/anonymise/rules.py`).
   contents for the test and restores them. Never register a probe type in
   production code. A test that runs a store email (an order task) needs a
   store bound: `tests.utils.staff.store_tenant` + `bind_store_tenant`.
+- `tests/integration/emails/test_send_each_recipient.py`: a store staff mail
+  to a contact and an owner address tries both before it raises (a refusal,
+  a transient failure and its retry sending only to the one not sent, the
+  transient raised over a refusal), and one recipient's failure is raised as
+  it was.
 - `tests/unit/emails/test_webhook_signature.py`, `tests/integration/emails/test_resend_webhook.py`
   and `tests_mt/test_email_webhook_routing.py`: the queued form (an event not ours or of another shape dropped, no address
   in the arguments, the failure log or the stored result), verification (changed byte,
@@ -483,8 +490,8 @@ included (`src/devtools/anonymise/rules.py`).
   the dashboard and store-profile alerts, the platform operators' notice
   (sent once per new hold, its links and no address in it, every team
   named, nobody told for a skip, a complaint or a shopper, the task reading
-  the holds again, each operator told on its own and a transient failure's
-  retry telling that operator alone), the send test (offered only while an address is
+  the holds again, each operator tried and a transient failure's retry
+  telling that operator alone), the send test (offered only while an address is
   unheld, STAFF refused, the allowance, a refused address held and everyone
   told, failures not about the address holding nothing),
   `suppression.removed` (only the endpoint team's older holds, a late older

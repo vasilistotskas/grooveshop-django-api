@@ -24,7 +24,16 @@ skip. `was_sent(deliveries)` says whether any recipient was sent. In order:
    the transport's `Receipt`) or `FAILED`.
 
 A transport failure is logged (no address in the line) and re-raised, so the
-calling task's own `autoretry_for=MAIL_TRANSIENT_ERRORS` applies. The
+calling task's own `autoretry_for=MAIL_TRANSIENT_ERRORS` applies. With
+several recipients (a store's contact and owner addresses), every one is
+tried first: one refused or unreachable mailbox never keeps the mail from the
+next, and the failures are raised after the loop (`send._send`). The first
+transient one is raised over a permanent one (`core.retry.is_permanent_failure`),
+so the task retries, and its copy sends only to the recipients not sent yet
+(`emails.log.delivering`: a row the provider has is not sent again); with
+none, the first permanent one. A retry also tries again a recipient refused
+for good, which is refused again. A single recipient's failure is raised as
+it always was. The
 caller keeps its idempotency claim and its bookkeeping: the pipeline does
 not take over business de-duplication. A task that reports sent or not
 maps the `Delivery` list itself (`was_sent`): a skip is a deliberate no-op,

@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.utils import translation
 from django.utils.translation import gettext
 
+from core.retry import is_permanent_failure
 from emails import inboxes, log, optout, sender, suppression, transport
 from emails.headers import build_headers
 from emails.models import EmailSwitch
@@ -95,22 +96,21 @@ def send_email(
         return _send(email_type, obj, recipient, attachments)
 
 
-def recipients_of(type_key: str, obj: Any) -> list[Recipient]:
-    """Whom ``send_email(type_key, obj)`` writes to: the type's own
-    resolver, read in its owner's schema, for a caller that sends to each
-    recipient on its own (``recipient=``) so one refused mailbox does not
-    keep the mail from the next."""
-    email_type = registry.get(type_key)
-    with owner_schema(email_type):
-        return list(email_type.recipients(obj))
-
-
 def _send(
     email_type: EmailType,
     obj: Any,
     recipient: Recipient | None,
     attachments: Sequence[Attachment],
 ) -> list[Delivery]:
+    """Each recipient's :class:`Delivery`, every recipient tried.
+
+    One recipient's failure (logged and on its ``EmailLog`` row by
+    :func:`deliver_to`) never keeps the mail from the next: the failures are
+    raised once every recipient was tried. The first transient one is
+    raised over a permanent one, so a task retries it and its copy sends
+    only to those not sent yet (``emails.log.delivering``); with none, the
+    first permanent one. A single recipient's failure is raised as it was.
+    """
     closed = next((g for g in email_type.gates if not g.is_open()), None)
     if closed is not None:
         return [
@@ -121,7 +121,19 @@ def _send(
     recipients = [recipient] if recipient else email_type.recipients(obj)
     if not recipients:
         return [_skip(email_type, Status.SKIPPED_NO_RECIPIENT)]
-    return [_send_to(email_type, obj, each, attachments) for each in recipients]
+    deliveries: list[Delivery] = []
+    failures: list[Exception] = []
+    for each in recipients:
+        try:
+            deliveries.append(_send_to(email_type, obj, each, attachments))
+        except Exception as error:
+            failures.append(error)
+    if failures:
+        raise next(
+            (error for error in failures if not is_permanent_failure(error)),
+            failures[0],
+        )
+    return deliveries
 
 
 def _send_to(

@@ -4,11 +4,9 @@
 from __future__ import annotations
 
 import json
-from unittest import mock
 
 import requests
 from django.core import mail
-from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
 from emails import optout
@@ -111,23 +109,6 @@ def unknown_hold(scope=EmailSuppression.Scope.ALL) -> EmailSuppression:
 def notices() -> list[mail.EmailMessage]:
     """The owners' notices sent."""
     return [m for m in mail.outbox if m.subject == NOTICE_SUBJECT]
-
-
-def fails_for(address: str, error: Exception, *, times: int):
-    """Sending to *address* raises *error* the first *times* times; every
-    other message is sent."""
-    send = EmailMultiAlternatives.send
-    left = [times]
-
-    def fail(message, fail_silently=False):
-        if message.to == [address] and left[0] > 0:
-            left[0] -= 1
-            raise error
-        return send(message, fail_silently)
-
-    return mock.patch.object(
-        EmailMultiAlternatives, "send", autospec=True, side_effect=fail
-    )
 
 
 def platform_notices() -> list[mail.EmailMessage]:

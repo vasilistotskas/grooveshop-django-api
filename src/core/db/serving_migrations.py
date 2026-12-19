@@ -14,14 +14,14 @@ So each schema keeps two records, kept out of the migration state as
 ``django_migrations`` is (``MigrationRecorder``), and a schema dropped with
 its store takes them along:
 
-* the record (``serving_migrations``): what the graph of the release that
-  serves holds of what the schema has applied. ``record_serving_migrations``
+* the record (``serving_migrations``): what the files of the release that
+  serves hold of what the schema has applied. ``record_serving_migrations``
   writes it as the PostSync hook, which Argo CD runs only once the sync's
   resources are healthy, so the image that runs it is the one that serves;
   it also clears the markers below.
 * the markers (``serving_migrations_unconfirmed``): one per release whose
   PreSync hook finished every migration step, with the same content for its
-  graph, written by ``mark_migrations_may_serve`` as the hook's last step.
+  files, written by ``mark_migrations_may_serve`` as the hook's last step.
   Such a release may serve until a PostSync hook confirms one.
 
 ``migration_preflight`` judges a deploy from the record, and from each

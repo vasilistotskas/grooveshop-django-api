@@ -384,7 +384,7 @@ After a contract migration runs, the image can roll back to N, not to
 N-1: N-1 still reads the dropped columns.
 
 After N+1 -> N, N+1's migrations stay applied while N's pods serve. The
-rollback's PreSync hook marks N's graph, and its PostSync hook records it, so
+rollback's PreSync hook marks N's files, and its PostSync hook records it, so
 the next deploy judges N+1's migrations again from N, and a contract N+2
 carries that names an expand of N+1 is refused until N+1 serves again. When
 the rollback's PostSync hook fails, the record still names N+1, but N's

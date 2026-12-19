@@ -97,8 +97,16 @@ and says which file holds each § number used here.
   awaiting its online payment the button resets the CANCELED row and
   dispatches nothing: the payment's own dispatch creates the parcel, and
   the message says so. Without the reset that dispatch would meet the
-  guard and create nothing. A canceled order, or one whose payment went
-  back, is refused as before. Recording the cancel (`_record_cancel`) also
+  guard and create nothing. The button reads the payment and resets
+  under the order's row lock (`shipping.locks.lock_with_order`), which
+  every payment settlement holds until it commits and dispatches: a
+  payment that landed first reads as paid, so the button resets and
+  dispatches itself, and one that lands meanwhile waits for the reset,
+  so its creation finds `pending_creation`. Read without the lock, a
+  payment whose creation ran between the button reading "unpaid" and the
+  reset met the guard, and the reset then left a row nothing created. A
+  canceled order, or one whose payment went back, is refused with the
+  canceled-or-refunded message whatever its payment status. Recording the cancel (`_record_cancel`) also
   clears a mint claim older than `_MINT_CLAIM_TTL_SECONDS` (a worker that
   stopped; the key stays, set to `None`): nothing else would, since the
   shipment is never created for again and no sweep reads it. A younger claim

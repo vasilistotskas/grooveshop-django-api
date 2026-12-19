@@ -12,8 +12,8 @@ class GoogleAdsDmError(Exception):
 
 class GoogleAdsDmTransientError(GoogleAdsDmError):
     """No HTTP answer came back (connection error, timeout), from the token
-    endpoint or from the Data Manager API, the token endpoint refused the
-    token request in a way google-auth marks retryable, or the API answered
+    endpoint or from the Data Manager API, a token call was answered 408,
+    429 or any 5xx, or the API answered
     with a status Google says to retry (``google_ads_dm.client``).
 
     The only failure Celery's ``autoretry_for`` retries. Any other answer

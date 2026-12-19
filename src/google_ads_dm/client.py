@@ -15,8 +15,7 @@ for good, and raises ``GoogleAdsDmTransientError`` for what Google's "Understand
 says to retry with exponential backoff (UNAVAILABLE, INTERNAL,
 DEADLINE_EXCEEDED, UNKNOWN, ABORTED, and RESOURCE_EXHAUSTED when it is the
 per-minute limit), and for a token call (the exchange or the impersonation)
-answered with one of the statuses google-auth retries for its own token
-endpoint, so the mapping lives here, not in the shared recorder
+answered 408, 429 or any 5xx (``_TokenRequest``), so the mapping lives here, not in the shared recorder
 (GA4's Measurement Protocol answers 2xx to everything). Nothing here carries
 a token into an error message: ``requests`` and ``google.auth`` errors are
 dropped (``from None``), not chained.
@@ -110,6 +109,22 @@ _IMPERSONATION_URL = re.compile(
 _SOURCE_FORMAT = {"type": "text"}
 
 
+# A token call (the exchange or the impersonation) answered with one of
+# these, or with any 5xx, is retried: a timeout, the rate limit, or a
+# failure on Google's side (a 502 from a gateway as much as a 503), not a
+# refusal of the platform's identity. Any other status is a refusal.
+_TOKEN_CALL_STATUSES_TO_RETRY = frozenset(
+    {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.TOO_MANY_REQUESTS}
+)
+
+
+def _is_token_call_to_retry(status: int) -> bool:
+    return (
+        status in _TOKEN_CALL_STATUSES_TO_RETRY
+        or status >= HTTPStatus.INTERNAL_SERVER_ERROR
+    )
+
+
 class _TokenRequest(google_auth_requests.Request):
     """google-auth's HTTP transport for the token calls, which marks an
     answer to retry.
@@ -118,20 +133,17 @@ class _TokenRequest(google_auth_requests.Request):
     answer that is not 200, and the impersonation
     (``google.auth.impersonated_credentials``) a ``RefreshError`` that is
     never ``retryable``: neither tells a 503 from a refusal. This raises a
-    retryable ``RefreshError`` for a status in google-auth's own
-    ``DEFAULT_RETRYABLE_STATUS_CODES`` (408, 429, 500, 503, 504: what
-    ``google.oauth2._client`` retries for a token endpoint) before either
-    reads the answer.
+    retryable ``RefreshError`` for 408, 429 and every 5xx
+    (``_is_token_call_to_retry``; google-auth's own
+    ``DEFAULT_RETRYABLE_STATUS_CODES`` leaves out 502) before either reads
+    the answer.
     """
 
     def __call__(
         self, *args: Any, **kwargs: Any
     ) -> google_auth_transport.Response:
         response = super().__call__(*args, **kwargs)
-        if (
-            response.status
-            in google_auth_transport.DEFAULT_RETRYABLE_STATUS_CODES
-        ):
+        if _is_token_call_to_retry(response.status):
             raise google_auth_exceptions.RefreshError(
                 f"The token call answered HTTP {response.status}",
                 retryable=True,

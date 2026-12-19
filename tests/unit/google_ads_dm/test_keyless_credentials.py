@@ -551,10 +551,11 @@ class TestTheSendThroughTheTokenExchange:
             assert [text for text in written if marker in text] == []
 
     @pytest.mark.parametrize("url", [STS_URL, IMPERSONATION_URL])
-    def test_a_token_call_answered_502_fails_without_a_retry(self, google, url):
-        # google-auth retries 408, 429, 500, 503 and 504 for a token
-        # endpoint, not 502 (``DEFAULT_RETRYABLE_STATUS_CODES``).
-        google.answers[url] = _answer(502, {"error": "bad_gateway"})
+    @pytest.mark.parametrize("status", [400, 401, 403])
+    def test_a_token_call_answered_4xx_fails_without_a_retry(
+        self, google, url, status
+    ):
+        google.answers[url] = _answer(status, {"error": "refused"})
         order = ads_order()
 
         dispatch_purchase_event.run(order.pk, micros_ago(minutes=1))
@@ -615,7 +616,9 @@ class TestTheSendThroughTheTokenExchange:
         }
 
     @pytest.mark.parametrize("url", [STS_URL, IMPERSONATION_URL])
-    @pytest.mark.parametrize("status", [408, 429, 500, 503, 504])
+    # 502 too: google-auth's own ``DEFAULT_RETRYABLE_STATUS_CODES`` leaves
+    # it out, but a gateway's failure is not a refusal.
+    @pytest.mark.parametrize("status", [408, 429, 500, 502, 503, 504])
     def test_a_token_call_answered_with_a_status_to_retry_is_retried(
         self, google, url, status
     ):

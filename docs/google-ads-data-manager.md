@@ -119,10 +119,11 @@ whose status is not `PENDING` ends the task.
 
 - **Retried when no HTTP answer came back** (a connection error or a
   timeout, from a token call or from the API), **when a token call (the
-  exchange or the impersonation) answers 408, 429, 500, 503 or 504**
-  (google-auth's `DEFAULT_RETRYABLE_STATUS_CODES`, what it retries for its own
-  token endpoint; neither of these two calls marks its errors retryable, so
-  `google_ads_dm.client._TokenRequest` does) **and when Google answers with what its "Understand API errors" page says to retry**
+  exchange or the impersonation) answers 408, 429 or any 5xx** (a failure
+  on Google's side, a gateway's 502 included, is not a refusal; neither of
+  these two calls marks its errors retryable, and google-auth's own
+  `DEFAULT_RETRYABLE_STATUS_CODES` leaves out 502, so
+  `google_ads_dm.client._TokenRequest` decides) **and when Google answers with what its "Understand API errors" page says to retry**
   (`.../api/devguides/concepts/understand-errors`): HTTP 408, 500, 502, 503
   and 504, an `error.status` of `UNAVAILABLE`, `INTERNAL`,
   `DEADLINE_EXCEEDED`, `UNKNOWN` or `ABORTED`, and 429 (`RESOURCE_EXHAUSTED`)
@@ -151,8 +152,8 @@ whose status is not `PENDING` ends the task.
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
   retried. A credential configuration that cannot be read or is not the
-  platform's kind (see "Turning it on"), a token request Google refuses for
-  good, a pod without its projected token, a projected token that cannot be
+  platform's kind (see "Turning it on"), a token call Google refuses (any
+  other 4xx, such as 400, 401 or 403), a pod without its projected token, a projected token that cannot be
   read, and a token answer that cannot be used (not JSON, not the shape
   google-auth reads, or without a non-empty text token) are `FAILED`
   without a retry. The last two name only the error's type, or "no token in

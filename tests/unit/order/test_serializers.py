@@ -223,6 +223,13 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
             ],
         }
 
+    def order(self):
+        """The order a write is for: the serializer is wired to update only,
+        and ``validate`` judges the payload against the stored order."""
+        return OrderFactory(
+            country=self.country, region=self.region, num_order_items=0
+        )
+
     def test_items_are_read_only(self):
         """``items`` is not writable on this serializer.
 
@@ -237,7 +244,7 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
         data = self.valid_data.copy()
         data["items"] = []
 
-        serializer = OrderWriteSerializer(data=data)
+        serializer = OrderWriteSerializer(self.order(), data=data)
 
         self.assertTrue(serializer.is_valid(), serializer.errors)
         self.assertNotIn("items", serializer.validated_data)
@@ -249,11 +256,11 @@ class OrderCreateUpdateSerializerTestCase(TestCase):
             "currency": settings.DEFAULT_CURRENCY,
         }
 
-        serializer = OrderWriteSerializer(data=data_with_paid)
-        # amount_due is read_only, so it should be ignored (not cause error)
-        # and not appear in validated_data if serializer is valid
-        if serializer.is_valid():
-            self.assertNotIn("amount_due", serializer.validated_data)
+        serializer = OrderWriteSerializer(self.order(), data=data_with_paid)
+        # amount_due is read_only, so it is ignored: no error, and not in
+        # validated_data.
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        self.assertNotIn("amount_due", serializer.validated_data)
 
     def test_phone_number_validation(self):
         invalid_data = self.valid_data.copy()

@@ -30,7 +30,7 @@ from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from phonenumber_field.modelfields import PhoneNumberField
 
-from core import store_settings
+from core import store_settings, withdrawal_period
 from core.canonical_uuid import canonical_uuid
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.models import (
@@ -52,11 +52,11 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.managers.order import OrderManager
-from order.models.withdrawal import LEGAL_WITHDRAWAL_DAYS
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from tenant.customer_accounts import customer_accounts_on
+lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
 lazy from shipping.services import ShippingService
 
@@ -165,8 +165,15 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         final order (audit trail, stock-discrepancy debugging).
     """
 
-    #: The buyer's delivery address: what a pickup-point order locks against
-    #: an owner's edit (``OrderWriteSerializer``), and part of
+    #: The delivery country and region drive the shipping cost and the VAT,
+    #: both stamped on the order when it was priced (and, for an online
+    #: order, charged). Changing either afterwards moved the destination
+    #: without repricing it, so the amount paid no longer matched what the
+    #: order costs: they never change (``order.edit_rules``).
+    PRICED_ADDRESS_FIELDS: ClassVar[tuple[str, ...]] = ("country", "region")
+    #: The rest of the buyer's delivery address: what a pickup-point order
+    #: locks against an edit through the API and a courier voucher locks
+    #: against every edit (``order.edit_rules``), and part of
     #: ``PERSONAL_FIELDS``.
     SHIPPING_ADDRESS_FIELDS: ClassVar[tuple[str, ...]] = (
         "street",
@@ -631,8 +638,8 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
     # would run under the ADD COLUMN's lock.
     withdrawal_period_days = models.SmallIntegerField(
         _("Withdrawal period (days)"),
-        default=LEGAL_WITHDRAWAL_DAYS,
-        db_default=LEGAL_WITHDRAWAL_DAYS,
+        default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
+        db_default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
         editable=False,
         help_text=_(
             "Days after delivery the customer may withdraw from the order, "
@@ -662,20 +669,42 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         ),
     )
 
+    # The terms of use the order was last placed under, set by
+    # ``OrderLegalAcceptanceService.record`` at every placement, a resumed
+    # checkout's included: the acceptance rows keep every text the buyer
+    # accepted, and a row is reused when the same text comes back (English,
+    # Greek, then English again), so their times cannot tell which one the
+    # order was finally placed under. No index: nothing looks orders up by
+    # it, and a version is never deleted (its acceptances protect it).
+    terms_version = models.ForeignKey(
+        "page_config.LegalDocumentVersion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_index=False,
+        editable=False,
+        related_name="+",
+        verbose_name=_("Terms of use version"),
+        help_text=_(
+            "The version of the store's terms of use the order was last "
+            "placed under. Empty for an order that recorded none."
+        ),
+    )
+
     objects: OrderManager = OrderManager()
 
     def snapshot_placement_terms(self) -> None:
         """Freeze the terms this order is placed under: the withdrawal
-        period, ``max(LEGAL_WITHDRAWAL_DAYS, RETURN_WINDOW_DAYS)`` as the
-        store's legal pages state it now, and the settlement of its pay way
+        period (``core.withdrawal_period``) as the store states it now, the
+        one ``GET /settings/public`` gives the storefront to state before
+        the order, and the settlement of its pay way
         (an order with no pay way keeps the field's ``ONLINE``).
 
         ``save`` calls it for a row being inserted; a writer that skips
         ``save`` (``bulk_create``) calls it itself.
         """
-        self.withdrawal_period_days = max(
-            LEGAL_WITHDRAWAL_DAYS,
-            int(store_settings.store_setting("RETURN_WINDOW_DAYS")),
+        self.withdrawal_period_days = withdrawal_period.withdrawal_period_days(
+            int(store_settings.store_setting("RETURN_WINDOW_DAYS"))
         )
         if self.pay_way_id is not None:
             self.placed_settlement = self.pay_way.settlement
@@ -831,7 +860,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             # below the law's.
             models.CheckConstraint(
                 condition=models.Q(
-                    withdrawal_period_days__gte=LEGAL_WITHDRAWAL_DAYS
+                    withdrawal_period_days__gte=withdrawal_period.LEGAL_WITHDRAWAL_DAYS
                 ),
                 name=WITHDRAWAL_PERIOD_CHECK_CONSTRAINT,
             ),
@@ -1014,16 +1043,21 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         return True
 
     def clean(self) -> None:
-        errors: dict[str, list] = {}
+        # The rules of an order that is already placed come first and the
+        # field rules below add to them, never replace them: a locked field
+        # keeps its reason when it was also cleared.
+        errors: dict[str, list] = edit_rules.model_errors(self)
 
         if self.email:
             try:
                 validate_email(self.email)
             except ValidationError:
-                errors["email"] = [_("Enter a valid email address.")]
+                errors.setdefault("email", []).append(
+                    _("Enter a valid email address.")
+                )
 
         if not self.zipcode:
-            errors["zipcode"] = [_("Zipcode is required.")]
+            errors.setdefault("zipcode", []).append(_("Zipcode is required."))
 
         # Each under its own field, so a form shows it on that input (a key
         # that is no field makes ``ModelForm.add_error`` raise: a 500 in the
@@ -1034,9 +1068,12 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             required_address_fields.append("street_number")
         for field in required_address_fields:
             if not getattr(self, field):
-                errors[field] = [
-                    self._meta.get_field(field).error_messages["blank"]
-                ]
+                errors.setdefault(field, []).append(
+                    ValidationError(
+                        self._meta.get_field(field).error_messages["blank"],
+                        code="blank",
+                    )
+                )
 
         if not errors:
             # Postcode format + street/number mix-ups, only for an

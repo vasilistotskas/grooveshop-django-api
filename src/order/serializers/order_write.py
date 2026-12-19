@@ -1,10 +1,14 @@
+from typing import cast
+
 from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from phonenumber_field.serializerfields import PhoneNumberField
 from rest_framework import serializers
+from rest_framework.exceptions import ErrorDetail
 
 from core.utils.email import is_disposable_domain
 from country import address as address_rules
+from order import edit_rules
 from order.models.order import Order
 from order.serializers.item import (
     OrderItemCreateSerializer,
@@ -48,50 +52,66 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
             )
         return value
 
+    def to_internal_value(self, data):
+        """A required delivery field sent blank is refused by its field
+        before ``validate()`` runs, with no sight of the order. Where the
+        order no longer lets that field change (a voucher, or a pickup
+        point's address), the refusal of ``validate()`` is the answer
+        (``order.edit_rules``), not "may not be blank"."""
+        try:
+            return super().to_internal_value(data)
+        except serializers.ValidationError as exc:
+            detail = cast(dict[str, list[ErrorDetail]], exc.detail)
+            cleared = [
+                field
+                for field, errors in detail.items()
+                if field in edit_rules.DELIVERY_FIELDS
+                and any(error.code in ("blank", "null") for error in errors)
+            ]
+            if not cleared:
+                raise
+            locked = edit_rules.delivery_errors(
+                cast(Order, self.instance), dict.fromkeys(cleared, "")
+            )
+            if not locked:
+                raise
+            raise serializers.ValidationError(
+                {
+                    **detail,
+                    **{
+                        field: [
+                            ErrorDetail(
+                                str(message),
+                                code=edit_rules.ORDER_FIELD_LOCKED,
+                            )
+                            for message in messages
+                        ]
+                        for field, messages in locked.items()
+                    },
+                },
+                code=edit_rules.ORDER_FIELD_LOCKED,
+            ) from exc
+
     def validate(self, attrs):
         """An address edit passes the same rules as checkout.
 
         Judged only when the payload changes the address, so editing an
         old order's notes does not demand a fix to an address that
-        predates the rules. The country and region are not editable at
-        all: see ``PRICED_ADDRESS_FIELDS``. Nor is any delivery-address
-        field of a pickup-point order (``Order.SHIPPING_ADDRESS_FIELDS``):
-        its address is its point's, from the carrier's catalogue
-        (``OrderCreateFromCartSerializer._deliver_to_pickup_point``), and a
-        street, a floor or a line 2 written over it would reach the
-        courier's voucher; a change of point is staff work. A pickup
-        point's street line may name no number, so only an order delivered
-        to the buyer needs one.
+        predates the rules. What may not change at all (the country and
+        region, the delivery address of an order that has a courier
+        voucher, the point's address of a pickup-point order) is
+        ``order.edit_rules``, the same rules the admin form answers to.
+        A pickup point's street line may name no number, so only an order
+        delivered to the buyer needs one.
         """
-        pickup = (
-            self.instance is not None
-            and self.instance.shipping_kind == ShippingKind.PICKUP_POINT
-        )
-        locked = {
-            field: [
-                _(
-                    "This can't change once the order is placed: the "
-                    "shipping cost and VAT were priced for it."
-                )
-            ]
-            for field in self._changed(attrs, self.PRICED_ADDRESS_FIELDS)
-        }
-        if pickup:
-            locked.update(
-                {
-                    field: [
-                        _(
-                            "A pickup-point order is delivered to its "
-                            "point's address, which can't be changed."
-                        )
-                    ]
-                    for field in self._changed(
-                        attrs, Order.SHIPPING_ADDRESS_FIELDS
-                    )
-                }
-            )
+        # Wired to ``update``/``partial_update`` only: there is an order.
+        order = cast(Order, self.instance)
+        pickup = order.shipping_kind == ShippingKind.PICKUP_POINT
+        locked = edit_rules.delivery_errors(order, attrs)
         if locked:
-            raise serializers.ValidationError(locked, code="order_field_locked")
+            raise serializers.ValidationError(
+                locked, code=edit_rules.ORDER_FIELD_LOCKED
+            )
         if (
             not pickup
             and "street_number" in attrs
@@ -109,24 +129,6 @@ class OrderWriteSerializer(serializers.ModelSerializer[Order]):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
-
-    #: The delivery country and region drive the shipping cost and the VAT,
-    #: both stamped on the order when it was priced (and, for an online
-    #: order, charged). Changing either afterwards moved the destination
-    #: without repricing it, so the amount paid no longer matched what the
-    #: order costs. The rest of the address stays editable: it reprices
-    #: nothing.
-    PRICED_ADDRESS_FIELDS = ("country", "region")
-
-    def _changed(self, attrs, fields) -> list[str]:
-        """The ``fields`` this payload sets to a value the order lacks."""
-        if self.instance is None:
-            return []
-        return [
-            field
-            for field in fields
-            if field in attrs and attrs[field] != getattr(self.instance, field)
-        ]
 
     def update(self, instance, validated_data):
         # Order line items are immutable after creation: each carries a

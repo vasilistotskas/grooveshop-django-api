@@ -18,4 +18,14 @@ class ShippingAcsConfig(AppConfig):
         # Register the ACS adapter with the generic shipping registry.
         # Side-effect-only import: the @register_provider decorator on
         # AcsCarrier runs at import time.
+        from django.db.models.signals import pre_delete
+
+        from shipping.signals import refuse_deleting_a_live_shipment
         from shipping_acs import carrier  # noqa: F401
+        from shipping_acs.models import AcsShipment
+
+        pre_delete.connect(
+            refuse_deleting_a_live_shipment,
+            sender=AcsShipment,
+            dispatch_uid="shipping_acs.refuse_deleting_a_live_shipment",
+        )

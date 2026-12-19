@@ -41,7 +41,11 @@ fallback for a setting it could not fetch.
   Those keys are store VALUES only: no feature or preference switch is
   public (`PUBLIC_SETTING_KEYS`, enforced by
   `tests/integration/core/test_settings_public_api.py`), so a client reads
-  a switch from `TenantConfig` and nowhere else.
+  a switch from `TenantConfig` and nowhere else. One value there is derived,
+  not stored: `withdrawalPeriodDays`, the period an order placed now records
+  (`core.withdrawal_period.withdrawal_period_days` over
+  `RETURN_WINDOW_DAYS`), so the storefront states it without a copy of the
+  rule.
 - A store value with structure (`ANNOUNCEMENT_BAR`, `AUTH_PANEL`,
   `FUNDING_BANNER`, `STORE_OFFICES`, `BUSINESS_HOURS`) is a serializer in
   `src/core/store_setting_shapes.py`, registered in `STRUCTURED_SETTINGS`. That

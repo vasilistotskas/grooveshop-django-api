@@ -26,7 +26,7 @@ from admin.dashboard.alert import inbox_alerts
 from admin.displays import format_dt, header_two_line
 from core.db.encrypted_fields import EncryptedCharField
 from emails import inboxes
-from tenant import credentials as tenant_credentials
+from google_ads_dm import client as google_ads_dm_client
 from tenant import membership as tenant_membership
 from tenant import provisioning as tenant_provisioning
 from tenant.admin.tenant_actions import TenantActionsMixin
@@ -248,7 +248,7 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         of its Google Ads account (Admin, Access and security) so the
         server can report its purchases (``google_ads_dm``). Without that
         step Google answers 403 for every order."""
-        return tenant_credentials.google_data_manager_service_account_email()
+        return google_ads_dm_client.service_account_email()
 
     @display(description=_("Last order"))
     def display_last_activity(self, obj):
@@ -346,10 +346,11 @@ class TenantAdmin(TenantActionsMixin, BaseModelAdmin):
         )
         if obj is not None and not self.has_change_permission(request, obj):
             secrets.add("ai_api_key")
-        # Nothing to show, hence no row, while the platform has no key.
+        # Nothing to show, hence no row, while the platform has no usable
+        # credential configuration.
         hidden = (
             set()
-            if tenant_credentials.google_data_manager_service_account_email()
+            if google_ads_dm_client.service_account_email()
             else {"display_google_ads_service_account"}
         )
         return [

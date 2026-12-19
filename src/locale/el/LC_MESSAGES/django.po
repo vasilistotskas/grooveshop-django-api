@@ -181,6 +181,12 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d νομικές σελίδες σημάνθηκαν ως ελεγμένες."
 
 #, python-format
+msgid "%(count)d parcel marked as dealt with."
+msgid_plural "%(count)d parcels marked as dealt with."
+msgstr[0] "%(count)d δέμα σημάνθηκε ως διευθετημένο."
+msgstr[1] "%(count)d δέματα σημάνθηκαν ως διευθετημένα."
+
+#, python-format
 msgid "%(count)d parcel(s) canceled successfully."
 msgstr "%(count)d δέμα/τα ακυρώθηκαν επιτυχώς."
 
@@ -778,20 +784,32 @@ msgstr "10ψήφιος αριθμός voucher/δέματος BoxNow"
 msgid "12 months"
 msgstr "12 μήνες"
 
+msgid "13 months"
+msgstr "13 μήνες"
+
 msgid "13 weeks"
 msgstr "13 εβδομάδες"
 
 msgid "15-digit registration number assigned by AADE. This is the legally-authoritative identifier — printed on the PDF."
 msgstr "15ψήφιος αριθμός καταχώρισης που αποδίδεται από την ΑΑΔΕ. Αυτό είναι το νομικά έγκυρο αναγνωριστικό — εκτυπώνεται στο PDF."
 
+msgid "2 years"
+msgstr "2 έτη"
+
 msgid "30 days"
 msgstr "30 ημέρες"
+
+msgid "365 days"
+msgstr "365 ημέρες"
 
 msgid "7 days"
 msgstr "7 ημέρες"
 
 msgid "9-series MARK returned by a successful ``CancelInvoice`` call — proves the cancellation registered."
 msgstr "MARK σειράς 9 που επιστρέφεται από επιτυχή κλήση ``CancelInvoice`` — αποδεικνύει ότι η ακύρωση καταχωρίστηκε."
+
+msgid "90 days"
+msgstr "90 ημέρες"
 
 #, python-format
 msgid "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
@@ -937,6 +955,9 @@ msgstr "Ένα θέμα newsletter για το οποίο ρωτάτε, αντί
 msgid "A note is required."
 msgstr "Η σημείωση είναι υποχρεωτική."
 
+msgid "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+msgstr "Ένα δέμα που δημιουργήθηκε μετά την ακύρωση ακυρώνεται ακόμη στο BOX NOW, γι' αυτό δεν αφέθηκε: δοκιμάστε ξανά σε λίγα λεπτά."
+
 msgid "A password was set on your account"
 msgstr "Ορίστηκε κωδικός πρόσβασης στον λογαριασμό σας"
 
@@ -977,6 +998,9 @@ msgstr "Μια δημοσίευση μπορεί να προγραμματιστ
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "Ένα ρεαλιστικό παράδειγμα αριθμού κινητού σε εθνική μορφή (π.χ. GR «6912345678», CY «96123456»)."
+
+msgid "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
+msgstr "Η απόδειξη δεν φέρει φορολογικά στοιχεία αγοραστή. Διαγράψτε τα ή κάντε το παραστατικό τιμολόγιο."
 
 msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
 msgstr "Η απόδειξη μιας παραγγελίας με courier ή locker πρέπει να φέρει τη διακίνηση των αγαθών και να εκδίδεται πριν παραλάβει ο μεταφορέας το δέμα. Μέχρι να οριστεί ο τόπος φόρτωσης, οι αποδείξεις εκδίδονται όταν αποστέλλεται η παραγγελία, χωρίς αυτήν. Συμπληρώστε τα MYDATA_LOADING_POSTAL_CODE και MYDATA_LOADING_CITY (και την οδό)."
@@ -1989,6 +2013,9 @@ msgstr "Μια άλλη επιστροφή αυτής της παραγγελί�
 msgid "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 msgstr "Μια άλλη ζώνη καλύπτει ήδη ολόκληρη τη χώρα. Επιλέξτε αντί γι' αυτό τις περιφέρειες που καλύπτει αυτή η ζώνη."
 
+msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
+msgstr "Απαντά στις ερωτήσεις που γράφετε στον βοηθό αγορών του καταστήματος: λαμβάνει τα μηνύματα που γράφετε σε αυτόν."
+
 msgid "Anthropic"
 msgstr "Anthropic"
 
@@ -2079,6 +2106,9 @@ msgstr "Όπως το εμφανίζει ο φυλλομετρητής, σε px.
 msgid "Ask for a new link"
 msgstr "Ζητήστε νέο σύνδεσμο"
 
+msgid "Ask the store"
+msgstr "Ρωτήστε το κατάστημα"
+
 msgid "Ask the store's owner to add you to the team, or sign in with another account."
 msgstr "Ζητήστε από τον ιδιοκτήτη του καταστήματος να σας προσθέσει στην ομάδα ή συνδεθείτε με άλλον λογαριασμό."
 
@@ -2147,6 +2177,15 @@ msgstr "Προσθήκη"
 
 msgid "Attach a coupon code to the cart. Returns the updated cart with promotion discount fields. Rejections carry a machine-readable reason."
 msgstr "Επισύναψη κωδικού κουπονιού στο καλάθι. Επιστρέφει το ενημερωμένο καλάθι με τα πεδία έκπτωσης προσφοράς. Οι απορρίψεις φέρουν μηχανικά αναγνώσιμη αιτιολογία."
+
+msgid "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
+msgstr "Επισυνάπτονται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης και οι όροι χρήσης υπό τους οποίους υποβλήθηκε η παραγγελία σας."
+
+msgid "Attached to this email: the model withdrawal form."
+msgstr "Επισυνάπτεται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης."
+
+msgid "Attached to this email: the terms of use your order was placed under."
+msgstr "Επισυνάπτονται σε αυτό το email οι όροι χρήσης υπό τους οποίους υποβλήθηκε η παραγγελία σας."
 
 msgid "Attachment"
 msgstr "Συνημμένο"
@@ -2291,6 +2330,9 @@ msgstr "BOX NOW PAY ON THE GO!"
 
 msgid "BOX NOW carrier"
 msgstr "Μεταφορέας BOX NOW"
+
+msgid "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
+msgstr "Το BOX NOW μπορεί να κρατά ακόμη ένα δέμα για αυτή την παραγγελία που δημιουργήθηκε μετά την ακύρωσή της ή δίπλα σε άλλο. Ελέγξτε με το BOX NOW και χρησιμοποιήστε πρώτα το «Άρση του κλειδώματος της παράδοσης της παραγγελίας»."
 
 msgid "BOX NOW parcel at the locker"
 msgstr "Δέμα BOX NOW στο locker"
@@ -3955,6 +3997,9 @@ msgstr "Ετικέτα μετατροπής για την έναρξη της ο
 msgid "Conversion label for the shopper submitting payment details at checkout. Sent with the cart value and currency."
 msgstr "Ετικέτα μετατροπής για την υποβολή των στοιχείων πληρωμής από τον πελάτη στην ολοκλήρωση αγοράς. Στέλνεται με την αξία του καλαθιού και το νόμισμα."
 
+msgid "Cookies and how long they are kept"
+msgstr "Cookies και διάρκεια τήρησής τους"
+
 msgid "Copied"
 msgstr "Αντιγράφηκε"
 
@@ -4395,6 +4440,9 @@ msgstr "Πριν από ημέρες"
 msgid "Days stale"
 msgstr "Ημέρες αδράνειας"
 
+msgid "Days the customer has to withdraw from an order placed now: the legal 14 days, or the store's longer return window. The period each order records when it is placed."
+msgstr "Οι ημέρες που έχει ο πελάτης για να υπαναχωρήσει από παραγγελία που υποβάλλεται τώρα: οι 14 ημέρες του νόμου ή το μεγαλύτερο διάστημα επιστροφών του καταστήματος. Είναι η προθεσμία που καταγράφει κάθε παραγγελία όταν υποβάλλεται."
+
 msgid "Deactivate selected attributes"
 msgstr "Απενεργοποίηση επιλεγμένων χαρακτηριστικών"
 
@@ -4534,6 +4582,15 @@ msgstr "Παραδόθηκαν με αντικαταβολή και η ACS δε�
 
 msgid "Delivered, and ACS reports no payout"
 msgstr "Παραδόθηκαν και η ACS δεν δηλώνει απόδοση"
+
+msgid "Delivers the site and protects it from attacks: every request passes through its network."
+msgstr "Παραδίδει τον ιστότοπο και τον προστατεύει από επιθέσεις: κάθε αίτημα διέρχεται από το δίκτυό της."
+
+msgid "Delivers the store's emails: your email address and the message."
+msgstr "Αποστέλλει τα email του καταστήματος: λαμβάνει τη διεύθυνση email σας και το μήνυμα."
+
+msgid "Delivers your order: receives your name, address, phone and email."
+msgstr "Παραδίδει την παραγγελία σας: λαμβάνει το ονοματεπώνυμο, τη διεύθυνση, το τηλέφωνο και το email σας."
 
 msgid "Delivery"
 msgstr "Παράδοση"
@@ -4901,6 +4958,9 @@ msgstr "Αντιγραφή της προσφοράς"
 msgid "Duration (ms)"
 msgstr "Διάρκεια (ms)"
 
+msgid "EFFECTS OF WITHDRAWAL"
+msgstr "ΣΥΝΕΠΕΙΕΣ ΤΗΣ ΥΠΑΝΑΧΩΡΗΣΗΣ"
+
 #, python-format
 msgid "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 msgstr "Το EMAIL_TRANSPORT είναι 'resend', αλλά αυτά τα καταστήματα στέλνουν από δικό τους επαληθευμένο domain και δεν έχουν κλειδί API του Resend: %(stores)s."
@@ -4957,6 +5017,9 @@ msgstr "Πραγματική τιμή"
 
 msgid "Effective percent off the retail final price"
 msgstr "Πραγματικό ποσοστό έκπτωσης επί της τελικής λιανικής τιμής"
+
+msgid "Effects of withdrawal"
+msgstr "Συνέπειες της υπαναχώρησης"
 
 msgid "Eight"
 msgstr "Οκτώ"
@@ -6991,6 +7054,9 @@ msgstr "Καταχωρήσεις GA4"
 msgid "GA4 Events"
 msgstr "Συμβάντα GA4"
 
+msgid "GEMI number"
+msgstr "Αριθμός ΓΕΜΗ"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "Αριθμός ΓΕΜΗ"
@@ -7817,6 +7883,9 @@ msgstr "Κατ' οίκον παράδοση"
 msgid "Home page sections"
 msgstr "Ενότητες αρχικής σελίδας"
 
+msgid "Hosts the platform's servers, in Germany."
+msgstr "Φιλοξενεί τους διακομιστές της πλατφόρμας, στη Γερμανία."
+
 msgid "How and when the money arrived (bank transfer reference, hand delivery, ...), as written by the operator."
 msgstr "Πώς και πότε εισπράχθηκαν τα χρήματα (αριθμός τραπεζικής μεταφοράς, χειροκίνητη παράδοση, ...), όπως τα έγραψε ο χειριστής."
 
@@ -8071,6 +8140,9 @@ msgstr "Εάν έχετε οποιεσδήποτε ερωτήσεις, παρα�
 msgid "If you have any questions, please contact our customer service."
 msgstr "Εάν έχετε οποιεσδήποτε ερωτήσεις, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας."
 
+msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+msgstr "Εάν υπαναχωρήσετε από την παρούσα σύμβαση, θα σας επιστρέψουμε όλα τα χρήματα που λάβαμε από εσάς, συμπεριλαμβανομένων των εξόδων παράδοσης (εξαιρουμένων των συμπληρωματικών εξόδων που οφείλονται στη δική σας επιλογή να χρησιμοποιηθεί τρόπος παράδοσης άλλος από τον φθηνότερο τυποποιημένο τρόπο παράδοσης που εμείς προσφέρουμε), χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που θα πληροφορηθούμε την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση. Θα εκτελέσουμε την ανωτέρω επιστροφή χρημάτων χρησιμοποιώντας το ίδιο μέσο πληρωμής που εσείς χρησιμοποιήσατε για την αρχική συναλλαγή, εκτός κι αν εσείς έχετε συμφωνήσει ρητώς για κάτι διαφορετικό· σε κάθε περίπτωση, δεν θα σας χρεωθούν έξοδα για τέτοια επιστροφή χρημάτων."
+
 msgid "If-Match must be a revision number."
 msgstr "Το If-Match πρέπει να είναι αριθμός αναθεώρησης."
 
@@ -8184,6 +8256,9 @@ msgstr "Αύξηση του μετρητή προβολών ενός άρθρο�
 
 msgid "Increment the view count for a product."
 msgstr "Αύξηση του μετρητή προβολών ενός προϊόντος."
+
+msgid "Independent Authority for Public Revenue (ΑΑΔΕ)"
+msgstr "Ανεξάρτητη Αρχή Δημοσίων Εσόδων (ΑΑΔΕ)"
 
 msgid "Index Name"
 msgstr "Όνομα Index"
@@ -9295,6 +9370,18 @@ msgstr "Μέγιστες τιμές ανά facet (maxValuesPerFacet)"
 msgid "May be at most %(limit)s characters."
 msgstr "Μπορεί να έχει το πολύ %(limit)s χαρακτήρες."
 
+msgid "Measuring which ChatGPT ads lead to a visit or a purchase."
+msgstr "Μέτρηση των διαφημίσεων του ChatGPT που οδηγούν σε επίσκεψη ή αγορά."
+
+msgid "Measuring which Google ads lead to a visit or a purchase, and showing you ads."
+msgstr "Μέτρηση των διαφημίσεων της Google που οδηγούν σε επίσκεψη ή αγορά και προβολή διαφημίσεων σε εσάς."
+
+msgid "Measuring which Meta ads lead to a visit or a purchase, and showing you ads."
+msgstr "Μέτρηση των διαφημίσεων της Meta που οδηγούν σε επίσκεψη ή αγορά και προβολή διαφημίσεων σε εσάς."
+
+msgid "Measuring which TikTok ads lead to a visit or a purchase, and showing you ads."
+msgstr "Μέτρηση των διαφημίσεων του TikTok που οδηγούν σε επίσκεψη ή αγορά και προβολή διαφημίσεων σε εσάς."
+
 msgid "Media"
 msgstr "Πολυμέσα"
 
@@ -10363,6 +10450,9 @@ msgstr "Μόνο μια σελίδα μπορεί να διαγραφεί."
 
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Μόνο μια αποστολή της οποίας το αίτημα voucher έχει άγνωστη έκβαση μπορεί να διευθετηθεί με αυτόν τον τρόπο."
+
+msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
+msgstr "Μόνο αφού έχετε ελέγξει με το BOX NOW ότι δεν έχει δέμα για αυτή την παραγγελία ή αφού έχετε ακυρώσει αυτό που έχει. Αυτό τερματίζει μόνο τον έλεγχο: η διεύθυνση και ο τρόπος παράδοσης της παραγγελίας παραμένουν κλειδωμένα όσο μια αποστολή έχει ακόμη ενεργό voucher ή ένα δέμα ακυρώνεται ακόμη."
 
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
@@ -12025,6 +12115,9 @@ msgstr "Προβληματικές (Επιστραφείσες / Ληγμένε�
 msgid "Processed"
 msgstr "Επεξεργάστηκε"
 
+msgid "Processes all the data above on the store's behalf and only on its instructions, as its processor: it runs the store's website, its database and its emails."
+msgstr "Επεξεργάζεται όλα τα παραπάνω δεδομένα για λογαριασμό του καταστήματος και μόνο σύμφωνα με τις εντολές του, ως εκτελών την επεξεργασία: λειτουργεί τον ιστότοπο, τη βάση δεδομένων και τα email του καταστήματος."
+
 msgid "Processing"
 msgstr "Σε επεξεργασία"
 
@@ -12370,6 +12463,9 @@ msgstr "Καθαρίστηκαν %(d)s κλειδιά Django + %(n)s κλειδ�
 msgid "Purged At"
 msgstr "Εκκαθαρίστηκε στις"
 
+msgid "Purpose"
+msgstr "Σκοπός"
+
 msgid "Purpose of movement"
 msgstr "Σκοπός διακίνησης"
 
@@ -12470,6 +12566,9 @@ msgstr "ΑΠΟΔΕΙΞΗ ΛΙΑΝΙΚΗΣ ΠΩΛΗΣΗΣ"
 
 msgid "RFC 8058 one-click unsubscribe from marketing email"
 msgstr "Απεγγραφή με ένα κλικ από προωθητικά email κατά RFC 8058"
+
+msgid "RIGHT OF WITHDRAWAL"
+msgstr "ΔΙΚΑΙΩΜΑ ΥΠΑΝΑΧΩΡΗΣΗΣ"
 
 msgid "RabbitMQ"
 msgstr "RabbitMQ"
@@ -12616,6 +12715,9 @@ msgstr "Παραλήφθηκε στις"
 msgid "Received at"
 msgstr "Παραλήφθηκε στις"
 
+msgid "Receives the receipts the store issues (myDATA), as tax law requires."
+msgstr "Λαμβάνει τις αποδείξεις που εκδίδει το κατάστημα (myDATA), όπως επιβάλλει η φορολογική νομοθεσία."
+
 msgid "Recent (Last 7 days)"
 msgstr "Πρόσφατα (Τελευταίες 7 ημέρες)"
 
@@ -12645,6 +12747,9 @@ msgstr "Όνομα παραλήπτη"
 
 msgid "Recipient hash"
 msgstr "Αποτύπωμα παραλήπτη"
+
+msgid "Recipient of the data"
+msgstr "Αποδέκτης"
 
 msgid "Recipients"
 msgstr "Παραλήπτες"
@@ -12720,6 +12825,9 @@ msgstr "Η καταχώρηση ανανέωσης επανενεργοποιε�
 
 msgid "Recording payment"
 msgstr "Καταχώρηση πληρωμής"
+
+msgid "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
+msgstr "Καταγραφές του τρόπου με τον οποίο οι επισκέπτες χρησιμοποιούν τις σελίδες (κλικ, κύλιση, κινήσεις) και χάρτες των σημείων όπου κάνουν κλικ, για τη βελτίωση των σελίδων."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Μόνο για παραγγελία τραπεζικής μεταφοράς που περιμένει ακόμη την πληρωμή της."
@@ -13005,6 +13113,12 @@ msgstr "Αποδέσμευση δεσμεύσεων αποθέματος"
 
 msgid "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
 msgstr "Απελευθέρωση δεσμεύσεων αποθέματος όταν η ολοκλήρωση αγοράς εγκαταλείπεται ή η πληρωμή αποτυγχάνει. Αυτό καθιστά το δεσμευμένο απόθεμα διαθέσιμο για άλλους πελάτες."
+
+msgid "Release the delivery lock"
+msgstr "Άρση του κλειδώματος της παράδοσης"
+
+msgid "Release the order's delivery lock"
+msgstr "Άρση του κλειδώματος της παράδοσης της παραγγελίας"
 
 msgid "Releases"
 msgstr "Δημοσιεύσεις"
@@ -13472,6 +13586,9 @@ msgstr "Εκτελέσεις επανεγγραφής"
 msgid "Rewritten content hash"
 msgstr "Αποτύπωμα του νέου περιεχομένου"
 
+msgid "Right of withdrawal"
+msgstr "Δικαίωμα υπαναχώρησης"
+
 msgid "Role"
 msgstr "Ρόλος"
 
@@ -13501,6 +13618,9 @@ msgstr "Χαμηλό απόθεμα"
 
 msgid "Runs"
 msgstr "Εκτελέσεις"
+
+msgid "SELLER"
+msgstr "ΣΤΟΙΧΕΙΑ ΠΩΛΗΤΗ"
 
 msgid "SEO"
 msgstr "SEO"
@@ -13858,6 +13978,9 @@ msgstr "Η επιλογή δεν περιέχει αποστολές με parcel
 msgid "Selectively purge specific surfaces of the cache. Each surface covers both the Django Redis cache and the Nuxt SSR cache so invalidation always reaches the storefront."
 msgstr "Επιλεκτική εκκαθάριση συγκεκριμένων επιφανειών της cache. Κάθε επιφάνεια καλύπτει τόσο την cache Redis του Django όσο και την cache SSR του Nuxt, ώστε η ακύρωση να φτάνει πάντα στο κατάστημα."
 
+msgid "Seller"
+msgstr "Στοιχεία πωλητή"
+
 msgid "Seller Snapshot"
 msgstr "Στιγμιότυπο πωλητή"
 
@@ -14058,6 +14181,10 @@ msgstr "Αποστέλλεται με το PDF μιας καταχωρισμέν
 
 msgid "Sent with the PDF of a registered retail receipt."
 msgstr "Αποστέλλεται με το PDF μιας καταχωρισμένης απόδειξης λιανικής."
+
+#, python-format
+msgid "Sent with the confirmation of order #%(order_id)s."
+msgstr "Αποστέλλεται με την επιβεβαίωση της παραγγελίας #%(order_id)s."
 
 msgid "Seo Description"
 msgstr "Περιγραφή SEO"
@@ -15222,6 +15349,12 @@ msgstr "Αντικείμενα με ετικέτες"
 msgid "Tags"
 msgstr "Ετικέτες"
 
+msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+msgstr "Εκτελεί την πληρωμή σας με κάρτα: λαμβάνει τα στοιχεία της κάρτας που καταχωρίζετε στη φόρμα του (το κατάστημα δεν τα βλέπει ποτέ), το ποσό και τα στοιχεία της παραγγελίας."
+
+msgid "Takes your payment: receives the amount and the order's details."
+msgstr "Εκτελεί την πληρωμή σας: λαμβάνει το ποσό και τα στοιχεία της παραγγελίας."
+
 msgid "Target"
 msgstr "Στόχος"
 
@@ -15395,6 +15528,9 @@ msgstr "Λήξη περιόδου"
 
 msgid "Terms (brand names, product lines) kept verbatim across languages."
 msgstr "Όροι (επωνυμίες, σειρές προϊόντων) που διατηρούνται αυτούσιοι σε όλες τις γλώσσες."
+
+msgid "Terms of use version"
+msgstr "Έκδοση όρων χρήσης"
 
 msgid "Test send"
 msgstr "Δοκιμαστική αποστολή"
@@ -16043,6 +16179,9 @@ msgstr "Η παραγγελία δεν έχει στοιχεία Google Ads"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
 
+msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
+msgstr "Η παραγγελία έχει voucher courier, οπότε η παράδοσή της δεν μπορεί να αλλάξει: η διεύθυνση, ο μεταφορέας και ο τρόπος παράδοσης. Ακυρώστε πρώτα το voucher (ή επικοινωνήστε με το courier) και μετά αλλάξτε την."
+
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "Η παραγγελία έχει δήλωση υπαναχώρησης που μπορεί να αφορά αυτό. Επιλέξτε τη όταν αυτά τα τεμάχια είναι εκείνα που ζήτησε, ώστε να μη μετρηθούν δύο φορές· αλλιώς επιλέξτε ότι δεν αφορά δήλωση."
 
@@ -16067,6 +16206,12 @@ msgstr "Το σύνολο της παραγγελίας είναι κάτω απ
 
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "Το UUID της παραγγελίας. Απαιτείται όταν η παραγγελία ανήκει σε επισκέπτη (χωρίς λογαριασμό)· αγνοείται για συνδεδεμένους ιδιοκτήτες και προσωπικό του καταστήματος."
+
+msgid "The order's delivery is unlocked."
+msgstr "Η παράδοση της παραγγελίας ξεκλειδώθηκε."
+
+msgid "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
+msgstr "Η παράδοση της παραγγελίας παραμένει κλειδωμένη: έχει ακόμη ενεργό voucher ή δέμα ή αίτημα σε εξέλιξη."
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "Ο φιλοξενούμενος σύνδεσμος πληρωμής της παραγγελίας (Stripe ή Viva Wallet). Όσο ένας σύνδεσμος της παραγγελίας μπορεί ακόμη να πληρωθεί, επιστρέφεται ξανά, με τη δική του λήξη, και τα successUrl και cancelUrl είναι αυτά με τα οποία άνοιξε· μόνο όταν κανένας δεν μπορεί να πληρωθεί ανοίγει νέος. 409 payment_in_progress: έγινε πληρωμή και επιβεβαιώνεται, οπότε δεν ανοίγει σύνδεσμος· διαβάστε ξανά την παραγγελία μετά το Retry-After. 503 payment_provider_unavailable: ο πάροχος δεν μπορεί να πει αν ένας σύνδεσμος πληρώνεται ακόμη· δοκιμάστε ξανά μετά το Retry-After."
@@ -16195,6 +16340,9 @@ msgstr "Η προσφορά έχει λήξει"
 
 msgid "The promotion has not started yet"
 msgstr "Η προσφορά δεν έχει ξεκινήσει ακόμα"
+
+msgid "The provider of the GrooveShop platform the store runs on"
+msgstr "Ο πάροχος της πλατφόρμας GrooveShop, στην οποία λειτουργεί το κατάστημα"
 
 msgid "The provider report the fee was read from."
 msgstr "Η αναφορά του παρόχου από την οποία διαβάστηκε η προμήθεια."
@@ -16384,6 +16532,13 @@ msgstr "Η δήλωση έχει μόνο %(left)s τεμάχια αυτής τ�
 msgid "The statements the signed-in owner sent for an order."
 msgstr "Οι δηλώσεις που έστειλε ο συνδεδεμένος κάτοχος για μια παραγγελία."
 
+msgid "The store does not use cookies or similar technologies of third parties at the moment."
+msgstr "Το κατάστημα δεν χρησιμοποιεί αυτή τη στιγμή cookies ή παρόμοιες τεχνολογίες τρίτων."
+
+#, python-format
+msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
+msgstr "Το κατάστημα έχει ορίσει υπεύθυνο προστασίας δεδομένων, με τον οποίο μπορείτε να επικοινωνείτε στα εξής στοιχεία: %(contact)s"
+
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "Η γραμμή του καταστήματος στις υπόλοιπες γλώσσες του storefront, ανά γλώσσα, π.χ. {\"en\": \"...\"}. Η γραμμή της προεπιλεγμένης γλώσσας είναι η Περιγραφή Καταστήματος· μια γλώσσα που λείπει χρησιμοποιεί αυτήν."
 
@@ -16445,6 +16600,10 @@ msgstr "Το μέλος της ομάδας του οποίου η εφαρμο�
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "Το ΔΙΚΟ του καταστήματος μυστικό κλειδί Stripe (sk_live_*, sk_test_* ή περιορισμένο κλειδί rk_*). Μυστικό — δεν πρέπει ποτέ να εκτίθεται στον browser. Κενό σημαίνει ότι το Stripe δεν είναι διαθέσιμο για αυτό το κατάστημα — δεν υπάρχει εναλλακτική τιμή σε επίπεδο πλατφόρμας."
 
+#, python-format
+msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
+msgstr "Οι όροι χρήσης που ίσχυαν κατά την υποβολή της παραγγελίας #%(order_id)s, στις %(placed)s."
+
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "Το δοκιμαστικό email δεν στάλθηκε. Ο λόγος αναγράφεται στο αρχείο email."
 
@@ -16496,6 +16655,9 @@ msgstr "Η αξία με την οποία κρίνονται τα δωρεάν 
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "Η κρίση για κάθε κωδικό κουπονιού που είναι συνδεδεμένος με το καλάθι, όπως την αποφάσισαν οι προωθήσεις αυτής της προσφοράς τιμής."
+
+msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
+msgstr "Η έκδοση των όρων χρήσης του καταστήματος υπό την οποία καταχωρήθηκε τελευταία η παραγγελία. Κενό για παραγγελία που δεν κατέγραψε καμία."
 
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "Ο επισκέπτης επέλεξε το πλαίσιο συγκατάθεσης. Πρέπει να είναι true."
@@ -16866,6 +17028,9 @@ msgstr "Αυτή η αποστολή έχει ήδη δέμα BoxNow."
 msgid "This shipment has no ACS voucher to settle against."
 msgstr "Αυτή η αποστολή δεν έχει voucher ACS για να γίνει η εκκαθάριση."
 
+msgid "This shipment has no check to release."
+msgstr "Αυτή η αποστολή δεν έχει έλεγχο προς άρση."
+
 msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
 msgstr "Αυτή η αποστολή δεν έχει ακόμη voucher προς αντικατάσταση. Περιμένετε να εκδοθεί το voucher ή χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» αν το αίτημά του έχει άγνωστη έκβαση."
 
@@ -17065,8 +17230,14 @@ msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σ�
 msgid "To customers"
 msgstr "Προς τους πελάτες"
 
+msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)."
+msgstr "Προκειμένου να ασκήσετε το δικαίωμα υπαναχώρησης, οφείλετε να μας ενημερώσετε, στα στοιχεία που ακολουθούν, για την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση με μια ξεκάθαρη δήλωση (π.χ. επιστολή που θα σταλεί με ταχυδρομείο ή ηλεκτρονικό ταχυδρομείο)."
+
 msgid "To issue in timologio"
 msgstr "Για έκδοση στο timologio"
+
+msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
+msgstr "Για να τηρήσετε την προθεσμία υπαναχώρησης, είναι αρκετό να στείλετε τη δήλωσή σας περί άσκησης του δικαιώματος υπαναχώρησής σας πριν λήξει η προθεσμία υπαναχώρησης."
 
 msgid "To product"
 msgstr "Προς προϊόν"
@@ -17213,6 +17384,9 @@ msgstr "Τύπος συναλλαγής"
 
 msgid "Transactions"
 msgstr "Κινήσεις"
+
+msgid "Transfer outside the EU"
+msgstr "Διαβίβαση εκτός ΕΕ"
 
 #, python-format
 msgid "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
@@ -18014,6 +18188,9 @@ msgstr "Προβολή των παραγγελιών σας και της κατ
 msgid "Visit our website"
 msgstr "Επισκεφτείτε την ιστοσελίδα μας"
 
+msgid "Visit statistics: which pages are viewed and how the store is used, measured with an identifier of your device."
+msgstr "Στατιστικά επισκεψιμότητας: ποιες σελίδες προβάλλονται και πώς χρησιμοποιείται το κατάστημα, με μέτρηση μέσω ενός αναγνωριστικού της συσκευής σας."
+
 msgid "Viva Smart Checkout URL to redirect the buyer to (viva_wallet only)"
 msgstr "URL του Viva Smart Checkout για ανακατεύθυνση του αγοραστή (μόνο για viva_wallet)"
 
@@ -18205,6 +18382,9 @@ msgstr "Ελπίζουμε να σας δούμε ξανά σύντομα!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "Ελπίζουμε να είστε ικανοποιημένοι με την αγορά σας. Αν έχετε οποιοδήποτε πρόβλημα με την παραγγελία σας, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας."
 
+msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
+msgstr "Δικαιούμαστε να καθυστερήσουμε την επιστροφή χρημάτων μέχρις ότου λάβουμε πίσω τα αγαθά ή μέχρις ότου εσείς παράσχετε αποδείξεις ότι στείλατε πίσω τα αγαθά, όποιο από τα δύο συμβεί πρώτο."
+
 msgid "We miss you"
 msgstr "Μας λείπετε"
 
@@ -18220,6 +18400,9 @@ msgstr "Λάβαμε την υπαναχώρησή σας"
 #, python-brace-format
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "Λάβαμε την υπαναχώρησή σας - Παραγγελία #{order_id}"
+
+msgid "We will bear the cost of returning the goods."
+msgstr "Εμείς θα επιβαρυνθούμε με τη δαπάνη επιστροφής των αγαθών."
 
 msgid "We will email you as your order progresses."
 msgstr "Θα ενημερωθείτε με νέο μήνυμα σχετικά με την πορεία της παραγγελίας σας."
@@ -18315,6 +18498,9 @@ msgstr "Τι επιβάλλεται αυτόματα"
 
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "Ό,τι απομένει προς πληρωμή μετά την έκπτωση πόντων και τις δωροκάρτες: το ποσό που αποθηκεύει μια παραγγελία με αυτές τις επιλογές και για το οποίο πληρώνεται."
+
+msgid "What it receives and why"
+msgstr "Τι λαμβάνει και για ποιον σκοπό"
 
 msgid "What live promotions and the applied coupon take off."
 msgstr "Ό,τι αφαιρούν οι ενεργές προσφορές και το εφαρμοσμένο κουπόνι."
@@ -18676,6 +18862,24 @@ msgstr "Λίστα επιθυμιών"
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "Με το ``reauthentication_required``: οι τρόποι με τους οποίους αυτός ο πελάτης μπορεί να επιβεβαιώσει ότι είναι ο ίδιος, στη συνεδρία allauth που ορίζει το αίτημα (``X-Session-Token``)."
 
+msgid "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
+msgstr "Με τη συγκατάθεσή σας: τον τρόπο που χρησιμοποιείτε τις σελίδες (κλικ, κύλιση, κινήσεις) και ένα αναγνωριστικό της συσκευής σας."
+
+msgid "With your consent: the ChatGPT ad you came from, an identifier of your browser and, for a purchase, the order's value."
+msgstr "Με τη συγκατάθεσή σας: τη διαφήμιση του ChatGPT από την οποία ήρθατε, ένα αναγνωριστικό του προγράμματος περιήγησής σας και, για μια αγορά, την αξία της παραγγελίας."
+
+msgid "With your consent: the ad you came from, an identifier of your device and, for a purchase, the order's value and your email address and phone in a hashed form."
+msgstr "Με τη συγκατάθεσή σας: τη διαφήμιση από την οποία ήρθατε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας και τη διεύθυνση email και το τηλέφωνό σας σε κατακερματισμένη (hashed) μορφή."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value and products."
+msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία και τα προϊόντα της παραγγελίας."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value, your contact and address details in a hashed form, your IP address and your browser's identification."
+msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας, τα στοιχεία επικοινωνίας και διεύθυνσής σας σε κατακερματισμένη (hashed) μορφή, τη διεύθυνση IP σας και την ταυτότητα του προγράμματος περιήγησής σας."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας."
+
 msgid "Withdraw from an order"
 msgstr "Υπαναχώρηση από παραγγελία"
 
@@ -18789,6 +18993,9 @@ msgstr "Έτος"
 msgid "Yes"
 msgstr "Ναι"
 
+msgid "Yes (USA)"
+msgstr "Ναι (ΗΠΑ)"
+
 msgid "Yes, permanently destroy"
 msgstr "Ναι, οριστική διαγραφή"
 
@@ -18826,6 +19033,9 @@ msgstr "Έχετε ταυτοποιηθεί ως %(username)s, αλλά δεν �
 msgid "You are not subscribed to this topic."
 msgstr "Δεν είστε εγγεγραμμένος/η σε αυτό το θέμα."
 
+msgid "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods."
+msgstr "Εσείς φέρετε ευθύνη μόνο για οποιαδήποτε μείωση της αξίας των αγαθών προκύψει από χειρισμό που δεν ήταν απαραίτητος για να προσδιορίσετε τη φύση, τα χαρακτηριστικά και τη λειτουργία των αγαθών."
+
 msgid "You are receiving this email because the following change was made to your account:"
 msgstr "Λαμβάνετε αυτό το email επειδή έγινε η ακόλουθη αλλαγή στον λογαριασμό σας:"
 
@@ -18842,6 +19052,10 @@ msgstr "Έχετε συνδεθεί"
 
 msgid "You are signed in and asked to confirm it is you. Enter this code in your open browser window."
 msgstr "Είστε συνδεδεμένοι και ζητήσατε να επιβεβαιώσετε ότι είστε εσείς. Εισαγάγετε αυτόν τον κωδικό στο ανοιχτό παράθυρο του προγράμματος περιήγησης."
+
+#, python-format
+msgid "You can also exercise your right of withdrawal online at %(link)s. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay."
+msgstr "Μπορείτε επίσης να ασκήσετε το δικαίωμα υπαναχώρησης ηλεκτρονικά στη διεύθυνση %(link)s. Εάν χρησιμοποιήσετε αυτή τη διαδικτυακή λειτουργία, θα σας αποστείλουμε απόδειξη παραλαβής της υπαναχώρησης σε σταθερό μέσο (π.χ. μέσω ηλεκτρονικού ταχυδρομείου), συμπεριλαμβανομένου του περιεχομένου της και της ημερομηνίας και ώρας υποβολής της, χωρίς αδικαιολόγητη καθυστέρηση."
 
 msgid "You can only delete your own account."
 msgstr "Μπορείτε να διαγράψετε μόνο τον δικό σας λογαριασμό."
@@ -18888,6 +19102,12 @@ msgstr "Δεν έχετε δικαίωμα εκτέλεσης αυτής της 
 msgid "You have already reviewed this product."
 msgstr "Έχετε ήδη αξιολογήσει αυτό το προϊόν."
 
+#, python-format
+msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgstr[0] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημέρας χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρα από την επομένη της ημέρας που εσείς αποκτήσατε ή ένας τρίτος διάφορος του μεταφορέα και υποδειχθείς από εσάς απέκτησε τη φυσική κατοχή των αγαθών."
+msgstr[1] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημερών χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρες από την επομένη της ημέρας που εσείς αποκτήσατε ή ένας τρίτος διάφορος του μεταφορέα και υποδειχθείς από εσάς απέκτησε τη φυσική κατοχή των αγαθών."
+
 msgid "You have used all your test emails for this hour. Try again later."
 msgstr "Χρησιμοποιήσατε όλες τις δοκιμαστικές αποστολές της ώρας. Δοκιμάστε ξανά αργότερα."
 
@@ -18902,6 +19122,9 @@ msgstr "Μπορείτε να καταχωρίσετε το πολύ %(limit)s �
 msgid "You may provide at most %(limit)s examples."
 msgstr "Μπορείτε να προσθέσετε το πολύ %(limit)s παραδείγματα."
 
+msgid "You may use the attached model withdrawal form, but it is not obligatory."
+msgstr "Μπορείτε να χρησιμοποιήσετε το συνημμένο υπόδειγμα εντύπου υπαναχώρησης, χωρίς τούτο να είναι υποχρεωτικό."
+
 msgid "You might also like"
 msgstr "Μπορεί να σας ενδιαφέρουν"
 
@@ -18910,6 +19133,12 @@ msgstr "Πρέπει να έχετε αγοράσει το προϊόν για �
 
 msgid "You received a gift card!"
 msgstr "Λάβατε μια δωροκάρτα!"
+
+msgid "You shall send back the goods or hand them over to us, without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
+msgstr "Εσείς οφείλετε να στείλετε πίσω τα αγαθά ή να τα παραδώσετε σε εμάς, χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που μας δηλώσατε ότι υπαναχωρείτε από την παρούσα σύμβαση. Η προθεσμία θεωρείται ότι έχει τηρηθεί εάν στείλετε πίσω τα αγαθά πριν από τη λήξη της περιόδου των 14 ημερών."
+
+msgid "You will have to bear the direct cost of returning the goods."
+msgstr "Εσείς θα επιβαρυνθείτε με την άμεση δαπάνη επιστροφής των αγαθών."
 
 msgid "You will receive a second email as soon as we confirm your payment."
 msgstr "Θα λάβετε ένα δεύτερο email μόλις επιβεβαιώσουμε την πληρωμή σας."
@@ -19448,6 +19677,9 @@ msgstr "δωροκάρτες και πόντοι"
 msgid "granted"
 msgstr "χορηγήθηκε"
 
+msgid "in liquidation"
+msgstr "υπό εκκαθάριση"
+
 msgid "in the payment reference."
 msgstr "στην αιτιολογία της πληρωμής."
 
@@ -19565,6 +19797,9 @@ msgstr "χωρίς λήξη"
 msgid "none yet"
 msgstr "κανένα ακόμη"
 
+msgid "not published by the provider"
+msgstr "δεν δημοσιεύεται από τον πάροχο"
+
 msgid "not stated"
 msgstr "δεν έχει οριστεί"
 
@@ -19624,6 +19859,10 @@ msgstr "επιφάνειες"
 msgid "target_price is required for price-drop alerts."
 msgstr "Το target_price είναι υποχρεωτικό για ειδοποιήσεις πτώσης τιμής."
 
+#, python-format
+msgid "terms-of-use-%(order_id)s.pdf"
+msgstr "όροι-χρήσης-%(order_id)s.pdf"
+
 msgid "test"
 msgstr "δοκιμή"
 
@@ -19665,6 +19904,10 @@ msgstr "σε σχέση με την προηγούμενη περίοδο"
 msgctxt "chart bucket"
 msgid "week"
 msgstr "εβδομάδα"
+
+#, python-format
+msgid "withdrawal-form-%(order_id)s.pdf"
+msgstr "έντυπο-υπαναχώρησης-%(order_id)s.pdf"
 
 msgid "without voucher"
 msgstr "χωρίς voucher"
@@ -19797,17 +20040,11 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "180 days"
 #~ msgstr "180 ημέρες"
 
-#~ msgid "365 days"
-#~ msgstr "365 ημέρες"
-
 #~ msgid "3D Secure verification was not completed"
 #~ msgstr "Η επαλήθευση 3D Secure δεν ολοκληρώθηκε"
 
 #~ msgid "60 days"
 #~ msgstr "60 ημέρες"
-
-#~ msgid "90 days"
-#~ msgstr "90 ημέρες"
 
 #~ msgid "A courier or locker order's receipt names the place its parcel leaves from, and is refused until it is set. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street), then send the refused receipts again from their orders."
 #~ msgstr "Η απόδειξη μιας παραγγελίας με courier ή locker αναγράφει τον τόπο από τον οποίο φεύγει το δέμα και απορρίπτεται μέχρι να οριστεί. Συμπληρώστε τα MYDATA_LOADING_POSTAL_CODE και MYDATA_LOADING_CITY (και την οδό) και στείλτε ξανά τις απορριφθείσες αποδείξεις από τις παραγγελίες τους."
@@ -20985,6 +21222,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Place or district (optional)"
 #~ msgstr "Τόπος ή περιοχή (προαιρετικό)"
 
+#~ msgid "Platform text"
+#~ msgstr "Κείμενο της πλατφόρμας"
+
 #~ msgid "Please provide a valid email address"
 #~ msgstr "Παρακαλούμε δώστε μια έγκυρη διεύθυνση email"
 
@@ -21372,6 +21612,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "Οι εφαρμοσμένες εκπτώσεις και δωροκάρτες καλύπτουν ολόκληρο το σύνολο· δεν απαιτείται payment intent."
+
+#~ msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+#~ msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Η σελίδα σας δεν άλλαξε αυτόματα, γιατί το κείμενό της (ή μια μετάφρασή του) είναι δικό σας. Αντικαταστήστε το κείμενό σας με αυτό σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "Η προηγούμενη πληρωμή δεν μπόρεσε να κλείσει."

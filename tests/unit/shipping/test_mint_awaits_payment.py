@@ -44,7 +44,7 @@ from shipping_acs.models import AcsShipment
 from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_acs.tasks.tracking import check_stale_acs_shipments
 from shipping_acs.tasks.vouchers import create_acs_voucher_for_order
-from shipping_boxnow.admin import BoxNowShipmentAdmin
+from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment

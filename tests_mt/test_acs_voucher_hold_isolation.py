@@ -74,6 +74,13 @@ def two_stores(mt_tenant, mt_tenant_b):
     for tenant in (mt_tenant, mt_tenant_b):
         with tenant_context(tenant):
             AcsVoucherHold.objects.all().delete()
+            # A shipment holding a voucher or a request is not deleted
+            # (``refuse_deleting_a_live_shipment``): settle them first.
+            AcsShipment.objects.update(
+                shipment_state=AcsShipmentState.CANCELED,
+                voucher_request_unknown_at=None,
+                metadata={},
+            )
             AcsShipment.objects.all().delete()
             Order.objects.all().delete()
 

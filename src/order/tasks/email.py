@@ -14,6 +14,7 @@ from core.retry import (
     MAIL_TRANSIENT_ERRORS,
 )
 from emails.send import send_email, was_sent
+from order import confirmation_documents
 from order.emails import (
     STATUS_EMAIL_KEYS,
     OrderDispute,
@@ -179,7 +180,14 @@ def send_order_confirmation_email(self, order_id: int) -> bool:
             if is_paid_online(order)
             else "order.received"
         )
-        deliveries = send_email(email_type, order)
+        # The confirmation is the contract's durable record: the model
+        # withdrawal form and the terms the order was placed under travel
+        # with it (``order.confirmation_documents``).
+        deliveries = send_email(
+            email_type,
+            order,
+            attachments=confirmation_documents.confirmation_attachments(order),
+        )
         if not was_sent(deliveries):
             # The store's switch or a gate turned the mail off: nothing
             # went out, so no flag is written (a later call may send) and

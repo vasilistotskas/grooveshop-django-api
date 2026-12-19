@@ -19,6 +19,7 @@ from shipping_boxnow.exceptions import (
     BoxNowBusyError,
     BoxNowCancelRefusedError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.models import (
     BoxNowShipment,
@@ -108,7 +109,7 @@ class BoxNowCancellation:
             except BoxNowAPIError as exc:
                 # Handed to staff: the refusal is reported once, by the
                 # caller, and the sweep must not repeat the cancel.
-                BoxNowMintClaims._end_uncertainty(shipment.pk)
+                BoxNowMintClaims._hand_to_staff(shipment.pk)
                 raise BoxNowCancelRefusedError(
                     exc.status_code,
                     code=exc.code,
@@ -529,20 +530,15 @@ class BoxNowCancellation:
 
         ``(parcel id, seconds since it was recorded)`` for an entry with
         no outcome yet (``canceled_at_boxnow`` or ``cancel_error``, which
-        :meth:`_cancel_parcel_minted_after_cancel` writes after its call)
+        :meth:`_cancel_parcel_minted_after_cancel` writes after its call, or
+        staff's ``staff_resolved_at``)
         recorded less than ``_MINT_CLAIM_TTL_SECONDS`` ago. That bound is
         far beyond one cancel call with its retries, so an older entry
         with no outcome is from a worker that stopped: no cancel is
         running, and the lookup after a P410 reads what became of it.
         """
         for entry in metadata.get("minted_after_cancel", []):
-            if "canceled_at_boxnow" in entry or "cancel_error" in entry:
-                continue
-            age = BoxNowMintClaims._seconds_since(entry.get("minted_at"))
-            if (
-                age is not None
-                and age < BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS
-            ):
+            if (age := BoxNowMintClaims.cancel_in_flight(entry)) is not None:
                 return str(entry.get("parcel_id")), age
         return None
 
@@ -562,7 +558,10 @@ class BoxNowCancellation:
         state returns to ``PENDING_CREATION`` and the normal creation path
         issues the new parcel. Refuses unless the parcel is CANCELED, and
         while a parcel created after the cancel is still being cancelled at
-        BoxNow (:meth:`_cancel_at_boxnow_in_flight`).
+        BoxNow (:meth:`_cancel_at_boxnow_in_flight`), and while a parcel BoxNow
+        may still hold is unresolved
+        (``BoxNowMintClaims.holds_an_unresolved_parcel``), judged here on the
+        locked row.
         """
         with transaction.atomic():
             locked = BoxNowShipment.objects.select_for_update().get(
@@ -590,6 +589,15 @@ class BoxNowCancellation:
                         f"BoxNow right now (created {age:.1f}s ago). "
                         "Reissue once that is done."
                     ),
+                )
+            # Judged on the locked row: a parcel recorded since the caller
+            # looked (a cancel that failed meanwhile) is seen here.
+            if BoxNowMintClaims.holds_an_unresolved_parcel(metadata):
+                raise BoxNowUnresolvedParcelError(
+                    f"BoxNow may still hold a parcel for shipment "
+                    f"{locked.pk} that was created after its cancel or "
+                    "beside another: check with BOX NOW and release the "
+                    "order's delivery lock first."
                 )
             if locked.has_parcel:
                 metadata.setdefault("previous_parcels", []).append(

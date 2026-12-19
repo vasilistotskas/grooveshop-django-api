@@ -271,3 +271,10 @@ class PublicSettingsSerializer(serializers.Serializer):
         child=serializers.CharField(),
         help_text="The MIME types the contact form accepts.",
     )
+    withdrawal_period_days = serializers.IntegerField(
+        help_text=_(
+            "Days the customer has to withdraw from an order placed now: "
+            "the legal 14 days, or the store's longer return window. The "
+            "period each order records when it is placed."
+        ),
+    )

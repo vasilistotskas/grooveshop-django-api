@@ -17,7 +17,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 
-from shipping_boxnow.admin import BoxNowShipmentAdmin
+from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
 from shipping_boxnow.exceptions import BoxNowAPIError
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.models import BoxNowShipment

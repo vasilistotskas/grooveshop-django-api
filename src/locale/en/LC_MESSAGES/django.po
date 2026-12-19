@@ -176,6 +176,12 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d parcel marked as dealt with."
+msgid_plural "%(count)d parcels marked as dealt with."
+msgstr[0] "%(count)d parcel marked as dealt with."
+msgstr[1] "%(count)d parcels marked as dealt with."
+
+#, python-format
 msgid "%(count)d parcel(s) canceled successfully."
 msgstr "%(count)d parcel(s) canceled successfully."
 
@@ -773,20 +779,32 @@ msgstr "10-digit BoxNow voucher/parcel number"
 msgid "12 months"
 msgstr "12 months"
 
+msgid "13 months"
+msgstr "13 months"
+
 msgid "13 weeks"
 msgstr "13 weeks"
 
 msgid "15-digit registration number assigned by AADE. This is the legally-authoritative identifier — printed on the PDF."
 msgstr "15-digit registration number assigned by AADE. This is the legally-authoritative identifier — printed on the PDF."
 
+msgid "2 years"
+msgstr "2 years"
+
 msgid "30 days"
 msgstr "30 days"
+
+msgid "365 days"
+msgstr "365 days"
 
 msgid "7 days"
 msgstr "7 days"
 
 msgid "9-series MARK returned by a successful ``CancelInvoice`` call — proves the cancellation registered."
 msgstr "9-series MARK returned by a successful ``CancelInvoice`` call — proves the cancellation registered."
+
+msgid "90 days"
+msgstr "90 days"
 
 #, python-format
 msgid "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
@@ -932,6 +950,9 @@ msgstr "A newsletter topic to ask about, instead of the store's default."
 msgid "A note is required."
 msgstr "A note is required."
 
+msgid "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+msgstr "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+
 msgid "A password was set on your account"
 msgstr "A password was set on your account"
 
@@ -972,6 +993,9 @@ msgstr "A publish can be scheduled at most %(days)s days ahead."
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
+
+msgid "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
+msgstr "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
 
 msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
 msgstr "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
@@ -1984,6 +2008,9 @@ msgstr "Another refund of this order is waiting for %(blockers)s to be settled, 
 msgid "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 msgstr "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 
+msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
+msgstr "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
+
 msgid "Anthropic"
 msgstr "Anthropic"
 
@@ -2074,6 +2101,9 @@ msgstr "As a browser shows it, in px."
 msgid "Ask for a new link"
 msgstr "Ask for a new link"
 
+msgid "Ask the store"
+msgstr "Ask the store"
+
 msgid "Ask the store's owner to add you to the team, or sign in with another account."
 msgstr "Ask the store's owner to add you to the team, or sign in with another account."
 
@@ -2142,6 +2172,15 @@ msgstr "Attach"
 
 msgid "Attach a coupon code to the cart. Returns the updated cart with promotion discount fields. Rejections carry a machine-readable reason."
 msgstr "Attach a coupon code to the cart. Returns the updated cart with promotion discount fields. Rejections carry a machine-readable reason."
+
+msgid "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
+msgstr "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
+
+msgid "Attached to this email: the model withdrawal form."
+msgstr "Attached to this email: the model withdrawal form."
+
+msgid "Attached to this email: the terms of use your order was placed under."
+msgstr "Attached to this email: the terms of use your order was placed under."
 
 msgid "Attachment"
 msgstr "Attachment"
@@ -2286,6 +2325,9 @@ msgstr "BOX NOW PAY ON THE GO!"
 
 msgid "BOX NOW carrier"
 msgstr "BOX NOW carrier"
+
+msgid "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
+msgstr "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
 
 msgid "BOX NOW parcel at the locker"
 msgstr "BOX NOW parcel at the locker"
@@ -3951,6 +3993,9 @@ msgstr "Conversion label for starting the checkout."
 msgid "Conversion label for the shopper submitting payment details at checkout. Sent with the cart value and currency."
 msgstr "Conversion label for the shopper submitting payment details at checkout. Sent with the cart value and currency."
 
+msgid "Cookies and how long they are kept"
+msgstr "Cookies and how long they are kept"
+
 msgid "Copied"
 msgstr "Copied"
 
@@ -4390,6 +4435,9 @@ msgstr "Days ago"
 msgid "Days stale"
 msgstr "Days stale"
 
+msgid "Days the customer has to withdraw from an order placed now: the legal 14 days, or the store's longer return window. The period each order records when it is placed."
+msgstr "Days the customer has to withdraw from an order placed now: the legal 14 days, or the store's longer return window. The period each order records when it is placed."
+
 msgid "Deactivate selected attributes"
 msgstr "Deactivate selected attributes"
 
@@ -4529,6 +4577,15 @@ msgstr "Delivered COD never paid out by ACS"
 
 msgid "Delivered, and ACS reports no payout"
 msgstr "Delivered, and ACS reports no payout"
+
+msgid "Delivers the site and protects it from attacks: every request passes through its network."
+msgstr "Delivers the site and protects it from attacks: every request passes through its network."
+
+msgid "Delivers the store's emails: your email address and the message."
+msgstr "Delivers the store's emails: your email address and the message."
+
+msgid "Delivers your order: receives your name, address, phone and email."
+msgstr "Delivers your order: receives your name, address, phone and email."
 
 msgid "Delivery"
 msgstr "Delivery"
@@ -4896,6 +4953,9 @@ msgstr "Duplicate the promotion"
 msgid "Duration (ms)"
 msgstr "Duration (ms)"
 
+msgid "EFFECTS OF WITHDRAWAL"
+msgstr "EFFECTS OF WITHDRAWAL"
+
 #, python-format
 msgid "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 msgstr "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
@@ -4952,6 +5012,9 @@ msgstr "Effective Price"
 
 msgid "Effective percent off the retail final price"
 msgstr "Effective percent off the retail final price"
+
+msgid "Effects of withdrawal"
+msgstr "Effects of withdrawal"
 
 msgid "Eight"
 msgstr "Eight"
@@ -6984,6 +7047,9 @@ msgstr "GA4 Event Log"
 msgid "GA4 Events"
 msgstr "GA4 Events"
 
+msgid "GEMI number"
+msgstr "GEMI number"
+
 msgctxt "legal details alert"
 msgid "GEMI number"
 msgstr "GEMI number"
@@ -7809,6 +7875,9 @@ msgstr "Home delivery"
 msgid "Home page sections"
 msgstr "Home page sections"
 
+msgid "Hosts the platform's servers, in Germany."
+msgstr "Hosts the platform's servers, in Germany."
+
 msgid "How and when the money arrived (bank transfer reference, hand delivery, ...), as written by the operator."
 msgstr "How and when the money arrived (bank transfer reference, hand delivery, ...), as written by the operator."
 
@@ -8063,6 +8132,9 @@ msgstr "If you have any questions, please contact our customer service team."
 msgid "If you have any questions, please contact our customer service."
 msgstr "If you have any questions, please contact our customer service."
 
+msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+msgstr "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+
 msgid "If-Match must be a revision number."
 msgstr "If-Match must be a revision number."
 
@@ -8176,6 +8248,9 @@ msgstr "Increment the view count for a blog post."
 
 msgid "Increment the view count for a product."
 msgstr "Increment the view count for a product."
+
+msgid "Independent Authority for Public Revenue (ΑΑΔΕ)"
+msgstr "Independent Authority for Public Revenue (ΑΑΔΕ)"
 
 msgid "Index Name"
 msgstr "Index Name"
@@ -9286,6 +9361,18 @@ msgstr "Maximum values per facet (maxValuesPerFacet)"
 msgid "May be at most %(limit)s characters."
 msgstr "May be at most %(limit)s characters."
 
+msgid "Measuring which ChatGPT ads lead to a visit or a purchase."
+msgstr "Measuring which ChatGPT ads lead to a visit or a purchase."
+
+msgid "Measuring which Google ads lead to a visit or a purchase, and showing you ads."
+msgstr "Measuring which Google ads lead to a visit or a purchase, and showing you ads."
+
+msgid "Measuring which Meta ads lead to a visit or a purchase, and showing you ads."
+msgstr "Measuring which Meta ads lead to a visit or a purchase, and showing you ads."
+
+msgid "Measuring which TikTok ads lead to a visit or a purchase, and showing you ads."
+msgstr "Measuring which TikTok ads lead to a visit or a purchase, and showing you ads."
+
 msgid "Media"
 msgstr "Media"
 
@@ -10356,6 +10443,9 @@ msgstr "Only a page can be deleted."
 
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
+
+msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
+msgstr "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
 
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
@@ -12017,6 +12107,9 @@ msgstr "Problematic (Returned / Expired / Canceled / Lost)"
 msgid "Processed"
 msgstr "Processed"
 
+msgid "Processes all the data above on the store's behalf and only on its instructions, as its processor: it runs the store's website, its database and its emails."
+msgstr "Processes all the data above on the store's behalf and only on its instructions, as its processor: it runs the store's website, its database and its emails."
+
 msgid "Processing"
 msgstr "Processing"
 
@@ -12362,6 +12455,9 @@ msgstr "Purged %(d)s Django + %(n)s Nuxt keys across %(s)s surface(s)."
 msgid "Purged At"
 msgstr "Purged At"
 
+msgid "Purpose"
+msgstr "Purpose"
+
 msgid "Purpose of movement"
 msgstr "Purpose of movement"
 
@@ -12462,6 +12558,9 @@ msgstr "RETAIL RECEIPT"
 
 msgid "RFC 8058 one-click unsubscribe from marketing email"
 msgstr "RFC 8058 one-click unsubscribe from marketing email"
+
+msgid "RIGHT OF WITHDRAWAL"
+msgstr "RIGHT OF WITHDRAWAL"
 
 msgid "RabbitMQ"
 msgstr "RabbitMQ"
@@ -12608,6 +12707,9 @@ msgstr "Received At"
 msgid "Received at"
 msgstr "Received at"
 
+msgid "Receives the receipts the store issues (myDATA), as tax law requires."
+msgstr "Receives the receipts the store issues (myDATA), as tax law requires."
+
 msgid "Recent (Last 7 days)"
 msgstr "Recent (Last 7 days)"
 
@@ -12637,6 +12739,9 @@ msgstr "Recipient Name"
 
 msgid "Recipient hash"
 msgstr "Recipient hash"
+
+msgid "Recipient of the data"
+msgstr "Recipient of the data"
 
 msgid "Recipients"
 msgstr "Recipients"
@@ -12712,6 +12817,9 @@ msgstr "Recording a renewal auto-reactivates billing suspensions only — a manu
 
 msgid "Recording payment"
 msgstr "Recording payment"
+
+msgid "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
+msgstr "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
@@ -12997,6 +13105,12 @@ msgstr "Release stock reservations"
 
 msgid "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
 msgstr "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
+
+msgid "Release the delivery lock"
+msgstr "Release the delivery lock"
+
+msgid "Release the order's delivery lock"
+msgstr "Release the order's delivery lock"
 
 msgid "Releases"
 msgstr "Releases"
@@ -13465,6 +13579,9 @@ msgstr "Rewrite runs"
 msgid "Rewritten content hash"
 msgstr "Rewritten content hash"
 
+msgid "Right of withdrawal"
+msgstr "Right of withdrawal"
+
 msgid "Role"
 msgstr "Role"
 
@@ -13494,6 +13611,9 @@ msgstr "Running low on stock"
 
 msgid "Runs"
 msgstr "Runs"
+
+msgid "SELLER"
+msgstr "SELLER"
 
 msgid "SEO"
 msgstr "SEO"
@@ -13851,6 +13971,9 @@ msgstr "Selection contains no shipments with a parcel_id — nothing to bundle."
 msgid "Selectively purge specific surfaces of the cache. Each surface covers both the Django Redis cache and the Nuxt SSR cache so invalidation always reaches the storefront."
 msgstr "Selectively purge specific surfaces of the cache. Each surface covers both the Django Redis cache and the Nuxt SSR cache so invalidation always reaches the storefront."
 
+msgid "Seller"
+msgstr "Seller"
+
 msgid "Seller Snapshot"
 msgstr "Seller Snapshot"
 
@@ -14051,6 +14174,10 @@ msgstr "Sent with the PDF of a registered retail credit receipt."
 
 msgid "Sent with the PDF of a registered retail receipt."
 msgstr "Sent with the PDF of a registered retail receipt."
+
+#, python-format
+msgid "Sent with the confirmation of order #%(order_id)s."
+msgstr "Sent with the confirmation of order #%(order_id)s."
 
 msgid "Seo Description"
 msgstr "Seo Description"
@@ -15220,6 +15347,12 @@ msgstr "Tagged Items"
 msgid "Tags"
 msgstr "Tags"
 
+msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+msgstr "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
+
+msgid "Takes your payment: receives the amount and the order's details."
+msgstr "Takes your payment: receives the amount and the order's details."
+
 msgid "Target"
 msgstr "Target"
 
@@ -15393,6 +15526,9 @@ msgstr "Term ended"
 
 msgid "Terms (brand names, product lines) kept verbatim across languages."
 msgstr "Terms (brand names, product lines) kept verbatim across languages."
+
+msgid "Terms of use version"
+msgstr "Terms of use version"
 
 msgid "Test send"
 msgstr "Test send"
@@ -16041,6 +16177,9 @@ msgstr "The order carries no Google Ads context"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
 
+msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
+msgstr "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
+
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 
@@ -16065,6 +16204,12 @@ msgstr "The order total is below this wholesale tier's minimum of {minimum}."
 
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
+
+msgid "The order's delivery is unlocked."
+msgstr "The order's delivery is unlocked."
+
+msgid "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
+msgstr "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
@@ -16193,6 +16338,9 @@ msgstr "The promotion has ended"
 
 msgid "The promotion has not started yet"
 msgstr "The promotion has not started yet"
+
+msgid "The provider of the GrooveShop platform the store runs on"
+msgstr "The provider of the GrooveShop platform the store runs on"
 
 msgid "The provider report the fee was read from."
 msgstr "The provider report the fee was read from."
@@ -16382,6 +16530,13 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
 
+msgid "The store does not use cookies or similar technologies of third parties at the moment."
+msgstr "The store does not use cookies or similar technologies of third parties at the moment."
+
+#, python-format
+msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
+msgstr "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
+
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 
@@ -16443,6 +16598,10 @@ msgstr "The team member whose AI app asked for this can no longer make this chan
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 
+#, python-format
+msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
+msgstr "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
+
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "The test email could not be sent. The email log has the reason."
 
@@ -16494,6 +16653,9 @@ msgstr "The value free shipping and a free payment fee are judged on: the produc
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
+
+msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
+msgstr "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "The visitor ticked the consent box. Must be true."
@@ -16864,6 +17026,9 @@ msgstr "This shipment already has a BoxNow parcel."
 msgid "This shipment has no ACS voucher to settle against."
 msgstr "This shipment has no ACS voucher to settle against."
 
+msgid "This shipment has no check to release."
+msgstr "This shipment has no check to release."
+
 msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
 msgstr "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
 
@@ -17063,8 +17228,14 @@ msgstr "To confirm your email address, open this link:"
 msgid "To customers"
 msgstr "To customers"
 
+msgid "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)."
+msgstr "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)."
+
 msgid "To issue in timologio"
 msgstr "To issue in timologio"
+
+msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
+msgstr "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
 
 msgid "To product"
 msgstr "To product"
@@ -17211,6 +17382,9 @@ msgstr "Transaction Type"
 
 msgid "Transactions"
 msgstr "Transactions"
+
+msgid "Transfer outside the EU"
+msgstr "Transfer outside the EU"
 
 #, python-format
 msgid "Translate these legal documents before serving the locale — the storefront 404s each of them in a language it has no body for: %(details)s"
@@ -18012,6 +18186,9 @@ msgstr "View your orders and their status"
 msgid "Visit our website"
 msgstr "Visit our website"
 
+msgid "Visit statistics: which pages are viewed and how the store is used, measured with an identifier of your device."
+msgstr "Visit statistics: which pages are viewed and how the store is used, measured with an identifier of your device."
+
 msgid "Viva Smart Checkout URL to redirect the buyer to (viva_wallet only)"
 msgstr "Viva Smart Checkout URL to redirect the buyer to (viva_wallet only)"
 
@@ -18203,6 +18380,9 @@ msgstr "We hope to see you again soon!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 
+msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
+msgstr "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
+
 msgid "We miss you"
 msgstr "We miss you"
 
@@ -18218,6 +18398,9 @@ msgstr "We received your withdrawal"
 #, python-brace-format
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "We received your withdrawal - Order #{order_id}"
+
+msgid "We will bear the cost of returning the goods."
+msgstr "We will bear the cost of returning the goods."
 
 msgid "We will email you as your order progresses."
 msgstr "We will email you as your order progresses."
@@ -18313,6 +18496,9 @@ msgstr "What is enforced"
 
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
+
+msgid "What it receives and why"
+msgstr "What it receives and why"
 
 msgid "What live promotions and the applied coupon take off."
 msgstr "What live promotions and the applied coupon take off."
@@ -18674,6 +18860,24 @@ msgstr "Wishlist"
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 
+msgid "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
+msgstr "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
+
+msgid "With your consent: the ChatGPT ad you came from, an identifier of your browser and, for a purchase, the order's value."
+msgstr "With your consent: the ChatGPT ad you came from, an identifier of your browser and, for a purchase, the order's value."
+
+msgid "With your consent: the ad you came from, an identifier of your device and, for a purchase, the order's value and your email address and phone in a hashed form."
+msgstr "With your consent: the ad you came from, an identifier of your device and, for a purchase, the order's value and your email address and phone in a hashed form."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value and products."
+msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value and products."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value, your contact and address details in a hashed form, your IP address and your browser's identification."
+msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value, your contact and address details in a hashed form, your IP address and your browser's identification."
+
+msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+
 msgid "Withdraw from an order"
 msgstr "Withdraw from an order"
 
@@ -18787,6 +18991,9 @@ msgstr "Year"
 msgid "Yes"
 msgstr "Yes"
 
+msgid "Yes (USA)"
+msgstr "Yes (USA)"
+
 msgid "Yes, permanently destroy"
 msgstr "Yes, permanently destroy"
 
@@ -18824,6 +19031,9 @@ msgstr "You are authenticated as %(username)s, but are not authorized to access 
 msgid "You are not subscribed to this topic."
 msgstr "You are not subscribed to this topic."
 
+msgid "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods."
+msgstr "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods."
+
 msgid "You are receiving this email because the following change was made to your account:"
 msgstr "You are receiving this email because the following change was made to your account:"
 
@@ -18840,6 +19050,10 @@ msgstr "You are signed in"
 
 msgid "You are signed in and asked to confirm it is you. Enter this code in your open browser window."
 msgstr "You are signed in and asked to confirm it is you. Enter this code in your open browser window."
+
+#, python-format
+msgid "You can also exercise your right of withdrawal online at %(link)s. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay."
+msgstr "You can also exercise your right of withdrawal online at %(link)s. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay."
 
 msgid "You can only delete your own account."
 msgstr "You can only delete your own account."
@@ -18886,6 +19100,12 @@ msgstr "You do not have permission to perform this action."
 msgid "You have already reviewed this product."
 msgstr "You have already reviewed this product."
 
+#, python-format
+msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgstr[0] "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+msgstr[1] "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
+
 msgid "You have used all your test emails for this hour. Try again later."
 msgstr "You have used all your test emails for this hour. Try again later."
 
@@ -18900,6 +19120,9 @@ msgstr "You may list at most %(limit)s never-translate terms."
 msgid "You may provide at most %(limit)s examples."
 msgstr "You may provide at most %(limit)s examples."
 
+msgid "You may use the attached model withdrawal form, but it is not obligatory."
+msgstr "You may use the attached model withdrawal form, but it is not obligatory."
+
 msgid "You might also like"
 msgstr "You might also like"
 
@@ -18908,6 +19131,12 @@ msgstr "You must have purchased this product to review it."
 
 msgid "You received a gift card!"
 msgstr "You received a gift card!"
+
+msgid "You shall send back the goods or hand them over to us, without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
+msgstr "You shall send back the goods or hand them over to us, without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
+
+msgid "You will have to bear the direct cost of returning the goods."
+msgstr "You will have to bear the direct cost of returning the goods."
 
 msgid "You will receive a second email as soon as we confirm your payment."
 msgstr "You will receive a second email as soon as we confirm your payment."
@@ -19446,6 +19675,9 @@ msgstr "gift card and points"
 msgid "granted"
 msgstr "granted"
 
+msgid "in liquidation"
+msgstr "in liquidation"
+
 msgid "in the payment reference."
 msgstr "in the payment reference."
 
@@ -19563,6 +19795,9 @@ msgstr "no expiry"
 msgid "none yet"
 msgstr "none yet"
 
+msgid "not published by the provider"
+msgstr "not published by the provider"
+
 msgid "not stated"
 msgstr "not stated"
 
@@ -19622,6 +19857,10 @@ msgstr "surfaces"
 msgid "target_price is required for price-drop alerts."
 msgstr "target_price is required for price-drop alerts."
 
+#, python-format
+msgid "terms-of-use-%(order_id)s.pdf"
+msgstr "terms-of-use-%(order_id)s.pdf"
+
 msgid "test"
 msgstr "test"
 
@@ -19663,6 +19902,10 @@ msgstr "vs the period before"
 msgctxt "chart bucket"
 msgid "week"
 msgstr "week"
+
+#, python-format
+msgid "withdrawal-form-%(order_id)s.pdf"
+msgstr "withdrawal-form-%(order_id)s.pdf"
 
 msgid "without voucher"
 msgstr "without voucher"
@@ -20455,6 +20698,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 #~ msgstr "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 
+#~ msgid "Platform text"
+#~ msgstr "Platform text"
+
 #~ msgid "Please provide a valid email address"
 #~ msgstr "Please provide a valid email address"
 
@@ -20672,6 +20918,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."
+
+#~ msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+#~ msgstr "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "The previous payment could not be closed."

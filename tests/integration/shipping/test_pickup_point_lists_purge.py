@@ -12,6 +12,7 @@ from __future__ import annotations
 from unittest import mock
 
 import pytest
+from django.db import connection
 
 from core.cache.invalidation import (
     _pending_codes,
@@ -32,11 +33,11 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture(autouse=True)
 def _connected(settings):
     settings.DISABLE_CACHE = False
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
     connect_surface_invalidation(force=True)
     yield
     disconnect_surface_invalidation()
-    _pending_codes().clear()
+    _pending_codes(connection.schema_name).clear()
 
 
 @pytest.fixture

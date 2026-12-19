@@ -18,9 +18,9 @@ from page_config.content_pages import (
 )
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
-    LEGAL_TEXT_REVISION,
     LEGAL_TEXT_UPDATES,
     RETURN_POLICY_SLUG,
+    current_legal_revision,
     pending_legal_updates,
     render_legal_fragment,
 )
@@ -248,9 +248,12 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         icon="task_alt",
     )
     def mark_legal_update_reviewed(self, request, queryset):
-        count = queryset.filter(
-            slug__in={update.slug for update in LEGAL_TEXT_UPDATES}
-        ).update(legal_text_revision=LEGAL_TEXT_REVISION)
+        count = sum(
+            queryset.filter(slug=slug).update(
+                legal_text_revision=current_legal_revision(slug)
+            )
+            for slug in {update.slug for update in LEGAL_TEXT_UPDATES}
+        )
         self.message_user(
             request,
             _("%(count)d legal page(s) marked as reviewed.") % {"count": count},

@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import F
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
@@ -19,6 +20,7 @@ from admin.displays import (
     money,
 )
 from core.forms.choices import BLANK_CHOICE_LABEL
+from order import edit_rules
 from order.checkout.discounts import discounted_line_gross
 from order.enum.status import (
     RETURN_HANDLING_STATUSES,
@@ -50,6 +52,39 @@ from order.refunds.service import RefundService
 NO_STATEMENT = "none"
 #: The prefix of a dialog's per-line units field (``quantity_<line pk>``).
 LINE_FIELD_PREFIX = "quantity_"
+
+
+class OrderChangeForm(forms.ModelForm):
+    """The order's change form, answering to ``order.edit_rules``.
+
+    A required field that was cleared (the street, the city, the postcode)
+    is refused by its form field before ``Order.clean()`` sees the order,
+    and the candidate it then judges still holds the stored value. The
+    lock on such a field is judged here, so its message and code win over
+    "This field is required.".
+    """
+
+    def clean(self):
+        cleaned = super().clean()
+        cleared = [
+            field
+            for field, errors in self.errors.as_data().items()
+            if field in edit_rules.DELIVERY_FIELDS
+            and any(error.code == "required" for error in errors)
+        ]
+        locked = edit_rules.locked_field_errors(
+            self.instance, dict.fromkeys(cleared, "")
+        )
+        for field, messages in locked.items():
+            del self.errors[field]
+            self.add_error(
+                field,
+                [
+                    ValidationError(message, code=edit_rules.ORDER_FIELD_LOCKED)
+                    for message in messages
+                ],
+            )
+        return cleaned
 
 
 class OfferedLines(forms.Form):

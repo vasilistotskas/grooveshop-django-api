@@ -132,6 +132,11 @@ class AcsVoucherMinting:
                     "at order-creation time."
                 ) from exc
 
+            # The order the caller read before this lock can predate an
+            # edit that committed while it waited. Everything below (the
+            # request, its audit record, the claim) uses the locked one.
+            order = shipment.order
+
             if shipment.voucher_no:
                 logger.info(
                     "create_voucher_for_order: order=%s already has "

@@ -57,7 +57,7 @@ def _clean_cache():
 
 
 def test_a_cache_flush_keeps_its_purge_and_the_schema_it_was_registered_in():
-    invalidation._pending_codes().add("pay_way")
+    invalidation._pending_codes(PINNED).add("pay_way")
 
     with broker_down(invalidate_cache_surfaces_task):
         invalidation._flush(PINNED)

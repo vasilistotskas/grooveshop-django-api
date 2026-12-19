@@ -6,14 +6,14 @@ lazy from google_ads_dm.client import IngestAnswer
 class GoogleAdsDmError(Exception):
     """Base error for a Data Manager send.
 
-    The messages never carry the access token or the service account key.
+    The messages never carry a token.
     """
 
 
 class GoogleAdsDmTransientError(GoogleAdsDmError):
     """No HTTP answer came back (connection error, timeout), from the token
-    endpoint or from the Data Manager API, the token endpoint refused the
-    token request in a way google-auth marks retryable, or the API answered
+    endpoint or from the Data Manager API, a token call was answered 408,
+    429 or any 5xx, or the API answered
     with a status Google says to retry (``google_ads_dm.client``).
 
     The only failure Celery's ``autoretry_for`` retries. Any other answer
@@ -34,6 +34,7 @@ class GoogleAdsDmTransientError(GoogleAdsDmError):
 
 
 class GoogleAdsDmRequestError(GoogleAdsDmError):
-    """The request could not be made at all (the platform's key is not a
-    service account key, the token endpoint refused it for good, an invalid
-    URL): the same request fails the same way, so it is not retried."""
+    """The request could not be made at all (the platform's credential
+    configuration is unusable, the token request was refused for good, an
+    invalid URL): the same request fails the same way, so it is not
+    retried."""

@@ -40,6 +40,10 @@ has no store to describe.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
+
+from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 
 from core.store_settings import store_settings
 
@@ -141,3 +145,43 @@ def missing_tax_document_fields(
 ) -> list[str]:
     """Which fields a tax document needs that are still blank."""
     return _blank(REQUIRED_TAX_DOCUMENT_FIELDS, identity)
+
+
+@dataclass(frozen=True, slots=True)
+class IdentityLine:
+    """One line of the identity as a customer document prints it: a value,
+    with the label that says what it is (none for the name and address)."""
+
+    value: str
+    label: StrOrPromise = ""
+
+
+def identity_lines(identity: Mapping[str, object]) -> list[IdentityLine]:
+    """The filled-in fields of *identity* as printed lines, in the order a
+    reader looks for them: who (name, legal form, distinctive title), where
+    (address), the registrations (ΑΦΜ, ΓΕΜΗ) and how to reach them.
+
+    A blank field prints nothing, never a placeholder: the order
+    confirmation and the legal pages show what the merchant has filled in,
+    and the admin's legal-identity alert is where a gap is reported.
+    """
+
+    def text(field: str) -> str:
+        return str(identity.get(field, "")).strip()
+
+    who = ", ".join(v for v in (text("name"), text("legal_form")) if v)
+    if who and identity.get("in_liquidation"):
+        who = f"{who} ({_('in liquidation')})"
+    place = " ".join(v for v in (text("postal_code"), text("city")) if v)
+    lines = [
+        IdentityLine(who),
+        IdentityLine(text("distinctive_title"), _("Distinctive title")),
+        IdentityLine(text("address_line_1")),
+        IdentityLine(text("address_line_2")),
+        IdentityLine(", ".join(v for v in (place, text("country")) if v)),
+        IdentityLine(text("vat_id"), _("VAT number (ΑΦΜ)")),
+        IdentityLine(text("registration_number"), _("GEMI number")),
+        IdentityLine(text("phone"), _("Phone")),
+        IdentityLine(text("email"), _("Email")),
+    ]
+    return [line for line in lines if line.value]

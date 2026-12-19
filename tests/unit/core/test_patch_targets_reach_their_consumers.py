@@ -131,7 +131,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "product.emails",
         "promotion.admin",
         "recommendation.admin",
-        "shipping_boxnow.admin",
+        "shipping_boxnow.admin.shipment",
         "tenant.deletion",
         "texts.admin",
     ),

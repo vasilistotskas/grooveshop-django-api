@@ -52,11 +52,12 @@ from shipping_boxnow.packing import derive_compartment, resolve_compartment_size
 from shipping_boxnow.serializers.shipment import BoxNowShipmentDetailSerializer
 from shipping_boxnow.services import common
 from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
 from tenant import celery as tenant_celery
-lazy from shipping_boxnow.admin import BoxNowShipmentOrderInline
+lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
@@ -151,6 +152,30 @@ class BoxNowCarrier(ShippingCarrierInterface):
         """BOX NOW holds a parcel for the shipment (created, or taken over
         after a P410)."""
         return shipment.has_parcel
+
+    def has_live_voucher(self, shipment: Any) -> bool:
+        """A parcel BoxNow holds that nobody canceled, a creation that may
+        have reached BoxNow (its claim is out, or its outcome is uncertain:
+        both are cleared once the outcome is known), or one handed to staff
+        because BoxNow may hold a parcel nothing local records
+        (``BoxNowMintClaims.STAFF_CHECK_KEY``), or a parcel the metadata
+        names and nothing has dealt with
+        (``BoxNowMintClaims.holds_an_unresolved_parcel``: created after a
+        cancel and not yet cancelled at BoxNow, or an orphan). The last two
+        lock a canceled shipment too: the parcel is not ours to call
+        canceled."""
+        metadata = shipment.metadata or {}
+        if metadata.get(
+            BoxNowMintClaims.STAFF_CHECK_KEY
+        ) or BoxNowMintClaims.holds_an_unresolved_parcel(metadata):
+            return True
+        if shipment.parcel_state == BoxNowParcelState.CANCELED:
+            return False
+        return bool(
+            shipment.has_parcel
+            or metadata.get("mint_started_at")
+            or metadata.get("creation_uncertain_at")
+        )
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress:
         """The address of the shipment's locker

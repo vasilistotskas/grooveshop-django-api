@@ -20,7 +20,9 @@ The code wins over this page.
 - `POST https://datamanager.googleapis.com/v1/events:ingest`, OAuth scope
   `https://www.googleapis.com/auth/datamanager`. The call is authorised by a
   Google Cloud **service account**, which the store adds as a user of its own
-  Google Ads account. There is no developer token. The Google Ads API's
+  Google Ads account. There is no developer token, and the service account
+  has no key: the platform reaches it through Workload Identity Federation
+  ("Turning it on" below). The Google Ads API's
   offline-click upload no longer takes new adopters (15 June 2026), which is
   why this uses the Data Manager API.
 - Request: `destinations` (`operatingAccount` with `accountType` `GOOGLE_ADS`
@@ -102,7 +104,7 @@ the staging anonymiser with the rest of the metadata).
 
 | Case | What is recorded |
 |---|---|
-| The store setting `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` is off, the platform has no `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`, the store has no customer ID or no conversion action ID, or the store is suspended | Nothing but an INFO log line: a store that has not opted in would otherwise get a row per paid order. |
+| The store setting `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` is off, the platform has no `GOOGLE_DATA_MANAGER_CREDENTIALS_FILE`, the store has no customer ID or no conversion action ID, or the store is suspended | Nothing but an INFO log line: a store that has not opted in would otherwise get a row per paid order. |
 | The order has no `google_ads` context (the shopper did not accept advertising cookies) | A `GoogleAdsDmEventLog` row, `SKIPPED`, reason `no_context`. |
 | No click id, and no email or phone the shopper allowed to be sent (`ad_user_data` denied) | A row, `SKIPPED`, reason `no_identifier`: Google refuses an event with no identifier. |
 
@@ -116,9 +118,12 @@ on the order like `ga4_mp` (`core.order_event_log` holds the rules): a row
 whose status is not `PENDING` ends the task.
 
 - **Retried when no HTTP answer came back** (a connection error or a
-  timeout, from the token endpoint or from the API), **when google-auth marks
-  the token endpoint's refusal retryable** (`RefreshError.retryable`) **and
-  when Google answers with what its "Understand API errors" page says to retry**
+  timeout, from a token call or from the API), **when a token call (the
+  exchange or the impersonation) answers 408, 429 or any 5xx** (a failure
+  on Google's side, a gateway's 502 included, is not a refusal; neither of
+  these two calls marks its errors retryable, and google-auth's own
+  `DEFAULT_RETRYABLE_STATUS_CODES` leaves out 502, so
+  `google_ads_dm.client._TokenRequest` decides) **and when Google answers with what its "Understand API errors" page says to retry**
   (`.../api/devguides/concepts/understand-errors`): HTTP 408, 500, 502, 503
   and 504, an `error.status` of `UNAVAILABLE`, `INTERNAL`,
   `DEADLINE_EXCEEDED`, `UNKNOWN` or `ABORTED`, and 429 (`RESOURCE_EXHAUSTED`)
@@ -146,8 +151,16 @@ whose status is not `PENDING` ends the task.
 - **Any other HTTP answer ends the task.** 2xx is `SENT`; any other status
   (400, 403, 404, a 401 that two refreshes did not mend, the daily
   quota...) is `FAILED` with its `http_status`, logged at ERROR, never
-  retried. A key that is not a service account key, or a token request Google
-  refuses for good, is `FAILED` without a retry.
+  retried. A credential configuration that cannot be read or is not the
+  platform's kind (see "Turning it on"), a token call Google refuses (any
+  other 4xx, such as 400, 401 or 403), a pod without its projected token, a projected token that cannot be
+  read, and a token answer that cannot be used (not JSON, not the shape
+  google-auth reads, or without a non-empty text token) are `FAILED`
+  without a retry. The last two name only the error's type, or "no token in
+  the answer" (`google_ads_dm.client._PlatformCredentials`), and leave no
+  token behind, so the next send refreshes again: kubelet
+  swaps a projected token in atomically, so a token that cannot be read is
+  the pod's mount or permissions, which a retry meets again.
 - **Google's answer is kept on the row.** `SENT` is "Google accepted the
   request": the row's `request_id` is the `requestId` of the response, to
   look the request's status up with. `error_message` of a `FAILED` row is
@@ -157,12 +170,23 @@ whose status is not `PENDING` ends the task.
   attempt it starts `The Data Manager API answered HTTP <status>, to retry: `
   instead). Each `fieldWarnings` entry is logged at
   WARNING (`google_ads_dm.tasks`) with its field and description.
-- The access token and the key are never logged, stored or put in an error
-  message. One `google.auth` `AuthorizedSession` per process: it refreshes the
-  token when it is no longer valid, and on a 401 refreshes it and sends the
-  request again (at most twice). The platform's timeout
-  (`GOOGLE_ADS_DM_TIMEOUT_SECONDS`) is the request's `timeout`, which the
-  session also gives the token refresh.
+- The projected token, the federated token and the access token are never
+  stored or put in an error message, and never logged: google-auth writes
+  each token call and each authorised request with its headers and body at
+  DEBUG, so `LOGGING` holds the `google` logger (with `urllib3`) at WARNING
+  in every environment, whatever the root's level (`src/settings/logging.py`).
+  One `google.auth` `AuthorizedSession` per process: it
+  refreshes the token when it is no longer valid, and on a 401 refreshes it
+  and sends the request again (at most twice). The first refresh is two
+  calls: the exchange of the projected token at Google's Security Token
+  Service for a federated token, then `generateAccessToken` for the service
+  account with it. A later refresh calls `generateAccessToken` alone while
+  the federated token is still valid (a refresh after a 401, for one), and
+  exchanges the projected token again first once it is stale or expired
+  (google-auth's
+  `impersonated_credentials.Credentials._perform_refresh_token`). The
+  platform's timeout (`GOOGLE_ADS_DM_TIMEOUT_SECONDS`) is the request's
+  `timeout`, which the session also gives each token call.
 - The row's `payload` is the body without the click id and the hashed email
   and phone. Rows are purged after `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`
   (90) by the daily `purge-expired-google-ads-dm-event-logs` entry. The setting
@@ -172,43 +196,87 @@ whose status is not `PENDING` ends the task.
   admin, System, Audit & Logs, Google Ads Event Log (superusers only).
 
 Settings (`src/settings/integrations.py`):
-`GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON` (the platform's one key, the JSON
-text, empty = off for every store), `GOOGLE_DATA_MANAGER_INGEST_ENDPOINT`,
+`GOOGLE_DATA_MANAGER_CREDENTIALS_FILE` (the path of the platform's credential
+configuration, empty = off for every store), `GOOGLE_DATA_MANAGER_INGEST_ENDPOINT`,
 `GOOGLE_ADS_DM_TIMEOUT_SECONDS`, `GOOGLE_ADS_DM_EVENT_LOG_RETENTION_DAYS`.
 
-## Turning it on for a store
+## Turning it on
 
-1. The platform operator creates one Google Cloud service account, enables
-   the Data Manager API on its project, grants the account the Service Usage
-   Consumer role there so it may send requests for that project (Google's
-   [set-up guide](https://developers.google.com/data-manager/api/get-started/set-up-access):
-   `gcloud projects add-iam-policy-binding PROJECT_ID
-   --member="serviceAccount:SERVICE_ACCOUNT_EMAIL"
-   --role="roles/serviceusage.serviceUsageConsumer"`), and sets its key as
-   `GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON`.
-2. The store, in Google Ads: Admin → Access and security → add the service
-   account's email as a user of its account. The store finds the email in its
-   own admin, on the tenant's Marketing tab (read-only,
-   `display_google_ads_service_account`, the `client_email` of the key; no row
-   while the platform has no key). Without this step Google answers 403 for
-   every order.
-3. The store sends the platform team its customer ID (10 digits, no dashes),
+### The platform, once (keyless)
+
+The platform's service account has no key: a key never expires, and leaked
+it would write to every Google Ads account that added the account. The
+celery worker reaches it through Workload Identity Federation instead
+(Google's [Kubernetes guide](https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-kubernetes)):
+
+1. A Google Cloud project of the platform's own, with the Data Manager, IAM,
+   IAM Credentials, Security Token Service and Cloud Resource Manager APIs
+   enabled, and one service account in it, without a key, granted the Service
+   Usage Consumer role on the project so it may send requests for it
+   (Google's [set-up guide](https://developers.google.com/data-manager/api/get-started/set-up-access)).
+2. A workload identity pool with an OIDC provider for the cluster: the issuer
+   of the cluster's API server, the cluster's JWKS uploaded (the issuer is
+   not public), `google.subject=assertion.sub`, and a condition that admits
+   the production namespace alone.
+3. Only the celery worker's Kubernetes service account may impersonate the
+   service account (`roles/iam.workloadIdentityUser` for
+   `principal://iam.googleapis.com/projects/<number>/locations/global/workloadIdentityPools/<pool>/subject/system:serviceaccount:<namespace>:<service account>`).
+4. The credential configuration (`gcloud iam workload-identity-pools
+   create-cred-config <provider> --service-account=<email>
+   --credential-source-file=<token path> --credential-source-type=text
+   --output-file=<file>`; `--output-file` is required): an
+   `external_account` file that holds no secret, only the provider, the token
+   endpoint, the path of the projected token and the service account to
+   impersonate. Django loads it with google-auth's identity-pool credentials
+   (`google_ads_dm.client`) after checking it as an allow-list, since
+   google-auth checks none of it: exactly the seven keys `create-cred-config`
+   writes (`universe_domain`, `type`, `audience`, `subject_token_type`,
+   `token_url`, `credential_source`, `service_account_impersonation_url`)
+   and no other, Google's fixed values (`googleapis.com`, `external_account`,
+   the JWT token type, `https://sts.googleapis.com/v1/token`), a provider's
+   full name as `audience`, an absolute path to a plain-text token file, and
+   the `generateAccessToken` URL of a `...@<project>.iam.gserviceaccount.com`
+   account. Anything else is refused as "not an external_account credential
+   configuration".
+5. The pods: the celery worker mounts a projected service account token whose
+   audience is `https:` followed by the provider's name, and the
+   configuration; the backend mounts the configuration alone, to show the
+   email. `GOOGLE_DATA_MANAGER_CREDENTIALS_FILE` is the configuration's path
+   in both. The manifests, the Google Cloud names and the way to check the
+   exchange by hand are in
+   `grooveshop-infrastructure/docs/google-ads.md`.
+
+### Each store
+
+1. The store, in Google Ads: Admin → Access and security → add the service
+   account's email as a user of its account, with Standard access (Google's
+   [account access set-up](https://developers.google.com/google-ads/api/docs/oauth/service-accounts#account_access_setup);
+   a service account cannot have Email only access). The store finds the
+   email in its own admin, on the tenant's Marketing tab (read-only,
+   `display_google_ads_service_account`, the account the configuration's
+   `service_account_impersonation_url` names; no row while the platform has
+   no usable configuration). Without this step Google answers 403 for every
+   order.
+2. The store sends the platform team its customer ID (10 digits, no dashes),
    the manager's customer ID when the account is reached through one, and the
    ID of its purchase action (Goals → Conversions → the one with source
    Website, the one the tag feeds).
-4. **Platform staff** check that the account belongs to the store, then set
+3. **Platform staff** check that the account belongs to the store, then set
    the three ids on the tenant's Marketing tab, beside the Google Ads
    conversion ID and labels. A store role cannot set them: they choose which
    Google Ads account receives the store's purchases through the platform's
    one service account (`tenant.role_scopes`). The store sees them read-only,
    so it can tell whether its account is connected.
-5. Switch `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` on in the store's settings.
+4. Switch `GOOGLE_ADS_SERVER_PURCHASES_ENABLED` on in the store's settings.
 
 The browser tag is independent of all of it. During the 14-day trial the
 server's conversions are reporting only.
 
 ## Checking a request by hand
 
+Run it in a celery worker's shell: the worker alone has the projected token
+and may impersonate the service account, and in the backend the token request
+fails ("the pod has no projected token to exchange").
 `google_ads_dm.client.send(body, validate_only=True)` adds `validateOnly` to
 the body. Google's reference says of the field: "If `true`, the request is
 validated but not executed. Only errors are returned, not results.", and its

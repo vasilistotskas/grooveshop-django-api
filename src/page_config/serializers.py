@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from parler_rest.serializers import TranslatableModelSerializer
@@ -10,6 +12,7 @@ from core.api.schema import generate_schema_multi_lang
 from core.api.serializers import RequiredDefaultTranslationMixin
 from core.utils.sanitize import has_visible_content
 from core.utils.serializers import TranslatedFieldExtended
+from page_config.legal_disclosures import expand_generated_blocks
 from page_config.legal_guard import (
     body_error,
     is_legal_page,
@@ -89,9 +92,22 @@ class ContentPageSerializer(
 
 class ContentPageDetailSerializer(ContentPageSerializer):
     """The detail tier: every translated field, the body and the SEO
-    copy included."""
+    copy included.
+
+    A legal page's body is served with its generated blocks filled in
+    with the store's facts of now (``page_config.legal_disclosures``).
+    """
 
     translations = ContentPageTranslatedFieldsField(shared_model=ContentPage)
+
+    def to_representation(self, instance: ContentPage) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        for language, fields in data["translations"].items():
+            if fields.get("body"):
+                fields["body"] = expand_generated_blocks(
+                    fields["body"], language=language
+                )
+        return data
 
 
 def _stored_body(page: ContentPage | None, language: str) -> str | None:

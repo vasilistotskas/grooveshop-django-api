@@ -19,8 +19,8 @@ _email_relay_backend = getenv(
 )
 _email_host_password = getenv("EMAIL_HOST_PASSWORD", "changeme")
 # Which transport carries the pipeline's mail (``emails.transport``): the
-# SMTP relay above, or Resend's HTTP API. Production stays on SMTP until the
-# platform's Resend team exists and one live send is verified.
+# SMTP relay above, or Resend's HTTP API. Each environment sets it in its
+# own overlay (production sends through Resend).
 EMAIL_TRANSPORT = getenv("EMAIL_TRANSPORT", "smtp")
 if EMAIL_TRANSPORT not in ("smtp", "resend"):
     from django.core.exceptions import ImproperlyConfigured

@@ -17,4 +17,14 @@ class ShippingBoxNowConfig(AppConfig):
         # Register the BoxNow adapter with the generic shipping
         # registry. Importing the module triggers the
         # @register_provider decorator. Side-effect-only import.
+        from django.db.models.signals import pre_delete
+
+        from shipping.signals import refuse_deleting_a_live_shipment
         from shipping_boxnow import carrier  # noqa: F401
+        from shipping_boxnow.models import BoxNowShipment
+
+        pre_delete.connect(
+            refuse_deleting_a_live_shipment,
+            sender=BoxNowShipment,
+            dispatch_uid="shipping_boxnow.refuse_deleting_a_live_shipment",
+        )

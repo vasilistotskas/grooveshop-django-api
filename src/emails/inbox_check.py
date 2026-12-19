@@ -11,8 +11,8 @@ records who sent it). What can follow:
   bounce does (``emails.events``);
 * the mail server refuses the address itself for good at once
   (``core.retry.is_recipient_refused``: an SMTP 5xx for the recipient): no
-  event will follow, so the hold is written here, for every email and of
-  ours alone (no provider team holds it), as the event of a bounce would
+  event will follow, so the hold is written here, for every email and held
+  by no provider (``EmailSuppression.Team.NONE``), as the event of a bounce would
   write it (``suppression.hold``), and the store and the platform are told
   as for any new hold;
 * our own credentials are refused (``core.retry.is_sending_credentials_refused``:
@@ -87,7 +87,7 @@ def send(user: Any, inbox: StoreInbox) -> Outcome:
 
 
 def _hold(inbox: StoreInbox) -> None:
-    """Hold the refused address for every email, of ours alone, from the
+    """Hold the refused address for every email, held by no provider, from the
     test's failed row."""
     key = optout.address_hash(inbox.address)
     refused = (
@@ -106,6 +106,6 @@ def _hold(inbox: StoreInbox) -> None:
         source_log=refused,
         reason=EmailSuppression.Reason.HARD_BOUNCE,
         scope=EmailSuppression.Scope.ALL,
-        team="",
+        team=EmailSuppression.Team.NONE,
         occurred_at=timezone.now(),
     )

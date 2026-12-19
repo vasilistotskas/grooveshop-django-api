@@ -138,7 +138,7 @@ class TestSendTest:
             hold.source_log_id,
         ) == (
             optout.address_hash(STORE_INBOX),
-            "",
+            EmailSuppression.Team.NONE,
             EmailSuppression.Scope.ALL,
             EmailSuppression.Reason.HARD_BOUNCE,
             failed.pk,

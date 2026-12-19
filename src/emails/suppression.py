@@ -19,11 +19,13 @@ the email is there (:func:`blocking`). A removal at the provider
 Resend's dashboard; nothing here calls Resend to remove one) lifts only its
 own team's holds made before it, and leaves its time
 (``EmailSuppressionRemoval``) so a suppression event older than the
-removal, delivered late, cannot suppress the address again. A hold of ours
-alone (written when the mail server refused a store's test for good, or
-before holds had teams) has no team, no removal at the provider lifts it,
-and it is deleted in the admin. Every writer of an
-address's holds takes :func:`lock`.
+removal, delivered late, cannot suppress the address again. A hold written
+when the mail server refused a store's test for good is held by no provider
+(``Team.NONE``), and one written before holds had teams has no team
+(``""``: unknown). No removal at the provider lifts either; the next event
+of a team about the address whose scope covers an unknown hold makes it
+that team's (:func:`hold`). Every writer of an address's holds takes
+:func:`lock`.
 """
 
 from __future__ import annotations
@@ -136,6 +138,31 @@ def suppress(
     )
 
 
+def _adopt_unknown(address_hash: str, *, team: str, scope: str) -> None:
+    """Make the address's hold of unknown team (``""``, written before
+    holds had teams) *team*'s hold of *scope*, when *team* has none and
+    *scope* covers it: one for every email covers both scopes, a marketing
+    one only a marketing hold. The same scope is taken first."""
+    if EmailSuppression.objects.filter(
+        address_hash=address_hash, team=team, scope=scope
+    ).exists():
+        return
+    covered = (Scope.ALL, Scope.MARKETING) if scope == Scope.ALL else (scope,)
+    for held in covered:
+        unknown = (
+            EmailSuppression.objects.filter(
+                address_hash=address_hash, team="", scope=held
+            )
+            .order_by("pk")
+            .first()
+        )
+        if unknown is not None:
+            unknown.team = team
+            unknown.scope = scope
+            unknown.save(update_fields=["team", "scope", "updated_at"])
+            return
+
+
 def hold(
     address_hash: str,
     recipient_masked: str,
@@ -146,19 +173,23 @@ def hold(
     team: str,
     occurred_at: datetime,
 ) -> None:
-    """Hold the address, from an event of *team*'s (``""``: ours alone)
-    that happened at *occurred_at*, in *scope*; *source_log* is the message
-    it is about.
+    """Hold the address, from an event of *team*'s that happened at
+    *occurred_at*, in *scope*; *source_log* is the message it is about.
 
     An event older than *team*'s last removal of the address is about a
     hold that is gone and changes nothing. Otherwise it writes *team*'s
     hold of this scope, or, when there is one, moves it to this event when
     the event is newer (an older one, delivered late, leaves it), so the
-    hold's time is always its team's latest event of the scope. Holds of
-    other teams and scopes are left as they are. A hold it writes is
-    reported to the store when it is one of its inboxes
-    (``inboxes.report_new_hold``).
+    hold's time is always its team's latest event of the scope. When *team*
+    has no hold of this scope, a hold of unknown team whose scope this one
+    covers becomes it instead of a second row (the provider holds the
+    address for *team*, so *team*'s removal lifts it); a held address is
+    not new, so it is not reported again. Holds of other teams and scopes
+    are left as they are. A hold it writes is reported to the store when it
+    is one of its inboxes (``inboxes.report_new_hold``).
     """
+    if not team:
+        raise ValueError("A hold is written with the team that holds it")
     with lock(address_hash):
         if _removed_after(address_hash, team, occurred_at):
             logger.info(
@@ -167,6 +198,8 @@ def hold(
                 extra={"email_log_id": source_log.pk if source_log else None},
             )
             return
+        if team != Team.NONE:
+            _adopt_unknown(address_hash, team=team, scope=scope)
         row, created = EmailSuppression.objects.get_or_create(
             address_hash=address_hash,
             team=team,

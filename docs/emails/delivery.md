@@ -278,9 +278,18 @@ event of the same team and scope moves the hold to itself (its time, reason
 and source log); an older one leaves it. A complaint and a bounce are two
 holds, so a removal between them lifts the older one only, in whatever order
 the three arrive, and one team's removal never lifts another team's hold. A
-row written when a store's test was refused (below) and one written before
-holds had teams have no team: no removal at Resend lifts them, only a
-deletion in the store's admin.
+row written when a store's test was refused (below) is held by no provider
+(`EmailSuppression.Team.NONE`): no removal at Resend lifts it, only a
+deletion in the store's admin. A row written before holds had teams has no
+team (`""`, unknown), and no removal at Resend lifts it either, since none
+can say it was that team's. The next suppression event of a team about the
+address whose scope covers the row's (one for every email, or a marketing
+one for a marketing row) makes the row that team's hold of the event's
+scope, with its time, reason and source log, instead of writing a second row
+(`suppression.hold`), so that team's removal lifts it; a marketing event
+leaves a row for every email as it is and writes its own. Until then the
+operators' notice tells them to look the address up in each team's list
+(`tenant.emails._team_label`).
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
@@ -370,7 +379,7 @@ its addresses are no store's inboxes).
   the store's own admin) show one alert per suppressed inbox, built once in
   `admin.dashboard.alert.inbox_alerts`: the address, the setting, the alerts
   skipped since, and that the platform has been told. The suppression list
-  shows which setting names the address. A row of ours alone (no team) is
+  shows which setting names the address. A row held by no provider is
   removed by deleting it there, under the address's lock.
 - **The send test** (`tenant.admin.inbox_test.InboxTestMixin.send_inbox_test`,
   a detail action of the store profile, for whoever may change it, offered

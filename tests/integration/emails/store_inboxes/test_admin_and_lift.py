@@ -67,6 +67,19 @@ class TestTheAdminShowsIt:
             in html
         )
 
+    def test_an_inbox_two_teams_hold_is_one_warning(self, tenant, owner):
+        client, _ = staff_client(tenant)
+        oldest = suppressed_row(team=EmailSuppression.Team.OWN)
+        suppressed_row()
+
+        html = client.get(reverse("admin:index")).content.decode()
+
+        assert html.count("alerts are not reaching o***@s***.test") == 1
+        assert (
+            reverse("admin:emails_emailsuppression_change", args=[oldest.pk])
+            in html
+        )
+
     def test_the_store_profile_warns_above_the_setting(self, tenant, owner):
         client, _ = staff_client(tenant)
         suppressed_row()
@@ -130,6 +143,30 @@ class TestLiftAndTest:
         assert test.is_test is True
         assert test.triggered_by_staff_id == user.pk
         assert test.recipient_hash == row.address_hash
+
+    def test_it_lifts_every_hold_of_the_address_in_the_store(
+        self, tenant, owner, resend
+    ):
+        """The store's mail goes through one team, whose list the address
+        left: its other holds (another team's, a complaint's) go too."""
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+        others = [
+            suppressed_row(team=EmailSuppression.Team.OWN),
+            suppressed_row(scope=EmailSuppression.Scope.MARKETING),
+        ]
+        kept = suppressed_row(SHOPPER)
+
+        lift_via_admin(client, row)
+
+        assert list(EmailSuppression.objects.values_list("pk", flat=True)) == [
+            kept.pk
+        ]
+        assert sorted(
+            LogEntry.objects.filter(action_flag=DELETION).values_list(
+                "object_id", flat=True
+            )
+        ) == sorted(str(each.pk) for each in [row, *others])
 
     @pytest.mark.parametrize(
         "answer",

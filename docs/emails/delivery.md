@@ -245,18 +245,25 @@ There is no fallback between the two secrets, and a host with none answers
 it renders: `all` blocks every type, `marketing` only a marketing one. A
 blocked recipient is a `skipped_suppressed` row and `Delivery`. A required
 mail (a receipt, a security code) to an `all`-suppressed address is not sent
-either, and is logged at WARNING so it is never lost silently. A wider scope
-replaces a narrower row (a bounce after a complaint), never the reverse.
+either, and is logged at WARNING so it is never lost silently. An address
+can have several holds (below): it is blocked while any hold whose scope
+covers the type is there.
 
 **Whose hold a row is** (`suppression.suppress`, `models.EmailSuppression`).
-A row written from an event mirrors a hold on a Resend team's suppression
-list: `team` is the team whose endpoint verified the event
+A row is one hold, and an address can have several, each lifted on its own:
+one per Resend team and scope (unique on hash, `team` and `scope`). A row
+written from an event mirrors a hold on a Resend team's suppression list:
+`team` is the team whose endpoint verified the event
 (`events.endpoint_team`: the platform's endpoint speaks for the platform's
 team, a store's own endpoint for that store's team), and `held_since` the
-time of the latest event that suppressed the address, by Resend's clock. A
-newer event moves both to itself; an older one leaves them. A row added by
-hand, one put back after a refused test, and one written before these
-fields existed have no team: no removal at Resend lifts them, only the admin.
+time of that team's latest event of that scope, by Resend's clock. A newer
+event of the same team and scope moves the hold to itself (its time, reason
+and source log); an older one leaves it. A complaint and a bounce are two
+holds, so a removal between them lifts the older one only, in whatever order
+the three arrive, and one team's removal never lifts another team's hold. A
+row added by hand, one put back after a refused test, and one written before
+holds had teams have no team: no removal at Resend lifts them, only the
+admin.
 When a team removes the address, the removal's time is kept as an
 `EmailSuppressionRemoval` (the platform team's in `public`, a store's own
 team's in that store), and a suppression event of that team older than it,
@@ -339,8 +346,10 @@ platform's `public` rows have no store to tell.
   before the request is kept as that team's removal
   (`suppression.record_removal`), so a suppression event from before the
   lift, delivered late, cannot suppress the address again. Over SMTP there is
-  no provider list and that step does not apply. Then the row is deleted by
-  the hold it was checked with (the admin log names the actor) and
+  no provider list and that step does not apply. Then every hold of the
+  address in the store is deleted, whichever team wrote it, since the
+  store's mail goes through one team, whose list the address just left (the
+  admin log names the actor), and
   `team.inbox_check` is sent to the inbox as the staff member's test
   (`deliver_to` with `test_by`: `is_test` and `triggered_by_staff` on its log
   row record who lifted it). If the address bounces later, the provider's
@@ -425,8 +434,9 @@ tables (`src/devtools/anonymise/rules.py`).
   that changed, the removal time kept, a test refused for good putting the
   row back and one that may pass leaving it lifted), `suppression.removed`
   (only the endpoint team's older holds, a late older event writing nothing,
-  a newer hold surviving a delayed removal) and the address's lock taken by
-  each writer. `tests_mt/test_email_webhook_routing.py` proves the team each
+  a newer hold surviving a delayed removal, each team's hold of each scope
+  apart, a complaint and a bounce around a removal in any order) and the
+  address's lock taken by each writer. `tests_mt/test_email_webhook_routing.py` proves the team each
   endpoint records and that a removal reaches only its team's rows, in every
   schema; `tests_mt/test_email_lift_shared_team.py` which other schemas'
   rows hold a lift back.

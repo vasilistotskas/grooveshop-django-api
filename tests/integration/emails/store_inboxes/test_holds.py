@@ -1,7 +1,8 @@
-"""Whose hold a suppression row is (django#1130): ``suppression.removed``
-lifts only its own team's older holds, a late older event writes nothing,
-a newer hold survives a delayed removal, and every writer of an address's
-rows takes its lock."""
+"""Whose hold a suppression row is (django#1130): each team's hold of each
+scope is a row of its own, ``suppression.removed`` lifts only its own
+team's older holds, a late older event writes nothing, a newer hold
+survives a delayed removal, and every writer of an address's rows takes its
+lock."""
 
 from __future__ import annotations
 
@@ -111,7 +112,11 @@ class TestSuppressionRemoved:
         after = removed_at + timedelta(seconds=1)
         suppression.suppress(log, occurred_at=after, **bounce)
         row = EmailSuppression.objects.get()
-        assert (row.team, row.held_since) == (TEAM, after)
+        assert (row.team, row.scope, row.held_since) == (
+            TEAM,
+            suppression.Scope.ALL,
+            after,
+        )
 
     def test_a_newer_event_keeps_the_hold_from_a_delayed_removal(self):
         """Bounced, removed at Resend, bounced again; the removal arrives
@@ -134,18 +139,108 @@ class TestSuppressionRemoved:
 
     def test_an_older_event_leaves_the_hold_as_it_is(self):
         row = suppressed_row()
-        held = (row.team, row.held_since)
+        held = (row.reason, row.held_since)
 
         suppression.suppress(
             alert_log(),
-            reason=suppression.Reason.PROVIDER,
+            reason=suppression.Reason.HARD_BOUNCE,
             scope=suppression.Scope.ALL,
-            team=EmailSuppression.Team.OWN,
+            team=TEAM,
             occurred_at=row.held_since - timedelta(seconds=1),
         )
 
         row.refresh_from_db()
-        assert (row.team, row.held_since) == held
+        assert (row.reason, row.held_since) == held
+        assert EmailSuppression.objects.count() == 1
+
+    def test_another_teams_hold_outlives_this_teams_removal(self):
+        """The store's own team bounced the address; later, sending through
+        the platform's team, it complained. The platform's removal lifts
+        the complaint only: the bounce is the other team's to lift."""
+        own = suppressed_row(team=EmailSuppression.Team.OWN)
+        complained = own.held_since + timedelta(seconds=1)
+        suppression.suppress(
+            alert_log(),
+            reason=suppression.Reason.COMPLAINT,
+            scope=suppression.Scope.MARKETING,
+            team=TEAM,
+            occurred_at=complained,
+        )
+        assert self._holds() == [
+            (EmailSuppression.Team.OWN, suppression.Scope.ALL),
+            (TEAM, suppression.Scope.MARKETING),
+        ]
+
+        removed_at = complained + timedelta(seconds=1)
+        self._apply(self._removed(STORE_INBOX, removed_at.isoformat()))
+
+        assert self._holds() == [
+            (EmailSuppression.Team.OWN, suppression.Scope.ALL)
+        ]
+
+    @pytest.mark.parametrize(
+        "order",
+        [
+            ("complaint", "removal", "bounce"),
+            ("complaint", "bounce", "removal"),
+            ("bounce", "removal", "complaint"),
+            ("removal", "bounce", "complaint"),
+        ],
+        ids="-".join,
+    )
+    def test_a_complaint_removed_before_a_bounce(self, order):
+        """Complained at T1, removed at Resend at T2, bounced at T3, the
+        three delivered in any order: only the bounce holds the address,
+        for every email."""
+        self._replay(order, complaint=1, removal=2, bounce=3)
+
+        assert self._holds() == [(TEAM, suppression.Scope.ALL)]
+
+    @pytest.mark.parametrize(
+        "order",
+        [
+            ("bounce", "complaint", "removal"),
+            ("complaint", "bounce", "removal"),
+            ("removal", "complaint", "bounce"),
+        ],
+        ids="-".join,
+    )
+    def test_a_bounce_removed_before_a_complaint(self, order):
+        """Bounced at T1, removed at T2, complained at T3: only the
+        complaint holds the address, for marketing only, however late the
+        removal arrives."""
+        self._replay(order, bounce=1, removal=2, complaint=3)
+
+        assert self._holds() == [(TEAM, suppression.Scope.MARKETING)]
+
+    def _replay(self, order, **seconds) -> None:
+        start = timezone.now()
+        at = {name: start + timedelta(seconds=s) for name, s in seconds.items()}
+        log = alert_log()
+        for step in order:
+            if step == "removal":
+                self._apply(self._removed(STORE_INBOX, at[step].isoformat()))
+                continue
+            reason, scope = {
+                "bounce": (
+                    suppression.Reason.HARD_BOUNCE,
+                    suppression.Scope.ALL,
+                ),
+                "complaint": (
+                    suppression.Reason.COMPLAINT,
+                    suppression.Scope.MARKETING,
+                ),
+            }[step]
+            suppression.suppress(
+                log, reason=reason, scope=scope, team=TEAM, occurred_at=at[step]
+            )
+
+    def _holds(self) -> list[tuple[str, str]]:
+        return list(
+            EmailSuppression.objects.order_by("created_at", "pk").values_list(
+                "team", "scope"
+            )
+        )
 
     @pytest.mark.parametrize(
         "payload",

@@ -1,20 +1,27 @@
 """The suppression list: addresses a store (or the platform) must not write
 to again.
 
-A row is written from a provider event (``emails.events``): a hard bounce
+A hold is written from a provider event (``emails.events``): a hard bounce
 suppresses every email, a spam complaint only marketing (owner decision D7:
 a complaint about a newsletter is no reason to withhold a receipt). Rows
-hold a hash and a masked form only, and are kept until removed. A row that
+hold a hash and a masked form only, and are kept until removed. A hold that
 suppresses one of the store's own inboxes is reported to the store
 (``emails.inboxes``).
 
-A row written from an event records the hold it mirrors: the provider's
-team whose endpoint reported it (``team``) and the time of the latest event
-that suppressed the address (``held_since``). A removal at the provider
-(``emails.events.removed``, the admin's lift) lifts only a hold of its own
-team made before it, and leaves its time (``EmailSuppressionRemoval``) so a
-suppression event older than the removal, delivered late, cannot suppress
-the address again. Every writer of an address's rows takes :func:`lock`.
+An address can have several holds, and each is lifted on its own: one per
+provider team that suppressed it (``team``, the team whose endpoint
+reported the event) and per scope, so a complaint and a bounce are two
+holds, and a store's own team and the platform's team hold the address
+apart. Each keeps the time of its team's latest event of that scope
+(``held_since``). The address is blocked while any hold whose scope covers
+the email is there (:func:`blocking`). A removal at the provider
+(``emails.events.removed``, the admin's lift) lifts only its own team's
+holds made before it, and leaves its time (``EmailSuppressionRemoval``) so
+a suppression event older than the removal, delivered late, cannot
+suppress the address again. A hold of ours alone (added by hand, put back
+after a refused test, or written before holds had teams) has no team, and
+no removal at the provider lifts it. Every writer of an address's holds
+takes :func:`lock`.
 """
 
 from __future__ import annotations
@@ -39,14 +46,19 @@ Team = EmailSuppression.Team
 
 
 def blocking(address: str, email_type: EmailType) -> EmailSuppression | None:
-    """The row that suppresses *address* for this type, or ``None``: ``ALL``
-    blocks every type, ``MARKETING`` only a marketing one."""
+    """A hold that suppresses *address* for this type, or ``None``: ``ALL``
+    blocks every type, ``MARKETING`` only a marketing one. The oldest, when
+    several do."""
     scopes = [Scope.ALL]
     if email_type.opt_out_applies:
         scopes.append(Scope.MARKETING)
-    return EmailSuppression.objects.filter(
-        address_hash=optout.address_hash(address), scope__in=scopes
-    ).first()
+    return (
+        EmailSuppression.objects.filter(
+            address_hash=optout.address_hash(address), scope__in=scopes
+        )
+        .order_by("created_at", "pk")
+        .first()
+    )
 
 
 def lock(address_hash: str) -> AbstractContextManager[None]:
@@ -106,15 +118,16 @@ def suppress(
     team: str,
     occurred_at: datetime,
 ) -> None:
-    """Suppress the recipient of *log*, from an event of *team*'s that
-    happened at *occurred_at*. A row without a recipient (a skip) has no
+    """Hold the recipient of *log*, from an event of *team*'s that happened
+    at *occurred_at*, in *scope*. A row without a recipient (a skip) has no
     address to suppress.
 
     An event older than *team*'s last removal of the address is about a
-    hold that is gone and changes nothing. A wider scope replaces a narrower
-    one (a bounce after a complaint), never the reverse. A newer event
-    moves the row's hold to its team and time; an older one leaves them. A
-    row added by hand keeps no provider hold unless an event widens it.
+    hold that is gone and changes nothing. Otherwise it writes *team*'s
+    hold of this scope, or, when there is one, moves it to this event when
+    the event is newer (an older one, delivered late, leaves it), so the
+    hold's time is always its team's latest event of the scope. Holds of
+    other teams and scopes are left as they are.
     """
     if not log.recipient_hash:
         return
@@ -128,32 +141,27 @@ def suppress(
             return
         row, created = EmailSuppression.objects.get_or_create(
             address_hash=log.recipient_hash,
+            team=team,
+            scope=scope,
             defaults={
                 "recipient_masked": log.recipient_masked,
                 "reason": reason,
-                "scope": scope,
                 "source_log": log,
-                "team": team,
                 "held_since": occurred_at,
             },
         )
         if created:
             inboxes.report(row)
             return
-        fields = []
-        widened = row.scope == Scope.MARKETING and scope == Scope.ALL
-        if widened:
-            row.scope = Scope.ALL
+        if row.held_since is None or occurred_at > row.held_since:
             row.reason = reason
             row.source_log = log
-            fields += ["scope", "reason", "source_log"]
-        if row.reason != Reason.MANUAL and (
-            row.held_since is None or occurred_at > row.held_since
-        ):
-            row.team = team
             row.held_since = occurred_at
-            fields += ["team", "held_since"]
-        if fields:
-            row.save(update_fields=[*fields, "updated_at"])
-        if widened:
-            inboxes.report(row)
+            row.save(
+                update_fields=[
+                    "reason",
+                    "source_log",
+                    "held_since",
+                    "updated_at",
+                ]
+            )

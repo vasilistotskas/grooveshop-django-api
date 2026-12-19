@@ -18470,9 +18470,6 @@ msgstr "When the payment link or session last opened for this order stops being 
 msgid "When the product was favourited"
 msgstr "When the product was favourited"
 
-msgid "When the provider's latest event suppressed the address, by the provider's clock. A removal at the provider lifts the row only when it happened later."
-msgstr "When the provider's latest event suppressed the address, by the provider's clock. A removal at the provider lifts the row only when it happened later."
-
 msgid "When the reduction in force began; empty when the product is not reduced."
 msgstr "When the reduction in force began; empty when the product is not reduced."
 
@@ -18493,6 +18490,9 @@ msgstr "When the store's owner was last emailed that this address, one the store
 
 msgid "When the subscriber submitted the consent."
 msgstr "When the subscriber submitted the consent."
+
+msgid "When the team's latest event of this scope suppressed the address, by the provider's clock. A removal by the same team lifts the hold only when it happened later."
+msgstr "When the team's latest event of this scope suppressed the address, by the provider's clock. A removal by the same team lifts the hold only when it happened later."
 
 msgid "When the visitor was last told, by email, that this confirmed subscription already exists. A resubmission of the newsletter form inside the resend cooldown sends nothing."
 msgstr "When the visitor was last told, by email, that this confirmed subscription already exists. A resubmission of the newsletter form inside the resend cooldown sends nothing."

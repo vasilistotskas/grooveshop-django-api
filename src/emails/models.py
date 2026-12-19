@@ -257,10 +257,14 @@ class EmailEvent(models.Model):
 
 
 class EmailSuppression(TimeStampMixinModel):
-    """An address that must not be written to again, by hash.
+    """A hold on an address that must not be written to again, by hash.
 
     Kept until removed: a protective record, holding only the hash and the
-    masked form. ``scope`` says how much it blocks.
+    masked form. ``scope`` says how much it blocks. An address can have
+    several holds, each lifted on its own: one per provider team that
+    suppressed it (``team``) and per scope, and one of ours alone (no team).
+    The address is blocked while any hold whose scope covers the email is
+    there (``emails.suppression.blocking``).
     """
 
     class Reason(models.TextChoices):
@@ -277,9 +281,7 @@ class EmailSuppression(TimeStampMixinModel):
         PLATFORM = "platform", _("The platform's")
         OWN = "own", _("The store's own")
 
-    address_hash = models.CharField(
-        _("Address hash"), max_length=64, unique=True
-    )
+    address_hash = models.CharField(_("Address hash"), max_length=64)
     recipient_masked = models.CharField(_("Address"), max_length=120)
     reason = models.CharField(
         _("Reason"), max_length=16, choices=Reason.choices
@@ -334,9 +336,9 @@ class EmailSuppression(TimeStampMixinModel):
         null=True,
         blank=True,
         help_text=_(
-            "When the provider's latest event suppressed the address, by "
-            "the provider's clock. A removal at the provider lifts the row "
-            "only when it happened later."
+            "When the team's latest event of this scope suppressed the "
+            "address, by the provider's clock. A removal by the same team "
+            "lifts the hold only when it happened later."
         ),
     )
 
@@ -344,6 +346,12 @@ class EmailSuppression(TimeStampMixinModel):
         verbose_name = _("Email suppression")
         verbose_name_plural = _("Email suppressions")
         indexes = [*TimeStampMixinModel.Meta.indexes]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["address_hash", "team", "scope"],
+                name="email_suppression_one_hold_per_team_scope",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.recipient_masked

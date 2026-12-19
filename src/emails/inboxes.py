@@ -99,21 +99,25 @@ def _skipped_since(suppression: EmailSuppression) -> int:
 
 def suppressed(tenant: Tenant) -> list[SuppressedInbox]:
     """*tenant*'s inboxes that are suppressed for every email, read in the
-    schema the connection is on (the store's own)."""
+    schema the connection is on (the store's own). One entry per inbox,
+    with its oldest hold for every email when several teams hold it."""
     inboxes = _inboxes(tenant)
     if not inboxes:
         return []
     rows = EmailSuppression.objects.filter(
         address_hash__in=inboxes, scope=Scope.ALL
-    ).order_by("created_at")
+    ).order_by("created_at", "pk")
+    oldest: dict[str, EmailSuppression] = {}
+    for row in rows:
+        oldest.setdefault(row.address_hash, row)
     return [
         SuppressedInbox(
             suppression=row,
-            address=inboxes[row.address_hash][0],
-            fields=inboxes[row.address_hash][1],
+            address=inboxes[key][0],
+            fields=inboxes[key][1],
             skipped=_skipped_since(row),
         )
-        for row in rows
+        for key, row in oldest.items()
     ]
 
 

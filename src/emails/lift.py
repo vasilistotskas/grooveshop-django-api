@@ -10,8 +10,8 @@ Steps 2 to 5 hold the address's lock (``suppression.lock``), which every
 event that suppresses or removes it takes too, so none of them changes the
 row between the check and the delete:
 
-2. the row must still hold what the staff member was shown (its team and
-   time, :class:`HoldChanged` otherwise);
+2. the row must still hold what the staff member was shown (its time,
+   :class:`HoldChanged` otherwise);
 3. a store whose mail the platform's Resend team carries shares that team's
    one suppression list with ``public`` and every other store, and a
    removal there clears the platform team's rows in all of them
@@ -27,8 +27,9 @@ row between the check and the delete:
    before the request is kept as that team's removal
    (``suppression.record_removal``), so a suppression event from before it,
    delivered late, cannot suppress the address again. Over SMTP there is no
-   provider list, and this step does not apply. Then our row is deleted, by
-   the hold it was checked with;
+   provider list, and this step does not apply. Then every hold of the
+   address in this store is deleted, whichever team wrote it: the store's
+   mail goes through one team only, whose list the address just left;
 6. ``team.inbox_check`` is sent to the address through the transport the
    alerts use, as a test of the staff member's (``deliver_to`` with
    ``test_by``): its ``EmailLog`` row records who lifted it. If the address
@@ -92,9 +93,11 @@ def lift(
     *,
     record: Callable[[QuerySet[EmailSuppression]], object],
 ) -> inboxes.SuppressedInbox:
-    """Steps 1 to 5: lift *row*, as the staff member was shown it, at the
-    provider, then here. *record* is given the row just before it is
-    deleted (the admin's log of who removed it).
+    """Steps 1 to 5: lift the address *row* holds, as the staff member was
+    shown it, at the provider, then here: every hold of it in this store
+    goes, whichever team wrote it, since the store's mail now goes through
+    one team only, whose list the address left. *record* is given the rows
+    just before they are deleted (the admin's log of who removed them).
 
     Raises :class:`NotAnInbox`, :class:`HoldChanged`,
     :class:`HeldElsewhere`, ``testsend.Throttled``, ``locks.LockWaitRanOut``
@@ -107,11 +110,11 @@ def lift(
         raise NotAnInbox
     over_resend = setup.resend_is_selected()
     with suppression.lock(row.address_hash):
-        rows = EmailSuppression.objects.filter(
-            pk=row.pk, team=row.team, held_since=row.held_since
-        )
-        if not rows.exists():
+        if not EmailSuppression.objects.filter(
+            pk=row.pk, held_since=row.held_since
+        ).exists():
             raise HoldChanged
+        rows = EmailSuppression.objects.filter(address_hash=row.address_hash)
         if (
             over_resend
             and not sender.own_sender()
@@ -141,17 +144,18 @@ def _sending_team() -> str:
 def restore(row: EmailSuppression) -> None:
     """Put back *row*, which :func:`lift` deleted, after the address
     refused its test for good at send time. No provider holds it (no event
-    follows such a refusal), so it is a suppression of ours alone: no team
-    and no hold time, and no removal at the provider lifts it. When an
-    event has suppressed the address again meanwhile, that row stays. The
-    owner's last notice is kept, so they are not told again at once."""
+    follows such a refusal), so it is a hold of ours alone: no team and no
+    hold time, and no removal at the provider lifts it. A hold an event
+    wrote meanwhile stays beside it. The owner's last notice is kept, so
+    they are not told again at once."""
     with suppression.lock(row.address_hash):
         EmailSuppression.objects.get_or_create(
             address_hash=row.address_hash,
+            team="",
+            scope=row.scope,
             defaults={
                 "recipient_masked": row.recipient_masked,
                 "reason": row.reason,
-                "scope": row.scope,
                 "source_log_id": row.source_log_id,
                 "created_by_staff_id": row.created_by_staff_id,
                 "owner_notified_at": row.owner_notified_at,

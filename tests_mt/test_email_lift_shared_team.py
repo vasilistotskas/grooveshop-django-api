@@ -163,9 +163,20 @@ def test_a_platform_hold_in_a_store_with_its_own_sender_now_holds_it_back(
 def test_a_row_of_ours_alone_elsewhere_does_not_hold_it_back(
     mt_tenant, mt_tenant_b, delete
 ):
-    """A suppression no provider holds (added by hand) is not on the
-    team's list, and no removal there lifts it."""
-    _suppressed(mt_tenant_b.schema_name, "")
+    """A hold no provider has (B put it back after its own lift's test was
+    refused) is not on the team's list, and no removal there lifts it."""
+    lifted = EmailSuppression(
+        address_hash=optout.address_hash(ADDRESS),
+        recipient_masked="o***@s***.test",
+        reason=EmailSuppression.Reason.HARD_BOUNCE,
+        scope=EmailSuppression.Scope.ALL,
+        team=PLATFORM,
+        held_since=timezone.now(),
+    )
+    with schema_context(mt_tenant_b.schema_name):
+        lift.restore(lifted)
+        restored = EmailSuppression.objects.get()
+    assert (restored.team, restored.held_since) == ("", None)
     row = _suppressed(mt_tenant.schema_name)
 
     _lift(mt_tenant, row)

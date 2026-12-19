@@ -18472,9 +18472,6 @@ msgstr "Πότε παύει να ισχύει ο τελευταίος σύνδε
 msgid "When the product was favourited"
 msgstr "Πότε προστέθηκε το προϊόν στα αγαπημένα"
 
-msgid "When the provider's latest event suppressed the address, by the provider's clock. A removal at the provider lifts the row only when it happened later."
-msgstr "Πότε το πιο πρόσφατο συμβάν του παρόχου απέκλεισε τη διεύθυνση, με το ρολόι του παρόχου. Μια αφαίρεση στον πάροχο αίρει τη γραμμή μόνο αν έγινε αργότερα."
-
 msgid "When the reduction in force began; empty when the product is not reduced."
 msgstr "Πότε ξεκίνησε η ισχύουσα μείωση· κενό όταν το προϊόν δεν έχει μειωμένη τιμή."
 
@@ -18495,6 +18492,9 @@ msgstr "Πότε στάλθηκε τελευταία φορά email στον ι�
 
 msgid "When the subscriber submitted the consent."
 msgstr "Πότε υπέβαλε ο συνδρομητής τη συγκατάθεση."
+
+msgid "When the team's latest event of this scope suppressed the address, by the provider's clock. A removal by the same team lifts the hold only when it happened later."
+msgstr "Πότε το πιο πρόσφατο συμβάν αυτής της ομάδας για αυτό το εύρος απέκλεισε τη διεύθυνση, κατά το ρολόι του παρόχου. Μια αφαίρεση από την ίδια ομάδα αίρει τον αποκλεισμό μόνο όταν έγινε αργότερα."
 
 msgid "When the visitor was last told, by email, that this confirmed subscription already exists. A resubmission of the newsletter form inside the resend cooldown sends nothing."
 msgstr "Πότε ενημερώθηκε τελευταία φορά ο επισκέπτης, με email, ότι αυτή η επιβεβαιωμένη εγγραφή υπάρχει ήδη. Μια νέα υποβολή της φόρμας newsletter μέσα στο διάστημα αναμονής δεν στέλνει τίποτα."

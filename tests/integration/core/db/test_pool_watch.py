@@ -324,6 +324,22 @@ def test_a_process_that_is_not_a_server_worker_is_never_ended(backend, kill):
             ),
         ),
         ("30.5", None),
+        (
+            "nan",
+            (
+                "django.core.exceptions.ImproperlyConfigured: "
+                "DB_POOL_LEAK_SECONDS=nan must be finite: the watch needs "
+                "a time limit to detect leaked connections."
+            ),
+        ),
+        (
+            "inf",
+            (
+                "django.core.exceptions.ImproperlyConfigured: "
+                "DB_POOL_LEAK_SECONDS=inf must be finite: the watch needs "
+                "a time limit to detect leaked connections."
+            ),
+        ),
     ],
 )
 def test_the_settings_refuse_a_leak_bound_a_statement_can_reach(bound, refusal):

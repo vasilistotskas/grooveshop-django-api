@@ -1,5 +1,6 @@
 """PostgreSQL and the django-tenants routing."""
 
+import math
 from contextlib import suppress
 from os import getenv
 
@@ -63,6 +64,11 @@ DB_STATEMENT_TIMEOUT_MS = 30000
 # than this bound (``core.db.pool_watch``). A connection held longer counts
 # as leaked. The statement timeout limits one query. A request can run many.
 DB_POOL_LEAK_SECONDS = float(getenv("DB_POOL_LEAK_SECONDS", "120"))
+if not math.isfinite(DB_POOL_LEAK_SECONDS):
+    raise ImproperlyConfigured(
+        f"DB_POOL_LEAK_SECONDS={DB_POOL_LEAK_SECONDS:g} must be finite: "
+        "the watch needs a time limit to detect leaked connections."
+    )
 if DB_POOL_LEAK_SECONDS * 1000 <= DB_STATEMENT_TIMEOUT_MS:
     raise ImproperlyConfigured(
         f"DB_POOL_LEAK_SECONDS={DB_POOL_LEAK_SECONDS:g} must be longer than "

@@ -17,7 +17,7 @@
 | `figures.py`, `testsend.py` | The per-type sent and failed counts of the admin pages and the dashboard; the admin's Send test. |
 | `render.py` | `render`: subject and both bodies in one language; `clean_header_text`; `owner_schema`, the schema a type is read and sent under. |
 | `transport.py` | The pipeline's only sender: builds the message and hands it to the transport `EMAIL_TRANSPORT` names (SMTP through Django, or Resend), returning a `Receipt` (provider and its message id). |
-| `resend.py` | The Resend HTTP client: which team's key, one `POST` per message, `remove_suppression` (`DELETE /suppressions/{email}`), the error text. |
+| `resend.py` | The Resend HTTP client: which team's key, one `POST` per message, the error text, and the link to the team's suppressions page in Resend's dashboard (`DASHBOARD_SUPPRESSIONS_URL`): nothing removes an address from Resend's list. |
 | `send.py` | `send_email`: the whole envelope. |
 | `status.py` | `Status`: what became of one recipient's send, shared by `Delivery` and `EmailLog`. |
 | `log.py`, `tasks.py` | The `EmailLog` writes of `send_email`, and the retention sweep. |

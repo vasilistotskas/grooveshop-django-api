@@ -8,7 +8,13 @@ from core.utils.email import is_disposable_domain
 from country import address as address_rules
 from country.models import Country
 from order.checkout.attribution import AGENT_PROTOCOLS, CLICK_ID_PARAMS
-from order.checkout.billing import InvoiceDetailsRefused, billing_fields
+from order.checkout.billing import (
+    BILLING_COUNTRY_INVALID,
+    BillingCountryInvalid,
+    InvoiceDetailsRefused,
+    billing_fields,
+    normalise_billing_country,
+)
 from order.checkout.ga4_context import (
     CLIENT_ID_MAX_LENGTH,
     CLIENT_ID_PATTERN,
@@ -591,15 +597,12 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
 
     def validate_billing_country(self, value: str) -> str:
         """Normalise to uppercase ISO-alpha2; allow empty."""
-        if not value:
-            return ""
-        cleaned = value.strip().upper()
-        if len(cleaned) != 2 or not cleaned.isalpha():
+        try:
+            return normalise_billing_country(value)
+        except BillingCountryInvalid as exc:
             raise serializers.ValidationError(
-                _("Country must be a 2-letter ISO code (e.g. GR)."),
-                code="country_code_invalid",
-            )
-        return cleaned
+                BILLING_COUNTRY_INVALID, code="country_code_invalid"
+            ) from exc
 
     def get_fields(self):
         """The fields, and after ``shipping_kind`` every registered

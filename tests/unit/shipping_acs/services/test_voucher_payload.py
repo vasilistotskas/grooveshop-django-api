@@ -563,3 +563,38 @@ class TestDeliveryNotesInPayload:
 
         assert "last_error" not in result.metadata
         assert "create_request" in result.metadata
+
+
+class TestTheOrderTheRequestIsBuiltFrom:
+    """The request carries the order as it is under the lock, never the copy
+    the caller read before waiting for it (#1105)."""
+
+    def test_an_edit_committed_while_the_mint_waited_is_what_is_sent(
+        self, acs_client_mock
+    ):
+        order = courier_cash_order(
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            floor="",
+            street="Old Street",
+            street_number="1",
+            customer_notes="Old note",
+        )
+        shipment = AcsShipmentFactory(order=order)
+        # The task read the order, then a staff edit committed.
+        stale = Order.objects.get(pk=order.pk)
+        Order.objects.filter(pk=order.pk).update(
+            street="New Street", street_number="9", customer_notes="New note"
+        )
+
+        AcsVoucherMinting.create_voucher_for_order(stale)
+
+        sent = acs_client_mock.last_create_payload
+        assert sent["Recipient_Address"] == "New Street"
+        assert sent["Recipient_Address_Number"] == "9"
+        shipment.refresh_from_db()
+        # The audit record is scrubbed of the address; the note it keeps is
+        # built from the order too.
+        assert shipment.metadata["create_request"]["Delivery_Notes"] == (
+            "New note"
+        )

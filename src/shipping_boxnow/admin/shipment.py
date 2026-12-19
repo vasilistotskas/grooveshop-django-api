@@ -1,3 +1,5 @@
+"""The BOX NOW shipment admin: change form, actions and dialogs."""
+
 import logging
 
 from django.contrib import admin, messages
@@ -5,200 +7,36 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
-from unfold.admin import StackedInline, TabularInline
-from unfold.contrib.filters.admin import (
-    DropdownFilter,
-    RangeDateTimeFilter,
-)
+from django.utils.translation import ngettext
+from unfold.contrib.filters.admin import RangeDateTimeFilter
 from unfold.dataclasses import ActionDialog
-from unfold.decorators import action, display
+from unfold.decorators import action
 from unfold.enums import ActionVariant
 
 from admin.base import BaseModelAdmin
 from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
-from admin.mixins import IsSuperuserOnlyModelAdmin
 from admin.responses import hx_redirect
 from order.models.order import Order
+from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
+from shipping.services import ShippingService
 from shipping_boxnow import tasks as boxnow_tasks
+from shipping_boxnow.admin.filters import BoxNowParcelStateBadgeFilter
+from shipping_boxnow.admin.inlines import BoxNowParcelEventInline
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
-from shipping_boxnow.locks import writing_lockers
-from shipping_boxnow.models import (
-    BoxNowLocker,
-    BoxNowParcelEvent,
-    BoxNowShipment,
-)
+from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.labels import BoxNowLabels
-from shipping_boxnow.services.lockers import BoxNowLockers
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
 
 
-# ── Inline ─────────────────────────────────────────────────────────────────
-
-
-class BoxNowParcelEventInline(TabularInline):
-    model = BoxNowParcelEvent
-    extra = 0
-    can_delete = False
-    per_page = 15
-    fields = (
-        "event_time",
-        "event_type",
-        "parcel_state",
-        "display_name",
-        "postal_code",
-        "additional_information",
-        "received_at",
-    )
-    readonly_fields = fields
-    ordering = ("-event_time",)
-    tab = True
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-
-class BoxNowShipmentOrderInline(StackedInline):
-    """Inline for the OneToOne ``BoxNowShipment`` on the Order change page.
-
-    Why this is here and not on ``BoxNowShipmentAdmin``:
-        Admins handling support tickets land on the Order page first.
-        Showing the BoxNow voucher / locker / parcel state inline saves
-        them an extra navigation hop and makes the stage-testing
-        workflow (manually setting ``locker_external_id`` to ``4`` per
-        BoxNow's email) one click away.
-
-    Locker is editable (stage workaround); ``parcel_id``,
-    ``delivery_request_id``, and ``parcel_state`` are managed by the
-    Celery task / webhook handler and stay read-only.
-    """
-
-    model = BoxNowShipment
-    extra = 0
-    can_delete = False
-    max_num = 1
-    tab = True
-    verbose_name = _("BoxNow Shipment")
-    verbose_name_plural = _("BoxNow Shipment")
-
-    fieldsets = (
-        (
-            _("BoxNow Identifiers"),
-            {
-                "fields": (
-                    "parcel_id",
-                    "delivery_request_id",
-                    "parcel_state",
-                    "last_event_at",
-                ),
-            },
-        ),
-        (
-            _("Locker"),
-            {
-                "fields": (
-                    "locker_external_id",
-                    "locker",
-                    "compartment_size",
-                    "weight_grams",
-                ),
-                "description": _(
-                    "Set ``Locker External ID`` to ``4`` for stage "
-                    "testing per BoxNow's onboarding email."
-                ),
-            },
-        ),
-        (
-            _("Payment & Returns"),
-            {
-                "fields": (
-                    "payment_mode",
-                    "amount_to_be_collected",
-                    "allow_return",
-                ),
-                "classes": ("collapse",),
-            },
-        ),
-    )
-    readonly_fields = (
-        "parcel_id",
-        "delivery_request_id",
-        "parcel_state",
-        "last_event_at",
-    )
-
-    def has_add_permission(self, request, obj=None):
-        # The shipment row is created at order-creation time by
-        # CheckoutService — admins should never spawn one manually.
-        return False
-
-
-# ── Filters ────────────────────────────────────────────────────────────────
-
-
-class BoxNowParcelStateBadgeFilter(DropdownFilter):
-    """
-    Groups parcel states into broad operational categories so the admin
-    can quickly filter without knowing every individual state value.
-    """
-
-    title = _("Parcel State Group")
-    parameter_name = "parcel_state_group"
-
-    def lookups(self, request, model_admin):
-        return [
-            ("active", _("Active (Pending / In transit)")),
-            ("ready_for_pickup", _("Ready for Pickup")),
-            ("completed", _("Completed")),
-            (
-                "problematic",
-                _("Problematic (Returned / Expired / Canceled / Lost)"),
-            ),
-        ]
-
-    def queryset(self, request, queryset):
-        filter_value = self.value()
-
-        match filter_value:
-            case "active":
-                filter_kwargs = {
-                    "parcel_state__in": [
-                        BoxNowParcelState.PENDING_CREATION,
-                        BoxNowParcelState.NEW,
-                        BoxNowParcelState.IN_DEPOT,
-                        BoxNowParcelState.ACCEPTED_TO_LOCKER,
-                        BoxNowParcelState.ACCEPTED_FOR_RETURN,
-                    ]
-                }
-            case "ready_for_pickup":
-                filter_kwargs = {
-                    "parcel_state": BoxNowParcelState.FINAL_DESTINATION
-                }
-            case "completed":
-                filter_kwargs = {"parcel_state": BoxNowParcelState.DELIVERED}
-            case "problematic":
-                filter_kwargs = {
-                    "parcel_state__in": [
-                        BoxNowParcelState.RETURNED,
-                        BoxNowParcelState.EXPIRED,
-                        BoxNowParcelState.CANCELED,
-                        BoxNowParcelState.LOST,
-                        BoxNowParcelState.MISSING,
-                    ]
-                }
-            case _:
-                return queryset
-
-        return queryset.filter(**filter_kwargs)
-
-
-# ── BoxNowShipment admin ────────────────────────────────────────────────────
-
-
 @admin.register(BoxNowShipment)
-class BoxNowShipmentAdmin(BaseModelAdmin):
+class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
+    form = DestinationLockedForm
+    order_field = "order"
+
     # Actions that only read: a GET may run them.
     read_actions = frozenset({"download_voucher_action"})
 
@@ -310,6 +148,7 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
         "download_voucher_action",
         "create_parcel_action",
         "cancel_parcel_action",
+        "release_delivery_lock_action",
     ]
     list_select_related = ["order", "locker"]
     date_hierarchy = "created_at"
@@ -585,6 +424,21 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
             messages.error(request, _("Shipment not found."))
             return hx_redirect(change_url)
 
+        # A parcel BoxNow may still hold (created after a cancel, or beside
+        # the saved one) is settled by the explicit release, after staff
+        # have checked: a new parcel is not a statement about those.
+        if BoxNowMintClaims.holds_an_unresolved_parcel(shipment.metadata or {}):
+            messages.error(
+                request,
+                _(
+                    "BOX NOW may still hold a parcel for this order that was "
+                    "created after its cancel or beside another. Check with "
+                    'BOX NOW, then use "Release the order\'s delivery lock" '
+                    "first."
+                ),
+            )
+            return hx_redirect(change_url)
+
         reissue = shipment.parcel_state == BoxNowParcelState.CANCELED
         if shipment.has_parcel and not reissue:
             messages.warning(
@@ -640,6 +494,10 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
                 _("Cancelled parcel reset — creating a new one."),
             )
 
+        # Pressing this says BOX NOW holds no parcel for the order (the
+        # alerts that handed it to staff say to check first), so the
+        # delivery lock they left is released.
+        BoxNowMintClaims.clear_staff_check(shipment.pk)
         tenant_celery.dispatch_on_commit(
             boxnow_tasks.create_boxnow_shipment_for_order, [shipment.order_id]
         )
@@ -717,228 +575,71 @@ class BoxNowShipmentAdmin(BaseModelAdmin):
             )
         )
 
-
-# ── BoxNowLocker admin ──────────────────────────────────────────────────────
-
-
-@admin.register(BoxNowLocker)
-class BoxNowLockerAdmin(BaseModelAdmin):
-    list_display = (
-        "external_id",
-        "name",
-        "postal_code",
-        "address_line_1",
-        "is_active",
-        "last_synced_at",
-    )
-    list_filter = (
-        "is_active",
-        "type",
-        "country_code",
-        ("last_synced_at", RangeDateTimeFilter),
-    )
-    search_fields = (
-        "external_id",
-        "name",
-        "postal_code",
-        "address_line_1",
-        "address_line_2",
-    )
-    readonly_fields = (
-        "uuid",
-        "last_synced_at",
-        "created_at",
-        "updated_at",
-    )
-    fieldsets = (
-        (
-            _("Identification"),
-            {
-                "fields": (
-                    "uuid",
-                    "external_id",
-                    "type",
-                    "is_active",
-                ),
-            },
-        ),
-        (
-            _("Location"),
-            {
-                "fields": (
-                    "name",
-                    "title",
-                    "address_line_1",
-                    "address_line_2",
-                    "postal_code",
-                    "country_code",
-                    "lat",
-                    "lng",
-                    "note",
-                ),
-            },
-        ),
-        (
-            _("Media & Sync"),
-            {
-                "fields": (
-                    "image_url",
-                    "last_synced_at",
-                    "created_at",
-                    "updated_at",
-                ),
-            },
-        ),
-    )
-    actions_list = ["sync_from_boxnow"]
-
     @action(
-        description=_("Sync lockers from BoxNow API"),
+        description=_("Release the delivery lock"),
         permissions=["change"],
-        variant=ActionVariant.INFO,
-        icon="sync",
+        variant=ActionVariant.DEFAULT,
+        icon="lock_open",
         dialog=ActionDialog(
-            title=_("Sync lockers from BOX NOW"),
+            title=_("Release the order's delivery lock"),
             description=_(
-                "Fetches every active locker from BOX NOW and updates the list: "
-                "new ones are added and removed ones are deactivated."
+                "Only after you have checked with BOX NOW that it holds no "
+                "parcel for this order, or cancelled the one it holds. This "
+                "only ends the check: the order's address and delivery "
+                "method stay locked while a shipment still has a live "
+                "voucher or a parcel is still being cancelled."
             ),
         ),
     )
-    def sync_from_boxnow(
+    def release_delivery_lock_action(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        """Fetch and upsert every active APM location from BoxNow's
-        destination API — the whole set, never a selection."""
+        """End the check staff were handed: BOX NOW may hold a parcel for the
+        order that nothing here records (an uncertain creation it listed
+        parcels for, a lookup it refused, a parcel created for a canceled
+        shipment that could not be canceled), and the order's delivery
+        stays locked until they say it is settled."""
+        change_url = reverse(
+            "admin:shipping_boxnow_boxnowshipment_change", args=[object_id]
+        )
         try:
-            result = BoxNowLockers.sync_lockers()
+            shipment = BoxNowShipment.objects.get(pk=object_id)
+        except BoxNowShipment.DoesNotExist:
+            messages.error(request, _("Shipment not found."))
+            return hx_redirect(change_url)
+        released = BoxNowMintClaims.release_delivery_lock(shipment.pk)
+        if released.parcels:
             messages.success(
                 request,
-                _(
-                    "BoxNow locker sync complete: %(created)d created, "
-                    "%(updated)d updated, %(deactivated)d deactivated, "
-                    "%(skipped_no_country)d skipped (no country)."
+                ngettext(
+                    "%(count)d parcel marked as dealt with.",
+                    "%(count)d parcels marked as dealt with.",
+                    released.parcels,
                 )
-                % {
-                    "created": result.get("created", 0),
-                    "updated": result.get("updated", 0),
-                    "deactivated": result.get("deactivated", 0),
-                    "skipped_no_country": result.get("skipped_no_country", 0),
-                },
+                % {"count": released.parcels},
             )
-        except Exception as exc:
-            logger.exception("BoxNow locker sync failed")
-            messages.error(
+        if released.in_flight:
+            messages.warning(
                 request,
-                _("Locker sync failed: %(err)s") % {"err": str(exc)},
-            )
-        return hx_redirect(
-            reverse(
-                f"{self.admin_site.name}:shipping_boxnow_boxnowlocker_changelist"
-            )
-        )
-
-    def delete_queryset(self, request: HttpRequest, queryset) -> None:
-        """A bulk delete writes many lockers in one transaction, like the
-        sync and the catalogue, so it takes its turn with them
-        (``shipping_boxnow.locks``)."""
-        with writing_lockers():
-            super().delete_queryset(request, queryset)
-
-
-# ── BoxNowParcelEvent admin ─────────────────────────────────────────────────
-
-
-@admin.register(BoxNowParcelEvent)
-class BoxNowParcelEventAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
-    list_display = (
-        "shipment_voucher",
-        "event_type",
-        "parcel_state_label",
-        "event_time",
-        "display_name",
-        "received_at",
-    )
-    date_hierarchy = "event_time"
-    list_filter = (
-        "event_type",
-        "parcel_state",
-        ("event_time", RangeDateTimeFilter),
-    )
-    search_fields = (
-        "shipment__parcel_id",
-        "webhook_message_id",
-    )
-    readonly_fields = (
-        "shipment",
-        "webhook_message_id",
-        "event_type",
-        "parcel_state",
-        "event_time",
-        "display_name",
-        "postal_code",
-        "additional_information",
-        "raw_payload",
-        "received_at",
-        "created_at",
-        "updated_at",
-    )
-
-    # All events are immutable audit records — no fieldset editing.
-    fieldsets = (
-        (
-            _("Event"),
-            {
-                "fields": (
-                    "shipment",
-                    "webhook_message_id",
-                    "event_type",
-                    "parcel_state",
-                    "event_time",
-                    "received_at",
+                _(
+                    "A parcel created after the cancel is still being "
+                    "cancelled at BOX NOW, so it was not released: try again "
+                    "in a few minutes."
                 ),
-            },
-        ),
-        (
-            _("Location"),
-            {
-                "fields": (
-                    "display_name",
-                    "postal_code",
-                    "additional_information",
+            )
+        if not (released.staff_check or released.parcels):
+            if not released.in_flight:
+                messages.warning(
+                    request, _("This shipment has no check to release.")
+                )
+        elif ShippingService.has_live_voucher(shipment.order):
+            messages.warning(
+                request,
+                _(
+                    "The order's delivery stays locked: it still has a live "
+                    "voucher or parcel, or a request in flight."
                 ),
-            },
-        ),
-        (
-            _("Raw Payload"),
-            {
-                "fields": ("raw_payload",),
-                "classes": ("collapse",),
-            },
-        ),
-    )
-    list_select_related = ["shipment"]
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-    @admin.display(description=_("Voucher"), ordering="shipment__parcel_id")
-    def shipment_voucher(self, obj):
-        parcel_id = obj.shipment.parcel_id if obj.shipment_id else "—"
-        return parcel_id or "—"
-
-    # ``parcel_state`` on the event is the raw BoxNow vocabulary string
-    # (see ``BoxNowParcelEvent`` docstring) — the field has no
-    # ``choices=``, so ``get_parcel_state_display()`` doesn't exist and
-    # ``admin.displays.choice_label`` can't be used here. This mirrors
-    # its behaviour directly: render the raw value through the shared
-    # variant map, falling back to unfold's default "-" for empty rows.
-    @display(description=_("Parcel State"), label=SHIPMENT_STATE_VARIANT)
-    def parcel_state_label(self, obj):
-        return obj.parcel_state or None
+            )
+        else:
+            messages.success(request, _("The order's delivery is unlocked."))
+        return hx_redirect(change_url)

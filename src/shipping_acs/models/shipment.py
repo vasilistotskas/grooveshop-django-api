@@ -342,6 +342,15 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
             "response, last error envelope, cached POD URL."
         ),
     )
+    #: The fields that say where the voucher delivers to: locked with the
+    #: order's delivery address while the order has a live voucher
+    #: (``order.edit_rules``).
+    DESTINATION_FIELDS: ClassVar[tuple[str, ...]] = (
+        "delivery_kind",
+        "station_destination",
+        "station_destination_external_id",
+        "station_branch_destination",
+    )
     #: The paths inside ``metadata`` that hold the recipient's own data:
     #: the failed request kept with its error (name, address, phone), the
     #: customer's note the voucher carried, and the reason the order was

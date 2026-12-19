@@ -21,7 +21,7 @@ from djmoney.money import Money
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
-from order.models.order import status_update_reservation_key
+from order.models.order import Order, status_update_reservation_key
 from order.signals import order_paid
 from product.factories.product import ProductFactory
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
@@ -179,6 +179,29 @@ class TestCreateShipmentForOrder:
         assert result.amount_to_be_collected == Money(
             "40.00", settings.DEFAULT_CURRENCY
         )
+
+    def test_an_edit_committed_while_the_mint_waited_is_what_is_sent(self):
+        """The request is built from the order under the lock, not from the
+        copy the caller read before waiting for it (#1105)."""
+        order = carrier_terminal_order(
+            status=OrderStatus.PROCESSING,
+            payment_status=PaymentStatus.COMPLETED,
+            customer_notes="Old note",
+        )
+        BoxNowShipmentFactory(
+            order=order,
+            locker_external_id="4",
+            parcel_state=BoxNowParcelState.PENDING_CREATION,
+        )
+        stale = Order.objects.get(pk=order.pk)
+        Order.objects.filter(pk=order.pk).update(customer_notes="New note")
+
+        mock_cls = _mock_client_create_ok()
+        with patch("shipping_boxnow.client.BoxNowClient", mock_cls):
+            BoxNowShipmentCreation.create_shipment_for_order(stale)
+
+        sent = mock_cls.return_value.create_delivery_request.call_args[0][0]
+        assert sent["description"] == "New note"
 
     def test_idempotent_when_delivery_request_already_set(self):
         """Second call returns existing shipment without calling BoxNow API."""

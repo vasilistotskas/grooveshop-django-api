@@ -27,6 +27,7 @@ from shipping_boxnow.exceptions import (
     BoxNowConfigError,
     BoxNowError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.models import (
     BoxNowLocker,
@@ -112,6 +113,11 @@ class BoxNowShipmentCreation:
                     "Create a BoxNowShipment at order-creation time."
                 ) from exc
 
+            # The order the caller read before this lock can predate an
+            # edit that committed while it waited. The request and its
+            # amounts use the locked one.
+            order = shipment.order
+
             if shipment.has_parcel:
                 logger.info(
                     "create_shipment_for_order: order=%s already has "
@@ -134,6 +140,20 @@ class BoxNowShipmentCreation:
             # payment all went back, which leaves the order PROCESSING.
             if shipment.order.ships_nothing:
                 raise ShipmentNotNeededError(order.id)
+
+            # A parcel BoxNow may still hold (created after a cancel, or
+            # beside the saved one) is settled by staff first: a new
+            # parcel is not a statement about it. Judged on the locked row.
+            if BoxNowMintClaims.holds_an_unresolved_parcel(
+                shipment.metadata or {}
+            ):
+                raise BoxNowUnresolvedParcelError(
+                    f"BoxNow may still hold a parcel for shipment "
+                    f"{shipment.pk} (order {order.id}) that was created after "
+                    "its cancel or beside another: check with BOX NOW and "
+                    "release the order's delivery lock before a new parcel "
+                    "is created."
+                )
 
             # Before the claim is stamped, so a store that fills the
             # field in can dispatch again at once instead of waiting
@@ -541,6 +561,10 @@ class BoxNowShipmentCreation:
                     shipment.parcel_id,
                     parcel_id,
                 )
+                # The orphan entry keeps the order's delivery locked until
+                # staff cancel that parcel and release it
+                # (``BoxNowMintClaims.holds_an_unresolved_parcel``), so
+                # canceling the first parcel does not unlock it.
                 orphans = shipment.metadata.get("orphan_delivery_requests", [])
                 orphans.append(
                     {
@@ -569,6 +593,8 @@ class BoxNowShipmentCreation:
                     "last_error": None,
                     "mint_started_at": None,
                     "creation_uncertain_at": None,
+                    # The parcel is saved: what was handed to staff is known.
+                    BoxNowMintClaims.STAFF_CHECK_KEY: None,
                 }
                 shipment.save(
                     update_fields=[
@@ -607,7 +633,10 @@ class BoxNowShipmentCreation:
         """Cancel at BoxNow a parcel created for a shipment cancelled meanwhile.
 
         Runs with no lock held, then records the outcome on the
-        ``minted_after_cancel`` entry :meth:`_persist_parcel` wrote:
+        ``minted_after_cancel`` entry :meth:`_persist_parcel` wrote (which
+        keeps the order's delivery locked from the moment it is written until
+        ``canceled_at_boxnow`` is set or staff release it,
+        ``BoxNowMintClaims.holds_an_unresolved_parcel``):
         ``canceled_at_boxnow`` when BoxNow accepted the cancel, otherwise
         ``cancel_error``, and the parcel is also recorded under
         ``orphan_delivery_requests`` for ops to reconcile. The row stays
@@ -644,6 +673,10 @@ class BoxNowShipmentCreation:
             ]
             metadata = {**shipment.metadata, "minted_after_cancel": minted}
             if error:
+                # A live parcel BoxNow still holds for a canceled shipment:
+                # its entry has no ``canceled_at_boxnow``, so the delivery
+                # stays locked until staff cancel it there and release the
+                # lock (``BoxNowMintClaims.release_delivery_lock``).
                 metadata["orphan_delivery_requests"] = [
                     *shipment.metadata.get("orphan_delivery_requests", []),
                     {

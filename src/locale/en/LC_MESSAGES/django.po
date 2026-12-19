@@ -164,6 +164,12 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d parcel marked as dealt with."
+msgid_plural "%(count)d parcels marked as dealt with."
+msgstr[0] "%(count)d parcel marked as dealt with."
+msgstr[1] "%(count)d parcels marked as dealt with."
+
+#, python-format
 msgid "%(count)d parcel(s) canceled successfully."
 msgstr "%(count)d parcel(s) canceled successfully."
 
@@ -920,6 +926,9 @@ msgstr "A newsletter topic to ask about, instead of the store's default."
 msgid "A note is required."
 msgstr "A note is required."
 
+msgid "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+msgstr "A parcel created after the cancel is still being cancelled at BOX NOW, so it was not released: try again in a few minutes."
+
 msgid "A password was set on your account"
 msgstr "A password was set on your account"
 
@@ -960,6 +969,9 @@ msgstr "A publish can be scheduled at most %(days)s days ahead."
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
+
+msgid "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
+msgstr "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
 
 msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
 msgstr "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
@@ -2268,6 +2280,9 @@ msgstr "BOX NOW PAY ON THE GO!"
 
 msgid "BOX NOW carrier"
 msgstr "BOX NOW carrier"
+
+msgid "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
+msgstr "BOX NOW may still hold a parcel for this order that was created after its cancel or beside another. Check with BOX NOW, then use \"Release the order's delivery lock\" first."
 
 msgid "BOX NOW parcel at the locker"
 msgstr "BOX NOW parcel at the locker"
@@ -10309,6 +10324,9 @@ msgstr "Only a page can be deleted."
 msgid "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 msgstr "Only a shipment whose voucher request has an unknown outcome can be resolved this way."
 
+msgid "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
+msgstr "Only after you have checked with BOX NOW that it holds no parcel for this order, or cancelled the one it holds. This only ends the check: the order's address and delivery method stay locked while a shipment still has a live voucher or a parcel is still being cancelled."
+
 #, python-format
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
@@ -12940,6 +12958,12 @@ msgstr "Release stock reservations"
 
 msgid "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
 msgstr "Release stock reservations when checkout is abandoned or payment fails. This makes the reserved stock available for other customers."
+
+msgid "Release the delivery lock"
+msgstr "Release the delivery lock"
+
+msgid "Release the order's delivery lock"
+msgstr "Release the order's delivery lock"
 
 msgid "Releases"
 msgstr "Releases"
@@ -15954,6 +15978,9 @@ msgstr "The order carries no Google Ads context"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
 
+msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
+msgstr "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
+
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 
@@ -15978,6 +16005,12 @@ msgstr "The order total is below this wholesale tier's minimum of {minimum}."
 
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
+
+msgid "The order's delivery is unlocked."
+msgstr "The order's delivery is unlocked."
+
+msgid "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
+msgstr "The order's delivery stays locked: it still has a live voucher or parcel, or a request in flight."
 
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
@@ -16757,6 +16790,9 @@ msgstr "This shipment already has a BoxNow parcel."
 
 msgid "This shipment has no ACS voucher to settle against."
 msgstr "This shipment has no ACS voucher to settle against."
+
+msgid "This shipment has no check to release."
+msgstr "This shipment has no check to release."
 
 msgid "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."
 msgstr "This shipment has no voucher to replace yet. Wait for the voucher to be issued, or use “Adopt ACS voucher” if its voucher request has an unknown outcome."

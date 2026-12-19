@@ -78,7 +78,10 @@ and says which file holds each § number used here.
   (**No voucher needed: close**, a note), never adopted onto or minted for. A
   late answer that
   arrives after another worker recorded the outcome as unknown is saved
-  and clears the state. Nothing is automatic: no documented call ties a voucher
+  and clears the state. A claim or unknown outcome keeps the order's delivery
+  locked (`creation-address.md` §3.3) even after the shipment is canceled
+  locally: ACS may hold a voucher the row does not know, so the lock is released
+  by the actions above, which clear the marker. Nothing is automatic: no documented call ties a voucher
   to our
   `Reference_Key1` before the pickup list. `docs/acs-debugging.md` has the
   error table.

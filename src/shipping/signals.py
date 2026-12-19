@@ -8,6 +8,7 @@ from django.dispatch import receiver
 
 from core.cache.invalidation import mark_model_stale
 from shipping.models import ShippingZone, ShippingZoneRegion
+lazy from shipping.locks import lock_order_and_shipments
 lazy from shipping.services import ShippingService
 
 _CHANGES = frozenset({"post_add", "post_remove", "post_clear"})
@@ -46,7 +47,13 @@ def refuse_deleting_a_live_shipment(
     direct = origin is instance or (
         isinstance(origin, QuerySet) and origin.model is sender
     )
-    if direct and ShippingService.shipment_has_live_voucher(instance):
+    if not direct:
+        return
+    # Decide under the locks the mint paths use, the order first and then
+    # its shipments, so a claim cannot commit between the check and the
+    # DELETE: it waits for this transaction, and finds no shipment.
+    lock_order_and_shipments(instance.order_id)
+    if ShippingService.shipment_has_live_voucher(instance):
         raise ProtectedError(
             "A shipment with a live voucher or a request in flight cannot be "
             "deleted: it keeps the order's delivery locked. Cancel the "

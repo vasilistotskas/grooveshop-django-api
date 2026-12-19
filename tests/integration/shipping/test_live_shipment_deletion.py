@@ -9,16 +9,21 @@ admin's bulk action are all covered) and in the admin's delete permission.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import ProtectedError
 from django.test import RequestFactory
 from django.urls import reverse
+from django_tenants.utils import schema_context
 
+from order.models.order import Order
 from shipping.services import ShippingService
 from shipping_acs.models import AcsShipment
 from shipping_boxnow.models import BoxNowShipment
+from tests.utils.concurrency import in_thread
 from tests.utils.orders import registered_admin
 from tests.utils.voucher_states import order_with_voucher
 
@@ -50,6 +55,12 @@ FREE = [
 ]
 
 pytestmark = pytest.mark.django_db
+
+#: Seconds a probing thread has to finish.
+WAIT = 10
+
+#: PostgreSQL's ``lock_not_available``: what ``NOWAIT`` answers.
+LOCK_NOT_AVAILABLE = "55P03"
 
 
 def _superuser_request():
@@ -133,3 +144,41 @@ class TestAShipmentWithNothingAtTheCarrierIsDeleted:
         assert shipment_admin.has_delete_permission(
             _superuser_request(), shipment
         )
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_the_decision_to_delete_is_taken_under_the_mint_paths_locks(carrier):
+    """A mint claim commits under the order's row lock and then the
+    shipment's. The guard judges the shipment holding both: a probe made as
+    it judges is refused both rows, so a claim cannot commit between its
+    check and the DELETE."""
+    model = MODELS[carrier]
+    order = order_with_voucher(carrier, None)
+    schema = connection.schema_name
+    refused: dict[str, list[BaseException]] = {"order": [], "shipment": []}
+
+    def take_the_order() -> None:
+        with schema_context(schema), transaction.atomic():
+            Order.objects.select_for_update(nowait=True).get(pk=order.pk)
+
+    def take_the_shipment() -> None:
+        with schema_context(schema), transaction.atomic():
+            model.objects.select_for_update(nowait=True).get(order=order)
+
+    judge = ShippingService.shipment_has_live_voucher
+
+    def judge_with_a_probe(shipment):
+        in_thread(take_the_order, refused["order"]).finish(WAIT)
+        in_thread(take_the_shipment, refused["shipment"]).finish(WAIT)
+        return judge(shipment)
+
+    with patch.object(
+        ShippingService, "shipment_has_live_voucher", judge_with_a_probe
+    ):
+        model.objects.get(order=order).delete()
+
+    assert not model.objects.filter(order=order).exists()
+    for row, errors in refused.items():
+        assert [type(error) for error in errors] == [OperationalError], row
+        assert errors[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE, row

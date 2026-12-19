@@ -30,9 +30,9 @@ publishes no duration, the table says so rather than guess one.
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from html.parser import HTMLParser
 
 from django.conf import settings
 from django.template.loader import render_to_string
@@ -480,16 +480,60 @@ GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "data-recipients": _data_recipients,
 }
 
-#: A marker: the ``<div>`` with one of the ids above, wherever the id
-#: stands among its attributes (an editor may add others before it), and
-#: whatever note it holds for the merchant (paragraphs, never another
-#: ``<div>``).
-_MARKER = re.compile(
-    r'<div\b[^>]*?\sid="(?P<block>{ids})"[^>]*>.*?</div>'.format(
-        ids="|".join(map(re.escape, GENERATED_BLOCKS))
-    ),
-    re.DOTALL,
-)
+
+class _Markers(HTMLParser):
+    """Where each marker stands in a body: the whole ``<div>`` with one of
+    the ids above, from its start tag to the ``</div>`` that closes it,
+    whatever the merchant's note inside holds (a nested ``<div>``
+    included), and wherever the id stands among its attributes (an editor
+    may add others before it). A marker inside a marker is part of the
+    outer one's note."""
+
+    def __init__(self, body: str) -> None:
+        super().__init__(convert_charrefs=False)
+        self._body = body
+        # ``getpos`` counts lines by "\n" alone (``str.splitlines`` would
+        # also break at "\r", U+2028 and others, and shift every offset).
+        self._line_starts = [0] + [
+            index + 1 for index, char in enumerate(body) if char == "\n"
+        ]
+        self._open: tuple[str, int] | None = None
+        self._depth = 0
+        self.spans: list[tuple[int, int, str]] = []
+
+    def _offset(self) -> int:
+        line, column = self.getpos()
+        return self._line_starts[line - 1] + column
+
+    def handle_starttag(self, tag, attrs):
+        if tag != "div":
+            return
+        if self._open is not None:
+            self._depth += 1
+            return
+        block = dict(attrs).get("id")
+        if block is not None and block in GENERATED_BLOCKS:
+            self._open = (block, self._offset())
+
+    def handle_endtag(self, tag):
+        if tag != "div" or self._open is None:
+            return
+        if self._depth:
+            self._depth -= 1
+            return
+        block, start = self._open
+        end = self._body.index(">", self._offset()) + 1
+        self.spans.append((start, end, block))
+        self._open = None
+
+
+def _marker_spans(body: str) -> list[tuple[int, int, str]]:
+    """The ``(start, end, block)`` of each closed marker in *body*, in
+    document order."""
+    parser = _Markers(body)
+    parser.feed(body)
+    parser.close()
+    return parser.spans
 
 
 def marker(block: str, note: str) -> str:
@@ -503,10 +547,16 @@ def marker(block: str, note: str) -> str:
 def expand_generated_blocks(body: str, *, language: str) -> str:
     """*body* with each marker replaced by the bound store's facts, in
     *language*. A body without markers is returned as it is, unread."""
-    if not _MARKER.search(body):
+    spans = _marker_spans(body)
+    if not spans:
         return body
     tenant = bound_tenant()
+    parts: list[str] = []
+    cursor = 0
     with translation.override(language):
-        return _MARKER.sub(
-            lambda match: GENERATED_BLOCKS[match["block"]](tenant), body
-        )
+        for start, end, block in spans:
+            parts.append(body[cursor:start])
+            parts.append(GENERATED_BLOCKS[block](tenant))
+            cursor = end
+    parts.append(body[cursor:])
+    return "".join(parts)

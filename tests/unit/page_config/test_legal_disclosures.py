@@ -213,6 +213,31 @@ class TestExpandGeneratedBlocks:
             '<div data-id="store-identity"><p>kept</p></div>'
         )
 
+    def test_a_marker_whose_note_holds_a_div_is_replaced_whole(self, store):
+        body = (
+            '<div id="cookie-services"><div>note</div><p>more</p></div>'
+            "<p>after</p>"
+        )
+
+        assert expand_generated_blocks(body, language="en") == (
+            "<p>The store does not use cookies or similar technologies of "
+            "third parties at the moment.</p>\n"
+            "<p>after</p>"
+        )
+
+    def test_a_marker_after_other_line_breaks_is_found_where_it_stands(
+        self, store
+    ):
+        body = (
+            '<p>one\u2028two</p>\r\n<div id="cookie-services"><p>note</p></div>'
+        )
+
+        assert expand_generated_blocks(body, language="en") == (
+            "<p>one\u2028two</p>\r\n"
+            "<p>The store does not use cookies or similar technologies of "
+            "third parties at the moment.</p>\n"
+        )
+
     def test_blank_facts_state_nothing(self, store):
         body = (
             '<div id="store-identity"><p>note</p></div>'

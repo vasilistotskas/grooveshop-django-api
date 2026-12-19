@@ -93,6 +93,19 @@ def suppressed_row(
     )
 
 
+def unknown_hold(scope=EmailSuppression.Scope.ALL) -> EmailSuppression:
+    """A hold written before holds had teams: its team unknown (``""``)
+    and its time not kept, only when the row was written (``created_at``)."""
+    return EmailSuppression.objects.create(
+        address_hash=optout.address_hash(STORE_INBOX),
+        recipient_masked=INBOX_MASKED,
+        reason=EmailSuppression.Reason.PROVIDER,
+        scope=scope,
+        team="",
+        held_since=None,
+    )
+
+
 def notices() -> list[mail.EmailMessage]:
     """The owners' notices sent."""
     return [m for m in mail.outbox if m.subject == NOTICE_SUBJECT]

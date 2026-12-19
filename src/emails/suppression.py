@@ -10,10 +10,11 @@ suppresses one of the store's own inboxes is reported to the store
 
 An address can have several holds, and each is lifted on its own: one per
 provider team that suppressed it (``team``, the team whose endpoint
-reported the event) and per scope, so a complaint and a bounce are two
-holds, and a store's own team and the platform's team hold the address
-apart. Each keeps the time of its team's latest event of that scope
-(``held_since``). The address is blocked while any hold whose scope covers
+reported the event; ``Team.NONE`` for a hold no provider holds, written when
+the mail server refuses a store's test) and per scope, so a complaint and a
+bounce are two holds, and a store's own team and the platform's team hold
+the address apart. Each keeps the time of its team's latest event of that
+scope (``held_since``). The address is blocked while any hold whose scope covers
 the email is there (:func:`blocking`). A removal at the provider
 (``emails.events.removed``: the platform's operators remove the address in
 Resend's dashboard; nothing here calls Resend to remove one) lifts only its
@@ -21,11 +22,12 @@ own team's holds made before it, and leaves its time
 (``EmailSuppressionRemoval``) so a suppression event older than the
 removal, delivered late, cannot suppress the address again. A hold written
 when the mail server refused a store's test for good is held by no provider
-(``Team.NONE``), and one written before holds had teams has no team
-(``""``: unknown). No removal at the provider lifts either; the next event
-of a team about the address whose scope covers an unknown hold makes it
-that team's (:func:`hold`). Every writer of an address's holds takes
-:func:`lock`.
+(``Team.NONE``): no removal at the provider lifts it. One written before
+holds had teams has no team (``""``: unknown): a removal at the provider by
+either team lifts it when it was written before the removal
+(``emails.events._clear``), and the next event of a team about the address
+whose scope covers it makes it that team's (:func:`hold`). Every writer of
+an address's holds takes :func:`lock`.
 """
 
 from __future__ import annotations
@@ -142,7 +144,9 @@ def _adopt_unknown(address_hash: str, *, team: str, scope: str) -> None:
     """Make the address's hold of unknown team (``""``, written before
     holds had teams) *team*'s hold of *scope*, when *team* has none and
     *scope* covers it: one for every email covers both scopes, a marketing
-    one only a marketing hold. The same scope is taken first."""
+    one only a marketing hold. The same scope is taken first. Until an
+    event takes it, a removal by either team lifts it
+    (``emails.events._clear``)."""
     if EmailSuppression.objects.filter(
         address_hash=address_hash, team=team, scope=scope
     ).exists():
@@ -183,7 +187,8 @@ def hold(
     hold's time is always its team's latest event of the scope. When *team*
     has no hold of this scope, a hold of unknown team whose scope this one
     covers becomes it instead of a second row (the provider holds the
-    address for *team*, so *team*'s removal lifts it); a held address is
+    address for *team*, so *team*'s removal lifts it, where before either
+    team's did); a held address is
     not new, so it is not reported again. Holds of other teams and scopes
     are left as they are. A hold it writes is reported to the store when it
     is one of its inboxes (``inboxes.report_new_hold``).

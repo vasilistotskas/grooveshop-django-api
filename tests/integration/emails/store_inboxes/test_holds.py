@@ -28,13 +28,13 @@ from emails.status import Status
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.concurrency import lock_held_elsewhere
 from tests.utils.store_inboxes import (
-    INBOX_MASKED,
     SHOPPER,
     TEAM,
     alert_log,
     hold_now,
     provider_event,
     suppressed_row,
+    unknown_hold,
 )
 
 pytestmark = pytest.mark.django_db
@@ -90,19 +90,46 @@ class TestSuppressionRemoved:
 
     @pytest.mark.parametrize(
         "team",
-        [EmailSuppression.Team.OWN, ""],
-        ids=["another-team", "unknown-team"],
+        [EmailSuppression.Team.OWN, EmailSuppression.Team.NONE],
+        ids=["another-team", "no-provider"],
     )
     def test_only_the_endpoints_teams_holds_are_lifted(self, team):
         """This suite runs in ``public``: the removal came through the
-        platform's endpoint, so a store's own team's hold, or one whose
-        team is unknown, is not its to lift."""
+        platform's endpoint, so a store's own team's hold, or one no
+        provider holds, is not its to lift."""
         row = suppressed_row(team=team)
         later = (row.held_since + timedelta(seconds=1)).isoformat()
 
         assert self._apply(self._removed(STORE_INBOX, later)) is True
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+    @pytest.mark.parametrize(
+        "team",
+        [EmailSuppression.Team.PLATFORM, EmailSuppression.Team.OWN],
+        ids=["platform", "own"],
+    )
+    def test_either_teams_removal_lifts_a_hold_of_unknown_team(self, team):
+        """It came from the provider before holds had teams, so a removal
+        there by either team is the best evidence there is; a team that
+        still holds the address reports it again on the next send."""
+        row = unknown_hold()
+        later = (row.created_at + timedelta(seconds=1)).isoformat()
+
+        with mock.patch.object(events, "endpoint_team", return_value=team):
+            assert self._apply(self._removed(STORE_INBOX, later)) is True
+
+        assert not EmailSuppression.objects.exists()
+
+    def test_a_removal_older_than_a_hold_of_unknown_team_leaves_it(self):
+        row = unknown_hold()
+        earlier = (row.created_at - timedelta(seconds=1)).isoformat()
+
+        assert self._apply(self._removed(STORE_INBOX, earlier)) is True
+
+        assert list(EmailSuppression.objects.values_list("pk", flat=True)) == [
+            row.pk
+        ]
 
     def test_an_event_older_than_the_removal_does_not_suppress_again(self):
         """A bounce delivered late, after Resend let the address go: its
@@ -332,18 +359,8 @@ class TestSuppressionRemoved:
 class TestAHoldOfUnknownTeam:
     """A hold written before holds had teams (``""``): the next event of a
     team about the address whose scope covers it makes it that team's hold,
-    so that team's removal lifts it; no removal lifts it before
-    (``TestSuppressionRemoved``, ``unknown-team``)."""
-
-    def _unknown(self, scope) -> EmailSuppression:
-        return EmailSuppression.objects.create(
-            address_hash=optout.address_hash(STORE_INBOX),
-            recipient_masked=INBOX_MASKED,
-            reason=EmailSuppression.Reason.PROVIDER,
-            scope=scope,
-            team="",
-            held_since=None,
-        )
+    so that team's removal lifts it; before that, a removal by either team
+    lifts it (``TestSuppressionRemoved``)."""
 
     def _suppress(self, scope, team, occurred_at):
         log = alert_log()
@@ -379,7 +396,7 @@ class TestAHoldOfUnknownTeam:
     def test_it_becomes_the_hold_of_a_team_whose_event_covers_it(
         self, held, event
     ):
-        row = self._unknown(held)
+        row = unknown_hold(held)
         at = timezone.now()
 
         log = self._suppress(event, TEAM, at)
@@ -405,7 +422,7 @@ class TestAHoldOfUnknownTeam:
 
     def test_a_marketing_event_leaves_one_for_every_email(self):
         """A complaint says nothing about every email: it writes its own."""
-        self._unknown(suppression.Scope.ALL)
+        unknown_hold(suppression.Scope.ALL)
         at = timezone.now()
 
         self._suppress(suppression.Scope.MARKETING, TEAM, at)
@@ -427,8 +444,9 @@ class TestAHoldOfUnknownTeam:
         ]
 
     def test_a_hold_of_no_provider_is_not_taken(self):
-        """The mail server's refusal is ours: the provider's event writes
-        its own hold, and the provider's removal leaves ours."""
+        """The mail server's refusal is the platform's alone: the
+        provider's event writes its own hold, and the provider's removal
+        leaves the platform's."""
         row = suppressed_row(team=EmailSuppression.Team.NONE)
         at = row.held_since + timedelta(seconds=1)
 
@@ -440,7 +458,7 @@ class TestAHoldOfUnknownTeam:
         ]
 
     def test_the_teams_removal_lifts_it_once_taken(self):
-        row = self._unknown(suppression.Scope.ALL)
+        row = unknown_hold(suppression.Scope.ALL)
         at = timezone.now()
         self._suppress(suppression.Scope.ALL, TEAM, at)
 

@@ -109,7 +109,7 @@ class TestTheOperatorsAreTold:
             (
                 "",
                 (
-                    "Unknown team: look the address up on each team's "
+                    "Unknown team: remove the address on either team's "
                     "suppressions page at the email provider"
                 ),
             ),

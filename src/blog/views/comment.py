@@ -266,8 +266,7 @@ class BlogCommentViewSet(BlogLikeViewSet):
     def update_likes(self, request, pk=None):
         # Locked like ``like`` and ``unlike``, so a toggle and a like of the
         # same comment cannot both add it and notify its owner twice.
-        self.lock_object_for_update()
-        comment = self.get_object()
+        comment = self.get_object_for_update()
         user = request.user
 
         if comment.likes.filter(id=user.id).exists():

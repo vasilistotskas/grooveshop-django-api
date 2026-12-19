@@ -406,11 +406,11 @@ class LockObjectForUpdateMixin:
     """Row-lock the row a write action addresses before it is read.
 
     A write action (an ``update`` override, or a custom action that changes
-    the row or its relations, such as a like) calls
-    :meth:`lock_object_for_update` first thing inside its own transaction.
-    A concurrent write to the same row then waits for it: a full-row save
-    cannot overwrite a write that committed after the read, and a check
-    followed by a write runs once.
+    the row or its relations, such as a like) reads its row with
+    :meth:`get_object_for_update` inside its own transaction. A concurrent
+    write to the same row then waits for it: a full-row save cannot
+    overwrite a write that committed after the read, and a check followed
+    by a write runs once.
     """
 
     # Lock the addressed row with a bare primary-table query before
@@ -422,20 +422,32 @@ class LockObjectForUpdateMixin:
     #   snapshots stale.
     # - A caller without access holds the lock only until ``get_object()``
     #   raises 403/404 and the transaction rolls back.
-    def lock_object_for_update(self) -> None:
-        """Row-lock what this write action addresses, before it is read."""
+    def get_object_for_update(self):
+        """What this write action addresses, read once its row is locked.
+
+        A lock query that matched no row locked nothing, and a row committed
+        since would be read unlocked: then the row ``get_object()`` resolved
+        is locked by its primary key and read again."""
         lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
+        if self._lock_rows(self.lookup_field, self.kwargs[lookup_url_kwarg]):
+            return self.get_object()
+        instance = self.get_object()  # 404 when there is still no row
+        self._lock_rows("pk", instance.pk)
+        return self.get_object()
+
+    def _lock_rows(self, field: str, value: object) -> bool:
+        """Lock the rows whose *field* is *value*; whether any matched."""
         queryset = getattr(self, "queryset", None)
         model = (
             queryset if queryset is not None else self.get_queryset()
         ).model
         try:
             rows = model._base_manager.select_for_update(no_key=True).filter(
-                **{self.lookup_field: self.kwargs[lookup_url_kwarg]}
+                **{field: value}
             )
-            list(rows.values_list("pk", flat=True))
+            return bool(list(rows.values_list("pk", flat=True)))
         except ValueError, TypeError, DjangoValidationError:
-            return  # malformed key: get_object answers 404
+            return False  # malformed key: get_object answers 404
 
 
 @extend_schema_view(
@@ -486,8 +498,7 @@ class BaseModelViewSet(
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         with transaction.atomic():
-            self.lock_object_for_update()
-            instance = self.get_object()
+            instance = self.get_object_for_update()
             req_serializer = self.get_request_serializer()
             request_serializer = req_serializer(
                 instance,

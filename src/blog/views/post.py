@@ -351,8 +351,7 @@ class BlogPostViewSet(BlogLikeViewSet):
 
         # Locked like ``like`` and ``unlike``, so a toggle and a like of the
         # same post cannot both change it.
-        self.lock_object_for_update()
-        post = self.get_object()
+        post = self.get_object_for_update()
         user = request.user
 
         if post.likes.filter(pk=user.pk).exists():

@@ -1,9 +1,16 @@
+import threading
 from unittest.mock import patch
 
 import pytest
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import DEFAULT_DB_ALIAS, connection, connections, transaction
+from django.db import (
+    DEFAULT_DB_ALIAS,
+    OperationalError,
+    connection,
+    connections,
+    transaction,
+)
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -15,6 +22,7 @@ from blog.factories.post import BlogPostFactory
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
 from blog.tasks import notify_comment_liked_task
+from blog.views.comment import BlogCommentViewSet
 from tests.utils import TestURLFixerMixin
 from tests.utils.concurrency import in_thread
 from tests.utils.staff import store_tenant
@@ -715,3 +723,71 @@ def test_a_toggle_waits_for_a_like_of_the_same_comment():
             },
         )
     assert list(comment.likes.all()) == []
+
+
+#: PostgreSQL's ``lock_not_available``: what ``NOWAIT`` answers.
+LOCK_NOT_AVAILABLE = "55P03"
+WAIT = 10
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_comment_committed_after_the_lock_query_is_locked_when_liked():
+    # The like's lock query runs while the comment is still uncommitted, so
+    # it matches no row; the comment commits before the like reads it. The
+    # like must still hold the comment's row lock while it changes it, or a
+    # second like in the same window adds it and notifies the owner again.
+    owner = UserAccountFactory()
+    reader = UserAccountFactory()
+    post = BlogPostFactory(num_tags=0, num_comments=0)
+    created, commit, committed = (threading.Event() for _ in range(3))
+    comments: list[BlogComment] = []
+    writer_failures: list[BaseException] = []
+    probes: list[BaseException] = []
+
+    def write_the_comment() -> None:
+        with transaction.atomic():
+            comments.append(
+                BlogCommentFactory(approved=True, user=owner, post=post)
+            )
+            created.set()
+            commit.wait(WAIT)
+        committed.set()
+
+    read = BlogCommentViewSet.get_object
+
+    def read_once_it_committed(self):
+        if not commit.is_set():
+            commit.set()
+            assert committed.wait(WAIT)
+        return read(self)
+
+    def take_the_row() -> None:
+        with transaction.atomic():
+            rows = BlogComment._base_manager.select_for_update(
+                no_key=True, nowait=True
+            ).filter(pk=comments[0].pk)
+            list(rows.values_list("pk", flat=True))
+
+    def probe_the_lock(self, target) -> None:
+        in_thread(take_the_row, probes).finish(WAIT)
+
+    writer = in_thread(write_the_comment, writer_failures)
+    assert created.wait(WAIT)
+    client = APIClient()
+    client.force_authenticate(user=reader)
+    with (
+        patch("blog.signals.dispatch_on_commit"),
+        patch.object(BlogCommentViewSet, "get_object", read_once_it_committed),
+        patch.object(BlogCommentViewSet, "like_changed", probe_the_lock),
+    ):
+        response = client.put(
+            reverse("blog-comment-like", args=[comments[0].pk])
+        )
+    commit.set()
+    writer.finish(WAIT)
+
+    assert writer_failures == []
+    assert response.status_code == status.HTTP_200_OK
+    assert [type(probe) for probe in probes] == [OperationalError]
+    assert probes[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE
+    assert list(comments[0].likes.all()) == [reader]

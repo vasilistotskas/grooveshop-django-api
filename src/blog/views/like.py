@@ -23,8 +23,7 @@ class BlogLikeViewSet(BaseModelViewSet):
     def _set_like(self, user, *, liked: bool):
         # Conflict suppression protects the through row, but two concurrent
         # adds could still both save the post or notify the comment owner.
-        self.lock_object_for_update()
-        target = self.get_object()
+        target = self.get_object_for_update()
         if target.likes.filter(pk=user.pk).exists() != liked:
             if liked:
                 target.likes.add(user)

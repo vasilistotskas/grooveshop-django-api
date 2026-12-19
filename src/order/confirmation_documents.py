@@ -39,7 +39,8 @@ lazy from weasyprint import HTML
 lazy from weasyprint.urls import URLFetcher
 
 from core.utils.i18n import get_order_language
-from core.utils.sanitize import sanitize_html
+from core.utils.sanitize import resolve_relative_urls
+from core.utils.tenant_urls import get_tenant_base_url
 from emails.transport import Attachment
 from order.models import Order
 from order.withdrawals.model_form import MODEL_WITHDRAWAL_FORMS
@@ -132,8 +133,12 @@ def terms_attachment(
                 "terms": terms,
                 # Sanitised again on the way out, as the admin shows it:
                 # the stored text is evidence, kept as it was accepted,
-                # and is printed, never trusted.
-                "body": sanitize_html(terms.body),
+                # and is printed, never trusted. A link is stored as
+                # typed, and a PDF has no address to resolve a path
+                # against, so a path is made absolute on the store.
+                "body": resolve_relative_urls(
+                    terms.body, get_tenant_base_url()
+                ),
                 "language": terms.language_code,
                 "order": order,
             },

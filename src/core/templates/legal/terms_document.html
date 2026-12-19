@@ -1,5 +1,5 @@
 {% load i18n %}<!DOCTYPE html>
-{# The terms of use an order was placed under, as order.confirmation_documents attaches them: the LegalDocumentVersion the order recorded, word for word. The body is sanitised again before it reaches this template and is rendered with no network access. #}
+{# The terms of use an order was placed under, as order.confirmation_documents attaches them: the LegalDocumentVersion the order recorded, word for word. The body is sanitised again, its relative links made absolute on the store, before it reaches this template, and is rendered with no network access. #}
 <html lang="{{ language }}">
 <head>
   <meta charset="UTF-8">

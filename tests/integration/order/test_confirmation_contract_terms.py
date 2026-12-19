@@ -30,7 +30,10 @@ from order.tasks.email import send_order_confirmation_email
 from page_config.models import ContentPageTranslation
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.factories import PayWayFactory
-from tests.utils.legal import checkout_acceptance
+from tests.utils.legal import (
+    checkout_acceptance,
+    publish_checkout_legal_documents,
+)
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -249,6 +252,33 @@ def test_the_terms_attached_are_the_version_the_order_recorded():
         "Attached to this email: the model withdrawal form and the terms "
         "of use your order was placed under.\n"
     ) in text
+
+
+def _links(content: bytes) -> list[str]:
+    return [
+        annotation.get_object()["/A"]["/URI"]
+        for page in PdfReader(BytesIO(content)).pages
+        for annotation in page.get("/Annots", [])
+    ]
+
+
+def test_a_link_in_the_terms_leads_to_the_store():
+    """A path in the accepted text is resolved on the store, which a PDF
+    has no address of its own for; the recorded text keeps it as typed."""
+    order = _order()
+    publish_checkout_legal_documents()
+    body = '<p>See <a href="/pages/returns">returns</a>.</p>'
+    ContentPageTranslation.objects.filter(
+        master__slug="terms", language_code="en"
+    ).update(body=body)
+    OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
+
+    message, _text, _html = _send(order)
+
+    assert _links(message.attachments[1][1]) == [
+        "https://shop.example/pages/returns"
+    ]
+    assert confirmation_documents.recorded_terms(order).body == body
 
 
 FORM_SENTENCE = (

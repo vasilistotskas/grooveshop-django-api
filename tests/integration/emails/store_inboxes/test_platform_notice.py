@@ -1,17 +1,19 @@
 """The platform operators' notice about a store's suppressed inbox
-(django#1130): sent from ``public`` to ``settings.ADMINS``, naming the store
-and linking to its platform page, its hold and the provider's suppressions
-page, never with the address."""
+(django#1130): sent once per hold, from ``public``, to ``settings.ADMINS``,
+naming the store and linking to its platform page, its hold and the
+provider's suppressions page, never with the address."""
 
 from __future__ import annotations
 
-from unittest import mock
+import smtplib
+from datetime import timedelta
 
 import pytest
+from celery.exceptions import Retry
 from django.conf import settings
 from django.core import mail
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from django.utils.html import escape
 from django.utils.translation import gettext
 
@@ -19,13 +21,15 @@ from emails import events, optout
 from emails import tasks as email_tasks
 from emails.models import EmailLog, EmailSuppression
 from emails.resend import DASHBOARD_SUPPRESSIONS_URL
-from emails.status import Status
 from settings.application import ROOT_URLCONF
 from settings.database import PUBLIC_SCHEMA_URLCONF
 from tenant.models import Tenant, TenantDomain
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.dispatch import apply_in
+from tests.utils.emails import fails_for
 from tests.utils.store_inboxes import (
     PLATFORM_OPERATOR,
+    SHOPPER,
     TEAM,
     alert_log,
     platform_notices,
@@ -53,17 +57,14 @@ def _bounce(tenant, log: EmailLog, svix_id: str, *, at: str) -> None:
 
 
 class TestTheOperatorsAreTold:
-    def test_the_notice_names_the_store_and_links_without_the_address(
-        self, tenant
-    ):
+    def test_a_suppressed_inbox_tells_the_operators_once(self, tenant):
         TenantDomain.objects.create(
             tenant=tenant, domain="acme.example", is_primary=True
         )
-        _bounce(tenant, alert_log(), "m1", at="2026-11-02T10:00:00.000Z")
+        log = alert_log()
 
-        email_tasks.tell_platform_inbox_suppressed.run(
-            optout.address_hash(STORE_INBOX)
-        )
+        _bounce(tenant, log, "m1", at="2026-11-02T10:00:00.000Z")
+        _bounce(tenant, log, "m2", at="2026-11-02T11:00:00.000Z")
 
         [notice] = platform_notices()
         assert notice.to == [PLATFORM_OPERATOR]
@@ -140,6 +141,50 @@ class TestTheOperatorsAreTold:
             line = f"{gettext('Held by')}: {gettext(named)}"
         assert line in notice.body.splitlines()
 
+    def test_every_team_that_holds_it_is_named(self, tenant):
+        suppressed_row(team=EmailSuppression.Team.OWN)
+        suppressed_row()
+
+        email_tasks.tell_platform_inbox_suppressed.run(
+            optout.address_hash(STORE_INBOX)
+        )
+
+        [notice] = platform_notices()
+        with translation.override(settings.LANGUAGE_CODE):
+            line = "{}: {}, {}".format(
+                gettext("Held by"),
+                gettext(
+                    "The team at the email provider of the store's own "
+                    "sending key"
+                ),
+                gettext("The platform's team at the email provider"),
+            )
+        assert line in notice.body.splitlines()
+
+    def test_a_skip_does_not_tell_them_again(self, tenant):
+        suppressed_row()
+
+        send_staff_alert()
+
+        assert platform_notices() == []
+
+    def test_a_complaint_tells_nobody(self, tenant):
+        log = alert_log()
+
+        events.process(
+            "m1",
+            provider_event(log, "email.complained", tenant.schema_name),
+            team=TEAM,
+        )
+
+        assert platform_notices() == []
+
+    def test_a_shoppers_bounce_tells_nobody(self, tenant):
+        _bounce(tenant, alert_log(SHOPPER), "m1", at="2026-11-02T10:00:00.000Z")
+
+        assert EmailSuppression.objects.count() == 1
+        assert mail.outbox == []
+
 
 class TestTheTask:
     """It reads the holds again in the store's schema."""
@@ -169,36 +214,77 @@ class TestTheTask:
         assert self._run() == "not_an_inbox"
         assert mail.outbox == []
 
-
-class TestThisReleaseQueuesNoNotice:
-    """The notices' tasks are registered and nothing queues them yet: a
-    worker of the release before drops a task name it does not know while
-    the two roll side by side (``emails.inboxes``)."""
-
-    @pytest.fixture
-    def queued(self):
-        with (
-            mock.patch.object(
-                email_tasks.tell_owners_inbox_suppressed, "apply_async"
-            ) as owners,
-            mock.patch.object(
-                email_tasks.tell_platform_inbox_suppressed, "apply_async"
-            ) as platform,
-        ):
-            yield owners, platform
-
-    def test_a_suppressed_inbox_queues_no_task(self, tenant, owner, queued):
-        _bounce(tenant, alert_log(), "m1", at="2026-11-02T10:00:00.000Z")
-
-        assert EmailSuppression.objects.filter(
-            scope=EmailSuppression.Scope.ALL
-        ).exists()
-        assert [each.call_count for each in queued] == [0, 0]
-
-    def test_a_skipped_alert_queues_no_task(self, tenant, owner, queued):
+    def test_the_date_is_the_oldest_holds(self, tenant):
+        older = suppressed_row(team=EmailSuppression.Team.OWN)
+        EmailSuppression.objects.filter(pk=older.pk).update(
+            created_at=timezone.now() - timedelta(days=3)
+        )
         suppressed_row()
 
-        deliveries = send_staff_alert()
+        assert self._run() == "sent"
+        [notice] = platform_notices()
+        hold_page = _link(
+            "admin:emails_emailsuppression_change", older.pk, ROOT_URLCONF
+        )
+        assert f"https://api.shop.example{hold_page}" in notice.body
 
-        assert Status.SKIPPED_SUPPRESSED in [d.status for d in deliveries]
-        assert [each.call_count for each in queued] == [0, 0]
+
+#: A second operator, after ``PLATFORM_OPERATOR`` in ``settings.ADMINS``.
+SECOND_OPERATOR = "oncall@platform.test"
+
+
+class TestEachOperatorIsToldOnItsOwn:
+    """One operator's mailbox never keeps the notice from another: the
+    failure is raised once every operator was tried (``send_email``), so a
+    transient one's retry sends it to that operator alone."""
+
+    @pytest.fixture(autouse=True)
+    def _two_operators(self, settings):
+        settings.ADMINS = [PLATFORM_OPERATOR, SECOND_OPERATOR]
+
+    def _task(self, tenant, args=None):
+        return apply_in(
+            tenant,
+            email_tasks.tell_platform_inbox_suppressed,
+            args or [optout.address_hash(STORE_INBOX)],
+            task_id="notice",
+        )
+
+    def _sent_to(self) -> list[list[str]]:
+        return [
+            m.to
+            for m in mail.outbox
+            if m.to in ([PLATFORM_OPERATOR], [SECOND_OPERATOR])
+        ]
+
+    def test_a_refused_operator_does_not_keep_it_from_the_next(self, tenant):
+        suppressed_row()
+        refused = smtplib.SMTPRecipientsRefused(
+            {PLATFORM_OPERATOR: (550, b"no such user")}
+        )
+
+        with (
+            fails_for(PLATFORM_OPERATOR, refused, times=1),
+            pytest.raises(smtplib.SMTPRecipientsRefused),
+        ):
+            email_tasks.tell_platform_inbox_suppressed.run(
+                optout.address_hash(STORE_INBOX)
+            )
+
+        assert self._sent_to() == [[SECOND_OPERATOR]]
+
+    def test_the_retry_of_a_transient_failure_tells_that_operator_alone(
+        self, tenant
+    ):
+        suppressed_row()
+        with (
+            fails_for(PLATFORM_OPERATOR, ConnectionError("down"), times=1),
+            pytest.raises(Retry) as retried,
+        ):
+            self._task(tenant)
+        assert self._sent_to() == [[SECOND_OPERATOR]]
+
+        retry = self._task(tenant, retried.value.sig.args)
+
+        assert retry.get() == "sent, sent"
+        assert self._sent_to() == [[SECOND_OPERATOR], [PLATFORM_OPERATOR]]

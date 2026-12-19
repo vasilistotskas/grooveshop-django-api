@@ -408,8 +408,12 @@ the rollback's PostSync hook fails, the record still names N+1, but N's
 marker stays pending and refuses that contract the same way.
 
 A release older than the first one that ships `record_serving_migrations`
-and `mark_migrations_may_serve` (grooveshop-django-api #1150) writes neither:
-rolled back to it, the record and markers still describe the newer release,
-and the next deploy would be judged from that. After rolling back past it,
-deploy the current release again, so its hooks record what serves, before
-any deploy that carries a contract.
+and `mark_migrations_may_serve` (v3.311.0, grooveshop-django-api #1150)
+cannot run the hooks that call them: its PreSync Job fails with `Unknown
+command` and the rollback never rolls out. So a rollback to it takes those
+hook steps out in the same infrastructure commit as the pin
+(`grooveshop-infrastructure/docs/deploying.md`). Rolled back to it, the
+record and markers still describe the newer release, and the next deploy
+would be judged from that: once the current release serves again with the
+hooks back, they record what serves. Deploy nothing that carries a contract
+before that.

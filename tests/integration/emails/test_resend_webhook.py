@@ -221,11 +221,11 @@ class TestVerification:
         else:
             target[change] = value
 
-        with mock.patch.object(process_provider_event, "delay") as delay:
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = _post(payload)
 
         assert response.status_code == 200
-        delay.assert_not_called()
+        queued.assert_not_called()
         assert ADDRESS not in caplog.text
 
     def test_a_failed_event_task_logs_and_stores_no_address(
@@ -258,15 +258,31 @@ class TestVerification:
         assert [r.levelname for r in failed] == ["ERROR"]
         assert ADDRESS not in caplog.text
 
-    def test_a_removal_queues_nothing_in_this_release(self, tenant):
-        """``apply_suppression_removal`` is registered and nothing queues it
-        yet: a worker of the release before would drop its name while the
-        two roll side by side (``emails.events``)."""
+    def test_a_removal_is_queued_as_the_hash_and_the_time(self, tenant):
+        """A task's arguments reach its failure log and stored row, so the
+        receiver queues the address's hash, never the address."""
         payload = {
             "type": "suppression.removed",
             "created_at": "2026-11-17T19:32:00.000Z",
             "data": {"id": "s_1", "email": ADDRESS, "origin": "bounce"},
         }
+
+        with (
+            mock.patch.object(process_provider_event, "apply_async") as routed,
+            mock.patch.object(
+                apply_suppression_removal, "apply_async"
+            ) as removal,
+        ):
+            response = _post(payload)
+
+        assert response.status_code == 200
+        routed.assert_not_called()
+        removal.assert_called_once_with(
+            (optout.address_hash(ADDRESS), "2026-11-17T19:32:00+00:00"), {}
+        )
+
+    def test_a_removal_without_an_address_queues_nothing(self, tenant):
+        payload = {"type": "suppression.removed", "created_at": "2026-11-17"}
 
         with (
             mock.patch.object(process_provider_event, "apply_async") as routed,
@@ -286,7 +302,7 @@ class TestVerification:
         timestamp = int(time.time())
         signature = sign(SECRET, "msg_1", timestamp, raw)
 
-        with mock.patch.object(process_provider_event, "delay") as delay:
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = APIClient().post(
                 URL,
                 data=raw.replace(b"delivered", b"delivereD"),
@@ -297,28 +313,28 @@ class TestVerification:
             )
 
         assert response.status_code == 400
-        delay.assert_not_called()
+        queued.assert_not_called()
 
     def test_a_stale_timestamp_is_a_400(self, tenant):
         payload = _event(_log(), "email.delivered", tenant.schema_name)
 
-        with mock.patch.object(process_provider_event, "delay") as delay:
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = _post(
                 payload,
                 timestamp=int(time.time()) - TOLERANCE_SECONDS - 60,
             )
 
         assert response.status_code == 400
-        delay.assert_not_called()
+        queued.assert_not_called()
 
     def test_another_secret_is_a_400(self, tenant):
         payload = _event(_log(), "email.delivered", tenant.schema_name)
 
-        with mock.patch.object(process_provider_event, "delay") as delay:
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = _post(payload, secret=OTHER_SECRET)
 
         assert response.status_code == 400
-        delay.assert_not_called()
+        queued.assert_not_called()
 
     def test_a_store_host_never_accepts_the_platforms_secret(
         self, tenant, settings
@@ -327,10 +343,11 @@ class TestVerification:
         settings.RESEND_WEBHOOK_SECRET = OTHER_SECRET
         payload = _event(_log(), "email.delivered", tenant.schema_name)
 
-        with mock.patch.object(process_provider_event, "delay"):
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = _post(payload, secret=OTHER_SECRET)
 
         assert response.status_code == 400
+        queued.assert_not_called()
 
     def test_the_platform_host_uses_the_platform_secret(self, tenant, settings):
         settings.RESEND_WEBHOOK_SECRET = OTHER_SECRET
@@ -338,24 +355,24 @@ class TestVerification:
 
         with (
             mock.patch("emails.webhooks.in_tenant_schema", return_value=False),
-            mock.patch.object(process_provider_event, "delay") as delay,
+            mock.patch.object(process_provider_event, "apply_async") as queued,
         ):
             ok = _post(payload, secret=OTHER_SECRET)
             store_secret = _post(payload, secret=SECRET)
 
         assert ok.status_code == 200
         assert store_secret.status_code == 400
-        delay.assert_called_once()
+        queued.assert_called_once()
 
     def test_a_host_without_a_secret_is_a_503(self, tenant):
         tenant.resend_webhook_secret = ""
         tenant.save()
 
-        with mock.patch.object(process_provider_event, "delay") as delay:
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = _post(_event(_log(), "email.delivered", "x"))
 
         assert response.status_code == 503
-        delay.assert_not_called()
+        queued.assert_not_called()
 
     def test_a_body_over_the_cap_is_a_413(self, tenant, settings):
         settings.RESEND_WEBHOOK_MAX_BODY_BYTES = 100
@@ -379,7 +396,7 @@ class TestVerification:
         payload = _event(_log(), "email.delivered", tenant.schema_name)
         raw = json.dumps(payload).encode()
 
-        with mock.patch.object(process_provider_event, "delay") as delay:
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
             response = APIClient().post(
                 URL,
                 data=raw,
@@ -390,35 +407,43 @@ class TestVerification:
             )
 
         assert response.status_code == 400
-        delay.assert_not_called()
+        queued.assert_not_called()
 
     def test_a_missing_header_is_a_400(self, tenant):
-        response = APIClient().post(
-            URL, data=b"{}", content_type="application/json"
-        )
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
+            response = APIClient().post(
+                URL, data=b"{}", content_type="application/json"
+            )
 
         assert response.status_code == 400
+        queued.assert_not_called()
 
     def test_a_body_that_is_not_utf8_is_a_400_never_a_500(self, tenant):
         # It cannot be signed (a signature covers text), so the signature is
         # another body's: the point is that it is refused, not that it crashes.
         timestamp = int(time.time())
-        response = APIClient().post(
-            URL,
-            data=b"\xff\xfe{}",
-            content_type="application/json",
-            HTTP_SVIX_ID="msg_1",
-            HTTP_SVIX_TIMESTAMP=str(timestamp),
-            HTTP_SVIX_SIGNATURE=sign(SECRET, "msg_1", timestamp, b"{}"),
-        )
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
+            response = APIClient().post(
+                URL,
+                data=b"\xff\xfe{}",
+                content_type="application/json",
+                HTTP_SVIX_ID="msg_1",
+                HTTP_SVIX_TIMESTAMP=str(timestamp),
+                HTTP_SVIX_SIGNATURE=sign(SECRET, "msg_1", timestamp, b"{}"),
+            )
 
         assert response.status_code == 400
+        queued.assert_not_called()
 
     def test_a_malformed_stored_secret_is_a_400_not_a_500(self, tenant):
         tenant.resend_webhook_secret = "whsec_not base64!"
         tenant.save()
 
-        assert _post(_event(_log(), "email.delivered", "x")).status_code == 400
+        with mock.patch.object(process_provider_event, "apply_async") as queued:
+            response = _post(_event(_log(), "email.delivered", "x"))
+
+        assert response.status_code == 400
+        queued.assert_not_called()
 
     def test_only_post_is_allowed(self):
         assert APIClient().get(URL).status_code == 405
@@ -681,23 +706,28 @@ class TestSuppression:
         assert opt_out.source == EmailOptOut.Source.COMPLAINT
         assert opt_out.address_hash == optout.address_hash(ADDRESS)
 
-    def test_a_bounce_widens_a_complaint_but_a_complaint_never_narrows(self):
-        """One row per address while ``address_hash`` is unique
-        (``0009_suppression_holds``): a bounce after a complaint widens it
-        to every email, and a complaint after a bounce leaves it."""
+    def test_a_bounce_and_a_complaint_are_two_holds(self):
+        """Each is lifted on its own (``suppression``), so a complaint
+        after a bounce never narrows it, and a bounce after a complaint
+        blocks every email."""
         log = _log()
         events.process("m1", _event(log, "email.complained", "s"), team=TEAM)
         events.process("m2", self._bounce(log), team=TEAM)
         events.process("m3", _event(log, "email.complained", "s"), team=TEAM)
 
-        assert list(
+        assert sorted(
             EmailSuppression.objects.values_list("scope", "reason", "team")
         ) == [
             (
                 EmailSuppression.Scope.ALL,
                 EmailSuppression.Reason.HARD_BOUNCE,
                 TEAM,
-            )
+            ),
+            (
+                EmailSuppression.Scope.MARKETING,
+                EmailSuppression.Reason.COMPLAINT,
+                TEAM,
+            ),
         ]
 
     def test_a_provider_suppression_is_mirrored_for_every_email(self):

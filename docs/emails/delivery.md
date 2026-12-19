@@ -202,7 +202,20 @@ There is no fallback between the two secrets, and a host with none answers
    for anything else, with no payload in the log.
 2. **Queue.** The view answers 200 at once and queues
    `emails.tasks.process_provider_event(svix_id, payload)`, which runs in the
-   schema of the host that received it.
+   schema of the host that received it. `payload` is `events.queued_form` of
+   the event, only what the steps below read: its type and time,
+   `data.email_id`, the `schema` and `log` tags and the detail tokens. The
+   recipients, the sender, the subject and the provider's bounce message,
+   any of which can hold an address, are not queued: a task's arguments
+   reach its failure log (`MonitoredTask.on_failure`) and its stored result
+   (`CELERY_RESULT_EXTENDED`). What is queued is checked to have its shape,
+   so no value of another shape (an address where an id belongs) is queued
+   either: the type must be one about a message we sent
+   (`events.MESSAGE_EVENTS`: not `email.received` or an account event), the
+   time must name a real moment, `data.email_id` and the `log` tag must be
+   uuids and the `schema` tag a schema name in the characters a Resend tag
+   holds. Any other event, a malformed one included, is answered 200 and
+   dropped, since a retry would bring the same.
 3. **Routing** (`events.route`): a store's endpoint speaks only for that
    store (a tag naming another schema is dropped), the platform's routes by
    the tag to `public` or an existing store, an unknown store is dropped with
@@ -270,7 +283,8 @@ tables (`src/devtools/anonymise/rules.py`).
   production code. A test that runs a store email (an order task) needs a
   store bound: `tests.utils.staff.store_tenant` + `bind_store_tenant`.
 - `tests/unit/emails/test_webhook_signature.py`, `tests/integration/emails/test_resend_webhook.py`
-  and `tests_mt/test_email_webhook_routing.py`: verification (changed byte,
+  and `tests_mt/test_email_webhook_routing.py`: the queued form (an event not ours or of another shape dropped, no address
+  in the arguments, the failure log or the stored result), verification (changed byte,
   stale timestamp, other secret, no fallback between the two secrets, 503,
   413), every event's effect, the forward-only status, dedupe, matching on
   both ids, suppression scopes, `send_email` honouring the list, and the

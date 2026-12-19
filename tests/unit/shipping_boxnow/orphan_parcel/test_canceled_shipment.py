@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.exceptions import BoxNowUnresolvedParcelError
 from shipping_boxnow.services.cancellation import BoxNowCancellation
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
@@ -121,3 +122,49 @@ class TestACreationDispatchedBeforeTheShipmentWasCanceled:
         assert shipment.parcel_id == "9219709201"
         order.refresh_from_db()
         assert order.tracking_number == "9219709201"
+
+
+class TestACanceledShipmentWhoseParcelBoxNowMayStillHold:
+    """The guard reads after the unresolved-parcel refusal, so a stale
+    dispatch still tells staff about a parcel BoxNow may hold."""
+
+    @staticmethod
+    def _canceled_with_an_unsettled_parcel():
+        order, shipment = _canceled_after_dispatch()
+        shipment.metadata = {
+            **shipment.metadata,
+            "minted_after_cancel": [
+                {
+                    "delivery_request_id": "42224",
+                    "parcel_id": "9219709201",
+                    "minted_at": "2026-12-18T10:00:00+00:00",
+                    "cancel_error": "BoxNow did not answer",
+                }
+            ],
+        }
+        shipment.save(update_fields=["metadata"])
+        return order, shipment
+
+    def test_the_creation_still_refuses_with_the_unresolved_parcel_error(
+        self, http
+    ):
+        order, _shipment = self._canceled_with_an_unsettled_parcel()
+
+        with pytest.raises(BoxNowUnresolvedParcelError):
+            BoxNowShipmentCreation.create_shipment_for_order(order)
+
+        assert http.calls == []
+
+    def test_the_task_alerts_staff_to_release_the_lock(self, http):
+        order, shipment = self._canceled_with_an_unsettled_parcel()
+
+        with patch(
+            "shipping.alerts.alert_admins_shipment_creation_failed"
+        ) as alert:
+            result = create_boxnow_shipment_for_order.run(order.id)
+
+        assert result["status"] == "unresolved_parcel"
+        alert.assert_called_once()
+        assert http.calls == []
+        shipment.refresh_from_db()
+        assert shipment.parcel_state == BoxNowParcelState.CANCELED

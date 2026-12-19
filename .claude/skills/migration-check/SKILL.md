@@ -44,9 +44,9 @@ Validate that Django migrations are consistent with model definitions.
    ```
 
 6. **Deploy safety** (before applying the new migrations locally — the
-   check judges what is still pending against what is applied, less what a
-   deploy it let start and that has not finished applied; a pass records
-   that deploy's migrations, `docs/migrations.md`):
+   check judges what is still pending against what is applied, less what
+   this graph has that the schema's record of the serving release lacks;
+   `docs/migrations.md`, "What it judges against"):
    ```bash
    uv run python manage.py migration_preflight
    ```

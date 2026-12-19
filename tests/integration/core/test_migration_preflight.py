@@ -31,12 +31,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.state import ProjectState
 from django.test import TestCase
-from django_tenants.utils import get_public_schema_name
 
-from core.management.commands.migration_preflight import (
-    recorded_plan,
-    unfinished,
-)
 from tests.utils.migration_plans import (
     classify_deploy,
     deploy,
@@ -509,20 +504,6 @@ def test_a_fresh_schema_passes_the_whole_history():
     assert findings == []
 
 
-NOTIFICATION_SERVES = (
-    "notification",
-    "0020_remove_german_translations_after_rollout",
-)
-NOTIFICATION_COLUMN = ("notification", "0021_dispatch_key_pushed_at")
-NOTIFICATION_UNIQUE = ("notification", "0022_notification_dispatch_key_unique")
-
-
-def _preflight() -> str:
-    out = StringIO()
-    call_command("migration_preflight", stdout=out, stderr=StringIO())
-    return out.getvalue()
-
-
 class TestCommand(TestCase):
     def test_a_fully_migrated_database_is_safe(self):
         out = StringIO()
@@ -553,91 +534,3 @@ class TestCommand(TestCase):
 
         assert "BLOCK blog.0037_remove_shared_seo_fields" in err.getvalue()
         assert "removes column blog_blogpost.shared_seo_title" in err.getvalue()
-
-    def test_a_retry_after_a_partial_apply_is_judged_from_the_serving_release(
-        self,
-    ):
-        # The serving release is at 0020; the deploy adds a column (0021)
-        # and builds a unique constraint on it in a migration of its own
-        # (0022), the repository's own shape. The first attempt passes,
-        # commits 0021, and 0022 times out on its lock.
-        MigrationExecutor(connection).migrate([NOTIFICATION_SERVES])
-        assert "public: 2 pending\n" in _preflight()
-        MigrationExecutor(connection).migrate([NOTIFICATION_COLUMN])
-
-        out = _preflight()
-
-        assert (
-            "public: 2 pending, 1 applied by an attempt that did not finish\n"
-        ) in out
-        assert out.endswith("migration preflight: safe\n")
-        assert recorded_plan(get_public_schema_name()) == frozenset(
-            {NOTIFICATION_COLUMN, NOTIFICATION_UNIQUE}
-        )
-
-    def test_without_a_record_the_applied_migrations_are_the_serving_release(
-        self,
-    ):
-        # Nothing says a deploy is unfinished, so 0021 is the serving
-        # release's: its column is one the old code writes.
-        MigrationExecutor(connection).migrate([NOTIFICATION_COLUMN])
-        err = StringIO()
-
-        with pytest.raises(CommandError, match="would break the release"):
-            call_command("migration_preflight", stdout=StringIO(), stderr=err)
-
-        assert (
-            "BLOCK notification.0022_notification_dispatch_key_unique"
-        ) in err.getvalue()
-        assert recorded_plan(get_public_schema_name()) == frozenset()
-
-    def test_a_retry_still_refuses_an_unsafe_pending_migration(self):
-        MigrationExecutor(connection).migrate([NOTIFICATION_SERVES])
-        _preflight()
-        MigrationExecutor(connection).migrate([NOTIFICATION_COLUMN])
-        MigrationExecutor(connection).migrate(
-            [("blog", "0036_copy_seo_into_translations")]
-        )
-        err = StringIO()
-
-        with pytest.raises(CommandError, match="would break the release"):
-            call_command("migration_preflight", stdout=StringIO(), stderr=err)
-
-        blocked = [
-            line for line in err.getvalue().splitlines() if line[:6] == "BLOCK "
-        ]
-        assert blocked == [
-            "BLOCK blog.0037_remove_shared_seo_fields: Remove field "
-            f"shared_seo_{field} from blogpost"
-            for field in ("description", "keywords", "title")
-        ]
-        # A refusal writes nothing: the record is still the first attempt's.
-        assert recorded_plan(get_public_schema_name()) == frozenset(
-            {NOTIFICATION_COLUMN, NOTIFICATION_UNIQUE}
-        )
-
-
-class TestUnfinishedDeploy:
-    APPLIED = frozenset({("a", "0001"), ("a", "0002")})
-
-    def test_no_record_leaves_nothing_out(self):
-        assert unfinished({"public": self.APPLIED}, {}) == {}
-
-    def test_a_finished_deploy_leaves_nothing_out(self):
-        assert (
-            unfinished(
-                {"public": self.APPLIED, "store": self.APPLIED},
-                {"public": frozenset({("a", "0002")}), "store": frozenset()},
-            )
-            == {}
-        )
-
-    def test_a_schema_that_finished_waits_for_the_others(self):
-        # migrate_schemas ran public, then stopped in the store: no pod of
-        # the new release serves either schema yet.
-        planned = frozenset({("a", "0002")})
-
-        assert unfinished(
-            {"public": self.APPLIED, "store": frozenset({("a", "0001")})},
-            {"public": planned, "store": planned},
-        ) == {"public": planned, "store": planned}

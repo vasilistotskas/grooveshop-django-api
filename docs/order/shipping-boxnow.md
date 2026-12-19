@@ -73,6 +73,27 @@ and says which file holds each § number used here.
   `_MINT_CLAIM_TTL_SECONDS`, "Create BoxNow parcel now" refuses to reset
   the row (`_cancel_at_boxnow_in_flight`): the new creation would answer
   `P410` and take over the parcel that cancel is about to cancel.
+- **A canceled shipment gets no parcel from a creation dispatched before
+  the cancel** (`BoxNowShipmentCreation.create_shipment_for_order`, phase
+  1). The creation task is the one route to BoxNow's delivery request (the
+  order-placed and payment paths, the "Create BoxNow parcel now" button and
+  the deferred redispatch all queue it), and a delayed task, a retry or a
+  redelivery can run after staff canceled the shipment while the order
+  stays active (`_cancel_for_a_canceled_order` reads the order's status,
+  never the shipment's). On the locked row, a shipment that is CANCELED
+  with no parcel is returned unchanged: no claim (`mint_started_at`) is
+  stamped, BoxNow is not called and no credential is required. Otherwise
+  a parcel would be created behind a canceled shipment, which the order's
+  delivery-address lock reads as holding none (`has_live_voucher`, §3.3
+  of `creation-address.md`), so the address could be changed while the
+  parcel was being created. The task answers `shipment_canceled` with no
+  `parcel_id`, logs at INFO, does not retry and sends no creation alert:
+  staff canceled it on purpose and nothing is broken. The guard reads
+  after the unresolved-parcel refusal, so a parcel BoxNow may still hold
+  still reaches staff with its release remedy. The way to ship the order
+  again is the reissue above: "Create BoxNow parcel now" resets the
+  CANCELED row to `pending_creation` first (`reset_shipment_for_reissue`),
+  so the creation it dispatches passes the guard.
 - **Environment is per tenant.** `Tenant.box_now_live_mode` says whether
   the tenant's keys are BoxNow production keys (on) or stage keys (off,
   the default). `BoxNowClient` maps it to the platform's
@@ -268,7 +289,8 @@ and says which file holds each § number used here.
     `unresolved_parcel`, alerts staff with the release as the remedy and does
     not retry.
   The creation task names a canceled order's outcome as a cancel: status
-  `order_canceled` (or `shipment_canceled`) instead of "created", and a
+  `order_canceled` (or `shipment_canceled`, also for a shipment canceled
+  before the creation ran) instead of "created", and a
   refused cancel (`BoxNowCancelRefusedError`) is reported as the cancel it
   is, never with the creation alert, whose remedy would be wrong. ACS does
   not have this case: a voucher request of unknown outcome is never

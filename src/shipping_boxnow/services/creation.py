@@ -73,7 +73,8 @@ class BoxNowShipmentCreation:
         success and the local save:
 
         1. **Claim** — short atomic block: lock the shipment row,
-           short-circuit on an existing parcel (``has_parcel``), and stamp
+           short-circuit on an existing parcel (``has_parcel``) or a
+           CANCELED shipment, and stamp
            ``metadata['mint_started_at']``. The claim prevents two
            concurrent Celery workers from both POSTing to BoxNow and
            minting duplicate parcels.
@@ -89,7 +90,9 @@ class BoxNowShipmentCreation:
            it's finalised; ``cancel_shipment`` is the cleanup path).
 
         Idempotency: a shipment that already has a ``delivery_request_id``
-        or a ``parcel_id`` is returned unchanged. A P410 (duplicate order
+        or a ``parcel_id`` is returned unchanged, and so is one that is
+        CANCELED with none (staff canceled it before this creation ran; the
+        reissue resets it to PENDING_CREATION first). A P410 (duplicate order
         number) means BoxNow already holds a delivery request under this
         ``orderNumber``, most often our own earlier request whose answer
         was lost: :meth:`_take_over_existing_parcel` looks it up and saves
@@ -154,6 +157,30 @@ class BoxNowShipmentCreation:
                     "release the order's delivery lock before a new parcel "
                     "is created."
                 )
+
+            # A canceled shipment gets no parcel: staff canceled it, and
+            # the reissue (``reset_shipment_for_reissue``) moves it back to
+            # PENDING_CREATION before it dispatches a creation, so a
+            # creation that finds the row still CANCELED is a dispatch from
+            # before the cancel (a delayed task, a retry, a redelivery).
+            # Judged on the locked row, before any claim is stamped and
+            # before any BoxNow call, and after the unresolved-parcel check
+            # above, which still reaches staff for a parcel BoxNow may hold.
+            if shipment.parcel_state == BoxNowParcelState.CANCELED:
+                logger.info(
+                    "create_shipment_for_order: shipment=%s (order=%s) was "
+                    "canceled — no parcel is created for it; reissue it to "
+                    "ship the order",
+                    shipment.pk,
+                    order.id,
+                    extra={
+                        "order_id": order.id,
+                        "shipment_pk": shipment.pk,
+                        "carrier": "boxnow",
+                        "phase": "phase1_canceled_shipment",
+                    },
+                )
+                return shipment
 
             # Before the claim is stamped, so a store that fills the
             # field in can dispatch again at once instead of waiting

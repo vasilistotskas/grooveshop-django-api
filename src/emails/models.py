@@ -282,7 +282,7 @@ class EmailSuppression(TimeStampMixinModel):
     class Team(models.TextChoices):
         PLATFORM = "platform", _("The platform's")
         OWN = "own", _("The store's own")
-        #: Ours alone: the mail server refused a store's test of the address
+        #: The platform's alone: the mail server refused a store's test of the address
         #: for good (``emails.inbox_check``, the next release), and no
         #: provider holds it.
         NONE = "none", _("No provider")
@@ -328,11 +328,11 @@ class EmailSuppression(TimeStampMixinModel):
         help_text=_(
             "The email provider's team whose suppression list holds the "
             "address, from the endpoint that reported it. No provider: a hold "
-            "of ours alone, written when the mail server refused a store's "
-            "test, which only a deletion here lifts. Empty: the team is "
-            "unknown, a hold written before holds had teams. A removal at the "
-            "provider by either team lifts it, and the next event about the "
-            "address whose scope covers it gives it that event's team."
+            "of the platform's alone, written when the mail server refused a "
+            "store's test, which only a deletion here lifts. Empty: the team "
+            "is unknown, a hold written before holds had teams. A removal at "
+            "the provider by either team lifts it, and the next event about "
+            "the address whose scope covers it gives it that event's team."
         ),
     )
     held_since = models.DateTimeField(

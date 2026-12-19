@@ -297,7 +297,7 @@ scope covers the row's (one for every email, or a marketing one for a
 marketing row) gives the row that event's team, time, reason and source log
 (`suppression._widen_the_one_row`), so that team's removal lifts it; a
 marketing event leaves a row for every email as it is. A hold of `EmailSuppression.Team.NONE` (no
-provider) is ours alone, the hold the next release writes when the mail
+provider) is the platform's alone, the hold the next release writes when the mail
 server refuses a store's test: no removal at Resend lifts it, not even
 as a row of unknown team, and no event takes it, only a deletion in the
 store's admin, as the notice says. This

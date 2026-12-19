@@ -131,7 +131,10 @@ stable discriminator already existed, `code` now repeats it:
   cart changed (`code: cart_changed`), both in `docs/order/creation.md`
   §3.0, and one whose buyer was shown another version of a legal text
   (`code: legal_document_changed`, `error.documents`;
-  `docs/order/creation-records.md` §3.6).
+  `docs/order/creation-records.md` §3.6). The other legal refusal, a
+  checkout legal text the store has no text of in the order's language, is
+  no exception: a 409 whose `error.type` and `code` are both
+  `legal_document_unavailable`, with `error.document` (same section).
 - Plain `{"detail"}` responses of the cart, order, account and alert views
   carry a `code` too.
 

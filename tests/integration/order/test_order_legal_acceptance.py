@@ -635,6 +635,38 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
                 }
                 assert fields["0"]["contentHash"][0]["code"] == "invalid"
 
+    def test_each_malformed_entry_is_refused_with_its_own_code(self, *_mocks):
+        """The codes ``docs/order/creation-records.md`` §3.6 lists, for a
+        request judged on its legal texts alone."""
+        privacy = self._served()[1]
+        entries = {
+            "blank": {"slug": "terms", "contentHash": ""},
+            "null": {"slug": "terms", "contentHash": None},
+            "required": {"slug": "terms"},
+            "invalid_choice": {"slug": "", "contentHash": "a" * 64},
+        }
+
+        for code, entry in entries.items():
+            with self.subTest(code):
+                response = self._send({"legalDocuments": [entry, privacy]})
+
+                assert response.status_code == status.HTTP_400_BAD_REQUEST
+                refused = response.json()["fields"]["legalDocuments"]
+                assert list(refused) == ["0"]
+                assert [
+                    error["code"]
+                    for errors in refused["0"].values()
+                    for error in errors
+                ] == [code]
+
+        response = self._send({"legalDocuments": None})
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert [
+            error["code"]
+            for error in response.json()["fields"]["legalDocuments"]
+        ] == ["null"]
+        assert not Order.objects.exists()
+
     def test_a_text_left_out_is_refused(self, *_mocks):
         fields = self._refused_field(self._served()[:1])
 

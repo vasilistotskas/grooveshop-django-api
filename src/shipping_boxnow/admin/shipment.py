@@ -3,6 +3,7 @@
 import logging
 
 from django.contrib import admin, messages
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.urls import reverse
@@ -18,6 +19,7 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.responses import hx_redirect
 from order.models.order import Order
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
+from shipping.locks import lock_with_order
 from shipping.services import ShippingService
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.admin.filters import BoxNowParcelStateBadgeFilter
@@ -416,14 +418,30 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         change_url = reverse(
             "admin:shipping_boxnow_boxnowshipment_change", args=[object_id]
         )
-        try:
-            shipment = BoxNowShipment.objects.select_related("order").get(
-                pk=object_id
-            )
-        except BoxNowShipment.DoesNotExist:
-            messages.error(request, _("Shipment not found."))
-            return hx_redirect(change_url)
+        # Decided and done under the order's row lock, the order first
+        # (``shipping.locks``). Every payment settles under that lock and
+        # dispatches the creation once it commits: a payment that committed
+        # before this reads as paid here, and one that lands meanwhile waits
+        # for the reset below and then dispatches a creation that finds it.
+        # Read unlocked, a payment could commit, and its creation find the
+        # shipment still CANCELED and do nothing, between reading "unpaid"
+        # and the reset, which then left a shipment nothing creates.
+        with transaction.atomic():
+            try:
+                shipment = lock_with_order(
+                    BoxNowShipment.objects.filter(pk=object_id)
+                )
+            except BoxNowShipment.DoesNotExist:
+                messages.error(request, _("Shipment not found."))
+                return hx_redirect(change_url)
+            self._request_parcel(request, shipment)
+        return hx_redirect(change_url)
 
+    def _request_parcel(
+        self, request: HttpRequest, shipment: BoxNowShipment
+    ) -> None:
+        """What "Create BoxNow parcel now" does for *shipment*, locked with
+        its order by the caller; each outcome is told to staff."""
         # A parcel BoxNow may still hold (created after a cancel, or beside
         # the saved one) is settled by the explicit release, after staff
         # have checked: a new parcel is not a statement about those.
@@ -437,7 +455,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                     "first."
                 ),
             )
-            return hx_redirect(change_url)
+            return
 
         reissue = shipment.parcel_state == BoxNowParcelState.CANCELED
         if shipment.has_parcel and not reissue:
@@ -445,12 +463,33 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 request,
                 _("This shipment already has a BoxNow parcel."),
             )
-            return hx_redirect(change_url)
+            return
 
+        order = shipment.order
         # The service refuses an unpaid online order
         # (``ShipmentAwaitingPaymentError``), but inside a Celery task
-        # whose refusal never reaches this page — so say it here.
-        if shipment.order.awaits_online_payment:
+        # whose refusal never reaches this page — so say it here. An order
+        # that ships nothing (canceled, or its payment all went back) gets
+        # the refusal below instead, whatever its payment status: no
+        # payment ships it.
+        if order.awaits_online_payment and not order.ships_nothing:
+            # The creation refuses a canceled shipment, so the payment's
+            # own dispatch would create nothing for it: pressing the button
+            # resets it now, as it does for a paid order, and that dispatch
+            # then creates the parcel.
+            if reissue:
+                if self._reset_for_reissue(request, shipment):
+                    messages.info(
+                        request,
+                        _(
+                            "Cancelled parcel reset. Order #%(order)s has not "
+                            "been paid yet — a new parcel is created "
+                            "automatically once the online payment is "
+                            "confirmed."
+                        )
+                        % {"order": order.pk},
+                    )
+                return
             messages.error(
                 request,
                 _(
@@ -458,37 +497,30 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                     "created automatically once the online payment is "
                     "confirmed."
                 )
-                % {"order": shipment.order_id},
+                % {"order": order.pk},
             )
-            return hx_redirect(change_url)
+            return
 
         # The service refuses these too (it finishes a canceled order's
         # cancel, and refuses one whose payment all went back), inside the
         # task: a first parcel as much as a reissue.
-        if shipment.order.ships_nothing:
+        if order.ships_nothing:
             messages.error(
                 request,
                 _(
                     "Order #%(order)s is canceled or its payment was refunded "
                     "in full — a parcel would ship an order nobody pays for."
                 )
-                % {"order": shipment.order_id},
+                % {"order": order.pk},
             )
-            return hx_redirect(change_url)
+            return
 
         # A CANCELED parcel keeps its delivery request, which makes the
         # creation task return the dead parcel. Reset it first so a new
         # one is created.
         if reissue:
-            try:
-                BoxNowCancellation.reset_shipment_for_reissue(shipment)
-            except Exception as exc:
-                messages.error(
-                    request,
-                    _("Cannot reset the parcel for reissue: %(err)s")
-                    % {"err": str(exc)},
-                )
-                return hx_redirect(change_url)
+            if not self._reset_for_reissue(request, shipment):
+                return
             messages.info(
                 request,
                 _("Cancelled parcel reset — creating a new one."),
@@ -499,10 +531,26 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         # delivery lock they left is released.
         BoxNowMintClaims.clear_staff_check(shipment.pk)
         tenant_celery.dispatch_on_commit(
-            boxnow_tasks.create_boxnow_shipment_for_order, [shipment.order_id]
+            boxnow_tasks.create_boxnow_shipment_for_order, [order.pk]
         )
         messages.info(request, _("Parcel creation task dispatched."))
-        return hx_redirect(change_url)
+
+    @staticmethod
+    def _reset_for_reissue(
+        request: HttpRequest, shipment: BoxNowShipment
+    ) -> bool:
+        """Reset a CANCELED shipment to ``pending_creation``; on a refusal,
+        tell staff why and return False."""
+        try:
+            BoxNowCancellation.reset_shipment_for_reissue(shipment)
+        except Exception as exc:
+            messages.error(
+                request,
+                _("Cannot reset the parcel for reissue: %(err)s")
+                % {"err": str(exc)},
+            )
+            return False
+        return True
 
     @action(
         description=_("Cancel parcel via BoxNow API"),

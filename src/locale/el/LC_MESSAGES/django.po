@@ -3063,6 +3063,10 @@ msgstr "Ακυρωμένες αλλά πληρωμένες"
 msgid "Cancelled parcel reset — creating a new one."
 msgstr "Το ακυρωμένο δέμα επαναφέρθηκε — δημιουργείται νέο."
 
+#, python-format
+msgid "Cancelled parcel reset. Order #%(order)s has not been paid yet — a new parcel is created automatically once the online payment is confirmed."
+msgstr "Το ακυρωμένο δέμα επαναφέρθηκε. Η παραγγελία #%(order)s δεν έχει πληρωθεί ακόμη — νέο δέμα δημιουργείται αυτόματα μόλις επιβεβαιωθεί η online πληρωμή."
+
 msgid "Cancelled shipment reset — minting a fresh voucher."
 msgstr "Η ακυρωμένη αποστολή επαναφέρθηκε — εκδίδεται νέο voucher."
 

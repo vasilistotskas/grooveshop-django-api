@@ -233,6 +233,13 @@ class BoxNowMintClaims:
         return cls._seconds_since(metadata.get("mint_started_at"))
 
     @classmethod
+    def _claim_expired(cls, metadata: dict) -> bool:
+        """Whether ``metadata['mint_started_at']`` is a claim older than the
+        TTL: no worker holds it any more."""
+        age = cls._claim_age(metadata)
+        return age is not None and age >= cls._MINT_CLAIM_TTL_SECONDS
+
+    @classmethod
     def _creation_in_flight(cls, metadata: dict) -> float | None:
         """The age of a claim younger than the TTL, else None."""
         age = cls._claim_age(metadata)

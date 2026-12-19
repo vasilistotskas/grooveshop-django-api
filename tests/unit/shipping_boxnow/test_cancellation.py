@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
@@ -17,6 +19,7 @@ from shipping_boxnow.factories import (
     BoxNowShipmentFactory,
 )
 from shipping_boxnow.services.cancellation import BoxNowCancellation
+from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from tests.unit.shipping_boxnow.test_service import _mock_client_create_ok
 
@@ -42,6 +45,39 @@ class TestCancelShipment:
         shipment.refresh_from_db()
         assert shipment.parcel_state == BoxNowParcelState.CANCELED
         assert shipment.cancel_requested_at is not None
+
+    @pytest.mark.parametrize(
+        ("age", "cleared"),
+        [
+            pytest.param(
+                timedelta(seconds=BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS + 1),
+                True,
+                id="a-claim-past-its-ttl-is-cleared",
+            ),
+            pytest.param(
+                timedelta(seconds=1),
+                False,
+                id="a-claim-inside-its-ttl-is-kept",
+            ),
+        ],
+    )
+    def test_a_cancel_clears_only_a_mint_claim_nobody_holds(self, age, cleared):
+        stamp = (timezone.now() - age).isoformat()
+        shipment = BoxNowShipmentFactory(
+            with_parcel=True,
+            parcel_state=BoxNowParcelState.NEW,
+            metadata={"mint_started_at": stamp},
+        )
+
+        with patch("shipping_boxnow.client.BoxNowClient", MagicMock()):
+            BoxNowCancellation.cancel_shipment(shipment, reason="staff")
+
+        shipment.refresh_from_db()
+        assert shipment.parcel_state == BoxNowParcelState.CANCELED
+        # The key stays: ``creation_attempted`` reads that a creation was.
+        assert shipment.metadata["mint_started_at"] == (
+            None if cleared else stamp
+        )
 
     def test_cancel_on_delivered_raises_p420(self):
         """cancel_shipment raises BoxNowAPIError(P420) for terminal state."""

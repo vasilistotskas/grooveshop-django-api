@@ -259,9 +259,14 @@ and says which file holds each § number used here.
     of `creation-address.md`). Staff release them with the shipment's
     **Release the delivery lock** action once they have checked BoxNow (it
     marks the entries `staff_resolved_at`, except a parcel whose cancel is
-    still running, which keeps the reissue guard above). "Create BoxNow
-    parcel now" is refused while such a parcel is unresolved and clears only
-    the staff check; persisting a parcel clears the stamp.
+    still running, which keeps the reissue guard above; one parcel recorded
+    in both lists counts once). "Create BoxNow parcel now" is refused while
+    such a parcel is unresolved and clears only the staff check; persisting a
+    parcel clears the stamp. The reissue reset and the creation claim refuse
+    it again under the shipment lock with `BoxNowUnresolvedParcelError`, so
+    nothing mints over an unresolved parcel; the creation task answers
+    `unresolved_parcel`, alerts staff with the release as the remedy and does
+    not retry.
   The creation task names a canceled order's outcome as a cancel: status
   `order_canceled` (or `shipment_canceled`) instead of "created", and a
   refused cancel (`BoxNowCancelRefusedError`) is reported as the cancel it

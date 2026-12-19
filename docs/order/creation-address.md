@@ -224,11 +224,20 @@ address it cannot place (prod order #316: street "1", street number
     (`BoxNowMintClaims.release_delivery_lock`), except a `minted_after_cancel`
     entry whose cancel is still running (younger than the mint-claim TTL, the
     one `BoxNowCancellation` waits on before a reissue), which it leaves and
-    says so. It reports how many parcels it resolved and whether the order is
-    still locked (the order-wide `has_live_voucher`: a live parcel or another
-    carrier's voucher still locks it). **Create BoxNow parcel now** is refused
-    while any such parcel is unresolved, pointing to the release; it clears the
-    staff check alone, and a parcel that is then persisted clears it too.
+    says so. A failed remote cancel records the same parcel in both lists, so
+    it counts parcels by `parcel_id`, once each. It reports how many parcels it
+    resolved and whether the order is still locked (the order-wide
+    `has_live_voucher`: a live parcel or another carrier's voucher still locks
+    it), and its dialog says only that the check ends, never that the delivery
+    becomes editable. **Create BoxNow parcel now** is refused while any such
+    parcel is unresolved, pointing to the release; it clears the staff check
+    alone, and a parcel that is then persisted clears it too. The refusal is
+    judged again under the shipment lock, inside the reissue reset
+    (`reset_shipment_for_reissue`, any unresolved entry, not only a cancel in
+    flight), and at the creation claim (`create_shipment_for_order`), so a
+    creation already dispatched, or a parcel recorded after the admin read the
+    shipment, never mints over an unresolved parcel
+    (`BoxNowUnresolvedParcelError`, with no BOX NOW call).
   - **One row lock for the check and the write.** The carrier paths write a
     voucher (and stamp a claim) under the order row's lock
     (`shipping.locks`). The API's `PUT`/`PATCH` holds it from before the

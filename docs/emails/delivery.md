@@ -343,8 +343,12 @@ its addresses are no store's inboxes).
   per new hold (a renewed hold and a skip queue nothing). The task runs in
   the store's schema and reads the holds again (lifted, a marketing hold
   only, or the store changed its address: nothing is sent), then sends
-  `platform.store_inbox_suppressed` from `public` to `settings.ADMINS`, in
-  the platform's language. It names the store, the masked address, the
+  `platform.store_inbox_suppressed` from `public` to each address in
+  `settings.ADMINS` on its own, in the platform's language: a refused
+  mailbox is logged on its row and the other operators are still told, and
+  a transient failure is raised after the others are tried, so the retry
+  sends it to that operator alone (`emails.log.delivering` keeps the ones
+  already sent from a second mail). It names the store, the masked address, the
   setting, the reason, the date of the oldest hold and every team that
   holds the address (`_team_label`: the platform's team, or the team of
   the store's own sending key), and links to the store's page in the
@@ -479,7 +483,8 @@ included (`src/devtools/anonymise/rules.py`).
   the dashboard and store-profile alerts, the platform operators' notice
   (sent once per new hold, its links and no address in it, every team
   named, nobody told for a skip, a complaint or a shopper, the task reading
-  the holds again), the send test (offered only while an address is
+  the holds again, each operator told on its own and a transient failure's
+  retry telling that operator alone), the send test (offered only while an address is
   unheld, STAFF refused, the allowance, a refused address held and everyone
   told, failures not about the address holding nothing),
   `suppression.removed` (only the endpoint team's older holds, a late older

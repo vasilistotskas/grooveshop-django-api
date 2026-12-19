@@ -5,9 +5,11 @@ provider's suppressions page, never with the address."""
 
 from __future__ import annotations
 
+import smtplib
 from datetime import timedelta
 
 import pytest
+from celery.exceptions import Retry
 from django.conf import settings
 from django.core import mail
 from django.urls import reverse
@@ -23,11 +25,13 @@ from settings.application import ROOT_URLCONF
 from settings.database import PUBLIC_SCHEMA_URLCONF
 from tenant.models import Tenant, TenantDomain
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.dispatch import apply_in
 from tests.utils.store_inboxes import (
     PLATFORM_OPERATOR,
     SHOPPER,
     TEAM,
     alert_log,
+    fails_for,
     platform_notices,
     provider_event,
     send_staff_alert,
@@ -223,3 +227,62 @@ class TestTheTask:
             "admin:emails_emailsuppression_change", older.pk, ROOT_URLCONF
         )
         assert f"https://api.shop.example{hold_page}" in notice.body
+
+
+#: A second operator, after ``PLATFORM_OPERATOR`` in ``settings.ADMINS``.
+SECOND_OPERATOR = "oncall@platform.test"
+
+
+class TestEachOperatorIsToldOnItsOwn:
+    """One operator's mailbox never keeps the notice from another, and a
+    transient failure is raised once every operator was tried, so the retry
+    sends it to that operator alone."""
+
+    @pytest.fixture(autouse=True)
+    def _two_operators(self, settings):
+        settings.ADMINS = [PLATFORM_OPERATOR, SECOND_OPERATOR]
+
+    def _task(self, tenant, args=None):
+        return apply_in(
+            tenant,
+            email_tasks.tell_platform_inbox_suppressed,
+            args or [optout.address_hash(STORE_INBOX)],
+            task_id="notice",
+        )
+
+    def _sent_to(self) -> list[list[str]]:
+        return [
+            m.to
+            for m in mail.outbox
+            if m.to in ([PLATFORM_OPERATOR], [SECOND_OPERATOR])
+        ]
+
+    def test_a_refused_operator_does_not_keep_it_from_the_next(self, tenant):
+        suppressed_row()
+        refused = smtplib.SMTPRecipientsRefused(
+            {PLATFORM_OPERATOR: (550, b"no such user")}
+        )
+
+        with fails_for(PLATFORM_OPERATOR, refused, times=1):
+            outcome = email_tasks.tell_platform_inbox_suppressed.run(
+                optout.address_hash(STORE_INBOX)
+            )
+
+        assert outcome == "failed, sent"
+        assert self._sent_to() == [[SECOND_OPERATOR]]
+
+    def test_the_retry_of_a_transient_failure_tells_that_operator_alone(
+        self, tenant
+    ):
+        suppressed_row()
+        with (
+            fails_for(PLATFORM_OPERATOR, ConnectionError("down"), times=1),
+            pytest.raises(Retry) as retried,
+        ):
+            self._task(tenant)
+        assert self._sent_to() == [[SECOND_OPERATOR]]
+
+        retry = self._task(tenant, retried.value.sig.args)
+
+        assert retry.get() == "sent, sent"
+        assert self._sent_to() == [[SECOND_OPERATOR], [PLATFORM_OPERATOR]]

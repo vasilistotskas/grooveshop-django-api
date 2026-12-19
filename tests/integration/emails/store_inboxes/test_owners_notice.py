@@ -11,7 +11,6 @@ from unittest import mock
 import pytest
 from celery.exceptions import Retry
 from django.core import mail
-from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
 from emails import events, inboxes, optout, suppression
@@ -33,6 +32,7 @@ from tests.utils.store_inboxes import (
     SHOPPER,
     TEAM,
     alert_log,
+    fails_for,
     hold_now,
     notices,
     platform_notices,
@@ -328,21 +328,6 @@ class TestEachOwnerIsToldOnItsOwn:
             tenant, role=TenantMembershipRole.OWNER, email=SECOND_OWNER
         )
 
-    def _owner_fails(self, address: str, error: Exception, *, times: int):
-        """Sending to *address* raises *error* the first *times* times."""
-        send = EmailMultiAlternatives.send
-        left = [times]
-
-        def fail(message, fail_silently=False):
-            if message.to == [address] and left[0] > 0:
-                left[0] -= 1
-                raise error
-            return send(message, fail_silently)
-
-        return mock.patch.object(
-            EmailMultiAlternatives, "send", autospec=True, side_effect=fail
-        )
-
     def _task(self, tenant, task_id: str, args=None):
         """One worker run of a dispatch (its own task id), as two skips
         queue two."""
@@ -386,7 +371,7 @@ class TestEachOwnerIsToldOnItsOwn:
             {OWNER_ACCOUNT: (550, b"no such user")}
         )
 
-        with self._owner_fails(OWNER_ACCOUNT, refused, times=1):
+        with fails_for(OWNER_ACCOUNT, refused, times=1):
             outcome = email_tasks.tell_owners_inbox_suppressed.run(
                 optout.address_hash(STORE_INBOX)
             )
@@ -404,7 +389,7 @@ class TestEachOwnerIsToldOnItsOwn:
         refused = smtplib.SMTPRecipientsRefused(
             {OWNER_ACCOUNT: (550, b"no such user")}
         )
-        with self._owner_fails(OWNER_ACCOUNT, refused, times=1):
+        with fails_for(OWNER_ACCOUNT, refused, times=1):
             self._task(tenant, "first")
 
         later = self._task(tenant, "second")
@@ -425,7 +410,7 @@ class TestEachOwnerIsToldOnItsOwn:
         first owner again, whatever its own task id."""
         suppressed_row()
         with (
-            self._owner_fails(SECOND_OWNER, ConnectionError("down"), times=1),
+            fails_for(SECOND_OWNER, ConnectionError("down"), times=1),
             pytest.raises(Retry),
         ):
             self._task(tenant, "first")
@@ -439,7 +424,7 @@ class TestEachOwnerIsToldOnItsOwn:
     ):
         suppressed_row()
         with (
-            self._owner_fails(OWNER_ACCOUNT, ConnectionError("down"), times=1),
+            fails_for(OWNER_ACCOUNT, ConnectionError("down"), times=1),
             pytest.raises(Retry) as retried,
         ):
             self._task(tenant, "notice")

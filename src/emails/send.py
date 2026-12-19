@@ -95,6 +95,16 @@ def send_email(
         return _send(email_type, obj, recipient, attachments)
 
 
+def recipients_of(type_key: str, obj: Any) -> list[Recipient]:
+    """Whom ``send_email(type_key, obj)`` writes to: the type's own
+    resolver, read in its owner's schema, for a caller that sends to each
+    recipient on its own (``recipient=``) so one refused mailbox does not
+    keep the mail from the next."""
+    email_type = registry.get(type_key)
+    with owner_schema(email_type):
+        return list(email_type.recipients(obj))
+
+
 def _send(
     email_type: EmailType,
     obj: Any,

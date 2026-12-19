@@ -7889,6 +7889,9 @@ msgstr "Πώς επιστράφηκαν τα χρήματα"
 msgid "How it works"
 msgstr "Πώς λειτουργεί"
 
+msgid "How many accounts have liked this post or comment"
+msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
+
 msgid "How many posts to return."
 msgstr "Πόσα άρθρα να επιστραφούν."
 

@@ -7881,6 +7881,9 @@ msgstr "How it was paid back"
 msgid "How it works"
 msgstr "How it works"
 
+msgid "How many accounts have liked this post or comment"
+msgstr "How many accounts have liked this post or comment"
+
 msgid "How many posts to return."
 msgstr "How many posts to return."
 

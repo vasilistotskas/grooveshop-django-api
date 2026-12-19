@@ -403,11 +403,14 @@ class RouterActionOverridesMixin:
 
 
 class LockObjectForUpdateMixin:
-    """Row-lock what a PUT/PATCH addresses before it is read.
+    """Row-lock the row a write action addresses before it is read.
 
-    A viewset that overrides ``update`` calls :meth:`lock_object_for_update`
-    first thing inside its own transaction, so the full-row save cannot
-    overwrite a write that committed after the read.
+    A write action (an ``update`` override, or a custom action that changes
+    the row or its relations, such as a like) calls
+    :meth:`lock_object_for_update` first thing inside its own transaction.
+    A concurrent write to the same row then waits for it: a full-row save
+    cannot overwrite a write that committed after the read, and a check
+    followed by a write runs once.
     """
 
     # Lock the addressed row with a bare primary-table query before
@@ -420,7 +423,7 @@ class LockObjectForUpdateMixin:
     # - A caller without access holds the lock only until ``get_object()``
     #   raises 403/404 and the transaction rolls back.
     def lock_object_for_update(self) -> None:
-        """Row-lock what this PUT/PATCH addresses, before it is read."""
+        """Row-lock what this write action addresses, before it is read."""
         lookup_url_kwarg = self.lookup_url_kwarg or self.lookup_field
         queryset = getattr(self, "queryset", None)
         model = (

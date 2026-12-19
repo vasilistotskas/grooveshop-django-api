@@ -39827,7 +39827,7 @@ components:
       properties:
         likesCount:
           type: integer
-          description: Σύνολο «μου αρέσει» που έλαβε
+          description: Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο
         userHasLiked:
           type: boolean
           description: Αν ο τρέχων χρήστης έχει επισημάνει αυτό το άρθρο ή σχόλιο

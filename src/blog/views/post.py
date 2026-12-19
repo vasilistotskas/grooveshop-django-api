@@ -5,6 +5,7 @@ from functools import cached_property
 from importlib import import_module
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -335,6 +336,7 @@ class BlogPostViewSet(BlogLikeViewSet):
         return self.related_posts_strategy
 
     @action(detail=True, methods=["POST"])
+    @transaction.atomic
     def update_likes(self, request, pk=None):
         if not request.user.is_authenticated:
             return Response(
@@ -347,6 +349,9 @@ class BlogPostViewSet(BlogLikeViewSet):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        # Locked like ``like`` and ``unlike``, so a toggle and a like of the
+        # same post cannot both change it.
+        self.lock_object_for_update()
         post = self.get_object()
         user = request.user
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.db import transaction
 from django.db.models import Count, Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_view
@@ -202,9 +203,10 @@ class BlogCommentViewSet(BlogLikeViewSet):
             base.append(IsOwnerOrAdmin())
         elif self.action in ("update_likes", "like", "unlike"):
             # Liking is meant for OTHER users' comments, so it must not
-            # require comment ownership — any authenticated user may toggle
-            # a like on any comment (IsOwnerOrAdmin here made likes
-            # owner-only, i.e. nobody could like another user's comment).
+            # require comment ownership — any authenticated user may like,
+            # unlike or toggle a like on any comment (IsOwnerOrAdmin here
+            # made likes owner-only, i.e. nobody could like another user's
+            # comment).
             base.append(IsAuthenticated())
         return base
 
@@ -260,7 +262,11 @@ class BlogCommentViewSet(BlogLikeViewSet):
         )
 
     @action(detail=True, methods=["POST"])
+    @transaction.atomic
     def update_likes(self, request, pk=None):
+        # Locked like ``like`` and ``unlike``, so a toggle and a like of the
+        # same comment cannot both add it and notify its owner twice.
+        self.lock_object_for_update()
         comment = self.get_object()
         user = request.user
 

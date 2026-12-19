@@ -672,3 +672,46 @@ def test_concurrent_comment_puts_notify_once():
             },
         )
     assert list(comment.likes.all()) == [reader]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_toggle_waits_for_a_like_of_the_same_comment():
+    owner = UserAccountFactory()
+    reader = UserAccountFactory()
+    post = BlogPostFactory(num_tags=0, num_comments=0)
+    comment = BlogCommentFactory(approved=True, user=owner, post=post)
+    failures = []
+
+    def client():
+        api = APIClient()
+        api.force_authenticate(user=reader)
+        return api
+
+    def toggle():
+        response = client().post(
+            reverse("blog-comment-update_likes", args=[comment.pk])
+        )
+        assert response.status_code == status.HTTP_200_OK
+
+    with patch("blog.signals.dispatch_on_commit") as dispatch:
+        # The like stays uncommitted until the toggle is waiting on it.
+        with transaction.atomic():
+            response = client().put(
+                reverse("blog-comment-like", args=[comment.pk])
+            )
+            assert response.status_code == status.HTTP_200_OK
+            second = in_thread(toggle, failures)
+            blocked = second.blocked_within(timeout=10)
+        second.finish(timeout=10)
+        assert failures == []
+        assert blocked
+        dispatch.assert_called_once_with(
+            notify_comment_liked_task,
+            kwargs={
+                "comment_id": comment.pk,
+                "liker_user_ids": [reader.pk],
+                "blog_post_url": f"{post.storefront_path}#blog-post-comments",
+                "comment_owner_id": owner.pk,
+            },
+        )
+    assert list(comment.likes.all()) == []

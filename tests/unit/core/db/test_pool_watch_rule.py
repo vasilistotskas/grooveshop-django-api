@@ -93,6 +93,19 @@ def test_a_worker_is_ended_once(kill):
     assert (checks, kill.call_args_list) == (["check"], ENDS_WORKER)
 
 
+def test_a_failed_log_still_signals_the_worker(kill):
+    watch, _ = a_worker_with_a_leaked_connection()
+    failure = RuntimeError("the log failed")
+    with (
+        mock.patch.object(pool_watch.logger, "error", side_effect=failure),
+        pytest.raises(RuntimeError) as raised,
+    ):
+        watch.wait_ran_out(POOL, lambda: FULL, lambda: True)
+
+    assert raised.value is failure
+    assert kill.call_args_list == ENDS_WORKER
+
+
 class ConfigOnly(Application):
     """Gunicorn's own loading of a config file, without a server."""
 

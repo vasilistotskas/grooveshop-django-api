@@ -114,12 +114,14 @@ class PoolWatch:
                     self._ending = True
         if not ends:
             return
-        logger.error(
-            "Ending this worker: every connection of its pool has been out "
-            "longer than DB_POOL_LEAK_SECONDS while the database answers.",
-            extra={"fields": {"pool": stats}},
-        )
-        os.kill(os.getpid(), signal.SIGTERM)
+        try:
+            logger.error(
+                "Ending this worker: every connection of its pool has been out "
+                "longer than DB_POOL_LEAK_SECONDS while the database answers.",
+                extra={"fields": {"pool": stats}},
+            )
+        finally:
+            os.kill(os.getpid(), signal.SIGTERM)
 
     def _leaked(self, pool: object, stats: dict[str, int]) -> bool:
         """No connection free, and as many connections out longer than the

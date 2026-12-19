@@ -25,6 +25,7 @@ records who sent it). What can follow:
 from __future__ import annotations
 
 import logging
+import uuid
 from enum import StrEnum
 from typing import Any
 
@@ -40,7 +41,6 @@ from emails.models import EmailLog, EmailSuppression
 from emails.recipients import Recipient
 from emails.registry import registry
 from emails.resend import ResendNotConfigured
-from emails.status import Status
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,9 @@ def send(user: Any, inbox: StoreInbox) -> Outcome:
     if suppression.blocking(inbox.address, email_type) is not None:
         return Outcome.HELD
     language = store_language()
+    # This test's own row: another staff member's test of the address, at
+    # the same time, writes a row of its own.
+    ref = uuid.uuid4()
     try:
         with translation.override(language):
             email_send.deliver_to(
@@ -71,12 +74,13 @@ def send(user: Any, inbox: StoreInbox) -> Outcome:
                 inbox,
                 Recipient(address=inbox.address, language=language),
                 test_by=user,
+                ref=ref,
             )
     except Exception as error:
         # ``deliver_to`` logged it by class and code and wrote the reason
         # on the test's row; nothing here holds the address.
         if is_recipient_refused(error):
-            _hold(inbox)
+            _hold(inbox, ref)
             return Outcome.REFUSED
         if is_sending_credentials_refused(error) or isinstance(
             error, ResendNotConfigured
@@ -86,20 +90,12 @@ def send(user: Any, inbox: StoreInbox) -> Outcome:
     return Outcome.SENT
 
 
-def _hold(inbox: StoreInbox) -> None:
-    """Hold the refused address for every email, held by no provider, from the
-    test's failed row."""
+def _hold(inbox: StoreInbox, ref: uuid.UUID) -> None:
+    """Hold the refused address for every email, held by no provider, from
+    the test's own failed row (*ref*; none when the row could not be
+    written)."""
     key = optout.address_hash(inbox.address)
-    refused = (
-        EmailLog.objects.filter(
-            type_key=CHECK_KEY,
-            is_test=True,
-            status=Status.FAILED,
-            recipient_hash=key,
-        )
-        .order_by("-pk")
-        .first()
-    )
+    refused = EmailLog.objects.filter(uuid=ref).first()
     suppression.hold(
         key,
         inbox.masked,

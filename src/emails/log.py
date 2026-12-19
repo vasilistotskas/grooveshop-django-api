@@ -103,8 +103,11 @@ def delivering(
     subject: str,
     *,
     test_by: Any = None,
+    ref: uuid.UUID | None = None,
 ) -> Generator[EmailLog]:
     """The row of a message about to be sent, held until the block ends.
+    Outside a task its uuid is *ref* when given, so the caller can read its
+    own row after the send (``emails.inbox_check``), else a fresh one.
 
     Another copy of the task (``delivery_id``) finds the row the earlier one
     wrote: one the provider has is yielded as it is, so the caller does not
@@ -120,7 +123,7 @@ def delivering(
     fields = _recipient_fields(recipient)
     delivery = delivery_id(type_key, fields["recipient_hash"], subject)
     entry = EmailLog(
-        uuid=delivery or uuid.uuid4(),
+        uuid=delivery or ref or uuid.uuid4(),
         type_key=type_key,
         status=Status.QUEUED,
         subject=subject,

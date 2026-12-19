@@ -9,6 +9,7 @@ keeps its own idempotency claim and its bookkeeping after the send.
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -177,12 +178,14 @@ def deliver_to(
     attachments: Sequence[Attachment] = (),
     *,
     test_by: Any = None,
+    ref: uuid.UUID | None = None,
 ) -> Delivery:
     """Render, log and hand one recipient's message to the transport: the
     part of a send after the gates, the switch, the opt-out and the
     suppression list. ``test_by`` (the staff member of the admin's Send
     test) marks the row as a test and prefixes the subject; a test goes
-    through the same transport, so it proves the real path."""
+    through the same transport, so it proves the real path. ``ref`` is the
+    row's uuid outside a task (``emails.log.delivering``)."""
     rendered = render(
         email_type,
         obj,
@@ -198,7 +201,11 @@ def deliver_to(
                 rendered, subject=f"{gettext('[Test]')} {rendered.subject}"
             )
     with log.delivering(
-        email_type.key, recipient, rendered.subject, test_by=test_by
+        email_type.key,
+        recipient,
+        rendered.subject,
+        test_by=test_by,
+        ref=ref,
     ) as entry:
         if entry.status not in NOT_SENT:
             # Another copy of this task already sent it (a retry after a

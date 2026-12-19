@@ -150,6 +150,41 @@ class TestSendTest:
             "and the platform has been told. The email log has the reason."
         )
 
+    def test_the_hold_is_from_this_tests_own_row(self, tenant, owner):
+        """Another staff member's test of the address fails at the same
+        time (its row written after this one's, so newer): the hold this
+        refusal writes names this test's row, the one with its reason."""
+        client, _ = staff_client(tenant)
+        key = optout.address_hash(STORE_INBOX)
+        send = EmailMultiAlternatives.send
+
+        def refuse(message, fail_silently=False):
+            if message.to != [STORE_INBOX]:
+                return send(message, fail_silently)
+            EmailLog.objects.create(
+                type_key=CHECK_KEY,
+                is_test=True,
+                status=Status.FAILED,
+                recipient_hash=key,
+                recipient_masked="o***@s***.test",
+                subject="[Test] another staff member's test",
+                error="SMTPAuthenticationError 535",
+            )
+            raise smtplib.SMTPRecipientsRefused(
+                {STORE_INBOX: (550, b"no such user")}
+            )
+
+        with mock.patch.object(
+            EmailMultiAlternatives, "send", autospec=True, side_effect=refuse
+        ):
+            client.post(_url(tenant), DIALOG)
+
+        [hold] = EmailSuppression.objects.all()
+        own = EmailLog.objects.get(
+            type_key=CHECK_KEY, error__startswith="SMTPRecipientsRefused"
+        )
+        assert hold.source_log_id == own.pk
+
     @pytest.mark.parametrize(
         "error",
         [

@@ -399,13 +399,17 @@ its addresses are no store's inboxes).
   (`testsend.spend`) and sends `team.inbox_check` to each such inbox
   through the transport its alerts use (`inbox_check.send`: `deliver_to`
   with `test_by`, so `is_test` and `triggered_by_staff` on its log row
-  record who sent it). An inbox held meanwhile is not sent to. If the
+  record who sent it, and with the row's own uuid as `ref`, so the test
+  reads its own row afterwards and never another staff member's test of
+  the same address at the same time). An inbox held meanwhile is not sent
+  to. If the
   address bounces later, the provider's event suppresses it as any bounce
   does. If the mail server refuses the address itself for good at once
   (`core.retry.is_recipient_refused`: an SMTP 5xx for the recipient), no
-  event follows, so the hold is written there, for every email and of ours
-  alone (no team; `suppression.hold`, as an event writes it), and the store
-  and the platform are told as for any new hold. A refusal of our own
+  event follows, so the hold is written there, for every email and held by
+  no provider (`EmailSuppression.Team.NONE`, the platform's alone;
+  `suppression.hold`, as an event writes it), from that test's own failed
+  row, and the store and the platform are told as for any new hold. A refusal of our own
   credentials (`core.retry.is_sending_credentials_refused`: SMTP
   authentication, an HTTP 401 or 403) or a provider that is not set up is
   reported as the platform's sending setup and holds nothing, and so does

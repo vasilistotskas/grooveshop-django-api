@@ -567,38 +567,32 @@ class TestTheSendThroughTheTokenExchange:
     @pytest.mark.parametrize(
         ("refusal", "message"),
         [
-            (_answer(400, {"error": "invalid_grant"}), NO_ACCESS_TOKEN),
-            (_answer(200, {}), _token_unusable("TypeError")),
+            (
+                _answer(403, {"error": {"code": 403, "status": "DENIED"}}),
+                NO_ACCESS_TOKEN,
+            ),
+            (_answer(200, []), _token_unusable("TypeError")),
         ],
         ids=["refused", "an answer of the wrong shape"],
     )
     def test_the_cached_session_failing_at_its_next_refresh_fails_that_send(
         self, google, refusal, message
     ):
-        # Tokens that expire at once: every send refreshes both.
-        google.answers[STS_URL] = _answer(
-            200,
-            {
-                "access_token": FEDERATED_TOKEN,
-                "issued_token_type": (
-                    "urn:ietf:params:oauth:token-type:access_token"
-                ),
-                "token_type": "Bearer",
-                "expires_in": 0,
-            },
-        )
+        # An access token that expires at once and a federated token that
+        # does not: each send refreshes, and the cached credentials keep
+        # the federated token, so no send after the first exchanges again.
         google.answers[IMPERSONATION_URL] = _answer(
             200,
             {"accessToken": ACCESS_TOKEN, "expireTime": "2000-01-01T00:00:00Z"},
         )
         sent_first = ads_order()
         dispatch_purchase_event.run(sent_first.pk, micros_ago(minutes=3))
-        working = google.answers[STS_URL]
-        google.answers[STS_URL] = refusal
+        working = google.answers[IMPERSONATION_URL]
+        google.answers[IMPERSONATION_URL] = refusal
         failed = ads_order()
 
         dispatch_purchase_event.run(failed.pk, micros_ago(minutes=2))
-        google.answers[STS_URL] = working
+        google.answers[IMPERSONATION_URL] = working
         sent_after = ads_order()
         dispatch_purchase_event.run(sent_after.pk, micros_ago(minutes=1))
 
@@ -606,8 +600,7 @@ class TestTheSendThroughTheTokenExchange:
             STS_URL,
             IMPERSONATION_URL,
             INGEST_URL,
-            STS_URL,
-            STS_URL,
+            IMPERSONATION_URL,
             IMPERSONATION_URL,
             INGEST_URL,
         ]

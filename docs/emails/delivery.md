@@ -366,14 +366,18 @@ platform's `public` rows have no store to tell.
   `team.inbox_check` is sent to the inbox as the staff member's test
   (`deliver_to` with `test_by`: `is_test` and `triggered_by_staff` on its log
   row record who lifted it). If the address bounces later, the provider's
-  event suppresses it again and the warning returns. If the transport refuses
-  the test for good at once (`core.retry.is_permanent_failure`: an SMTP 5xx, a
-  Resend 4xx other than 408 and 429), no event follows, so `lift.restore` puts
-  the row back as a hold of ours alone (no team, no `held_since`; the
+  event suppresses it again and the warning returns. If the mail server
+  refuses the address itself for good at once (`core.retry.is_recipient_refused`:
+  an SMTP 5xx for the recipient), no event follows, so `lift.restore` puts
+  back a hold for every email of ours alone (no team, no `held_since`; a
+  marketing-only hold a complaint wrote meanwhile stays beside it; the
   owners' notices are the inbox's, so they are not told again at once) and
-  the warning
-  returns; a failure that may pass (an SMTP 4xx, a timeout, a Resend 5xx)
-  leaves the address lifted and says the test could not be sent.
+  the warning returns. Any other failure leaves the address lifted and says
+  the test could not be sent: one that may pass (an SMTP 4xx, a timeout, a
+  Resend 5xx), and one that is permanent but not about the address (the
+  relay's credentials, a refused sender, any Resend 4xx: Resend's errors
+  are about the request, never the recipient, since it accepts a suppressed
+  address and reports it by event; https://resend.com/docs/api-reference/errors).
 - **`suppression.removed`** (`events.removed`): an address taken off Resend's
   list (in its dashboard, or by the lift) lifts the holds of the team whose
   endpoint verified it (`events.endpoint_team`), fixed when the event was
@@ -446,8 +450,9 @@ included (`src/devtools/anonymise/rules.py`).
   the dashboard and store-profile alerts, Lift and test with Resend
   mocked at `requests` (the exact request, every answer that keeps the row,
   the store's own key, SMTP, a shopper's row, STAFF, the allowance, holds
-  that changed between the dialog and its confirmation, the removal time kept, a test refused for good putting the
-  row back and one that may pass leaving it lifted), `suppression.removed`
+  that changed between the dialog and its confirmation, the removal time
+  kept, a test the address refused putting a hold for every email back
+  beside a complaint's, and the failures that leave it lifted), `suppression.removed`
   (only the endpoint team's older holds, a late older event writing nothing,
   a newer hold surviving a delayed removal, each team's hold of each scope
   apart, a complaint and a bounce around a removal in any order) and the

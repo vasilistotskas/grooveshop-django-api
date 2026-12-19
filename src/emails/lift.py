@@ -36,8 +36,12 @@ row between the check and the delete:
    alerts use, as a test of the staff member's (``deliver_to`` with
    ``test_by``): its ``EmailLog`` row records who lifted it. If the address
    bounces later, the provider's event suppresses it again and the warning
-   returns. If the transport refuses it at once for good (an SMTP 5xx, a
-   Resend 4xx), no event will follow, so :func:`restore` puts the row back.
+   returns. If the mail server refuses the address itself at once for good
+   (``core.retry.is_recipient_refused``: an SMTP 5xx for the recipient), no
+   event will follow, so :func:`restore` puts a hold back. Any other failure
+   (the transport's credentials, a Resend error, which is about the request
+   and never the address: Resend accepts a suppressed address and reports
+   it by event) says nothing of the address, and leaves it lifted.
 """
 
 from __future__ import annotations
@@ -161,17 +165,19 @@ def _sending_team() -> str:
 
 
 def restore(row: EmailSuppression) -> None:
-    """Put back *row*, which :func:`lift` deleted, after the address
-    refused its test for good at send time. No provider holds it (no event
-    follows such a refusal), so it is a hold of ours alone: no team and no
-    hold time, and no removal at the provider lifts it. A hold an event
-    wrote meanwhile stays beside it. The owners' notices are kept apart
+    """Put back a hold for every email on the address of *row*, an
+    inbox's hold :func:`lift` deleted, after the mail server refused the
+    address for good at send time. No provider holds it (no event follows
+    such a refusal), so it is a hold of ours alone: no team and no hold
+    time, and no removal at the provider lifts it. A hold an event wrote
+    meanwhile (a complaint, for marketing only) stays beside it, and
+    blocks no alert. The owners' notices are kept apart
     (``EmailInboxNotice``), so they are not told again at once."""
     with suppression.lock(row.address_hash):
         EmailSuppression.objects.get_or_create(
             address_hash=row.address_hash,
             team="",
-            scope=row.scope,
+            scope=suppression.Scope.ALL,
             defaults={
                 "recipient_masked": row.recipient_masked,
                 "reason": row.reason,

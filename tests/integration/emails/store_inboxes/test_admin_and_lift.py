@@ -6,6 +6,7 @@ test."""
 from __future__ import annotations
 
 import smtplib
+from contextlib import nullcontext
 from datetime import timedelta
 from unittest import mock
 
@@ -18,7 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut
-from emails import lift, optout, suppression
+from emails import inboxes, lift, optout, suppression
 from emails.emails import CHECK_KEY
 from emails.models import (
     EmailInboxNotice,
@@ -344,20 +345,88 @@ class TestLiftAndTest:
         send_staff_alert()
         assert notices() == []
 
-    def test_a_test_resend_rejects_puts_the_row_back(
-        self, tenant, owner, resend
+    @pytest.mark.parametrize(
+        "failure",
+        ["resend-422", "resend-403", "smtp-auth", "smtp-sender"],
+    )
+    def test_a_failure_not_about_the_address_leaves_it_lifted(
+        self, tenant, owner, resend, settings, failure
     ):
-        """A Resend 422 at send time: the message never reaches the list,
-        so no ``email.suppressed`` follows."""
+        """Refused for good, but not the address: Resend's errors are about
+        the request (it accepts a suppressed address and reports it by
+        event), an SMTP 535 is the relay's credentials, a 550 for the
+        sender is the sender. Nothing says the inbox is dead."""
         _delete, post = resend
-        post.return_value = resend_answer(422, {"name": "validation_error"})
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+        smtp = {
+            "smtp-auth": smtplib.SMTPAuthenticationError(535, b"bad login"),
+            "smtp-sender": smtplib.SMTPSenderRefused(
+                550, b"not allowed", "noreply@platform.test"
+            ),
+        }
+        if failure in smtp:
+            settings.EMAIL_TRANSPORT = "smtp"
+            send = mock.patch(
+                "emails.transport.EmailMultiAlternatives.send",
+                side_effect=smtp[failure],
+            )
+        else:
+            status = {"resend-422": 422, "resend-403": 403}[failure]
+            post.return_value = resend_answer(
+                status, {"name": "validation_error"}
+            )
+            send = nullcontext()
+
+        with send:
+            response = lift_via_admin(client, row)
+
+        assert not EmailSuppression.objects.exists()
+        not_sent = (
+            f"{INBOX_MASKED} was lifted, but the test email could not be "
+            "sent. The email log has the reason."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            not_sent
+        ]
+
+    def test_a_refusal_puts_back_a_hold_for_every_email(
+        self, tenant, owner, resend, settings
+    ):
+        """A complaint about the inbox arrived while its test was in
+        flight: its marketing-only hold blocks no alert, so the refusal
+        still puts back a hold for every email beside it, and the warning
+        returns."""
+        settings.EMAIL_TRANSPORT = "smtp"
         client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
         row = suppressed_row()
 
-        lift_via_admin(client, row)
+        def complaint_then_refusal(*args, **kwargs):
+            suppression.suppress(
+                alert_log(),
+                reason=suppression.Reason.COMPLAINT,
+                scope=suppression.Scope.MARKETING,
+                team=TEAM,
+                occurred_at=timezone.now(),
+            )
+            raise smtplib.SMTPRecipientsRefused(
+                {STORE_INBOX: (550, b"no such user")}
+            )
 
-        back = EmailSuppression.objects.get()
-        assert (back.address_hash, back.team) == (row.address_hash, "")
+        with mock.patch(
+            "emails.transport.EmailMultiAlternatives.send",
+            side_effect=complaint_then_refusal,
+        ):
+            lift_via_admin(client, row)
+
+        assert sorted(
+            EmailSuppression.objects.values_list("team", "scope")
+        ) == [
+            ("", EmailSuppression.Scope.ALL),
+            (TEAM, EmailSuppression.Scope.MARKETING),
+        ]
+        [warning] = inboxes.suppressed(tenant)
+        assert warning.suppression.scope == EmailSuppression.Scope.ALL
 
     def test_a_test_that_fails_for_now_leaves_it_lifted(
         self, tenant, owner, resend, settings

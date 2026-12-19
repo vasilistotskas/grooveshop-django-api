@@ -164,31 +164,6 @@ class TestSuppressionRemoved:
         assert (row.reason, row.held_since) == held
         assert EmailSuppression.objects.count() == 1
 
-    def test_another_teams_hold_outlives_this_teams_removal(self):
-        """The store's own team bounced the address; later, sending through
-        the platform's team, it complained. The platform's removal lifts
-        the complaint only: the bounce is the other team's to lift."""
-        own = suppressed_row(team=EmailSuppression.Team.OWN)
-        complained = own.held_since + timedelta(seconds=1)
-        suppression.suppress(
-            alert_log(),
-            reason=suppression.Reason.COMPLAINT,
-            scope=suppression.Scope.MARKETING,
-            team=TEAM,
-            occurred_at=complained,
-        )
-        assert self._holds() == [
-            (EmailSuppression.Team.OWN, suppression.Scope.ALL),
-            (TEAM, suppression.Scope.MARKETING),
-        ]
-
-        removed_at = complained + timedelta(seconds=1)
-        self._apply(self._removed(STORE_INBOX, removed_at.isoformat()))
-
-        assert self._holds() == [
-            (EmailSuppression.Team.OWN, suppression.Scope.ALL)
-        ]
-
     @pytest.mark.parametrize(
         "order",
         [
@@ -206,23 +181,6 @@ class TestSuppressionRemoved:
         self._replay(order, complaint=1, removal=2, bounce=3)
 
         assert self._holds() == [(TEAM, suppression.Scope.ALL)]
-
-    @pytest.mark.parametrize(
-        "order",
-        [
-            ("bounce", "complaint", "removal"),
-            ("complaint", "bounce", "removal"),
-            ("removal", "complaint", "bounce"),
-        ],
-        ids="-".join,
-    )
-    def test_a_bounce_removed_before_a_complaint(self, order):
-        """Bounced at T1, removed at T2, complained at T3: only the
-        complaint holds the address, for marketing only, however late the
-        removal arrives."""
-        self._replay(order, bounce=1, removal=2, complaint=3)
-
-        assert self._holds() == [(TEAM, suppression.Scope.MARKETING)]
 
     def _replay(self, order, **seconds) -> None:
         start = timezone.now()
@@ -291,6 +249,68 @@ class TestSuppressionRemoved:
         assert self._apply(payload) is False
 
         assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+
+class TestOneRowPerAddressThisRelease:
+    """``address_hash`` stays unique for one more release
+    (``0009_suppression_holds``), so a hold of another team or scope keeps
+    the address's one row, as the release before did: a hold for every
+    email replaces a marketing one, and nothing else changes it."""
+
+    def _suppress(self, scope, team, occurred_at):
+        log = alert_log()
+        suppression.suppress(
+            log,
+            reason=(
+                suppression.Reason.HARD_BOUNCE
+                if scope == suppression.Scope.ALL
+                else suppression.Reason.COMPLAINT
+            ),
+            scope=scope,
+            team=team,
+            occurred_at=occurred_at,
+        )
+        return log
+
+    def test_another_teams_hold_for_every_email_widens_a_marketing_one(self):
+        row = suppressed_row(scope=suppression.Scope.MARKETING)
+        later = row.held_since + timedelta(seconds=1)
+
+        log = self._suppress(
+            suppression.Scope.ALL, EmailSuppression.Team.OWN, later
+        )
+
+        assert list(
+            EmailSuppression.objects.values_list(
+                "pk", "scope", "reason", "team", "held_since", "source_log"
+            )
+        ) == [
+            (
+                row.pk,
+                suppression.Scope.ALL,
+                suppression.Reason.HARD_BOUNCE,
+                EmailSuppression.Team.OWN,
+                later,
+                log.pk,
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        "scope",
+        [suppression.Scope.ALL, suppression.Scope.MARKETING],
+        ids=["every-email", "marketing"],
+    )
+    def test_another_teams_hold_leaves_one_for_every_email(self, scope):
+        row = suppressed_row()
+        held = list(EmailSuppression.objects.values())
+
+        self._suppress(
+            scope,
+            EmailSuppression.Team.OWN,
+            row.held_since + timedelta(seconds=1),
+        )
+
+        assert list(EmailSuppression.objects.values()) == held
 
 
 class TestOneWriterOfAnAddressAtATime:
@@ -396,7 +416,6 @@ class TestOneWriterOfAnAddressAtATime:
         )
         for address in addresses:
             suppressed_row(address)
-            suppressed_row(address, team=EmailSuppression.Team.OWN)
 
         with mock.patch.object(
             suppression, "lock", wraps=suppression.lock

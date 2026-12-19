@@ -5,13 +5,11 @@ provider's suppressions page, never with the address."""
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 import pytest
 from django.conf import settings
 from django.core import mail
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import translation
 from django.utils.html import escape
 from django.utils.translation import gettext
 
@@ -95,23 +93,6 @@ class TestTheOperatorsAreTold:
         for part in (notice.subject, notice.body, html):
             assert STORE_INBOX not in part
 
-    def test_every_team_that_holds_it_is_named(self, tenant):
-        suppressed_row(team=EmailSuppression.Team.OWN)
-        suppressed_row()
-
-        email_tasks.tell_platform_inbox_suppressed.run(
-            optout.address_hash(STORE_INBOX)
-        )
-
-        [notice] = platform_notices()
-        with translation.override(settings.LANGUAGE_CODE):
-            line = "{}: {}, {}\n".format(
-                gettext("Held by"),
-                EmailSuppression.Team.OWN.label,
-                EmailSuppression.Team.PLATFORM.label,
-            )
-        assert line in notice.body
-
     def test_a_skip_does_not_tell_them_again(self, tenant):
         suppressed_row()
 
@@ -164,17 +145,3 @@ class TestTheTask:
 
         assert self._run() == "not_an_inbox"
         assert mail.outbox == []
-
-    def test_the_date_is_the_oldest_holds(self, tenant):
-        older = suppressed_row(team=EmailSuppression.Team.OWN)
-        EmailSuppression.objects.filter(pk=older.pk).update(
-            created_at=timezone.now() - timedelta(days=3)
-        )
-        suppressed_row()
-
-        assert self._run() == "sent"
-        [notice] = platform_notices()
-        hold_page = _link(
-            "admin:emails_emailsuppression_change", older.pk, ROOT_URLCONF
-        )
-        assert f"https://api.shop.example{hold_page}" in notice.body

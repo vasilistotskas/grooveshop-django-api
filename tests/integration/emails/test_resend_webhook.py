@@ -662,28 +662,23 @@ class TestSuppression:
         assert opt_out.source == EmailOptOut.Source.COMPLAINT
         assert opt_out.address_hash == optout.address_hash(ADDRESS)
 
-    def test_a_bounce_and_a_complaint_are_two_holds(self):
-        """Each is lifted on its own (``suppression``), so a complaint
-        after a bounce never narrows it, and a bounce after a complaint
-        blocks every email."""
+    def test_a_bounce_widens_a_complaint_but_a_complaint_never_narrows(self):
+        """One row per address while ``address_hash`` is unique
+        (``0009_suppression_holds``): a bounce after a complaint widens it
+        to every email, and a complaint after a bounce leaves it."""
         log = _log()
         events.process("m1", _event(log, "email.complained", "s"), team=TEAM)
         events.process("m2", self._bounce(log), team=TEAM)
         events.process("m3", _event(log, "email.complained", "s"), team=TEAM)
 
-        assert sorted(
+        assert list(
             EmailSuppression.objects.values_list("scope", "reason", "team")
         ) == [
             (
                 EmailSuppression.Scope.ALL,
                 EmailSuppression.Reason.HARD_BOUNCE,
                 TEAM,
-            ),
-            (
-                EmailSuppression.Scope.MARKETING,
-                EmailSuppression.Reason.COMPLAINT,
-                TEAM,
-            ),
+            )
         ]
 
     def test_a_provider_suppression_is_mirrored_for_every_email(self):

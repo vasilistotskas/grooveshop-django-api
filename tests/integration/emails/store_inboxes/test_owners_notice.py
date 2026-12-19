@@ -14,7 +14,7 @@ from django.core import mail
 from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
-from emails import events, inboxes, optout, suppression
+from emails import events, inboxes, optout
 from emails import tasks as email_tasks
 from emails.emails import CHECK_KEY, SUPPRESSED_KEY
 from emails.models import EmailInboxNotice, EmailLog, EmailSuppression
@@ -33,7 +33,6 @@ from tests.utils.store_inboxes import (
     SHOPPER,
     TEAM,
     alert_log,
-    hold_now,
     notices,
     platform_notices,
     provider_event,
@@ -475,25 +474,3 @@ class TestEachOwnerIsToldOnItsOwn:
 
         assert outcome == "skipped_no_recipient"
         assert _marks() == {}
-
-
-def test_suppress_widening_to_all_reports_and_a_repeat_does_not(tenant, owner):
-    """A complaint (marketing) then a hard bounce on an inbox: the widening
-    is when its alerts stop, so that is when the owner hears of it."""
-    log = alert_log()
-    reason, scope = suppression.Reason, suppression.Scope
-
-    suppression.suppress(
-        log, reason=reason.COMPLAINT, scope=scope.MARKETING, **hold_now()
-    )
-    assert mail.outbox == []
-
-    suppression.suppress(
-        log, reason=reason.HARD_BOUNCE, scope=scope.ALL, **hold_now()
-    )
-    assert [m.to for m in notices()] == [[OWNER_ACCOUNT]]
-
-    suppression.suppress(
-        log, reason=reason.PROVIDER, scope=scope.ALL, **hold_now()
-    )
-    assert len(notices()) == 1

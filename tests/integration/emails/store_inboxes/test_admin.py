@@ -55,15 +55,6 @@ class TestTheAdminShowsIt:
         assert "skipped: 1 since" in html
         assert "The platform has been told" in html
 
-    def test_an_inbox_two_teams_hold_is_one_warning(self, tenant, owner):
-        client, _ = staff_client(tenant)
-        suppressed_row(team=EmailSuppression.Team.OWN)
-        suppressed_row()
-
-        html = client.get(reverse("admin:index")).content.decode()
-
-        assert html.count("alerts are not reaching o***@s***.test") == 1
-
     def test_the_store_profile_warns_above_the_setting(self, tenant, owner):
         client, _ = staff_client(tenant)
         suppressed_row()

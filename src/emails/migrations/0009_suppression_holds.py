@@ -1,17 +1,19 @@
-"""Each provider team's hold of an address on its own row (django#1130).
+"""Each provider team's hold of an address on its own row (django#1130),
+first step: the columns and the constraint that key a hold by
+``(address_hash, team, scope)``.
 
-An address can now have several suppressions, one per provider team that
-suppressed it and per scope, plus one of ours alone (``team`` empty), each
-lifted on its own. So ``address_hash`` is no longer unique, and
-``(address_hash, team, scope)`` is.
+``address_hash`` stays unique in this release: the release before it reads
+an address's hold with ``get_or_create(address_hash=...)``, which fails on a
+second row, so nothing writes one until that release is gone. The next
+release drops the unique (``0010_suppression_holds_per_team``).
 
-Deploy-safe while the old release serves (``docs/migrations.md``): dropping
-``unique`` loosens; ``team`` has ``db_default=""`` and ``held_since`` is
-nullable, so the old release's inserts still work; and the old release
-writes at most one row per address (its ``address_hash`` was unique), which
-the new constraint allows, so it is a constraint the serving code obeys
-already (``contract_of`` the old release's newest migration here). The
-table holds a handful of rows, so the constraint is built in place.
+Deploy-safe while the old release serves (``docs/migrations.md``): ``team``
+has ``db_default=""`` and ``held_since`` is nullable, so the old release's
+inserts still work; and the old release writes at most one row per address
+(its ``address_hash`` is unique), which the new constraint allows, so it is
+a constraint the serving code obeys already (``contract_of`` the old
+release's newest migration here). The table holds a handful of rows, so the
+constraint is built in place.
 
 ``EmailSuppressionRemoval`` keeps when a team last removed an address, so a
 suppression event older than the removal, delivered late, cannot suppress
@@ -29,11 +31,6 @@ class Migration(migrations.Migration):
     ]
 
     operations = [
-        migrations.AlterField(
-            model_name="emailsuppression",
-            name="address_hash",
-            field=models.CharField(max_length=64, verbose_name="Address hash"),
-        ),
         migrations.AddField(
             model_name="emailsuppression",
             name="held_since",

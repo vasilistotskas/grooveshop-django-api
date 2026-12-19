@@ -32,6 +32,7 @@ import logging
 from contextlib import AbstractContextManager, nullcontext
 from datetime import datetime
 
+from django.db import IntegrityError
 from django_tenants import utils as tenant_utils
 
 from core.db import locks
@@ -136,6 +137,41 @@ def suppress(
     )
 
 
+def _widen_the_one_row(
+    address_hash: str,
+    *,
+    source_log: EmailLog | None,
+    reason: str,
+    scope: str,
+    team: str,
+    occurred_at: datetime,
+) -> None:
+    """The address already has a hold of another team or scope, and
+    ``address_hash`` is still unique (``0009_suppression_holds``): keep the
+    one row, as the release before this one does, a hold for every email
+    replacing a marketing one and never the reverse. The next release, with
+    the unique dropped, keeps each hold on its own row instead."""
+    row = EmailSuppression.objects.get(address_hash=address_hash)
+    if row.scope == EmailSuppression.Scope.MARKETING and (
+        scope == EmailSuppression.Scope.ALL
+    ):
+        row.scope = scope
+        row.reason = reason
+        row.source_log = source_log
+        row.team = team
+        row.held_since = occurred_at
+        row.save(
+            update_fields=[
+                "scope",
+                "reason",
+                "source_log",
+                "team",
+                "held_since",
+                "updated_at",
+            ]
+        )
+
+
 def hold(
     address_hash: str,
     recipient_masked: str,
@@ -167,17 +203,28 @@ def hold(
                 extra={"email_log_id": source_log.pk if source_log else None},
             )
             return
-        row, created = EmailSuppression.objects.get_or_create(
-            address_hash=address_hash,
-            team=team,
-            scope=scope,
-            defaults={
-                "recipient_masked": recipient_masked,
-                "reason": reason,
-                "source_log": source_log,
-                "held_since": occurred_at,
-            },
-        )
+        try:
+            row, created = EmailSuppression.objects.get_or_create(
+                address_hash=address_hash,
+                team=team,
+                scope=scope,
+                defaults={
+                    "recipient_masked": recipient_masked,
+                    "reason": reason,
+                    "source_log": source_log,
+                    "held_since": occurred_at,
+                },
+            )
+        except IntegrityError:
+            _widen_the_one_row(
+                address_hash,
+                source_log=source_log,
+                reason=reason,
+                scope=scope,
+                team=team,
+                occurred_at=occurred_at,
+            )
+            return
         if created:
             inboxes.report_new_hold(row)
             return

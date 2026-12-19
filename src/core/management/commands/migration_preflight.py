@@ -43,6 +43,7 @@ from django_tenants.utils import get_public_schema_name
 from core.db.migration_safety import Finding, classify
 from core.db.serving_migrations import (
     Keys,
+    migration_files,
     read_serving,
     schema_names,
     use_schema,
@@ -184,10 +185,7 @@ class Command(BaseCommand):
         # Only those: ``execute`` already ran the rest.
         self.check(databases=[DEFAULT_DB_ALIAS], tags=[Tags.database])
         cache: dict[tuple[bool, Keys], Verdict] = {}
-        # Every migration this image has a file for, squashed ones included.
-        files = MigrationLoader(None, load=False)
-        files.load_disk()
-        known = frozenset(files.disk_migrations)
+        known = migration_files()
         executor = MigrationExecutor(connection)
         by_finding: dict[Finding, list[str]] = defaultdict(list)
         try:

@@ -279,16 +279,18 @@ class TestTheRecords(TestCase):
         )
         store.auto_create_schema = False
         store.save()
-        load = MigrationLoader
 
-        class LoaderDuringTheDestroy(load):
-            def __init__(self, connection, *args, **kwargs):
+        class RecorderDuringTheDestroy(MigrationRecorder):
+            def __init__(self, connection: BaseDatabaseWrapper) -> None:
                 if connection.schema_name == "dropped_store":
                     _drop_schema(destroyer, "dropped_store")
-                super().__init__(connection, *args, **kwargs)
+                super().__init__(connection)
 
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(LOADER, LoaderDuringTheDestroy)
+            patch.setattr(
+                "core.db.serving_migrations.MigrationRecorder",
+                RecorderDuringTheDestroy,
+            )
             lines = _record().splitlines()
 
         assert "dropped_store: gone, skipped" in lines
@@ -574,6 +576,30 @@ def _squashed_image(
     return load
 
 
+NAMES_AN_ORIGINAL = ("blog", "9999_after_notification_unique_test")
+# Bound at import, before any test patches ``load_disk``.
+_load_the_squash = _squashed_image(drop=False)
+
+
+def _squash_without_its_originals(self: MigrationLoader) -> None:
+    """``load_disk`` of an image that keeps the squash of ``notification``
+    0021 and 0022 and has deleted the two originals, with a migration of
+    another app that still names 0022."""
+    _load_the_squash(self)
+    del self.disk_migrations[NOTIFICATION_COLUMN]
+    del self.disk_migrations[NOTIFICATION_UNIQUE]
+    blog = {key for key in self.disk_migrations if key[0] == "blog"}
+    depended_on = {
+        dependency
+        for key in blog
+        for dependency in self.disk_migrations[key].dependencies
+    }
+    (blog_leaf,) = blog - depended_on
+    later = migrations.Migration(NAMES_AN_ORIGINAL[1], NAMES_AN_ORIGINAL[0])
+    later.dependencies = [blog_leaf, NOTIFICATION_UNIQUE]
+    self.disk_migrations[NAMES_AN_ORIGINAL] = later
+
+
 class TestASquashedRelease(TestCase):
     """The deploy squashes migrations the record names one by one."""
 
@@ -589,6 +615,22 @@ class TestASquashedRelease(TestCase):
             _out, err = _refusal()
 
         assert _blocks(err) == [DROP_BLOCK]
+
+    def test_a_squash_whose_originals_are_deleted_is_recorded(self):
+        # The image keeps the squash, has deleted its originals, and another
+        # app still names one: the record holds the rows it has files for.
+        recorded = _applied_in_the_graph() - {
+            NOTIFICATION_COLUMN,
+            NOTIFICATION_UNIQUE,
+        }
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                MigrationLoader, "load_disk", _squash_without_its_originals
+            )
+            _record()
+
+        assert _in_public(read_record) == recorded
 
     def test_a_squash_the_record_holds_passes(self):
         with pytest.MonkeyPatch.context() as patch:
@@ -680,19 +722,15 @@ class TestASquashedRelease(TestCase):
 
 
 def _loader_without(*keys: tuple[str, str]) -> type[MigrationLoader]:
-    """A loader whose graph lacks ``keys`` and every migration that depends
+    """A loader whose files lack ``keys`` and every migration that depends
     on them, in any app: an older image, whatever was added since."""
 
     class OlderLoader(MigrationLoader):
-        def build_graph(self) -> None:
-            super().build_graph()
-            newer = {
-                node for key in keys for node in self.graph.backwards_plan(key)
-            }
-            for key in newer:
-                node = self.graph.node_map.pop(key)
-                for parent in node.parents:
-                    parent.children.discard(node)
-                del self.graph.nodes[key]
+        def load_disk(self) -> None:
+            super().load_disk()
+            graph = MigrationLoader(None).graph
+            newer = {node for key in keys for node in graph.backwards_plan(key)}
+            for node in newer:
+                del self.disk_migrations[node]
 
     return OlderLoader

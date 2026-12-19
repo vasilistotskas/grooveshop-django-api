@@ -41,6 +41,7 @@ from django.apps.registry import Apps
 from django.db import DatabaseError, models, transaction
 from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.loader import MigrationLoader
+from django.db.migrations.recorder import MigrationRecorder
 from django_tenants import utils as tenant_utils
 
 from core.db.migration_safety import MigrationKey
@@ -124,14 +125,23 @@ def use_schema(connection: BaseDatabaseWrapper, schema_name: str) -> None:
     connection.set_schema(schema_name, include_public=False)
 
 
+def migration_files() -> Keys:
+    """Every migration this image has a file for, squashes and the
+    originals they replace alike. Read from the files alone: no graph is
+    built, so no dependency on a file since deleted can stop it."""
+    files = MigrationLoader(None, load=False)
+    files.load_disk()
+    return frozenset(files.disk_migrations)
+
+
 def release_keys(connection: BaseDatabaseWrapper) -> Keys:
-    """What this image's migration files name of the migrations the schema
+    """What this image has migration files for of the migrations the schema
     the connection is set to has applied, as ``django_migrations`` lists
-    them. Without the replacements, a squash's originals stay named, so a
-    later image that squashes them reads them as its squash, by Django's
-    own rules (``migration_preflight``)."""
-    loader = MigrationLoader(connection, replace_migrations=False)
-    return frozenset(loader.applied_migrations) & frozenset(loader.graph.nodes)
+    them. A squash's originals stay named as their rows are, so a later
+    image that squashes them reads them as its squash, by Django's own
+    rules (``migration_preflight``)."""
+    applied = MigrationRecorder(connection).applied_migrations()
+    return frozenset(applied) & migration_files()
 
 
 def _has_table(

@@ -615,6 +615,26 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
 
         assert fields["0"]["contentHash"][0]["code"] == "invalid"
 
+    def test_a_version_is_compared_as_sent(self, *_mocks):
+        """A version is the exact string served: never trimmed into the
+        one in force, never a number read as digits."""
+        sent = {
+            "wrapped in whitespace": f" {self._served()[0]['contentHash']}\n",
+            "a number": int("1" * 64),
+        }
+
+        for case, content_hash in sent.items():
+            with self.subTest(case):
+                shown = self._served()
+                shown[0]["contentHash"] = content_hash
+
+                fields = self._refused_field(shown)
+
+                assert fields == {
+                    "0": {"contentHash": [fields["0"]["contentHash"][0]]}
+                }
+                assert fields["0"]["contentHash"][0]["code"] == "invalid"
+
     def test_a_text_left_out_is_refused(self, *_mocks):
         fields = self._refused_field(self._served()[:1])
 

@@ -14,10 +14,12 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from django.core.validators import RegexValidator
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 from rest_framework.utils import html
 
+from core.store_setting_shapes import StrictCharField
 from page_config.legal_documents import CHECKOUT_CONSENT_SLUGS
 
 
@@ -53,8 +55,8 @@ class ShownLegalDocumentSerializer(serializers.Serializer):
         choices=CHECKOUT_CONSENT_SLUGS,
         help_text=_("The legal page's slug."),
     )
-    content_hash = serializers.RegexField(
-        r"^[0-9a-f]{64}\Z",
+    content_hash = StrictCharField(
+        validators=[RegexValidator(r"^[0-9a-f]{64}\Z", code="invalid")],
         help_text=_(
             "The page's contentHashes entry for the order's language, as "
             "served with the text shown."

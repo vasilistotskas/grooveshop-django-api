@@ -107,10 +107,8 @@ withdrawal form of Annex I(B) in the email's language
 (`order.withdrawals.model_form`, the Directive's own words, addressed to the
 seller), and the terms of use the order was last placed under
 (`Order.terms_version`, set by `OrderLegalAcceptanceService.record` at every
-placement, a resumed checkout's included; for an order placed before that
-field, during the deploy, `placed_under_terms` reads its acceptance rows
-instead, the latest in the order's language, until the next release fills
-the field and drops that read), word for word, its relative
+placement, a resumed checkout's included; filled for the orders placed
+before it by `order` `0135`), word for word, its relative
 links made absolute on the store (`resolve_relative_urls`; the recorded text
 is not touched); an order that recorded none (staff created it) gets the
 form alone. Each PDF is rendered

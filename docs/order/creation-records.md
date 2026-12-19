@@ -295,10 +295,9 @@ at the terms of this placement.
   required argument, so
   no order is created without both rows. Orders placed before the field
   existed (`0092_legal_acceptance`, no backfill) have none, and orders
-  placed before `Order.terms_version` existed (`0134`) have rows but no
-  `terms_version`: their confirmation reads the rows
-  (`order.confirmation_documents.placed_under_terms`) until the next release
-  fills the field from them.
+  placed before `Order.terms_version` existed (`0134`) got it from their
+  rows (`0135`): the terms row in the order's language, then the latest by
+  time and id. An order with no rows has none.
 
 ## 3.7 A placed order's lines are a record (`OrderItem.product_name`, `OrderItem.sku`)
 

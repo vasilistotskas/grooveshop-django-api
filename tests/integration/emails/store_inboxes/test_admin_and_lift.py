@@ -1,0 +1,516 @@
+"""The admin's side of a suppressed store inbox (django#1130): the dashboard
+and store-profile alerts, and "Lift and test", which takes the address off
+Resend's list (HTTP mocked at ``requests``), then off ours, then sends it a
+test."""
+
+from __future__ import annotations
+
+import smtplib
+from datetime import timedelta
+from unittest import mock
+
+import pytest
+import requests
+from django.contrib.admin.models import DELETION, LogEntry
+from django.contrib.messages import get_messages
+from django.core import mail
+from django.urls import reverse
+from django.utils import timezone
+
+from core.db.locks import LockWaitRanOut
+from emails import lift, suppression
+from emails.emails import CHECK_KEY
+from emails.models import EmailLog, EmailSuppression, EmailSuppressionRemoval
+from emails.resend import SUPPRESSIONS_URL
+from emails.send import Status
+from tenant.enum import TenantMembershipRole
+from tests.integration.emails.conftest import STORE_INBOX
+from tests.integration.texts.conftest import staff_client
+from tests.utils.store_inboxes import (
+    INBOX_MASKED,
+    PLATFORM_KEY,
+    SHOPPER,
+    STAFF_ALERT,
+    TEAM,
+    lift_via_admin,
+    notices,
+    resend_answer,
+    suppressed_row,
+)
+
+pytestmark = pytest.mark.django_db
+
+
+class TestTheAdminShowsIt:
+    def test_the_dashboard_names_the_setting_and_the_skips(self, tenant, owner):
+        client, _ = staff_client(tenant)
+        row = suppressed_row()
+        # An alert to the inbox counts; the owner's own order email to the
+        # same address does not.
+        for key in (STAFF_ALERT, "order.shipped"):
+            EmailLog.objects.create(
+                type_key=key,
+                status=Status.SKIPPED_SUPPRESSED,
+                recipient_hash=row.address_hash,
+                recipient_masked=INBOX_MASKED,
+            )
+
+        html = client.get(reverse("admin:index")).content.decode()
+
+        assert (
+            "Your store&#x27;s alerts are not reaching o***@s***.test" in html
+        )
+        assert "(Contact Email)" in html
+        assert "skipped: 1 since" in html
+        assert (
+            reverse("admin:emails_emailsuppression_change", args=[row.pk])
+            in html
+        )
+
+    def test_the_store_profile_warns_above_the_setting(self, tenant, owner):
+        client, _ = staff_client(tenant)
+        suppressed_row()
+
+        html = client.get(
+            reverse("admin:tenant_tenant_change", args=[tenant.pk])
+        ).content.decode()
+
+        assert (
+            "Your store&#x27;s alerts are not reaching o***@s***.test" in html
+        )
+
+    def test_no_warning_without_a_suppressed_inbox(self, tenant, owner):
+        client, _ = staff_client(tenant)
+        suppressed_row(SHOPPER)
+        suppressed_row(
+            "owner-emails-store@example.com",
+            scope=EmailSuppression.Scope.MARKETING,
+        )
+
+        dashboard = client.get(reverse("admin:index")).content.decode()
+        profile = client.get(
+            reverse("admin:tenant_tenant_change", args=[tenant.pk])
+        ).content.decode()
+
+        assert "alerts are not reaching" not in dashboard
+        assert "alerts are not reaching" not in profile
+
+
+class TestLiftAndTest:
+    def test_it_lifts_at_resend_then_here_then_tests(
+        self, tenant, owner, resend, settings
+    ):
+        delete, post = resend
+        client, user = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        response = lift_via_admin(client, row)
+
+        assert response.status_code == 200
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        delete.assert_called_once_with(
+            f"{SUPPRESSIONS_URL}/owner@store.test",
+            headers={"Authorization": f"Bearer {PLATFORM_KEY}"},
+            timeout=settings.EMAIL_SEND_TIMEOUT,
+        )
+        assert not EmailSuppression.objects.exists()
+        entry = LogEntry.objects.get(action_flag=DELETION)
+        assert entry.user_id == user.pk
+        assert entry.object_id == str(row.pk)
+        post.assert_called_once()
+        body = post.call_args.kwargs["json"]
+        assert body["to"] == [STORE_INBOX]
+        assert body["subject"] == (
+            "[Test] [Acme Gadgets] Your store's alerts reach o***@s***.test"
+        )
+        test = EmailLog.objects.get(type_key=CHECK_KEY)
+        assert test.status == Status.SENT
+        assert test.is_test is True
+        assert test.triggered_by_staff_id == user.pk
+        assert test.recipient_hash == row.address_hash
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            resend_answer(500, {"name": "application_error"}),
+            resend_answer(422, {"name": "validation_error"}),
+            resend_answer(200, {"object": "suppression", "id": "s_1"}),
+            resend_answer(200, {"deleted": False}),
+        ],
+        ids=["500", "422", "no-confirmation", "deleted-false"],
+    )
+    def test_anything_but_resends_confirmation_keeps_the_row(
+        self, tenant, owner, resend, answer
+    ):
+        delete, post = resend
+        delete.return_value = answer
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        response = lift_via_admin(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_change", args=[row.pk]
+        )
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+        assert not LogEntry.objects.filter(action_flag=DELETION).exists()
+        post.assert_not_called()
+        assert not EmailLog.objects.filter(type_key=CHECK_KEY).exists()
+
+    def test_an_address_resend_does_not_hold_is_lifted_here_and_tested(
+        self, tenant, owner, resend
+    ):
+        """A 404 ``not_found``: Resend's list has no suppression of the
+        address (already removed there), so only ours is left to lift."""
+        delete, post = resend
+        delete.return_value = resend_answer(
+            404, {"name": "not_found", "message": "Suppression not found"}
+        )
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        response = lift_via_admin(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        assert not EmailSuppression.objects.exists()
+        post.assert_called_once()
+        assert post.call_args.kwargs["json"]["to"] == [STORE_INBOX]
+        assert EmailLog.objects.get(type_key=CHECK_KEY).status == Status.SENT
+
+    @pytest.mark.parametrize(
+        "error", [requests.ConnectionError, requests.ConnectTimeout]
+    )
+    def test_an_unreachable_resend_keeps_the_row_and_logs_no_address(
+        self, tenant, owner, resend, caplog, error
+    ):
+        """``requests`` quotes the URL, which holds the address, in its
+        connection errors: none of it may reach the log."""
+        delete, post = resend
+        delete.side_effect = error(
+            "HTTPSConnectionPool(host='api.resend.com', port=443): Max "
+            f"retries exceeded with url: /suppressions/{STORE_INBOX}"
+        )
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        with caplog.at_level("DEBUG"):
+            lift_via_admin(client, row)
+
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+        post.assert_not_called()
+        expected = (
+            "The provider did not lift a suppressed store inbox: Resend "
+            f"could not be reached ({error.__name__})"
+        )
+        assert [
+            r.getMessage() for r in caplog.records if r.name == "emails.admin"
+        ] == [expected]
+        assert STORE_INBOX not in caplog.text
+
+    def test_a_failed_test_send_logs_no_address(
+        self, tenant, owner, resend, settings, caplog
+    ):
+        """An SMTP refusal names the recipient: only its class is logged."""
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        with (
+            mock.patch(
+                "emails.transport.EmailMultiAlternatives.send",
+                side_effect=smtplib.SMTPRecipientsRefused(
+                    {STORE_INBOX: (550, b"no such user")}
+                ),
+            ),
+            caplog.at_level("DEBUG"),
+        ):
+            response = lift_via_admin(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        assert not EmailSuppression.objects.filter(pk=row.pk).exists()
+        admin_records = [r for r in caplog.records if r.name == "emails.admin"]
+        assert [r.getMessage() for r in admin_records] == [
+            "Test of a lifted store inbox failed: SMTPRecipientsRefused"
+        ]
+        assert [r.exc_info for r in admin_records] == [None]
+
+    def test_a_test_refused_for_good_puts_the_row_back(
+        self, tenant, owner, resend, settings
+    ):
+        """An SMTP 5xx at send time: no provider event will suppress the
+        address again, so the row comes back, a hold of ours alone, and
+        the owner, told before, is not told again."""
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+        told = timezone.now() - timedelta(hours=1)
+        EmailSuppression.objects.filter(pk=row.pk).update(
+            owner_notified_at=told
+        )
+        row.refresh_from_db()
+
+        with mock.patch(
+            "emails.transport.EmailMultiAlternatives.send",
+            side_effect=smtplib.SMTPRecipientsRefused(
+                {STORE_INBOX: (550, b"no such user")}
+            ),
+        ):
+            response = lift_via_admin(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_changelist"
+        )
+        back = EmailSuppression.objects.get()
+        assert (
+            back.address_hash,
+            back.recipient_masked,
+            back.reason,
+            back.scope,
+            back.team,
+            back.held_since,
+            back.owner_notified_at,
+        ) == (
+            row.address_hash,
+            row.recipient_masked,
+            row.reason,
+            row.scope,
+            "",
+            None,
+            told,
+        )
+        refused = (
+            f"{INBOX_MASKED} refused the test email, so it is suppressed "
+            "again. The email log has the reason."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            refused
+        ]
+        assert notices() == []
+
+    def test_a_test_resend_rejects_puts_the_row_back(
+        self, tenant, owner, resend
+    ):
+        """A Resend 422 at send time: the message never reaches the list,
+        so no ``email.suppressed`` follows."""
+        _delete, post = resend
+        post.return_value = resend_answer(422, {"name": "validation_error"})
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        lift_via_admin(client, row)
+
+        back = EmailSuppression.objects.get()
+        assert (back.address_hash, back.team) == (row.address_hash, "")
+
+    def test_a_test_that_fails_for_now_leaves_it_lifted(
+        self, tenant, owner, resend, settings
+    ):
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        with mock.patch(
+            "emails.transport.EmailMultiAlternatives.send",
+            side_effect=smtplib.SMTPRecipientsRefused(
+                {STORE_INBOX: (451, b"try again later")}
+            ),
+        ):
+            response = lift_via_admin(client, row)
+
+        assert not EmailSuppression.objects.exists()
+        failed = (
+            f"{INBOX_MASKED} was lifted, but the test email could not be "
+            "sent. The email log has the reason."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [failed]
+
+    def test_a_lift_keeps_the_time_it_was_removed_at_resend(
+        self, tenant, owner, resend
+    ):
+        """A bounce from before the lift, delivered after it, is about the
+        hold the lift removed."""
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+        before = timezone.now()
+
+        lift_via_admin(client, row)
+
+        removal = EmailSuppressionRemoval.objects.get()
+        assert (removal.address_hash, removal.team) == (row.address_hash, TEAM)
+        assert row.held_since < before <= removal.removed_at <= timezone.now()
+        suppression.suppress(
+            EmailLog.objects.get(type_key=CHECK_KEY),
+            reason=suppression.Reason.HARD_BOUNCE,
+            scope=suppression.Scope.ALL,
+            team=TEAM,
+            occurred_at=before,
+        )
+        assert not EmailSuppression.objects.exists()
+
+    def test_a_hold_that_changed_since_it_was_shown_is_not_lifted(
+        self, tenant, owner, resend
+    ):
+        """The address bounced again after the staff member opened the
+        row: nothing is lifted and the provider is not asked."""
+        delete, post = resend
+        _client, user = staff_client(tenant, TenantMembershipRole.OWNER)
+        shown = suppressed_row()
+        EmailSuppression.objects.filter(pk=shown.pk).update(
+            held_since=shown.held_since + timedelta(seconds=1)
+        )
+
+        with pytest.raises(lift.HoldChanged):
+            lift.lift(user, shown, record=lambda rows: None)
+
+        delete.assert_not_called()
+        post.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=shown.pk).exists()
+        assert not EmailSuppressionRemoval.objects.exists()
+
+    @pytest.mark.parametrize(
+        "error",
+        [lift.HoldChanged, LockWaitRanOut("emails:suppression:x")],
+        ids=["changed", "lock-wait"],
+    )
+    def test_the_admin_says_a_changed_address_was_not_lifted(
+        self, tenant, owner, resend, error
+    ):
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        with mock.patch("emails.lift.lift", side_effect=error):
+            response = lift_via_admin(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_change", args=[row.pk]
+        )
+        changed = (
+            "This address changed while you were lifting it, so nothing "
+            "was lifted. Reload the page and try again."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            changed
+        ]
+
+    def test_an_address_another_schema_suppresses_is_refused(
+        self, tenant, owner, resend, held_elsewhere, settings
+    ):
+        delete, post = resend
+        settings.EMAIL_TEST_SENDS_PER_HOUR = 1
+        held_elsewhere.return_value = True
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        response = lift_via_admin(client, row)
+
+        assert response.headers["HX-Redirect"] == reverse(
+            "admin:emails_emailsuppression_change", args=[row.pk]
+        )
+        held_elsewhere.assert_called_once_with(row.address_hash)
+        delete.assert_not_called()
+        post.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+        refusal = (
+            "This address is also suppressed for another store or for the "
+            "platform, which share the email provider's suppression list "
+            "with your store, so only the platform's staff can lift it. "
+            "Contact support."
+        )
+        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+            refusal
+        ]
+
+        # The refusal spent none of the hour's one test: once nothing else
+        # holds the address, the same staff member can lift it.
+        held_elsewhere.return_value = False
+        lift_via_admin(client, row)
+        delete.assert_called_once()
+        assert not EmailSuppression.objects.exists()
+
+    def test_a_store_on_its_own_team_does_not_ask_the_other_schemas(
+        self, tenant, owner, resend, held_elsewhere
+    ):
+        delete, _post = resend
+        held_elsewhere.return_value = True
+        tenant.from_email = "orders@brand.test"
+        tenant.from_email_verified = True
+        tenant.resend_api_key = "re_store_key"
+        tenant.save()
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+
+        lift_via_admin(client, suppressed_row())
+
+        held_elsewhere.assert_not_called()
+        delete.assert_called_once()
+        assert not EmailSuppression.objects.exists()
+
+    def test_a_store_on_its_own_team_lifts_with_its_own_key(
+        self, tenant, owner, resend
+    ):
+        delete, _post = resend
+        tenant.from_email = "orders@brand.test"
+        tenant.from_email_verified = True
+        tenant.resend_api_key = "re_store_key"
+        tenant.save()
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+
+        lift_via_admin(client, suppressed_row())
+
+        assert delete.call_args.kwargs["headers"] == {
+            "Authorization": "Bearer re_store_key"
+        }
+
+    def test_over_smtp_there_is_no_provider_list_to_lift(
+        self, tenant, owner, resend, settings
+    ):
+        delete, _post = resend
+        settings.EMAIL_TRANSPORT = "smtp"
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+
+        lift_via_admin(client, suppressed_row())
+
+        delete.assert_not_called()
+        assert not EmailSuppression.objects.exists()
+        [test] = mail.outbox
+        assert test.to == [STORE_INBOX]
+
+    def test_a_shoppers_row_cannot_be_lifted(self, tenant, owner, resend):
+        delete, _post = resend
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row(SHOPPER)
+
+        response = lift_via_admin(client, row)
+
+        assert response.status_code == 403
+        delete.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+    def test_staff_may_not_lift(self, tenant, owner, resend):
+        delete, _post = resend
+        client, _ = staff_client(tenant, TenantMembershipRole.STAFF)
+        row = suppressed_row()
+
+        response = lift_via_admin(client, row)
+
+        assert response.status_code == 403
+        delete.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()
+
+    def test_it_spends_the_test_allowance_before_resend(
+        self, tenant, owner, resend, settings
+    ):
+        delete, _post = resend
+        settings.EMAIL_TEST_SENDS_PER_HOUR = 0
+        client, _ = staff_client(tenant, TenantMembershipRole.OWNER)
+        row = suppressed_row()
+
+        lift_via_admin(client, row)
+
+        delete.assert_not_called()
+        assert EmailSuppression.objects.filter(pk=row.pk).exists()

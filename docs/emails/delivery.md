@@ -414,7 +414,8 @@ tables (`src/devtools/anonymise/rules.py`).
 - `tests/integration/emails/test_resend_setup_guard.py`: who is lacking a key
   (one query), the system check and `migration_preflight` failing, the
   `Tenant.clean` refusal, both dashboards and their roles.
-- `tests/integration/emails/test_store_inboxes.py`: which types go to the
+- `tests/integration/emails/store_inboxes/` (shared helpers in
+  `tests/utils/store_inboxes.py`): which types go to the
   inboxes, the owners' notice (each event that writes the row, the widening,
   the interval and the task it does not queue, a suppressed owner address
   skipped, each owner told on their own, the stamp only after a sent notice),

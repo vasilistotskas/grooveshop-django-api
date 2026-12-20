@@ -16,14 +16,26 @@ swapped, ``Cookie`` never entered the key and a session-authenticated
 staff response was served to the next anonymous caller for the whole
 TTL.
 
+``timeout`` is how long an entry is kept, whatever the response says:
+``cache_page`` passes it to ``CacheMiddleware`` as ``page_timeout``,
+which takes precedence over the response's ``Cache-Control: max-age``.
+An answer that stops holding at a moment it computes itself (a delivery
+date that moves at the dispatch cutoff) passes ``timeout=None`` and sets
+its own ``max-age``: the middleware then keeps the entry for exactly
+that long. Such a method must set it on every response it returns
+(:func:`requires_max_age`).
+
 In test mode or when ``settings.DISABLE_CACHE`` is True the decorator is
 a no-op so tests are never affected by cache residue.
 """
 
 import sys
+from functools import wraps
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.http import QueryDict
+from django.utils.cache import get_max_age
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import cache_page
 from django.views.decorators.vary import vary_on_headers
@@ -85,6 +97,29 @@ def response_cache_key_prefix(class_name: str, method_name: str) -> str:
     return f"{settings.RELEASE_VERSION}.{class_name}_{method_name}"
 
 
+def requires_max_age(func):
+    """Refuse a response that does not say how long it may be cached.
+
+    For a method cached with ``timeout=None``: without a page timeout,
+    ``UpdateCacheMiddleware`` keeps the entry for the response's
+    ``max-age``, and for ``CACHE_MIDDLEWARE_SECONDS`` when it has none,
+    a lifetime nobody chose for that answer.
+    """
+
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        response = func(*args, **kwargs)
+        if get_max_age(response) is None:
+            raise ImproperlyConfigured(
+                f"{func.__qualname__} is cached for the max-age it "
+                "states (cache_methods(None, ...)) and returned a "
+                "response without one: set Cache-Control max-age on it."
+            )
+        return response
+
+    return wrapper
+
+
 def cache_methods(timeout, methods, *, cache=None):
     def class_decorator(cls):
         if cls not in cache_methods_registry:
@@ -132,6 +167,9 @@ def cache_methods(timeout, methods, *, cache=None):
             # that one itself in ``learn_cache_key``. Session auth was
             # not, and ``SessionAuthentication`` is in
             # ``DEFAULT_AUTHENTICATION_CLASSES``.
+            # With no fixed timeout the response's own ``max-age`` is the
+            # entry's lifetime, so a response must carry one.
+            func = requires_max_age(func) if timeout is None else func
             decorated_func = method_decorator(cache_decorator)(
                 method_decorator(vary_decorator)(func)
             )

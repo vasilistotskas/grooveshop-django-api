@@ -210,12 +210,14 @@ class TestPrivacyServerLogsSection(TestCase):
         assert _body() == own
 
     def test_skips_the_public_schema(self):
-        _seed(_previous())
+        """Seeded under the fallback identity, the one a schema without a
+        tenant row resolves to, so only the skip keeps it as it is."""
+        seeded = _previous(*migration_module._fallback_identity())
+        _seed(seeded)
 
         _run(get_public_schema_name())
 
-        assert _body() == _previous()
-        assert _page().legal_text_revision is None
+        assert (_body(), _page().legal_text_revision) == (seeded, None)
 
     def test_is_idempotent(self):
         _seed(_previous())

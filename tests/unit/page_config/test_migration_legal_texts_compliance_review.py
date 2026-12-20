@@ -242,12 +242,18 @@ class TestLegalTextsRewrite(TestCase):
         ) == (_previous("privacy"), 3, updated_at)
 
     def test_skips_the_public_schema(self):
-        _seed("terms", _previous("terms"))
+        """Seeded under the fallback identity, the one a schema without a
+        tenant row resolves to, so only the skip keeps it as it is."""
+        fallback = migration_module._SERVER_LOGS._fallback_identity()
+        seeded = _previous("terms", *fallback)
+        _seed("terms", seeded)
 
         _run(get_public_schema_name())
 
-        assert _body("terms") == _previous("terms")
-        assert _page("terms").legal_text_revision is None
+        assert (_body("terms"), _page("terms").legal_text_revision) == (
+            seeded,
+            None,
+        )
 
     def test_is_idempotent(self):
         for slug in SLUGS:

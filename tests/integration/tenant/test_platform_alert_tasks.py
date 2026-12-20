@@ -223,35 +223,35 @@ class TestMonitorSystemHealthTask:
 @pytest.mark.django_db
 class TestScheduledDatabaseBackupTask:
     @patch("tenant.tasks.backup_database_task")
-    @patch("tenant.tasks.cleanup_old_backups")
     @patch("tenant.tasks.logger")
-    def test_scheduled_backup_success(
-        self, mock_logger, mock_cleanup, mock_backup
-    ):
-        mock_chain = Mock()
-        with patch("celery.chain", return_value=mock_chain):
-            result = scheduled_database_backup()
+    @override_settings(DATABASE_DUMP_DIR="dumps")
+    def test_scheduled_backup_success(self, mock_logger, mock_backup):
+        """The dump is queued alone, into the dump folder's ``scheduled``
+        folder: pruning is ``cleanup-old-backups``' own daily job."""
+        result = scheduled_database_backup()
 
         assert result["status"] == "dispatched"
-        mock_chain.apply_async.assert_called_once()
+        mock_backup.apply_async.assert_called_once_with(
+            kwargs={
+                "output_dir": "dumps/scheduled",
+                "filename": result["filename"],
+                "compress": True,
+                "format_type": "custom",
+            }
+        )
 
     @patch("tenant.tasks.backup_database_task")
-    @patch("tenant.tasks.cleanup_old_backups")
     @patch("tenant.tasks.logger")
     @override_settings(
         DEFAULT_FROM_EMAIL="admin@example.com",
         ADMINS=["admin@example.com"],
         LANGUAGE_CODE="en",
     )
-    def test_scheduled_backup_chain_failure(
-        self, mock_logger, mock_cleanup, mock_backup
-    ):
-        mock_chain = Mock()
-        mock_chain.apply_async.side_effect = Exception("Broker unreachable")
+    def test_scheduled_backup_dispatch_failure(self, mock_logger, mock_backup):
+        mock_backup.apply_async.side_effect = Exception("Broker unreachable")
 
-        with patch("celery.chain", return_value=mock_chain):
-            with pytest.raises(Exception, match="Broker unreachable"):
-                scheduled_database_backup()
+        with pytest.raises(Exception, match="Broker unreachable"):
+            scheduled_database_backup()
 
         [message] = mail.outbox
         assert message.to == ["admin@example.com"]
@@ -259,17 +259,14 @@ class TestScheduledDatabaseBackupTask:
         assert "Broker unreachable" in message.body
 
     @patch("tenant.tasks.backup_database_task")
-    @patch("tenant.tasks.cleanup_old_backups")
     @patch("tenant.tasks.logger")
     @override_settings(ADMINS=["admin@example.com"])
     def test_a_failed_alert_does_not_mask_the_backup_failure(
-        self, mock_logger, mock_cleanup, mock_backup
+        self, mock_logger, mock_backup
     ):
-        mock_chain = Mock()
-        mock_chain.apply_async.side_effect = Exception("Broker unreachable")
+        mock_backup.apply_async.side_effect = Exception("Broker unreachable")
 
         with (
-            patch("celery.chain", return_value=mock_chain),
             patch("tenant.tasks.send_email", side_effect=OSError("smtp down")),
             pytest.raises(Exception, match="Broker unreachable"),
         ):

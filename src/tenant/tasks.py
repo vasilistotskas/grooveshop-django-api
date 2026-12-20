@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-import celery
 from django import db as django_db
 from django import urls as django_urls
 from django.conf import settings
@@ -28,7 +27,7 @@ from core.retry import (
     TRANSIENT_HTTP_ERRORS,
     TRANSIENT_NETWORK_ERRORS,
 )
-from core.tasks import backup_database_task, cleanup_old_backups
+from core.tasks import backup_database_task
 from devtools import tasks as devtools_tasks
 from emails.send import send_email
 from order.enum.status import PaymentStatus
@@ -907,21 +906,21 @@ def scheduled_database_backup():
 
         logger.info("Starting scheduled database backup")
 
-        # Use Celery chain to avoid blocking the worker with .get()
-        celery.chain(
-            backup_database_task.s(
-                output_dir="backups/scheduled",
-                filename=filename,
-                compress=True,
-                format_type="custom",
-            ),
-            cleanup_old_backups.si(days=7, backup_dir="backups/scheduled"),
-        ).apply_async()
+        # Queued, not run here, so the worker is not held by pg_dump. Old
+        # dumps are pruned by ``cleanup-old-backups`` on its own schedule.
+        backup_database_task.apply_async(
+            kwargs={
+                "output_dir": f"{settings.DATABASE_DUMP_DIR}/scheduled",
+                "filename": filename,
+                "compress": True,
+                "format_type": "custom",
+            }
+        )
 
-        logger.info("Scheduled database backup chain dispatched")
+        logger.info("Scheduled database backup dispatched")
         return {
             "status": "dispatched",
-            "message": "Backup task chain started",
+            "message": "Backup task started",
             "filename": filename,
         }
 

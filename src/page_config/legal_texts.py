@@ -78,11 +78,11 @@ PRIVACY_SERVER_LOGS_SECTION: dict[str, str] = {
 # jurisdiction (the Cloudflare row of
 # ``legal_disclosures.PLATFORM_RECIPIENTS``) with 7 daily and 4 weekly
 # restore points. Five weeks, not four: a deleted row lives on in the
-# nightly database dumps for 7 days (``scheduled_database_backup`` keeps
-# them that long), so the weekly restore point taken up to 6 days after
-# the deletion still holds it, and that point is kept 4 weeks. Change any
-# of these and this text changes with it, as a new ``LEGAL_TEXT_UPDATES``
-# revision.
+# database dumps for 7 days (``DATABASE_DUMP_RETENTION_DAYS``, which
+# ``cleanup_old_backups`` applies to every dump on the volume), so the
+# weekly restore point taken up to 6 days after the deletion still holds
+# it, and that point is kept 4 weeks. Change any of these and this text
+# changes with it, as a new ``LEGAL_TEXT_UPDATES`` revision.
 PRIVACY_BACKUPS_RETENTION: dict[str, str] = {
     "el": "<p>Τα δεδομένα που διαγράφονται παραμένουν, για διάστημα έως πέντε εβδομάδων περίπου, στα κρυπτογραφημένα αντίγραφα ασφαλείας που τηρεί ο πάροχος της πλατφόρμας για την αποκατάσταση του ιστοτόπου και των δεδομένων του σε περίπτωση βλάβης, και στη συνέχεια διαγράφονται αυτόματα μαζί με τα αντίγραφα αυτά.</p>",
     "en": "<p>Data that are deleted remain, for up to about five weeks, in the encrypted backup copies the platform's provider keeps to restore the site and its data after a failure, and are then deleted automatically along with those copies.</p>",

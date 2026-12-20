@@ -493,7 +493,10 @@ def clear_development_log_files_task(days=7):
     retry_jitter=True,
 )
 def backup_database_task(
-    output_dir="backups", filename=None, compress=False, format_type="custom"
+    output_dir=settings.DATABASE_DUMP_DIR,
+    filename=None,
+    compress=False,
+    format_type="custom",
 ):
     try:
         logger.info(
@@ -583,8 +586,8 @@ def backup_database_task(
         # A failed dump has to surface as a FAILED task. Catching
         # CommandError here and returning ``{"status": "error"}`` made
         # Celery record SUCCESS, MonitoredTask.on_success log "completed
-        # successfully", the autoretry never fire, and the chained
-        # cleanup_old_backups keep pruning the retention window — so a
+        # successfully", the autoretry never fire, and the cleanup then
+        # chained to it keep pruning the retention window — so a
         # pg_dump/server major mismatch went unnoticed for a week while
         # the backup PVC drained to zero (2026-09-02).
         logger.exception("Database backup failed")
@@ -597,14 +600,19 @@ def backup_database_task(
     autoretry_for=TRANSIENT_ERRORS,
     retry_backoff=True,
 )
-def cleanup_old_backups(days=30, backup_dir="backups"):
-    try:
-        # Handle both relative and absolute paths
-        if Path(backup_dir).is_absolute():
-            backup_path = Path(backup_dir)
-        else:
-            backup_path = Path(settings.BASE_DIR) / backup_dir
+def cleanup_old_backups():
+    """Delete every file under ``DATABASE_DUMP_DIR``, in any folder, older
+    than ``DATABASE_DUMP_RETENTION_DAYS``.
 
+    One rule for the whole volume, so the retention the privacy policy
+    states holds for every dump: the nightly ones, a hand-run
+    ``backup_database`` in the root or in a folder of its own. It used to
+    prune the nightly folder after each dump and the root's own files
+    weekly at 30 days, which left a dump in any other folder for good.
+    """
+    backup_path = Path(settings.BASE_DIR) / settings.DATABASE_DUMP_DIR
+    days = settings.DATABASE_DUMP_RETENTION_DAYS
+    try:
         if not backup_path.exists():
             logger.warning(f"Backup directory does not exist: {backup_path}")
             return {
@@ -621,9 +629,10 @@ def cleanup_old_backups(days=30, backup_dir="backups"):
             f"Cleaning up backup files older than {days} days in {backup_path}"
         )
 
-        for backup_file in backup_path.iterdir():
+        for backup_file in backup_path.rglob("*"):
             if not backup_file.is_file():
                 continue
+            name = str(backup_file.relative_to(backup_path))
 
             try:
                 file_mtime = backup_file.stat().st_mtime
@@ -637,7 +646,7 @@ def cleanup_old_backups(days=30, backup_dir="backups"):
 
                     deleted_files.append(
                         {
-                            "filename": backup_file.name,
+                            "filename": name,
                             "size": file_size,
                             "modified": file_date.isoformat(),
                         }
@@ -645,9 +654,7 @@ def cleanup_old_backups(days=30, backup_dir="backups"):
                     total_size_freed += file_size
 
             except OSError as e:
-                logger.error(
-                    f"Error processing backup file {backup_file.name}: {e}"
-                )
+                logger.error(f"Error processing backup file {name}: {e}")
 
         message = f"Cleaned up {len(deleted_files)} old backup files, freed {total_size_freed:,} bytes"
 

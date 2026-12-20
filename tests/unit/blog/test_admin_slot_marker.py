@@ -136,3 +136,13 @@ def test_greek_tinymce_pack_translates_the_slot_marker_label():
         entries["Place of the inside-the-article section"]
         == "Θέση ενότητας μέσα στο άρθρο"
     )
+    assert (
+        entries[
+            "The place of the inside-the-article section needs text above and "
+            "below it. Put the cursor in a paragraph that has more text after "
+            "it."
+        ]
+        == "Η θέση της ενότητας μέσα στο άρθρο χρειάζεται κείμενο από πάνω "
+        "και από κάτω. Βάλτε τον κέρσορα σε μια παράγραφο που έχει κι άλλο "
+        "κείμενο μετά."
+    )

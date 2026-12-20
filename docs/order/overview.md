@@ -88,22 +88,27 @@ A guest order has no account and keeps the email it was placed with. When an
 account proves it owns that address, its guest orders become the account's, as
 the newsletter subscriptions do (`claim_guest_subscriptions`):
 `order.guest_claim.claim_guest_orders`, called from `src/user/signals.py` by
-allauth's `email_confirmed` (a verified address) and, for a social signup whose
-address arrives verified, `user_signed_up`.
+allauth's `email_confirmed` (a verified address, through
+`user.services.mailbox_proof`) and, for a social signup whose address arrives
+verified, `user_signed_up`.
 
 - **Only a verified address.** An order holds its buyer's name, address and
   phone, so an address typed into a signup form and never confirmed attaches
   nothing. Only an order with no account moves, and only to the account that
   verified the address: an order that has an owner is never touched.
-- **A sign-in code hands the account to the mailbox.** A sign-in or
-  reauthentication code verifies the address it went to, which may be an
-  address the account had not verified. When it does, every way into the
-  account set up before ends (`user.services.mailbox_proof`, from
-  `user.signals.end_prior_access_on_code_proof`): the password, provider links,
-  authenticators, other sessions and Knox tokens. The account's owner from then
-  on is whoever holds the mailbox, and they set a password again by code.
-  A password reset by code would verify an address without that step, so it
-  stays off (`ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED`).
+- **What the proof hands over** (`user.services.mailbox_proof`, from
+  `user.signals.address_proven`). An address added to an account that already
+  has a verified one brings its guest orders only when the account's own
+  signed-in session verifies it (adding an address in the account's settings);
+  verified any other way, it attaches nothing. The first verified address of an
+  account brings them always, and unless the session that verifies it also
+  created the account, the account then belongs to the mailbox owner: every way
+  in set up before ends (the password, provider links, authenticators, other
+  sessions, API and agent tokens), and what the verifying session set up itself
+  (the password a reset link set, the provider link it connected) stays.
+  A reset link verifies the address it went to when the account has no
+  verified address and that one address (`on_password_reset`). Staff marking an
+  address verified in the admin attaches nothing.
 - **The store's own orders.** The table is per store and the signal runs in the
   store's schema. The address is compared ASCII case aside
   (`email__same_mailbox`, `lower(email COLLATE "C")`). No index serves that

@@ -27,6 +27,7 @@ from order import guest_claim
 from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.subscription import SubscriptionTopic, UserSubscription
+from user.services import mailbox_proof
 from user.services.subscription import (
     claim_guest_subscriptions,
     subscribe_account,
@@ -121,6 +122,39 @@ def _broadcast_force_logout(user) -> None:
     active now, which the task's group name is built from.
     """
     dispatch_on_commit(tasks.push_force_logout, [user.pk, time.time()])
+
+
+@receiver(
+    authentication_step_completed,
+    dispatch_uid="user.end_prior_access_on_code_proof",
+)
+def end_prior_access_on_code_proof(sender, request, user, method, **kwargs):
+    """A sign-in or reauthentication code that proves an address the
+    account has not verified hands the account to that mailbox
+    (``user.services.mailbox_proof``).
+
+    allauth sends this step right before it verifies the code's address,
+    so the address still reads unverified here. A code through a verified
+    address changes nothing. A password reset by code verifies its address
+    without this step: ``ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED`` stays off
+    (``tests/integration/user/test_code_proof_ends_prior_access.py``).
+    """
+    email = kwargs.get("email")
+    if method != "code" or not email:
+        return
+    try:
+        address = EmailAddress.objects.get_for_user(user, email)
+    except EmailAddress.DoesNotExist:
+        return
+    if address.verified:
+        return
+    ended = mailbox_proof.end_prior_access(user)
+    revoked = _revoke_knox_tokens(user)
+    logger.info(
+        "Auth: a code proved an unverified address; earlier access ended",
+        extra={"user_id": user.pk, "revoked_count": revoked, **ended},
+    )
+    _broadcast_force_logout(user)
 
 
 @receiver(

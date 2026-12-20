@@ -5,20 +5,39 @@ product and category descriptions, blog bodies and author bios, content
 pages, payment instructions. One `pre_save` runs on every write path (the
 admin, DRF, a shell, a command), in this order:
 
-1. **Refuse lost content.** `core.utils.sanitize.lost_content` names any
-   element, link address or media address the policy would drop; the save
-   raises instead of silently stripping it.
+1. **Refuse lost content and invalid slot markers.** `RichTextField.pre_save`
+   runs `self.run_validators(value)`. `validate_rich_text` calls
+   `core.utils.sanitize.lost_content`, which names any element, link address,
+   media address, or `data-builder-slot` marker holding visible content
+   (`has_visible_content`) the policy would drop; the save raises instead of
+   silently stripping it (a non-empty marker raises `slot_marker_content`;
+   other lost markup raises `unsupported_markup`, plus `unsupported_embed`
+   for unsupported video embeds). `BlogPostTranslation.body` alone also
+   carries the placement rules (`src/blog/validators.py`) and the editor
+   button (`src/blog/admin.py`), refusing a nested marker
+   (`slot_marker_nested`), more than one marker (`slot_marker_repeated`), or
+   a top-level marker without visible content on both sides
+   (`slot_marker_edge`).
 2. **Sanitise.** `sanitize_html` reduces the markup to the allowlist in
    `src/core/utils/sanitize.py`. Residue no reader sees (`data-*`, event
    handlers, CSS custom properties such as Dark Reader's
    `--darkreader-inline-color` in a `style`) is dropped without refusing,
-   and so is the text's own typography (next section).
-3. **Drop empty headings.** `core.utils.sanitize.drop_empty_headings`: the
+   and so is the text's own typography (next section). The allowlist keeps
+   `data-builder-slot="blog-post-middle"` on `div` for the inside-the-article
+   section marker.
+3. **Empty builder slots.** `core.utils.sanitize.empty_builder_slots` (via
+   `stored_rich_text`): every `RichTextField` save stores
+   `<div data-builder-slot="blog-post-middle"></div>` empty, removing editor
+   padding (`&nbsp;`, `<br>`, empty paragraphs, whitespace) and any inner
+   content on paths that skip validation. Builder rich text
+   (`src/builder/validation.py`) does not run `empty_builder_slots`, so it
+   does not empty markers.
+4. **Drop empty headings.** `core.utils.sanitize.drop_empty_headings`: the
    editor leaves `<h2 id="..."></h2>` behind when a heading's text is moved.
    A screen reader announces it and it is a hole in the page's outline. Not
    part of `sanitize_html`, so step 1 does not refuse it; a heading holding
    an image stays.
-4. **Record image sizes.** `core.utils.rich_text_images.record_natural_sizes`.
+5. **Record image sizes.** `core.utils.rich_text_images.record_natural_sizes`.
 
 The storefront re-sanitises the same markup on render, so it can only ever
 show less than what is stored.
@@ -60,8 +79,10 @@ A comment in a `style` is removed with them, and a property name spelled with
 a CSS escape is dropped: a browser reads `font-size/**/: 14pt` and
 `font-s9ze: 14pt` as a type size.
 
-The page builder's rich-text settings pass the same sanitiser when a draft is
-saved (`src/builder/validation.py`). Builder documents are not backfilled:
+The page builder's rich-text settings pass `validate_rich_text`,
+`sanitize_html` and `record_natural_sizes` when a draft is saved
+(`src/builder/validation.py`); builder rich text does not empty slot markers
+or run the blog placement rules. Builder documents are not backfilled:
 versions and releases are immutable, so a setting saved earlier keeps its
 typeface until it is edited.
 The storefront therefore keeps its own rule that ignores a typeface and a
@@ -74,7 +95,7 @@ Those percentages are the author's layout, not pixels, so the markup does not
 say how big the picture is and the storefront cannot ask the media service for
 a size that fits the screen or reserve the space.
 
-Step 4 adds the file's real size beside the author's attributes:
+Step 5 adds the file's real size beside the author's attributes:
 
 ```html
 <img src="https://static.example/media/shop/uploads/tinymce/a.png"
@@ -138,4 +159,5 @@ change.)
 
 Source: `src/core/fields/rich_text.py`, `src/core/utils/sanitize.py`,
 `src/core/utils/rich_text_images.py`, `src/core/utils/html_text.py`,
-`src/core/management/commands/normalise_rich_text.py`.
+`src/core/management/commands/normalise_rich_text.py`,
+`src/blog/validators.py`, `src/builder/validation.py`.

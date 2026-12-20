@@ -36,6 +36,7 @@ jobs:
       - name: Shell syntax
         run: |
           sh -n api-contract/api-contract.sh
+          bash -n api-contract/pr-scope.sh
           bash -n api-contract/tests/compare.sh
           bash -n api-contract/tests/replay.sh
 

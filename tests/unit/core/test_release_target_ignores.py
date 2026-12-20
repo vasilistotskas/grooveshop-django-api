@@ -17,6 +17,7 @@ import subprocess
 import tomllib
 from pathlib import Path
 
+import pytest
 import yaml
 from semantic_release.const import DEFAULT_COMMIT_AUTHOR
 
@@ -287,17 +288,25 @@ case "$*" in
     [[ -n ${JOBS_API_ERROR:-} ]] && exit 1
     cat "$JOBS_FILE" ;;
   *"/actions/runs?"*) echo "123 https://example.test/runs/123" ;;
-  *) echo "tree-of-both" ;;
+  *"/commits/"*)
+    [[ -n ${TREES_API_ERROR:-} ]] && { echo "gh: HTTP 502" >&2; exit 1; }
+    case "$*" in
+      *"/commits/$HEAD"*) echo "$HEAD_TREE" ;;
+      *) echo "$SHA_TREE" ;;
+    esac ;;
 esac
 """
 
 _SHA = "a" * 40
 _BEFORE = "b" * 40
 _HEAD = "c" * 40
+_TREE = "d" * 40
 _TESTS_RAN = {job: "success" for job in _required_jobs()}
 
 
-def _certify(tmp_path: Path, jobs: dict[str, str], **env: str) -> str:
+def _run_certify(
+    tmp_path: Path, jobs: dict[str, str], **env: str
+) -> subprocess.CompletedProcess[str]:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(parents=True)
     gh = bin_dir / "gh"
@@ -309,7 +318,7 @@ def _certify(tmp_path: Path, jobs: dict[str, str], **env: str) -> str:
         encoding="utf-8",
         newline="\n",
     )
-    result = subprocess.run(
+    return subprocess.run(
         [
             shutil.which("bash") or "bash",
             str(_SCRIPTS / "tested_in_pr.sh"),
@@ -324,11 +333,16 @@ def _certify(tmp_path: Path, jobs: dict[str, str], **env: str) -> str:
             "GITHUB_REPOSITORY": "owner/repo",
             "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/ci.yml@x",
             "HEAD": _HEAD,
+            "HEAD_TREE": _TREE,
+            "SHA_TREE": _TREE,
             "JOBS_FILE": str(jobs_file),
             **env,
         },
     )
-    return result.stdout
+
+
+def _certify(tmp_path: Path, jobs: dict[str, str], **env: str) -> str:
+    return _run_certify(tmp_path, jobs, **env).stdout
 
 
 def test_a_full_green_run_is_a_certificate(tmp_path):
@@ -365,9 +379,123 @@ def test_an_api_error_certifies_nothing(tmp_path):
     assert "tested=true" not in out
 
 
+def test_two_failed_tree_reads_certify_nothing(tmp_path):
+    """Two failed reads are two empty trees: they must not compare equal."""
+    result = _run_certify(tmp_path, _TESTS_RAN, TREES_API_ERROR="1")
+
+    assert result.returncode != 0
+    assert result.stdout == ""
+
+
+def test_a_tree_that_is_no_sha_certifies_nothing(tmp_path):
+    result = _run_certify(
+        tmp_path, _TESTS_RAN, HEAD_TREE="not a sha", SHA_TREE="not a sha"
+    )
+
+    assert result.returncode != 0
+    assert result.stdout == ""
+
+
+def test_a_merged_tree_that_differs_is_no_certificate(tmp_path):
+    result = _run_certify(tmp_path, _TESTS_RAN, SHA_TREE="e" * 40)
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == "tested=false"
+
+
 def test_a_non_ascii_docs_path_is_docs(tmp_path):
     """git quotes such a path without ``-z``, which would read as code."""
     repo = _repo_with_change(
         tmp_path, lambda r: (r / "docs" / "\u00e9.md").write_text("x\n")
     )
     assert _detect(repo).stdout.strip() == "code=false"
+
+
+_STUB_GIT = r"""#!/usr/bin/env bash
+case "$FAIL_GIT" in
+  rev-list) [[ $1 == rev-list ]] && exit 128 ;;
+  # The per-commit listing names ``<commit>^1``; the range listing does not.
+  commit) [[ $1 == diff && $* == *'^1'* ]] && exit 128 ;;
+  range) [[ $1 == diff && $* != *'^1'* ]] && exit 128 ;;
+esac
+exec "$REAL_GIT" "$@"
+"""
+
+
+def _release_target(
+    tmp_path: Path, *, fail_git: str = ""
+) -> subprocess.CompletedProcess[str]:
+    """Run ``release_target.sh`` on a main that moved by one docs commit.
+
+    ``fail_git`` names the listing a stub ``git`` refuses (``rev-list``,
+    ``commit`` or ``range``); ``""`` lets every command through.
+    """
+    origin = tmp_path / "origin.git"
+    work = tmp_path / "work"
+    subprocess.run(
+        ["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True
+    )
+    (work / "src").mkdir(parents=True)
+    (work / "docs").mkdir()
+    _git(work, "init", "-q", "-b", "main")
+    _git(work, "remote", "add", "origin", str(origin))
+    (work / "src" / "a.py").write_text("a = 1\n")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-q", "-m", "tested")
+    tested = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    (work / "docs" / "a.md").write_text("docs\n")
+    _git(work, "add", "-A")
+    _git(work, "commit", "-q", "-m", "docs only")
+    _git(work, "push", "-q", "origin", "main")
+
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    git = bin_dir / "git"
+    git.write_text(_STUB_GIT, encoding="utf-8", newline="\n")
+    git.chmod(0o755)
+    return subprocess.run(
+        [
+            shutil.which("bash") or "bash",
+            str(_SCRIPTS / "release_target.sh"),
+            tested,
+        ],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=False,
+        env={
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "REAL_GIT": shutil.which("git") or "git",
+            "FAIL_GIT": fail_git,
+            "GITHUB_REPOSITORY": "owner/repo",
+            "GITHUB_WORKFLOW_REF": "owner/repo/.github/workflows/ci.yml@x",
+            "HOME": str(tmp_path),
+        },
+    )
+
+
+def test_a_docs_only_move_of_main_releases_from_the_tip(tmp_path):
+    """The baseline the failure tests below diverge from."""
+    result = _release_target(tmp_path)
+
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert lines[0] == "release=true"
+    assert re.fullmatch(r"ref=[0-9a-f]{40}", lines[1])
+    assert len(lines) == 2
+
+
+@pytest.mark.parametrize("listing", ["rev-list", "commit", "range"])
+def test_a_failed_git_listing_releases_nothing(tmp_path, listing):
+    """A listing that fails is not an empty one, whichever loop reads it."""
+    result = _release_target(tmp_path, fail_git=listing)
+
+    assert result.returncode == 1
+    assert "release=" not in result.stdout
+    assert result.stdout.startswith("::error::cannot list the ")

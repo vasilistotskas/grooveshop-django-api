@@ -35,7 +35,7 @@ class ProductShippingEstimateSerializer(serializers.Serializer):
     currency = serializers.CharField(
         source="price.currency",
         max_length=3,
-        help_text=_("Currency of ``price`` and ``free_shipping_threshold``."),
+        help_text=_("Currency of ``price`` and ``freeShippingThreshold``."),
     )
     free = serializers.BooleanField(
         help_text=_("The product ships free on its own: ``price`` is 0."),
@@ -64,11 +64,11 @@ class ProductShippingEstimateSerializer(serializers.Serializer):
     estimated_delivery_valid_until = serializers.DateTimeField(
         allow_null=True,
         help_text=_(
-            "The moment ``estimated_delivery`` stops holding: the dispatch "
+            "The moment ``estimatedDelivery`` stops holding: the dispatch "
             "cutoff of its dispatch day, or the midnight ending that day "
             "when the store has none. An order placed from then on is "
             "dispatched on a later day, so a copy of this answer is not "
-            "shown after it. Null exactly when ``estimated_delivery`` is."
+            "shown after it. Null exactly when ``estimatedDelivery`` is."
         ),
     )
 

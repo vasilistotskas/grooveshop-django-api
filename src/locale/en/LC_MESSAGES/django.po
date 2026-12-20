@@ -4275,6 +4275,9 @@ msgstr "Currency"
 msgid "Currency must match the store's own currency (%(currency)s)."
 msgstr "Currency must match the store's own currency (%(currency)s)."
 
+msgid "Currency of ``price`` and ``freeShippingThreshold``."
+msgstr "Currency of ``price`` and ``freeShippingThreshold``."
+
 msgid "Currency of ``price`` and ``free_shipping_threshold``."
 msgstr "Currency of ``price`` and ``free_shipping_threshold``."
 
@@ -16197,8 +16200,8 @@ msgstr "The model ID exactly as the chosen provider names it. Leave empty to dis
 msgid "The model of the object the change made or changed. Empty until a proposal is applied."
 msgstr "The model of the object the change made or changed. Empty until a proposal is applied."
 
-msgid "The moment ``estimated_delivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimated_delivery`` is."
-msgstr "The moment ``estimated_delivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimated_delivery`` is."
+msgid "The moment ``estimatedDelivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimatedDelivery`` is."
+msgstr "The moment ``estimatedDelivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimatedDelivery`` is."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "The money beyond the receipt and the goods short of it are acknowledged."

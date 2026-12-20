@@ -54304,7 +54304,7 @@ components:
             δωρεάν αποστολής.
         currency:
           type: string
-          description: Νόμισμα των ``price`` και ``free_shipping_threshold``.
+          description: Νόμισμα των ``price`` και ``freeShippingThreshold``.
           maxLength: 3
         free:
           type: boolean
@@ -54336,12 +54336,12 @@ components:
           type: string
           format: date-time
           nullable: true
-          description: 'Η στιγμή από την οποία το ``estimated_delivery`` παύει να
-            ισχύει: η ώρα αποκοπής της ημέρας αποστολής του ή, όταν το κατάστημα δεν
-            έχει ώρα αποκοπής, τα μεσάνυχτα που κλείνουν αυτή την ημέρα. Μια παραγγελία
+          description: 'Η στιγμή από την οποία το ``estimatedDelivery`` παύει να ισχύει:
+            η ώρα αποκοπής της ημέρας αποστολής του ή, όταν το κατάστημα δεν έχει
+            ώρα αποκοπής, τα μεσάνυχτα που κλείνουν αυτή την ημέρα. Μια παραγγελία
             από εκείνη τη στιγμή και μετά αποστέλλεται σε επόμενη ημέρα, οπότε ένα
             αντίγραφο αυτής της απάντησης δεν εμφανίζεται μετά από αυτήν. Null ακριβώς
-            όταν είναι και το ``estimated_delivery``.'
+            όταν είναι και το ``estimatedDelivery``.'
       required:
       - countryCode
       - currency

@@ -95,9 +95,18 @@ address arrives verified, `user_signed_up`.
   phone, so an address typed into a signup form and never confirmed attaches
   nothing. Only an order with no account moves, and only to the account that
   verified the address: an order that has an owner is never touched.
+- **A sign-in code hands the account to the mailbox.** A sign-in or
+  reauthentication code verifies the address it went to, which may be an
+  address the account had not verified. When it does, every way into the
+  account set up before ends (`user.services.mailbox_proof`, from
+  `user.signals.end_prior_access_on_code_proof`): the password, provider links,
+  authenticators, other sessions and Knox tokens. The account's owner from then
+  on is whoever holds the mailbox, and they set a password again by code.
+  A password reset by code would verify an address without that step, so it
+  stays off (`ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED`).
 - **The store's own orders.** The table is per store and the signal runs in the
-  store's schema. The address is compared without regard to case
-  (`email__iexact`, `upper(email) = upper(...)`). No index serves that
+  store's schema. The address is compared ASCII case aside
+  (`email__same_mailbox`, `lower(email COLLATE "C")`). No index serves that
   comparison (`order_email_search_ix` is a trigram index on `email` itself):
   the query reads the guest rows through `order_user_created_ix`
   (`user IS NULL`) and filters them. It runs once per address verified.
@@ -119,4 +128,9 @@ address arrives verified, `user_signed_up`.
   refund, the order completing) treats it as the account's: an in-app
   notification, loyalty points for an order that completes later, its
   review invitations.
+- **Orders placed as a guest later stay guest orders.** A signed-out checkout
+  with an address an account has already verified is not attached: its
+  success page and emails open it by uuid, which an account's order does not
+  allow. The data export and the erasure still reach it through the verified
+  address (`_subject_orders`).
 - **One INFO line** per claim: the user id and the count, never the address.

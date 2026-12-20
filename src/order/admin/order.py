@@ -191,9 +191,14 @@ class OrderAdmin(
         "Search by order ID, UUID, customer email/name/phone, city, "
         "tracking number, payment ID, or BoxNow voucher / locker ID."
     )
-    autocomplete_fields = ["user", "country", "region", "pay_way"]
+    autocomplete_fields = ["country", "region", "pay_way"]
     readonly_fields = (
         "uuid",
+        # Who the order belongs to is the customer's: set at checkout, or
+        # by ``order.guest_claim`` when an account verifies the address. A
+        # form opened before a claim and saved after it would write the
+        # stale empty value back over it.
+        "user",
         # Changed only through the actions below, never the form. A form
         # save wrote ``status`` straight to the row, skipping both the
         # transition table in ``OrderLifecycleService.update_order_status`` and

@@ -13,7 +13,9 @@ import logging
 import pytest
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed, user_signed_up
+from django.contrib import admin as django_admin
 from django.core import mail
+from django.db.models.signals import post_save
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -132,23 +134,41 @@ class TestUnverifiedAddress:
 
         assert _owners(order) == [None]
 
-    def test_the_address_one_account_verified_never_reaches_another(self):
-        order = _guest_order()
-        typed_it = _account(verified=False)
-        verified_it = UserAccountFactory(email="verified.owner@example.com")
-        EmailAddress.objects.filter(user=verified_it).update(
-            email="verified.owner@example.com", verified=True
-        )
+    def test_an_order_another_account_owns_never_moves(self):
+        owner = UserAccountFactory(email="owner@example.com")
+        owned = OrderFactory(user=owner, email=ADDRESS, num_order_items=0)
+        guest = _guest_order()
+        user = _account(verified=True)
 
-        _confirm(typed_it)
-        user_signed_up.send(
-            sender=type(verified_it), request=None, user=verified_it
-        )
+        _confirm(user)
 
-        assert _owners(order) == [None]
+        assert _owners(owned, guest) == [owner.pk, user.pk]
 
 
 class TestALink:
+    def test_the_claim_saves_no_order(self, monkeypatch):
+        """One ``UPDATE``: no ``Order.save()`` runs and no ``post_save``
+        is sent, so no receiver of a saved order fires again."""
+        order = _guest_order()
+        user = _account(verified=True)
+        saved = []
+
+        def refuse_save(*args, **kwargs):
+            raise AssertionError("Order.save() ran")
+
+        def record(sender, instance, **kwargs):
+            saved.append(instance.pk)
+
+        monkeypatch.setattr(Order, "save", refuse_save)
+        post_save.connect(record, sender=Order, weak=False)
+        try:
+            _confirm(user)
+        finally:
+            post_save.disconnect(record, sender=Order)
+
+        assert _owners(order) == [user.pk]
+        assert saved == []
+
     def test_the_claim_sends_nothing_and_awards_nothing(self):
         """An order created guest, completed and placed already ran every
         receiver it will. Attaching it sends no email, writes no
@@ -261,3 +281,16 @@ class TestWhatTheShopperSees:
             reverse("order-retrieve-by-uuid", kwargs={"uuid": str(order.uuid)})
         )
         assert anonymous.status_code == status.HTTP_403_FORBIDDEN
+
+
+class TestTheAdminForm:
+    def test_the_change_form_cannot_write_the_owner_back(self, rf, admin_user):
+        """A change form opened before a claim and saved after it would
+        write the empty owner back: the owner is not on the form."""
+        order = _guest_order()
+        request = rf.get("/")
+        request.user = admin_user
+
+        form = django_admin.site._registry[Order].get_form(request, order)
+
+        assert "user" not in form.base_fields

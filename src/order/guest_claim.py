@@ -25,8 +25,8 @@ def claim_guest_orders(user: UserAccount, email: str) -> int:
     carries its buyer's name, address and phone, and an unverified address
     may belong to someone else. An order that has an account is never
     touched, so the address one account verified never moves another
-    account's orders. The address is compared without regard to case, as
-    mailboxes are (``Order.opens_by_email``).
+    account's orders. The address is compared as mailboxes are, ASCII case
+    aside (``core.utils.email.SameMailbox``).
 
     The orders of the current store only: the table is per store.
     Soft-deleted orders are attached too, as the data export and the
@@ -43,7 +43,7 @@ def claim_guest_orders(user: UserAccount, email: str) -> int:
     """
     claimed = (
         Order.objects.all_with_deleted()
-        .filter(user__isnull=True, email__iexact=email)
+        .filter(user__isnull=True, email__same_mailbox=email)
         .update(user=user, updated_at=timezone.now())
     )
     if claimed:

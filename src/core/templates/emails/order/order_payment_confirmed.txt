@@ -7,7 +7,9 @@
 {% trans "Payment Status" %}: {% trans "Paid" %}
 {% trans "Order Status" %}: {{ order.get_status_display }}
 
-{% trans "SHIPPING ADDRESS" %}
+{% if confirmation_note_text %}{{ confirmation_note_text }}
+
+{% endif %}{% trans "SHIPPING ADDRESS" %}
 {{ order.first_name }} {{ order.last_name }}
 {{ order.street }} {{ order.street_number }}{% if order.address_line_2 %}
 {{ order.address_line_2 }}{% endif %}

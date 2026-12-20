@@ -32087,7 +32087,11 @@ paths:
         threshold and the automatic promotions such a cart gets, leaving out every
         delivery that cannot carry the product (weight cap, parcel size). ``estimate``
         is null when the store ships nowhere or no delivery can take the product.
-        Returns 404 when the product does not exist or is not active.'
+        Returns 404 when the product does not exist or is not active. ``estimatedDelivery``
+        is the day that delivery is expected by for an order placed now, which moves
+        at the dispatch cutoff and at midnight: a copy of the answer is shown only
+        before ``estimatedDeliveryValidUntil``, and ``Cache-Control: max-age`` never
+        runs past it.'
       summary: What shipping one product costs
       parameters:
       - in: path
@@ -54317,9 +54321,32 @@ components:
           description: Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από
             το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει
             δωρεάν. Null όταν καμία δεν το κάνει ποτέ.
+        estimatedDelivery:
+          type: string
+          format: date
+          nullable: true
+          description: 'Η αργότερη ημέρα που αναμένεται η φθηνότερη αποστολή, για
+            παραγγελία που καταχωρίζεται τώρα: η ημέρα αποστολής της (η ώρα αποκοπής
+            αποστολής του καταστήματος, τα σαββατοκύριακα και οι ελληνικές επίσημες
+            αργίες) συν τις περισσότερες εργάσιμες ημέρες της τιμής αποστολής της.
+            Εκτίμηση, όχι δέσμευση. Null όταν η τιμή αποστολής δεν δηλώνει ημέρες
+            παράδοσης ή όταν η ώρα αποκοπής αποστολής του καταστήματος δεν μπορεί
+            να διαβαστεί.'
+        estimatedDeliveryValidUntil:
+          type: string
+          format: date-time
+          nullable: true
+          description: 'Η στιγμή από την οποία το ``estimated_delivery`` παύει να
+            ισχύει: η ώρα αποκοπής της ημέρας αποστολής του ή, όταν το κατάστημα δεν
+            έχει ώρα αποκοπής, τα μεσάνυχτα που κλείνουν αυτή την ημέρα. Μια παραγγελία
+            από εκείνη τη στιγμή και μετά αποστέλλεται σε επόμενη ημέρα, οπότε ένα
+            αντίγραφο αυτής της απάντησης δεν εμφανίζεται μετά από αυτήν. Null ακριβώς
+            όταν είναι και το ``estimated_delivery``.'
       required:
       - countryCode
       - currency
+      - estimatedDelivery
+      - estimatedDeliveryValidUntil
       - free
       - freeShippingThreshold
       - price

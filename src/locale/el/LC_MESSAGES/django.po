@@ -16128,6 +16128,9 @@ msgstr "Το τελευταίο αίτημα voucher για την παραγγ�
 msgid "The last voucher request whose answer was lost, as ACS or the network reported it."
 msgstr "Το τελευταίο αίτημα voucher του οποίου η απάντηση χάθηκε, όπως το ανέφερε η ACS ή το δίκτυο."
 
+msgid "The latest day the cheapest delivery is expected, for an order placed now: its dispatch day (the store's dispatch cutoff, weekends and Greek public holidays) plus its rate's slowest business days. An estimate, not a promise. Null when that rate states no delivery days, or the store's dispatch cutoff cannot be read."
+msgstr "Η αργότερη ημέρα που αναμένεται η φθηνότερη αποστολή, για παραγγελία που καταχωρίζεται τώρα: η ημέρα αποστολής της (η ώρα αποκοπής αποστολής του καταστήματος, τα σαββατοκύριακα και οι ελληνικές επίσημες αργίες) συν τις περισσότερες εργάσιμες ημέρες της τιμής αποστολής της. Εκτίμηση, όχι δέσμευση. Null όταν η τιμή αποστολής δεν δηλώνει ημέρες παράδοσης ή όταν η ώρα αποκοπής αποστολής του καταστήματος δεν μπορεί να διαβαστεί."
+
 msgid "The latest moment a send of this document may still register at AADE: each send moves it to its own start plus the window the store's settings gave it then, never back. Until it passes a send with no answer is in flight, and a lookup that finds nothing decides nothing."
 msgstr "Η τελευταία στιγμή κατά την οποία μια αποστολή του παραστατικού μπορεί ακόμη να καταχωριστεί στην ΑΑΔΕ: κάθε αποστολή τη μεταφέρει στην έναρξή της συν το διάστημα που έδιναν τότε οι ρυθμίσεις του καταστήματος, ποτέ προς τα πίσω. Μέχρι να περάσει, μια αποστολή χωρίς απάντηση θεωρείται σε εξέλιξη και μια αναζήτηση που δεν βρίσκει τίποτα δεν αποφαίνεται."
 
@@ -16195,6 +16198,9 @@ msgstr "Το αναγνωριστικό του μοντέλου ακριβώς �
 
 msgid "The model of the object the change made or changed. Empty until a proposal is applied."
 msgstr "Το μοντέλο του αντικειμένου που δημιούργησε ή άλλαξε η αλλαγή. Κενό μέχρι να εφαρμοστεί μια πρόταση."
+
+msgid "The moment ``estimated_delivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimated_delivery`` is."
+msgstr "Η στιγμή από την οποία το ``estimated_delivery`` παύει να ισχύει: η ώρα αποκοπής της ημέρας αποστολής του ή, όταν το κατάστημα δεν έχει ώρα αποκοπής, τα μεσάνυχτα που κλείνουν αυτή την ημέρα. Μια παραγγελία από εκείνη τη στιγμή και μετά αποστέλλεται σε επόμενη ημέρα, οπότε ένα αντίγραφο αυτής της απάντησης δεν εμφανίζεται μετά από αυτήν. Null ακριβώς όταν είναι και το ``estimated_delivery``."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "Τα χρήματα πέρα από την απόδειξη και τα εμπορεύματα που λείπουν από αυτήν επιβεβαιώθηκαν."

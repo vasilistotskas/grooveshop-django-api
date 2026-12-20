@@ -428,8 +428,8 @@ MEDIA_STREAM_IMAGE_PREFIX = "media_stream-image"
 #: 128x128 px (2x retina for a 64x64 CSS px list row, an exact step on
 #: media-stream's width ladder), contained uncropped on white, JPEG for
 #: universal email client support (never AVIF or WebP). media-stream reads
-#: a colour only as ``#RRGGBB`` (bare hex falls back to white), so the
-#: segment is percent-encoded.
+#: a colour only with its leading ``#`` (a bare hex falls back to white), so
+#: the ``#`` is percent-encoded in the path segment.
 EMAIL_PRODUCT_THUMBNAIL_SIZE = 128
 EMAIL_PRODUCT_THUMBNAIL_FIT = "contain"
 EMAIL_PRODUCT_THUMBNAIL_POSITION = "center"
@@ -439,25 +439,18 @@ EMAIL_PRODUCT_THUMBNAIL_QUALITY = 85
 EMAIL_PRODUCT_THUMBNAIL_FORMAT = "jpeg"
 
 
-def get_tenant_media_image_url(
-    image_path: str,
-    *,
-    width: int = EMAIL_PRODUCT_THUMBNAIL_SIZE,
-    height: int = EMAIL_PRODUCT_THUMBNAIL_SIZE,
-    fit: str = EMAIL_PRODUCT_THUMBNAIL_FIT,
-    position: str = EMAIL_PRODUCT_THUMBNAIL_POSITION,
-    background: str = EMAIL_PRODUCT_THUMBNAIL_BACKGROUND,
-    trim_threshold: int = EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD,
-    quality: int = EMAIL_PRODUCT_THUMBNAIL_QUALITY,
-    image_format: str = EMAIL_PRODUCT_THUMBNAIL_FORMAT,
+def email_product_thumbnail_url(
+    image_path: str, *, assets_base_url: str
 ) -> str | None:
-    """Return an absolute media-stream rendition URL for *image_path*, or
-    ``None`` when *image_path* is empty.
+    """Return the absolute media-stream thumbnail URL of *image_path* for a
+    customer email, or ``None`` when *image_path* is empty.
 
-    Resolves the host via :func:`get_tenant_assets_base_url` (the store's
-    own ``assets*`` domain when provisioned, else
-    ``settings.MEDIA_STREAM_BASE_URL``) and appends media-stream's
-    ``UPLOADED_MEDIA`` rendition segments in its required order:
+    *assets_base_url* is the host the URL is built on, from
+    :func:`get_tenant_assets_base_url` (the store's own ``assets*`` domain
+    when provisioned, else ``settings.MEDIA_STREAM_BASE_URL``). It is
+    resolved once by the caller, which builds many URLs (a lookup per
+    image would query the store's domains each time). The rendition
+    segments follow media-stream's ``UPLOADED_MEDIA`` order:
     ``width/height/fit/position/background/trimThreshold/quality.format``.
     """
     cleaned = image_path.strip("/")
@@ -467,10 +460,13 @@ def get_tenant_media_image_url(
         quote(unquote(segment), safe="") for segment in cleaned.split("/")
     )
     return (
-        f"{get_tenant_assets_base_url()}/{MEDIA_STREAM_IMAGE_PREFIX}/"
-        f"{encoded_path}/{width}/{height}/{fit}/{position}/"
-        f"{quote(background, safe='')}/"
-        f"{trim_threshold}/{quality}.{image_format}"
+        f"{assets_base_url}/{MEDIA_STREAM_IMAGE_PREFIX}/"
+        f"{encoded_path}/{EMAIL_PRODUCT_THUMBNAIL_SIZE}/"
+        f"{EMAIL_PRODUCT_THUMBNAIL_SIZE}/{EMAIL_PRODUCT_THUMBNAIL_FIT}/"
+        f"{EMAIL_PRODUCT_THUMBNAIL_POSITION}/"
+        f"{quote(EMAIL_PRODUCT_THUMBNAIL_BACKGROUND, safe='')}/"
+        f"{EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD}/"
+        f"{EMAIL_PRODUCT_THUMBNAIL_QUALITY}.{EMAIL_PRODUCT_THUMBNAIL_FORMAT}"
     )
 
 

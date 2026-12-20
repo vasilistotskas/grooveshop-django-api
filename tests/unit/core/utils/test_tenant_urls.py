@@ -22,11 +22,11 @@ from core.utils.tenant_urls import (
     STOREFRONT_DEFAULT_LOCALE,
     STOREFRONT_LOCALES,
     derive_api_domain,
+    email_product_thumbnail_url,
     get_tenant_api_base_url,
     get_tenant_assets_base_url,
     get_tenant_base_url,
     get_tenant_frontend_url,
-    get_tenant_media_image_url,
     get_tenant_static_base_url,
     localize_storefront_url,
     storefront_locale_prefix,
@@ -588,77 +588,49 @@ class TestDeriveApiDomain:
         )
 
 
-class TestGetTenantMediaImageUrl:
-    """Absolute media-stream rendition URL for an upload path: tenant's own
-    assets host when provisioned, else the platform origin."""
+class TestEmailProductThumbnailUrl:
+    """Absolute media-stream thumbnail URL for an upload path, built on the
+    assets host the caller resolved (``TestGetTenantAssetsBaseUrl`` covers
+    which host that is)."""
 
-    def test_builds_rendition_url_on_tenant_assets_host(self, bind_tenant):
-        bind_tenant(
-            _fake_tenant_with_rows(
-                [
-                    ("webside.gr", True),
-                    ("assets.webside.gr", False),
-                ]
-            )
-        )
+    HOST = "https://assets.webside.gr"
+
+    def test_builds_rendition_url_on_the_given_host(self):
         assert (
-            get_tenant_media_image_url(
-                "media/webside/uploads/products/earbuds.jpg"
+            email_product_thumbnail_url(
+                "media/webside/uploads/products/earbuds.jpg",
+                assets_base_url=self.HOST,
             )
             == "https://assets.webside.gr/media_stream-image/"
             "media/webside/uploads/products/earbuds.jpg/"
             "128/128/contain/center/%23FFFFFF/0/85.jpeg"
         )
 
-    @override_settings(MEDIA_STREAM_BASE_URL="https://assets.grooveshop.space")
-    def test_builds_rendition_url_on_platform_origin_without_own_host(
-        self, bind_tenant
-    ):
-        bind_tenant(_fake_tenant_with_rows([("tenant-b.example", True)]))
-        assert (
-            get_tenant_media_image_url(
-                "media/tenant_b/uploads/products/mug.png"
-            )
-            == "https://assets.grooveshop.space/media_stream-image/"
-            "media/tenant_b/uploads/products/mug.png/"
-            "128/128/contain/center/%23FFFFFF/0/85.jpeg"
-        )
-
-    def test_strips_leading_slash_and_encodes_segments_once(self, bind_tenant):
-        bind_tenant(
-            _fake_tenant_with_rows(
-                [
-                    ("webside.gr", True),
-                    ("assets.webside.gr", False),
-                ]
-            )
-        )
+    def test_strips_leading_slash_and_encodes_segments_once(self):
         expected = (
             "https://assets.webside.gr/media_stream-image/"
             "media/webside/uploads/products/my%20photo.jpg/"
             "128/128/contain/center/%23FFFFFF/0/85.jpeg"
         )
         assert (
-            get_tenant_media_image_url(
-                "/media/webside/uploads/products/my photo.jpg"
+            email_product_thumbnail_url(
+                "/media/webside/uploads/products/my photo.jpg",
+                assets_base_url=self.HOST,
             )
             == expected
         )
         assert (
-            get_tenant_media_image_url(
-                "media/webside/uploads/products/my%20photo.jpg"
+            email_product_thumbnail_url(
+                "media/webside/uploads/products/my%20photo.jpg",
+                assets_base_url=self.HOST,
             )
             == expected
         )
 
-    def test_returns_none_for_empty_path(self, bind_tenant):
-        bind_tenant(
-            _fake_tenant_with_rows(
-                [
-                    ("webside.gr", True),
-                    ("assets.webside.gr", False),
-                ]
-            )
+    def test_returns_none_for_empty_path(self):
+        assert (
+            email_product_thumbnail_url("", assets_base_url=self.HOST) is None
         )
-        assert get_tenant_media_image_url("") is None
-        assert get_tenant_media_image_url("/") is None
+        assert (
+            email_product_thumbnail_url("/", assets_base_url=self.HOST) is None
+        )

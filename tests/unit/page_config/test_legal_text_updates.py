@@ -26,12 +26,12 @@ from page_config.content_pages import pending_legal_reviews, seed_content_pages
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
-    LEGAL_TEXT_REVISION,
     LEGAL_TEXT_UPDATES,
-    PRIVACY_SERVER_LOGS_SECTION,
+    current_legal_revision,
     pending_legal_updates,
     render_legal_document,
 )
+from page_config.legal_texts import PRIVACY_SERVER_LOGS_SECTION
 from page_config.models import ContentPage, ContentPageTranslation
 
 User = get_user_model()
@@ -105,21 +105,32 @@ class TestServerLogsSection:
 
 
 class TestPendingLegalUpdates:
-    def test_current_revision_is_the_newest_update(self):
-        assert LEGAL_TEXT_REVISION == max(
-            u.revision for u in LEGAL_TEXT_UPDATES
-        )
+    def test_a_document_is_current_at_its_own_newest_update(self):
+        """Revisions are numbered across the documents: the cookie
+        policy's revision 4 is not the privacy policy's."""
+        assert {
+            slug: current_legal_revision(slug)
+            for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
+        } == {"terms": 2, "privacy": 3, "cookies": 4, "faq": None}
 
-    def test_an_unstamped_page_has_every_update_to_its_slug(self):
+    def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
+        """Revision 3 rewrote the whole privacy policy, the server-log
+        section of revision 1 included, so it is the one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
-            u.revision for u in LEGAL_TEXT_UPDATES if u.slug == "privacy"
+            3
         ]
 
+    def test_a_page_before_the_rewrite_is_shown_the_rewrite(self):
+        assert [u.revision for u in pending_legal_updates("privacy", 1)] == [3]
+
     def test_a_current_page_has_none(self):
-        assert pending_legal_updates("privacy", LEGAL_TEXT_REVISION) == []
+        assert (
+            pending_legal_updates("privacy", current_legal_revision("privacy"))
+            == []
+        )
 
     def test_a_slug_nobody_updated_has_none(self):
-        assert pending_legal_updates("terms", None) == []
+        assert pending_legal_updates("faq", None) == []
 
     def test_updates_name_only_legal_documents(self):
         for update in LEGAL_TEXT_UPDATES:
@@ -150,7 +161,9 @@ class TestSeedAndReview(TestCase):
 
         for slug in LEGAL_DOCUMENT_SLUGS:
             page = ContentPage.objects.get(slug=slug)
-            assert page.legal_text_revision == LEGAL_TEXT_REVISION, slug
+            assert page.legal_text_revision == current_legal_revision(slug), (
+                slug
+            )
         assert pending_legal_reviews() == []
 
     def test_seed_leaves_other_pages_unstamped(self):
@@ -173,9 +186,7 @@ class TestSeedAndReview(TestCase):
 
         pending = pending_legal_reviews()
 
-        assert [(p.pk, u.revision) for p, u in pending] == [
-            (page.pk, LEGAL_TEXT_REVISION)
-        ]
+        assert [(p.pk, u.revision) for p, u in pending] == [(page.pk, 3)]
 
     def test_admin_shows_the_text_to_add_on_a_pending_page(self):
         page = _privacy("<p>Δική μας.</p>")
@@ -210,7 +221,7 @@ class TestSeedAndReview(TestCase):
         assert "<script>" not in html
 
     def test_admin_adds_nothing_to_a_current_page(self):
-        page = _privacy("<p>x</p>", revision=LEGAL_TEXT_REVISION)
+        page = _privacy("<p>x</p>", revision=current_legal_revision("privacy"))
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
         user = User.objects.create_superuser(
             email="owner@example.com", password="x"
@@ -225,7 +236,8 @@ class TestSeedAndReview(TestCase):
 
     def test_marking_reviewed_clears_the_flag(self):
         _privacy("<p>Δική μας.</p>")
-        faq = ContentPage.objects.create(slug="faq")
+        ContentPage.objects.create(slug="cookies")
+        ContentPage.objects.create(slug="faq")
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
         user = User.objects.create_superuser(
             email="owner@example.com", password="x"
@@ -236,9 +248,11 @@ class TestSeedAndReview(TestCase):
         )
 
         assert pending_legal_reviews() == []
-        faq.refresh_from_db()
-        # Not a legal document: nothing to review, nothing stamped.
-        assert faq.legal_text_revision is None
+        # Each page at its own document's newest update; the FAQ is no
+        # legal document: nothing to review, nothing stamped.
+        assert dict(
+            ContentPage.objects.values_list("slug", "legal_text_revision")
+        ) == {"privacy": 3, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:
@@ -272,7 +286,7 @@ class TestDashboardBanner(TestCase):
         assert _legal_alerts(user) == []
 
     def test_empty_when_nothing_is_pending(self):
-        _privacy("<p>x</p>", revision=LEGAL_TEXT_REVISION)
+        _privacy("<p>x</p>", revision=current_legal_revision("privacy"))
         user = User.objects.create_superuser(
             email="owner@example.com", password="x"
         )

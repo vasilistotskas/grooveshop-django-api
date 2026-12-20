@@ -13,7 +13,9 @@ first. The other way round was a joined
 locks the shipment's row before its order's.
 
 A path that only ever touches the shipment locks the shipment alone, and
-must not then write the order in the same transaction. An order cancel
+must not then write the order in the same transaction. An admin save takes
+the order and then its shipments before it reads either
+(:func:`lock_order_and_shipments`). An order cancel
 holds no shipment lock at all: it commits, and only then asks the courier
 (``OrderLifecycleService.cancel_attached_shipment``).
 """
@@ -23,6 +25,7 @@ from __future__ import annotations
 from django.db.models import Model, QuerySet
 
 from order.models.order import Order
+from shipping.interfaces import shipment_relations
 
 
 def lock_with_order[ShipmentT: Model](
@@ -41,3 +44,29 @@ def lock_with_order[ShipmentT: Model](
     shipment = shipments.select_for_update().get()
     shipment.order = order
     return shipment
+
+
+def lock_order_and_shipments(order_pk: object) -> None:
+    """Lock the order and then every carrier shipment of it, as an admin
+    save does before it reads either.
+
+    The order first, as everywhere (:func:`lock_with_order`); then the
+    shipment rows, so that a save that rewrites a shipment cannot write over
+    what a carrier path stamped on it (a claim, a staff check, an orphan
+    parcel) since the form read it. ``FOR NO KEY UPDATE``: a tracking event
+    inserted beside the shipment is not held up. Call inside
+    ``transaction.atomic()``; nothing is locked for an order that does not
+    exist.
+    """
+    locked = Order._base_manager.select_for_update(no_key=True).filter(
+        pk=order_pk
+    )
+    if not list(locked.values_list("pk", flat=True)):
+        return
+    for relation in shipment_relations():
+        shipment_model = Order._meta.get_field(relation).related_model
+        list(
+            shipment_model._base_manager.select_for_update(no_key=True)
+            .filter(order_id=order_pk)
+            .values_list("pk", flat=True)
+        )

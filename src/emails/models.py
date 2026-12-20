@@ -257,10 +257,16 @@ class EmailEvent(models.Model):
 
 
 class EmailSuppression(TimeStampMixinModel):
-    """An address that must not be written to again, by hash.
+    """A hold on an address that must not be written to again, by hash.
 
     Kept until removed: a protective record, holding only the hash and the
-    masked form. ``scope`` says how much it blocks.
+    masked form. ``scope`` says how much it blocks. An address can have
+    several holds, each lifted on its own: one per provider team that
+    suppressed it (``team``) and per scope. One no provider holds is
+    ``Team.NONE`` (the mail server refused a store's test, from the next
+    release), and one written before holds had teams has no team
+    (unknown). The address is blocked while any hold whose scope covers the
+    email is there (``emails.suppression.blocking``).
     """
 
     class Reason(models.TextChoices):
@@ -273,6 +279,18 @@ class EmailSuppression(TimeStampMixinModel):
         ALL = "all", _("All email")
         MARKETING = "marketing", _("Marketing email")
 
+    class Team(models.TextChoices):
+        PLATFORM = "platform", _("The platform's")
+        OWN = "own", _("The store's own")
+        #: The platform's alone: the mail server refused a store's test of the address
+        #: for good (``emails.inbox_check``, the next release), and no
+        #: provider holds it.
+        NONE = "none", _("No provider")
+
+    #: Unique for one more release: the release before this one writes an
+    #: address's hold with ``get_or_create(address_hash=...)``, which a
+    #: second row breaks, so the unique goes once no serving release does
+    #: (django#1130, ``docs/migrations.md``).
     address_hash = models.CharField(
         _("Address hash"), max_length=64, unique=True
     )
@@ -300,11 +318,109 @@ class EmailSuppression(TimeStampMixinModel):
         ),
     )
     created_by_staff = StaffActor()
+    team = models.CharField(
+        _("Held by"),
+        max_length=16,
+        choices=Team.choices,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The email provider's team whose suppression list holds the "
+            "address, from the endpoint that reported it. No provider: a hold "
+            "of the platform's alone, written when the mail server refused a "
+            "store's test, which only a deletion here lifts. Empty: the team "
+            "is unknown, a hold written before holds had teams. A removal at "
+            "the provider by either team lifts it, and the next event about "
+            "the address whose scope covers it gives it that event's team."
+        ),
+    )
+    held_since = models.DateTimeField(
+        _("Suppressed since"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the team's latest event of this scope suppressed the "
+            "address, by the provider's clock. A removal by the same team "
+            "lifts the hold only when it happened later."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Email suppression")
         verbose_name_plural = _("Email suppressions")
         indexes = [*TimeStampMixinModel.Meta.indexes]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["address_hash", "team", "scope"],
+                name="email_suppression_one_hold_per_team_scope",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.recipient_masked
+
+
+class EmailSuppressionRemoval(models.Model):
+    """When a provider team last removed an address from its suppression
+    list, by hash: a suppression event older than this is about a hold
+    already gone, and must not suppress the address again.
+
+    The platform's team keeps one list for ``public`` and every store it
+    sends for, so its rows are in ``public``; a store's own team's are in
+    that store's schema. Written by ``emails.suppression.record_removal``.
+    """
+
+    address_hash = models.CharField(_("Address hash"), max_length=64)
+    #: A provider team's removal: never ``Team.NONE``, which no provider
+    #: holds.
+    team = models.CharField(
+        _("Team"),
+        max_length=16,
+        choices=[
+            (team.value, team.label)
+            for team in (
+                EmailSuppression.Team.PLATFORM,
+                EmailSuppression.Team.OWN,
+            )
+        ],
+    )
+    removed_at = models.DateTimeField(_("Removed at"))
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Email suppression removal")
+        verbose_name_plural = _("Email suppression removals")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["address_hash", "team"],
+                name="email_suppression_removal_once_per_team",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.team}: {self.removed_at:%Y-%m-%d %H:%M}"
+
+
+class EmailInboxNotice(models.Model):
+    """When an owner of the store was last told that one of its inboxes is
+    suppressed (``emails.tasks.tell_owners_inbox_suppressed``), by hash: one
+    row per inbox and owner, so each owner is told at most once per
+    ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS``, however many tasks run and
+    whichever holds come and go."""
+
+    address_hash = models.CharField(_("Inbox hash"), max_length=64)
+    recipient_hash = models.CharField(_("Owner address hash"), max_length=64)
+    notified_at = models.DateTimeField(_("Told at"))
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Inbox notice")
+        verbose_name_plural = _("Inbox notices")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["address_hash", "recipient_hash"],
+                name="email_inbox_notice_once_per_owner",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.notified_at:%Y-%m-%d %H:%M}"

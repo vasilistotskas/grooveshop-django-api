@@ -10,7 +10,7 @@ from core.order_event_log import EventStatus
 
 class GoogleAdsDmSkipReason(models.TextChoices):
     # A store with the feature off, or without its ids, or a platform
-    # without the service account key, writes no row: it has not opted in,
+    # without its credential configuration, writes no row: it has not opted in,
     # and a row for every paid order of every store would dominate this
     # table. The INFO log line says why. These are the reasons for an order
     # of a store that did.

@@ -194,8 +194,9 @@ its app (`src/order/emails.py`, `src/user/emails.py` and the other
 `emails.py` modules) and sent only through `send_email`
 (`src/emails/send.py`). Models: `EmailSwitch` (a store switches a type
 off), `EmailOptOut`, `EmailLog`, `EmailEvent` and `EmailSuppression`.
-Also the admin preview (`src/emails/preview.py`) and the Resend webhook
-(`src/emails/webhooks.py`). Read `docs/emails/index.md`.
+Also the admin preview (`src/emails/preview.py`), the Resend webhook
+(`src/emails/webhooks.py`) and the store's own inboxes on the suppression
+list (`src/emails/inboxes.py`, its type in `src/emails/emails.py`, the operators' notice in `src/tenant/emails.py`). Read `docs/emails/index.md`.
 
 ### `admin/`
 
@@ -395,12 +396,18 @@ lists the imports that still break that rule.
 
 Translatable `ContentPage` (policies, FAQ, information pages; indexed in
 Meilisearch via `ContentPageTranslation`) and the
-legal documents: the platform's texts and their rollout
-(`src/page_config/legal_documents.py`, `src/page_config/legal_guard.py`)
-and the version each order accepted (`LegalDocumentVersion`). Pages and
-menus are the page builder's. Read `docs/order/creation-records.md`
-(section 3.6) for the acceptance an order records; the content pages have
-no doc of their own.
+legal documents: the platform's texts in Greek and English
+(`src/page_config/legal_texts.py`), their rollout to existing stores
+(`LEGAL_TEXT_UPDATES` in `src/page_config/legal_documents.py`, which never
+overwrites a merchant's edit: a rewrite is offered in the store's update
+review), the guard (`src/page_config/legal_guard.py`), the generated blocks
+that state the store's own setup (the seller, the cookie table, the data
+recipients; `src/page_config/legal_disclosures.py`, filled in when a page
+is read and when an order records it, through one reading, `served_text`)
+and the version each order accepted (`LegalDocumentVersion`), whose hash a
+checkout legal page is served with (`contentHashes`). Pages and menus are the page builder's. Read
+`docs/order/creation-records.md` (section 3.6) for the acceptance an order
+records; the content pages have no doc of their own.
 
 ### `texts/`
 

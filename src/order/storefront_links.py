@@ -39,3 +39,15 @@ def order_page_url(order: Order, *, language: str) -> str:
     """:func:`order_page_path` as an absolute URL in *language*, on the
     store's own domain."""
     return get_tenant_frontend_url(order_page_path(order), language=language)
+
+
+#: The storefront's withdrawal function (art. 11a of Directive 2011/83/EU):
+#: a shopper finds an order there by its number and email, so it opens for
+#: every order, guest and account alike. Every page links it from its foot.
+WITHDRAWAL_PATH = "/withdrawal"
+
+
+def withdrawal_function_url(*, language: str) -> str:
+    """The withdrawal function as an absolute URL in *language*, on the
+    store's own domain."""
+    return get_tenant_frontend_url(WITHDRAWAL_PATH, language=language)

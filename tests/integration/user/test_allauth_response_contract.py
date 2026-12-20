@@ -12,6 +12,7 @@ wins and the disagreement is a failure to fix, not a schema to loosen.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,7 @@ from allauth.core.internal import ratelimit
 from allauth.mfa.models import Authenticator
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal import auth as totp_auth
+from allauth.socialaccount.providers.google.provider import GoogleProvider
 from django.core import mail
 from django.test import Client
 from rest_framework import status
@@ -197,6 +199,7 @@ def test_a_login(document, user):
     assert response.status_code == status.HTTP_200_OK
     body = assert_documented(document, "/auth/login", "post", response)
     assert body["data"]["user"]["email"] == user.email
+    assert "signed_up" not in body["meta"]
 
 
 def test_a_session_once_logged_in(document, token):
@@ -218,7 +221,113 @@ def test_a_signup_that_awaits_email_verification(document):
     )
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
-    assert_documented(document, "/auth/signup", "post", response)
+    body = assert_documented(document, "/auth/signup", "post", response)
+    assert "signed_up" not in body["meta"]
+
+
+def test_a_signup_with_a_taken_address_answers_like_a_new_one(user):
+    """``ACCOUNT_PREVENT_ENUMERATION`` answers a sign-up with an address
+    that has an account as if it were new; nothing in the answer may tell
+    the two apart (``user.signup``)."""
+    new = _call(
+        Client(),
+        "post",
+        "/auth/signup",
+        {"email": "someone.new@example.com", "password": PASSWORD},
+    ).json()
+    taken = _call(
+        Client(),
+        "post",
+        "/auth/signup",
+        {"email": user.email, "password": PASSWORD},
+    ).json()
+
+    assert (taken["status"], sorted(taken["meta"])) == (
+        new["status"],
+        sorted(new["meta"]),
+    )
+    assert taken["data"] == new["data"]
+
+
+def test_the_first_signed_in_answer_after_a_signup_says_so_once(document):
+    signup = _call(
+        Client(),
+        "post",
+        "/auth/signup",
+        {"email": "verifies@example.com", "password": PASSWORD},
+    )
+    token = signup.json()["meta"]["session_token"]
+    code = re.search(r"\b([A-Z0-9]{6})\b", mail.outbox[-1].body)
+    assert code, mail.outbox[-1].body
+
+    verified = _call(
+        Client(),
+        "post",
+        "/auth/email/verify",
+        {"key": code.group(1)},
+        token=token,
+    )
+
+    assert verified.status_code == status.HTTP_200_OK
+    body = assert_documented(document, "/auth/email/verify", "post", verified)
+    assert body["meta"]["signed_up"] is True
+    again = _call(
+        Client(),
+        "get",
+        "/auth/session",
+        token=body["meta"]["session_token"],
+    )
+    assert again.status_code == status.HTTP_200_OK
+    assert "signed_up" not in again.json()["meta"]
+
+
+def test_a_provider_signup_says_so_on_its_own_answer(
+    document, settings, monkeypatch
+):
+    """The storefront signs a shopper in with a provider through
+    ``provider/token`` (app mode): the account is made and signed in by
+    that one request, so its answer is the session's first signed-in one."""
+    settings.SOCIALACCOUNT_PROVIDERS = {
+        **settings.SOCIALACCOUNT_PROVIDERS,
+        "google": {
+            **settings.SOCIALACCOUNT_PROVIDERS["google"],
+            "APP": {"client_id": "test-client", "secret": "test-secret"},
+        },
+    }
+
+    def verified_by_google(provider, request, token):
+        return provider.sociallogin_from_response(
+            request,
+            {
+                "sub": "google-user-1",
+                "email": "provider@example.com",
+                "email_verified": True,
+                "given_name": "Ada",
+                "family_name": "Lovelace",
+            },
+        )
+
+    monkeypatch.setattr(GoogleProvider, "verify_token", verified_by_google)
+
+    response = _call(
+        Client(),
+        "post",
+        "/auth/provider/token",
+        {
+            "provider": "google",
+            "process": "login",
+            "token": {"client_id": "test-client", "id_token": "signed"},
+        },
+    )
+
+    assert response.status_code == status.HTTP_200_OK, response.json()
+    body = assert_documented(document, "/auth/provider/token", "post", response)
+    assert body["meta"]["signed_up"] is True
+    again = _call(
+        Client(), "get", "/auth/session", token=body["meta"]["session_token"]
+    )
+    assert again.status_code == status.HTTP_200_OK
+    assert "signed_up" not in again.json()["meta"]
 
 
 def test_a_signup_the_form_refuses(document):

@@ -21,6 +21,7 @@ from django_stubs_ext import StrOrPromise
 
 from emails.gates import Gate
 from emails.recipients import Recipient
+lazy from emails.transport import Attachment
 
 #: ``order.shipped``: lower-case ASCII words joined by dots. It is also the
 #: ``EmailSwitch`` and ``EmailOptOut`` key (64 characters), the provider tag
@@ -75,6 +76,8 @@ class RenderEnv:
     language: str
     recipient: Recipient
     is_preview: bool = False
+    #: The files the message travels with, for a body that names them.
+    attachments: Sequence[Attachment] = ()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -107,6 +110,12 @@ class EmailType:
     reply_to: Callable[[Any], Sequence[str]] | None = None
     #: RFC 2919 list label; the key with dashes for dots when omitted.
     list_id: str = field(default="")
+    #: The recipients are the store's own inboxes (the addresses its
+    #: ``Tenant`` row names, ``emails.recipients.STORE_INBOX_FIELDS``), not a
+    #: person the mail is about. A skip of such a mail because the inbox is
+    #: suppressed is the store losing its own alerts, so it is reported to
+    #: the store (``emails.inboxes``) instead of only logged.
+    to_store_inboxes: bool = False
 
     def __post_init__(self) -> None:
         problems = []
@@ -121,6 +130,13 @@ class EmailType:
             problems.append("marketing mail cannot be required")
         if self.owner is Owner.PLATFORM and self.audience is Audience.CUSTOMER:
             problems.append("a platform type cannot be sent to customers")
+        if self.to_store_inboxes and (
+            self.owner is not Owner.STORE
+            or self.audience is not Audience.STORE_STAFF
+        ):
+            problems.append(
+                "only a store's mail to its own staff goes to its inboxes"
+            )
         try:
             subject_fields(self.subject)
         except ValueError as error:

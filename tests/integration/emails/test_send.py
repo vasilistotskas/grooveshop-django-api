@@ -521,7 +521,7 @@ class TestHeaderInjection:
     def test_an_address_with_a_line_break_is_refused_by_django(self, catalogue):
         catalogue(probe())
 
-        with pytest.raises(ValueError, match="Bcc|newline|line"):
+        with pytest.raises(ValueError, match="refused the message"):
             send_email(
                 "probe.notice",
                 probe_object(),

@@ -8,7 +8,13 @@ from core.utils.email import is_disposable_domain
 from country import address as address_rules
 from country.models import Country
 from order.checkout.attribution import AGENT_PROTOCOLS, CLICK_ID_PARAMS
-from order.checkout.billing import InvoiceDetailsRefused, billing_fields
+from order.checkout.billing import (
+    BILLING_COUNTRY_INVALID,
+    BillingCountryInvalid,
+    InvoiceDetailsRefused,
+    billing_fields,
+    normalise_billing_country,
+)
 from order.checkout.ga4_context import (
     CLIENT_ID_MAX_LENGTH,
     CLIENT_ID_PATTERN,
@@ -26,6 +32,9 @@ from order.serializers.quote import (
     CheckoutQuoteSerializer,
     ExpectedTotalSerializer,
     PickupPointSerializer,
+)
+from order.serializers.shown_legal_documents import (
+    ShownLegalDocumentsSerializer,
 )
 from region.models import Region
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
@@ -185,7 +194,9 @@ class OrderAttributionInputSerializer(serializers.Serializer):
     )
 
 
-class OrderCreateFromCartSerializer(PickupPointSerializer):
+class OrderCreateFromCartSerializer(
+    ShownLegalDocumentsSerializer, PickupPointSerializer
+):
     """
     Serializer for creating orders from cart.
 
@@ -545,7 +556,8 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
     # ordering: the storefront sends its checkout consent, the agent
     # gateway the completion of a checkout that linked both. Each order
     # records the version of each it was placed under
-    # (``OrderLegalAcceptanceService``).
+    # (``OrderLegalAcceptanceService``). ``legal_documents``, the version of
+    # each it was shown, comes from ``ShownLegalDocumentsSerializer``.
     terms_accepted = serializers.BooleanField(
         write_only=True,
         help_text=_(
@@ -591,15 +603,12 @@ class OrderCreateFromCartSerializer(PickupPointSerializer):
 
     def validate_billing_country(self, value: str) -> str:
         """Normalise to uppercase ISO-alpha2; allow empty."""
-        if not value:
-            return ""
-        cleaned = value.strip().upper()
-        if len(cleaned) != 2 or not cleaned.isalpha():
+        try:
+            return normalise_billing_country(value)
+        except BillingCountryInvalid as exc:
             raise serializers.ValidationError(
-                _("Country must be a 2-letter ISO code (e.g. GR)."),
-                code="country_code_invalid",
-            )
-        return cleaned
+                BILLING_COUNTRY_INVALID, code="country_code_invalid"
+            ) from exc
 
     def get_fields(self):
         """The fields, and after ``shipping_kind`` every registered
@@ -866,6 +875,21 @@ class OrderCreateErrorDetailSerializer(serializers.Serializer):
     code = serializers.CharField(
         required=False, help_text=_("``invalid_coupon`` only.")
     )
+    document = serializers.CharField(
+        required=False,
+        help_text=_(
+            "``legal_document_unavailable`` only: the slug of the legal "
+            "page the store cannot show."
+        ),
+    )
+    documents = serializers.ListField(
+        child=serializers.CharField(),
+        required=False,
+        help_text=_(
+            "``legal_document_changed`` only: the slug of each legal page "
+            "whose version shown is no longer the one in force."
+        ),
+    )
     reason = serializers.CharField(
         required=False,
         help_text=_("``invalid_coupon`` / ``invalid_gift_card`` only."),
@@ -888,9 +912,10 @@ class OrderCreateErrorSerializer(serializers.Serializer):
     store cannot show in the order's language) or ``total_changed``
     (the request's ``expectedTotal`` is not the amount due computed
     now) or ``cart_changed`` (its ``expectedCartDigest`` is not the
-    cart digest computed now). Tell those two by ``code`` and the
-    status: their ``error.type`` is ``invalid_order_data`` until every
-    client lists the new values.
+    cart digest computed now) or ``legal_document_changed`` (a
+    ``legalDocuments`` version is not the one in force). Tell the last
+    three by ``code`` and the status: their ``error.type`` is
+    ``invalid_order_data`` until every client lists the new values.
 
     A refusal the order service understands carries ``error.type``; a
     malformed payload is DRF's field-error map instead (``{field:
@@ -899,7 +924,13 @@ class OrderCreateErrorSerializer(serializers.Serializer):
 
     detail = serializers.CharField(required=False)
     code = serializers.CharField(
-        required=False, help_text=_("The same value as ``error.type``.")
+        required=False,
+        help_text=_(
+            "What refused the order: the same value as ``error.type``, "
+            "except ``total_changed``, ``cart_changed`` and "
+            "``legal_document_changed``, whose ``error.type`` is "
+            "``invalid_order_data``."
+        ),
     )
     error = OrderCreateErrorDetailSerializer(required=False)
     cart = serializers.ListField(

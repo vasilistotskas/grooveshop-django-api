@@ -1,0 +1,6 @@
+{% load i18n %}{% if services %}<table>
+<thead><tr><th scope="col">{% trans "Provider" %}</th><th scope="col">{% trans "Purpose" %}</th><th scope="col">{% trans "Cookies and how long they are kept" %}</th><th scope="col">{% trans "Transfer outside the EU" %}</th></tr></thead>
+<tbody>{% for service in services %}
+<tr><td><a href="{{ service.policy_url }}" target="_blank" rel="noopener noreferrer">{{ service.provider }}</a></td><td>{{ service.purpose }}</td><td>{% for cookie in service.cookies %}{{ cookie.name }}: {{ cookie.duration }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</td><td>{{ service.outside_eu }}</td></tr>{% endfor %}
+</tbody>
+</table>{% else %}<p>{% trans "The store does not use cookies or similar technologies of third parties at the moment." %}</p>{% endif %}

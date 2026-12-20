@@ -79,7 +79,8 @@ def staff_email(
     reply_to: Callable[[Any], Sequence[str]] | None = None,
     area: str = "team",
 ) -> EmailType:
-    """An alert to the bound store's own staff. Always switchable."""
+    """An alert to the bound store's own staff, at the store's inboxes
+    (``to_store_inboxes``). Always switchable."""
     return registry.register(
         EmailType(
             key=key,
@@ -95,6 +96,7 @@ def staff_email(
             recipients=lambda obj: store_operators(),
             gates=gates,
             reply_to=reply_to,
+            to_store_inboxes=True,
         )
     )
 

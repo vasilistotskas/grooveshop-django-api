@@ -169,7 +169,12 @@ matched on `recipient_hash` (any other text searches the subject), so the admin
 never holds or shows an address. **Suppression list** (`EmailSuppressionAdmin`):
 read-only except removing a row, behind the standard delete confirmation whose
 dialog says the address must also be removed in Resend's dashboard (Resend
-keeps its own list; no API removes an address); the admin log names the actor.
+keeps its own list, and a row holds only a hash, so a plain removal cannot
+name the address to Resend); the admin log names the actor. A row of one of
+the store's own inboxes says which setting names it (the "Your store's
+alerts" column). Removing a store inbox from Resend's list is the platform
+operators' work, in Resend's dashboard (see Store inboxes on the suppression
+list in [`delivery.md`](delivery.md)).
 
 Permissions (`src/tenant/role_scopes.py`): `emails` is in `STORE_SETTINGS_APP_LABELS`,
 so ADMIN and OWNER hold every `emails.*` permission (switch, send a test, remove a

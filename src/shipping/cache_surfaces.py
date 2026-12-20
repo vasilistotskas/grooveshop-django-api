@@ -33,8 +33,6 @@ SURFACES = (
         nuxt_patterns=nuxt_handlers(
             "shipping.options",
             "shipping.lockers",
-            "shipping.acs.nearest",
-            "shipping.acs.stations",
             "shipping.freeShippingInfo",
             "shipping.policy",
             PRODUCT_SHIPPING_HANDLER,

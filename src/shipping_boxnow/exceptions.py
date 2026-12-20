@@ -127,6 +127,14 @@ class BoxNowBusyError(BoxNowRetryableError, CarrierBusyError):
     """
 
 
+class BoxNowUnresolvedParcelError(BoxNowError):
+    """BoxNow may still hold a parcel this shipment's metadata names and
+    nothing has dealt with (``BoxNowMintClaims.holds_an_unresolved_parcel``):
+    a creation or a reissue is refused, with no BoxNow call, until staff
+    have checked BoxNow and released the order's delivery lock. Retrying
+    cannot help."""
+
+
 class BoxNowCancelRefusedError(BoxNowAPIError):
     """A canceled order's parcel could not be canceled at BoxNow.
 

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import dataclass
+from functools import cached_property
 from typing import Self
 
 from django.core.exceptions import ValidationError
@@ -27,6 +29,7 @@ from core.models import (
 )
 from core.utils.html_text import visible_text
 from meili.models import IndexMixin
+from page_config import legal_disclosures
 from page_config.legal_guard import body_error, publication_error, rename_error
 from search.transliteration import (
     greeklish_shadow,
@@ -121,6 +124,19 @@ class ContentPage(
     def __str__(self) -> str:
         title = self.safe_translation_getter("title", any_language=True)
         return title or self.slug
+
+    @cached_property
+    def served_texts(self) -> dict[str, LegalText]:
+        """The page's title and body in each of its languages, as a shopper
+        reads them (``served_text``), read once per instance: the content
+        page's response serves each body, names the languages whose body is
+        a text (``LegalText.is_text``) and, for a checkout legal page,
+        carries the hash of each of those (``ContentPageSerializer`` and
+        ``ContentPageDetailSerializer``)."""
+        return {
+            translation.language_code: served_text(translation)
+            for translation in self.translations.all()
+        }
 
     def clean(self) -> None:
         # A legal page stays published at its slug (page_config.legal_guard).
@@ -251,8 +267,10 @@ class LegalDocumentUnavailableError(Exception):
     """A legal page cannot be accepted in a language: it is unpublished,
     missing, or has no body there.
 
-    The storefront 404s such a page, so a shopper was shown a broken
-    link instead of the text. Nothing can record that as accepted.
+    The storefront shows that page in another language, the store's
+    default first, or 404s it when no language has a text. Either way the
+    buyer read no text in the order's language, so nothing can record one
+    as accepted.
     """
 
     def __init__(self, slug: str, language_code: str):
@@ -273,13 +291,57 @@ def legal_text_hash(title: str, body: str) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
+@dataclass(frozen=True, slots=True)
+class LegalText:
+    """A page's title and body in one language, as a shopper reads it."""
+
+    title: str
+    body: str
+
+    @property
+    def is_text(self) -> bool:
+        """Whether the body shows something (``legal_disclosures.is_text``):
+        one that does not is no text in its language, so it has no version
+        to accept and the page is not written in that language."""
+        return legal_disclosures.is_text(self.body)
+
+    @property
+    def content_hash(self) -> str:
+        """The version of the text: the ``LegalDocumentVersion`` an
+        acceptance of it records has this ``content_hash``."""
+        return legal_text_hash(self.title, self.body)
+
+
+def served_text(translation: ContentPageTranslation) -> LegalText:
+    """*translation*'s title and body as the shopper reads it
+    (``legal_disclosures.served_body``), whether or not the body shows
+    anything (``LegalText.is_text``).
+
+    Its generated blocks are filled in with the bound store's facts of
+    now (``legal_disclosures``), so a store that switches a service on
+    serves, and makes the next acceptance record, a new version. The one
+    reading of a page's text that the content page's response and an
+    order's acceptance share, so the hash a shopper is served is the hash
+    checkout compares (``OrderLegalAcceptanceService.accept``).
+    """
+    return LegalText(
+        title=translation.title,
+        body=legal_disclosures.served_body(
+            translation.body, language=translation.language_code
+        ),
+    )
+
+
 class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
     def in_force(self, slug: str, language_code: str) -> LegalDocumentVersion:
         """The text of legal page *slug* a shopper reads in
         *language_code* now, as a version row.
 
-        Exactly that language, as the storefront's legal routes render
-        it: no fallback to another one, and only while the page is
+        Exactly that language, the one the order is placed in: no
+        fallback to another one, although the storefront's legal routes
+        show the store's default language when this one has no text (an
+        order in a language its texts lack is refused, never recorded
+        under a text in another language). Only while the page is
         published as the storefront shows it (``published()``: a page
         scheduled for later is hidden). The row is created the first
         time a text is accepted and reused while the text stays the
@@ -295,15 +357,14 @@ class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
             )
             .first()
         )
-        if translation is None or not (translation.body or "").strip():
+        text = served_text(translation) if translation is not None else None
+        if text is None or not text.is_text:
             raise LegalDocumentUnavailableError(slug, language_code)
-        title = translation.title
-        body = translation.body
         version, _created = self.get_or_create(
             page=translation.master,
             language_code=language_code,
-            content_hash=legal_text_hash(title, body),
-            defaults={"title": title, "body": body},
+            content_hash=text.content_hash,
+            defaults={"title": text.title, "body": text.body},
         )
         return version
 

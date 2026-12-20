@@ -9,7 +9,7 @@ from django.test import TestCase
 
 from devtools.demo_legal import seed_english_legal_documents
 from page_config.content_pages import seed_content_pages
-from page_config.legal_documents import LEGAL_TEXT_REVISION
+from page_config.legal_documents import current_legal_revision
 from page_config.models import ContentPage, ContentPageTranslation
 
 
@@ -38,7 +38,9 @@ class TestSeedEnglishLegalDocuments(TestCase):
 
         self.page.refresh_from_db()
         assert 'id="server-logs"' in _english(self.page).body
-        assert self.page.legal_text_revision == LEGAL_TEXT_REVISION
+        assert self.page.legal_text_revision == current_legal_revision(
+            "privacy"
+        )
         assert report["stamped"] >= 1
 
     def test_a_rerun_with_current_text_changes_nothing(self):

@@ -83,18 +83,21 @@ lazy from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
 
-# Surfaces marked stale by the current transaction. Thread-local because
-# a transaction belongs to a connection, and a Celery worker or an ASGI
-# thread must not coalesce into another's pending set.
+# Surfaces marked stale by the current transaction, per schema. Thread-
+# local because a transaction belongs to a connection, and a Celery worker
+# or an ASGI thread must not coalesce into another's pending set; per
+# schema because one transaction can write to two stores, and each store's
+# surfaces are purged in that store.
 _pending = threading.local()
 
 
-def _pending_codes() -> set[str]:
-    codes = getattr(_pending, "codes", None)
-    if codes is None:
-        codes = set()
-        _pending.codes = codes
-    return codes
+def _pending_codes(schema_name: str) -> set[str]:
+    """The surfaces this transaction made stale in *schema_name*."""
+    by_schema = getattr(_pending, "codes", None)
+    if by_schema is None:
+        by_schema = {}
+        _pending.codes = by_schema
+    return by_schema.setdefault(schema_name, set())
 
 
 def _pending_everywhere() -> set[str]:
@@ -116,16 +119,25 @@ _PENDING_TIMEOUT = PURGE_DELAY_SECONDS * 30
 
 
 def _flush(schema_name: str) -> None:
-    """Hand everything this transaction marked stale to the batched purge."""
+    """Hand everything this transaction marked stale in *schema_name* to
+    the batched purge.
 
-    codes = _pending_codes()
+    Runs after the commit, on whatever schema the connection is on then:
+    the block that chose the store may have ended. The pending set and the
+    scheduled flag are keys of the store's own cache (``make_key`` names
+    the active schema), and the purge task claims them in the store, so
+    they are written inside it.
+    """
+
+    codes = _pending_codes(schema_name)
     if not codes:
         return
     # Clear BEFORE queueing: a failure must not leave codes pending for
     # the next transaction on this thread to retry forever.
     ordered = sorted(codes)
     codes.clear()
-    _queue(ordered, schema_name)
+    with schema_context(schema_name):
+        _queue(ordered, schema_name)
 
 
 def _flush_everywhere() -> None:
@@ -201,7 +213,8 @@ def run_queued_purge() -> list[str]:
 
 
 def _mark_stale(code: str) -> None:
-    _pending_codes().add(code)
+    schema_name = connection.schema_name
+    _pending_codes(schema_name).add(code)
 
     # Schedule on EVERY write rather than only the first. Using "the
     # set is non-empty" as a proxy for "a callback is already queued"
@@ -216,7 +229,6 @@ def _mark_stale(code: str) -> None:
     # from a rolled-back transaction is drained by the next commit on
     # this thread, which at worst purges one surface that did not need
     # it — over-purging is safe, under-purging is the bug.
-    schema_name = getattr(connection, "schema_name", "-")
     transaction.on_commit(lambda: _flush(schema_name))
 
 

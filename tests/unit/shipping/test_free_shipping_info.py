@@ -63,6 +63,9 @@ class _NoThresholdCarrier(ShippingCarrierInterface):
     def holds_the_parcel(self, shipment):
         return False
 
+    def has_live_voucher(self, shipment):
+        return False
+
     def serialize_shipment(self, shipment, *, context):
         return None
 

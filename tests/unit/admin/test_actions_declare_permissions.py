@@ -72,14 +72,14 @@ READ_ONLY: dict[str, str] = {
     "OrderStatusActionsMixin.view_customer_orders_row": (
         "a redirect to the order list filtered by the row's customer"
     ),
-    "src/shipping_boxnow/admin.py::BoxNowShipmentAdmin.resync_label": (
+    "src/shipping_boxnow/admin/shipment.py::BoxNowShipmentAdmin.resync_label": (
         "fetches the labels from BoxNow into the cache; no row and no "
         "parcel changes"
     ),
-    "src/shipping_boxnow/admin.py::BoxNowShipmentAdmin.download_labels_zip": (
+    "src/shipping_boxnow/admin/shipment.py::BoxNowShipmentAdmin.download_labels_zip": (
         "downloads the labels BoxNow holds; no row and no parcel changes"
     ),
-    "src/shipping_boxnow/admin.py::BoxNowShipmentAdmin."
+    "src/shipping_boxnow/admin/shipment.py::BoxNowShipmentAdmin."
     "download_voucher_action": (
         "downloads the label BoxNow holds; no row and no parcel changes"
     ),

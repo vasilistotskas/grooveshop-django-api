@@ -833,7 +833,7 @@ class TestTheReceiptReachesTheCustomerWithTheParcel:
 
         assert invoice.mydata_mark is not None
         assert not invoice.is_deliverable()
-        assert not [m for m in mailoutbox if m.attachments]
+        assert not _emailed(mailoutbox, invoice)
 
     def test_when_it_ships(
         self, django_capture_on_commit_callbacks, mailoutbox

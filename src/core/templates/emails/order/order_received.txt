@@ -38,6 +38,7 @@
 {% include "emails/base/_suggestions.txt" %}{% if expects_payment_confirmation %}{% trans "You will receive a second email as soon as we confirm your payment." %}
 {% endif %}{% trans "We will email you as your order progresses." %}
 
+{% include "emails/base/_contract_terms.txt" %}
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}
 {{ SITE_URL }}

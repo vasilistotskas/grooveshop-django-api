@@ -80,6 +80,9 @@ class FlatRateCarrier(ShippingCarrierInterface):
     def holds_the_parcel(self, shipment: Any) -> bool:
         return False
 
+    def has_live_voucher(self, shipment: Any) -> bool:
+        return False
+
     def serialize_shipment(
         self, shipment: Any, *, context: Mapping[str, Any]
     ) -> dict | None:

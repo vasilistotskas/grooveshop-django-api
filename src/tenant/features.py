@@ -228,6 +228,20 @@ def effective_features(tenant) -> dict[str, bool]:
     }
 
 
+def agent_commerce_on(tenant) -> bool:
+    """Whether *tenant*'s agent commerce is on at both tiers: its plan flag
+    and the merchant's switch, read in the active schema.
+
+    The one value the agent gateway serves its surfaces on (MCP, UCP, ACP
+    and the shopping chat at ``/chat``), folded into
+    ``TenantConfig.agent_commerce_enabled``. The chat widget's own switch
+    (``CHAT_WIDGET_ENABLED``) only hides the widget.
+    """
+    return bool(getattr(tenant, IsAgentCommerceEnabled.feature_flag)) and bool(
+        store_settings.store_setting(IsAgentCommerceRuntimeEnabled.setting_key)
+    )
+
+
 def feature_on(name: str) -> bool:
     """Whether ``name`` is on for the store serving this request.
 

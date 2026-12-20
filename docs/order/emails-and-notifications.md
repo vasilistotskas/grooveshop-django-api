@@ -90,6 +90,33 @@ switched it off or a gate is closed is a deliberate no-op: the task returns
 store-staff tasks, which return `False` for a store with neither a contact
 nor an owner address.
 
+**The confirmation is the contract's durable record** (art. 8(7) of
+Directive 2011/83/EU; a link is not a durable medium, CJEU C-49/11). Both
+`order.received` and `order.payment_confirmed` include
+`emails/base/_contract_terms.{html,txt}`: the right of withdrawal in the
+words of the Directive's model instructions (Annex I(A)) for the period the
+order recorded (`Order.withdrawal_period_days`, never the store's window of
+today), the withdrawal function's link (`order.storefront_links.
+withdrawal_function_url`, `/withdrawal`), who pays the return from
+`RETURN_FEES` (nothing when the store has not said), and the seller from the
+legal identity (`tenant.legal_identity.identity_lines`: each filled-in
+`INVOICE_SELLER_*` field, nothing for a blank one). The task attaches two
+PDFs, rendered with WeasyPrint with no network access
+(`order.confirmation_documents.confirmation_attachments`): the model
+withdrawal form of Annex I(B) in the email's language
+(`order.withdrawals.model_form`, the Directive's own words, addressed to the
+seller), and the terms of use the order was last placed under
+(`Order.terms_version`, set by `OrderLegalAcceptanceService.record` at every
+placement, a resumed checkout's included; filled for the orders placed
+before it by `order` `0135`), word for word, its relative
+links made absolute on the store (`resolve_relative_urls`; the recorded text
+is not touched); an order that recorded none (staff created it) gets the
+form alone. Each PDF is rendered
+on its own, and one that fails is logged and left out: the confirmation
+always goes, and its body names only the documents it carries. The admin
+preview renders the body as it goes with both documents, but not the
+attachments.
+
 `order.delivered`, `order.completed` and `order.review_request` carry a
 `review_links` list: one "Write a review" link per distinct product still
 to review (`order.emails._review_links`),

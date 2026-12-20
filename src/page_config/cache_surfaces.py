@@ -51,9 +51,14 @@ SURFACES = (
         )
         + nuxt_functions("builderDataTargets")
         + (f"{NUXT_ROUTE_PREFIX}_:*",),
+        # The legal pages list the store's payment providers and carriers
+        # (``page_config.legal_disclosures``), so a change to either purges
+        # them too.
         invalidated_by=(
             "page_config.ContentPage",
             "page_config.ContentPageTranslation",
+            "pay_way.PayWay",
+            "shipping.ShippingProvider",
         ),
         icon="dashboard_customize",
         group="content",

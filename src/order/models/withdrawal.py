@@ -25,12 +25,6 @@ from order.enum.withdrawal import (
     OrderWithdrawalStatus,
 )
 
-#: The period art. 9 of Directive 2011/83/EU gives, which a store can
-#: lengthen with ``RETURN_WINDOW_DAYS`` and never shorten. Lives with the
-#: models because ``Order.withdrawal_period_days`` is declared and
-#: constrained against it; the service reads it from here too.
-LEGAL_WITHDRAWAL_DAYS = 14
-
 #: The longest reason a customer may give; a reason is never required.
 WITHDRAWAL_REASON_MAX_LENGTH = 1000
 

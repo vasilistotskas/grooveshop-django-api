@@ -122,7 +122,7 @@ def _send_to(
 ) -> Delivery:
     if optout.is_opted_out(recipient.address, email_type):
         return _skip(email_type, Status.SKIPPED_OPTED_OUT, recipient=recipient)
-    if suppression.blocks(recipient.address, email_type):
+    if suppression.blocking(recipient.address, email_type) is not None:
         if not email_type.opt_out_applies:
             # A required mail (a receipt, a security code) is never silently
             # lost: the row says so and the log line is a warning.
@@ -151,7 +151,11 @@ def deliver_to(
     rendered = render(
         email_type,
         obj,
-        RenderEnv(language=recipient.language, recipient=recipient),
+        RenderEnv(
+            language=recipient.language,
+            recipient=recipient,
+            attachments=attachments,
+        ),
     )
     if test_by is not None:
         with translation.override(recipient.language):
@@ -183,11 +187,14 @@ def deliver_to(
             )
         except Exception as error:
             log.mark_failed(entry, error)
+            # Class and code only, like the row (``log.describe_failure``),
+            # and no traceback: a relay's or provider's text can quote the
+            # recipient (``SMTPRecipientsRefused`` lists it).
             logger.warning(
-                "Email %s failed",
+                "Email %s failed: %s",
                 email_type.key,
+                log.describe_failure(error),
                 extra={"email_type": email_type.key},
-                exc_info=True,
             )
             raise
         log.mark_sent(

@@ -1,0 +1,19 @@
+{% load i18n %}{% trans "A store's alerts are not reaching its address" %}
+
+{% blocktrans %}The email provider suppressed {{ address }}, an address the alerts of {{ store }} go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list.{% endblocktrans %}
+
+{% trans "Store" %}: {{ store }}
+{% trans "Address" %}: {{ address }}
+{% trans "Store setting" %}: {{ settings }}
+{% trans "Reason" %}: {{ reason }}
+{% trans "Suppressed since" %}: {{ since }}
+{% trans "Held by" %}: {{ teams }}
+
+{% trans "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes." %}
+
+{% trans "The store in the platform admin" %}: {{ store_url }}
+{% trans "The hold in the store's admin" %}: {{ hold_url }}
+{% trans "The provider's suppressions page" %}: {{ resend_url }}
+
+---
+{{ SITE_NAME }}

@@ -80,16 +80,26 @@ class TestLegalTranslationCoverage:
 
         assert legal_translation_coverage()["terms"] == {"el", "en"}
 
-    def test_an_empty_body_does_not_count(self) -> None:
-        # The route 404s on an empty body, so a blank row is exactly as
-        # unreachable as no row — and parler will not fall back past a
-        # row that exists, so nothing rescues it.
+    @pytest.mark.parametrize(
+        "empty",
+        [
+            "   ",
+            "<p></p>",
+            "<p>&nbsp;</p>",
+            '<div id="data-protection-officer"><p>note</p></div>',
+        ],
+    )
+    def test_a_body_that_shows_nothing_does_not_count(self, empty) -> None:
+        """Judged as served: an emptied editor body, or a generated block
+        the store's setup fills with nothing (no officer named), is as
+        unusable as no row. The storefront shows another language there,
+        and checkout refuses every order in it."""
         page = self._page("privacy")
         ContentPageTranslation.objects.create(
             master=page, language_code="el", title="Απόρρητο", body="<p>κ</p>"
         )
         ContentPageTranslation.objects.create(
-            master=page, language_code="en", title="Privacy", body="   "
+            master=page, language_code="en", title="Privacy", body=empty
         )
 
         assert legal_translation_coverage()["privacy"] == {"el"}

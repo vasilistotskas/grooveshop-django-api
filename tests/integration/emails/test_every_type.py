@@ -28,6 +28,7 @@ from emails.render import render
 from emails.send import Status, send_email
 from emails.services import set_switch
 from emails.types import Audience, EmailType, Kind, RenderEnv
+from order import confirmation_documents
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -41,6 +42,14 @@ SWITCHABLE = [t for t in ALL if t.switchable]
 REQUIRED = [t for t in ALL if t.required]
 MARKETING = [t for t in ALL if t.kind is Kind.MARKETING]
 TRANSACTIONAL = [t for t in ALL if t.kind is Kind.TRANSACTIONAL]
+
+#: The types whose sender attaches documents the body names, with what it
+#: attaches: the order confirmation goes with the model withdrawal form and
+#: the terms (``order.tasks.email``), and its preview shows it so.
+SENT_WITH = {
+    key: confirmation_documents.confirmation_attachments
+    for key in ("order.received", "order.payment_confirmed")
+}
 
 
 def ids(email_type: EmailType) -> str:
@@ -195,7 +204,14 @@ def test_the_preview_is_the_mail_that_is_sent(email_type):
     env = RenderEnv(language="en", recipient=RECIPIENT, is_preview=True)
 
     previewed = render(email_type, obj, env)
-    send_email(email_type.key, obj, recipient=RECIPIENT)
+    send_email(
+        email_type.key,
+        obj,
+        recipient=RECIPIENT,
+        attachments=SENT_WITH[email_type.key](obj)
+        if email_type.key in SENT_WITH
+        else (),
+    )
 
     [message] = mail.outbox
     [(html, _mimetype)] = message.alternatives

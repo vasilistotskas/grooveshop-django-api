@@ -31,10 +31,36 @@ _log_filter_classes = {
     # Flower's clean shutdown.
     "drop_system_exit": "core.logging.DropSystemExit",
 }
+# Loggers that write a credential at DEBUG, held at WARNING in every
+# environment so DEBUG on the root (``LOGGING_LEVEL``, a test's ``caplog``)
+# never reaches them.
+_credential_loggers = {
+    # urllib3 writes each request line, query string included. Some
+    # providers take a credential there (GA4's Measurement Protocol
+    # ``api_secret``).
+    "urllib3": {
+        "level": "WARNING",
+        "propagate": True,
+    },
+    # google-auth writes each token call and each authorised request
+    # (``google.auth._helpers.request_log``, from
+    # ``google.auth.transport.requests``) with its headers and body in the
+    # record's ``httpRequest`` extra. It hashes a body's ``access_token``
+    # and a few other fields only, never a header: the federated token in
+    # the impersonation's ``Authorization`` header, the access token in
+    # the Data Manager request's, and the projected token in the
+    # exchange's ``subject_token`` are written as they are. ``google`` is
+    # the base logger of every Google library.
+    "google": {
+        "level": "WARNING",
+        "propagate": True,
+    },
+}
 # ``django`` is declared in every environment so dictConfig drops the
 # handlers Django attaches by default (``mail_admins``): a server error
 # is a log line, not an email.
 _service_loggers = {
+    **_credential_loggers,
     "django": {
         "level": "WARNING",
         "propagate": True,
@@ -51,13 +77,6 @@ _service_loggers = {
     "tornado.application": {
         "level": logging_level,
         "filters": ["drop_system_exit"],
-        "propagate": True,
-    },
-    # urllib3 writes each request line, query string included, at DEBUG.
-    # Some providers take a credential there (GA4's Measurement Protocol
-    # ``api_secret``), so DEBUG on the root must never reach this logger.
-    "urllib3": {
-        "level": "WARNING",
         "propagate": True,
     },
 }
@@ -163,6 +182,7 @@ else:
     _log_root_level = "INFO"
     # INFO is Django's own default level for this logger.
     _log_loggers = {
+        **_credential_loggers,
         "django": {
             "level": "INFO",
             "propagate": True,

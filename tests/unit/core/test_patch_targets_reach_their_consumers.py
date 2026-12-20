@@ -131,7 +131,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "product.emails",
         "promotion.admin",
         "recommendation.admin",
-        "shipping_boxnow.admin",
+        "shipping_boxnow.admin.shipment",
         "tenant.deletion",
         "texts.admin",
     ),
@@ -367,7 +367,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "tenant.credentials.stripe_credentials",
     ): ("order.payments.payment_fees",),
     (
-        "tests/integration/order/test_pickup_order_address.py",
+        "tests/integration/order/test_pickup_point_resync.py",
         "django.core.cache.cache",
     ): (
         "admin.dashboard.cache",
@@ -881,7 +881,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "devtools.anonymise.scan",
         "devtools.utils.profiler",
         "emails.admin",
-        "emails.events",
         "emails.optout",
         "emails.render",
         "emails.sender",

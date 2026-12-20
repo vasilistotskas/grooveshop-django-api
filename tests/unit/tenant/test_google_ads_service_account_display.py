@@ -5,29 +5,23 @@ Google answers 403 for every order."""
 
 from __future__ import annotations
 
-import json
-
 import pytest
 from django.contrib.admin import site as admin_site
 
-from tenant.credentials import google_data_manager_service_account_email
+from google_ads_dm import client as google_ads_dm_client
 from tenant.models import Tenant
 from tests.unit.tenant.test_admin_self_service import (
     _request,
     _store_operator,
     _superuser,
 )
+from tests.utils.google_ads import (
+    SERVICE_ACCOUNT_EMAIL,
+    SUBJECT_TOKEN,
+    write_credential_configuration,
+)
 from tests.utils.staff import store_tenant
 
-EMAIL = "data-manager@project.iam.gserviceaccount.com"
-PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----not-a-real-key"
-KEY_JSON = json.dumps(
-    {
-        "type": "service_account",
-        "client_email": EMAIL,
-        "private_key": PRIVATE_KEY,
-    }
-)
 COLUMN = "display_google_ads_service_account"
 IDS = (
     "google_ads_customer_id",
@@ -36,33 +30,15 @@ IDS = (
 )
 
 
-class TestTheEmailOfTheKey:
-    def test_it_is_the_client_email(self, settings):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = KEY_JSON
-
-        assert google_data_manager_service_account_email() == EMAIL
-
-    @pytest.mark.parametrize(
-        "key",
-        [
-            "",
-            "not json",
-            "[1, 2]",
-            "{}",
-            '{"client_email": 7}',
-        ],
-        ids=[
-            "empty",
-            "not json",
-            "not an object",
-            "no email",
-            "email not a string",
-        ],
+@pytest.fixture
+def platform_credentials(tmp_path, settings):
+    """The platform's credential configuration is set."""
+    settings.GOOGLE_DATA_MANAGER_CREDENTIALS_FILE = (
+        write_credential_configuration(tmp_path)
     )
-    def test_there_is_none_without_a_service_account_key(self, settings, key):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = key
-
-        assert google_data_manager_service_account_email() == ""
+    google_ads_dm_client._credentials.cache_clear()
+    yield
+    google_ads_dm_client._credentials.cache_clear()
 
 
 @pytest.mark.django_db
@@ -83,18 +59,16 @@ class TestTheTenantAdminShowsIt:
         return fields
 
     def test_it_follows_the_three_ids_for_the_platform_operator(
-        self, tenant, settings
+        self, tenant, platform_credentials
     ):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = KEY_JSON
         fields = self._marketing_fields(_request(_superuser()), tenant)
 
         at = fields.index(IDS[0])
         assert fields[at : at + 4] == [*IDS, COLUMN]
 
     def test_a_store_role_sees_it_too_and_cannot_edit_it(
-        self, tenant, settings, bind_tenant_and_schema
+        self, tenant, platform_credentials, bind_tenant_and_schema
     ):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = KEY_JSON
         bind_tenant_and_schema(tenant)
         request = _request(_store_operator(tenant))
 
@@ -107,15 +81,16 @@ class TestTheTenantAdminShowsIt:
             self._admin().get_readonly_fields(request, tenant)
         )
 
-    def test_the_column_is_the_email_and_never_the_key(self, tenant, settings):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = KEY_JSON
+    def test_the_column_is_the_email_the_configuration_impersonates(
+        self, tenant, platform_credentials
+    ):
+        column = self._admin().display_google_ads_service_account(tenant)
 
-        assert self._admin().display_google_ads_service_account(tenant) == (
-            EMAIL
-        )
+        assert column == SERVICE_ACCOUNT_EMAIL
+        assert SUBJECT_TOKEN not in column
 
-    def test_without_a_key_there_is_no_row(self, tenant, settings):
-        settings.GOOGLE_DATA_MANAGER_SERVICE_ACCOUNT_JSON = ""
+    def test_without_a_configuration_there_is_no_row(self, tenant, settings):
+        settings.GOOGLE_DATA_MANAGER_CREDENTIALS_FILE = ""
         request = _request(_superuser())
 
         fields = self._marketing_fields(request, tenant)

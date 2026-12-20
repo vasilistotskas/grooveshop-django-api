@@ -18,9 +18,9 @@ from page_config.content_pages import (
 )
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
-    LEGAL_TEXT_REVISION,
     LEGAL_TEXT_UPDATES,
     RETURN_POLICY_SLUG,
+    current_legal_revision,
     pending_legal_updates,
     render_legal_fragment,
 )
@@ -163,22 +163,31 @@ class ContentPageAdmin(BaseTranslatableAdmin):
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        if obj is None or not pending_legal_updates(
-            obj.slug, obj.legal_text_revision
-        ):
+        updates = (
+            pending_legal_updates(obj.slug, obj.legal_text_revision)
+            if obj is not None
+            else []
+        )
+        if not updates:
             return fieldsets
         return (
             (
                 _("Platform update to review"),
                 {
                     "fields": ("legal_update_text",),
-                    "description": LEGAL_UPDATE_HELP,
+                    # ``pending_legal_updates`` starts at the rewrite when
+                    # there is one, so the first update says which it is.
+                    "description": (
+                        LEGAL_REWRITE_HELP
+                        if updates[0].replaces_document
+                        else LEGAL_UPDATE_HELP
+                    ),
                 },
             ),
             *fieldsets,
         )
 
-    @admin.display(description=_("Text to add"))
+    @admin.display(description=_("Platform text"))
     def legal_update_text(self, obj):
         updates = pending_legal_updates(obj.slug, obj.legal_text_revision)
         if not updates:
@@ -248,9 +257,12 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         icon="task_alt",
     )
     def mark_legal_update_reviewed(self, request, queryset):
-        count = queryset.filter(
-            slug__in={update.slug for update in LEGAL_TEXT_UPDATES}
-        ).update(legal_text_revision=LEGAL_TEXT_REVISION)
+        count = sum(
+            queryset.filter(slug=slug).update(
+                legal_text_revision=current_legal_revision(slug)
+            )
+            for slug in {update.slug for update in LEGAL_TEXT_UPDATES}
+        )
         self.message_user(
             request,
             _("%(count)d legal page(s) marked as reviewed.") % {"count": count},
@@ -279,6 +291,17 @@ RETURN_FEES_LABELS = {
 LEGAL_UPDATE_NOTICE = _(
     "The platform has updated its legal text, and these pages were not "
     "changed automatically because their text is yours:"
+)
+
+LEGAL_REWRITE_HELP = _(
+    "The platform rewrote its own version of this document; the new text "
+    "is below. Your page was not changed automatically, because its text "
+    "(or a translation of it) is yours. Replace your text with it in every "
+    "language your store serves, or bring yours in line with it, keeping "
+    "the boxes it says are filled in automatically: the store's details "
+    "and the lists of services appear there when the page is shown. Then "
+    'select this page in the list and run "Mark platform legal update as '
+    'reviewed".'
 )
 
 LEGAL_UPDATE_HELP = _(

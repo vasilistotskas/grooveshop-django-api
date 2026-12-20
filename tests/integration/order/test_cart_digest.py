@@ -576,6 +576,7 @@ NOT_PRICED = {
     "expected_total",
     "expected_cart_digest",
     "terms_accepted",
+    "legal_documents",
     "agent_checkout",
     "attribution",
     "meta",

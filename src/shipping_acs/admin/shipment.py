@@ -21,6 +21,7 @@ from admin.base import BaseModelAdmin
 from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.responses import hx_redirect
 from order.models.order import Order
+from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
 from shipping_acs import voucher_hold
 from shipping_acs.admin.filters import LabelPrintedFilter, NeedsAttentionFilter
 from shipping_acs.admin.forms import (
@@ -125,6 +126,7 @@ class AcsShipmentOrderInline(StackedInline):
     """Inline showing the ACS shipment on the Order change page."""
 
     model = AcsShipment
+    form = DestinationLockedForm
     extra = 0
     can_delete = False
     max_num = 1
@@ -201,7 +203,9 @@ class AcsShipmentOrderInline(StackedInline):
 
 
 @admin.register(AcsShipment)
-class AcsShipmentAdmin(BaseModelAdmin):
+class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
+    form = DestinationLockedForm
+    order_field = "order"
     list_display = (
         "voucher_no",
         "order_link",

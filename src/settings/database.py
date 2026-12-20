@@ -1,12 +1,13 @@
 """PostgreSQL and the django-tenants routing."""
 
+import math
 from contextlib import suppress
 from os import getenv
 
 from django.core.exceptions import ImproperlyConfigured
 from psycopg_pool import ConnectionPool, PoolTimeout
 
-from settings.env import PRODUCTION_PROFILE, SYSTEM_ENV
+from settings.env import PRODUCTION_PROFILE
 
 # Use psycopg connection pool to bound DB connections per process. Each
 # process maintains a pool of <DB_POOL_MAX_SIZE> connections regardless of
@@ -56,11 +57,30 @@ DB_TCP_KEEPALIVES_IDLE = int(getenv("DB_TCP_KEEPALIVES_IDLE", "30"))
 DB_TCP_KEEPALIVES_INTERVAL = int(getenv("DB_TCP_KEEPALIVES_INTERVAL", "10"))
 DB_TCP_KEEPALIVES_COUNT = int(getenv("DB_TCP_KEEPALIVES_COUNT", "3"))
 
+# How long a statement may run before the server cancels it.
+DB_STATEMENT_TIMEOUT_MS = 30000
+
+# The watch can tell a busy pool from a leak only for requests shorter
+# than this bound (``core.db.pool_watch``). A connection held longer counts
+# as leaked. The statement timeout limits one query. A request can run many.
+DB_POOL_LEAK_SECONDS = float(getenv("DB_POOL_LEAK_SECONDS", "120"))
+if not math.isfinite(DB_POOL_LEAK_SECONDS):
+    raise ImproperlyConfigured(
+        f"DB_POOL_LEAK_SECONDS={DB_POOL_LEAK_SECONDS:g} must be finite: "
+        "the watch needs a time limit to detect leaked connections."
+    )
+if DB_POOL_LEAK_SECONDS * 1000 <= DB_STATEMENT_TIMEOUT_MS:
+    raise ImproperlyConfigured(
+        f"DB_POOL_LEAK_SECONDS={DB_POOL_LEAK_SECONDS:g} must be longer than "
+        f"the statement timeout ({DB_STATEMENT_TIMEOUT_MS / 1000:g} s): a "
+        "connection running a statement would count as leaked."
+    )
+
 # How long one statement of ``migrate`` waits for a lock before it fails
 # (``core.db.migrate_command``). While an ``ALTER TABLE`` waits for the pods
 # still serving to end a transaction on its table, every later query on that
 # table queues behind it, so this bounds how long a deploy can hold a store's
-# requests. ``statement_timeout`` below is the only bound without it.
+# requests. ``DB_STATEMENT_TIMEOUT_MS`` is the only bound without it.
 DB_MIGRATION_LOCK_TIMEOUT_MS = int(
     getenv("DB_MIGRATION_LOCK_TIMEOUT_MS", "3000")
 )
@@ -68,7 +88,8 @@ DB_MIGRATION_LOCK_TIMEOUT_MS = int(
 _db_options: dict = {
     "connect_timeout": 5,
     "options": (
-        "-c statement_timeout=30000 -c idle_in_transaction_session_timeout=10000"
+        f"-c statement_timeout={DB_STATEMENT_TIMEOUT_MS}"
+        " -c idle_in_transaction_session_timeout=10000"
         f" -c tcp_keepalives_idle={DB_TCP_KEEPALIVES_IDLE}"
         f" -c tcp_keepalives_interval={DB_TCP_KEEPALIVES_INTERVAL}"
         f" -c tcp_keepalives_count={DB_TCP_KEEPALIVES_COUNT}"
@@ -121,7 +142,7 @@ DATABASES = {
         # mode (raises ImproperlyConfigured otherwise).
         "CONN_MAX_AGE": 0 if DB_POOL_ENABLED else 600,
         "TIME_ZONE": getenv("TIME_ZONE", "Europe/Athens"),
-        "ENGINE": "django_tenants.postgresql_backend",
+        "ENGINE": "core.db.backend",
         "HOST": getenv("DB_HOST", "db"),
         "NAME": getenv("DB_NAME", "postgres"),
         "USER": getenv("DB_USER", "postgres"),
@@ -147,15 +168,3 @@ PUBLIC_SCHEMA_URLCONF = "tenant.urls_public"
 # savepoint rollback, so on 3.x a cached path could outlive it and the
 # connection read another schema's rows. Keep the pin at >=4.0.
 TENANT_LIMIT_SET_CALLS = True
-
-if SYSTEM_ENV == "ci":
-    DATABASES = {
-        "default": {
-            "ENGINE": "django_tenants.postgresql_backend",
-            "NAME": getenv("DB_NAME", "postgres"),
-            "USER": getenv("DB_USER", "postgres"),
-            "PASSWORD": DB_PASSWORD,
-            "HOST": "127.0.0.1",
-            "PORT": "5432",
-        }
-    }

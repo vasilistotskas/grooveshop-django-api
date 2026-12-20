@@ -17,7 +17,7 @@ from rest_framework.decorators import (
 )
 from rest_framework.response import Response
 
-from core import store_settings
+from core import store_settings, withdrawal_period
 from core.api.permissions import IsStoreStaff
 from core.api.serializers import (
     ErrorResponseSerializer,
@@ -225,6 +225,13 @@ def get_public_settings(request):
                 "values": public_scalar_values(raw),
                 "contact_attachments_types": list(
                     mime_types_setting(raw["CONTACT_ATTACHMENTS_TYPES"])
+                ),
+                # What the storefront states before the order, by the rule
+                # the order records it with (``Order.snapshot_placement_terms``).
+                "withdrawal_period_days": (
+                    withdrawal_period.withdrawal_period_days(
+                        int(raw["RETURN_WINDOW_DAYS"])
+                    )
                 ),
             }
         )

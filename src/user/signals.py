@@ -30,6 +30,7 @@ from user.services.subscription import (
     claim_guest_subscriptions,
     subscribe_account,
 )
+from user.signup import mark_signed_up
 
 User = get_user_model()
 
@@ -267,6 +268,15 @@ def claim_guest_subscriptions_on_email_confirmed(
 ):
     if email_address.verified:
         claim_guest_subscriptions(email_address.user, email_address.email)
+
+
+@receiver(user_signed_up, dispatch_uid="user.mark_session_signed_up")
+def mark_session_signed_up(sender, request, user, **kwargs):
+    """The session's first signed-in answer says it created the account
+    (``user.signup``). allauth sends the signal without a request when
+    an account is made outside a request (a management command)."""
+    if request is not None:
+        mark_signed_up(request, user)
 
 
 @receiver(user_signed_up, dispatch_uid="user.claim_guest_subs_on_signup")

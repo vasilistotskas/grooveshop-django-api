@@ -73,6 +73,44 @@ and says which file holds each § number used here.
   `_MINT_CLAIM_TTL_SECONDS`, "Create BoxNow parcel now" refuses to reset
   the row (`_cancel_at_boxnow_in_flight`): the new creation would answer
   `P410` and take over the parcel that cancel is about to cancel.
+- **A canceled shipment gets no parcel from a creation dispatched before
+  the cancel** (`BoxNowShipmentCreation.create_shipment_for_order`, phase
+  1). The creation task is the one route to BoxNow's delivery request (the
+  order-placed and payment paths, the "Create BoxNow parcel now" button and
+  the deferred redispatch all queue it), and a delayed task, a retry or a
+  redelivery can run after staff canceled the shipment while the order
+  stays active (`_cancel_for_a_canceled_order` reads the order's status,
+  never the shipment's). On the locked row, a shipment that is CANCELED
+  with no parcel is returned unchanged: no claim (`mint_started_at`) is
+  stamped, BoxNow is not called and no credential is required. Otherwise
+  a parcel would be created behind a canceled shipment, which the order's
+  delivery-address lock reads as holding none (`has_live_voucher`, §3.3
+  of `creation-address.md`), so the address could be changed while the
+  parcel was being created. The task answers `shipment_canceled` with no
+  `parcel_id`, logs at INFO, does not retry and sends no creation alert:
+  staff canceled it on purpose and nothing is broken. The guard reads
+  after the unresolved-parcel refusal, so a parcel BoxNow may still hold
+  still reaches staff with its release remedy. The way to ship the order
+  again is the reissue above: "Create BoxNow parcel now" resets the
+  CANCELED row to `pending_creation` first (`reset_shipment_for_reissue`),
+  so the creation it dispatches passes the guard. On an order still
+  awaiting its online payment the button resets the CANCELED row and
+  dispatches nothing: the payment's own dispatch creates the parcel, and
+  the message says so. Without the reset that dispatch would meet the
+  guard and create nothing. The button reads the payment and resets
+  under the order's row lock (`shipping.locks.lock_with_order`), which
+  every payment settlement holds until it commits and dispatches: a
+  payment that landed first reads as paid, so the button resets and
+  dispatches itself, and one that lands meanwhile waits for the reset,
+  so its creation finds `pending_creation`. Read without the lock, a
+  payment whose creation ran between the button reading "unpaid" and the
+  reset met the guard, and the reset then left a row nothing created. A
+  canceled order, or one whose payment went back, is refused with the
+  canceled-or-refunded message whatever its payment status. Recording the cancel (`_record_cancel`) also
+  clears a mint claim older than `_MINT_CLAIM_TTL_SECONDS` (a worker that
+  stopped; the key stays, set to `None`): nothing else would, since the
+  shipment is never created for again and no sweep reads it. A younger claim
+  is a creation in flight, which its phase 3 settles.
 - **Environment is per tenant.** `Tenant.box_now_live_mode` says whether
   the tenant's keys are BoxNow production keys (on) or stage keys (off,
   the default). `BoxNowClient` maps it to the platform's
@@ -246,8 +284,30 @@ and says which file holds each § number used here.
     the settle (claim and stamp cleared) are one locked step
     (`_settle_unless_canceled`), so no cancel lands between them: one
     canceled while BoxNow answered goes to the canceled-order branch.
+  - **A parcel BoxNow may hold keeps the order's delivery locked.** A
+    take-over refused (`not_taken_over`) and a lookup BoxNow refuses clear
+    their claim and uncertain stamp but stamp `metadata["staff_check_at"]`
+    (`BoxNowMintClaims`). A parcel minted after a cancel is locked from the
+    moment `_persist_parcel` records its `minted_after_cancel` entry until
+    BoxNow accepts the cancel (`canceled_at_boxnow`), whether the cancel
+    fails, is still running or its worker stopped; a parcel a race minted
+    beside the saved one (`orphan_delivery_requests`) stays locked after the
+    saved one is canceled (`BoxNowMintClaims.holds_an_unresolved_parcel`).
+    `has_live_voucher` honours all of them even on a canceled shipment (§3.3
+    of `creation-address.md`). Staff release them with the shipment's
+    **Release the delivery lock** action once they have checked BoxNow (it
+    marks the entries `staff_resolved_at`, except a parcel whose cancel is
+    still running, which keeps the reissue guard above; one parcel recorded
+    in both lists counts once). "Create BoxNow parcel now" is refused while
+    such a parcel is unresolved and clears only the staff check; persisting a
+    parcel clears the stamp. The reissue reset and the creation claim refuse
+    it again under the shipment lock with `BoxNowUnresolvedParcelError`, so
+    nothing mints over an unresolved parcel; the creation task answers
+    `unresolved_parcel`, alerts staff with the release as the remedy and does
+    not retry.
   The creation task names a canceled order's outcome as a cancel: status
-  `order_canceled` (or `shipment_canceled`) instead of "created", and a
+  `order_canceled` (or `shipment_canceled`, also for a shipment canceled
+  before the creation ran) instead of "created", and a
   refused cancel (`BoxNowCancelRefusedError`) is reported as the cancel it
   is, never with the creation alert, whose remedy would be wrong. ACS does
   not have this case: a voucher request of unknown outcome is never

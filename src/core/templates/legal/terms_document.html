@@ -1,0 +1,27 @@
+{% load i18n %}<!DOCTYPE html>
+{# The terms of use an order was placed under, as order.confirmation_documents attaches them: the LegalDocumentVersion the order recorded, word for word. The body is sanitised again, its relative links made absolute on the store, before it reaches this template, and is rendered with no network access. #}
+<html lang="{{ language }}">
+<head>
+  <meta charset="UTF-8">
+  <title>{{ terms.title }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 20mm 18mm 24mm 18mm;
+      @bottom-right { content: counter(page) " / " counter(pages); font-size: 8.5pt; color: #777; }
+    }
+    body { font-family: "Helvetica", "Arial", sans-serif; font-size: 10.5pt; color: #111; line-height: 1.5; }
+    h1 { font-size: 16pt; margin: 0 0 6px; }
+    h2 { font-size: 12.5pt; margin: 18px 0 6px; }
+    h3 { font-size: 11pt; margin: 14px 0 4px; }
+    .record { font-size: 9pt; color: #555; margin: 0 0 18px; }
+    table { border-collapse: collapse; width: 100%; }
+    td, th { border: 1px solid #bbb; padding: 4px 6px; vertical-align: top; }
+  </style>
+</head>
+<body>
+  <h1>{{ terms.title }}</h1>
+  <p class="record">{% blocktrans with order_id=order.id placed=order.created_at|date:"SHORT_DATE_FORMAT" %}The terms of use in force when order #{{ order_id }} was placed, on {{ placed }}.{% endblocktrans %}</p>
+  {{ body|safe }}
+</body>
+</html>

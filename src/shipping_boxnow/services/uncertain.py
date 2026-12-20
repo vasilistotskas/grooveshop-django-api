@@ -216,7 +216,9 @@ class BoxNowUncertainCreation:
         return "canceled"
 
     @classmethod
-    def _settle_unless_canceled(cls, shipment_pk: int) -> tuple[bool, bool]:
+    def _settle_unless_canceled(
+        cls, shipment_pk: int, *, parcels_listed: bool
+    ) -> tuple[bool, bool]:
         """Settle a live order's creation as not taken over, in one step
         under the order's and the shipment's locks, unless the order was
         canceled while the sweep asked BoxNow.
@@ -225,7 +227,10 @@ class BoxNowUncertainCreation:
         sweep's claim is released, for the cancel to run. Live: the claim
         and the stamp are cleared in the same step that saw the order live,
         so no cancel can land between the decision and the settle; the
-        caller sends its alert after this commits.
+        caller sends its alert after this commits. When BoxNow listed
+        parcels (``parcels_listed``) that were not taken over, the creation
+        is handed to staff (``BoxNowMintClaims.STAFF_CHECK_KEY``): the
+        shipment keeps the order's delivery locked until they check.
         """
         with transaction.atomic():
             shipment = lock_with_order(
@@ -241,6 +246,15 @@ class BoxNowUncertainCreation:
                 **metadata,
                 "mint_started_at": None,
                 "creation_uncertain_at": None,
+                **(
+                    {
+                        BoxNowMintClaims.STAFF_CHECK_KEY: (
+                            timezone.now().isoformat()
+                        )
+                    }
+                    if parcels_listed
+                    else {}
+                ),
             }
             shipment.save(update_fields=["metadata", "updated_at"])
             return False, told
@@ -259,7 +273,7 @@ class BoxNowUncertainCreation:
             raise
         except BoxNowAPIError as exc:
             # A refusal would be the same on every run: staff now.
-            BoxNowMintClaims._end_uncertainty(shipment.pk)
+            BoxNowMintClaims._hand_to_staff(shipment.pk)
             shipping_alerts.alert_admins_shipment_creation_failed(
                 order_id=order.id,
                 carrier="BoxNow",
@@ -308,7 +322,9 @@ class BoxNowUncertainCreation:
         # A take-over above re-reads the order itself (_persist_parcel);
         # anything else is decided for an order that may have been
         # canceled while BoxNow answered, in one locked step.
-        canceled, told = cls._settle_unless_canceled(shipment.pk)
+        canceled, told = cls._settle_unless_canceled(
+            shipment.pk, parcels_listed=bool(live)
+        )
         if canceled:
             shipment.refresh_from_db()
             return cls._settle_for_an_order_that_ships_nothing(shipment)

@@ -46,7 +46,12 @@ Everything else the real endpoints disagree on is a correction in
 `src/core/allauth_spec_corrections.py`, applied by the command, each naming the
 allauth source it was read from: `Flow.id` lists every flow and `Flow.providers`
 the provider ids of a provider flow, `meta.is_authenticated` is nullable (null
-for an expired session), the passkey signup answers creation options, not
+for an expired session), `meta.signed_up` is ours (`true` once, on the first
+signed-in answer of the session that created the account, never on the sign-up
+answer itself, which enumeration protection must keep identical for a taken address;
+from `TenantHeadlessAdapter.populate_response_meta` and the `user_signed_up` receiver
+in `src/user/signals.py`, through `src/user/signup.py`; the storefront tells a GA4
+`sign_up` from a `login` by it), the passkey signup answers creation options, not
 request options, `OptionalTimestamp` is really nullable (upstream put
 `nullable` beside a `$ref`, where OpenAPI 3.0 ignores it), `mfa.passkey_login_enabled`
 and `account.authentication_method` are declared, `POST .../recovery-codes`
@@ -103,4 +108,9 @@ so the code is always a way.
 
 `AuthenticationMethod` keeps the titles its two code entries had before 65.22
 (`keep_the_code_methods_titles`): a consumer's contract check pairs the entries
-of a `oneOf` by title, and a renamed one reads as removed and added.
+of a `oneOf` by title, and a renamed one reads as removed and added. Its
+provider entry does not require `reauthenticated`
+(`free_the_provider_method_of_reauthenticated`): allauth records a provider
+sign-in and a provider sign-up with `method`, `at`, `provider` and `uid` only
+(`socialaccount/internal/flows/login.py`), so every answer after one broke the
+document as allauth wrote it.

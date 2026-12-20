@@ -1,0 +1,1 @@
+{% if lines %}<p>{% for line in lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>{% endif %}

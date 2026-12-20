@@ -27,6 +27,7 @@ from shipping_boxnow.exceptions import (
     BoxNowConfigError,
     BoxNowError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.models import (
     BoxNowLocker,
@@ -72,7 +73,8 @@ class BoxNowShipmentCreation:
         success and the local save:
 
         1. **Claim** — short atomic block: lock the shipment row,
-           short-circuit on an existing parcel (``has_parcel``), and stamp
+           short-circuit on an existing parcel (``has_parcel``) or a
+           CANCELED shipment, and stamp
            ``metadata['mint_started_at']``. The claim prevents two
            concurrent Celery workers from both POSTing to BoxNow and
            minting duplicate parcels.
@@ -88,7 +90,9 @@ class BoxNowShipmentCreation:
            it's finalised; ``cancel_shipment`` is the cleanup path).
 
         Idempotency: a shipment that already has a ``delivery_request_id``
-        or a ``parcel_id`` is returned unchanged. A P410 (duplicate order
+        or a ``parcel_id`` is returned unchanged, and so is one that is
+        CANCELED with none (staff canceled it before this creation ran; the
+        reissue resets it to PENDING_CREATION first). A P410 (duplicate order
         number) means BoxNow already holds a delivery request under this
         ``orderNumber``, most often our own earlier request whose answer
         was lost: :meth:`_take_over_existing_parcel` looks it up and saves
@@ -112,6 +116,11 @@ class BoxNowShipmentCreation:
                     "Create a BoxNowShipment at order-creation time."
                 ) from exc
 
+            # The order the caller read before this lock can predate an
+            # edit that committed while it waited. The request and its
+            # amounts use the locked one.
+            order = shipment.order
+
             if shipment.has_parcel:
                 logger.info(
                     "create_shipment_for_order: order=%s already has "
@@ -134,6 +143,44 @@ class BoxNowShipmentCreation:
             # payment all went back, which leaves the order PROCESSING.
             if shipment.order.ships_nothing:
                 raise ShipmentNotNeededError(order.id)
+
+            # A parcel BoxNow may still hold (created after a cancel, or
+            # beside the saved one) is settled by staff first: a new
+            # parcel is not a statement about it. Judged on the locked row.
+            if BoxNowMintClaims.holds_an_unresolved_parcel(
+                shipment.metadata or {}
+            ):
+                raise BoxNowUnresolvedParcelError(
+                    f"BoxNow may still hold a parcel for shipment "
+                    f"{shipment.pk} (order {order.id}) that was created after "
+                    "its cancel or beside another: check with BOX NOW and "
+                    "release the order's delivery lock before a new parcel "
+                    "is created."
+                )
+
+            # A canceled shipment gets no parcel: staff canceled it, and
+            # the reissue (``reset_shipment_for_reissue``) moves it back to
+            # PENDING_CREATION before it dispatches a creation, so a
+            # creation that finds the row still CANCELED is a dispatch from
+            # before the cancel (a delayed task, a retry, a redelivery).
+            # Judged on the locked row, before any claim is stamped and
+            # before any BoxNow call, and after the unresolved-parcel check
+            # above, which still reaches staff for a parcel BoxNow may hold.
+            if shipment.parcel_state == BoxNowParcelState.CANCELED:
+                logger.info(
+                    "create_shipment_for_order: shipment=%s (order=%s) was "
+                    "canceled — no parcel is created for it; reissue it to "
+                    "ship the order",
+                    shipment.pk,
+                    order.id,
+                    extra={
+                        "order_id": order.id,
+                        "shipment_pk": shipment.pk,
+                        "carrier": "boxnow",
+                        "phase": "phase1_canceled_shipment",
+                    },
+                )
+                return shipment
 
             # Before the claim is stamped, so a store that fills the
             # field in can dispatch again at once instead of waiting
@@ -541,6 +588,10 @@ class BoxNowShipmentCreation:
                     shipment.parcel_id,
                     parcel_id,
                 )
+                # The orphan entry keeps the order's delivery locked until
+                # staff cancel that parcel and release it
+                # (``BoxNowMintClaims.holds_an_unresolved_parcel``), so
+                # canceling the first parcel does not unlock it.
                 orphans = shipment.metadata.get("orphan_delivery_requests", [])
                 orphans.append(
                     {
@@ -569,6 +620,8 @@ class BoxNowShipmentCreation:
                     "last_error": None,
                     "mint_started_at": None,
                     "creation_uncertain_at": None,
+                    # The parcel is saved: what was handed to staff is known.
+                    BoxNowMintClaims.STAFF_CHECK_KEY: None,
                 }
                 shipment.save(
                     update_fields=[
@@ -607,7 +660,10 @@ class BoxNowShipmentCreation:
         """Cancel at BoxNow a parcel created for a shipment cancelled meanwhile.
 
         Runs with no lock held, then records the outcome on the
-        ``minted_after_cancel`` entry :meth:`_persist_parcel` wrote:
+        ``minted_after_cancel`` entry :meth:`_persist_parcel` wrote (which
+        keeps the order's delivery locked from the moment it is written until
+        ``canceled_at_boxnow`` is set or staff release it,
+        ``BoxNowMintClaims.holds_an_unresolved_parcel``):
         ``canceled_at_boxnow`` when BoxNow accepted the cancel, otherwise
         ``cancel_error``, and the parcel is also recorded under
         ``orphan_delivery_requests`` for ops to reconcile. The row stays
@@ -644,6 +700,10 @@ class BoxNowShipmentCreation:
             ]
             metadata = {**shipment.metadata, "minted_after_cancel": minted}
             if error:
+                # A live parcel BoxNow still holds for a canceled shipment:
+                # its entry has no ``canceled_at_boxnow``, so the delivery
+                # stays locked until staff cancel it there and release the
+                # lock (``BoxNowMintClaims.release_delivery_lock``).
                 metadata["orphan_delivery_requests"] = [
                     *shipment.metadata.get("orphan_delivery_requests", []),
                     {

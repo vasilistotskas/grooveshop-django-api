@@ -237,36 +237,122 @@ catalogue can no longer change.
 
 ## 3.6 Legal acceptance (`OrderLegalAcceptance`, `LegalDocumentVersion`)
 
-The buyer accepts the store's terms of use and privacy policy by
-ordering (`CHECKOUT_CONSENT_SLUGS` in `src/page_config/legal_documents.py`).
+An order records the version of the store's terms of use and privacy
+policy in force when it was placed (`CHECKOUT_CONSENT_SLUGS` in
+`src/page_config/legal_documents.py`): placing it accepts the terms, and
+the privacy policy is the information GDPR art. 13 requires at
+collection, recorded so the order shows what its buyer was told.
 `OrderCreateFromCartSerializer.terms_accepted` (write-only boolean) says
-so; `false` is refused with `terms_not_accepted`. With it, the view
-resolves the acceptance (`OrderLegalAcceptanceService.accept`) before it
-creates anything, and order creation stores it
+so; `false` is refused with `terms_not_accepted`. The view resolves the
+acceptance (`OrderLegalAcceptanceService.accept`,
+`OrderCreateMixin._legal_acceptance`) first, before it validates the rest
+of the body or looks the cart up, and order creation stores it
 (`OrderLegalAcceptanceService.record`, `src/order/checkout/legal_acceptance.py`) right after
 the attribution, inside the creation transaction: one
-`OrderLegalAcceptance` row per document.
+`OrderLegalAcceptance` row per document, and `Order.terms_version` pointing
+at the terms of this placement.
+
+- **A resumed order.** Resuming the unpaid order of the same checkout
+  (`src/order/checkout/same_checkout.py`) records the acceptance again: a text
+  the order already recorded keeps its row, a new text (an edit, or another
+  language) gets one, and `Order.terms_version` moves to this placement's
+  terms. The rows are every text the buyer accepted for the order; a row is
+  reused when the same text comes back (English, Greek, then English again),
+  so their times cannot tell which one the order was finally placed under,
+  and the confirmation's terms PDF reads `Order.terms_version`.
 
 - **Which text.** `LegalDocumentVersion.objects.in_force(slug, language)`
   (`src/page_config/models.py`) snapshots the `ContentPage` translation in the
   order's language (`active_language_code`, what `Order.language_code`
   stores), exactly that language and only while the page is `published()`
-  (a page scheduled for later is hidden), as the storefront's legal routes
-  render it. A version is the title and body keyed by `legal_text_hash`
+  (a page scheduled for later is hidden), its generated blocks filled in
+  with the store's facts of that moment
+  (`legal_disclosures.served_body`, `src/page_config/legal_disclosures.py`),
+  so the version
+  holds the services and recipients the buyer was shown. A version is
+  the title and body keyed by `legal_text_hash`
   (SHA-256 of the JSON pair, so no separator can move between them):
   reused while the text stays the same, a new row once the merchant edits
-  the page, and never changed or deleted (`PROTECT` from both the
+  the page or the store's setup changes a generated block, and never changed or deleted (`PROTECT` from both the
   acceptance and the page). The admin shows the order's acceptances inline,
   and every version read-only under Content → Accepted legal texts.
+  `LegalDocumentVersion.objects.in_force` and the content page's response
+  read a text through one function, `served_text`, so what a page serves and
+  what an order records are the same title and body.
+- **The text the buyer was shown** (#1140). The storefront caches a content
+  page (ten minutes, then served stale while it revalidates) and the agent
+  gateway links it, so a buyer can read a text that an edit, or a store
+  change that rewrites a generated block, has since replaced. The content
+  page's response (`ContentPageDetailSerializer.content_hashes`, on the wire
+  `contentHashes`) carries, for a page in `CHECKOUT_CONSENT_SLUGS`, the
+  `legal_text_hash` of the text it serves in each language, keyed by
+  language code; any other page has `null`. A language whose served body
+  shows nothing (`legal_disclosures.is_text`: an emptied editor body is
+  `<p>&nbsp;</p>`, and a body holding only a marker whose block renders
+  nothing is empty once served) is left out: it has no text to accept, and
+  `translatedLocales` (detail and list) does not name it either. The body
+  served is always the served one, text or not, so a marker's note for the
+  merchant never reaches a shopper. The request
+  sends back what it showed: `legalDocuments: [{slug, contentHash}]`
+  (`ShownLegalDocumentsSerializer`,
+  `src/order/serializers/shown_legal_documents.py`), the hash of the
+  order's language, each of `CHECKOUT_CONSENT_SLUGS` once. An entry is
+  refused 400 under `fields.legalDocuments.<index>`: a `slug` or
+  `contentHash` left out `required`, one that is null `null`, a slug
+  outside them `invalid_choice` (the empty one included), an empty hash
+  `blank`, any other hash that is not a string of 64 lowercase hex digits
+  `invalid` (compared as sent: never trimmed, never a number read as
+  digits; one holding a NUL character or a lone surrogate gets DRF's
+  `null_characters_not_allowed` or `surrogate_characters_not_allowed`
+  beside it), a null entry `null` (the index holds `[{code: "null"}]`),
+  and any other entry that is not an object (a number, a string, a list)
+  `invalid` under the index's `nonFieldErrors`. The list is refused under `fields.legalDocuments`:
+  null `null`, a slug named twice `legal_document_repeated`, one left out
+  (an empty list included) `legal_document_missing`. A form or multipart body names them by
+  index (`legalDocuments[0]slug`, `legalDocuments[0]contentHash`); any other
+  key for the field (`legalDocuments` holding JSON, `legalDocuments[]`) is
+  refused 400 `not_a_list` instead of reading as no field
+  (`ShownLegalDocumentListSerializer`). `OrderLegalAcceptanceService.accept`
+  compares each with the version in force in the order's language. It is
+  the first thing order creation judges once a repeat of an agent checkout
+  has been answered with its order: `legalDocuments` is validated alone,
+  before the rest of the body (whose pickup point can make the carrier's
+  catalogue resync) and before the cart is looked up (which merges a guest
+  cart into a signed-in buyer's, with its stock holds, and records the
+  cart's activity), so a resumed order is judged too. A difference answers
+  **409** `{detail, error: {type:
+  "invalid_order_data", documents: [slug, ...]}, code:
+  "legal_document_changed"}`, naming every text that changed in
+  `CHECKOUT_CONSENT_SLUGS` order, and writes nothing else: no order, no
+  acceptance, no payment, no cart, stock hold or catalogue change. The
+  client shows the texts again (fetched fresh) and places the order with
+  their new hashes. The version rows the comparison resolved stay: they are
+  the texts in force, shared by every acceptance of them. The order-create
+  throttles run before any view code, so a refused request counts against
+  them as any other.
+  - **A code, not an enum value.** As `cart_changed`,
+    `legal_document_changed` is sent under `error.type`
+    `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)
+    until the storefront and the gateway in production list it.
+  - **Two releases.** The field is optional in its first release: without
+    it the order records the texts in force, as before. It becomes required
+    once the storefront and the agent gateway in production and staging send
+    it on every order (the accepted break "a request field every live
+    consumer already sends becomes required", `api-contract/README.md`).
 - **How.** `source` is `agent_checkout` when the request carries the
   agent gateway's shared secret (`X-Internal-Gateway`,
   `is_internal_caller`), whose UCP/ACP checkouts link both documents for
   the agent to present; any other caller is `checkout_consent`: the
   shopper placed the order with the storefront's terms notice, which links
   both documents, shown beside the order button.
-- **No text, no order, no payment.** A document with no published,
-  non-empty text in the language raises `LegalDocumentUnavailableError`:
-  the buyer was shown a broken link, so nothing was accepted. Order
+- **No text, no order, no payment.** A document with no published text
+  that shows something in the language (`is_text`) raises
+  `LegalDocumentUnavailableError`. The storefront's legal route shows
+  such a language another language's text, the store's default first
+  (`useLegalPage`), or 404s a page with no text in any: either way the
+  buyer read no text in the order's language, and checkout never records
+  a text in another language than the order's, so nothing was accepted.
+  `contentHashes` has no entry for that language either. Order
   creation answers 409 `legal_document_unavailable` (`error.document`
   names the slug), logs an error and creates nothing. Every order is
   created before its payment ([§3.1](creation.md)), so no money moves for
@@ -278,7 +364,10 @@ the attribution, inside the creation transaction: one
   `create_order_from_cart` takes the resolved `LegalAcceptance` as a
   required argument, so
   no order is created without both rows. Orders placed before the field
-  existed (`0092_legal_acceptance`, no backfill) have none.
+  existed (`0092_legal_acceptance`, no backfill) have none, and orders
+  placed before `Order.terms_version` existed (`0134`) got it from their
+  rows (`0135`): the terms row in the order's language, then the latest by
+  time and id. An order with no rows has none.
 
 ## 3.7 A placed order's lines are a record (`OrderItem.product_name`, `OrderItem.sku`)
 

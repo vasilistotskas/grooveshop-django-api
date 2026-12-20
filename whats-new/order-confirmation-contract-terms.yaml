@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+el:
+  title: Η επιβεβαίωση παραγγελίας φέρει τους όρους υπαναχώρησης και το έντυπο
+  body: 'Το email επιβεβαίωσης γράφει πλέον την προθεσμία υπαναχώρησης, ποιος πληρώνει την επιστροφή, αν το έχετε ορίσει, και τα στοιχεία πωλητή των τιμολογίων σας. Επισυνάπτει σε PDF το έντυπο υπαναχώρησης και, σε παραγγελία από την Ολοκλήρωση αγοράς, τους όρους χρήσης της.'
+en:
+  title: Order confirmations carry the withdrawal terms and form
+  body: 'The order confirmation email now states the withdrawal period, who pays for a return if you have said so, and the seller details of your invoices. It attaches the withdrawal form as a PDF and, for an order placed at Checkout, the terms of use it was placed under.'

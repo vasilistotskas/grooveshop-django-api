@@ -1,5 +1,14 @@
 {
-  "attachments": [],
+  "attachments": [
+    [
+      "έντυπο-υπαναχώρησης-900001.pdf",
+      "application/pdf"
+    ],
+    [
+      "όροι-χρήσης-900001.pdf",
+      "application/pdf"
+    ]
+  ],
   "from": "Acme Gadgets <noreply@platform.test>",
   "headers": {
     "List-ID": "<order_confirmation.shop.example>",

@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
 from parler_rest.serializers import TranslatableModelSerializer
+from parler_rest.utils import create_translated_fields_serializer
 from rest_framework import serializers
 
 from blog import icons
@@ -13,9 +14,23 @@ from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 
+# The intro and footer texts and the SEO copy belong to the category's own
+# page (the detail). A list of categories, and every place one is embedded
+# (a category's children and ancestors, a post's category), carries only
+# what names and describes it: the rich texts would otherwise travel, in
+# both languages, with every menu and every post page.
+LIST_TRANSLATED_FIELDS = ("name", "description")
+
 
 @extend_schema_field(generate_schema_multi_lang(BlogCategory))
 class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
+    pass
+
+
+@extend_schema_field(
+    generate_schema_multi_lang(BlogCategory, fields=LIST_TRANSLATED_FIELDS)
+)
+class ListTranslatedFieldsField(TranslatedFieldExtended):
     pass
 
 
@@ -24,7 +39,14 @@ class BlogCategorySerializer(
     TranslatableModelSerializer,
     serializers.ModelSerializer[BlogCategory],
 ):
-    translations = TranslatedFieldsFieldExtend(shared_model=BlogCategory)
+    translations = ListTranslatedFieldsField(
+        shared_model=BlogCategory,
+        serializer_class=create_translated_fields_serializer(
+            BlogCategory,
+            related_name="translations",
+            meta={"fields": list(LIST_TRANSLATED_FIELDS)},
+        ),
+    )
     post_count = serializers.SerializerMethodField()
     has_children = serializers.SerializerMethodField()
 
@@ -82,6 +104,7 @@ class BlogCategorySerializer(
 
 
 class BlogCategoryDetailSerializer(BlogCategorySerializer):
+    translations = TranslatedFieldsFieldExtend(shared_model=BlogCategory)
     children = serializers.SerializerMethodField()
     ancestors = serializers.SerializerMethodField()
     siblings_count = serializers.SerializerMethodField()

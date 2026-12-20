@@ -161,11 +161,8 @@ class BlogCategoryModelTextTestCase(APITestCase):
         [error] = caught.exception.error_dict["intro_text"]
         assert error.code == "unsupported_markup"
         assert error.params == {"markup": "<script>"}
-        assert (
-            not category.translations.filter(language_code="en")
-            .filter(intro_text__contains="script")
-            .exists()
-        )
+        stored = category.translations.get(language_code="en")
+        assert stored.intro_text == ""
 
 
 class BlogCategoryApiTextTestCase(TestURLFixerMixin, APITestCase):
@@ -183,18 +180,30 @@ class BlogCategoryApiTextTestCase(TestURLFixerMixin, APITestCase):
         for language, values in (("el", EL), ("en", EN)):
             served = translations[language]
             assert {name: served[name] for name in values} == values
-            assert served["seo_title"] == values["seo_title"]
 
-    def test_the_list_serves_them_too(self):
+    def test_the_list_carries_only_the_name_and_description(self):
         response = self.client.get(reverse("blog-category-list"))
 
         assert response.status_code == status.HTTP_200_OK
         [row] = [
             r for r in response.data["results"] if r["id"] == self.category.pk
         ]
-        for language, values in (("el", EL), ("en", EN)):
-            served = row["translations"][language]
-            assert {name: served[name] for name in values} == values
+        for language in ("el", "en"):
+            assert set(row["translations"][language]) == {
+                "name",
+                "description",
+            }
+
+    def test_the_detail_embeds_its_children_without_the_texts(self):
+        child = BlogCategoryFactory(slug="child", parent=self.category)
+
+        response = self.client.get(
+            reverse("blog-category-detail", args=[self.category.pk])
+        )
+
+        [served] = response.data["children"]
+        assert served["id"] == child.pk
+        assert set(served["translations"]["en"]) == {"name", "description"}
 
     def test_a_category_without_them_serves_empty_seo_and_empty_texts(self):
         response = self.client.get(
@@ -202,7 +211,6 @@ class BlogCategoryApiTextTestCase(TestURLFixerMixin, APITestCase):
         )
 
         served = response.data["translations"]["en"]
-        # The API serves a missing value as "" (``TranslatedFieldExtended``).
         assert served["intro_text"] == ""
         assert served["footer_text"] == ""
         assert [served[name] for name in SEO_FIELDS] == ["", "", ""]
@@ -246,9 +254,8 @@ class BlogCategoryApiWriteTextTestCase(TestURLFixerMixin, APITestCase):
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         [error] = response.data["translations"]["en"]["footer_text"]
         assert error.code == "unsupported_markup"
-        assert not category.translations.filter(
-            footer_text__contains="script"
-        ).exists()
+        stored = category.translations.get(language_code="en")
+        assert stored.footer_text == ""
 
 
 class BlogCategoryAdminTextTestCase(TestURLFixerMixin, APITestCase):

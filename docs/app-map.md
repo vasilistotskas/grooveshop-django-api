@@ -310,8 +310,10 @@ builder's icons, checked against the store's catalogue (`src/blog/icons.py`,
 `docs/builder/documents.md`). A category's translations also hold the SEO
 set (`seo_title`, `seo_description`, `seo_keywords`) and two rich texts,
 `intro_text` (above the category's posts) and `footer_text` (below them),
-served on the list and the detail alike; the plain `description` stays the
-short text other surfaces use. Neither the category nor the product category
+served on the detail only: a list and every embedded category carry `name`
+and `description` (`LIST_TRANSLATED_FIELDS` in
+`src/blog/serializers/category.py`). The plain `description` stays the short
+text other surfaces use. Neither the category nor the product category
 is indexed in Meilisearch.
 
 ### `promotion/`, `giftcard/`, `b2b/`

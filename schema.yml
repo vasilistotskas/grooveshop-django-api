@@ -39226,32 +39226,12 @@ components:
                   type: string
                 description:
                   type: string
-                introText:
-                  type: string
-                footerText:
-                  type: string
-                seoTitle:
-                  type: string
-                seoDescription:
-                  type: string
-                seoKeywords:
-                  type: string
             en:
               type: object
               properties:
                 name:
                   type: string
                 description:
-                  type: string
-                introText:
-                  type: string
-                footerText:
-                  type: string
-                seoTitle:
-                  type: string
-                seoDescription:
-                  type: string
-                seoKeywords:
                   type: string
           additionalProperties: false
         slug:

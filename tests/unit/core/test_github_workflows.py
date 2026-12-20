@@ -1,8 +1,8 @@
 """Gates in the GitHub workflows that must fail closed.
 
-``docker.yml`` pushes the image every deploy pins, and
-``api-contract.yml`` / ``api-contract-check.yml`` hold pull requests to the
-API contract. Each check here fails when the guarded line is reverted.
+``docker.yml`` pushes the image every deploy pins, ``ci.yml``'s release
+job releases every run in turn, and ``api-contract.yml`` /
+``api-contract-check.yml`` hold pull requests to the API contract. Each check here fails when the guarded line is reverted.
 """
 
 from __future__ import annotations
@@ -114,3 +114,14 @@ def test_the_oasdiff_image_comes_from_the_rules_it_runs():
 
     assert '"$rules/oasdiff-image.txt"' in script
     assert ".api-contract-tooling/api-contract/oasdiff-image.txt" not in script
+
+
+def test_every_waiting_release_job_keeps_its_turn():
+    """A waiting release is never cancelled by another run's release.
+
+    With the default queue of one, the release job of an older run that
+    finished its tests later cancels a newer run's waiting release.
+    """
+    concurrency = _load("ci.yml")["jobs"]["release"]["concurrency"]
+
+    assert concurrency == {"group": "release", "queue": "max"}

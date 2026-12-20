@@ -157,8 +157,8 @@ done
 read -r status conclusion run_id url <<<"$run"
 if [[ $status != completed ]]; then
   # A run still going whose release job is already over cannot release
-  # any more: GitHub cancels a waiting release job when a newer one
-  # queues (``concurrency: release``), and the run stays "in progress"
+  # any more: that job was cancelled (by hand: every waiting release job
+  # is queued, ``queue: max``) or failed, and the run stays "in progress"
   # for a moment after.
   release_job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100"     --jq '[.jobs[] | select(.name == "release")][0] | select(. != null) | (.conclusion // "none")')
   case $release_job in

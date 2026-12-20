@@ -933,12 +933,16 @@ jobs:
           || !contains(needs.*.result, 'skipped'))
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # One release job at a time; a second waits. GitHub keeps one waiting
-    # job per group, so a third cancels the second, whose run then shows
-    # as cancelled. release_target.sh covers that: the job that takes its
-    # place releases from the tip, or fails when the cancelled run was
-    # the one that had to release.
-    concurrency: release
+    # One release job at a time, and every other one waits its turn
+    # (``queue: max``): with GitHub's default queue of one, a newly
+    # waiting job cancels the one waiting before it, and runs reach this
+    # job in the order their tests finish, so an older run could cancel
+    # the release of a newer one. release_target.sh still covers a
+    # release job that ended without releasing (cancelled by hand,
+    # failed): the job after it fails and names the run to re-run.
+    concurrency:
+      group: release
+      queue: max
     environment: release
     permissions:
       contents: write

@@ -393,7 +393,17 @@ class TestBuilderSlotMarker(unittest.TestCase):
         self.assertEqual(empty_builder_slots(html), html)
 
     def test_padded_marker_is_accepted_and_emptied(self):
-        for padding in ("&nbsp;", "<br>", "<br />", " \n\t ", " &nbsp; <br> "):
+        for padding in (
+            "&nbsp;",
+            "<br>",
+            "<br />",
+            " \n\t ",
+            " &nbsp; <br> ",
+            "<p>&nbsp;</p>",
+            "<p><br></p>",
+            "<span></span>",
+            "<p> </p><p><br></p>",
+        ):
             with self.subTest(padding=padding):
                 html = (
                     f"<p>a</p><div {BUILDER_SLOT_ATTR}="
@@ -413,6 +423,7 @@ class TestBuilderSlotMarker(unittest.TestCase):
             "<h2>Heading</h2>",
             "text<h2>Heading</h2>",
             "<div>nested</div>",
+            '<img src="https://x.test/a.png">',
         ):
             with self.subTest(inner=inner):
                 html = (

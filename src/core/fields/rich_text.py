@@ -9,6 +9,7 @@ from tinymce.models import HTMLField
 
 from core.utils.rich_text_images import record_natural_sizes
 from core.utils.sanitize import (
+    BUILDER_SLOT_ATTR,
     drop_empty_headings,
     empty_builder_slots,
     lost_content,
@@ -18,6 +19,7 @@ from core.utils.sanitize import (
 # What TinyMCE's media dialog inserts for a video it cannot turn into an
 # allowed player: a file URL, or a host outside EMBED_IFRAME_ORIGINS.
 _EMBED_ELEMENTS = ("<iframe", "<video", "<audio", "<source", "<object")
+_SLOT_MARKER_KEY = f"<div {BUILDER_SLOT_ATTR}>"
 
 
 def validate_rich_text(value: Any) -> None:
@@ -33,21 +35,35 @@ def validate_rich_text(value: Any) -> None:
     removed = lost_content(value)
     if not removed:
         return
-    errors = [
-        ValidationError(
-            _(
-                "This content contains markup that cannot be published "
-                "and would be removed: %(markup)s."
-            ),
-            code="unsupported_markup",
-            params={"markup": ", ".join(removed)},
-        )
-    ]
-    if any(key.startswith(_EMBED_ELEMENTS) for key in removed):
+    has_slot_content = _SLOT_MARKER_KEY in removed
+    other = [key for key in removed if key != _SLOT_MARKER_KEY]
+    errors: list[ValidationError] = []
+    if other:
         errors.append(
             ValidationError(
-                _("Only YouTube and Vimeo videos can be embedded."),
-                code="unsupported_embed",
+                _(
+                    "This content contains markup that cannot be published "
+                    "and would be removed: %(markup)s."
+                ),
+                code="unsupported_markup",
+                params={"markup": ", ".join(other)},
+            )
+        )
+        if any(key.startswith(_EMBED_ELEMENTS) for key in other):
+            errors.append(
+                ValidationError(
+                    _("Only YouTube and Vimeo videos can be embedded."),
+                    code="unsupported_embed",
+                )
+            )
+    if has_slot_content:
+        errors.append(
+            ValidationError(
+                _(
+                    "The place of the inside-the-article section must stay "
+                    "empty. Move its text or images out of it."
+                ),
+                code="slot_marker_content",
             )
         )
     raise ValidationError(errors)

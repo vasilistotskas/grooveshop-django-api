@@ -403,7 +403,18 @@ def test_stored_rich_text_keeps_empty_marker_with_end_tag():
     assert stored_rich_text(html) == html
 
 
-@pytest.mark.parametrize("padding", ["&nbsp;", "<br>", " \n\t "])
+@pytest.mark.parametrize(
+    "padding",
+    [
+        "&nbsp;",
+        "<br>",
+        " \n\t ",
+        "<p>&nbsp;</p>",
+        "<p><br></p>",
+        "<span></span>",
+        "<p> </p><p><br></p>",
+    ],
+)
 def test_stored_rich_text_empties_padded_marker(padding):
     html = (
         f"<p>before</p>"
@@ -418,6 +429,42 @@ def test_stored_rich_text_empties_padded_marker(padding):
     )
 
 
+@pytest.mark.parametrize(
+    "inner",
+    [
+        "text",
+        "<p>text</p>",
+        '<img src="https://x.test/a.png">',
+    ],
+)
+def test_marker_with_visible_content_raises_slot_marker_content(inner):
+    html = f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">{inner}</div>'
+
+    with pytest.raises(ValidationError) as exc:
+        validate_rich_text(html)
+
+    assert [(error.code, error.params) for error in exc.value.error_list] == [
+        ("slot_marker_content", None)
+    ]
+
+
+def test_script_and_full_marker_raise_both_errors_in_order():
+    html = (
+        "<script>x()</script>"
+        f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">text</div>'
+    )
+
+    with pytest.raises(ValidationError) as exc:
+        validate_rich_text(html)
+
+    assert [error.code for error in exc.value.error_list] == [
+        "unsupported_markup",
+        "slot_marker_content",
+    ]
+    assert exc.value.error_list[0].params == {"markup": "<script>"}
+    assert exc.value.error_list[1].params is None
+
+
 def test_marker_with_text_and_heading_is_refused_and_stored_empty():
     html = (
         f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">'
@@ -427,12 +474,9 @@ def test_marker_with_text_and_heading_is_refused_and_stored_empty():
     with pytest.raises(ValidationError) as exc:
         validate_rich_text(html)
 
-    assert [error.code for error in exc.value.error_list] == [
-        "unsupported_markup"
+    assert [(error.code, error.params) for error in exc.value.error_list] == [
+        ("slot_marker_content", None)
     ]
-    assert exc.value.error_list[0].params == {
-        "markup": f"<div {BUILDER_SLOT_ATTR}>"
-    }
     assert stored_rich_text(html) == _BLOG_SLOT_MARKER
 
 

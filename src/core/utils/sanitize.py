@@ -515,17 +515,7 @@ class _BuilderSlotSpans(HTMLParser):
                 self._content_start = None
 
 
-def empty_builder_slots(html: str) -> str:
-    """Return ``html`` with every builder slot marker emptied.
-
-    TinyMCE pads an empty ``<div>`` with ``&nbsp;`` or ``<br>``, and a
-    write path that skips validation must still never store text or
-    markup inside a marker: readers outside the article body (meta
-    description, FAQ structured data, table of contents, RSS) read the
-    raw HTML.
-    """
-    if not html or BUILDER_SLOT_ATTR not in html:
-        return html
+def _builder_slot_spans(html: str) -> list[tuple[int, int]]:
     parser = _BuilderSlotSpans(html)
     parser.feed(html)
     parser.close()
@@ -533,59 +523,39 @@ def empty_builder_slots(html: str) -> str:
         end = len(html)
         if end > parser._content_start:
             parser.spans.append((parser._content_start, end))
-    if not parser.spans:
+    return parser.spans
+
+
+def empty_builder_slots(html: str) -> str:
+    """Return ``html`` with every builder slot marker emptied.
+
+    TinyMCE pads an empty ``<div>`` with ``&nbsp;``, ``<br>`` or empty
+    paragraphs, and a write path that skips validation must still never
+    store text or markup inside a marker: readers outside the article
+    body (meta description, FAQ structured data, table of contents, RSS)
+    read the raw HTML.
+    """
+    if not html or BUILDER_SLOT_ATTR not in html:
+        return html
+    spans = _builder_slot_spans(html)
+    if not spans:
         return html
     parts: list[str] = []
     cursor = 0
-    for start, end in parser.spans:
+    for start, end in spans:
         parts.append(html[cursor:start])
         cursor = end
     parts.append(html[cursor:])
     return "".join(parts)
 
 
-class _SlotContent(HTMLParser):
-    """Whether a builder slot marker holds text or an element other than
-    ``<br>``."""
-
-    def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
-        self.has_content = False
-        self._depth = 0
-
-    def handle_starttag(self, tag, attrs):
-        if self._depth > 0:
-            if tag != "br":
-                self.has_content = True
-            if tag == "div":
-                self._depth += 1
-            return
-        if (
-            tag == "div"
-            and dict(attrs).get(BUILDER_SLOT_ATTR) == BLOG_POST_MIDDLE_SLOT
-        ):
-            self._depth = 1
-
-    def handle_startendtag(self, tag, attrs):
-        if self._depth > 0 and tag != "br":
-            self.has_content = True
-
-    def handle_endtag(self, tag):
-        if self._depth > 0 and tag == "div":
-            self._depth -= 1
-
-    def handle_data(self, data):
-        if self._depth > 0 and data.strip():
-            self.has_content = True
-
-
 def _slot_has_content(html: str) -> bool:
     if not html or BUILDER_SLOT_ATTR not in html:
         return False
-    parser = _SlotContent()
-    parser.feed(html)
-    parser.close()
-    return parser.has_content
+    return any(
+        has_visible_content(html[start:end])
+        for start, end in _builder_slot_spans(html)
+    )
 
 
 class _MarkupCounter(HTMLParser):
@@ -647,11 +617,12 @@ def lost_content(html: str) -> list[str]:
 
     An element (``<video>``, ``<script>``), a link/media address
     (``<a href>``, ``<iframe src>``), or a builder slot marker holding
-    content (``<div data-builder-slot>``: a saved marker is always
-    empty, so text or any element other than ``<br>`` inside it would be
-    lost). The other attributes the policy drops are editor or paste
-    residue: TinyMCE keeps every attribute of pasted HTML, so refusing
-    those would block a save over something nobody can see.
+    visible content (``<div data-builder-slot>``: a saved marker is
+    emptied by ``RichTextField`` saves, so visible text or media inside
+    it — judged by ``has_visible_content`` — would be lost). The other
+    attributes the policy drops are editor or paste residue: TinyMCE
+    keeps every attribute of pasted HTML, so refusing those would block
+    a save over something nobody can see.
     """
     if not html:
         return []

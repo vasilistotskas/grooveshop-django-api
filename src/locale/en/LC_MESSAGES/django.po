@@ -16281,6 +16281,9 @@ msgstr "The person kept this change from the editor's AI assistant."
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "The pickup point cannot be checked right now. Try again in a moment."
 
+msgid "The place of the inside-the-article section must stay empty. Move its text or images out of it."
+msgstr "The place of the inside-the-article section must stay empty. Move its text or images out of it."
+
 msgid "The platform added the text below to its own version of this document. Your page was not changed automatically, because its text (or a translation of it) is yours. Add the text to every language your store serves, adjusting it if your store works differently, then select this page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "The platform added the text below to its own version of this document. Your page was not changed automatically, because its text (or a translation of it) is yours. Add the text to every language your store serves, adjusting it if your store works differently, then select this page in the list and run \"Mark platform legal update as reviewed\"."
 

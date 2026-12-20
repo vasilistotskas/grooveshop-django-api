@@ -427,11 +427,13 @@ MEDIA_STREAM_IMAGE_PREFIX = "media_stream-image"
 #: Rendition settings for product thumbnails in customer emails:
 #: 128x128 px (2x retina for a 64x64 CSS px list row, an exact step on
 #: media-stream's width ladder), contained uncropped on white, JPEG for
-#: universal email client support (never AVIF or WebP).
+#: universal email client support (never AVIF or WebP). media-stream reads
+#: a colour only as ``#RRGGBB`` (bare hex falls back to white), so the
+#: segment is percent-encoded.
 EMAIL_PRODUCT_THUMBNAIL_SIZE = 128
 EMAIL_PRODUCT_THUMBNAIL_FIT = "contain"
 EMAIL_PRODUCT_THUMBNAIL_POSITION = "center"
-EMAIL_PRODUCT_THUMBNAIL_BACKGROUND = "FFFFFF"
+EMAIL_PRODUCT_THUMBNAIL_BACKGROUND = "#FFFFFF"
 EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD = 0
 EMAIL_PRODUCT_THUMBNAIL_QUALITY = 85
 EMAIL_PRODUCT_THUMBNAIL_FORMAT = "jpeg"
@@ -466,7 +468,8 @@ def get_tenant_media_image_url(
     )
     return (
         f"{get_tenant_assets_base_url()}/{MEDIA_STREAM_IMAGE_PREFIX}/"
-        f"{encoded_path}/{width}/{height}/{fit}/{position}/{background}/"
+        f"{encoded_path}/{width}/{height}/{fit}/{position}/"
+        f"{quote(background, safe='')}/"
         f"{trim_threshold}/{quality}.{image_format}"
     )
 

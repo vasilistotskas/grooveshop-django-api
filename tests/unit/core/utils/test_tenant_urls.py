@@ -607,7 +607,7 @@ class TestGetTenantMediaImageUrl:
             )
             == "https://assets.webside.gr/media_stream-image/"
             "media/webside/uploads/products/earbuds.jpg/"
-            "128/128/contain/center/FFFFFF/0/85.jpeg"
+            "128/128/contain/center/%23FFFFFF/0/85.jpeg"
         )
 
     @override_settings(MEDIA_STREAM_BASE_URL="https://assets.grooveshop.space")
@@ -621,7 +621,7 @@ class TestGetTenantMediaImageUrl:
             )
             == "https://assets.grooveshop.space/media_stream-image/"
             "media/tenant_b/uploads/products/mug.png/"
-            "128/128/contain/center/FFFFFF/0/85.jpeg"
+            "128/128/contain/center/%23FFFFFF/0/85.jpeg"
         )
 
     def test_strips_leading_slash_and_encodes_segments_once(self, bind_tenant):
@@ -636,7 +636,7 @@ class TestGetTenantMediaImageUrl:
         expected = (
             "https://assets.webside.gr/media_stream-image/"
             "media/webside/uploads/products/my%20photo.jpg/"
-            "128/128/contain/center/FFFFFF/0/85.jpeg"
+            "128/128/contain/center/%23FFFFFF/0/85.jpeg"
         )
         assert (
             get_tenant_media_image_url(

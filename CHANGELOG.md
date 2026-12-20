@@ -3,6 +3,28 @@
 
 
 
+## v3.312.0 (2026-12-20)
+
+### Chores
+
+* chore(api-contract): the required legalDocuments break lasts until the storefront release that regenerates from it ([`2afe907`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2afe9070a5b2d687ad9cba38aeb0a493a5f0315b))
+
+### Features
+
+* feat(legal): require legalDocuments on order creation (#1159) ([`2afe907`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2afe9070a5b2d687ad9cba38aeb0a493a5f0315b))
+
+* feat(legal): require legalDocuments on order creation
+
+The order-create request must name the version of each checkout legal
+text its buyer was shown. A request without the field is refused 400
+`required` before anything else is judged or written, and the order no
+longer falls back to recording the texts in force: it records only texts
+its buyer was shown. The storefront and the agent gateway in production
+and staging send the field on every order.
+
+The accepted contract break is declared in api-contract/ignore.txt until
+the storefront's next release regenerates from this schema. ([`2afe907`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2afe9070a5b2d687ad9cba38aeb0a493a5f0315b))
+
 ## v3.311.0 (2026-12-19)
 
 ### Bug fixes

@@ -91,7 +91,17 @@ class BlogCategoryModelTextTestCase(APITestCase):
         for name in ("intro_text", "footer_text"):
             field = model._meta.get_field(name)
             assert isinstance(field, RichTextField)
-            assert field.null and field.blank
+            assert (
+                field.null,
+                field.blank,
+                field.default,
+                field.db_default,
+            ) == (
+                False,
+                True,
+                "",
+                "",
+            )
 
     def test_each_language_keeps_its_own_values(self):
         category = _category()
@@ -99,13 +109,12 @@ class BlogCategoryModelTextTestCase(APITestCase):
         assert _stored(category, "el") == EL
         assert _stored(category, "en") == EN
 
-    def test_a_category_without_them_has_empty_seo_and_no_texts(self):
+    def test_a_category_without_them_has_empty_seo_and_empty_texts(self):
         category = BlogCategoryFactory(slug="plain")
 
         row = category.translations.first()
 
-        assert row.intro_text is None
-        assert row.footer_text is None
+        assert (row.intro_text, row.footer_text) == ("", "")
         assert (row.seo_title, row.seo_description, row.seo_keywords) == (
             "",
             "",
@@ -187,7 +196,7 @@ class BlogCategoryApiTextTestCase(TestURLFixerMixin, APITestCase):
             served = row["translations"][language]
             assert {name: served[name] for name in values} == values
 
-    def test_a_category_without_them_serves_empty_seo_and_no_texts(self):
+    def test_a_category_without_them_serves_empty_seo_and_empty_texts(self):
         response = self.client.get(
             reverse("blog-category-detail", args=[self.other.pk])
         )

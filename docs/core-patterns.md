@@ -5,7 +5,7 @@ Reference for the shared abstract models, base viewsets, managers, filters, pagi
 **Abstract models** (all in `src/core/models.py`):
 - `TimeStampMixinModel` — `created_at`/`updated_at` with indexes
 - `UUIDModel` — UUID4 field for external/guest access
-- `SeoTranslationModel` — `seo_title`, `seo_description`, `seo_keywords`, for a model's parler **translations** model (never the shared row): inherit it on an explicit `TranslatedFieldsModel`, or spread `**SeoTranslationModel.translated_fields()` into `TranslatedFields(...)`. The fields are NOT NULL with `default=""` and no `db_default`: spread onto a table that already exists, give each copy `db_default=""` (`blog.models.category`), or the release still serving during a deploy cannot insert (`docs/migrations.md`)
+- `SeoTranslationModel` — `seo_title`, `seo_description`, `seo_keywords`, for a model's parler **translations** model (never the shared row): inherit it on an explicit `TranslatedFieldsModel`, or spread `**SeoTranslationModel.translated_fields()` into `TranslatedFields(...)`. The fields are NOT NULL with `default=""` and `db_default=""`, so they can join a table that already exists while the release still serving inserts without them (`docs/migrations.md`)
 - `SortableModel` — `sort_order` with atomic `move_up()`/`move_down()` using `select_for_update()`
 - `PublishableModel` — `is_published`/`published_at` with `PublishableManager.published()` queryset
 - `MetaDataModel` — `metadata`/`private_metadata` JSONFields with GinIndex

@@ -21,19 +21,6 @@ from core.utils.generators import SlugifyConfig, unique_slugify
 from core.utils.image_paths import image_to_media_path
 
 
-def _seo_fields_for_existing_table() -> dict[str, models.Field]:
-    """``SeoTranslationModel``'s fields with a ``db_default``.
-
-    They are NOT NULL, and these columns join a table the release still
-    serving during a deploy inserts into without them: ``default=""``
-    alone is dropped right after ``ADD COLUMN`` (``docs/migrations.md``).
-    """
-    fields = SeoTranslationModel.translated_fields()
-    for field in fields.values():
-        field.db_default = ""
-    return fields
-
-
 class BlogCategory(
     ImageSizeModelMixin,
     TranslatableModel,
@@ -86,7 +73,8 @@ class BlogCategory(
         intro_text=RichTextField(
             _("Intro text"),
             blank=True,
-            null=True,
+            default="",
+            db_default="",
             help_text=_(
                 "Text shown above the category's posts. The short "
                 "description stays as it is: the places that list the "
@@ -96,14 +84,15 @@ class BlogCategory(
         footer_text=RichTextField(
             _("Footer text"),
             blank=True,
-            null=True,
+            default="",
+            db_default="",
             help_text=_(
                 "Text shown below the category's posts, such as tips or "
                 "frequently asked questions. The intro text stays above "
                 "the posts."
             ),
         ),
-        **_seo_fields_for_existing_table(),
+        **SeoTranslationModel.translated_fields(),
     )
 
     objects: BlogCategoryManager = BlogCategoryManager()

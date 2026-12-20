@@ -21,12 +21,14 @@ from django.test import RequestFactory, TestCase
 from admin.dashboard.store.alerts import StoreAlerts
 from core.utils.sanitize import sanitize_html
 from page_config import admin as page_admin
+from page_config import legal_documents
 from page_config.admin import ContentPageAdmin
 from page_config.content_pages import pending_legal_reviews, seed_content_pages
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
     LEGAL_TEXT_UPDATES,
+    LegalTextUpdate,
     current_legal_revision,
     pending_legal_updates,
     render_legal_document,
@@ -153,6 +155,39 @@ class TestBackupsRetention:
         )
 
 
+class TestAdminShowsEachParagraphOnce:
+    """What the admin offers a privacy page at each revision: the rewrite
+    already holds the backups paragraph, so it is not shown a second
+    time."""
+
+    @staticmethod
+    def _shown(revision: int | None) -> str:
+        page = ContentPage(slug="privacy", legal_text_revision=revision)
+        model_admin = ContentPageAdmin(ContentPage, django_admin.site)
+        return str(model_admin.legal_update_text(page))
+
+    @pytest.mark.parametrize("revision", [None, 1, 2])
+    def test_a_page_before_the_rewrite_sees_the_paragraph_once_per_language(
+        self, revision
+    ):
+        html = self._shown(revision)
+
+        assert {
+            language: html.count(PRIVACY_BACKUPS_RETENTION[language])
+            for language in ("el", "en")
+        } == {"el": 1, "en": 1}
+
+    @pytest.mark.parametrize("revision", [3, 4])
+    def test_a_page_after_the_rewrite_sees_the_paragraph_alone(self, revision):
+        html = self._shown(revision)
+
+        assert (html.count("<p>"), html.count("<section")) == (2, 0)
+        assert all(
+            PRIVACY_BACKUPS_RETENTION[language] in html
+            for language in ("el", "en")
+        )
+
+
 class TestPendingLegalUpdates:
     def test_a_document_is_current_at_its_own_newest_update(self):
         """Revisions are numbered across the documents: the cookie
@@ -164,17 +199,60 @@ class TestPendingLegalUpdates:
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 included, so it is the one to adopt, with
-        the paragraph revision 5 added after it."""
+        section of revision 1 and the paragraph of revision 5 included, so
+        it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
-            3,
-            5,
+            3
         ]
 
-    def test_a_page_before_the_rewrite_is_shown_the_rewrite(self):
-        assert [u.revision for u in pending_legal_updates("privacy", 1)] == [
-            3,
-            5,
+    @pytest.mark.parametrize("revision", [1, 2])
+    def test_a_page_before_the_rewrite_is_shown_the_rewrite_alone(
+        self, revision
+    ):
+        assert [
+            u.revision for u in pending_legal_updates("privacy", revision)
+        ] == [3]
+
+    @pytest.mark.parametrize("revision", [3, 4])
+    def test_a_page_after_the_rewrite_is_shown_the_paragraph_alone(
+        self, revision
+    ):
+        assert [
+            u.revision for u in pending_legal_updates("privacy", revision)
+        ] == [5]
+
+    def test_an_update_the_rewrite_does_not_hold_is_still_pending(
+        self, monkeypatch
+    ):
+        """Only text the replacement already holds is left out; an update
+        made after it that it lacks, in either language, is shown."""
+        rewrite = LegalTextUpdate(
+            revision=10,
+            slug="faq",
+            sections={"el": "<p>a</p>", "en": "<p>a</p>"},
+            replaces_document=True,
+        )
+        held = LegalTextUpdate(
+            revision=11, slug="faq", sections={"el": "<p>a</p>"}
+        )
+        missing_in_one_language = LegalTextUpdate(
+            revision=12,
+            slug="faq",
+            sections={"el": "<p>a</p>", "en": "<p>b</p>"},
+        )
+        missing = LegalTextUpdate(
+            revision=13, slug="faq", sections={"el": "<p>c</p>"}
+        )
+        monkeypatch.setattr(
+            legal_documents,
+            "LEGAL_TEXT_UPDATES",
+            (rewrite, held, missing_in_one_language, missing),
+        )
+
+        assert [u.revision for u in pending_legal_updates("faq", None)] == [
+            10,
+            12,
+            13,
         ]
 
     def test_a_page_at_the_rewrite_is_shown_the_added_paragraph(self):
@@ -246,10 +324,7 @@ class TestSeedAndReview(TestCase):
 
         pending = pending_legal_reviews()
 
-        assert [(p.pk, u.revision) for p, u in pending] == [
-            (page.pk, 3),
-            (page.pk, 5),
-        ]
+        assert [(p.pk, u.revision) for p, u in pending] == [(page.pk, 3)]
 
     def test_admin_shows_the_text_to_add_on_a_pending_page(self):
         page = _privacy("<p>Δική μας.</p>")

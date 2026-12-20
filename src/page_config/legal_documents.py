@@ -186,6 +186,15 @@ def current_legal_revision(slug: str) -> int | None:
     )
 
 
+def _is_part_of(update: LegalTextUpdate, document: LegalTextUpdate) -> bool:
+    """Whether ``document``'s text already holds every section of
+    ``update``, in every language ``update`` writes."""
+    return all(
+        html in document.sections.get(language, "")
+        for language, html in update.sections.items()
+    )
+
+
 def pending_legal_updates(
     slug: str, revision: int | None
 ) -> list[LegalTextUpdate]:
@@ -195,7 +204,11 @@ def pending_legal_updates(
     existed, or written by the merchant. It has every update to its slug
     pending, which is what makes an edited page surface rather than stay
     silently behind. An update that replaces the document holds the ones
-    before it, so a page that lacks it is shown it and what came after.
+    before it, so a page that lacks it is shown it, and what came after
+    it that its text does not already hold: a replacement carries the
+    document as it is now, so an update made to the document after the
+    replacement was written is inside it, and offering that update too
+    would show the merchant the same text twice.
     """
     reached = revision or 0
     pending = [
@@ -208,7 +221,17 @@ def pending_legal_updates(
         for index, update in enumerate(pending)
         if update.replaces_document
     ]
-    return pending[replaced[-1] :] if replaced else pending
+    if not replaced:
+        return pending
+    replacement = pending[replaced[-1]]
+    return [
+        replacement,
+        *(
+            update
+            for update in pending[replaced[-1] + 1 :]
+            if not _is_part_of(update, replacement)
+        ),
+    ]
 
 
 def render_legal_fragment(html: str, *, site_host: str, store_name: str) -> str:

@@ -46079,8 +46079,7 @@ components:
           writeOnly: true
           description: Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που εμφανίστηκαν
             στον αγοραστή, η καθεμία μία φορά. Μια έκδοση που δεν ισχύει πλέον απορρίπτει
-            την παραγγελία με 409 legal_document_changed. Προαιρετικό προς το παρόν·
-            θα γίνει υποχρεωτικό.
+            την παραγγελία με 409 legal_document_changed.
         payWayId:
           type: integer
           description: ID μεθόδου πληρωμής
@@ -46332,6 +46331,7 @@ components:
       - expectedTotal
       - firstName
       - lastName
+      - legalDocuments
       - payWayId
       - phone
       - termsAccepted

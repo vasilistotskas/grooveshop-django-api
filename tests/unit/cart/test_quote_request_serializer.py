@@ -16,6 +16,7 @@ from order.serializers.order_create import OrderCreateFromCartSerializer
 from region.factories import RegionFactory
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
+from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
 
 pytestmark = pytest.mark.django_db
 
@@ -62,6 +63,7 @@ def test_pickup_point_missing_provider_message_matches_order_serializer():
         data={
             "pay_way_id": 1,
             "terms_accepted": True,
+            "legal_documents": UNJUDGED_LEGAL_DOCUMENTS,
             "expected_total": UNQUOTED,
             "expected_cart_digest": UNQUOTED_DIGEST,
             "first_name": "Nikos",

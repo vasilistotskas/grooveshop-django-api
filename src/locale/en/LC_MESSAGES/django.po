@@ -16674,8 +16674,8 @@ msgstr "The value free shipping and a free payment fee are judged on: the produc
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 
-msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed. Optional for now; it will be required."
-msgstr "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed. Optional for now; it will be required."
+msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed."
+msgstr "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed."
 
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."

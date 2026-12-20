@@ -23,6 +23,7 @@ from tests.utils.checkout import (
     UNQUOTED_DIGEST,
     quoted_body,
 )
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories import UserAccountFactory
 from vat.factories import VatFactory
@@ -153,6 +154,7 @@ def _post_order(
         **_address(checkout),
         "pay_way_id": checkout.pay_way.id,
         "terms_accepted": True,
+        "legal_documents": shown_legal_documents(),
         **extra,
     }
     headers = {"HTTP_X_CART_ID": str(checkout.cart.uuid)}

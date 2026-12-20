@@ -2,10 +2,25 @@ from unittest.mock import Mock, mock_open, patch
 
 import pytest
 from django.core import mail
+from django.core.management.base import CommandError
+from django.db import OperationalError
 from django.test import override_settings
 
+from core import celery_app
 from core.exceptions import HealthCheckFailed
-from tenant.tasks import monitor_system_health, scheduled_database_backup
+from core.tasks import backup_database_task
+from tenant.tasks import (
+    alert_failed_database_backup,
+    monitor_system_health,
+    scheduled_database_backup,
+)
+
+_DUMP_KWARGS = {
+    "output_dir": "backups/scheduled",
+    "filename": "scheduled_backup_20261220_030000",
+    "compress": True,
+    "format_type": "custom",
+}
 
 
 @pytest.mark.django_db
@@ -227,7 +242,8 @@ class TestScheduledDatabaseBackupTask:
     @override_settings(DATABASE_DUMP_DIR="dumps")
     def test_scheduled_backup_success(self, mock_logger, mock_backup):
         """The dump is queued alone, into the dump folder's ``scheduled``
-        folder: pruning is ``cleanup-old-backups``' own daily job."""
+        folder, with the errback that alerts if it fails for good: pruning
+        is ``cleanup-old-backups``' own daily job."""
         result = scheduled_database_backup()
 
         assert result["status"] == "dispatched"
@@ -237,7 +253,8 @@ class TestScheduledDatabaseBackupTask:
                 "filename": result["filename"],
                 "compress": True,
                 "format_type": "custom",
-            }
+            },
+            link_error=alert_failed_database_backup.s(),
         )
 
     @patch("tenant.tasks.backup_database_task")
@@ -276,3 +293,91 @@ class TestScheduledDatabaseBackupTask:
             "Failed to send backup failure alert email" in str(call)
             for call in mock_logger.error.call_args_list
         )
+
+
+@pytest.mark.django_db
+class TestFailedDumpAlert:
+    """The dump the nightly task queues alerts once it fails for good.
+
+    These run the real task through Celery's eager ``apply``, which stores
+    the failure and calls the errbacks the way a worker does.
+    """
+
+    @pytest.fixture(autouse=True)
+    def _like_a_worker(self, settings, monkeypatch):
+        """Eager ``apply`` that fails, retries and calls errbacks as a
+        worker does. Propagating stops a failure before Celery stores it
+        or calls its errbacks, and an eager retry does not inherit
+        ``throw=False``; Celery reads a stored result back under eager
+        mode only with ``task_store_eager_result``."""
+        settings.DEFAULT_FROM_EMAIL = "admin@example.com"
+        settings.ADMINS = ["admin@example.com"]
+        settings.LANGUAGE_CODE = "en"
+        monkeypatch.setitem(celery_app.conf, "task_eager_propagates", False)
+        monkeypatch.setitem(celery_app.conf, "task_store_eager_result", True)
+
+    @patch("core.tasks.management.call_command")
+    def test_a_failed_dump_sends_one_alert_with_its_error(
+        self, mock_call_command
+    ):
+        mock_call_command.side_effect = CommandError(
+            "pg_dump: error: aborting because of server version mismatch"
+        )
+
+        outcome = backup_database_task.apply(
+            kwargs=_DUMP_KWARGS,
+            link_error=alert_failed_database_backup.s(),
+        )
+
+        assert outcome.state == "FAILURE"
+
+        [message] = mail.outbox
+        assert message.to == ["admin@example.com"]
+        assert "Scheduled Database Backup Failed" in message.subject
+        assert (
+            "CommandError: pg_dump: error: aborting because of server "
+            "version mismatch"
+        ) in message.body.splitlines()
+
+    @patch("core.tasks.management.call_command")
+    def test_a_dump_that_retries_alerts_once_after_its_last_attempt(
+        self, mock_call_command
+    ):
+        mock_call_command.side_effect = OperationalError(
+            "connection to server lost"
+        )
+
+        outcome = backup_database_task.apply(
+            kwargs=_DUMP_KWARGS,
+            link_error=alert_failed_database_backup.s(),
+        )
+
+        assert outcome.state == "FAILURE"
+
+        assert (
+            mock_call_command.call_count == backup_database_task.max_retries + 1
+        )
+        [message] = mail.outbox
+        assert (
+            "OperationalError: connection to server lost"
+            in message.body.splitlines()
+        )
+
+    @patch("core.tasks.management.call_command")
+    def test_a_dump_run_by_hand_alerts_no_one(self, mock_call_command):
+        mock_call_command.side_effect = CommandError("pg_dump: error")
+
+        outcome = backup_database_task.apply(kwargs=_DUMP_KWARGS)
+
+        assert outcome.state == "FAILURE"
+
+        assert mail.outbox == []
+
+    def test_a_failure_with_no_stored_error_still_alerts(self):
+        alert_failed_database_backup("never-stored")
+
+        [message] = mail.outbox
+        assert (
+            "Task never-stored failed; the result backend holds no error "
+            "for it (state PENDING)"
+        ) in message.body.splitlines()

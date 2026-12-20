@@ -7,23 +7,22 @@ for any address: the provider would drop the mail anyway, and writing to a
 dead mailbox again hurts the sending domain. But a skip there is the store
 losing its own order alerts, so it is never silent:
 
-* the store's suppression list names the setting next to the row
-  (``named_by``);
+* the store admin shows it, on the dashboard and on the store profile next
+  to the setting that names the address (``suppressed``);
 * the store's owners are emailed at their own account addresses (a
-  suppressed one is skipped like any other), each owner at most once per
-  ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` per inbox
-  (``emails.tasks.tell_owners_inbox_suppressed``, ``EmailInboxNotice``);
-* the platform's operators are emailed once per hold
-  (``emails.tasks.tell_platform_inbox_suppressed``): they take the address
-  off the provider's list in its dashboard, whose ``suppression.removed``
-  lifts the hold (``emails.events.removed``). A store cannot lift it
-  itself: the provider's list is shared, and removing from it takes a key
-  the stores' sending keys are not.
+  suppressed one is skipped like any other), when the row is written and on
+  a later skip, each owner at most once per
+  ``EMAIL_INBOX_NOTICE_INTERVAL_HOURS`` per inbox (``report``,
+  ``emails.tasks.tell_owners_inbox_suppressed``, ``EmailInboxNotice``);
+* the platform's operators are emailed once per hold, when it is written
+  (``report_new_hold``, ``emails.tasks.tell_platform_inbox_suppressed``):
+  they take the address off the provider's list in its dashboard, whose
+  ``suppression.removed`` lifts the hold (``emails.events.removed``). A store
+  cannot lift it itself: the provider's list is shared, and removing from it
+  takes a key the stores' sending keys are not.
 
-This release registers both tasks and nothing queues them yet: a worker of
-the release before would drop a task name it does not know while the two
-roll side by side, so the next release queues them, with the store admin's
-warnings and the store's test of an inbox (django#1130).
+Once an inbox has no hold for every email, the store can send it a test
+(``emails.inbox_check``).
 
 Whether an address is an inbox is decided by the address, not by the mail
 that bounced: an owner who once ordered from the store with the same address
@@ -39,6 +38,7 @@ from datetime import datetime, timedelta
 
 from django import db
 from django.conf import settings
+from django.utils import timezone
 from django_stubs_ext import StrOrPromise
 from django_tenants import utils as tenant_utils
 
@@ -49,9 +49,11 @@ from emails.models import EmailInboxNotice, EmailLog, EmailSuppression
 from emails.recipients import STORE_INBOX_FIELDS, Recipient
 from emails.registry import registry
 from emails.status import Status
+from tenant import celery as tenant_celery
 from tenant.enum import TenantMembershipRole
 from tenant.membership import bound_tenant
 from tenant.models import Tenant, UserTenantMembership
+lazy from emails import tasks as email_tasks
 
 Scope = EmailSuppression.Scope
 
@@ -115,6 +117,47 @@ def _skipped_since(suppression: EmailSuppression) -> int:
         ],
         created_at__gte=suppression.created_at,
     ).count()
+
+
+def unheld(tenant: Tenant) -> list[StoreInbox]:
+    """*tenant*'s inboxes that no hold for every email suppresses (read in
+    the store's schema): the ones its alerts reach, and the only ones it
+    can send a test to (``emails.inbox_check``)."""
+    inboxes = _inboxes(tenant)
+    held = set(
+        EmailSuppression.objects.filter(
+            address_hash__in=inboxes, scope=Scope.ALL
+        ).values_list("address_hash", flat=True)
+    )
+    return [
+        StoreInbox(address=address, fields=fields)
+        for key, (address, fields) in inboxes.items()
+        if key not in held
+    ]
+
+
+def suppressed(tenant: Tenant) -> list[SuppressedInbox]:
+    """*tenant*'s inboxes that are suppressed for every email, read in the
+    schema the connection is on (the store's own). One entry per inbox,
+    with its oldest hold for every email when several teams hold it."""
+    inboxes = _inboxes(tenant)
+    if not inboxes:
+        return []
+    rows = EmailSuppression.objects.filter(
+        address_hash__in=inboxes, scope=Scope.ALL
+    ).order_by("created_at", "pk")
+    oldest: dict[str, EmailSuppression] = {}
+    for row in rows:
+        oldest.setdefault(row.address_hash, row)
+    return [
+        SuppressedInbox(
+            suppression=row,
+            address=inboxes[key][0],
+            fields=inboxes[key][1],
+            skipped=_skipped_since(row),
+        )
+        for key, row in oldest.items()
+    ]
 
 
 def _match(suppression: EmailSuppression) -> tuple[str, tuple[str, ...]]:
@@ -186,6 +229,39 @@ def mark_told(address_hash: str, recipient_hash: str, now: datetime) -> None:
         address_hash=address_hash,
         recipient_hash=recipient_hash,
         defaults={"notified_at": now},
+    )
+
+
+def report_new_hold(suppression: EmailSuppression) -> None:
+    """A hold for every email was just written (``suppression.suppress``):
+    when it suppresses one of the bound store's inboxes, queue the platform
+    operators' notice, once per hold, since they are the ones who take the
+    address off the provider's list, and the owners' (:func:`report`)."""
+    if not named_by(suppression):
+        return
+    tenant_celery.dispatch_on_commit(
+        email_tasks.tell_platform_inbox_suppressed, [suppression.address_hash]
+    )
+    report(suppression)
+
+
+def report(suppression: EmailSuppression) -> None:
+    """Queue the owners' notice for the inbox *suppression* holds, when it
+    is one of the bound store's inboxes and an owner is due: one not told
+    about it within the interval (a new owner, or one an earlier task did
+    not reach), so a skip with every owner told queues no task. A store
+    with no owner queues it all the same, and its task logs the skip.
+    Called when a hold for every email is written (:func:`report_new_hold`)
+    and on every skip because of one (``send_email``); the task checks
+    each owner again under its lock, so copies tell each owner once."""
+    if not named_by(suppression):
+        return
+    current = {optout.address_hash(each) for each in _owner_addresses()}
+    told = told_recently(suppression.address_hash, timezone.now())
+    if current and current <= told:
+        return
+    tenant_celery.dispatch_on_commit(
+        email_tasks.tell_owners_inbox_suppressed, [suppression.address_hash]
     )
 
 

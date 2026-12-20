@@ -10,6 +10,7 @@ from tinymce.models import HTMLField
 from core.utils.rich_text_images import record_natural_sizes
 from core.utils.sanitize import (
     drop_empty_headings,
+    empty_builder_slots,
     lost_content,
     sanitize_html,
 )
@@ -54,7 +55,7 @@ def validate_rich_text(value: Any) -> None:
 
 def normalise_rich_text(html: str) -> str:
     """What a save does to sanitised markup, beyond the policy itself."""
-    return record_natural_sizes(drop_empty_headings(html))
+    return record_natural_sizes(drop_empty_headings(empty_builder_slots(html)))
 
 
 def stored_rich_text(html: str) -> str:

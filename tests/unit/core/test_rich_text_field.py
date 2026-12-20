@@ -14,8 +14,13 @@ from tinymce.widgets import AdminTinyMCE
 
 from blog.factories.post import BlogPostFactory
 from blog.models.post import BlogPost
-from core.fields.rich_text import validate_rich_text
-from core.utils.sanitize import sanitize_html
+from core.fields.rich_text import stored_rich_text, validate_rich_text
+from core.utils.html_text import visible_text
+from core.utils.sanitize import (
+    BLOG_POST_MIDDLE_SLOT,
+    BUILDER_SLOT_ATTR,
+    sanitize_html,
+)
 from user.factories.account import UserAccountFactory
 
 YOUTUBE = (
@@ -386,3 +391,81 @@ def test_admin_form_names_what_it_refuses():
 
     assert not form.is_valid()
     assert "<source>, <video>" in form.errors["body"][0]
+
+
+_BLOG_SLOT_MARKER = f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"></div>'
+
+
+def test_stored_rich_text_keeps_empty_marker_with_end_tag():
+    html = f"<p>before</p>{_BLOG_SLOT_MARKER}<p>after</p>"
+
+    validate_rich_text(html)
+    assert stored_rich_text(html) == html
+
+
+@pytest.mark.parametrize("padding", ["&nbsp;", "<br>", " \n\t "])
+def test_stored_rich_text_empties_padded_marker(padding):
+    html = (
+        f"<p>before</p>"
+        f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">{padding}</div>'
+        f"<p>after</p>"
+    )
+
+    validate_rich_text(html)
+    assert (
+        stored_rich_text(html)
+        == f"<p>before</p>{_BLOG_SLOT_MARKER}<p>after</p>"
+    )
+
+
+def test_marker_with_text_and_heading_is_refused_and_stored_empty():
+    html = (
+        f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">'
+        "text<h2>Heading</h2></div>"
+    )
+
+    with pytest.raises(ValidationError) as exc:
+        validate_rich_text(html)
+
+    assert [error.code for error in exc.value.error_list] == [
+        "unsupported_markup"
+    ]
+    assert exc.value.error_list[0].params == {
+        "markup": f"<div {BUILDER_SLOT_ATTR}>"
+    }
+    assert stored_rich_text(html) == _BLOG_SLOT_MARKER
+
+
+@pytest.mark.django_db
+def test_blog_post_save_stores_empty_marker_and_indexes_no_residue():
+    post = BlogPostFactory(
+        slug="rich-text-blog-slot",
+        body=(
+            "<p>First</p>"
+            f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}" '
+            'contenteditable="false" data-mce-selected="1">&nbsp;<br></div>'
+            "<p>Second</p>"
+        ),
+    )
+
+    post.refresh_from_db()
+
+    assert post.body == f"<p>First</p>{_BLOG_SLOT_MARKER}<p>Second</p>"
+    assert visible_text(post.body) == "First Second"
+
+
+@pytest.mark.django_db
+def test_blog_post_save_refuses_marker_holding_content():
+    post = BlogPostFactory(slug="rich-text-blog-slot-refused", body="<p>ok</p>")
+    translation = post.translations.first()
+    translation.body = (
+        f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">'
+        "text<h2>Heading</h2></div>"
+    )
+
+    with pytest.raises(ValidationError) as exc, transaction.atomic():
+        translation.save()
+
+    assert "body" in exc.value.message_dict
+    translation.refresh_from_db()
+    assert translation.body == "<p>ok</p>"

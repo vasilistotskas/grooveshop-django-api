@@ -20,9 +20,16 @@ it. The allowlist takes the ones that mean something (``dir``, ``lang``,
 ``title``, list numbering); the rest is residue no reader sees.
 
 Content that still falls outside the policy — pasted source, a video
-file, an embed from another host, a ``javascript:`` link — is refused by
-``lost_content`` at validation time instead of disappearing. Invisible
-residue (``data-*``, ``aria-*``, event handlers) is normalised away.
+file, an embed from another host, a ``javascript:`` link, or content
+inside a ``data-builder-slot`` marker — is refused by ``lost_content``
+at validation time instead of disappearing. Invisible residue
+(``data-*``, ``aria-*``, event handlers) is normalised away.
+
+The inside-the-article slot marker
+(``<div data-builder-slot="blog-post-middle"></div>``) is kept on
+``div`` for that single slot value and emptied on save by
+``empty_builder_slots`` so no padding (``&nbsp;``, ``<br>``, whitespace)
+or stray content is stored inside it.
 """
 
 import re
@@ -52,6 +59,12 @@ EMBED_IFRAME_ORIGINS = frozenset(
 # here so a later save keeps what it recomputes anyway.
 NATURAL_WIDTH_ATTR = "data-natural-width"
 NATURAL_HEIGHT_ATTR = "data-natural-height"
+
+# Inside-the-article section marker placed by store staff in a blog post
+# body and split on by the storefront. Only ``div`` with this exact
+# value is kept; a saved marker is always empty.
+BUILDER_SLOT_ATTR = "data-builder-slot"
+BLOG_POST_MIDDLE_SLOT = "blog-post-middle"
 
 ALLOWED_TAGS = {
     "a",
@@ -112,6 +125,7 @@ ALLOWED_ATTRIBUTES: dict[str, set[str]] = {
     # ``rel`` is kept only so ``_SET_ATTRIBUTES`` can overwrite it in place.
     "a": {"href", "rel", "title", "target"},
     "col": {"span"},
+    "div": {BUILDER_SLOT_ATTR},
     "iframe": {
         "src",
         "width",
@@ -288,6 +302,10 @@ def _filter_attribute(tag: str, attr: str, value: str) -> str | None:
     # ``about:blank``. Validation refuses it before it gets that far.
     if tag == "iframe" and attr == "src" and not is_allowed_embed_url(value):
         return None
+    if attr == BUILDER_SLOT_ATTR:
+        return (
+            value if tag == "div" and value == BLOG_POST_MIDDLE_SLOT else None
+        )
     if attr == "style":
         return _clean_style(value)
     if attr == "class":
@@ -455,6 +473,121 @@ def drop_empty_headings(html: str) -> str:
     )
 
 
+class _BuilderSlotSpans(HTMLParser):
+    """Inner-HTML character ranges of every outermost builder slot marker."""
+
+    def __init__(self, html: str) -> None:
+        super().__init__(convert_charrefs=False)
+        self._line_starts = [0]
+        pos = html.find("\n")
+        while pos != -1:
+            self._line_starts.append(pos + 1)
+            pos = html.find("\n", pos + 1)
+        self._depth = 0
+        self._content_start: int | None = None
+        self.spans: list[tuple[int, int]] = []
+
+    def _offset(self) -> int:
+        line, col = self.getpos()
+        return self._line_starts[line - 1] + col
+
+    def handle_starttag(self, tag, attrs):
+        if self._depth > 0:
+            if tag == "div":
+                self._depth += 1
+            return
+        if (
+            tag == "div"
+            and dict(attrs).get(BUILDER_SLOT_ATTR) == BLOG_POST_MIDDLE_SLOT
+        ):
+            raw = self.get_starttag_text()
+            if raw is not None:
+                self._content_start = self._offset() + len(raw)
+                self._depth = 1
+
+    def handle_endtag(self, tag):
+        if self._depth > 0 and tag == "div":
+            self._depth -= 1
+            if self._depth == 0 and self._content_start is not None:
+                end = self._offset()
+                if end > self._content_start:
+                    self.spans.append((self._content_start, end))
+                self._content_start = None
+
+
+def empty_builder_slots(html: str) -> str:
+    """Return ``html`` with every builder slot marker emptied.
+
+    TinyMCE pads an empty ``<div>`` with ``&nbsp;`` or ``<br>``, and a
+    write path that skips validation must still never store text or
+    markup inside a marker: readers outside the article body (meta
+    description, FAQ structured data, table of contents, RSS) read the
+    raw HTML.
+    """
+    if not html or BUILDER_SLOT_ATTR not in html:
+        return html
+    parser = _BuilderSlotSpans(html)
+    parser.feed(html)
+    parser.close()
+    if parser._depth > 0 and parser._content_start is not None:
+        end = len(html)
+        if end > parser._content_start:
+            parser.spans.append((parser._content_start, end))
+    if not parser.spans:
+        return html
+    parts: list[str] = []
+    cursor = 0
+    for start, end in parser.spans:
+        parts.append(html[cursor:start])
+        cursor = end
+    parts.append(html[cursor:])
+    return "".join(parts)
+
+
+class _SlotContent(HTMLParser):
+    """Whether a builder slot marker holds text or an element other than
+    ``<br>``."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.has_content = False
+        self._depth = 0
+
+    def handle_starttag(self, tag, attrs):
+        if self._depth > 0:
+            if tag != "br":
+                self.has_content = True
+            if tag == "div":
+                self._depth += 1
+            return
+        if (
+            tag == "div"
+            and dict(attrs).get(BUILDER_SLOT_ATTR) == BLOG_POST_MIDDLE_SLOT
+        ):
+            self._depth = 1
+
+    def handle_startendtag(self, tag, attrs):
+        if self._depth > 0 and tag != "br":
+            self.has_content = True
+
+    def handle_endtag(self, tag):
+        if self._depth > 0 and tag == "div":
+            self._depth -= 1
+
+    def handle_data(self, data):
+        if self._depth > 0 and data.strip():
+            self.has_content = True
+
+
+def _slot_has_content(html: str) -> bool:
+    if not html or BUILDER_SLOT_ATTR not in html:
+        return False
+    parser = _SlotContent()
+    parser.feed(html)
+    parser.close()
+    return parser.has_content
+
+
 class _MarkupCounter(HTMLParser):
     """Counts every element and every ``element[attribute]`` in a fragment."""
 
@@ -477,6 +610,16 @@ def _markup(html: str) -> Counter[str]:
     return counter.counts
 
 
+def _removed_markup(html: str, cleaned: str) -> list[str]:
+    removed = _markup(html) - _markup(cleaned)
+    dropped_elements = {key[1:-1] for key in removed if " " not in key}
+    return sorted(
+        key
+        for key in removed
+        if " " not in key or key[1:].split(" ", 1)[0] not in dropped_elements
+    )
+
+
 def removed_markup(html: str) -> list[str]:
     """What ``sanitize_html`` would drop from ``html``, sorted.
 
@@ -489,13 +632,7 @@ def removed_markup(html: str) -> list[str]:
     """
     if not html:
         return []
-    removed = _markup(html) - _markup(sanitize_html(html))
-    dropped_elements = {key[1:-1] for key in removed if " " not in key}
-    return sorted(
-        key
-        for key in removed
-        if " " not in key or key[1:].split(" ", 1)[0] not in dropped_elements
-    )
+    return _removed_markup(html, sanitize_html(html))
 
 
 # Attributes whose removal loses something a reader gets: where a link
@@ -508,13 +645,18 @@ _CONTENT_ATTRIBUTES = frozenset({"href", "src"})
 def lost_content(html: str) -> list[str]:
     """The part of ``removed_markup`` a reader would miss, sorted.
 
-    An element (``<video>``, ``<script>``) or a link/media address
-    (``<a href>``, ``<iframe src>``). The other attributes the policy
-    drops are editor or paste residue: TinyMCE keeps every attribute of
-    pasted HTML, so refusing those would block a save over something
-    nobody can see.
+    An element (``<video>``, ``<script>``), a link/media address
+    (``<a href>``, ``<iframe src>``), or a builder slot marker holding
+    content (``<div data-builder-slot>``: a saved marker is always
+    empty, so text or any element other than ``<br>`` inside it would be
+    lost). The other attributes the policy drops are editor or paste
+    residue: TinyMCE keeps every attribute of pasted HTML, so refusing
+    those would block a save over something nobody can see.
     """
-    removed = removed_markup(html)
+    if not html:
+        return []
+    cleaned = sanitize_html(html)
+    removed = _removed_markup(html, cleaned)
     lost = [
         key
         for key in removed
@@ -524,7 +666,9 @@ def lost_content(html: str) -> list[str]:
     # carries it beside ``src`` and survives on ``src``. It is only when
     # an image is left with no ``src`` at all that the picture is gone.
     if "<img srcset>" in removed:
-        kept = _markup(sanitize_html(html))
+        kept = _markup(cleaned)
         if kept["<img>"] > kept["<img src>"]:
             lost.append("<img srcset>")
-    return sorted(lost)
+    if _slot_has_content(cleaned):
+        lost.append(f"<div {BUILDER_SLOT_ATTR}>")
+    return sorted(set(lost))

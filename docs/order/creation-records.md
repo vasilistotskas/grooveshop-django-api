@@ -335,10 +335,13 @@ at the terms of this placement.
   `uv run python manage.py purge_changed_content_pages --all-tenants`
   (`src/page_config/management/commands/purge_changed_content_pages.py`)
   after a deploy: it compares each store's `served_content_page_versions()`
-  against the last recorded map in the store's cache, hands the purge of
-  `ContentPage`'s surfaces on when any differ, and only then records the new
-  map. When the hand-off fails (Redis refuses it) no map is recorded, the
-  command ends with exit code 1 and the next run purges again. Exit code 3
+  against the last recorded map in the store's cache, purges `ContentPage`'s
+  surfaces in-process through `CacheService.purge` when any differ, and
+  records the new map only once the purge returns with no failed surface.
+  The Cloudflare edge purge is the one part left to a later step:
+  `CacheService.purge` queues it via `core.cache.edge.schedule_purge`. When
+  any surface fails or the purge raises, no map is recorded, the command
+  ends with exit code 1 and the next run purges again. Exit code 3
   (`NO_ACTIVE_TENANTS_RETURNCODE`) means `--all-tenants` matched no active
   store, so nothing was checked and nothing failed. No deploy hook runs it
   yet.

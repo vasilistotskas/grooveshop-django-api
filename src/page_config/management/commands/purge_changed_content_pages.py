@@ -13,58 +13,34 @@ content-page response expires (up to about an hour), checkouts send the old
 An operator runs this command after a deploy. For each store it computes
 ``served_content_page_versions()`` and compares it with the map stored in
 that store's cache (``VERSIONS_CACHE_KEY``, no expiry). When the record is
-missing or differs, one ``transaction.on_commit`` callback hands the purge on
-with ``core.cache.invalidation.queue_model_purge(ContentPage)`` (recording
-``ContentPage``'s surfaces and queueing
-``core.tasks.invalidate_cache_surfaces_task`` via ``dispatch_on_commit``) and
-only then records the new map: outside a transaction it runs at once, inside
-one on commit, and not at all on rollback.
+missing or differs, the command purges ``ContentPage``'s surfaces in-process
+through ``CacheService.purge`` and records the new map only once the purge
+returns with no failed surface.
 
-The hand-off raises on failure, unlike a save's (``_queue`` logs). When Redis
-refuses it, no record is written and the command ends with a
-``CommandError`` (exit 1), as an unreadable database does, so the next run
-purges again.
+When any surface fails or ``CacheService.purge`` raises, no record is
+written and the command ends with a ``CommandError`` (exit 1), as an
+unreadable database does, so the next run purges again. When
+``DISABLE_CACHE`` is set, there is nothing cached to purge and the command
+prints a skipped line per store without purging or writing a record.
 
-If the broker is unreachable during the hand-off, ``dispatch_on_commit``
-keeps a ``tenant.DeferredDispatch`` row for ``redispatch_deferred_tasks``
-to publish later. If ``CacheService.purge`` fails later when the task runs,
-``run_queued_purge`` logs a warning while the new map is already recorded,
-so stale copies expire on their TTL or wait for an operator purge.
+The Cloudflare edge purge is the one part left to a later step:
+``CacheService.purge`` queues ``core.tasks.purge_edge_cache_task`` via
+``core.cache.edge.schedule_purge`` after Nitro's pages are dropped.
 """
 
 from __future__ import annotations
 
-from functools import partial
-
+from django.conf import settings
 from django.core import cache as django_cache
 from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, connections, transaction
-from django_tenants import utils as tenant_utils
 
-from core.cache import invalidation as cache_invalidation
+from core.cache.invalidation import surfaces_invalidated_by
+from core.cache.service import CacheService
 from core.management.tenant_mixin import TenantCommandMixin
 from page_config.models import ContentPage, served_content_page_versions
 
 VERSIONS_CACHE_KEY = "page_config:served_content_page_versions"
-
-
-def _purge_and_record(schema_name: str, versions: dict[str, str]) -> None:
-    """Hand the purge on, then record *versions*, in *schema_name*.
-
-    The record is written only once the hand-off has been made, so a failed
-    one leaves the old record and the next run purges again.
-    """
-    with tenant_utils.schema_context(schema_name):
-        try:
-            cache_invalidation.queue_model_purge(ContentPage, schema_name)
-        except Exception as exc:
-            raise CommandError(
-                f"{schema_name}: the purge of the cached content pages "
-                f"could not be handed off ({type(exc).__name__}: {exc}). "
-                "No record was written: run the command again once Redis "
-                "answers."
-            ) from exc
-        django_cache.cache.set(VERSIONS_CACHE_KEY, versions, timeout=None)
 
 
 def _changed_page_count(
@@ -100,6 +76,10 @@ class Command(TenantCommandMixin, BaseCommand):
                 )
 
     def _purge_if_changed(self, schema_name: str) -> None:
+        if settings.DISABLE_CACHE:
+            self.stdout.write(f"{schema_name}: skipped (caching disabled)")
+            return
+
         with transaction.atomic():
             current = served_content_page_versions()
         previous = django_cache.cache.get(VERSIONS_CACHE_KEY)
@@ -107,7 +87,28 @@ class Command(TenantCommandMixin, BaseCommand):
             self.stdout.write(f"{schema_name}: unchanged")
             return
 
-        transaction.on_commit(partial(_purge_and_record, schema_name, current))
+        try:
+            report = CacheService.purge(
+                sorted(surfaces_invalidated_by(ContentPage))
+            )
+        except Exception as exc:
+            raise CommandError(
+                f"{schema_name}: the purge of the cached content pages "
+                f"failed ({type(exc).__name__}: {exc}). "
+                "No record was written: run the command again once the "
+                "cache backend answers."
+            ) from exc
+
+        if report.failed_surfaces:
+            failed = ", ".join(s.code for s in report.failed_surfaces)
+            raise CommandError(
+                f"{schema_name}: the purge of the cached content pages "
+                f"failed for surfaces: {failed}. "
+                "No record was written: run the command again once every "
+                "cache backend answers."
+            )
+
+        django_cache.cache.set(VERSIONS_CACHE_KEY, current, timeout=None)
 
         if previous is None:
             self.stdout.write(f"{schema_name}: purged (no record)")

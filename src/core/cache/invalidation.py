@@ -54,8 +54,7 @@ Design notes
   that triggered it. ``CacheService.purge`` already isolates per-surface
   failures and logs them; this module additionally swallows anything
   that escapes, because it runs in an ``on_commit`` callback where an
-  exception has no caller to handle it. A caller that records the hand-off
-  as done calls ``queue_purge``, which raises, instead.
+  exception has no caller to handle it.
 """
 
 from __future__ import annotations
@@ -158,45 +157,19 @@ def _flush_everywhere() -> None:
             _queue(ordered, schema_name)
 
 
-def queue_purge(ordered: list[str], schema_name: str) -> None:
-    """Hand *ordered* surfaces to the batched purge of *schema_name*, in the
-    active schema, and raise when that fails.
-
-    The write-driven callers go through :func:`_queue`, which logs instead:
-    a save must not fail because its cache hand-off did. A caller that
-    records the hand-off as done (``purge_changed_content_pages``) calls this
-    and lets the failure stop it, or the record would outlive a purge that
-    was never queued.
-    """
-    cache.add_to_set(_PENDING_KEY, ordered, timeout=_PENDING_TIMEOUT)
-    # The flag outlives the delay so a slow worker is not raced by a
-    # second task; it is cleared the moment the task starts.
-    if cache.add(_SCHEDULED_KEY, True, timeout=PURGE_DELAY_SECONDS * 6):
-        # The schema is the one registered with the write, not
-        # whatever this hook finds on the connection when it fires.
-        dispatch_on_commit(
-            core_tasks.invalidate_cache_surfaces_task,
-            countdown=PURGE_DELAY_SECONDS,
-            schema_name=schema_name,
-        )
-
-
-def queue_model_purge(model, schema_name: str) -> None:
-    """:func:`queue_purge` of every surface that declares *model* in
-    ``invalidated_by``, in the active schema, skipped when caching is
-    disabled like :func:`mark_surface_stale`.
-
-    For a model of the store's own schema: a row every store reads is
-    :func:`mark_model_stale`'s, which reaches every schema.
-    """
-    if getattr(settings, "DISABLE_CACHE", False):
-        return
-    queue_purge(sorted(surfaces_invalidated_by(model)), schema_name)
-
-
 def _queue(ordered: list[str], schema_name: str) -> None:
     try:
-        queue_purge(ordered, schema_name)
+        cache.add_to_set(_PENDING_KEY, ordered, timeout=_PENDING_TIMEOUT)
+        # The flag outlives the delay so a slow worker is not raced by a
+        # second task; it is cleared the moment the task starts.
+        if cache.add(_SCHEDULED_KEY, True, timeout=PURGE_DELAY_SECONDS * 6):
+            # The schema is the one registered with the write, not
+            # whatever this hook finds on the connection when it fires.
+            dispatch_on_commit(
+                core_tasks.invalidate_cache_surfaces_task,
+                countdown=PURGE_DELAY_SECONDS,
+                schema_name=schema_name,
+            )
     except Exception:
         logger.exception(
             "Cache auto-invalidation could not be queued for surfaces=%s "

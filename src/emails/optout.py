@@ -110,7 +110,7 @@ def _account_pk(address: str) -> int | None:
     """The pk of the account that owns *address*, or None for a guest."""
     return (
         get_user_model()
-        .objects.filter(email__iexact=address.strip())
+        .objects.filter(email__same_mailbox=address.strip())
         .values_list("pk", flat=True)
         .first()
     )

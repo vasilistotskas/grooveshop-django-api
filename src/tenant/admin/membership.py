@@ -59,7 +59,9 @@ class StoreTeamMemberForm(forms.ModelForm):
             return cleaned
 
         with _public_schema_context():
-            matches = list(UserAccount.objects.filter(email__iexact=email)[:2])
+            matches = list(
+                UserAccount.objects.filter(email__same_mailbox=email)[:2]
+            )
             member = matches[0] if len(matches) == 1 else None
             already = (
                 member is not None

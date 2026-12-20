@@ -72,7 +72,7 @@ The team page (`UserTenantMembershipAdmin`) therefore never offers a
 chooser of accounts to a store role:
 
 - **Adding a person** is by exact email (`StoreTeamMemberForm`): the
-  address must match one existing platform account, case aside, and the
+  address must match one existing platform account, ASCII case aside, and the
   person is bound to the store being served. Nothing is listed, searched
   by prefix or suggested, and the store is not a field. An unknown address
   is refused with one message. The one thing this confirms is that an

@@ -272,7 +272,7 @@ def provision_owner_membership(
     # always resolve the PUBLIC-schema row, not whichever schema
     # happens to be active when this runs.
     with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
-        user = User.objects.filter(email__iexact=owner_email).first()
+        user = User.objects.filter(email__same_mailbox=owner_email).first()
     if user is None:
         logger.warning(
             "No UserAccount for owner %s; skipping membership "

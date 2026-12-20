@@ -139,7 +139,7 @@ def _verified_email_match(user) -> Q | None:
     """
     match_any = Q()
     for email in _verified_emails(user):
-        match_any |= Q(email__iexact=email)
+        match_any |= Q(email__same_mailbox=email)
     return match_any or None
 
 

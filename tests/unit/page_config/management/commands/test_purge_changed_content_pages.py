@@ -19,9 +19,10 @@ from unittest.mock import Mock, patch
 import pytest
 import requests
 from django.core.cache import cache
+from django.core.cache.backends.redis import RedisCache
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.db import DatabaseError
+from django.db import DatabaseError, connection
 from django.test import override_settings
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -198,7 +199,7 @@ def test_a_served_text_changed_without_a_signal_purges():
     with _patch_nuxt_post() as posted:
         lines = _run_command()
 
-    assert lines == ["shop_a: purged (1 pages changed)"]
+    assert lines == ["shop_a: purged (pages changed: 1)"]
     assert _cached_versions("shop_a") == expected
     assert posted == _expected_nuxt_calls("shop_a")
 
@@ -227,7 +228,7 @@ def test_every_changed_translation_of_a_page_counts_as_one_page():
     with _patch_nuxt_post() as posted:
         lines = _run_command()
 
-    assert lines == ["shop_a: purged (1 pages changed)"]
+    assert lines == ["shop_a: purged (pages changed: 1)"]
     assert _cached_versions("shop_a") == expected
     assert posted == _expected_nuxt_calls("shop_a")
 
@@ -274,7 +275,7 @@ def test_two_stores_only_the_changed_one_is_marked(monkeypatch):
 
     assert sorted(lines) == [
         "shop_a: unchanged",
-        "shop_b: purged (1 pages changed)",
+        "shop_b: purged (pages changed: 1)",
     ]
     assert posted == _expected_nuxt_calls("shop_b")
     assert _cached_versions("shop_a") == shop_a_before
@@ -301,23 +302,76 @@ def test_unpublished_scheduled_and_empty_pages_are_left_out_of_versions():
     }
 
 
+def _failed_run(*schemas: str) -> tuple[str, str]:
+    out, err = StringIO(), StringIO()
+    with pytest.raises(CommandError) as failure:
+        call_command(
+            "purge_changed_content_pages",
+            "--all-tenants",
+            stdout=out,
+            stderr=err,
+        )
+    assert failure.value.returncode == 1
+    assert str(failure.value) == (
+        f"Content pages not purged in {len(schemas)} store(s): "
+        f"{', '.join(schemas)}. No record was written for them, "
+        "so the next run purges them again."
+    )
+    return out.getvalue(), err.getvalue()
+
+
+def _check_second_store(first: Tenant, message: str):
+    second = _store("shop_b")
+    _text(_page(), "en", "Terms", "<p>Terms.</p>")
+    with (
+        patch.object(
+            purge_changed_content_pages.Command,
+            "target_stores",
+            return_value=[first, second],
+        ),
+        _patch_nuxt_post() as posted,
+    ):
+        out, err = _failed_run(first.schema_name)
+
+    assert posted == _expected_nuxt_calls("shop_b")
+    assert _cached_versions("shop_b") == {
+        "terms:en": legal_text_hash("Terms", "<p>Terms.</p>")
+    }
+    assert _cached_versions(first.schema_name) is None
+    assert err == message
+    assert out == (
+        f"\n>>> Tenant: {first.schema_name}\n"
+        "\n>>> Tenant: shop_b\nshop_b: purged (no record)\n"
+    )
+
+
+@override_settings(DISABLE_CACHE=False)
+def test_a_store_without_a_domain_does_not_stop_the_next_purge():
+    _check_second_store(
+        store_tenant("shop_a"),
+        "shop_a: the purge of the cached content pages failed for surfaces: "
+        "page_config, sitemap_seo. No record was written, "
+        "so the next run purges this store again.\n",
+    )
+
+
 @override_settings(DISABLE_CACHE=False)
 def test_a_database_error_in_a_live_store_raises(monkeypatch):
-    _store("live_store")
-
     def fail_in_live_store() -> dict[str, str]:
-        raise DatabaseError("lock timeout")
+        if connection.schema_name == "live_store":
+            raise DatabaseError("lock timeout")
+        return served_content_page_versions()
 
     monkeypatch.setattr(
         purge_changed_content_pages,
         "served_content_page_versions",
         fail_in_live_store,
     )
-
-    with pytest.raises(DatabaseError, match="lock timeout"):
-        _run_command()
-
-    assert _cached_versions("live_store") is None
+    _check_second_store(
+        _store("live_store"),
+        "live_store: the served content pages could not be read "
+        "(DatabaseError: lock timeout). No record was written.\n",
+    )
 
 
 @override_settings(DISABLE_CACHE=False)
@@ -326,21 +380,16 @@ def test_a_failed_surface_records_nothing_and_a_rerun_purges():
     page = _page("terms")
     _text(page, "el", "Όροι", "<p>Κείμενο.</p>")
     expected = {"terms:el": legal_text_hash("Όροι", "<p>Κείμενο.</p>")}
-    out = StringIO()
 
-    with (
-        _patch_nuxt_post(fail_surface="sitemap_seo"),
-        pytest.raises(CommandError) as failure,
-    ):
-        call_command("purge_changed_content_pages", "--all-tenants", stdout=out)
+    with _patch_nuxt_post(fail_surface="sitemap_seo"):
+        out, err = _failed_run("shop_a")
 
-    assert str(failure.value) == (
+    assert err == (
         "shop_a: the purge of the cached content pages failed for surfaces: "
-        "sitemap_seo. No record was written: run the command again once every "
-        "cache backend answers."
+        "sitemap_seo. No record was written, "
+        "so the next run purges this store again.\n"
     )
-    assert failure.value.returncode == 1
-    assert out.getvalue() == "\n>>> Tenant: shop_a\n"
+    assert out == "\n>>> Tenant: shop_a\n"
     assert _cached_versions("shop_a") is None
 
     with _patch_nuxt_post() as posted:
@@ -356,7 +405,6 @@ def test_redis_refusing_during_the_purge_raises_and_records_nothing():
     _store("shop_a")
     page = _page("terms")
     _text(page, "el", "Όροι", "<p>Κείμενο.</p>")
-    out = StringIO()
 
     with (
         _patch_nuxt_post() as posted,
@@ -365,19 +413,74 @@ def test_redis_refusing_during_the_purge_raises_and_records_nothing():
             "add",
             side_effect=RedisConnectionError("redis is down"),
         ),
-        pytest.raises(CommandError) as failure,
     ):
-        call_command("purge_changed_content_pages", "--all-tenants", stdout=out)
+        out, err = _failed_run("shop_a")
 
-    assert str(failure.value) == (
+    assert err == (
         "shop_a: the purge of the cached content pages failed "
-        "(ConnectionError: redis is down). No record was written: run the "
-        "command again once the cache backend answers."
+        "(ConnectionError: redis is down). No record was written, "
+        "so the next run purges this store again.\n"
     )
-    assert failure.value.returncode == 1
-    assert out.getvalue() == "\n>>> Tenant: shop_a\n"
+    assert out == "\n>>> Tenant: shop_a\n"
     assert posted == _expected_nuxt_calls("shop_a")
     assert _cached_versions("shop_a") is None
+
+
+def _refuse_record(operation: str):
+    # Fail below CustomCache so the key has to be strict to propagate it.
+    original = getattr(RedisCache, operation)
+
+    def refuse(backend, key, *args, **kwargs):
+        if key == VERSIONS_CACHE_KEY:
+            raise RedisConnectionError("redis is down")
+        return original(backend, key, *args, **kwargs)
+
+    return patch.object(RedisCache, operation, refuse)
+
+
+@override_settings(DISABLE_CACHE=False)
+def test_redis_refusing_the_record_write_after_a_clean_purge():
+    _store("shop_a")
+    with _patch_nuxt_post() as posted, _refuse_record("set"):
+        out, err = _failed_run("shop_a")
+
+    assert err == (
+        "shop_a: purged, but the record of served versions could not be "
+        "written (ConnectionError: redis is down). "
+        "The next run purges this store again.\n"
+    )
+    assert out == "\n>>> Tenant: shop_a\n"
+    assert posted == _expected_nuxt_calls("shop_a")
+    assert list(
+        CachePurgeLog.objects.values_list("schema_name", "surfaces")
+    ) == [("shop_a", CONTENT_PAGE_SURFACES)]
+    assert _cached_versions("shop_a") is None
+
+
+@override_settings(DISABLE_CACHE=False)
+def test_redis_refusing_the_record_read_prevents_the_purge():
+    with (
+        patch.object(
+            purge_changed_content_pages.Command,
+            "target_stores",
+            return_value=[_store("shop_a"), _store("shop_b")],
+        ),
+        _patch_nuxt_post() as posted,
+        _refuse_record("get"),
+    ):
+        out, err = _failed_run("shop_a", "shop_b")
+
+    assert err == (
+        "shop_a: the record of served versions could not be read "
+        "(ConnectionError: redis is down).\n"
+        "shop_b: the record of served versions could not be read "
+        "(ConnectionError: redis is down).\n"
+    )
+    assert out == "\n>>> Tenant: shop_a\n\n>>> Tenant: shop_b\n"
+    assert posted == []
+    assert list(CachePurgeLog.objects.all()) == []
+    assert _cached_versions("shop_a") is None
+    assert _cached_versions("shop_b") is None
 
 
 @override_settings(DISABLE_CACHE=True)

@@ -334,17 +334,24 @@ at the terms of this placement.
   hashes until they expire. An operator runs
   `uv run python manage.py purge_changed_content_pages --all-tenants`
   (`src/page_config/management/commands/purge_changed_content_pages.py`)
-  after a deploy: it compares each store's `served_content_page_versions()`
-  against the last recorded map in the store's cache, purges `ContentPage`'s
-  surfaces in-process through `CacheService.purge` when any differ, and
-  records the new map only once the purge returns with no failed surface.
+  after a deploy. It compares each store's `served_content_page_versions()`
+  against the last recorded map in the store's cache. When the map is
+  missing or differs, it purges `ContentPage`'s surfaces in-process through
+  `CacheService.purge` and records the new map only once the purge returns
+  with no failed surface.
+  It prints `purged (no record)` for a missing map or
+  `purged (pages changed: <n>)` for a changed map, counting each page once
+  across translations.
   The Cloudflare edge purge is the one part left to a later step:
-  `CacheService.purge` queues it via `core.cache.edge.schedule_purge`. When
-  any surface fails or the purge raises, no map is recorded, the command
-  ends with exit code 1 and the next run purges again. Exit code 3
-  (`NO_ACTIVE_TENANTS_RETURNCODE`) means `--all-tenants` matched no active
-  store, so nothing was checked and nothing failed. No deploy hook runs it
-  yet.
+  `CacheService.purge` queues it via `core.cache.edge.schedule_purge`.
+  If a database error prevents reading a store's pages, Redis refuses a
+  map read or write, a surface fails or the purge raises, the command
+  reports the failure on stderr and continues checking the other stores.
+  It lists all failed stores and exits with code 1 after the last check.
+  The next run purges again wherever the map is missing or differs.
+  Exit code 3 (`NO_ACTIVE_TENANTS_RETURNCODE`) means `--all-tenants`
+  matched no active store, so nothing was checked and nothing failed. No
+  deploy hook runs it yet.
   - **A code, not an enum value.** As `cart_changed`,
     `legal_document_changed` is sent under `error.type`
     `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)

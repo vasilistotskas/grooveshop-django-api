@@ -1,0 +1,13 @@
+{% load i18n %}{% for link in review_links %}{% if link.image_url %}
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width: 100%; border-collapse: collapse; margin-bottom: 16px;">
+        <tr>
+            <td style="width: 76px; vertical-align: middle; padding-right: 12px;">
+                <img src="{{ link.image_url }}" alt="" width="64" height="64" style="display: block; width: 64px; height: 64px; object-fit: contain; border-radius: 6px; background-color: #ffffff; border: 1px solid #e5e7eb;">
+            </td>
+            <td style="vertical-align: middle;">
+                <p style="margin: 0;"><strong>{{ link.name }}</strong><br><a href="{{ link.url }}">{% trans "Write a review" %}</a></p>
+            </td>
+        </tr>
+    </table>{% else %}
+    <p><strong>{{ link.name }}</strong><br><a href="{{ link.url }}">{% trans "Write a review" %}</a></p>{% endif %}
+    {% endfor %}

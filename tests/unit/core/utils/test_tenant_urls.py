@@ -22,6 +22,7 @@ from core.utils.tenant_urls import (
     STOREFRONT_DEFAULT_LOCALE,
     STOREFRONT_LOCALES,
     derive_api_domain,
+    email_product_thumbnail_url,
     get_tenant_api_base_url,
     get_tenant_assets_base_url,
     get_tenant_base_url,
@@ -584,4 +585,52 @@ class TestDeriveApiDomain:
         settings.CLOUDFLARE_PLATFORM_ZONE_NAME = ""
         assert derive_api_domain("demo.grooveshop.space") == (
             "api.demo.grooveshop.space"
+        )
+
+
+class TestEmailProductThumbnailUrl:
+    """Absolute media-stream thumbnail URL for an upload path, built on the
+    assets host the caller resolved (``TestGetTenantAssetsBaseUrl`` covers
+    which host that is)."""
+
+    HOST = "https://assets.webside.gr"
+
+    def test_builds_rendition_url_on_the_given_host(self):
+        assert (
+            email_product_thumbnail_url(
+                "media/webside/uploads/products/earbuds.jpg",
+                assets_base_url=self.HOST,
+            )
+            == "https://assets.webside.gr/media_stream-image/"
+            "media/webside/uploads/products/earbuds.jpg/"
+            "128/128/contain/center/%23FFFFFF/0/85.jpeg"
+        )
+
+    def test_strips_leading_slash_and_encodes_segments_once(self):
+        expected = (
+            "https://assets.webside.gr/media_stream-image/"
+            "media/webside/uploads/products/my%20photo.jpg/"
+            "128/128/contain/center/%23FFFFFF/0/85.jpeg"
+        )
+        assert (
+            email_product_thumbnail_url(
+                "/media/webside/uploads/products/my photo.jpg",
+                assets_base_url=self.HOST,
+            )
+            == expected
+        )
+        assert (
+            email_product_thumbnail_url(
+                "media/webside/uploads/products/my%20photo.jpg",
+                assets_base_url=self.HOST,
+            )
+            == expected
+        )
+
+    def test_returns_none_for_empty_path(self):
+        assert (
+            email_product_thumbnail_url("", assets_base_url=self.HOST) is None
+        )
+        assert (
+            email_product_thumbnail_url("/", assets_base_url=self.HOST) is None
         )

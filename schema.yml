@@ -39822,6 +39822,16 @@ components:
       required:
       - post
       - translations
+    BlogCoverCropPositionEnum:
+      enum:
+      - attention
+      - centre
+      - entropy
+      type: string
+      description: |-
+        * `attention` - attention
+        * `centre` - centre
+        * `entropy` - entropy
     BlogLikeResponse:
       type: object
       properties:
@@ -58303,6 +58313,8 @@ components:
           allOf:
           - $ref: '#/components/schemas/StorePreferences'
           readOnly: true
+        blogCoverCropPosition:
+          $ref: '#/components/schemas/BlogCoverCropPositionEnum'
         loyaltyEnabled:
           type: boolean
           readOnly: true

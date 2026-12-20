@@ -329,7 +329,13 @@ at the terms of this placement.
   their new hashes. The version rows the comparison resolved stay: they are
   the texts in force, shared by every acceptance of them. The order-create
   throttles run before any view code, so a refused request counts against
-  them as any other.
+  them as any other. A Django release can also change a generated block
+  without a store write, leaving cached content-page responses with old
+  hashes until they expire; `manage.py purge_changed_content_pages`
+  (`src/page_config/management/commands/purge_changed_content_pages.py`,
+  run once the release serves) compares each store's
+  `served_content_page_versions()` against the last recorded map in the
+  store's cache and marks `ContentPage` stale when any differ.
   - **A code, not an enum value.** As `cart_changed`,
     `legal_document_changed` is sent under `error.type`
     `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)

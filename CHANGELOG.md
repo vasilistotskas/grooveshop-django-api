@@ -3,6 +3,226 @@
 
 
 
+## v3.314.0 (2026-12-20)
+
+### Bug fixes
+
+* fix(legal): the privacy policy names the encrypted backups, every dump keeps one 7-day retention, and a failed nightly dump alerts (#1169) ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(legal): the privacy text names the encrypted off-site backups and their retention (#1163)
+
+The privacy policy gave each category's retention period but said nothing
+about the platform's off-site backups, so a shopper who deleted their
+account read that the data were gone while they stayed in the encrypted
+backups, and Cloudflare was listed only as delivering the site.
+
+- The retention section of both languages now closes with a paragraph
+  (PRIVACY_BACKUPS_RETENTION): deleted data remain in the encrypted
+  backups for up to about five weeks, then go with them. Five, not the
+  four the issue gives: the backups hold 7 daily and 4 weekly restore
+  points, and a row lives on in the nightly database dumps for 7 days,
+  so the weekly point taken up to 6 days after a deletion still holds
+  it for 4 weeks.
+- Cloudflare's row in the recipients table also says it stores the
+  platform's encrypted backups, in the EU; its transfer flag is
+  unchanged. The table is a generated block, so every store's page
+  shows it once this release serves.
+- The paragraph is revision 5 of LEGAL_TEXT_UPDATES, an added text
+  rather than a rewrite, so a merchant who reviewed revision 3 is shown
+  only the paragraph to add.
+- Migration 0043 brings forward every privacy page still on the
+  platform's revision 3 text, Greek and English alike, stamps it 5 when
+  the platform owns every translation, leaves a merchant's text alone,
+  moves the page's date and purges the storefront cache, as 0042 does.
+  Its reverse is a no-op, as 0042's.
+docs/gdpr-erasure.md says what erasure leaves in the backups. ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(core): every database dump is pruned at one 7-day retention (#1163)
+
+The privacy policy now says deleted data leave the encrypted backups
+within about five weeks: 7 days in the database dumps, then 4 weeks in
+the weekly restore point that copied them. Only the nightly dumps were
+held to 7 days, and only after a dump that succeeded. The weekly
+cleanup-old-backups pruned the direct files of backups/ at 30 days and
+skipped every folder, so a hand-run backup_database dump lived about 37
+days and one in a folder of its own was never pruned.
+
+- DATABASE_DUMP_DIR and DATABASE_DUMP_RETENTION_DAYS (7) in
+  settings/schedule.py are the one folder and the one age. The dump
+  command, the dump task and the nightly dump write under that folder.
+- cleanup_old_backups takes no arguments: it deletes every file under
+  that folder, in any subfolder, older than the retention.
+- cleanup-old-backups runs daily at 04:00, after the 03:00 dump and
+  before the 04:30 off-site backup, and is no longer chained to the
+  dump, so a run of failed dumps cannot keep older ones past their
+  retention. The R2 restore points still hold the dumps from before.
+- The prune tests run on a real folder instead of mocked paths. ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(tenant): a nightly dump that fails for good mails the operators (#1163)
+
+The dump scheduled_database_backup queues now carries an errback,
+alert_failed_database_backup, which Celery applies as a task once the
+dump ends in FAILURE after its last retry. It reads the stored failure
+from the result backend and sends platform.backup_failed with it. The
+email used to go out only when the dispatch itself failed, so a failed
+pg_dump alerted no one. A dump run by hand links no errback. ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(core): the dump cleanup runs before the off-site copy in winter too (#1163) ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(core): the dump cleanup fails the run for a folder it could not read (#1163)
+
+rglob hid a folder it could not list, so the run reported success while
+that folder's expired dumps stayed on the volume. The walk now reports
+each unreadable folder, every readable folder is still pruned, and the
+run then fails. ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(page_config): a legal rewrite no longer offers the update it already holds (#1163)
+
+A rewrite carries the document as it is now, so the privacy policy's
+backups paragraph (revision 5) is inside revision 3. A page before the
+rewrite was offered both and the admin showed the paragraph twice in each
+language. pending_legal_updates now leaves out an update made after the
+last rewrite whose text the rewrite already holds in every language; a
+page at revision 3 or 4 still gets the paragraph alone. ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* fix(page_config): a release that changes what a content page serves purges its cached copies (#1168) ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* fix(page_config): a release that changes what a content page serves purges its cached copies (#1167)
+
+A content page's served text expands generated blocks from code tables in
+page_config.legal_disclosures, so a Django release can change what a page
+serves and its content_hash without any store write firing a purge. Until
+the storefront's cached /api/content-pages/<slug> expires, checkouts send
+the old contentHashes and hit 409 legal_document_changed.
+
+Add served_content_page_versions() in page_config.models and the
+purge_changed_content_pages management command (to run post-deploy once
+the release serves), which compares each store's current served hashes
+against the last map recorded in that store's cache and calls
+mark_model_stale(ContentPage) whenever they differ. ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* fix(page_config): the content page purge runs on TenantCommandMixin like every per-store command (#1167) ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* fix(page_config): the content page purge records its map only once the purge was handed off (#1167) ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* fix(page_config): the content page purge runs in the command and records the map only after a clean purge (#1167)
+
+Handing the purge to the batched Celery task let the versions map be
+recorded while no purge ran: a failed DeferredDispatch write, a broker
+outage longer than the 300s pending set TTL, a stale _SCHEDULED_KEY, or
+DISABLE_CACHE. Run CacheService.purge in-process, record the map only
+after a clean purge, and drop the unused queue_purge helpers. ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* fix(page_config): every store is checked when another's content page purge fails, and the record fails closed (#1167)
+
+Report each store's failure and list all failed schemas after the loop.
+
+Use a strict Redis key and distinguish a failed record read from a
+failed write after a successful purge.
+
+Drop the read-only transaction and clarify the changed-page count
+in the command output, tests and operator documentation. ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* fix(order): the review emails ask media-stream for a white background it reads (#1083)
+
+media-stream reads a background only as #RRGGBB and renders anything else
+white, so the bare FFFFFF segment was white by fallback alone (checked on
+production: 000000 came back white, %23000000 black). The segment is now
+the percent-encoded #FFFFFF. edge.MEDIA_PATH is built from the same
+media-stream image prefix, so the route is named once. ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+* fix(order): the review email photo is decorative and costs one assets host lookup (#1083)
+
+The thumbnail builder takes the assets host from its caller, which
+resolves it once per email instead of once per product, and loses the
+rendition parameters its only caller never passed. The photo gets an
+empty alt, since the product name is printed beside it. New tests cover
+the main-image filter, the sample-preview guard and the lookup count. ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+### Code style
+
+* style: format the PR scope tests (#1162) ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+### Continuous integration
+
+* ci: the gates fail closed on a failed read, and image_tag cannot overwrite a release (#1164) ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+* ci: the gates fail closed on a failed read, and image_tag cannot overwrite a release (#1162)
+
+- tested_in_pr.sh: each tree is read on its own line and must be a
+  40-digit sha before the two are compared. Two failed reads compared
+  equal inside [[ ]] and certified the push as tested (tested=true,
+  exit 0 against a stub answering HTTP 502); now the script fails.
+- release_target.sh: the three loops over git output read it into a
+  variable first (and fail with an error annotation when git fails)
+  instead of a process substitution, which dropped git's exit status.
+- api-contract-check.yml, scope: the new api-contract/pr-scope.sh lists
+  a PR's files with their renamed-from paths, so moving schema.yml out
+  of a watched path counts as a change, and refuses when the listing is
+  shorter than the PR's changed_files (the endpoint stops at 3,000).
+- api-contract-check.yml, oasdiff image: each pairing reads the image
+  from the directory of the rules it runs (the PR's own for Django, the
+  live release's per environment for the storefront and the gateway), as
+  the deploy gate does, and fails when it is missing or not a digest.
+- docker.yml: a dispatched image_tag must match
+  ^v[0-9]+.[0-9]+.[0-9]+-[a-z0-9.]+$, checked before any login or push,
+  and type=ref,event=tag is enabled only on a release event.
+- api-contract.yml: the concurrency group is keyed by pr-<number>, so two
+  fork PRs from branches of one name no longer cancel each other.
+- .dockerignore: tests/, tests_mt/ and .github/ stay out of the image. ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+* ci: the stylesheet's class scan leaves the tests out, as the image build does (#1162)
+
+The image builds styles.css from a context without tests/ and tests_mt/ (.dockerignore), while a dev build scanned them and kept eight classes only test data names (order-1, m-1, rounded-full in a banned-pattern list). @source not excludes both folders, so the two builds agree. The rebuilt file also gains seven classes current templates use, which the committed copy had missed. ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+* ci: every waiting release job keeps its turn (#1162) ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+* ci: a badge run that measured the same figure still records its commit, so an older run cannot draw over it (#1162) ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+* ci: the contract tooling's pull request runs are grouped by number, not branch (#1162) ([`4bec5f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4bec5f8772c4617f82b23f3ecb987a64ac0aff1a))
+
+### Documentation
+
+* docs(whats-new): the privacy policy names the encrypted backups (#1163) ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* docs(order): an operator runs the content page purge after a deploy, and what it exits with (#1167) ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* docs(order): document product photos in review emails (#1083) ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+* docs(order): the review photo entry says which products and what a photo-less one shows (#1083) ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+* docs(order): the review photo entry says a photo-less product is listed as before (#1083) ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+* docs(order): the review photo entry says a photo-less product is listed as before (#1083) ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+### Features
+
+* feat(order): the review emails show each product's photo (#1165) ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+* feat(order): the review-request and delivered emails show each product's photo (#1083) ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
+### Testing
+
+* test(page_config): the public-schema skip tests seed the fallback identity
+
+The 0032 and 0042 tests that the public schema is skipped seeded the
+platform text under the tenant's identity, which the public schema never
+resolves to, so they passed with the skip removed. They now seed it under
+the fallback identity, which public does resolve to, so only the skip
+keeps the text unchanged. ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* test(tenant): the backup alert tests set Celery's eager options through Django's settings, so later tests keep theirs ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* test(core): the dump cleanup test names the 02:00 run it checks (#1163) ([`161098f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/161098f63bd4e782c570ecf927f8afe8e77907a2))
+
+* test(page_config): a page with several changed translations counts once in the purge output (#1167) ([`c25789c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c25789c66c2883519c62775a3ec30f4397d4fa9c))
+
+* test(order): the review emails' golden files record the product photo row (#1083)
+
+One golden product has a main image under a fixed stored name, the other
+none, so both branches of the review links partial are pinned in el and
+en. ([`03514b3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/03514b39db921ae2370b4347a623177067ab263a))
+
 ## v3.313.0 (2026-12-20)
 
 ### Bug fixes

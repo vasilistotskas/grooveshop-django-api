@@ -37,7 +37,7 @@ platform Stripe key which must never silently bill the wrong account.
 
 from __future__ import annotations
 
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -418,6 +418,57 @@ def get_tenant_assets_base_url() -> str:
 
     fallback = getattr(settings, "MEDIA_STREAM_BASE_URL", "") or ""
     return fallback.rstrip("/")
+
+
+#: Controller prefix of the media-stream image service (``IMAGE`` in its
+#: route-prefixes constant).
+MEDIA_STREAM_IMAGE_PREFIX = "media_stream-image"
+
+#: Rendition settings for product thumbnails in customer emails:
+#: 128x128 px (2x retina for a 64x64 CSS px list row, an exact step on
+#: media-stream's width ladder), contained uncropped on white, JPEG for
+#: universal email client support (never AVIF or WebP).
+EMAIL_PRODUCT_THUMBNAIL_SIZE = 128
+EMAIL_PRODUCT_THUMBNAIL_FIT = "contain"
+EMAIL_PRODUCT_THUMBNAIL_POSITION = "center"
+EMAIL_PRODUCT_THUMBNAIL_BACKGROUND = "FFFFFF"
+EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD = 0
+EMAIL_PRODUCT_THUMBNAIL_QUALITY = 85
+EMAIL_PRODUCT_THUMBNAIL_FORMAT = "jpeg"
+
+
+def get_tenant_media_image_url(
+    image_path: str,
+    *,
+    width: int = EMAIL_PRODUCT_THUMBNAIL_SIZE,
+    height: int = EMAIL_PRODUCT_THUMBNAIL_SIZE,
+    fit: str = EMAIL_PRODUCT_THUMBNAIL_FIT,
+    position: str = EMAIL_PRODUCT_THUMBNAIL_POSITION,
+    background: str = EMAIL_PRODUCT_THUMBNAIL_BACKGROUND,
+    trim_threshold: int = EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD,
+    quality: int = EMAIL_PRODUCT_THUMBNAIL_QUALITY,
+    image_format: str = EMAIL_PRODUCT_THUMBNAIL_FORMAT,
+) -> str | None:
+    """Return an absolute media-stream rendition URL for *image_path*, or
+    ``None`` when *image_path* is empty.
+
+    Resolves the host via :func:`get_tenant_assets_base_url` (the store's
+    own ``assets*`` domain when provisioned, else
+    ``settings.MEDIA_STREAM_BASE_URL``) and appends media-stream's
+    ``UPLOADED_MEDIA`` rendition segments in its required order:
+    ``width/height/fit/position/background/trimThreshold/quality.format``.
+    """
+    cleaned = image_path.strip("/")
+    if not cleaned:
+        return None
+    encoded_path = "/".join(
+        quote(unquote(segment), safe="") for segment in cleaned.split("/")
+    )
+    return (
+        f"{get_tenant_assets_base_url()}/{MEDIA_STREAM_IMAGE_PREFIX}/"
+        f"{encoded_path}/{width}/{height}/{fit}/{position}/{background}/"
+        f"{trim_threshold}/{quality}.{image_format}"
+    )
 
 
 def get_tenant_static_base_url() -> str:

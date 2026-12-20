@@ -31,9 +31,7 @@
 <div class="email-card">
     <h2>{% trans "Rate your purchase" %}</h2>
     <p>{% trans "Your opinion helps other shoppers. Share how you like your products." %}</p>
-    {% for link in review_links %}
-    <p><strong>{{ link.name }}</strong><br><a href="{{ link.url }}">{% trans "Write a review" %}</a></p>
-    {% endfor %}
+    {% include "emails/base/_review_links.html" %}
 </div>
 {% endif %}
 

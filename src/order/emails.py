@@ -54,6 +54,7 @@ from core.utils.sanitize import resolve_relative_urls
 from core.utils.tenant_urls import (
     get_tenant_base_url,
     get_tenant_frontend_url,
+    get_tenant_media_image_url,
 )
 from country.models import Country
 from emails.declare import customer_email, staff_email
@@ -78,6 +79,7 @@ from order.storefront_links import withdrawal_function_url
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from product.models import Product
+from product.models.image import ProductImage
 from product.models.review import ProductReview
 from recommendation.order_email import EmailStrip, order_email_strip
 from shipping.interfaces import get_provider
@@ -369,10 +371,24 @@ def unreviewed_products(order: Order) -> dict[int, Product]:
     return products
 
 
-def _review_links(order: Order, language: str) -> list[dict[str, str]]:
+def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
     """One "write a review" link per product of *order* still to review
     (``unreviewed_products``), to the storefront page that opens the review
-    form (``REVIEW_FORM_FRAGMENT``)."""
+    form (``REVIEW_FORM_FRAGMENT``), with its thumbnail URL (or ``None``
+    when the product has no main image)."""
+    products = unreviewed_products(order)
+    if not products:
+        return []
+    main_images: dict[int, ProductImage] = (
+        {}
+        if _is_sample(order)
+        else {
+            image.product_id: image
+            for image in ProductImage.objects.filter(
+                product_id__in=products, is_main=True
+            )
+        }
+    )
     return [
         {
             "name": product.safe_translation_getter("name", any_language=True)
@@ -383,8 +399,15 @@ def _review_links(order: Order, language: str) -> list[dict[str, str]]:
                 )
                 + REVIEW_FORM_FRAGMENT
             ),
+            "image_url": (
+                get_tenant_media_image_url(
+                    main_images[product_id].main_image_path
+                )
+                if product_id in main_images
+                else None
+            ),
         }
-        for product in unreviewed_products(order).values()
+        for product_id, product in products.items()
     ]
 
 

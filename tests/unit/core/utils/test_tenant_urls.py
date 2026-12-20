@@ -26,6 +26,7 @@ from core.utils.tenant_urls import (
     get_tenant_assets_base_url,
     get_tenant_base_url,
     get_tenant_frontend_url,
+    get_tenant_media_image_url,
     get_tenant_static_base_url,
     localize_storefront_url,
     storefront_locale_prefix,
@@ -585,3 +586,79 @@ class TestDeriveApiDomain:
         assert derive_api_domain("demo.grooveshop.space") == (
             "api.demo.grooveshop.space"
         )
+
+
+class TestGetTenantMediaImageUrl:
+    """Absolute media-stream rendition URL for an upload path: tenant's own
+    assets host when provisioned, else the platform origin."""
+
+    def test_builds_rendition_url_on_tenant_assets_host(self, bind_tenant):
+        bind_tenant(
+            _fake_tenant_with_rows(
+                [
+                    ("webside.gr", True),
+                    ("assets.webside.gr", False),
+                ]
+            )
+        )
+        assert (
+            get_tenant_media_image_url(
+                "media/webside/uploads/products/earbuds.jpg"
+            )
+            == "https://assets.webside.gr/media_stream-image/"
+            "media/webside/uploads/products/earbuds.jpg/"
+            "128/128/contain/center/FFFFFF/0/85.jpeg"
+        )
+
+    @override_settings(MEDIA_STREAM_BASE_URL="https://assets.grooveshop.space")
+    def test_builds_rendition_url_on_platform_origin_without_own_host(
+        self, bind_tenant
+    ):
+        bind_tenant(_fake_tenant_with_rows([("tenant-b.example", True)]))
+        assert (
+            get_tenant_media_image_url(
+                "media/tenant_b/uploads/products/mug.png"
+            )
+            == "https://assets.grooveshop.space/media_stream-image/"
+            "media/tenant_b/uploads/products/mug.png/"
+            "128/128/contain/center/FFFFFF/0/85.jpeg"
+        )
+
+    def test_strips_leading_slash_and_encodes_segments_once(self, bind_tenant):
+        bind_tenant(
+            _fake_tenant_with_rows(
+                [
+                    ("webside.gr", True),
+                    ("assets.webside.gr", False),
+                ]
+            )
+        )
+        expected = (
+            "https://assets.webside.gr/media_stream-image/"
+            "media/webside/uploads/products/my%20photo.jpg/"
+            "128/128/contain/center/FFFFFF/0/85.jpeg"
+        )
+        assert (
+            get_tenant_media_image_url(
+                "/media/webside/uploads/products/my photo.jpg"
+            )
+            == expected
+        )
+        assert (
+            get_tenant_media_image_url(
+                "media/webside/uploads/products/my%20photo.jpg"
+            )
+            == expected
+        )
+
+    def test_returns_none_for_empty_path(self, bind_tenant):
+        bind_tenant(
+            _fake_tenant_with_rows(
+                [
+                    ("webside.gr", True),
+                    ("assets.webside.gr", False),
+                ]
+            )
+        )
+        assert get_tenant_media_image_url("") is None
+        assert get_tenant_media_image_url("/") is None

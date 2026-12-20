@@ -1,0 +1,11 @@
+kind: new
+area: content
+audience: staff
+feature: blog
+guide: /admin/content/page-builder
+el:
+  title: Διαλέγετε πού μπαίνουν οι ενότητες «Μέσα στο άρθρο Blog»
+  body: 'Στο Κείμενο του άρθρου, βάλτε τον κέρσορα σε μια παράγραφο και πατήστε «Θέση ενότητας μέσα στο άρθρο» (μενού «…» της γραμμής εργαλείων). Οι ενότητες εμφανίζονται μετά από εκείνη την παράγραφο. Ένα άρθρο χωρίς θέση τις δείχνει όπως πριν.'
+en:
+  title: Choose where the Inside a blog post sections go
+  body: 'In the post''s Body, put the cursor in a paragraph and press "Place of the inside-the-article section" (the toolbar''s "…" menu). The sections then show after that paragraph. A post with no such place shows them as before.'

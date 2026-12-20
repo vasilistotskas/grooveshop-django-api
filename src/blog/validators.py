@@ -21,25 +21,8 @@ from core.fields.rich_text import stored_rich_text
 from core.utils.sanitize import (
     BLOG_POST_MIDDLE_SLOT,
     BUILDER_SLOT_ATTR,
+    VOID_ELEMENTS,
     has_visible_content,
-)
-
-_VOID_ELEMENTS = frozenset(
-    {
-        "area",
-        "base",
-        "br",
-        "col",
-        "embed",
-        "hr",
-        "img",
-        "input",
-        "link",
-        "meta",
-        "source",
-        "track",
-        "wbr",
-    }
 )
 
 
@@ -78,7 +61,7 @@ class _SlotMarkerScanner(HTMLParser):
                 self.has_nested = True
             else:
                 self._active_top_start = self._offset()
-        if tag not in _VOID_ELEMENTS:
+        if tag not in VOID_ELEMENTS:
             self._open.append(tag)
 
     def handle_startendtag(self, tag, attrs):
@@ -92,7 +75,7 @@ class _SlotMarkerScanner(HTMLParser):
                 self.top_level_spans.append((start, start + len(raw)))
 
     def handle_endtag(self, tag):
-        if tag in _VOID_ELEMENTS:
+        if tag in VOID_ELEMENTS:
             return
         if self._open and self._open[-1] == tag:
             self._open.pop()

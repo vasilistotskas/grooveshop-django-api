@@ -322,7 +322,7 @@ def _filter_attribute(tag: str, attr: str, value: str) -> str | None:
     return value
 
 
-_VOID_ELEMENTS = frozenset(
+VOID_ELEMENTS = frozenset(
     {
         "area",
         "base",
@@ -372,16 +372,16 @@ class _VisibleContent(HTMLParser):
                 source and (attributes.get(source) or "").strip()
             ):
                 self.visible = True
-        if tag not in _VOID_ELEMENTS:
+        if tag not in VOID_ELEMENTS:
             self._open.append(hidden)
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
-        if tag not in _VOID_ELEMENTS:
+        if tag not in VOID_ELEMENTS:
             self._open.pop()
 
     def handle_endtag(self, tag):
-        if tag not in _VOID_ELEMENTS and self._open:
+        if tag not in VOID_ELEMENTS and self._open:
             self._open.pop()
 
     def handle_data(self, data):

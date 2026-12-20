@@ -1,3 +1,4 @@
+import errno
 import os
 import shutil
 import tempfile
@@ -617,6 +618,49 @@ class TestCleanupOldBackupsTask:
         mock_logger.error.assert_called_once_with(
             "Error processing backup file locked.dump: denied"
         )
+
+    @staticmethod
+    def _deny_listing(denied: Path):
+        """``os.scandir`` raises ``PermissionError`` for ``denied`` only, as
+        a folder at mode 000 does (a chmod would not bind a root runner)."""
+        real_scandir = os.scandir
+
+        def scandir(path):
+            if os.fspath(path) == str(denied):
+                raise PermissionError(errno.EACCES, "denied", str(denied))
+            return real_scandir(path)
+
+        return patch("os.scandir", side_effect=scandir)
+
+    def test_a_folder_it_cannot_list_fails_the_run_after_pruning_the_rest(
+        self, dumps
+    ):
+        """``rglob`` hid the error: the run said "success" with the
+        folder's expired dumps still on the volume."""
+        _dump(dumps, "open/old.dump", timedelta(days=8))
+        _dump(dumps, "locked/old.dump", timedelta(days=8))
+        locked = dumps / "locked"
+
+        with self._deny_listing(locked), pytest.raises(OSError) as raised:
+            cleanup_old_backups()
+
+        assert str(raised.value) == (
+            "Cleaned up 1 old backup files, freed 4 bytes, but could not "
+            f"read 1 folder(s), so their dumps were not checked: {locked}"
+        )
+        assert _left(dumps) == {"locked/old.dump"}
+
+    def test_an_unreadable_dump_folder_fails_the_run(self, dumps):
+        _dump(dumps, "old.dump", timedelta(days=8))
+
+        with self._deny_listing(dumps), pytest.raises(OSError) as raised:
+            cleanup_old_backups()
+
+        assert str(raised.value) == (
+            "Cleaned up 0 old backup files, freed 0 bytes, but could not "
+            f"read 1 folder(s), so their dumps were not checked: {dumps}"
+        )
+        assert _left(dumps) == {"old.dump"}
 
 
 class TestValidateTaskConfiguration:

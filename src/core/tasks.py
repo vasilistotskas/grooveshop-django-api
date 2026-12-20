@@ -609,6 +609,9 @@ def cleanup_old_backups():
     ``backup_database`` in the root or in a folder of its own. It used to
     prune the nightly folder after each dump and the root's own files
     weekly at 30 days, which left a dump in any other folder for good.
+
+    A folder it cannot list fails the run once every readable folder is
+    pruned: its dumps may be past the retention, so it never reports success.
     """
     backup_path = Path(settings.BASE_DIR) / settings.DATABASE_DUMP_DIR
     days = settings.DATABASE_DUMP_RETENTION_DAYS
@@ -629,34 +632,54 @@ def cleanup_old_backups():
             f"Cleaning up backup files older than {days} days in {backup_path}"
         )
 
-        for backup_file in backup_path.rglob("*"):
-            if not backup_file.is_file():
-                continue
-            name = str(backup_file.relative_to(backup_path))
+        # ``rglob`` swallows a folder it cannot list and yields nothing for
+        # it, so the run would report success with that folder's expired
+        # dumps still on the volume. ``walk`` hands each such error to
+        # ``on_error`` instead.
+        unreadable: list[OSError] = []
+        for folder, _dirs, names in backup_path.walk(
+            on_error=unreadable.append
+        ):
+            for file_name in names:
+                backup_file = folder / file_name
+                if not backup_file.is_file():
+                    continue
+                name = str(backup_file.relative_to(backup_path))
 
-            try:
-                file_mtime = backup_file.stat().st_mtime
-                file_date = datetime.fromtimestamp(
-                    file_mtime, tz=timezone.get_current_timezone()
-                )
-
-                if file_date < cutoff_date:
-                    file_size = backup_file.stat().st_size
-                    backup_file.unlink()
-
-                    deleted_files.append(
-                        {
-                            "filename": name,
-                            "size": file_size,
-                            "modified": file_date.isoformat(),
-                        }
+                try:
+                    file_mtime = backup_file.stat().st_mtime
+                    file_date = datetime.fromtimestamp(
+                        file_mtime, tz=timezone.get_current_timezone()
                     )
-                    total_size_freed += file_size
 
-            except OSError as e:
-                logger.error(f"Error processing backup file {name}: {e}")
+                    if file_date < cutoff_date:
+                        file_size = backup_file.stat().st_size
+                        backup_file.unlink()
+
+                        deleted_files.append(
+                            {
+                                "filename": name,
+                                "size": file_size,
+                                "modified": file_date.isoformat(),
+                            }
+                        )
+                        total_size_freed += file_size
+
+                except OSError as e:
+                    logger.error(f"Error processing backup file {name}: {e}")
 
         message = f"Cleaned up {len(deleted_files)} old backup files, freed {total_size_freed:,} bytes"
+
+        if unreadable:
+            # Every readable folder is pruned first, then the run FAILS:
+            # a folder that cannot be listed may hold dumps past the
+            # retention the privacy policy states, and a "success" would
+            # hide that. No retry: a permission error is not transient.
+            folders = ", ".join(sorted({str(e.filename) for e in unreadable}))
+            raise OSError(
+                f"{message}, but could not read {len(unreadable)} "
+                f"folder(s), so their dumps were not checked: {folders}"
+            )
 
         logger.info(
             message,

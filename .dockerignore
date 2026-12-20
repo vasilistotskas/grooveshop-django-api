@@ -23,6 +23,12 @@ mediafiles_private/
 docker/meilisearch/config.yml
 docker/pg/servers.json
 
+# Tests and CI files: nothing in src/ imports them and no pod runs pytest, so
+# they are not in the image (2,150 tracked files, 19 MB for tests/ alone).
+tests/
+tests_mt/
+.github/
+
 # Distribution / packaging files
 *.egg-info/
 *.egg

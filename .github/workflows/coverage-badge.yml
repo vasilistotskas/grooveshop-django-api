@@ -120,9 +120,12 @@ jobs:
           git rm -rq --cached --ignore-unmatch .
           cp "$RUNNER_TEMP/coverage.svg" coverage.svg
           git add coverage.svg
+          # An unchanged badge is committed too, empty: the order check above
+          # reads the commit the last badge commit names, so a newer run that
+          # measured the same figure must still move it, or an older run that
+          # finishes later passes the check and draws its own figure.
           if git diff --cached --quiet; then
-            echo "The badge is unchanged."
-            exit 0
+            echo "The badge is unchanged; recording $GITHUB_SHA as measured."
           fi
-          git commit --quiet -m "Coverage of $GITHUB_SHA"
+          git commit --quiet --allow-empty -m "Coverage of $GITHUB_SHA"
           git push --quiet origin badges

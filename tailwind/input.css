@@ -4,6 +4,11 @@
 @source "../src/core/templates/**/*.html";
 @source "../**/templates/**/*.html";
 @source "../**/*.py";
+/* The tests hold class-like strings (ids such as "order-1", banned patterns)
+   that are no markup; the image build has no tests (.dockerignore), so a
+   dev build that scanned them would differ from the image's CSS. */
+@source not "../tests";
+@source not "../tests_mt";
 
 /* Configure dark mode to use class strategy (for Unfold compatibility) */
 @variant dark (.dark &);

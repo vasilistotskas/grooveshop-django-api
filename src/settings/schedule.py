@@ -60,8 +60,8 @@ DATABASE_BACKUP_BEAT_ENTRIES = (
 DATABASE_DUMP_DIR = "backups"
 # How long any file under ``DATABASE_DUMP_DIR`` is kept, whoever wrote
 # it and in whatever folder: ``cleanup-old-backups`` deletes older ones
-# every day, before the off-site backup at 04:30. The privacy policy
-# rests on it (``page_config.legal_texts.PRIVACY_BACKUPS_RETENTION``:
+# every day, before the daily off-site backup copies the volume. The
+# privacy policy rests on it (``page_config.legal_texts.PRIVACY_BACKUPS_RETENTION``:
 # this, plus the 4 weekly restore points that copy the volume, is its
 # "about five weeks"), so a longer value changes that text first, as a
 # new ``LEGAL_TEXT_UPDATES`` revision.
@@ -100,11 +100,14 @@ def get_celery_beat_schedule():
         },
         # Daily and on its own, never chained to the dump: a week of
         # failed dumps must not keep the older ones past their retention.
-        # 04:00 is after the 03:00 dump and before the 04:30 off-site
-        # backup, which so never copies a dump past it.
+        # The off-site backup copies the volume at 01:30 UTC
+        # (grooveshop-infrastructure, longhorn-system/setup/
+        # offsite-backup.yaml), which is 03:30 here in winter and 04:30
+        # in summer; 02:00 is before it in both, so it never copies a
+        # dump past its retention.
         "cleanup-old-backups": {
             "task": "core.tasks.cleanup_old_backups",
-            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_2am"]),
         },
         "clear-duplicate-history": {
             "task": "tenant.tasks.fanout_clear_duplicate_history",

@@ -179,7 +179,8 @@ What they delete stays in the platform's encrypted off-site backups until
 those age out: a row lives on in the database dumps for 7 days, and the
 restore points that copy them are kept 7 days and 4 weeks, so up to about
 five weeks in all (`grooveshop-infrastructure/docs/backups.md`). The 7 days
-hold for every dump: `cleanup-old-backups` deletes, every day at 04:00, any
+hold for every dump: `cleanup-old-backups` deletes, every day at 02:00
+Athens time, before the 01:30 UTC off-site copy in winter and in summer, any
 file under `DATABASE_DUMP_DIR` (`backups/`, in any folder) older than
 `DATABASE_DUMP_RETENTION_DAYS` (`src/settings/schedule.py`). A dump written
 anywhere else is not on the backed-up volume. The privacy policy says so

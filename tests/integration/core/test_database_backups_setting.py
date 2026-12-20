@@ -60,7 +60,7 @@ def test_old_dumps_are_pruned_daily_between_the_dump_and_the_offsite_copy(
 
     assert schedule["cleanup-old-backups"] == {
         "task": "core.tasks.cleanup_old_backups",
-        "schedule": settings_module.SCHEDULE_PRESETS["daily_4am"],
+        "schedule": settings_module.SCHEDULE_PRESETS["daily_2am"],
     }
     assert (
         schedule["scheduled-database-backup"]["schedule"]

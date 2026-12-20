@@ -156,6 +156,7 @@ shipping_boxnow.tasks.purge_expired_boxnow_parcel_events
 shipping_boxnow.tasks.settle_uncertain_boxnow_creations
 shipping_boxnow.tasks.sync_boxnow_locker_catalogue
 shipping_boxnow.tasks.sync_boxnow_lockers
+tenant.tasks.alert_failed_database_backup
 tenant.tasks.fanout_alert_unremitted_cod_payouts
 tenant.tasks.fanout_allocate_credit_sources
 tenant.tasks.fanout_anonymize_old_search_queries

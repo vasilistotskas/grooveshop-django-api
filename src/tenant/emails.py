@@ -249,7 +249,8 @@ class HealthAlert:
 
 @dataclass(frozen=True, slots=True)
 class BackupFailed:
-    """The scheduled database backup could not be dispatched."""
+    """The scheduled database backup failed: it could not be dispatched,
+    or the dump failed after its last attempt."""
 
     error: str
 

@@ -4591,8 +4591,8 @@ msgstr "Delivered COD never paid out by ACS"
 msgid "Delivered, and ACS reports no payout"
 msgstr "Delivered, and ACS reports no payout"
 
-msgid "Delivers the site and protects it from attacks: every request passes through its network."
-msgstr "Delivers the site and protects it from attacks: every request passes through its network."
+msgid "Delivers the site and protects it from attacks: every request passes through its network. It also stores the platform's encrypted backups, in the EU."
+msgstr "Delivers the site and protects it from attacks: every request passes through its network. It also stores the platform's encrypted backups, in the EU."
 
 msgid "Delivers the store's emails: your email address and the message."
 msgstr "Delivers the store's emails: your email address and the message."

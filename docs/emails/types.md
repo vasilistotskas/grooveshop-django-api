@@ -275,7 +275,7 @@ an alert to the operators must not be mutable. None carries list headers
 | `platform.billing_stage_copy` | `src/tenant/emails.py` | a `BillingStageCopy` (store, stage), the operators' trail of stages 2 and 3 | `settings.ADMINS` (`platform_operators()`), `settings.LANGUAGE_CODE` |
 | `platform.staff_password_reset` | `src/tenant/emails.py` | a `StaffPasswordReset` (the link, built by `tenant.tasks.send_staff_password_reset_email`) | the staff member's address, in the asked store's language |
 | `platform.health_alert` | `src/tenant/emails.py` | a `HealthAlert` (the failed components and their errors), from `monitor_system_health` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
-| `platform.backup_failed` | `src/tenant/emails.py` | a `BackupFailed` (the error), from `scheduled_database_backup` (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
+| `platform.backup_failed` | `src/tenant/emails.py` | a `BackupFailed` (the error), from `scheduled_database_backup` when the dump cannot be queued and from `alert_failed_database_backup`, the dump's errback, when it fails after its last attempt (`src/tenant/tasks.py`) | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 | `platform.store_inbox_suppressed` | `src/tenant/emails.py` | a `StoreInboxSuppressed` (the store, its masked inbox, the settings that name it, the holds; built in the store's schema by `emails.tasks.tell_platform_inbox_suppressed`), once per new hold for every email on a store's alert address | `settings.ADMINS`, `settings.LANGUAGE_CODE` |
 
 The staff reset is built under `public`, which knows only the platform, so

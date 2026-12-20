@@ -6,7 +6,10 @@
  * (``<div data-builder-slot="blog-post-middle"></div>``) at top-level
  * block position, renders it in the editor as a non-editable labelled
  * placeholder (styled through ``content_style`` only), and strips
- * editor-only attributes when TinyMCE serialises the HTML.
+ * editor-only attributes when TinyMCE serialises the HTML. The button
+ * leaves one marker per post, the one the cursor is on when it is on one.
+ * Only an editor's padding (``<br>``, blank text) is taken out of a
+ * marker: content inside one reaches the server, which refuses the save.
  */
 (function () {
 	"use strict";
@@ -50,14 +53,18 @@
 			var body = editor.getBody();
 			var dom = editor.dom;
 			var topBlock = findTopLevelBlock(body, editor.selection.getNode());
-
-			if (isSlotElement(topBlock)) {
-				return;
-			}
+			var selected = isSlotElement(topBlock) ? topBlock : null;
 
 			var existing = body.querySelectorAll(SLOT_SELECTOR);
 			for (var i = 0; i < existing.length; i++) {
-				dom.remove(existing[i]);
+				if (existing[i] !== selected) {
+					dom.remove(existing[i]);
+				}
+			}
+
+			if (selected) {
+				editor.nodeChanged();
+				return;
 			}
 
 			var marker = dom.create("div", {
@@ -83,6 +90,26 @@
 		});
 	}
 
+	function isPadding(child) {
+		return (
+			child.name === "br"
+			|| (child.type === 3 && /^\s*$/.test(child.value || ""))
+		);
+	}
+
+	// Takes out only the padding an editor puts in an empty block. Any
+	// other content stays, so the save reaches the server's content-loss
+	// check (``core.utils.sanitize.lost_content``) and is refused there
+	// instead of being dropped here.
+	function removePadding(node) {
+		var children = node.children();
+		for (var i = 0; i < children.length; i++) {
+			if (isPadding(children[i])) {
+				children[i].remove();
+			}
+		}
+	}
+
 	function stripEditorAttrs(node) {
 		node.attr("contenteditable", null);
 		var attrs = node.attributes;
@@ -94,7 +121,7 @@
 				}
 			}
 		}
-		node.empty();
+		removePadding(node);
 	}
 
 	window.grooveshopBlogSlotSetup = function (editor) {
@@ -104,7 +131,7 @@
 					var node = nodes[i];
 					if (isSlotNode(node)) {
 						node.attr("contenteditable", "false");
-						node.empty();
+						removePadding(node);
 					}
 				}
 			});

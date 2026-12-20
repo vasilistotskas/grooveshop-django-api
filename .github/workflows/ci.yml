@@ -23,7 +23,8 @@ on:
 # a dispatch) is a group of its own, so it is never cancelled and never
 # waits: a cancelled run on main could be in the middle of a release (a
 # version commit pushed, its tag not yet). Releases still happen one at
-# a time (``concurrency: release`` on that job).
+# a time: the release job's concurrency group ``release``, with
+# ``queue: max`` so a waiting release is never cancelled by another.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

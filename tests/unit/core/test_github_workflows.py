@@ -107,6 +107,18 @@ def test_the_contract_check_of_a_pull_request_has_its_own_concurrency_group():
     assert "head_ref" not in group
 
 
+def test_the_contract_tooling_of_a_pull_request_has_its_own_group():
+    """Its pull request runs are grouped by number, a dispatch by its ref."""
+    group = _load("api-contract-tests.yml")["concurrency"]["group"]
+
+    assert group == (
+        "${{ github.workflow }}-${{ github.event_name == 'pull_request'"
+        " && format('pr-{0}', github.event.pull_request.number)"
+        " || github.ref }}"
+    )
+    assert "head_ref" not in group
+
+
 def test_the_oasdiff_image_comes_from_the_rules_it_runs():
     """The deploy gate reads it from the release's own directory."""
     script = "".join(

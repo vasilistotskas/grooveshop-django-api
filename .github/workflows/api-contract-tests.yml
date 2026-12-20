@@ -14,8 +14,11 @@ on:
       - '.github/workflows/api-contract-tests.yml'
   workflow_dispatch:
 
+# A pull request's runs share a group named after its number, not its
+# branch: two forks may both send a branch called ``main``. A dispatch is
+# grouped by the ref it runs on.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: true
 
 permissions:

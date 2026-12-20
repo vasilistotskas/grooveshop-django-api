@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: staff
+feature: product_reviews
+el:
+  title: Τα email αξιολόγησης δείχνουν πλέον τη φωτογραφία κάθε προϊόντος
+  body: Τα email παράδοσης, ολοκλήρωσης και υπενθύμισης αξιολόγησης δείχνουν πλέον την κύρια φωτογραφία κάθε προϊόντος δίπλα στο όνομα και τον σύνδεσμο αξιολόγησης, ώστε οι πελάτες να αναγνωρίζουν αμέσως τι αγόρασαν. Προϊόντα χωρίς κύρια φωτογραφία εμφανίζονται χωρίς εικόνα.
+en:
+  title: Review emails now show each product's photo
+  body: The delivered, completed and review-reminder emails now show each product's main photo beside its name and review link, helping customers recognise what they bought at a glance. Products without a main photo are still listed cleanly without an image.

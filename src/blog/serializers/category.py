@@ -34,12 +34,9 @@ class ListTranslatedFieldsField(TranslatedFieldExtended):
     pass
 
 
-class BlogCategorySerializer(
-    MainImageSizeMixin,
-    TranslatableModelSerializer,
-    serializers.ModelSerializer[BlogCategory],
-):
-    translations = ListTranslatedFieldsField(
+def _list_translations() -> ListTranslatedFieldsField:
+    """The translations a list or an embedded category carries."""
+    return ListTranslatedFieldsField(
         shared_model=BlogCategory,
         serializer_class=create_translated_fields_serializer(
             BlogCategory,
@@ -47,6 +44,14 @@ class BlogCategorySerializer(
             meta={"fields": list(LIST_TRANSLATED_FIELDS)},
         ),
     )
+
+
+class BlogCategorySerializer(
+    MainImageSizeMixin,
+    TranslatableModelSerializer,
+    serializers.ModelSerializer[BlogCategory],
+):
+    translations = _list_translations()
     post_count = serializers.SerializerMethodField()
     has_children = serializers.SerializerMethodField()
 
@@ -289,3 +294,9 @@ class BlogCategoryReorderResponseSerializer(serializers.Serializer):
         help_text=_("Number of categories updated")
     )
     message = serializers.CharField(help_text=_("Success message"))
+
+
+class BlogPostCategorySerializer(BlogCategoryDetailSerializer):
+    """A post's category: the detail's tree fields, the list's texts."""
+
+    translations = _list_translations()

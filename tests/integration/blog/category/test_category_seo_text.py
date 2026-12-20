@@ -19,6 +19,7 @@ from rest_framework import status
 from rest_framework.test import APITestCase
 
 from blog.factories.category import BlogCategoryFactory
+from blog.factories.post import BlogPostFactory
 from blog.models.category import BlogCategory
 from builder.storefront import clear_catalogue_cache
 from core.fields.rich_text import RichTextField
@@ -204,6 +205,20 @@ class BlogCategoryApiTextTestCase(TestURLFixerMixin, APITestCase):
         [served] = response.data["children"]
         assert served["id"] == child.pk
         assert set(served["translations"]["en"]) == {"name", "description"}
+
+    def test_a_post_embeds_its_category_without_the_texts(self):
+        post = BlogPostFactory(category=self.category, is_published=True)
+
+        response = self.client.get(reverse("blog-post-detail", args=[post.pk]))
+
+        assert response.status_code == status.HTTP_200_OK
+        served = response.data["category"]
+        assert served["id"] == self.category.pk
+        for language in ("el", "en"):
+            assert set(served["translations"][language]) == {
+                "name",
+                "description",
+            }
 
     def test_a_category_without_them_serves_empty_seo_and_empty_texts(self):
         response = self.client.get(

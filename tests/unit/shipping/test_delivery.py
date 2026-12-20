@@ -191,6 +191,36 @@ class TestEstimatedDelivery:
             date=date(2026, 10, 14), valid_until=_utc(2026, 10, 12, 12, 0)
         )
 
+    def test_friday_after_cutoff_across_spring_clock_change(self):
+        # Fri 26 Mar 2027 14:00 UTC is 16:00 EET (UTC+2), after cutoff.
+        # Clocks spring forward on Sun 28 Mar at 03:00 EET -> 04:00 EEST,
+        # so dispatch Mon 29 Mar (+2 -> Wed 31 Mar) holds until
+        # Mon 15:00 EEST (12:00 UTC, UTC+3).
+        estimate = estimated_delivery(
+            _rate(2), _utc(2027, 3, 26, 14, 0), CUTOFF
+        )
+        assert estimate is not None
+        assert estimate == DeliveryEstimate(
+            date=date(2027, 3, 31),
+            valid_until=_utc(2027, 3, 29, 12, 0),
+        )
+        assert estimate.valid_until.utcoffset() == timedelta(hours=3)
+
+    def test_friday_after_cutoff_across_autumn_clock_change(self):
+        # Fri 23 Oct 2026 13:00 UTC is 16:00 EEST (UTC+3), after cutoff.
+        # Clocks fall back on Sun 25 Oct at 04:00 EEST -> 03:00 EET, so
+        # dispatch Mon 26 Oct (+2 skipping Wed 28 Ochi Day -> Thu 29 Oct)
+        # holds until Mon 15:00 EET (13:00 UTC, UTC+2).
+        estimate = estimated_delivery(
+            _rate(2), _utc(2026, 10, 23, 13, 0), CUTOFF
+        )
+        assert estimate is not None
+        assert estimate == DeliveryEstimate(
+            date=date(2026, 10, 29),
+            valid_until=_utc(2026, 10, 26, 13, 0),
+        )
+        assert estimate.valid_until.utcoffset() == timedelta(hours=2)
+
     def test_before_a_holiday_it_skips_the_holiday(self):
         # Clocks went back on Sun 25 Oct, so Tue 27 Oct 14:00 UTC is
         # 16:00 EET, after the cutoff: Wed 28 is Ochi Day, so dispatch
@@ -239,6 +269,8 @@ class TestDispatchDayEnds:
             (_utc(2026, 12, 31, 14, 0), CUTOFF),  # New Year's Eve
             (_utc(2026, 10, 5, 20, 0), None),  # no cutoff
             (_utc(2026, 10, 9, 20, 0), None),  # Friday night, no cutoff
+            (_utc(2027, 3, 26, 14, 0), CUTOFF),  # Fri before spring DST
+            (_utc(2026, 10, 23, 13, 0), CUTOFF),  # Fri before autumn DST
         ],
     )
     def test_the_day_holds_up_to_it_and_not_at_it(self, placed_at, cutoff):

@@ -2,7 +2,9 @@
 
 ``docker.yml`` pushes the image every deploy pins, ``ci.yml``'s release
 job releases every run in turn, and ``api-contract.yml`` /
-``api-contract-check.yml`` hold pull requests to the API contract. Each check here fails when the guarded line is reverted.
+``api-contract-check.yml`` hold pull requests to the API contract, and
+``coverage-badge.yml`` never lets an older commit's badge replace a newer
+one's. Each check here fails when the guarded line is reverted.
 """
 
 from __future__ import annotations
@@ -125,3 +127,120 @@ def test_every_waiting_release_job_keeps_its_turn():
     concurrency = _load("ci.yml")["jobs"]["release"]["concurrency"]
 
     assert concurrency == {"group": "release", "queue": "max"}
+
+
+_BADGE_STEPS = _load("coverage-badge.yml")["jobs"]["badge"]["steps"]
+_PUBLISH_BADGE = next(
+    s["run"]
+    for s in _BADGE_STEPS
+    if s.get("name") == "Publish it on the badges branch"
+)
+_SHA_A, _SHA_B, _SHA_C = ("a" * 40, "b" * 40, "c" * 40)
+
+
+def _git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(cwd), *args],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+@pytest.fixture
+def badge_repo(tmp_path):
+    """A clone whose origin's ``badges`` branch shows 80%, drawn for A."""
+    origin = tmp_path / "origin.git"
+    subprocess.run(
+        ["git", "init", "--quiet", "--bare", str(origin)], check=True
+    )
+    seed = tmp_path / "seed"
+    subprocess.run(
+        ["git", "clone", "--quiet", str(origin), str(seed)],
+        check=True,
+        capture_output=True,
+    )
+    _git(seed, "switch", "--quiet", "--orphan", "badges")
+    (seed / "coverage.svg").write_text("80%", encoding="utf-8")
+    _git(seed, "add", "coverage.svg")
+    _git(
+        seed,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@example.invalid",
+        "commit",
+        "--quiet",
+        "-m",
+        f"Coverage of {_SHA_A}",
+    )
+    _git(seed, "push", "--quiet", "origin", "badges")
+    work = tmp_path / "work"
+    subprocess.run(
+        ["git", "clone", "--quiet", str(origin), str(work)],
+        check=True,
+        capture_output=True,
+    )
+    return origin, work, tmp_path
+
+
+def _publish_badge(
+    repo, sha: str, figure: str, newer: tuple[str, ...] = ()
+) -> None:
+    """Run the publish step for ``sha`` measuring ``figure``. ``gh`` answers
+    GitHub's compare of the commit the badge names with ``sha``: behind when
+    the badge names one of ``newer``, ahead otherwise."""
+    _, work, tmp_path = repo
+    runner_temp = tmp_path / f"runner-{sha[0]}"
+    runner_temp.mkdir()
+    (runner_temp / "coverage.svg").write_text(figure, encoding="utf-8")
+    bin_dir = tmp_path / f"bin-{sha[0]}"
+    bin_dir.mkdir()
+    gh = bin_dir / "gh"
+    cases = "".join(f'  *"/compare/{n}..."*) echo behind ;;\n' for n in newer)
+    gh.write_text(
+        f'#!/bin/sh\ncase "$2" in\n{cases}  *) echo ahead ;;\nesac\n',
+        encoding="utf-8",
+    )
+    gh.chmod(0o755)
+    subprocess.run(
+        [shutil.which("bash") or "bash", "-c", _PUBLISH_BADGE],
+        cwd=work,
+        capture_output=True,
+        text=True,
+        check=True,
+        env={
+            "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+            "HOME": str(tmp_path),
+            "GITHUB_SHA": sha,
+            "GITHUB_REPOSITORY": "owner/repo",
+            "RUNNER_TEMP": str(runner_temp),
+        },
+    )
+
+
+def test_a_newer_run_with_the_same_figure_records_the_commit_it_measured(
+    badge_repo,
+):
+    origin = badge_repo[0]
+
+    _publish_badge(badge_repo, _SHA_C, "80%")
+
+    assert _git(origin, "log", "-1", "--format=%s", "badges") == (
+        f"Coverage of {_SHA_C}"
+    )
+
+
+def test_an_older_run_finishing_after_a_newer_equal_one_draws_nothing(
+    badge_repo,
+):
+    origin = badge_repo[0]
+    _publish_badge(badge_repo, _SHA_C, "80%")
+
+    # B lies between A and C: it follows A, and C follows it.
+    _publish_badge(badge_repo, _SHA_B, "70%", newer=(_SHA_C,))
+
+    assert _git(origin, "log", "-1", "--format=%s", "badges") == (
+        f"Coverage of {_SHA_C}"
+    )
+    assert _git(origin, "show", "badges:coverage.svg") == "80%"

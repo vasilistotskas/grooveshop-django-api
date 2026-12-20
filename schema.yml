@@ -4546,6 +4546,125 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/blog/comment/{id}/like:
+    put:
+      operationId: likeBlogComment
+      description: Προσθέτει την επισήμανση του συνδεδεμένου λογαριασμού στο σχόλιο.
+        Αν το σχόλιο έχει ήδη επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή.
+      summary: Επισήμανση σχολίου
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Blog Comments
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogLikeResponse'
+          description: ''
+    delete:
+      operationId: unlikeBlogComment
+      description: Αφαιρεί την επισήμανση του συνδεδεμένου λογαριασμού από το σχόλιο.
+        Αν το σχόλιο δεν έχει επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή.
+      summary: Αναίρεση επισήμανσης σχολίου
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Blog Comments
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogLikeResponse'
+          description: ''
   /api/v1/blog/comment/{id}/post:
     get:
       operationId: getBlogCommentPost
@@ -7099,6 +7218,125 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PaginatedBlogCommentList'
+          description: ''
+  /api/v1/blog/post/{id}/like:
+    put:
+      operationId: likeBlogPost
+      description: Προσθέτει την επισήμανση του συνδεδεμένου λογαριασμού στο άρθρο.
+        Αν το άρθρο έχει ήδη επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή.
+      summary: Επισήμανση άρθρου
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Blog Posts
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogLikeResponse'
+          description: ''
+    delete:
+      operationId: unlikeBlogPost
+      description: Αφαιρεί την επισήμανση του συνδεδεμένου λογαριασμού από το άρθρο.
+        Αν το άρθρο δεν έχει επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή.
+      summary: Αναίρεση επισήμανσης άρθρου
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Blog Posts
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogLikeResponse'
           description: ''
   /api/v1/blog/post/{id}/related_posts:
     get:
@@ -39584,6 +39822,18 @@ components:
       required:
       - post
       - translations
+    BlogLikeResponse:
+      type: object
+      properties:
+        likesCount:
+          type: integer
+          description: Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο
+        userHasLiked:
+          type: boolean
+          description: Αν ο τρέχων χρήστης έχει επισημάνει αυτό το άρθρο ή σχόλιο
+      required:
+      - likesCount
+      - userHasLiked
     BlogPost:
       type: object
       description: Serializer that saves :class:`TranslatedFieldsField` automatically.

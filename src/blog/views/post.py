@@ -5,6 +5,7 @@ from functools import cached_property
 from importlib import import_module
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -22,6 +23,7 @@ from blog.filters.comment import BlogCommentFilter
 from blog.filters.post import BlogPostFilter
 from blog.models.post import BlogPost
 from blog.serializers.comment import BlogCommentSerializer
+from blog.serializers.like import BlogLikeResponseSerializer
 from blog.serializers.post import (
     BlogPostDetailSerializer,
     BlogPostFeedQuerySerializer,
@@ -35,6 +37,7 @@ from blog.strategies.related_posts_strategy import RelatedPostsStrategy
 from blog.strategies.weighted_related_posts_strategy import (
     WeightedRelatedPostsStrategy,
 )
+from blog.views.like import BlogLikeViewSet
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -44,7 +47,6 @@ from core.api.action_config import (
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import ViewCountThrottle
-from core.api.views import BaseModelViewSet
 from core.filters.camel_case_ordering import ActionOrdering
 from core.utils.ids import parse_count
 from core.utils.views import cache_methods
@@ -60,6 +62,28 @@ serializers_config: SerializersConfig = {
         list=BlogPostSerializer,
         detail=BlogPostDetailSerializer,
         write=BlogPostWriteSerializer,
+    ),
+    "like": ActionConfig(
+        response=BlogLikeResponseSerializer,
+        operation_id="likeBlogPost",
+        summary=_("Like a blog post"),
+        description=_(
+            "Adds the signed-in account's like to the post. "
+            "If the post is already liked, the call succeeds "
+            "and changes nothing."
+        ),
+        tags=["Blog Posts"],
+    ),
+    "unlike": ActionConfig(
+        response=BlogLikeResponseSerializer,
+        operation_id="unlikeBlogPost",
+        summary=_("Unlike a blog post"),
+        description=_(
+            "Removes the signed-in account's like from the post. "
+            "If the post is not liked, the call succeeds "
+            "and changes nothing."
+        ),
+        tags=["Blog Posts"],
     ),
     "update_likes": ActionConfig(
         response=BlogPostDetailSerializer,
@@ -212,12 +236,17 @@ BLOG_POST_ORDERING = ActionOrdering(
     )
 )
 @cache_methods(settings.DEFAULT_CACHE_TTL, methods=["list", "retrieve", "feed"])
-class BlogPostViewSet(BaseModelViewSet):
+class BlogPostViewSet(BlogLikeViewSet):
     queryset = BlogPost.objects.all()
     serializers_config = serializers_config
 
     ordering_fields = list(BLOG_POST_ORDERING.fields)
     ordering = list(BLOG_POST_ORDERING.default)
+
+    def like_changed(self, target) -> None:
+        # The save moves updated_at, reindexes the post's translations and
+        # invalidates the blog cache, as the toggle does.
+        target.save()
 
     def get_permissions(self):
         if self.action in (
@@ -227,7 +256,7 @@ class BlogPostViewSet(BaseModelViewSet):
             "destroy",
         ):
             return [IsBlogEnabled(), StoreStaffModelPermissions()]
-        if self.action == "liked_posts":
+        if self.action in ("liked_posts", "like", "unlike"):
             # Enforced by the permission layer, which runs BEFORE the
             # handler. The equivalent check used to sit inside the
             # action, AFTER request-body validation, so an anonymous
@@ -259,17 +288,14 @@ class BlogPostViewSet(BaseModelViewSet):
         Return optimized queryset based on action.
 
         Uses BlogPost.objects.for_list() for the actions that answer with
-        the list serializer and BlogPost.objects.for_detail() for the rest
-        (the likers are prefetched for those alone) to avoid N+1 queries;
-        counting a view reads nothing, so it gets the bare table.
+        the list serializer. Detail responses prefetch likers. The feed
+        has its own projection, and likes and views need no prefetch.
         """
         if self.action in LIST_SHAPED_ACTIONS:
             queryset = BlogPost.objects.for_list()
         elif self.action == "feed":
             queryset = BlogPost.objects.for_feed()
-        elif self.action == "update_view_count":
-            # Counting a view is one UPDATE: nothing is read or serialised,
-            # so nothing is joined or prefetched.
+        elif self.action in ("like", "unlike", "update_view_count"):
             queryset = BlogPost.objects.all()
         else:
             queryset = BlogPost.objects.for_detail()
@@ -310,6 +336,7 @@ class BlogPostViewSet(BaseModelViewSet):
         return self.related_posts_strategy
 
     @action(detail=True, methods=["POST"])
+    @transaction.atomic
     def update_likes(self, request, pk=None):
         if not request.user.is_authenticated:
             return Response(
@@ -322,7 +349,9 @@ class BlogPostViewSet(BaseModelViewSet):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
-        post = self.get_object()
+        # Locked like ``like`` and ``unlike``, so a toggle and a like of the
+        # same post cannot both change it.
+        post = self.get_object_for_update()
         user = request.user
 
         if post.likes.filter(pk=user.pk).exists():

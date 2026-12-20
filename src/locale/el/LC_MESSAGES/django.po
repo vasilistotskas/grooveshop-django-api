@@ -1749,6 +1749,12 @@ msgstr "Διεύθυνση γραμμή 2"
 msgid "Addresses"
 msgstr "Διευθύνσεις"
 
+msgid "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
+msgstr "Προσθέτει την επισήμανση του συνδεδεμένου λογαριασμού στο σχόλιο. Αν το σχόλιο έχει ήδη επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή."
+
+msgid "Adds the signed-in account's like to the post. If the post is already liked, the call succeeds and changes nothing."
+msgstr "Προσθέτει την επισήμανση του συνδεδεμένου λογαριασμού στο άρθρο. Αν το άρθρο έχει ήδη επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή."
+
 msgid "Adjust"
 msgstr "Προσαρμογή"
 
@@ -7912,6 +7918,9 @@ msgstr "Πώς επιστράφηκαν τα χρήματα"
 msgid "How it works"
 msgstr "Πώς λειτουργεί"
 
+msgid "How many accounts have liked this post or comment"
+msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
+
 msgid "How many posts to return."
 msgstr "Πόσα άρθρα να επιστραφούν."
 
@@ -8784,6 +8793,12 @@ msgstr "Επίπεδο %(level)s"
 
 msgid "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
 msgstr "Κατάσταση της υποβολής του παραστατικού στο myDATA της ΑΑΔΕ. Το NOT_SENT είναι η κατάσταση πριν από την υποβολή."
+
+msgid "Like a blog post"
+msgstr "Επισήμανση άρθρου"
+
+msgid "Like a comment"
+msgstr "Επισήμανση σχολίου"
 
 msgid "Like or unlike a blog post. Toggles the like status."
 msgstr "Επισήμανση ή αναίρεση επισήμανσης άρθρου. Εναλλάσσει την κατάσταση επισήμανσης."
@@ -13160,6 +13175,12 @@ msgstr "Αφαιρέθηκε"
 
 msgid "Removed at"
 msgstr "Αφαιρέθηκε στις"
+
+msgid "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
+msgstr "Αφαιρεί την επισήμανση του συνδεδεμένου λογαριασμού από το σχόλιο. Αν το σχόλιο δεν έχει επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή."
+
+msgid "Removes the signed-in account's like from the post. If the post is not liked, the call succeeds and changes nothing."
+msgstr "Αφαιρεί την επισήμανση του συνδεδεμένου λογαριασμού από το άρθρο. Αν το άρθρο δεν έχει επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή."
 
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Η αφαίρεση μιας διεύθυνσης από εδώ επιτρέπει στο κατάστημα να της γράφει ξανά. Το Resend κρατά τη δική του λίστα αποκλεισμών για ολόκληρη την ομάδα και τίποτα εδώ δεν την αλλάζει: αν η διεύθυνση υπάρχει σε αυτήν, αφαιρέστε την και από τον πίνακα του Resend (Emails, Suppressions), αλλιώς τα email προς αυτήν θα συνεχίσουν να απορρίπτονται."
@@ -17701,6 +17722,12 @@ msgstr "Άγνωστο voucher"
 msgid "Unless a renewal is recorded within %(grace)s days of the term end, your store will be suspended: the storefront goes offline and stops taking orders. Your data stays intact."
 msgstr "Αν δεν καταχωρηθεί ανανέωση εντός %(grace)s ημερών από τη λήξη της περιόδου, το κατάστημά σας θα ανασταλεί: το storefront βγαίνει εκτός λειτουργίας και σταματά να δέχεται παραγγελίες. Τα δεδομένα σας μένουν ανέπαφα."
 
+msgid "Unlike a blog post"
+msgstr "Αναίρεση επισήμανσης άρθρου"
+
+msgid "Unlike a comment"
+msgstr "Αναίρεση επισήμανσης σχολίου"
+
 msgid "Unnamed"
 msgstr "Χωρίς όνομα"
 
@@ -18824,6 +18851,9 @@ msgstr "Αν ο υπεύθυνος επεξεργασίας επέλεξε το 
 
 msgid "Whether the current user has liked this comment"
 msgstr "Αν ο τρέχων χρήστης έχει επισημάνει αυτό το σχόλιο"
+
+msgid "Whether the current user has liked this post or comment"
+msgstr "Αν ο τρέχων χρήστης έχει επισημάνει αυτό το άρθρο ή σχόλιο"
 
 msgid "Whether the customer can cancel the order now: its status allows it and the courier has not yet taken the parcel. Read from local data, so the cancel request itself still asks the courier and can be refused with ``error.type`` ``parcel_with_courier``."
 msgstr "Αν ο πελάτης μπορεί να ακυρώσει την παραγγελία τώρα: η κατάστασή της το επιτρέπει και ο courier δεν έχει ακόμη παραλάβει το δέμα. Προκύπτει από τοπικά δεδομένα, οπότε το ίδιο το αίτημα ακύρωσης ρωτά πάντα τον courier και μπορεί να απορριφθεί με ``error.type`` ``parcel_with_courier``."

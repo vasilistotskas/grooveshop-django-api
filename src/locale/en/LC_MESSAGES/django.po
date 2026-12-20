@@ -1744,6 +1744,12 @@ msgstr "Address line 2"
 msgid "Addresses"
 msgstr "Addresses"
 
+msgid "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
+msgstr "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
+
+msgid "Adds the signed-in account's like to the post. If the post is already liked, the call succeeds and changes nothing."
+msgstr "Adds the signed-in account's like to the post. If the post is already liked, the call succeeds and changes nothing."
+
 msgid "Adjust"
 msgstr "Adjust"
 
@@ -7904,6 +7910,9 @@ msgstr "How it was paid back"
 msgid "How it works"
 msgstr "How it works"
 
+msgid "How many accounts have liked this post or comment"
+msgstr "How many accounts have liked this post or comment"
+
 msgid "How many posts to return."
 msgstr "How many posts to return."
 
@@ -8775,6 +8784,12 @@ msgstr "Level %(level)s"
 
 msgid "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
 msgstr "Lifecycle state of the document's AADE myDATA submission. NOT_SENT is the resting state before it is submitted."
+
+msgid "Like a blog post"
+msgstr "Like a blog post"
+
+msgid "Like a comment"
+msgstr "Like a comment"
 
 msgid "Like or unlike a blog post. Toggles the like status."
 msgstr "Like or unlike a blog post. Toggles the like status."
@@ -13152,6 +13167,12 @@ msgstr "Removed"
 
 msgid "Removed at"
 msgstr "Removed at"
+
+msgid "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
+msgstr "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
+
+msgid "Removes the signed-in account's like from the post. If the post is not liked, the call succeeds and changes nothing."
+msgstr "Removes the signed-in account's like from the post. If the post is not liked, the call succeeds and changes nothing."
 
 msgid "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
 msgstr "Removing an address here lets this store write to it again. Resend keeps its own suppression list for the whole team, and nothing here changes it: if the address is on it, also remove it in the Resend dashboard (Emails, Suppressions), or its emails will still be refused."
@@ -17699,6 +17720,12 @@ msgstr "Unknown voucher"
 msgid "Unless a renewal is recorded within %(grace)s days of the term end, your store will be suspended: the storefront goes offline and stops taking orders. Your data stays intact."
 msgstr "Unless a renewal is recorded within %(grace)s days of the term end, your store will be suspended: the storefront goes offline and stops taking orders. Your data stays intact."
 
+msgid "Unlike a blog post"
+msgstr "Unlike a blog post"
+
+msgid "Unlike a comment"
+msgstr "Unlike a comment"
+
 msgid "Unnamed"
 msgstr "Unnamed"
 
@@ -18822,6 +18849,9 @@ msgstr "Whether the controller took the 'return' half of the art. 28(3)(g) choic
 
 msgid "Whether the current user has liked this comment"
 msgstr "Whether the current user has liked this comment"
+
+msgid "Whether the current user has liked this post or comment"
+msgstr "Whether the current user has liked this post or comment"
 
 msgid "Whether the customer can cancel the order now: its status allows it and the courier has not yet taken the parcel. Read from local data, so the cancel request itself still asks the courier and can be refused with ``error.type`` ``parcel_with_courier``."
 msgstr "Whether the customer can cancel the order now: its status allows it and the courier has not yet taken the parcel. Read from local data, so the cancel request itself still asks the courier and can be refused with ``error.type`` ``parcel_with_courier``."

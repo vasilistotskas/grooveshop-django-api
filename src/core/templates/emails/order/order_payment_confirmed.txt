@@ -7,16 +7,16 @@
 {% trans "Payment Status" %}: {% trans "Paid" %}
 {% trans "Order Status" %}: {{ order.get_status_display }}
 
-{% if confirmation_note_text %}{{ confirmation_note_text }}
-
-{% endif %}{% trans "SHIPPING ADDRESS" %}
+{% trans "SHIPPING ADDRESS" %}
 {{ order.first_name }} {{ order.last_name }}
 {{ order.street }} {{ order.street_number }}{% if order.address_line_2 %}
 {{ order.address_line_2 }}{% endif %}
 {{ order.city }}, {{ order.zipcode }}
 {{ order.country }}
 
-{% if order.document_type == "INVOICE" %}{% trans "INVOICE REQUEST" %}
+{% if confirmation_note_text %}{{ confirmation_note_text }}
+
+{% endif %}{% if order.document_type == "INVOICE" %}{% trans "INVOICE REQUEST" %}
 {% if order.billing_company_name %}{{ order.billing_company_name }}
 {% endif %}{% trans "VAT number (ΑΦΜ)" %}: {{ order.billing_vat_id }}
 {% if order.billing_tax_office %}{% trans "Tax office" %}: {{ order.billing_tax_office }}

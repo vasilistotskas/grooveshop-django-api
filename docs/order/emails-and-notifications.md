@@ -96,10 +96,12 @@ payment already captured), and the pay way writes two texts into it. Its
 `instructions` (how to pay) show only where the shopper must act to pay: a
 bank transfer or BOX NOW pay-on-the-go, while the order is unpaid. Its
 `confirmation_note` (for example "the receipt comes with the parcel") shows
-for every settlement and payment state, right after the block with the order's number, date
-and status; an empty note renders nothing. Both are built by
+for every settlement and payment state, right after the order card (its
+number, date and status; in the payment-confirmed email the card also holds
+the shipping address); an empty note renders nothing. Both are built by
 `order.emails._pay_way_rich_text` (HTML with its relative links resolved on
-the store; text with tags stripped), and the note is served to the storefront
+the store; text with a line for each line break and block, tags stripped),
+and the note is served to the storefront
 beside `instructions` in each language of the pay way's `translations`.
 
 **The confirmation is the contract's durable record** (art. 8(7) of

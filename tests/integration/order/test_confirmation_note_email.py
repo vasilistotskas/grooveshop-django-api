@@ -160,3 +160,31 @@ def test_a_note_the_editor_emptied_prints_no_card():
     cards = re.findall(r'<div class="email-card">(.*?)</div>', html, re.DOTALL)
     assert [card for card in cards if not has_visible_content(card)] == []
     assert "\n\n\n\n" not in text
+
+
+def test_the_text_part_keeps_a_line_for_each_break_and_block():
+    text, _, _ = _send(
+        _pay_way(
+            PaySettlement.COURIER_CASH,
+            note=(
+                "<p>Line one<br>line two</p><p>Next</p>"
+                "<ul><li>first</li><li>second</li></ul>"
+            ),
+        ),
+        payment_status=PaymentStatus.PENDING,
+    )
+
+    assert "Line one\nline two\nNext\nfirst\nsecond\n\n" in text
+
+
+def test_instructions_the_editor_emptied_print_no_payment_card():
+    _, html, _ = _send(
+        _pay_way(
+            PaySettlement.OFFLINE_TRANSFER,
+            note="",
+            instructions="<p>&nbsp;</p>",
+        ),
+        payment_status=PaymentStatus.PENDING,
+    )
+
+    assert "border-left: 4px solid #2563eb" not in html

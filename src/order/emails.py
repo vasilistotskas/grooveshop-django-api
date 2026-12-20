@@ -32,6 +32,7 @@ nothing reads the database for it (``_is_sample``).
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -203,6 +204,18 @@ def suggestion_strip_of(order: Order) -> EmailStrip | None:
     return getattr(order, _STRIP_ATTRIBUTE, None)
 
 
+# Where a rich text breaks a line: a ``<br>`` and the end of each block
+# the policy allows (``core.utils.sanitize``). The text part puts a line
+# there, and keeps at most one blank line in a row.
+_LINE_ENDS = re.compile(
+    r"<(?:br|hr)\s*/?>"
+    r"|</(?:p|div|li|h[1-6]|blockquote|pre|section|details|summary"
+    r"|ul|ol|table|caption|tr)>",
+    re.IGNORECASE,
+)
+_BLANK_RUNS = re.compile(r"\n{3,}")
+
+
 def _pay_way_rich_text(pay_way: PayWay, field: str) -> tuple[str, str]:
     """A pay way's translated rich text *field* for an email, as
     ``(html, text)``.
@@ -213,7 +226,9 @@ def _pay_way_rich_text(pay_way: PayWay, field: str) -> tuple[str, str]:
     among them: the HTML email renders *html* with ``|safe`` and its
     paths resolved against the store, since an email has no address of
     its own. The plain-text email needs the tags stripped and entities
-    unescaped, otherwise the customer sees raw ``<div>`` markup.
+    unescaped, otherwise the customer sees raw ``<div>`` markup, and a
+    line for each line break and block, or "line one<br>line two" and
+    two paragraphs run together into one word.
 
     A field the editor emptied (``<p>&nbsp;</p>``) shows nothing, so it
     is ``("", "")``: the email prints no empty card for it.
@@ -222,7 +237,9 @@ def _pay_way_rich_text(pay_way: PayWay, field: str) -> tuple[str, str]:
     if not has_visible_content(stored):
         return "", ""
     html = resolve_relative_urls(stored, get_tenant_base_url())
-    return html, unescape(strip_tags(html)).strip()
+    lines = unescape(strip_tags(_LINE_ENDS.sub("\n", html))).splitlines()
+    text = "\n".join(line.strip() for line in lines)
+    return html, _BLANK_RUNS.sub("\n\n", text).strip()
 
 
 def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:

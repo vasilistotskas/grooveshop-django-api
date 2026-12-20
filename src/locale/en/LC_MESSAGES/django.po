@@ -4278,9 +4278,6 @@ msgstr "Currency must match the store's own currency (%(currency)s)."
 msgid "Currency of ``price`` and ``freeShippingThreshold``."
 msgstr "Currency of ``price`` and ``freeShippingThreshold``."
 
-msgid "Currency of ``price`` and ``free_shipping_threshold``."
-msgstr "Currency of ``price`` and ``free_shipping_threshold``."
-
 msgid "Currency of ``price``."
 msgstr "Currency of ``price``."
 
@@ -20345,6 +20342,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Currency is required when amount is provided"
 #~ msgstr "Currency is required when amount is provided"
+
+#~ msgid "Currency of ``price`` and ``free_shipping_threshold``."
+#~ msgstr "Currency of ``price`` and ``free_shipping_threshold``."
 
 #~ msgid "Custom"
 #~ msgstr "Custom"

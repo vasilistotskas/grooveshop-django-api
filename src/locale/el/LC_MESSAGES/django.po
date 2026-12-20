@@ -4282,9 +4282,6 @@ msgstr "Το νόμισμα πρέπει να είναι το νόμισμα τ�
 msgid "Currency of ``price`` and ``freeShippingThreshold``."
 msgstr "Νόμισμα των ``price`` και ``freeShippingThreshold``."
 
-msgid "Currency of ``price`` and ``free_shipping_threshold``."
-msgstr "Νόμισμα των ``price`` και ``free_shipping_threshold``."
-
 msgid "Currency of ``price``."
 msgstr "Νόμισμα του ``price``."
 
@@ -20542,6 +20539,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Currency is required when amount is provided"
 #~ msgstr "Το νόμισμα είναι υποχρεωτικό όταν δίνεται ποσό"
+
+#~ msgid "Currency of ``price`` and ``free_shipping_threshold``."
+#~ msgstr "Νόμισμα των ``price`` και ``free_shipping_threshold``."
 
 #~ msgid "Custom"
 #~ msgstr "Προσαρμοσμένο"

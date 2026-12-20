@@ -116,7 +116,7 @@ def test_response_with_zero_max_age_is_not_cached():
     assert first.data == {"calls": 1}
 
     key = get_cache_key(request, key_prefix=prefix)
-    assert key is None or caches["default"].get(key) is None
+    assert key is None
 
     _, second = _call(probe, path)
     assert second.status_code == 200

@@ -56446,7 +56446,7 @@ components:
             courier αλλάξει όσα πληρώνει ένα συγκεκριμένο καλάθι.
         currency:
           type: string
-          description: Νόμισμα των ``price`` και ``free_shipping_threshold``.
+          description: Νόμισμα των ``price`` και ``freeShippingThreshold``.
           maxLength: 3
         freeShippingThreshold:
           type: number

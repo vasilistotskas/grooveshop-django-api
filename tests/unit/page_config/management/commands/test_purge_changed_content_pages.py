@@ -182,6 +182,35 @@ def test_a_served_text_changed_without_a_signal_purges():
 
 
 @override_settings(DISABLE_CACHE=False)
+def test_every_changed_translation_of_a_page_counts_as_one_page():
+    store_tenant("shop_a")
+    page = _page("terms")
+    greek = _text(page, "el", "Όροι", "<p>Πρώτη έκδοση.</p>")
+    english = _text(page, "en", "Terms", "<p>First version.</p>")
+
+    with patch(APPLY_ASYNC):
+        _run_command()
+    _pending_surfaces("shop_a")
+
+    ContentPageTranslation.objects.filter(pk=greek.pk).update(
+        body="<p>Νέα έκδοση.</p>"
+    )
+    ContentPageTranslation.objects.filter(pk=english.pk).update(
+        body="<p>New version.</p>"
+    )
+    expected = {
+        "terms:el": legal_text_hash("Όροι", "<p>Νέα έκδοση.</p>"),
+        "terms:en": legal_text_hash("Terms", "<p>New version.</p>"),
+    }
+
+    with patch(APPLY_ASYNC):
+        lines = _run_command()
+
+    assert lines == ["shop_a: purged (1 pages changed)"]
+    assert _cached_versions("shop_a") == expected
+
+
+@override_settings(DISABLE_CACHE=False)
 def test_two_stores_only_the_changed_one_is_marked(monkeypatch):
     store_tenant("shop_a", ga_tracking_id="")
     store_tenant("shop_b", ga_tracking_id="G-TEST12345")

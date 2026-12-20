@@ -86,22 +86,30 @@ def scope(
 class PrScope(unittest.TestCase):
     def test_a_changed_contract_document_is_relevant(self) -> None:
         result = scope([{"filename": "schema.yml"}, {"filename": "a.py"}])
-        self.assertEqual((result.returncode, result.stdout), (0, "relevant=true\n"))
+        self.assertEqual(
+            (result.returncode, result.stdout), (0, "relevant=true\n")
+        )
 
     def test_other_files_are_not_relevant(self) -> None:
         result = scope([{"filename": "src/a.py"}, {"filename": "docs/x.md"}])
-        self.assertEqual((result.returncode, result.stdout), (0, "relevant=false\n"))
+        self.assertEqual(
+            (result.returncode, result.stdout), (0, "relevant=false\n")
+        )
 
     def test_only_the_rules_of_its_own_kind_count(self) -> None:
         files = [{"filename": "openapi/schema.yml"}]
         self.assertEqual(scope(files, kind="django").stdout, "relevant=false\n")
-        self.assertEqual(scope(files, kind="storefront").stdout, "relevant=true\n")
+        self.assertEqual(
+            scope(files, kind="storefront").stdout, "relevant=true\n"
+        )
 
     def test_a_document_moved_out_of_a_watched_path_is_relevant(self) -> None:
         result = scope(
             [{"filename": "docs/schema.yml", "previous_filename": "schema.yml"}]
         )
-        self.assertEqual((result.returncode, result.stdout), (0, "relevant=true\n"))
+        self.assertEqual(
+            (result.returncode, result.stdout), (0, "relevant=true\n")
+        )
 
     def test_a_document_moved_into_a_watched_path_is_relevant(self) -> None:
         result = scope(

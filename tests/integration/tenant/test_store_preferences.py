@@ -76,3 +76,26 @@ def test_resolve_serves_each_preference_as_the_store_set_it(on):
     data = TenantConfigSerializer(store_tenant("preference_store")).data
 
     assert data["preferences"] == dict.fromkeys(STORE_PREFERENCES, on)
+
+
+def test_blog_faq_first_open_is_off_by_default():
+    Setting.objects.filter(name="BLOG_FAQ_FIRST_OPEN_ENABLED").delete()
+
+    data = TenantConfigSerializer(store_tenant("preference_store")).data
+
+    assert data["preferences"]["blog_faq_first_open"] is False
+
+
+def test_blog_faq_first_open_is_on_when_enabled():
+    switch_store_settings(BLOG_FAQ_FIRST_OPEN_ENABLED=True)
+
+    data = TenantConfigSerializer(store_tenant("preference_store")).data
+
+    assert data["preferences"]["blog_faq_first_open"] is True
+
+
+def test_blog_faq_first_open_is_off_on_the_platform():
+    switch_store_settings(BLOG_FAQ_FIRST_OPEN_ENABLED=True)
+    public = Tenant(schema_name="public", name="Platform")
+
+    assert effective_preferences(public)["blog_faq_first_open"] is False

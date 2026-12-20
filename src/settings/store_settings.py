@@ -416,6 +416,17 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "BLOG_FAQ_FIRST_OPEN_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Open the first question of the first FAQ block in each blog "
+            "article when the page loads. The others stay closed. A store "
+            "UI preference, off by default. The storefront keeps every "
+            "answer closed if this setting cannot be fetched."
+        ),
+    },
+    {
         "name": "BLOG_COMMENTS_ENABLED",
         "type": "bool",
         "value": True,

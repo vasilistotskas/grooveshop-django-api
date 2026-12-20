@@ -14,3 +14,10 @@ from admin.system import setting_category
 )
 def test_contact_settings_are_categorised(name, category):
     assert setting_category(name) == category
+
+
+@pytest.mark.parametrize(
+    "name", ["BLOG_COMMENTS_ENABLED", "BLOG_FAQ_FIRST_OPEN_ENABLED"]
+)
+def test_blog_settings_are_storefront_ui(name):
+    assert setting_category(name) == "Storefront UI"

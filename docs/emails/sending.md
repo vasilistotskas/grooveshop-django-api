@@ -24,7 +24,18 @@ skip. `was_sent(deliveries)` says whether any recipient was sent. In order:
    the transport's `Receipt`) or `FAILED`.
 
 A transport failure is logged (no address in the line) and re-raised, so the
-calling task's own `autoretry_for=MAIL_TRANSIENT_ERRORS` applies. The
+calling task's own `autoretry_for=MAIL_TRANSIENT_ERRORS` applies. With
+several recipients (a store's contact and owner addresses), every one is
+tried first: one refused or unreachable mailbox never keeps the mail from the
+next, and the failures are raised after the loop (`send._send`). The first
+one a mail task retries is raised over the others: one of
+`core.retry.MAIL_TRANSIENT_ERRORS` that `core.retry.is_permanent_failure`
+does not stop (a `ValueError` for an address the backend cannot encode is
+neither). So the task retries, and its copy sends only to the recipients not
+sent yet (`emails.log.delivering`: a row the provider has is not sent
+again); with none, the first failure. A retry also tries again a recipient refused
+for good, which is refused again. A single recipient's failure is raised as
+it always was. The
 caller keeps its idempotency claim and its bookkeeping: the pipeline does
 not take over business de-duplication. A task that reports sent or not
 maps the `Delivery` list itself (`was_sent`): a skip is a deliberate no-op,
@@ -173,7 +184,8 @@ keeps its own list, and a row holds only a hash, so a plain removal cannot
 name the address to Resend); the admin log names the actor. A row of one of
 the store's own inboxes says which setting names it (the "Your store's
 alerts" column). Removing a store inbox from Resend's list is the platform
-operators' work, in Resend's dashboard (see Store inboxes on the suppression
+operators' work, in Resend's dashboard, and the store profile offers a test
+of an address once it is unblocked (see Store inboxes on the suppression
 list in [`delivery.md`](delivery.md)).
 
 Permissions (`src/tenant/role_scopes.py`): `emails` is in `STORE_SETTINGS_APP_LABELS`,

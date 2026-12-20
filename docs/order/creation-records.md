@@ -306,7 +306,9 @@ at the terms of this placement.
   `null_characters_not_allowed` or `surrogate_characters_not_allowed`
   beside it), a null entry `null` (the index holds `[{code: "null"}]`),
   and any other entry that is not an object (a number, a string, a list)
-  `invalid` under the index's `nonFieldErrors`. The list is refused under `fields.legalDocuments`:
+  `invalid` under the index's `nonFieldErrors`. The list is required and
+  refused under `fields.legalDocuments`: left out `required` (judged before
+  the rest of the body, so nothing else is reported and nothing is written),
   null `null`, a slug named twice `legal_document_repeated`, one left out
   (an empty list included) `legal_document_missing`. A form or multipart body names them by
   index (`legalDocuments[0]slug`, `legalDocuments[0]contentHash`); any other
@@ -334,11 +336,11 @@ at the terms of this placement.
     `legal_document_changed` is sent under `error.type`
     `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)
     until the storefront and the gateway in production list it.
-  - **Two releases.** The field is optional in its first release: without
-    it the order records the texts in force, as before. It becomes required
-    once the storefront and the agent gateway in production and staging send
-    it on every order (the accepted break "a request field every live
-    consumer already sends becomes required", `api-contract/README.md`).
+  - **Required.** A request without `legalDocuments` is refused like any
+    other missing field, with no fallback to the texts in force: an order
+    records only texts its buyer was shown. The storefront sends it on
+    every order, and so does the agent gateway (an empty list when its
+    render read none, refused `legal_document_missing`).
 - **How.** `source` is `agent_checkout` when the request carries the
   agent gateway's shared secret (`X-Internal-Gateway`,
   `is_internal_caller`), whose UCP/ACP checkouts link both documents for

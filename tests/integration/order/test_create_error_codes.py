@@ -38,6 +38,7 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
 from tests.utils.checkout import quoted_body
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -69,6 +70,7 @@ class TestOrderCreateErrorCodes(APITestCase):
         body = {
             "pay_way_id": self.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(language),
             "first_name": "Alice",
             "last_name": "Smith",
             "email": "alice@example.com",
@@ -160,7 +162,7 @@ def test_a_cache_outage_during_creation_is_the_coded_503():
     ):
         response = APIClient().post(
             reverse("order-list"),
-            {},
+            {"legal_documents": shown_legal_documents()},
             format="json",
             HTTP_X_CART_ID=str(cart.uuid),
         )
@@ -185,6 +187,7 @@ def _shipping_address_checkout_fixture():
     body = {
         "pay_way_id": pay_way.id,
         "terms_accepted": True,
+        "legal_documents": shown_legal_documents("en"),
         "first_name": "Alice",
         "last_name": "Smith",
         "email": "alice@example.com",

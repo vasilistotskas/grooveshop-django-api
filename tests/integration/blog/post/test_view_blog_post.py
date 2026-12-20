@@ -1,6 +1,8 @@
+from unittest.mock import patch
+
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.db import connection
+from django.db import DEFAULT_DB_ALIAS, connection, connections
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from rest_framework import status
@@ -12,6 +14,7 @@ from blog.factories.post import BlogPostFactory
 from blog.factories.tag import BlogTagFactory
 from blog.models.post import BlogPost
 from tests.utils import TestURLFixerMixin
+from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 
 languages = [
@@ -474,6 +477,102 @@ class BlogPostViewSetTestCase(TestURLFixerMixin, APITestCase):
 
         for post_data in response.data["results"]:
             self.assertTrue(post_data["featured"])
+
+    def _like_url(self):
+        return reverse("blog-post-like", args=[self.post.pk])
+
+    def _assert_likes(self, response, liked, *users):
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.json(),
+            {"likesCount": len(users), "userHasLiked": liked},
+        )
+        self.assertCountEqual(
+            self.post.likes.values_list("pk", flat=True),
+            [user.pk for user in users],
+        )
+
+    def test_explicit_like_and_unlike(self):
+        reader = UserAccountFactory()
+        self.client.force_authenticate(user=reader)
+        url = self._like_url()
+
+        with patch("blog.signals._reindex_translations") as reindex:
+            self._assert_likes(self.client.put(url), True, reader)
+            reindex.assert_called_once_with(self.post)
+            reindex.reset_mock()
+            self._assert_likes(self.client.delete(url), False)
+            reindex.assert_called_once_with(self.post)
+
+    def test_explicit_like_replays_write_nothing(self):
+        self.client.force_authenticate(user=self.user)
+        url = self._like_url()
+        self.post.likes.add(self.user)
+        with patch("blog.signals._reindex_translations") as effect:
+            with CaptureQueriesContext(connection) as queries:
+                self._assert_likes(self.client.put(url), True, self.user)
+            self._assert_no_like_writes(queries)
+            self.post.likes.remove(self.user)
+            with CaptureQueriesContext(connection) as queries:
+                self._assert_likes(self.client.delete(url), False)
+            self._assert_no_like_writes(queries)
+            effect.assert_not_called()
+
+    def _assert_no_like_writes(self, queries):
+        self.assertEqual(
+            [
+                q["sql"]
+                for q in queries
+                if q["sql"].startswith(("INSERT", "UPDATE", "DELETE"))
+                and self.post._meta.db_table in q["sql"]
+            ],
+            [],
+        )
+
+    def test_explicit_like_preserves_another_account(self):
+        reader = UserAccountFactory()
+        self.post.likes.add(self.user)
+        self.client.force_authenticate(user=reader)
+        url = self._like_url()
+        self._assert_likes(self.client.put(url), True, reader, self.user)
+        self._assert_likes(self.client.delete(url), False, self.user)
+
+    def _assert_like_refused(self, expected_status, code, detail):
+        url = self._like_url()
+        for method in (self.client.put, self.client.delete):
+            with self.subTest(method=method.__name__):
+                with CaptureQueriesContext(connection) as queries:
+                    response = method(url, HTTP_ACCEPT_LANGUAGE="en")
+                self._assert_no_like_writes(queries)
+                self.assertEqual(response.status_code, expected_status)
+                self.assertEqual(
+                    response.json(), {"detail": detail, "code": code}
+                )
+                self.assertEqual(list(self.post.likes.all()), [])
+
+    def test_explicit_like_requires_authentication(self):
+        self._assert_like_refused(
+            status.HTTP_401_UNAUTHORIZED,
+            "not_authenticated",
+            "Authentication credentials were not provided.",
+        )
+
+    def test_explicit_like_hides_draft(self):
+        self.client.force_authenticate(user=self.user)
+        BlogPost.objects.filter(pk=self.post.pk).update(is_published=False)
+        self._assert_like_refused(
+            status.HTTP_404_NOT_FOUND,
+            "not_found",
+            "No BlogPost matches the given query.",
+        )
+
+    def test_explicit_like_blog_disabled(self):
+        self.client.force_authenticate(user=self.user)
+        tenant = store_tenant("likes_off", blog_enabled=False)
+        with patch.object(connections[DEFAULT_DB_ALIAS], "tenant", tenant):
+            self._assert_like_refused(
+                status.HTTP_404_NOT_FOUND, "not_found", "Not found."
+            )
 
     def test_update_likes_action_authenticated(self):
         self.client.force_authenticate(user=self.user)

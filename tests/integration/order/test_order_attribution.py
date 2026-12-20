@@ -29,6 +29,7 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
 from tests.utils.checkout import quoted_body
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -93,6 +94,7 @@ class TestOrderAttributionOnCreate(APITestCase):
         body = {
             "payWayId": pay_way.id,
             "termsAccepted": True,
+            "legalDocuments": shown_legal_documents(),
             "firstName": "Maria",
             "lastName": "Papadopoulou",
             "email": "maria@example.com",

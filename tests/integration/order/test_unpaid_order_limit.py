@@ -31,7 +31,7 @@ from product.factories import ProductFactory
 from region.factories import RegionFactory
 from tests.integration.order.test_agent_order_unpaid_cart import _Cart, _viva
 from tests.utils.checkout import priced, quoted_body
-from tests.utils.legal import checkout_acceptance
+from tests.utils.legal import checkout_acceptance, shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories import UserAccountFactory
 
@@ -263,6 +263,7 @@ class TestThroughTheEndpoint:
         body = {
             "payWayId": self.viva.id,
             "termsAccepted": True,
+            "legalDocuments": shown_legal_documents("en"),
             "firstName": address["first_name"],
             "lastName": address["last_name"],
             "email": address["email"],

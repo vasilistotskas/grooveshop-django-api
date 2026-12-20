@@ -83,29 +83,26 @@ class OrderLegalAcceptanceService:
         )
 
     @classmethod
-    def accept(
-        cls, request, *, shown: Mapping[str, str] | None
-    ) -> LegalAcceptance:
+    def accept(cls, request, *, shown: Mapping[str, str]) -> LegalAcceptance:
         """The acceptance behind *request*, in the language its order is
         placed in (``active_language_code``, as ``Order.language_code``).
 
         *shown* is the version of each checkout legal text the buyer was
         shown, by slug (``legalDocuments``, validated to name each of
-        ``CHECKOUT_CONSENT_SLUGS`` once), or None when the request does
-        not say. A version that is not the one in force raises
-        ``LegalDocumentChangedError``, naming every such text.
+        ``CHECKOUT_CONSENT_SLUGS`` once). A version that is not the one
+        in force raises ``LegalDocumentChangedError``, naming every such
+        text.
         """
         documents = cls.documents_in_force(active_language_code())
-        if shown is not None:
-            changed = tuple(
-                slug
-                for slug, document in zip(
-                    CHECKOUT_CONSENT_SLUGS, documents, strict=True
-                )
-                if shown[slug] != document.content_hash
+        changed = tuple(
+            slug
+            for slug, document in zip(
+                CHECKOUT_CONSENT_SLUGS, documents, strict=True
             )
-            if changed:
-                raise LegalDocumentChangedError(changed)
+            if shown[slug] != document.content_hash
+        )
+        if changed:
+            raise LegalDocumentChangedError(changed)
         return LegalAcceptance(
             source=cls.source_for_request(request),
             documents=documents,

@@ -116,12 +116,12 @@ def tell_owners_inbox_suppressed(address_hash: str) -> str:
     by two skips, and a task's retries, tell each owner once: the inbox's
     holds are read again (it may have been lifted, or the store may have
     changed the address), and each owner is sent the notice on its own
-    through ``send_email``, unless told within the interval
-    (``inboxes.told_recently``), so one owner's refused mailbox does not
-    keep the notice from the next. Each owner's outcome is kept
-    (``inboxes.mark_told``) as soon as it is final: sent, skipped (the
-    owner's own address suppressed) or refused for good, which no attempt
-    within the interval would change. A transient failure is left unmarked
+    (one ``send_email`` per owner, so each owner's outcome is known),
+    unless told within the interval (``inboxes.told_recently``); one owner's
+    refused mailbox does not keep the notice from the next. Each owner's
+    outcome is kept (``inboxes.mark_told``) as soon as it is final: sent,
+    skipped (the owner's own address suppressed) or refused for good, which
+    no attempt within the interval would change. A transient failure is left unmarked
     and raised once every owner was tried, so the retry sends it to that
     owner alone; a worker that dies mid-run leaves the rest unmarked in the
     same way. A store with no owner to tell marks nobody.
@@ -155,15 +155,17 @@ def tell_platform_inbox_suppressed(address_hash: str) -> str:
     """Email the platform's operators that one of the store's inboxes (by
     its hash) is suppressed for every email (``emails.inboxes``), so they
     take it off the provider's list. Queued once per hold, when it is
-    written (from the next release on: this one only registers it, see
-    ``emails.inboxes``). Returns each operator's outcome.
+    written (``inboxes.report_new_hold``). Returns each operator's outcome.
 
     Runs in the store's schema, where the holds are: they are read again
     (the address may have been removed meanwhile, or the store may have
     changed it, and nothing is sent), and the notice is built here, with
     every team that holds the address, since it is sent from ``public``.
-    A copy of the task (a retry, a message delivered twice) sends each
-    operator one mail (``emails.log.delivering``).
+    ``send_email`` tries every operator before it raises, so one
+    operator's refused mailbox does not keep the notice from the next, and
+    a transient failure is retried: a copy of the task (that retry, a
+    message delivered twice) sends each operator one mail
+    (``emails.log.delivering``), so it sends only to those not sent yet.
     """
     row = inboxes.oldest_hold(address_hash)
     if row is None:

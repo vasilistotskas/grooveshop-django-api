@@ -36,6 +36,7 @@ from product.factories.product import ProductFactory
 from product.models import Product
 from region.factories import RegionFactory
 from tests.utils.checkout import quoted_body
+from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -124,6 +125,10 @@ class _LegalCheckout(APITestCase):
         )
 
     def _post(self, pay_way, *, language="el", gateway_secret="", **extra):
+        """The order of the pages as they are served now, unless the test
+        names the versions it was shown."""
+        if "legalDocuments" not in extra:
+            extra["legalDocuments"] = self._served(language)
         return self._send(
             self._body(
                 pay_way,
@@ -134,6 +139,21 @@ class _LegalCheckout(APITestCase):
             language=language,
             gateway_secret=gateway_secret,
         )
+
+    def _served(self, language="el") -> list[dict[str, str]]:
+        """``legalDocuments`` as a client builds it from the pages it
+        showed in *language*."""
+        shown = []
+        for slug in ("terms", "privacy"):
+            response = self.client.get(f"/api/v1/content-page/{slug}")
+            assert response.status_code == status.HTTP_200_OK
+            shown.append(
+                {
+                    "slug": slug,
+                    "contentHash": response.json()["contentHashes"][language],
+                }
+            )
+        return shown
 
     def _cod(self):
         return PayWayFactory(
@@ -249,7 +269,12 @@ class TestOrderLegalAcceptanceOnCreate(_LegalCheckout):
             master=self.pages["privacy"], language_code="en"
         ).delete()
 
-        response = self._post(self._cod(), language="en", termsAccepted=True)
+        response = self._post(
+            self._cod(),
+            language="en",
+            termsAccepted=True,
+            legalDocuments=UNJUDGED_LEGAL_DOCUMENTS,
+        )
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["code"] == (
@@ -267,7 +292,12 @@ class TestOrderLegalAcceptanceOnCreate(_LegalCheckout):
             master=self.pages["terms"], language_code="en"
         ).update(body="<p>&nbsp;</p>")
 
-        response = self._post(self._cod(), language="en", termsAccepted=True)
+        response = self._post(
+            self._cod(),
+            language="en",
+            termsAccepted=True,
+            legalDocuments=UNJUDGED_LEGAL_DOCUMENTS,
+        )
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["code"] == (
@@ -288,7 +318,11 @@ class TestOrderLegalAcceptanceOnCreate(_LegalCheckout):
             active=True,
         )
 
-        response = self._post(pay_way, termsAccepted=True)
+        response = self._post(
+            pay_way,
+            termsAccepted=True,
+            legalDocuments=UNJUDGED_LEGAL_DOCUMENTS,
+        )
 
         assert response.status_code == status.HTTP_409_CONFLICT
         assert response.json()["error"]["document"] == "terms"
@@ -318,23 +352,8 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
     """``legalDocuments`` names the version of each text the buyer was
     shown, as the content page served it (``contentHashes``). A version
     that is not the one in force refuses the order (409
-    ``legal_document_changed``) before anything is created; without the
-    field, the order records the texts in force (#1140)."""
-
-    def _served(self, language="el") -> list[dict[str, str]]:
-        """``legalDocuments`` as a client builds it from the pages it
-        showed in *language*."""
-        shown = []
-        for slug in ("terms", "privacy"):
-            response = self.client.get(f"/api/v1/content-page/{slug}")
-            assert response.status_code == status.HTTP_200_OK
-            shown.append(
-                {
-                    "slug": slug,
-                    "contentHash": response.json()["contentHashes"][language],
-                }
-            )
-        return shown
+    ``legal_document_changed``) before anything is created; a request
+    without the field is refused (#1140)."""
 
     def _edit(self, slug, body, language="el"):
         translation = ContentPageTranslation.objects.get(
@@ -546,16 +565,46 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         assert repeat.json()["id"] == placed.json()["id"]
         assert Order.objects.count() == 1
 
-    def test_without_the_versions_the_texts_in_force_are_recorded(
-        self, *_mocks
-    ):
+    def _refused_as_required(self, response, before):
+        """The answer to a request that names no ``legalDocuments``: 400
+        under that field alone, with its ``required`` code, and nothing
+        written: no order, no acceptance, no change to the cart."""
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert list(response.json()["fields"]) == ["legalDocuments"]
+        assert _codes(response.json()["fields"]["legalDocuments"]) == [
+            "required"
+        ]
+        assert not Order.objects.exists()
+        assert not OrderLegalAcceptance.objects.exists()
+        assert self._cart_state(self.cart) == before
+
+    def test_a_request_without_the_versions_is_refused(self, *_mocks):
+        """The field is required (#1140): no order records "the texts in
+        force" for a buyer who was not shown any, a complete body or not."""
         self._served()
         self._edit("terms", "<p>Νέοι όροι</p>")
+        complete = self._body(self._cod(), termsAccepted=True)
+        before = self._cart_state(self.cart)
 
-        response = self._post(self._cod(), termsAccepted=True)
+        complete = self._send(complete)
+        incomplete = self._send({})
 
-        assert response.status_code == status.HTTP_201_CREATED, response.json()
-        assert self._accepted(response)["terms"][2] == "<p>Νέοι όροι</p>"
+        self._refused_as_required(complete, before)
+        self._refused_as_required(incomplete, before)
+
+    @override_settings(AGENT_GATEWAY_INTERNAL_SECRET="gateway-secret")
+    def test_an_agent_checkout_without_the_versions_is_refused(self, *_mocks):
+        body = self._body(
+            self._cod(),
+            gateway_secret="gateway-secret",
+            termsAccepted=True,
+            agentCheckout=str(uuid4()),
+        )
+        before = self._cart_state(self.cart)
+
+        response = self._send(body, gateway_secret="gateway-secret")
+
+        self._refused_as_required(response, before)
 
     def test_a_resumed_order_is_refused_and_keeps_what_it_recorded(
         self, *_mocks
@@ -660,7 +709,7 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
                 {"contentHash": ["invalid", "null_characters_not_allowed"]},
             ),
             "lone surrogate in the hash": (
-                {"slug": "terms", "contentHash": "a" * 63 + "\ud800"},
+                {"slug": "terms", "contentHash": "a" * 63 + chr(0xD800)},
                 {
                     "contentHash": [
                         "invalid",

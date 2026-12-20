@@ -72,14 +72,12 @@ class ShownLegalDocumentsSerializer(serializers.Serializer):
 
     legal_documents = ShownLegalDocumentSerializer(
         many=True,
-        required=False,
         write_only=True,
         help_text=_(
             "The version of each of the terms of use and the privacy "
             "policy the buyer was shown, each named once. A version that "
             "is no longer the one in force refuses the order with 409 "
-            "legal_document_changed. Optional for now; it will be "
-            "required."
+            "legal_document_changed."
         ),
     )
 

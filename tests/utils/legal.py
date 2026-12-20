@@ -54,3 +54,28 @@ def checkout_acceptance(language_code: str = "el") -> LegalAcceptance:
         source=LegalAcceptanceSource.CHECKOUT_CONSENT,
         documents=OrderLegalAcceptanceService.documents_in_force(language_code),
     )
+
+
+def shown_legal_documents(language_code: str = "el") -> list[dict[str, str]]:
+    """The ``legalDocuments`` of an order request: the version of each
+    checkout legal text in force in *language_code*, the language the order
+    is placed in (``X-Language``), as a client reads it from the pages it
+    shows (``contentHashes``). Publishes the texts first. Snake case, which
+    a request body and a serializer's ``data`` both take."""
+    publish_checkout_legal_documents()
+    return [
+        {"slug": slug, "content_hash": document.content_hash}
+        for slug, document in zip(
+            CHECKOUT_CONSENT_SLUGS,
+            OrderLegalAcceptanceService.documents_in_force(language_code),
+            strict=True,
+        )
+    ]
+
+
+UNJUDGED_LEGAL_DOCUMENTS = [
+    {"slug": slug, "content_hash": "a" * 64} for slug in CHECKOUT_CONSENT_SLUGS
+]
+"""``legalDocuments`` for a test that gives a body to the request serializer
+alone, which checks its shape: no version is compared with the one in force,
+so it needs no published text (as ``UNQUOTED`` for the total)."""

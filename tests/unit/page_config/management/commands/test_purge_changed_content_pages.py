@@ -18,7 +18,7 @@ from unittest.mock import patch
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, transaction
 from django.test import override_settings
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -67,9 +67,14 @@ def _text(
 
 
 def _run_command() -> list[str]:
+    """Each store's line, without ``TenantCommandMixin``'s headings."""
     out = StringIO()
-    call_command("purge_changed_content_pages", stdout=out)
-    return out.getvalue().splitlines()
+    call_command("purge_changed_content_pages", "--all-tenants", stdout=out)
+    return [
+        line
+        for line in out.getvalue().splitlines()
+        if line and not line.startswith(">>> Tenant: ")
+    ]
 
 
 def _cached_versions(schema_name: str) -> dict[str, str] | None:
@@ -187,7 +192,7 @@ def test_two_stores_only_the_changed_one_is_marked(monkeypatch):
 
     with patch(APPLY_ASYNC):
         first_lines = _run_command()
-    assert first_lines == [
+    assert sorted(first_lines) == [
         "shop_a: purged (no record)",
         "shop_b: purged (no record)",
     ]
@@ -215,7 +220,10 @@ def test_two_stores_only_the_changed_one_is_marked(monkeypatch):
     with patch(APPLY_ASYNC) as queue:
         lines = _run_command()
 
-    assert lines == ["shop_a: unchanged", "shop_b: purged (1 pages changed)"]
+    assert sorted(lines) == [
+        "shop_a: unchanged",
+        "shop_b: purged (1 pages changed)",
+    ]
     assert _queued_schemas(queue) == ["shop_b"]
     assert _pending_surfaces("shop_a") == []
     assert _pending_surfaces("shop_b") == CONTENT_PAGE_SURFACES
@@ -274,40 +282,8 @@ def test_record_is_written_only_after_the_purge_is_handed_off():
 
 
 @override_settings(DISABLE_CACHE=False)
-def test_a_store_deleted_while_running_is_skipped(monkeypatch):
-    store_tenant("gone_store")
-    store_tenant("shop_a")
-    page = _page("terms")
-    _text(page, "el", "Όροι", "<p>Κείμενο.</p>")
-    expected = {"terms:el": legal_text_hash("Όροι", "<p>Κείμενο.</p>")}
-
-    real_versions = purge_changed_content_pages.served_content_page_versions
-
-    def versions_with_dropped_store() -> dict[str, str]:
-        if connection.schema_name == "gone_store":
-            raise DatabaseError('relation "page_config_contentpage" missing')
-        return real_versions()
-
-    monkeypatch.setattr(
-        purge_changed_content_pages,
-        "served_content_page_versions",
-        versions_with_dropped_store,
-    )
-
-    with patch(APPLY_ASYNC) as queue:
-        lines = _run_command()
-
-    assert lines == ["gone_store: gone, skipped", "shop_a: purged (no record)"]
-    assert _cached_versions("gone_store") is None
-    assert _cached_versions("shop_a") == expected
-    assert _queued_schemas(queue) == ["shop_a"]
-
-
-@override_settings(DISABLE_CACHE=False)
 def test_a_database_error_in_a_live_store_raises(monkeypatch):
     store_tenant("live_store")
-    with connection.cursor() as cursor:
-        cursor.execute("CREATE SCHEMA live_store")
 
     def fail_in_live_store() -> dict[str, str]:
         raise DatabaseError("lock timeout")

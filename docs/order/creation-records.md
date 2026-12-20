@@ -331,7 +331,7 @@ at the terms of this placement.
   throttles run before any view code, so a refused request counts against
   them as any other. A Django release can also change a generated block
   without a store write, leaving cached content-page responses with old
-  hashes until they expire; `manage.py purge_changed_content_pages`
+  hashes until they expire; `manage.py purge_changed_content_pages --all-tenants`
   (`src/page_config/management/commands/purge_changed_content_pages.py`,
   run once the release serves) compares each store's
   `served_content_page_versions()` against the last recorded map in the

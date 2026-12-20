@@ -277,6 +277,15 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
                         "that waives shipping outright"
                     ),
                 },
+                "progress": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": (
+                        "How far the cart is along the chosen route, "
+                        "from 0 to 1 (1 once free)"
+                    ),
+                },
                 "countryCode": {
                     "type": "string",
                     "nullable": True,
@@ -298,6 +307,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
                 "remainingAmount",
                 "remainingQuantity",
                 "threshold",
+                "progress",
                 "countryCode",
             ],
         }
@@ -314,6 +324,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "remainingAmount": progress.remaining_amount,
             "remainingQuantity": progress.remaining_quantity,
             "threshold": progress.threshold,
+            "progress": progress.progress,
             "countryCode": progress.country_code,
         }
 

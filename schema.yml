@@ -42044,6 +42044,12 @@ components:
               nullable: true
               description: The value the route is reached at, for a meter; null for
                 a units route or a promotion that waives shipping outright
+            progress:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: How far the cart is along the chosen route, from 0 to 1
+                (1 once free)
             countryCode:
               type: string
               nullable: true
@@ -42059,6 +42065,7 @@ components:
           - remainingAmount
           - remainingQuantity
           - threshold
+          - progress
           - countryCode
           readOnly: true
           description: 'Πόσο απέχει αυτό το καλάθι από τα δωρεάν μεταφορικά, με τον

@@ -117,6 +117,7 @@ def test_a_threshold_alone_is_the_distance_to_it(settings_on, country):
     assert progress == FreeShippingProgress(
         source=FreeShippingSource.THRESHOLD,
         country_code=country.alpha_2,
+        progress=Decimal("0.3998"),
         remaining_amount=Decimal("30.01"),
         threshold=Decimal("50.00"),
     )
@@ -131,6 +132,7 @@ def test_a_cheaper_free_shipping_promotion_wins(settings_on, country):
     assert progress == FreeShippingProgress(
         source=FreeShippingSource.PROMOTION,
         country_code=country.alpha_2,
+        progress=Decimal("0.5126"),
         remaining_amount=Decimal("19.01"),
         threshold=Decimal("39.00"),
     )
@@ -289,6 +291,7 @@ def test_the_threshold_is_judged_after_discounts(settings_on, country):
 
     assert progress is not None
     assert progress.remaining_amount == Decimal("11.00")
+    assert progress.progress == Decimal("0.7800")
 
 
 def test_a_units_promotion_is_weighed_by_what_it_costs(settings_on, country):
@@ -300,6 +303,7 @@ def test_a_units_promotion_is_weighed_by_what_it_costs(settings_on, country):
     assert progress == FreeShippingProgress(
         source=FreeShippingSource.PROMOTION,
         country_code=country.alpha_2,
+        progress=Decimal("0.3333"),
         remaining_quantity=2,
     )
 
@@ -314,6 +318,7 @@ def test_a_units_promotion_dearer_than_the_threshold_loses(
     assert progress is not None
     assert progress.source == FreeShippingSource.THRESHOLD
     assert progress.remaining_amount == Decimal("10.00")
+    assert progress.progress == Decimal("0.8000")
 
 
 def test_a_waiving_promotion_makes_it_free(settings_on, country):
@@ -324,6 +329,7 @@ def test_a_waiving_promotion_makes_it_free(settings_on, country):
     assert progress == FreeShippingProgress(
         source=FreeShippingSource.PROMOTION,
         country_code=country.alpha_2,
+        progress=Decimal("1.0000"),
         free=True,
     )
 
@@ -344,6 +350,7 @@ def test_a_free_shipping_code_makes_it_free(settings_on, country):
     assert progress is not None
     assert progress.free is True
     assert progress.source == FreeShippingSource.PROMOTION
+    assert progress.progress == Decimal("1.0000")
 
 
 def test_reaching_the_threshold_makes_it_free(settings_on, country):
@@ -352,6 +359,7 @@ def test_reaching_the_threshold_makes_it_free(settings_on, country):
     assert progress == FreeShippingProgress(
         source=FreeShippingSource.THRESHOLD,
         country_code=country.alpha_2,
+        progress=Decimal("1.0000"),
         free=True,
         threshold=Decimal("50.00"),
     )
@@ -384,6 +392,7 @@ def test_a_wholesale_cart_has_only_the_threshold_on_its_own_prices(
     assert progress == FreeShippingProgress(
         source=FreeShippingSource.THRESHOLD,
         country_code=country.alpha_2,
+        progress=Decimal("0.7200"),
         remaining_amount=Decimal("14.00"),
         threshold=Decimal("50.00"),
     )
@@ -430,6 +439,7 @@ def test_the_cart_payload_carries_it_and_flags_the_promotion_teaser(
         "remainingAmount": Decimal("19.01"),
         "remainingQuantity": None,
         "threshold": Decimal("39.00"),
+        "progress": Decimal("0.5126"),
         "countryCode": country.alpha_2,
     }
     flags = {
@@ -455,5 +465,104 @@ def test_the_cart_api_answers_in_camel_case(settings_on, country):
         "remainingAmount": 30.01,
         "remainingQuantity": None,
         "threshold": 50.0,
+        "progress": 0.3998,
         "countryCode": country.alpha_2,
     }
+
+
+def test_threshold_route_progress_ratio(settings_on):
+    country = CountryFactory()
+    enable_rate(country, free_shipping_threshold=Decimal("40.00"))
+
+    progress = _progress(_cart(("30.00", 1)), country)
+
+    assert progress == FreeShippingProgress(
+        source=FreeShippingSource.THRESHOLD,
+        country_code=country.alpha_2,
+        progress=Decimal("0.7500"),
+        remaining_amount=Decimal("10.00"),
+        threshold=Decimal("40.00"),
+    )
+
+
+def test_amount_teaser_progress_uses_pre_discount_subtotal(settings_on):
+    country = CountryFactory()
+    enable_rate(country, free_shipping_threshold=None)
+    _free_shipping_promotion(min_subtotal=Money(Decimal(40), "EUR"))
+    PromotionFactory(
+        trigger=PromotionTrigger.AUTOMATIC,
+        benefit_type=BenefitType.FIXED_AMOUNT,
+        benefit_value=Decimal(5),
+    )
+
+    progress = _progress(_cart(("20.00", 1)), country)
+
+    assert progress == FreeShippingProgress(
+        source=FreeShippingSource.PROMOTION,
+        country_code=country.alpha_2,
+        progress=Decimal("0.5000"),
+        remaining_amount=Decimal("20.00"),
+        threshold=Decimal("40.00"),
+    )
+
+
+def test_units_teaser_progress_ratio_counts_eligible_units(settings_on):
+    country = CountryFactory()
+    enable_rate(country, free_shipping_threshold=None)
+    category = ProductCategoryFactory()
+    promotion = _free_shipping_promotion(
+        min_quantity=2,
+        target_scope=TargetScope.CATEGORIES,
+    )
+    promotion.categories.add(category)
+
+    cart = _cart(("10.00", 1), category=category)
+    CartItemFactory(
+        cart=cart,
+        product=ProductFactory(
+            price=Money(Decimal("10.00"), "EUR"),
+            discount_percent=Decimal(0),
+            vat=VatFactory(value=0),
+            stock=100,
+            active=True,
+            weight=Weight(kg=1),
+            category=ProductCategoryFactory(),
+            num_images=0,
+            num_reviews=0,
+        ),
+        quantity=3,
+    )
+
+    progress = _progress(cart, country)
+
+    assert progress == FreeShippingProgress(
+        source=FreeShippingSource.PROMOTION,
+        country_code=country.alpha_2,
+        progress=Decimal("0.5000"),
+        remaining_quantity=1,
+    )
+
+
+@pytest.mark.parametrize(
+    ("price", "expected_source", "expected_progress"),
+    [
+        # 1 unit at 30 €: 10 € left for the 40 € threshold beats 30 € for 1
+        # more unit, so the ratio is the threshold's (30 / 40 = 0.7500).
+        ("30.00", FreeShippingSource.THRESHOLD, Decimal("0.7500")),
+        # 1 unit at 5 €: 5 € for 1 more unit beats 35 € for the 40 €
+        # threshold, so the ratio is the units offer's (1 / 2 = 0.5000).
+        ("5.00", FreeShippingSource.PROMOTION, Decimal("0.5000")),
+    ],
+)
+def test_competing_threshold_and_units_offer_uses_chosen_routes_ratio(
+    settings_on, price, expected_source, expected_progress
+):
+    country = CountryFactory()
+    enable_rate(country, free_shipping_threshold=Decimal("40.00"))
+    _free_shipping_promotion(min_quantity=2)
+
+    progress = _progress(_cart((price, 1)), country)
+
+    assert progress is not None
+    assert progress.source == expected_source
+    assert progress.progress == expected_progress

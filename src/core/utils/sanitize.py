@@ -27,9 +27,16 @@ at validation time instead of disappearing. Invisible residue
 
 The inside-the-article slot marker
 (``<div data-builder-slot="blog-post-middle"></div>``) is kept on
-``div`` for that single slot value and emptied on save by
-``empty_builder_slots`` so no padding (``&nbsp;``, ``<br>``, whitespace)
-or stray content is stored inside it.
+``div`` for that single slot value and emptied on ``RichTextField``
+saves by ``empty_builder_slots`` (via ``stored_rich_text``) so no
+padding (``&nbsp;``, ``<br>``, empty paragraphs, whitespace) or stray
+content is stored inside it. Builder rich text
+(``src/builder/validation.py``) runs ``sanitize_html`` without
+``empty_builder_slots``, so it does not empty markers. Visible content
+inside a marker is refused as ``slot_marker_content`` by
+``validate_rich_text``; placement rules (``slot_marker_nested``,
+``slot_marker_repeated``, ``slot_marker_edge``) and the editor button
+belong to the blog body alone (``src/blog/validators.py``).
 """
 
 import re
@@ -62,7 +69,9 @@ NATURAL_HEIGHT_ATTR = "data-natural-height"
 
 # Inside-the-article section marker placed by store staff in a blog post
 # body and split on by the storefront. Only ``div`` with this exact
-# value is kept; a saved marker is always empty.
+# value is kept; ``RichTextField`` saves empty it via
+# ``stored_rich_text`` (builder rich text in ``src/builder/validation.py``
+# does not).
 BUILDER_SLOT_ATTR = "data-builder-slot"
 BLOG_POST_MIDDLE_SLOT = "blog-post-middle"
 

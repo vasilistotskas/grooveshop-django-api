@@ -29,6 +29,8 @@ def validate_rich_text(value: Any) -> None:
     embedded video, the save stripped it, and the storefront rendered
     an empty paragraph where it had been. Only content counts (see
     ``lost_content``); invisible paste residue is normalised instead.
+    Visible content inside a ``data-builder-slot`` marker raises
+    ``slot_marker_content`` rather than ``unsupported_markup``.
     """
     if not isinstance(value, str):
         return
@@ -88,13 +90,22 @@ class RichTextField(HTMLField):
 
     - ``validate_rich_text`` runs wherever validation does (the admin,
       DRF serializers) and turns any content the policy would drop into
-      a form error the editor can act on.
-    - ``pre_save`` runs on every save, including the ones that never
-      validate (a shell session, a management command, a seed), refuses
-      the same content, and only then stores the sanitised value — which
-      normalises (entities, link ``rel``) and drops only markup no reader
-      sees, such as a paste's ``data-*`` attributes. It then records
-      each uploaded image's real size (``record_natural_sizes``).
+      a form error the editor can act on (``unsupported_markup``,
+      ``unsupported_embed``, and ``slot_marker_content`` for visible
+      content inside a ``data-builder-slot`` marker).
+    - ``pre_save`` runs ``self.run_validators(value)`` on every save,
+      including the ones that never validate (a shell session, a
+      management command, a seed), so field-specific validators — such
+      as ``BlogPostTranslation.body``'s ``validate_blog_slot_marker`` in
+      ``src/blog/validators.py`` (``slot_marker_nested``,
+      ``slot_marker_repeated``, ``slot_marker_edge``) — hold on every
+      write path. Only then does it store ``stored_rich_text(value)``,
+      which sanitises, empties builder slot markers, drops empty
+      headings and records each uploaded image's real size
+      (``record_natural_sizes``). Builder rich text
+      (``src/builder/validation.py``) runs ``validate_rich_text``,
+      ``sanitize_html`` and ``record_natural_sizes`` without emptying
+      markers.
 
     ``pre_save`` used to strip instead of refuse. That is how 29 embedded
     videos in 20 blog posts disappeared between 2026-08-14 and

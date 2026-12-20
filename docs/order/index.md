@@ -14,7 +14,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 
 | § | File | Read it before changing |
 |---|---|---|
-| 1 | [`overview.md`](overview.md) | anything here: the three axes of an order (status, payment status, settlement), the two "payment method" columns, the carrier adapter, opening an order by its number |
+| 1 | [`overview.md`](overview.md) | anything here: the three axes of an order (status, payment status, settlement), the two "payment method" columns, the carrier adapter, opening an order by its number, a guest's orders joining the account that verifies the address |
 | 2 | [`state-machines.md`](state-machines.md) | an order status or payment status transition, who may make it, the follow-up flag |
 | 3, 3.0 to 3.2 | [`creation.md`](creation.md) | checkout: the checkout quote (the one total) and the expected total, the one creation path (every pay way order first), repeats and agent checkouts, locks and stock holds |
 | 3.3 | [`creation-address.md`](creation-address.md) | delivery-address rules: the country's postcode and street rules, regions, pickup-point orders delivered to the point's address, what may change on a placed order (`order.edit_rules`: the voucher lock) |

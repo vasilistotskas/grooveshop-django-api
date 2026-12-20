@@ -23,6 +23,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from knox.models import get_token_model
 
+from order import guest_claim
 from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.subscription import SubscriptionTopic, UserSubscription
@@ -254,11 +255,13 @@ def create_default_subscriptions(sender, instance, created, **kwargs):
 
 
 # ---------------------------------------------------------------------------
-# Guest newsletter subscriptions follow the address to its account — but
-# only once the account has PROVEN it owns the address. A guest row
-# carries its subscriber's consent record; attaching it on an unverified
-# address would hand one person's subscription (and IP/user agent) to
-# whoever typed their email into a signup form.
+# Guest newsletter subscriptions and guest orders follow the address to its
+# account — but only once the account has PROVEN it owns the address. A guest
+# row carries its subscriber's consent record, an order its buyer's name,
+# address and phone; attaching either on an unverified address would hand
+# one person's data (and IP/user agent) to whoever typed their email into a
+# signup form. Each claim has its own receiver for each event, one
+# responsibility each.
 # ---------------------------------------------------------------------------
 
 
@@ -268,6 +271,14 @@ def claim_guest_subscriptions_on_email_confirmed(
 ):
     if email_address.verified:
         claim_guest_subscriptions(email_address.user, email_address.email)
+
+
+@receiver(email_confirmed, dispatch_uid="user.claim_guest_orders_on_confirm")
+def claim_guest_orders_on_email_confirmed(
+    sender, request, email_address, **kwargs
+):
+    if email_address.verified:
+        guest_claim.claim_guest_orders(email_address.user, email_address.email)
 
 
 @receiver(user_signed_up, dispatch_uid="user.mark_session_signed_up")
@@ -287,3 +298,10 @@ def claim_guest_subscriptions_on_signup(sender, request, user, **kwargs):
     # none verified yet and is claimed on confirmation instead.
     for address in EmailAddress.objects.filter(user=user, verified=True):
         claim_guest_subscriptions(user, address.email)
+
+
+@receiver(user_signed_up, dispatch_uid="user.claim_guest_orders_on_signup")
+def claim_guest_orders_on_signup(sender, request, user, **kwargs):
+    # A social signup's verified address, as for the subscriptions above.
+    for address in EmailAddress.objects.filter(user=user, verified=True):
+        guest_claim.claim_guest_orders(user, address.email)

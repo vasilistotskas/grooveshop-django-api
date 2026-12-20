@@ -32,7 +32,10 @@ holds `PERSONAL_FIELDS` to the staging anonymiser's list.
 `_subject_orders` in `src/user/services/gdpr.py` is the one queryset the
 export and the erasure read. It covers the account's orders and the guest
 orders placed with one of its verified addresses, as every other guest record
-is. Soft-deleted ones are included (`all_with_deleted`), because an admin
+is. The guest orders of an address are attached to the account when it verifies the
+address (`order.guest_claim`, [`docs/order/overview.md`](order/overview.md)); the
+export and the erasure still read the unattached ones, so neither depends on the
+claim having run. Soft-deleted ones are included (`all_with_deleted`), because an admin
 delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.

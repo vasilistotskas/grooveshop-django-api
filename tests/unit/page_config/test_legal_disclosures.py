@@ -268,6 +268,41 @@ class TestExpandGeneratedBlocks:
         ) in expanded
 
 
+@override_settings(EMAIL_TRANSPORT="smtp")
+@pytest.mark.parametrize(
+    ("language", "row"),
+    [
+        (
+            "el",
+            (
+                "<tr><td>Cloudflare, Inc.</td><td>Παραδίδει τον ιστότοπο και τον "
+                "προστατεύει από επιθέσεις: κάθε αίτημα διέρχεται από το δίκτυό "
+                "της. Αποθηκεύει επίσης, στην ΕΕ, τα κρυπτογραφημένα αντίγραφα "
+                "ασφαλείας της πλατφόρμας.</td><td>Ναι (ΗΠΑ)</td></tr>"
+            ),
+        ),
+        (
+            "en",
+            (
+                "<tr><td>Cloudflare, Inc.</td><td>Delivers the site and protects "
+                "it from attacks: every request passes through its network. It "
+                "also stores the platform&#x27;s encrypted backups, in the "
+                "EU.</td><td>Yes (USA)</td></tr>"
+            ),
+        ),
+    ],
+)
+def test_the_recipients_name_where_the_backups_are_stored(store, language, row):
+    """Cloudflare's row says it holds the platform's encrypted backups, in
+    the EU (grooveshop-django-api#1163); its transfer flag stays the one
+    its network carries."""
+    expanded = expand_generated_blocks(
+        '<div id="data-recipients"><p>note</p></div>', language=language
+    )
+
+    assert row in expanded
+
+
 class TestTheSeededTexts:
     """Every block the documents mark is one the module fills in, in both
     languages alike, and the review's findings are gone."""

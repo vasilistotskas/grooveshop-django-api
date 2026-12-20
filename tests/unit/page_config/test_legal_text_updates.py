@@ -31,7 +31,11 @@ from page_config.legal_documents import (
     pending_legal_updates,
     render_legal_document,
 )
-from page_config.legal_texts import PRIVACY_SERVER_LOGS_SECTION
+from page_config.legal_texts import (
+    PRIVACY,
+    PRIVACY_BACKUPS_RETENTION,
+    PRIVACY_SERVER_LOGS_SECTION,
+)
 from page_config.models import ContentPage, ContentPageTranslation
 
 User = get_user_model()
@@ -104,6 +108,51 @@ class TestServerLogsSection:
             assert el.count(tag) == en.count(tag), tag
 
 
+class TestBackupsRetention:
+    """Revision 5: what deleted data leave in the off-site backups."""
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_closes_the_retention_section(self, language):
+        assert (
+            f"</ul>{PRIVACY_BACKUPS_RETENTION[language]}</section>"
+            in PRIVACY[language].split('<section id="retention">')[1]
+        )
+
+    @pytest.mark.parametrize(
+        ("language", "facts"),
+        [
+            ("el", ("κρυπτογραφημένα", "πέντε εβδομάδων")),
+            ("en", ("encrypted", "five weeks")),
+        ],
+    )
+    def test_states_the_retention_the_backups_run(self, language, facts):
+        """7 daily and 4 weekly restore points of volumes whose dumps keep
+        a row 7 days (``grooveshop-infrastructure/docs/backups.md``). If
+        the infra values move, this text is wrong until a new revision
+        ships."""
+        for fact in facts:
+            assert fact in PRIVACY_BACKUPS_RETENTION[language], fact
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_survives_sanitization_byte_for_byte(self, language):
+        paragraph = PRIVACY_BACKUPS_RETENTION[language]
+        assert sanitize_html(paragraph) == paragraph
+
+    def test_admin_shows_the_paragraph_to_a_page_at_the_rewrite(self):
+        """A merchant who reviewed revision 3 is shown the paragraph alone,
+        in both languages, to add to their own text."""
+        page = ContentPage(slug="privacy", legal_text_revision=3)
+        model_admin = ContentPageAdmin(ContentPage, django_admin.site)
+
+        html = str(model_admin.legal_update_text(page))
+
+        assert html.count("<p>") == 2
+        assert all(
+            PRIVACY_BACKUPS_RETENTION[language] in html
+            for language in ("el", "en")
+        )
+
+
 class TestPendingLegalUpdates:
     def test_a_document_is_current_at_its_own_newest_update(self):
         """Revisions are numbered across the documents: the cookie
@@ -111,17 +160,28 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 2, "privacy": 3, "cookies": 4, "faq": None}
+        } == {"terms": 2, "privacy": 5, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 included, so it is the one to adopt."""
+        section of revision 1 included, so it is the one to adopt, with
+        the paragraph revision 5 added after it."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
-            3
+            3,
+            5,
         ]
 
     def test_a_page_before_the_rewrite_is_shown_the_rewrite(self):
-        assert [u.revision for u in pending_legal_updates("privacy", 1)] == [3]
+        assert [u.revision for u in pending_legal_updates("privacy", 1)] == [
+            3,
+            5,
+        ]
+
+    def test_a_page_at_the_rewrite_is_shown_the_added_paragraph(self):
+        assert [
+            (u.revision, u.sections, u.replaces_document)
+            for u in pending_legal_updates("privacy", 3)
+        ] == [(5, PRIVACY_BACKUPS_RETENTION, False)]
 
     def test_a_current_page_has_none(self):
         assert (
@@ -186,7 +246,10 @@ class TestSeedAndReview(TestCase):
 
         pending = pending_legal_reviews()
 
-        assert [(p.pk, u.revision) for p, u in pending] == [(page.pk, 3)]
+        assert [(p.pk, u.revision) for p, u in pending] == [
+            (page.pk, 3),
+            (page.pk, 5),
+        ]
 
     def test_admin_shows_the_text_to_add_on_a_pending_page(self):
         page = _privacy("<p>Δική μας.</p>")
@@ -252,7 +315,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 3, "cookies": 4, "faq": None}
+        ) == {"privacy": 5, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

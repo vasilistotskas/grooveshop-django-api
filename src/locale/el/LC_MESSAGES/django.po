@@ -4576,8 +4576,8 @@ msgstr "Παραδόθηκαν με αντικαταβολή και η ACS δε�
 msgid "Delivered, and ACS reports no payout"
 msgstr "Παραδόθηκαν και η ACS δεν δηλώνει απόδοση"
 
-msgid "Delivers the site and protects it from attacks: every request passes through its network."
-msgstr "Παραδίδει τον ιστότοπο και τον προστατεύει από επιθέσεις: κάθε αίτημα διέρχεται από το δίκτυό της."
+msgid "Delivers the site and protects it from attacks: every request passes through its network. It also stores the platform's encrypted backups, in the EU."
+msgstr "Παραδίδει τον ιστότοπο και τον προστατεύει από επιθέσεις: κάθε αίτημα διέρχεται από το δίκτυό της. Αποθηκεύει επίσης, στην ΕΕ, τα κρυπτογραφημένα αντίγραφα ασφαλείας της πλατφόρμας."
 
 msgid "Delivers the store's emails: your email address and the message."
 msgstr "Αποστέλλει τα email του καταστήματος: λαμβάνει τη διεύθυνση email σας και το μήνυμα."

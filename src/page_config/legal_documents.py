@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from page_config.legal_texts import (
     COOKIES,
     PRIVACY,
+    PRIVACY_BACKUPS_RETENTION,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TITLES,
@@ -146,6 +147,11 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     LegalTextUpdate(
         revision=4, slug="cookies", sections=COOKIES, replaces_document=True
     ),
+    # What deleted data leave in the off-site backups, and for how long
+    # (grooveshop-django-api#1163).
+    LegalTextUpdate(
+        revision=5, slug="privacy", sections=PRIVACY_BACKUPS_RETENTION
+    ),
 )
 """Every platform change to a legal document, oldest first.
 
@@ -153,8 +159,9 @@ Adding one: change the document in ``legal_texts``, append an entry
 with the next revision, and ship a data migration that rewrites and
 stamps the pages still carrying the previous platform text (see
 ``src/page_config/migrations/0032_privacy_server_logs_section.py`` for
-an added section and ``0042_legal_texts_compliance_review.py`` for a
-rewrite).
+an added section, ``0042_legal_texts_compliance_review.py`` for a
+rewrite and ``0043_privacy_backups_retention.py`` for a change inside a
+section, in both languages).
 """
 
 

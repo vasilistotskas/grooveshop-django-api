@@ -172,6 +172,17 @@ compilation raises removes what it wrote
 (`gdpr.fail_export`). Once `READY` a bundle stays until it expires: an email
 that fails is sent again without a second file.
 
+## Backups
+
+Erasure and every retention sweep act on the live database and media only.
+What they delete stays in the platform's encrypted off-site backups until
+those age out: a row lives on for 7 days in the nightly dumps, and the
+restore points that copy them are kept 7 days and 4 weeks, so up to about
+five weeks in all (`grooveshop-infrastructure/docs/backups.md`). The privacy
+policy says so (`PRIVACY_BACKUPS_RETENTION` in `src/page_config/legal_texts.py`);
+a change to either retention changes that text, as a new `LEGAL_TEXT_UPDATES`
+revision.
+
 ## Tests
 
 `tests/integration/user/test_gdpr_erasure_completeness.py::test_no_value_of_the_subject_survives_on_what_erasure_keeps`

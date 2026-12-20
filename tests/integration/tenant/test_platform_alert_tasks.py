@@ -6,7 +6,6 @@ from django.core.management.base import CommandError
 from django.db import OperationalError
 from django.test import override_settings
 
-from core import celery_app
 from core.exceptions import HealthCheckFailed
 from core.tasks import backup_database_task
 from tenant.tasks import (
@@ -304,17 +303,22 @@ class TestFailedDumpAlert:
     """
 
     @pytest.fixture(autouse=True)
-    def _like_a_worker(self, settings, monkeypatch):
+    def _like_a_worker(self, settings):
         """Eager ``apply`` that fails, retries and calls errbacks as a
         worker does. Propagating stops a failure before Celery stores it
         or calls its errbacks, and an eager retry does not inherit
         ``throw=False``; Celery reads a stored result back under eager
-        mode only with ``task_store_eager_result``."""
+        mode only with ``task_store_eager_result``.
+
+        Both go through Django's settings, which Celery reads on each
+        access: a key written into ``celery_app.conf`` itself stays there
+        after the test (undoing it writes the old value back into the same
+        layer) and hides every later test's ``settings.CELERY_*``."""
         settings.DEFAULT_FROM_EMAIL = "admin@example.com"
         settings.ADMINS = ["admin@example.com"]
         settings.LANGUAGE_CODE = "en"
-        monkeypatch.setitem(celery_app.conf, "task_eager_propagates", False)
-        monkeypatch.setitem(celery_app.conf, "task_store_eager_result", True)
+        settings.CELERY_TASK_EAGER_PROPAGATES = False
+        settings.CELERY_TASK_STORE_EAGER_RESULT = True
 
     @patch("core.tasks.management.call_command")
     def test_a_failed_dump_sends_one_alert_with_its_error(

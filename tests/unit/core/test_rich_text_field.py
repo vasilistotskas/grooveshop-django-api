@@ -499,17 +499,27 @@ def test_blog_post_save_stores_empty_marker_and_indexes_no_residue():
 
 
 @pytest.mark.django_db
+@pytest.mark.assert_english
 def test_blog_post_save_refuses_marker_holding_content():
     post = BlogPostFactory(slug="rich-text-blog-slot-refused", body="<p>ok</p>")
     translation = post.translations.first()
     translation.body = (
+        "<p>Before</p>"
         f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">'
         "text<h2>Heading</h2></div>"
+        "<p>After</p>"
     )
 
     with pytest.raises(ValidationError) as exc, transaction.atomic():
         translation.save()
 
-    assert "body" in exc.value.message_dict
+    assert exc.value.message_dict == {
+        "body": [
+            (
+                "The place of the inside-the-article section must stay empty. "
+                "Move its text or images out of it."
+            )
+        ]
+    }
     translation.refresh_from_db()
     assert translation.body == "<p>ok</p>"

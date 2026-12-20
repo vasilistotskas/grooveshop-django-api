@@ -109,7 +109,7 @@ class RichTextField(HTMLField):
         value = getattr(model_instance, self.attname)
         if isinstance(value, str):
             try:
-                validate_rich_text(value)
+                self.run_validators(value)
             except ValidationError as exc:
                 raise ValidationError({self.name: exc.error_list}) from exc
             value = stored_rich_text(value)

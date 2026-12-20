@@ -1946,6 +1946,9 @@ msgstr "Μια διεύθυνση IP δεν είναι domain καταστήμα
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "Μια κινούμενη εικόνα δεν μπορεί να αλλάξει μέγεθος ούτε να χάσει την τοποθεσία της. Ανεβάστε μια μικρότερη ή μια στατική εικόνα."
 
+msgid "An article can have only one place for the inside-the-article section. Remove the extra ones."
+msgstr "Ένα άρθρο μπορεί να έχει μόνο μία θέση για την ενότητα μέσα στο άρθρο. Αφαιρέστε τις επιπλέον."
+
 msgid "An attached coupon order creation refuses this cart for (``invalid_coupon``). Its discount is not in this quote; remove the code before ordering. Null when there is none."
 msgstr "Συνδεδεμένο κουπόνι για το οποίο η δημιουργία παραγγελίας απορρίπτει αυτό το καλάθι (``invalid_coupon``). Η έκπτωσή του δεν περιλαμβάνεται σε αυτή την κοστολόγηση· αφαιρέστε τον κωδικό πριν από την παραγγελία. Null όταν δεν υπάρχει."
 
@@ -16283,8 +16286,14 @@ msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από �
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."
 
+msgid "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
+msgstr "Η θέση της ενότητας μέσα στο άρθρο πρέπει να βρίσκεται ανάμεσα σε παραγράφους, όχι μέσα σε λίστα, πίνακα ή παράθεση."
+
 msgid "The place of the inside-the-article section must stay empty. Move its text or images out of it."
 msgstr "Η θέση της ενότητας μέσα στο άρθρο πρέπει να μείνει κενή. Μετακινήστε το κείμενο ή τις εικόνες έξω από αυτήν."
+
+msgid "The place of the inside-the-article section needs text above and below it. Move it between two paragraphs with text."
+msgstr "Η θέση της ενότητας μέσα στο άρθρο χρειάζεται κείμενο από πάνω και από κάτω. Μετακινήστε την ανάμεσα σε δύο παραγράφους με κείμενο."
 
 msgid "The platform added the text below to its own version of this document. Your page was not changed automatically, because its text (or a translation of it) is yours. Add the text to every language your store serves, adjusting it if your store works differently, then select this page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Η πλατφόρμα πρόσθεσε το παρακάτω κείμενο στη δική της εκδοχή αυτού του εγγράφου. Η σελίδα σας δεν άλλαξε αυτόματα, επειδή το κείμενό της (ή μια μετάφρασή της) είναι δικό σας. Προσθέστε το κείμενο σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας, προσαρμόζοντάς το αν το κατάστημά σας λειτουργεί διαφορετικά, και μετά επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."

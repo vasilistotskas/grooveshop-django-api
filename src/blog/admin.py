@@ -1,6 +1,7 @@
 from html import unescape
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db import transaction
 from django.db.models import Count, Q
@@ -9,6 +10,7 @@ from django.utils.html import format_html, strip_tags
 from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableModelForm
+from tinymce.widgets import AdminTinyMCE
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
     AutocompleteSelectFilter,
@@ -40,6 +42,7 @@ from blog.models.tag import BlogTag
 from builder.errors import STOREFRONT_UNAVAILABLE_MESSAGE
 from builder.storefront import Catalogue
 from core.storefront import StorefrontUnavailable
+from core.utils.sanitize import BLOG_POST_MIDDLE_SLOT, BUILDER_SLOT_ATTR
 
 # ── Local (single-app) variant maps ────────────────────────────────────
 # These states are derived (not backed by a TextChoices field), so they
@@ -443,6 +446,47 @@ class BlogCategoryAdmin(BaseTranslatableAdmin):
         return getattr(obj, "posts_cumulative_count", 0)
 
 
+class BlogPostBodyTinyMCE(AdminTinyMCE):
+    """TinyMCE widget for ``BlogPostTranslation.body`` with the button
+    that places the inside-the-article section marker."""
+
+    BUTTON_NAME = "blog_slot_marker"
+    SETUP_FN = "grooveshopBlogSlotSetup"
+    CONTENT_STYLE = (
+        f'div[{BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"] {{'
+        " display: flex; align-items: center; justify-content: center;"
+        " min-height: 2.5rem; margin: 1rem 0; padding: 0.5rem 1rem;"
+        " border: 2px dashed #6366f1; border-radius: 0.375rem;"
+        " background: #eef2ff; color: #3730a3;"
+        " font-size: 0.875rem; font-weight: 600;"
+        " user-select: none; cursor: default;"
+        " }"
+        f' div[{BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"]::before {{'
+        " content: var(--gs-blog-slot-label,"
+        ' "Place of the inside-the-article section");'
+        " }"
+    )
+
+    def __init__(self, content_language=None, attrs=None, mce_attrs=None):
+        merged = dict(mce_attrs or {})
+        base_toolbar = settings.TINYMCE_DEFAULT_CONFIG.get("toolbar", "")
+        merged.setdefault("toolbar", f"{base_toolbar} | {self.BUTTON_NAME}")
+        merged.setdefault("setup", self.SETUP_FN)
+        base_style = settings.TINYMCE_DEFAULT_CONFIG.get("content_style", "")
+        merged.setdefault(
+            "content_style",
+            f"{base_style}\n{self.CONTENT_STYLE}".strip(),
+        )
+        super().__init__(
+            content_language=content_language, attrs=attrs, mce_attrs=merged
+        )
+
+    def _media(self):
+        return forms.Media(js=["admin/js/tinymce_blog_slot.js"]) + super().media
+
+    media = property(_media)
+
+
 @admin.register(BlogPost)
 class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
     list_horizontal_scrollbar_top = False
@@ -560,6 +604,11 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
     )
 
     inlines = [BlogCommentInline]
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "body":
+            kwargs["widget"] = BlogPostBodyTinyMCE()
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     def get_queryset(self, request):
         return (

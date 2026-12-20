@@ -24,4 +24,5 @@ tinymce.addI18n('el', {
   'Delete accordion': 'Διαγραφή ερώτησης',
   'Accordion summary...': 'Ερώτηση...',
   'Accordion body...': 'Απάντηση...',
+  'Place of the inside-the-article section': 'Θέση ενότητας μέσα στο άρθρο',
 })

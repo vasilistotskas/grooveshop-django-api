@@ -13,9 +13,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from django.conf import settings
 from django.contrib.admin.sites import site
 from django.contrib.staticfiles import finders
-from django.test import RequestFactory
+from django.test import RequestFactory, override_settings
 
 from blog.admin import BlogPostBodyTinyMCE
 from blog.models.author import BlogAuthor
@@ -61,6 +62,30 @@ def test_blog_post_body_config_has_the_slot_marker_button():
     )
     assert "--gs-blog-slot-label" in config["content_style"]
     assert "Θέση ενότητας" not in config["content_style"]
+
+
+def test_slot_placeholder_is_painted_from_the_admin_palette():
+    palette = {"50": "#fafaf0", "600": "#0a0b0c", "800": "#0d0e0f"}
+    unfold = {
+        **settings.UNFOLD,
+        "COLORS": {
+            **settings.UNFOLD["COLORS"],
+            "primary": {**settings.UNFOLD["COLORS"]["primary"], **palette},
+        },
+    }
+
+    with override_settings(UNFOLD=unfold):
+        _widget, config = _widget_config(BlogPost, "body")
+
+    selector = f'div[{BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"]'
+    rule = next(
+        part
+        for part in config["content_style"].split("}")
+        if part.strip().startswith(selector) and "::before" not in part
+    )
+    assert f"border: 2px dashed {palette['600']};" in rule
+    assert f"background: {palette['50']};" in rule
+    assert f"color: {palette['800']};" in rule
 
 
 def test_blog_post_body_media_loads_slot_script_before_init():

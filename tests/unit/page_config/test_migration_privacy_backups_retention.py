@@ -1,0 +1,270 @@
+"""Exercises page_config/migrations/0043_privacy_backups_retention.
+
+The rollout of revision 5 of the platform's legal text, the paragraph on
+the encrypted off-site backups that closes the privacy policy's
+retention section. The rule 0032 set holds, in both languages: a
+translation still on the platform's text is rewritten, a merchant's text
+is never touched, and the page is stamped only when the platform owns
+every translation of it.
+
+Rows are written through the LIVE model, whose ``save()`` sanitises the
+body, as ``seed_content_pages`` and the admin store them.
+"""
+
+import importlib
+from datetime import timedelta
+from unittest import mock
+
+import pytest
+from django.apps import apps as live_apps
+from django.db import connection
+from django.test import TestCase
+from django.utils import timezone
+from django_tenants.utils import get_public_schema_name
+
+from core.utils.sanitize import sanitize_html
+from page_config.legal_documents import current_legal_revision
+from page_config.legal_texts import PRIVACY, PRIVACY_BACKUPS_RETENTION
+from page_config.models import ContentPage, ContentPageTranslation
+from tenant.models import Tenant, TenantDomain
+
+migration_module = importlib.import_module(
+    "page_config.migrations.0043_privacy_backups_retention"
+)
+
+SCHEMA = "a-real-tenant"
+HOST = "a-real-tenant.example.gr"
+STORE = "A Real Tenant"
+LANGUAGES = ("el", "en")
+RETENTION_CLOSE = '</ul></section>\n<section id="rights">'
+
+
+class _FakeConnection:
+    def __init__(self, schema_name: str):
+        self.schema_name = schema_name
+        self.alias = connection.alias
+
+    def cursor(self):
+        return connection.cursor()
+
+
+class _FakeSchemaEditor:
+    def __init__(self, schema_name: str):
+        self.connection = _FakeConnection(schema_name)
+
+
+def _make_tenant() -> None:
+    tenant = Tenant(schema_name=SCHEMA, name=STORE, store_name=STORE)
+    tenant.auto_create_schema = False
+    tenant.save()
+    TenantDomain.objects.create(tenant=tenant, domain=HOST, is_primary=True)
+
+
+def _run(schema_name: str = SCHEMA) -> None:
+    migration_module.add_backups_retention(
+        live_apps, _FakeSchemaEditor(schema_name)
+    )
+
+
+def _render(body: str) -> str:
+    return body.replace("{site_host}", HOST).replace("{store_name}", STORE)
+
+
+def _previous(language: str) -> str:
+    return _render(migration_module.PREVIOUS[language])
+
+
+def _current(language: str) -> str:
+    return _render(migration_module.CURRENT[language])
+
+
+def _seed(body: str, *, language: str = "el") -> ContentPage:
+    page = ContentPage.objects.filter(slug="privacy").first()
+    if page is None:
+        page = ContentPage.objects.create(slug="privacy", is_published=True)
+    ContentPageTranslation.objects.create(
+        master=page, language_code=language, title="T", body=body
+    )
+    return page
+
+
+def _page() -> ContentPage:
+    return ContentPage.objects.get(slug="privacy")
+
+
+def _body(language: str = "el") -> str:
+    return _page().translations.get(language_code=language).body
+
+
+def _stamp(revision: int) -> None:
+    ContentPage.objects.filter(slug="privacy").update(
+        legal_text_revision=revision
+    )
+
+
+class TestMigrationCopiesMatchTheLiveText(TestCase):
+    """New stores are seeded from ``legal_texts``; migrated stores get the
+    migration's copies. Both must be the same text at the same revision."""
+
+    def test_the_new_text_is_the_live_document_at_its_revision(self):
+        assert (
+            migration_module.REVISION,
+            migration_module.CURRENT,
+        ) == (current_legal_revision("privacy"), PRIVACY)
+
+    def test_the_new_text_is_the_previous_one_plus_the_paragraph(self):
+        assert {
+            language: migration_module.PREVIOUS[language].replace(
+                RETENTION_CLOSE,
+                "</ul>"
+                + PRIVACY_BACKUPS_RETENTION[language]
+                + RETENTION_CLOSE.removeprefix("</ul>"),
+            )
+            for language in LANGUAGES
+        } == migration_module.CURRENT
+
+
+class TestPrivacyBackupsRetention(TestCase):
+    def setUp(self):
+        _make_tenant()
+
+    def test_rewrites_and_stamps_untouched_platform_text(self):
+        _seed(_previous("el"))
+        _stamp(3)
+
+        _run()
+
+        assert (_body(), _page().legal_text_revision) == (_current("el"), 5)
+
+    def test_rewrites_the_english_platform_text_too(self):
+        """The admin offers revision 3's English text for an English
+        translation; one that is still that text is the platform's."""
+        for language in LANGUAGES:
+            _seed(_previous(language), language=language)
+
+        _run()
+
+        assert (
+            {language: _body(language) for language in LANGUAGES},
+            _page().legal_text_revision,
+        ) == ({language: _current(language) for language in LANGUAGES}, 5)
+
+    def test_moves_the_last_updated_date(self):
+        _seed(_previous("el"))
+        earlier = timezone.now() - timedelta(days=30)
+        ContentPage.objects.filter(slug="privacy").update(updated_at=earlier)
+
+        _run()
+
+        assert _page().updated_at > earlier
+
+    def test_stamps_a_page_already_on_the_new_text(self):
+        _seed(_current("el"))
+        updated_at = _page().updated_at
+
+        _run()
+
+        assert (_body(), _page().legal_text_revision, _page().updated_at) == (
+            _current("el"),
+            5,
+            updated_at,
+        )
+
+    def test_leaves_an_edited_platform_text_alone_and_unstamped(self):
+        edited = _previous("el").replace("Εισαγωγή", "Σκοπός")
+        _seed(edited)
+        _stamp(3)
+
+        _run()
+
+        assert (_body(), _page().legal_text_revision) == (edited, 3)
+
+    def test_a_merchant_translation_keeps_the_page_flagged(self):
+        english = "<p>Our own privacy policy.</p>"
+        _seed(_previous("el"))
+        _seed(english, language="en")
+        _stamp(3)
+
+        _run()
+
+        assert (_body(), _body("en"), _page().legal_text_revision) == (
+            _current("el"),
+            english,
+            3,
+        )
+
+    def test_an_empty_translation_does_not_block_the_stamp(self):
+        _seed(_previous("el"))
+        _seed("", language="en")
+
+        _run()
+
+        assert _page().legal_text_revision == 5
+
+    def test_skips_a_page_already_at_its_revision(self):
+        _seed(_previous("el"))
+        _stamp(5)
+
+        _run()
+
+        assert (_body(), _page().legal_text_revision) == (_previous("el"), 5)
+
+    def test_skips_the_public_schema(self):
+        """Seeded under the fallback identity, the one a schema without a
+        tenant row resolves to, so only the skip keeps it as it is."""
+        host, store = migration_module._SERVER_LOGS._fallback_identity()
+        previous = migration_module.PREVIOUS["el"]
+        seeded = previous.replace("{site_host}", host).replace(
+            "{store_name}", store
+        )
+        _seed(seeded)
+
+        _run(get_public_schema_name())
+
+        assert (_body(), _page().legal_text_revision) == (seeded, None)
+
+    def test_is_idempotent(self):
+        for language in LANGUAGES:
+            _seed(_previous(language), language=language)
+
+        _run()
+        once = (_body("el"), _body("en"), _page().legal_text_revision)
+        _run()
+
+        assert (_body("el"), _body("en"), _page().legal_text_revision) == once
+
+    def test_a_store_without_the_page_is_left_as_it_is(self):
+        _run()
+
+        assert not ContentPage.objects.filter(slug="privacy").exists()
+
+
+class TestPrivacyBackupsRetentionPurgesTheStorefront(TestCase):
+    """The migration saves through the historical models, which no cache
+    receiver hears, so it marks the content surface stale itself."""
+
+    def setUp(self):
+        _make_tenant()
+
+    def test_a_rewrite_marks_the_content_pages_stale(self):
+        _seed(_previous("el"))
+
+        with mock.patch.object(migration_module, "mark_model_stale") as mark:
+            _run()
+
+        assert mark.call_args_list == [mock.call(ContentPage)]
+
+    def test_a_store_whose_page_did_not_change_purges_nothing(self):
+        _seed("<p>The merchant's own policy.</p>")
+
+        with mock.patch.object(migration_module, "mark_model_stale") as mark:
+            _run()
+
+        assert mark.call_args_list == []
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_new_text_survives_the_sanitiser(language):
+    """Otherwise a rewritten page would not equal the text a later
+    rollout compares it with."""
+    assert sanitize_html(_current(language)) == _current(language)

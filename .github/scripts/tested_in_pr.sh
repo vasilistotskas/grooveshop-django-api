@@ -47,16 +47,24 @@ status=$(gh api "repos/$GITHUB_REPOSITORY/compare/$before...$head" --jq .status)
 [[ $status == ahead || $status == identical ]] \
   || untested "PR head $head is $status of the previous tip $before"
 
+# Each tree is assigned on its own line, so a failed read aborts here
+# (``set -e``): inside ``[[ $(a) == $(b) ]]`` a failure is not seen, and two
+# failed reads would compare equal (empty) and certify the push.
 tree() { gh api "repos/$GITHUB_REPOSITORY/commits/$1" --jq .commit.tree.sha; }
-[[ $(tree "$sha") == $(tree "$head") ]] \
+sha_tree=$(tree "$sha")
+head_tree=$(tree "$head")
+[[ $sha_tree =~ ^[0-9a-f]{40}$ && $head_tree =~ ^[0-9a-f]{40}$ ]] \
+  || { echo "cannot read the trees of $sha and $head" >&2; exit 1; }
+[[ $sha_tree == "$head_tree" ]] \
   || untested "the merged tree differs from PR head $head"
 
 # A green run is not enough: a pull request that changes only ignored paths
 # runs this workflow green with every test job skipped. The run counts only
 # when the jobs that test code ran and succeeded in its LATEST attempt (a job
 # cancelled and then re-run counts by its re-run). ``skipped`` is not enough.
-# Any API error aborts the script (``set -e``): no output, so ``tested`` is
-# unset, and the workflow runs everything.
+# Any API error aborts the script (``set -e``, and a tree that is not a
+# 40-digit sha is an error too): no output, so ``tested`` is unset, and the
+# workflow runs everything.
 #
 # ``REQUIRED_JOBS`` is the names of the jobs in the gate's ``needs`` that
 # test code; tests/unit/core/test_release_target_ignores.py fails when it

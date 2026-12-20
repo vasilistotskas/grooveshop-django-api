@@ -21,8 +21,12 @@ class Command(BaseCommand):
         parser.add_argument(
             "--output-dir",
             type=str,
-            default="backups",
-            help="Directory to store backup files (relative to project root)",
+            default=settings.DATABASE_DUMP_DIR,
+            help=(
+                "Directory to store backup files (relative to project "
+                "root). Keep it under the default: only there is a dump "
+                "on the backed-up volume and pruned."
+            ),
         )
         parser.add_argument(
             "--filename",
@@ -70,10 +74,9 @@ class Command(BaseCommand):
         # pg_dump ``--file`` creates the output before it connects, so a
         # dump that aborts (server version mismatch, auth, timeout) leaves
         # a zero-byte or truncated file behind. Left in place it is
-        # indistinguishable from a backup in a directory listing and it
-        # displaces real dumps inside cleanup_old_backups' retention
-        # window — prod held eight empty nightly files and no valid
-        # scheduled backup on 2026-09-02.
+        # indistinguishable from a backup in a directory listing — prod
+        # held eight empty nightly files and no valid scheduled backup on
+        # 2026-09-02.
         if backup_path is not None:
             backup_path.unlink(missing_ok=True)
 

@@ -6,11 +6,12 @@ on:
   # Branch builds for the multi-tenant staging dry-run: semantic-release
   # only cuts versions on main, so images off other branches are minted
   # by dispatching this workflow on the branch ref with an explicit tag
-  # (e.g. vX.Y.Z-mt.1).
+  # (e.g. vX.Y.Z-mt.1). The tag must carry a pre-release suffix: a dispatch
+  # can never push over a release's own tag (vX.Y.Z).
   workflow_dispatch:
     inputs:
       image_tag:
-        description: "Explicit image tag for branch builds (e.g. v1.2.3-mt.1)"
+        description: "Explicit image tag for branch builds, with a pre-release suffix (e.g. v1.2.3-mt.1)"
         required: true
         type: string
 
@@ -27,6 +28,18 @@ jobs:
       contents: read
       security-events: write
     steps:
+      # Before any login or push. The pattern is in the step so the test
+      # (tests/unit/core/test_github_workflows.py) runs the real thing.
+      - name: Refuse a dispatched tag that could overwrite a release
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          if [[ ! $IMAGE_TAG =~ ^v[0-9]+\.[0-9]+\.[0-9]+-[a-z0-9.]+$ ]]; then
+            echo "::error::image_tag must be a pre-release tag such as v1.2.3-mt.1: a release tag (vX.Y.Z) is only ever pushed by its release."
+            exit 1
+          fi
+
       - name: Check out the repo
         uses: actions/checkout@v7
 
@@ -57,9 +70,10 @@ jobs:
             gro0ve/grooveshop-django-api
             ghcr.io/${{ github.repository }}
           # Releases keep the default tag derivation (the release tag);
-          # dispatched branch builds use the explicit input tag only.
+          # dispatched branch builds use the explicit input tag only, even
+          # when dispatched on a tag ref.
           tags: |
-            type=ref,event=tag
+            type=ref,event=tag,enable=${{ github.event_name == 'release' }}
             type=raw,value=${{ inputs.image_tag }},enable=${{ github.event_name == 'workflow_dispatch' }}
 
       # Single build+push, then scan the pushed image. The Trivy scan

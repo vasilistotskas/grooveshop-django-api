@@ -332,6 +332,30 @@ def served_text(translation: ContentPageTranslation) -> LegalText:
     )
 
 
+def served_content_page_versions() -> dict[str, str]:
+    """The ``"<slug>:<language_code>" -> content_hash`` map of every
+    published content page translation in the current schema whose served
+    text shows something (``LegalText.is_text``).
+
+    Reads the same ``ContentPage.objects.published()`` queryset and
+    ``served_text`` rendering as ``LegalDocumentVersion.objects.in_force``,
+    so a Django release that changes a generated block changes this map
+    even when no database row was written.
+    """
+    versions: dict[str, str] = {}
+    pages = ContentPage.objects.published().with_translations().order_by("slug")
+    for page in pages:
+        for translation in sorted(
+            page.translations.all(), key=lambda row: row.language_code
+        ):
+            text = served_text(translation)
+            if text.is_text:
+                versions[f"{page.slug}:{translation.language_code}"] = (
+                    text.content_hash
+                )
+    return versions
+
+
 class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
     def in_force(self, slug: str, language_code: str) -> LegalDocumentVersion:
         """The text of legal page *slug* a shopper reads in

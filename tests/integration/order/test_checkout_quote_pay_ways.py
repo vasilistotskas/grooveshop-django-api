@@ -51,6 +51,7 @@ from tests.utils.checkout_quote import (
     _quote,
     _store_settings,
 )
+from tests.utils.legal import shown_legal_documents
 from tests.utils.redis import private_cache
 from user.factories import UserAccountFactory
 
@@ -252,6 +253,7 @@ class TestPayWaysAreJudgedOnce:
             **_address(checkout),
             "pay_way_id": pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
         }
         del body["shipping_kind"]
 
@@ -580,6 +582,14 @@ class TestGiftCardGuessesAreBudgeted:
                     **_address(checkout),
                     "pay_way_id": checkout.pay_way.id,
                     "terms_accepted": "true",
+                    # A list in a form body, by its indexed keys.
+                    **{
+                        f"legal_documents[{index}]{key}": value
+                        for index, document in enumerate(
+                            shown_legal_documents()
+                        )
+                        for key, value in document.items()
+                    },
                     "expected_cart_digest": quote["cartDigest"],
                     # A nested field in a form body, by its dotted keys.
                     **{

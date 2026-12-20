@@ -321,7 +321,8 @@ PLATFORM_RECIPIENTS: tuple[Recipient, ...] = (
         "Cloudflare, Inc.",
         _(
             "Delivers the site and protects it from attacks: every request "
-            "passes through its network."
+            "passes through its network. It also stores the platform's "
+            "encrypted backups, in the EU."
         ),
         YES_USA,
     ),

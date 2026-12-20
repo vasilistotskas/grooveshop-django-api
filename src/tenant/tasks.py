@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-import celery
 from django import db as django_db
 from django import urls as django_urls
 from django.conf import settings
@@ -28,7 +27,7 @@ from core.retry import (
     TRANSIENT_HTTP_ERRORS,
     TRANSIENT_NETWORK_ERRORS,
 )
-from core.tasks import backup_database_task, cleanup_old_backups
+from core.tasks import backup_database_task
 from devtools import tasks as devtools_tasks
 from emails.send import send_email
 from order.enum.status import PaymentStatus
@@ -895,6 +894,35 @@ def monitor_system_health():
 
 @celery_app.task(
     base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def alert_failed_database_backup(task_id: str) -> None:
+    """Mail the operators that a nightly dump failed for good.
+
+    The ``link_error`` of the dump ``scheduled_database_backup`` queues.
+    Celery calls an errback only when the task ends in FAILURE, never on
+    a retry, and applies one that takes a single argument as a task of
+    its own, given the failed task's id; it stores the failure in the
+    result backend before it calls the errbacks, so the error is read
+    from there. A dump run by hand links no errback and alerts no one.
+    """
+    outcome = celery_app.AsyncResult(task_id)
+    failure = outcome.result
+    if isinstance(failure, BaseException):
+        error = describe_error(failure)
+    else:
+        error = (
+            f"Task {task_id} failed; the result backend holds no error "
+            f"for it (state {outcome.state})"
+        )
+    send_email("platform.backup_failed", BackupFailed(error=error))
+
+
+@celery_app.task(
+    base=MonitoredTask,
     name="core.tasks.scheduled_database_backup",
     max_retries=2,
     autoretry_for=TRANSIENT_ERRORS,
@@ -907,21 +935,23 @@ def scheduled_database_backup():
 
         logger.info("Starting scheduled database backup")
 
-        # Use Celery chain to avoid blocking the worker with .get()
-        celery.chain(
-            backup_database_task.s(
-                output_dir="backups/scheduled",
-                filename=filename,
-                compress=True,
-                format_type="custom",
-            ),
-            cleanup_old_backups.si(days=7, backup_dir="backups/scheduled"),
-        ).apply_async()
+        # Queued, not run here, so the worker is not held by pg_dump. Old
+        # dumps are pruned by ``cleanup-old-backups`` on its own schedule.
+        # A dump that fails for good alerts through its errback.
+        backup_database_task.apply_async(
+            kwargs={
+                "output_dir": f"{settings.DATABASE_DUMP_DIR}/scheduled",
+                "filename": filename,
+                "compress": True,
+                "format_type": "custom",
+            },
+            link_error=alert_failed_database_backup.s(),
+        )
 
-        logger.info("Scheduled database backup chain dispatched")
+        logger.info("Scheduled database backup dispatched")
         return {
             "status": "dispatched",
-            "message": "Backup task chain started",
+            "message": "Backup task started",
             "filename": filename,
         }
 

@@ -23,6 +23,7 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from region.factories import RegionFactory
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
+from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -47,6 +48,7 @@ def _create_payload(**overrides):
     data = {
         "pay_way_id": pay_way.id,
         "terms_accepted": True,
+        "legal_documents": UNJUDGED_LEGAL_DOCUMENTS,
         # The serializer checks the shape alone; no quote is compared here.
         "expected_total": UNQUOTED,
         "expected_cart_digest": UNQUOTED_DIGEST,

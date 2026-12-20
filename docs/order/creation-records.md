@@ -306,7 +306,9 @@ at the terms of this placement.
   `null_characters_not_allowed` or `surrogate_characters_not_allowed`
   beside it), a null entry `null` (the index holds `[{code: "null"}]`),
   and any other entry that is not an object (a number, a string, a list)
-  `invalid` under the index's `nonFieldErrors`. The list is refused under `fields.legalDocuments`:
+  `invalid` under the index's `nonFieldErrors`. The list is required and
+  refused under `fields.legalDocuments`: left out `required` (judged before
+  the rest of the body, so nothing else is reported and nothing is written),
   null `null`, a slug named twice `legal_document_repeated`, one left out
   (an empty list included) `legal_document_missing`. A form or multipart body names them by
   index (`legalDocuments[0]slug`, `legalDocuments[0]contentHash`); any other
@@ -329,16 +331,38 @@ at the terms of this placement.
   their new hashes. The version rows the comparison resolved stay: they are
   the texts in force, shared by every acceptance of them. The order-create
   throttles run before any view code, so a refused request counts against
-  them as any other.
+  them as any other. A Django release can also change a generated block
+  without a store write, leaving cached content-page responses with old
+  hashes until they expire. An operator runs
+  `uv run python manage.py purge_changed_content_pages --all-tenants`
+  (`src/page_config/management/commands/purge_changed_content_pages.py`)
+  after a deploy. It compares each store's `served_content_page_versions()`
+  against the last recorded map in the store's cache. When the map is
+  missing or differs, it purges `ContentPage`'s surfaces in-process through
+  `CacheService.purge` and records the new map only once the purge returns
+  with no failed surface.
+  It prints `purged (no record)` for a missing map or
+  `purged (pages changed: <n>)` for a changed map, counting each page once
+  across translations.
+  The Cloudflare edge purge is the one part left to a later step:
+  `CacheService.purge` queues it via `core.cache.edge.schedule_purge`.
+  If a database error prevents reading a store's pages, Redis refuses a
+  map read or write, a surface fails or the purge raises, the command
+  reports the failure on stderr and continues checking the other stores.
+  It lists all failed stores and exits with code 1 after the last check.
+  The next run purges again wherever the map is missing or differs.
+  Exit code 3 (`NO_ACTIVE_TENANTS_RETURNCODE`) means `--all-tenants`
+  matched no active store, so nothing was checked and nothing failed. No
+  deploy hook runs it yet.
   - **A code, not an enum value.** As `cart_changed`,
     `legal_document_changed` is sent under `error.type`
     `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)
     until the storefront and the gateway in production list it.
-  - **Two releases.** The field is optional in its first release: without
-    it the order records the texts in force, as before. It becomes required
-    once the storefront and the agent gateway in production and staging send
-    it on every order (the accepted break "a request field every live
-    consumer already sends becomes required", `api-contract/README.md`).
+  - **Required.** A request without `legalDocuments` is refused like any
+    other missing field, with no fallback to the texts in force: an order
+    records only texts its buyer was shown. The storefront sends it on
+    every order, and so does the agent gateway (an empty list when its
+    render read none, refused `legal_document_missing`).
 - **How.** `source` is `agent_checkout` when the request carries the
   agent gateway's shared secret (`X-Internal-Gateway`,
   `is_internal_caller`), whose UCP/ACP checkouts link both documents for

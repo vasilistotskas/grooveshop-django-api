@@ -18,6 +18,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.core.mail import EmailMultiAlternatives
 from django.db import connection
 
 from emails.gates import CarrierGate, FeatureGate, ScheduleGate, StoreSwitchGate
@@ -146,3 +147,20 @@ class HeldTransport:
         self.sending.set()
         assert self.release.wait(self.wait)
         return self.real(message, *args, **kwargs)
+
+
+def fails_for(address: str, error: Exception, *, times: int):
+    """Sending to *address* raises *error* the first *times* times; every
+    other message is sent."""
+    send = EmailMultiAlternatives.send
+    left = [times]
+
+    def fail(message, fail_silently=False):
+        if message.to == [address] and left[0] > 0:
+            left[0] -= 1
+            raise error
+        return send(message, fail_silently)
+
+    return patch.object(
+        EmailMultiAlternatives, "send", autospec=True, side_effect=fail
+    )

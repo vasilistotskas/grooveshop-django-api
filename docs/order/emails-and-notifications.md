@@ -121,7 +121,16 @@ attachments.
 `review_links` list: one "Write a review" link per distinct product still
 to review (`order.emails._review_links`),
 to the product page with the `#write-review` fragment that opens the
-storefront's review form. It is empty when the store's `product_reviews`
+storefront's review form. Each item also carries `image_url`, an absolute
+128×128 JPEG rendition URL of the product's main photo on the store's
+assets host (`core.utils.tenant_urls.email_product_thumbnail_url`, on the
+host `get_tenant_assets_base_url` resolves once per email, falling
+back to `MEDIA_STREAM_BASE_URL` when the store has no dedicated `assets*`
+domain), or `None` when the product has no main image (and for the
+admin's sample preview, whose stand-in products are unsaved); the three
+HTML templates render the list through `emails/base/_review_links.html`,
+showing a 64×64 decorative thumbnail (`alt=""`: the product name is
+printed beside it) and omitting the image entirely when absent. It is empty when the store's `product_reviews`
 feature is off, or when `PRODUCT_REVIEWS_PURCHASE_REQUIRED` is on and the
 order has no account (a guest order is never a verified purchase). The
 link and the review gate agree: a verified purchase

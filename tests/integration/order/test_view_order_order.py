@@ -32,6 +32,7 @@ from product.factories.product import ProductFactory
 from region.factories import RegionFactory
 from tests.utils import TestURLFixerMixin
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 
@@ -180,6 +181,7 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
         payload = {
             "pay_way_id": self.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "country_id": self.country.alpha_2,
             "region_id": self.region.alpha,
             "floor": FloorChoicesEnum.FIRST_FLOOR.value,
@@ -222,7 +224,11 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
 
         response = self.client.post(
             self.list_url,
-            {"email": "invalid-email", "phone": "invalid-phone"},
+            {
+                "email": "invalid-email",
+                "phone": "invalid-phone",
+                "legal_documents": shown_legal_documents(),
+            },
             format="json",
         )
 
@@ -670,6 +676,7 @@ class OnlineOrderCreationTestCase(APITestCase):
         data = {
             "pay_way_id": self.pay_way.id,
             "terms_accepted": True,
+            "legal_documents": shown_legal_documents(),
             "first_name": "John",
             "last_name": "Doe",
             "email": "john.doe@example.com",

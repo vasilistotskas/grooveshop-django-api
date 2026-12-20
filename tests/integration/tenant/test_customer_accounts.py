@@ -52,6 +52,7 @@ from tenant.customer_accounts import StoreSessionAuthentication
 from tenant.permissions import REFUSED_MESSAGE, IsCustomerAccountsEnabled
 from tests.utils.checkout import quoted_body
 from tests.utils.emails import open_email_gates  # noqa: F401
+from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
@@ -660,6 +661,7 @@ def test_a_guest_checks_out_on_a_store_without_accounts(
         "region_id": region.alpha,
         "pay_way_id": pay_way.id,
         "terms_accepted": True,
+        "legal_documents": shown_legal_documents(),
         "shipping_kind": "home_delivery",
     }
     headers = {"HTTP_X_CART_ID": str(cart.uuid)}

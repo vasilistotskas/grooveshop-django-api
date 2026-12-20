@@ -53,6 +53,20 @@ DATABASE_BACKUP_BEAT_ENTRIES = (
     "cleanup-old-backups",
 )
 
+# Where every database dump is written, relative to ``BASE_DIR``: the
+# backups volume (``/home/app/backups`` in the image), the one the
+# off-site backups copy. The nightly dump goes to its ``scheduled``
+# folder, a hand-run ``backup_database`` to the folder it is given.
+DATABASE_DUMP_DIR = "backups"
+# How long any file under ``DATABASE_DUMP_DIR`` is kept, whoever wrote
+# it and in whatever folder: ``cleanup-old-backups`` deletes older ones
+# every day, before the daily off-site backup copies the volume. The
+# privacy policy rests on it (``page_config.legal_texts.PRIVACY_BACKUPS_RETENTION``:
+# this, plus the 4 weekly restore points that copy the volume, is its
+# "about five weeks"), so a longer value changes that text first, as a
+# new ``LEGAL_TEXT_UPDATES`` revision.
+DATABASE_DUMP_RETENTION_DAYS = 7
+
 
 def hourly_under_debug(schedule):
     """``schedule``, or every hour under DEBUG: a developer's beat runs
@@ -84,12 +98,16 @@ def get_celery_beat_schedule():
             "task": "core.tasks.scheduled_database_backup",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
         },
+        # Daily and on its own, never chained to the dump: a week of
+        # failed dumps must not keep the older ones past their retention.
+        # The off-site backup copies the volume at 01:30 UTC
+        # (grooveshop-infrastructure, longhorn-system/setup/
+        # offsite-backup.yaml), which is 03:30 here in winter and 04:30
+        # in summer; 02:00 is before it in both, so it never copies a
+        # dump past its retention.
         "cleanup-old-backups": {
             "task": "core.tasks.cleanup_old_backups",
-            "schedule": hourly_under_debug(
-                SCHEDULE_PRESETS["weekly_sunday_5am"]
-            ),
-            "kwargs": {"days": 30, "backup_dir": "backups"},
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_2am"]),
         },
         "clear-duplicate-history": {
             "task": "tenant.tasks.fanout_clear_duplicate_history",

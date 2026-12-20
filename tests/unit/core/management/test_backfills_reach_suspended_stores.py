@@ -123,6 +123,8 @@ INCLUDE_SUSPENDED_STORES = {
     "reconcile_acs_order_status": False,
     # A readiness report before a store issues receipts, not a backfill.
     "mydata_readiness": False,
+    # Asks the storefront and the edge to drop the store's cached pages.
+    "purge_changed_content_pages": False,
 }
 
 

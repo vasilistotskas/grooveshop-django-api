@@ -43,3 +43,26 @@ def test_the_switch_covers_exactly_the_backup_entries():
     assert set(settings_module.DATABASE_BACKUP_BEAT_ENTRIES) == set(
         BACKUP_ENTRIES
     )
+
+
+def test_old_dumps_are_pruned_daily_before_the_offsite_copy(
+    monkeypatch,
+):
+    """Every day, never only after a dump that succeeded, and with no
+    folder or age of its own: ``cleanup_old_backups`` reads both from the
+    settings, so the retention the privacy policy states covers every
+    dump. 02:00 precedes the off-site backup, which copies the volume at
+    01:30 UTC (03:30 here in winter, 04:30 in summer)."""
+    monkeypatch.setattr(settings_module, "DEBUG", False)
+    monkeypatch.setattr(settings_module, "DATABASE_BACKUPS_ENABLED", True)
+
+    schedule = settings_module.get_celery_beat_schedule()
+
+    assert schedule["cleanup-old-backups"] == {
+        "task": "core.tasks.cleanup_old_backups",
+        "schedule": settings_module.SCHEDULE_PRESETS["daily_2am"],
+    }
+    assert (
+        schedule["scheduled-database-backup"]["schedule"]
+        == settings_module.SCHEDULE_PRESETS["daily_3am"]
+    )

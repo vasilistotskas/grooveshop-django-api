@@ -22,6 +22,7 @@ from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsStationFactory
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 from tests.utils.checkout_quote import _checkout
+from tests.utils.legal import shown_legal_documents
 from tests.utils.locker_orders import (
     BUYER,
     HOME,
@@ -90,6 +91,7 @@ class TestALockerOnBoxNowsLiveNetwork:
                 "country_id": locker_checkout.country.alpha_2,
                 "pay_way_id": locker_checkout.pay_way.id,
                 "terms_accepted": True,
+                "legal_documents": shown_legal_documents(),
                 "shipping_kind": "pickup_point",
                 "shipping_provider_code": "boxnow",
                 "boxnow_locker_id": "4",

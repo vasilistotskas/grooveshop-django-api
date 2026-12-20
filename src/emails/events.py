@@ -15,10 +15,9 @@ without a sender of its own. A suppression records that team, and only a
 removal by the same team lifts it.
 
 ``suppression.removed`` is about an address, not a message: it carries no
-tags, and clears that team's holds of the address (``removed``), run by
-its own task. This release registers the task and its receiver still drops
-the event: a worker of the release before would drop the task's name while
-the two roll side by side, so the next release queues it (django#1130).
+tags, and clears that team's holds of the address (``removed``). The
+receiver queues it as its own task with the address's hash
+(``removal_of``), never through ``route``.
 """
 
 from __future__ import annotations
@@ -57,6 +56,10 @@ logger = logging.getLogger(__name__)
 _TOKEN = re.compile(r"[A-Za-z_]{1,64}")
 
 PERMANENT = "Permanent"
+#: An address taken off the team's suppression list in Resend's dashboard,
+#: where the platform's operators remove it
+#: (https://resend.com/docs/webhooks/suppressions/removed).
+SUPPRESSION_REMOVED = "suppression.removed"
 
 #: The events about a message we sent, the only ones applied
 #: (https://resend.com/docs/webhooks/event-types). ``email.received`` is
@@ -171,19 +174,26 @@ def queued_form(payload: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _is_time(value: Any) -> bool:
-    """An ISO 8601 time with a zone that names a real moment:
+    return _moment(value) is not None
+
+
+def _moment(value: Any) -> datetime | None:
+    """*value* as the moment it names, or ``None`` unless it is an ISO 8601
+    time with a zone that names a real moment:
     ``parse_datetime`` answers ``None`` for another format (a bare date
     included) and raises ``ValueError`` for a well-formed impossible one
     (``2026-02-31T12:00:00Z``). A time without a zone, a bare date included
     (``parse_datetime`` reads it as midnight), is refused: it would be stored
     as a moment the provider never named."""
     if not isinstance(value, str):
-        return False
+        return None
     try:
         parsed = parse_datetime(value)
     except ValueError:
-        return False
-    return parsed is not None and timezone.is_aware(parsed)
+        return None
+    if parsed is None or not timezone.is_aware(parsed):
+        return None
+    return parsed
 
 
 def _is_uuid(value: Any) -> bool:
@@ -276,6 +286,22 @@ def route(svix_id: str, payload: dict[str, Any]) -> bool:
         return False
     with schema_context(schema):
         return process(svix_id, payload, team=team)
+
+
+def removal_of(payload: dict[str, Any]) -> tuple[str, str] | None:
+    """``(address hash, time)`` of a ``suppression.removed`` event, the
+    only parts of it :func:`removed` needs, or ``None`` when it names no
+    address or no time with a zone (:func:`_moment`) and is dropped, a
+    malformed one too (a ``data`` that is not an object). The receiver
+    queues these, never the address: a task's arguments reach its failure
+    log and stored row."""
+    data = payload.get("data")
+    address = data.get("email") if isinstance(data, dict) else None
+    removed_at = _moment(payload.get("created_at"))
+    if not isinstance(address, str) or not address or removed_at is None:
+        logger.warning("Suppression removal dropped: no address or no time")
+        return None
+    return optout.address_hash(address), removed_at.isoformat()
 
 
 def removed(key: str, removed_at: datetime) -> None:

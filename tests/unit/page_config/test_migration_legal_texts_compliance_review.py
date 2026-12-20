@@ -103,19 +103,31 @@ def _body(slug: str, language: str = LANGUAGE) -> str:
 
 class TestMigrationCopiesMatchTheLiveText(TestCase):
     """New stores are seeded from ``legal_texts``; migrated stores get the
-    migration's copies. Both must be the same text at the same revision."""
+    migration's copies. Both must be the same text at the same revision,
+    or the copy must be the text a later revision brings forward."""
 
-    def test_each_rewrite_is_the_live_document_at_its_revision(self):
-        live = {
-            update.slug: update.revision
-            for update in LEGAL_TEXT_UPDATES
-            if update.replaces_document
-        }
+    def test_each_rewrite_is_the_live_document_or_brought_forward(self):
+        newest = {update.slug: update for update in LEGAL_TEXT_UPDATES}
+        backups = importlib.import_module(
+            "page_config.migrations.0043_privacy_backups_retention"
+        )
 
         assert {
             slug: (revision, LEGAL_DOCUMENTS[slug]["body"])
-            for slug, revision in live.items()
-        } == migration_module.REWRITES
+            for slug, (revision, _text) in migration_module.REWRITES.items()
+            if newest[slug].revision == revision
+        } == {
+            slug: rewrite
+            for slug, rewrite in migration_module.REWRITES.items()
+            if slug != "privacy"
+        }
+        # Revision 5 changed the privacy policy after it: a page this
+        # migration left on revision 3 is not stranded there.
+        assert migration_module.REWRITES["privacy"] == (
+            3,
+            backups.PREVIOUS["el"],
+        )
+        assert newest["privacy"].revision == backups.REVISION
 
     def test_the_previous_texts_are_the_seeded_ones(self):
         assert migration_module.PREVIOUS["terms"] == (
@@ -230,12 +242,18 @@ class TestLegalTextsRewrite(TestCase):
         ) == (_previous("privacy"), 3, updated_at)
 
     def test_skips_the_public_schema(self):
-        _seed("terms", _previous("terms"))
+        """Seeded under the fallback identity, the one a schema without a
+        tenant row resolves to, so only the skip keeps it as it is."""
+        fallback = migration_module._SERVER_LOGS._fallback_identity()
+        seeded = _previous("terms", *fallback)
+        _seed("terms", seeded)
 
         _run(get_public_schema_name())
 
-        assert _body("terms") == _previous("terms")
-        assert _page("terms").legal_text_revision is None
+        assert (_body("terms"), _page("terms").legal_text_revision) == (
+            seeded,
+            None,
+        )
 
     def test_is_idempotent(self):
         for slug in SLUGS:

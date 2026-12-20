@@ -1,3 +1,4 @@
+import errno
 import os
 import shutil
 import tempfile
@@ -493,8 +494,7 @@ class TestBackupDatabaseTask:
         mock_call_command.side_effect = CommandError("Backup failed")
 
         # Must propagate: a swallowed CommandError reported SUCCESS to
-        # Celery and let the chained cleanup prune old backups after a
-        # failed dump.
+        # Celery, so a failed dump showed nowhere.
         with pytest.raises(CommandError, match="Backup failed"):
             backup_database_task()
 
@@ -518,89 +518,149 @@ class TestBackupDatabaseTask:
         assert result["backup_file"] is None
 
 
+def _dump(root: Path, name: str, age: timedelta) -> Path:
+    path = root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(b"dump")
+    mtime = (timezone.now() - age).timestamp()
+    os.utime(path, (mtime, mtime))
+    return path
+
+
+def _left(root: Path) -> set[str]:
+    return {
+        str(path.relative_to(root))
+        for path in root.rglob("*")
+        if path.is_file()
+    }
+
+
 class TestCleanupOldBackupsTask:
-    @patch("core.tasks.Path")
-    @patch("core.tasks.logger")
-    @override_settings(BASE_DIR="/test/base")
-    def test_cleanup_old_backups_success(self, mock_logger, mock_path):
-        mock_backup_dir = Mock()
-        mock_backup_dir.exists.return_value = True
+    """One retention for every file under the dump folder, in any folder:
+    what the privacy policy's backup retention rests on."""
 
-        old_file = Mock()
-        old_file.is_file.return_value = True
-        old_file.name = "old_backup.sql"
-        old_file.stat.return_value.st_mtime = (
-            timezone.now() - timedelta(days=40)
-        ).timestamp()
-        old_file.stat.return_value.st_size = 1024
+    @pytest.fixture
+    def dumps(self, settings, tmp_path):
+        settings.BASE_DIR = tmp_path
+        settings.DATABASE_DUMP_DIR = "backups"
+        settings.DATABASE_DUMP_RETENTION_DAYS = 7
+        return tmp_path / "backups"
 
-        recent_file = Mock()
-        recent_file.is_file.return_value = True
-        recent_file.name = "recent_backup.sql"
-        recent_file.stat.return_value.st_mtime = (
-            timezone.now() - timedelta(days=10)
-        ).timestamp()
-
-        mock_backup_dir.iterdir.return_value = [old_file, recent_file]
-
-        # Mock Path() to handle is_absolute() and division operator
-        mock_path_instance = Mock()
-        mock_path_instance.is_absolute.return_value = False
-        mock_path_instance.__truediv__ = Mock(return_value=mock_backup_dir)
-        mock_path.return_value = mock_path_instance
-
-        result = cleanup_old_backups(days=30, backup_dir="backups")
-
-        assert result["status"] == "success"
-        assert result["deleted_count"] == 1
-        assert result["total_size_freed"] == 1024
-        old_file.unlink.assert_called_once()
-        recent_file.unlink.assert_not_called()
-
-    @patch("core.tasks.Path")
-    @patch("core.tasks.logger")
-    @override_settings(BASE_DIR="/test/base")
-    def test_cleanup_old_backups_no_directory(self, mock_logger, mock_path):
-        mock_backup_dir = Mock()
-        mock_backup_dir.exists.return_value = False
-
-        # Mock Path() to handle is_absolute() and division operator
-        mock_path_instance = Mock()
-        mock_path_instance.is_absolute.return_value = False
-        mock_path_instance.__truediv__ = Mock(return_value=mock_backup_dir)
-        mock_path.return_value = mock_path_instance
+    def test_prunes_a_root_dump_past_the_retention(self, dumps):
+        _dump(dumps, "backup_20261201_120000.dump", timedelta(days=7, hours=1))
+        _dump(dumps, "backup_20261215_120000.dump", timedelta(days=6))
 
         result = cleanup_old_backups()
 
-        assert result["status"] == "skipped"
-        assert result["reason"] == "backup directory not found"
-        mock_logger.warning.assert_called()
+        assert (result["deleted_count"], _left(dumps)) == (
+            1,
+            {"backup_20261215_120000.dump"},
+        )
 
-    @patch("core.tasks.Path")
-    @patch("core.tasks.logger")
-    @override_settings(BASE_DIR="/test/base")
-    def test_cleanup_old_backups_file_error(self, mock_logger, mock_path):
-        mock_backup_dir = Mock()
-        mock_backup_dir.exists.return_value = True
-
-        error_file = Mock()
-        error_file.is_file.return_value = True
-        error_file.name = "error_backup.sql"
-        error_file.stat.side_effect = OSError("Permission denied")
-
-        mock_backup_dir.iterdir.return_value = [error_file]
-
-        # Mock Path() to handle is_absolute() and division operator
-        mock_path_instance = Mock()
-        mock_path_instance.is_absolute.return_value = False
-        mock_path_instance.__truediv__ = Mock(return_value=mock_backup_dir)
-        mock_path.return_value = mock_path_instance
+    def test_prunes_a_nested_dump_past_the_retention(self, dumps):
+        """A hand-run dump in a folder of its own was never pruned."""
+        _dump(dumps, "window389/pre389.dump", timedelta(days=7, hours=1))
+        _dump(dumps, "scheduled/old.dump", timedelta(days=7, hours=1))
+        _dump(dumps, "scheduled/new.dump", timedelta(days=1))
 
         result = cleanup_old_backups()
 
-        assert result["status"] == "success"
-        assert result["deleted_count"] == 0
-        mock_logger.error.assert_called()
+        assert (result["deleted_count"], _left(dumps)) == (
+            2,
+            {"scheduled/new.dump"},
+        )
+
+    def test_keeps_every_dump_inside_the_retention(self, dumps):
+        _dump(dumps, "root.dump", timedelta(days=6, hours=23))
+        _dump(dumps, "manual/nested.dump", timedelta(days=6, hours=23))
+
+        result = cleanup_old_backups()
+
+        assert (result["deleted_count"], _left(dumps)) == (
+            0,
+            {"root.dump", "manual/nested.dump"},
+        )
+
+    def test_reads_the_retention_setting(self, dumps, settings):
+        settings.DATABASE_DUMP_RETENTION_DAYS = 3
+        _dump(dumps, "four_days.dump", timedelta(days=4))
+        _dump(dumps, "two_days.dump", timedelta(days=2))
+
+        cleanup_old_backups()
+
+        assert _left(dumps) == {"two_days.dump"}
+
+    def test_leaves_files_outside_the_dump_folder(self, dumps, tmp_path):
+        _dump(tmp_path, "mediafiles/old.jpg", timedelta(days=30))
+
+        cleanup_old_backups()
+
+        assert _left(tmp_path) == {"mediafiles/old.jpg"}
+
+    @patch("core.tasks.logger")
+    def test_no_directory_is_skipped(self, mock_logger, dumps):
+        result = cleanup_old_backups()
+
+        assert (result["status"], result["reason"]) == (
+            "skipped",
+            "backup directory not found",
+        )
+        mock_logger.warning.assert_called_once()
+
+    @patch("core.tasks.logger")
+    def test_a_file_that_cannot_be_deleted_is_logged(self, mock_logger, dumps):
+        _dump(dumps, "locked.dump", timedelta(days=8))
+
+        with patch.object(Path, "unlink", side_effect=OSError("denied")):
+            result = cleanup_old_backups()
+
+        assert (result["status"], result["deleted_count"]) == ("success", 0)
+        mock_logger.error.assert_called_once_with(
+            "Error processing backup file locked.dump: denied"
+        )
+
+    @staticmethod
+    def _deny_listing(denied: Path):
+        """``os.scandir`` raises ``PermissionError`` for ``denied`` only, as
+        a folder at mode 000 does (a chmod would not bind a root runner)."""
+        real_scandir = os.scandir
+
+        def scandir(path):
+            if os.fspath(path) == str(denied):
+                raise PermissionError(errno.EACCES, "denied", str(denied))
+            return real_scandir(path)
+
+        return patch("os.scandir", side_effect=scandir)
+
+    def test_a_folder_it_cannot_list_fails_the_run_after_pruning_the_rest(
+        self, dumps
+    ):
+        """``rglob`` hid the error: the run said "success" with the
+        folder's expired dumps still on the volume."""
+        _dump(dumps, "open/old.dump", timedelta(days=8))
+        _dump(dumps, "locked/old.dump", timedelta(days=8))
+        locked = dumps / "locked"
+
+        with self._deny_listing(locked), pytest.raises(OSError) as raised:
+            cleanup_old_backups()
+
+        assert str(raised.value) == (
+            "Cleaned up 1 old backup files, freed 4 bytes, but could not "
+            f"read 1 folder(s), so their dumps were not checked: {locked}"
+        )
+        assert _left(dumps) == {"locked/old.dump"}
+
+    def test_an_unreadable_dump_folder_fails_the_run(self, dumps):
+        _dump(dumps, "old.dump", timedelta(days=8))
+
+        with self._deny_listing(dumps), pytest.raises(OSError) as raised:
+            cleanup_old_backups()
+
+        assert str(raised.value) == (
+            "Cleaned up 0 old backup files, freed 0 bytes, but could not "
+            f"read 1 folder(s), so their dumps were not checked: {dumps}"
+        )
+        assert _left(dumps) == {"old.dump"}
 
 
 class TestValidateTaskConfiguration:

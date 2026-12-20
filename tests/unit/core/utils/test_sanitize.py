@@ -4,7 +4,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from core.utils.sanitize import (
+    BLOG_POST_MIDDLE_SLOT,
+    BUILDER_SLOT_ATTR,
     drop_empty_headings,
+    empty_builder_slots,
     has_visible_content,
     is_allowed_embed_url,
     lost_content,
@@ -253,6 +256,7 @@ _ATTRIBUTE_VALUES = {
     "id": ["_anchor_2"],
     "title": ["t"],
     "target": ["_blank"],
+    "data-builder-slot": [BLOG_POST_MIDDLE_SLOT, "other"],
     "data-x": ["1"],
     "onclick": ["alert(1)"],
 }
@@ -375,3 +379,130 @@ class TestHasVisibleContent(unittest.TestCase):
         ):
             with self.subTest(html=html):
                 self.assertTrue(has_visible_content(html))
+
+
+_MARKER = f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"></div>'
+
+
+class TestBuilderSlotMarker(unittest.TestCase):
+    def test_empty_marker_is_kept_with_its_end_tag(self):
+        html = f"<p>before</p>{_MARKER}<p>after</p>"
+
+        self.assertEqual(lost_content(html), [])
+        self.assertEqual(sanitize_html(html), html)
+        self.assertEqual(empty_builder_slots(html), html)
+
+    def test_padded_marker_is_accepted_and_emptied(self):
+        for padding in (
+            "&nbsp;",
+            "<br>",
+            "<br />",
+            " \n\t ",
+            " &nbsp; <br> ",
+            "<p>&nbsp;</p>",
+            "<p><br></p>",
+            "<span></span>",
+            "<p> </p><p><br></p>",
+        ):
+            with self.subTest(padding=padding):
+                html = (
+                    f"<p>a</p><div {BUILDER_SLOT_ATTR}="
+                    f'"{BLOG_POST_MIDDLE_SLOT}">{padding}</div><p>b</p>'
+                )
+                self.assertEqual(lost_content(html), [])
+                self.assertEqual(
+                    empty_builder_slots(sanitize_html(html)),
+                    f"<p>a</p>{_MARKER}<p>b</p>",
+                )
+
+    def test_marker_holding_text_or_heading_is_refused_and_emptied_on_normalise(
+        self,
+    ):
+        for inner in (
+            "hello",
+            "<h2>Heading</h2>",
+            "text<h2>Heading</h2>",
+            "<div>nested</div>",
+            '<img src="https://x.test/a.png">',
+        ):
+            with self.subTest(inner=inner):
+                html = (
+                    f"<p>a</p><div {BUILDER_SLOT_ATTR}="
+                    f'"{BLOG_POST_MIDDLE_SLOT}">{inner}</div><p>b</p>'
+                )
+                self.assertEqual(
+                    lost_content(html), [f"<div {BUILDER_SLOT_ATTR}>"]
+                )
+                self.assertEqual(
+                    empty_builder_slots(sanitize_html(html)),
+                    f"<p>a</p>{_MARKER}<p>b</p>",
+                )
+
+    def test_self_closed_marker_before_content_is_refused(self):
+        html = (
+            f"<p>before</p>"
+            f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"/>'
+            f"<p>after</p>"
+        )
+
+        self.assertEqual(lost_content(html), [f"<div {BUILDER_SLOT_ATTR}>"])
+
+    def test_other_slot_value_or_non_div_tag_drops_attribute(self):
+        cases = (
+            (
+                f'<div {BUILDER_SLOT_ATTR}="other">keep</div>',
+                "<div>keep</div>",
+            ),
+            (
+                f'<p {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">keep</p>',
+                "<p>keep</p>",
+            ),
+            (
+                (
+                    f'<span {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">'
+                    "keep</span>"
+                ),
+                "<span>keep</span>",
+            ),
+        )
+        for html, expected in cases:
+            with self.subTest(html=html):
+                self.assertEqual(lost_content(html), [])
+                self.assertEqual(sanitize_html(html), expected)
+
+    def test_two_markers_are_both_kept_empty(self):
+        html = (
+            f"<p>a</p>"
+            f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">&nbsp;</div>'
+            f"<p>b</p>"
+            f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"><br></div>'
+            f"<p>c</p>"
+        )
+
+        self.assertEqual(lost_content(html), [])
+        self.assertEqual(
+            empty_builder_slots(sanitize_html(html)),
+            f"<p>a</p>{_MARKER}<p>b</p>{_MARKER}<p>c</p>",
+        )
+
+    def test_nested_marker_is_kept_empty(self):
+        html = (
+            f"<div><p>a</p>"
+            f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">&nbsp;</div>'
+            f"<p>b</p></div>"
+        )
+
+        self.assertEqual(lost_content(html), [])
+        self.assertEqual(
+            empty_builder_slots(sanitize_html(html)),
+            f"<div><p>a</p>{_MARKER}<p>b</p></div>",
+        )
+
+    def test_editor_only_attributes_on_marker_are_stripped(self):
+        html = (
+            f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}" '
+            'contenteditable="false" data-mce-selected="1">&nbsp;</div>'
+        )
+
+        self.assertEqual(lost_content(html), [])
+        self.assertEqual(empty_builder_slots(sanitize_html(html)), _MARKER)

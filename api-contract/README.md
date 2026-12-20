@@ -15,7 +15,8 @@ here, next to `schema.yml` and `allauth-schema.yml`.
 | `services.txt` | The repositories, named once. |
 | `allauth-required.txt` | `true` once the storefront commits `openapi/allauth-schema.yml`: a missing allauth document then fails the check instead of being reported as not checked. |
 | `watched.txt` | The files whose change makes a pull request check run. |
-| `oasdiff-image.txt` | The oasdiff image, by tag and digest. The single pin; the deploy gate's literal image in `grooveshop-infrastructure` must equal it. |
+| `pr-scope.sh` | Reads a pull request's files (renamed-from paths included) and says whether a watched one changed. It refuses, instead of answering "not relevant", when a read fails or GitHub listed fewer files than the pull request changed (the endpoint stops at 3,000). |
+| `oasdiff-image.txt` | The oasdiff image, by tag and digest. The single pin; the deploy gate's literal image in `grooveshop-infrastructure` must equal it. Every run takes the image from the directory of the rules it runs: a Django pull request its own, a storefront or gateway pull request the one in each live release, as the deploy gate does. |
 | `tests/` | Unit tests; `compare.sh`, which pairs the documents in `tests/fixtures/` (no network); and `replay.sh`, which replays a recorded deadlock (a required field and an enum value in one change) against the real released documents. |
 
 ## What is live

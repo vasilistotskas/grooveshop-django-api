@@ -9,6 +9,7 @@ from parler.fields import TranslationsForeignKey
 from parler.models import TranslatableModel, TranslatedFieldsModel
 
 from blog.managers.post import BlogPostManager
+from blog.validators import validate_blog_slot_marker
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.rich_text import RichTextField
 from core.models import (
@@ -232,7 +233,12 @@ class BlogPostTranslation(
     subtitle = models.CharField(
         _("Subtitle"), max_length=255, blank=True, default=""
     )
-    body = RichTextField(_("Body"), blank=True, null=True)
+    body = RichTextField(
+        _("Body"),
+        blank=True,
+        null=True,
+        validators=[validate_blog_slot_marker],
+    )
 
     class Meta:
         app_label = "blog"

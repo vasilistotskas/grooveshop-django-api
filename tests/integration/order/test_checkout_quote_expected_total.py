@@ -51,7 +51,7 @@ from tests.utils.checkout_quote import (
     _store_settings,
 )
 from tests.utils.fake_stripe import fake_stripe
-from tests.utils.legal import checkout_acceptance
+from tests.utils.legal import checkout_acceptance, shown_legal_documents
 
 pytestmark = [
     pytest.mark.django_db,
@@ -88,6 +88,7 @@ class TestExpectedTotal:
                 **_address(checkout),
                 "pay_way_id": checkout.pay_way.id,
                 "terms_accepted": True,
+                "legal_documents": shown_legal_documents(),
                 **extra,
             },
             format="json",

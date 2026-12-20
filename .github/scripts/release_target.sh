@@ -86,18 +86,23 @@ release_file() {
 # True when the commit started no run of this workflow and cannot have
 # changed behaviour: only ignored paths, or the bot's version commit.
 starts_no_run() {
-  local commit=$1 file is_release=false
+  local commit=$1 file files is_release=false
   if [[ $(git log -1 --format=%s "$commit") =~ $RELEASE_SUBJECT ]]     && [[ $(git log -1 --format='%an <%ae>' "$commit") == "$RELEASE_BOT" ]]     && [[ $(git log -1 --format='%cn <%ce>' "$commit") == "$RELEASE_BOT" ]]; then
     is_release=true
   fi
+  # Read first, then loop: a ``< <(git ...)`` feed drops git's exit status,
+  # and a failed diff would read as "no file changed". ``fail`` and not
+  # ``set -e``: the caller tests this function, which switches ``set -e`` off.
+  # ``--no-renames``: a file moved into an ignored path is listed under
+  # its old path too, the one that made GitHub start a run.
+  files=$(git diff --no-renames --name-only "$commit^1" "$commit") \
+    || fail "cannot list the files of commit $commit"
   while IFS= read -r file; do
     [[ -z $file ]] && continue
     ignored_path "$file" && continue
     $is_release && release_file "$file" && continue
     return 1
-  # ``--no-renames``: a file moved into an ignored path is listed under
-  # its old path too, the one that made GitHub start a run.
-  done < <(git diff --no-renames --name-only "$commit^1" "$commit")
+  done <<<"$files"
   return 0
 }
 
@@ -114,19 +119,24 @@ fi
 git merge-base --is-ancestor "$sha" "$tip" \
   || fail "main ($tip) does not descend from the tested commit $sha"
 
+commits=$(git rev-list --reverse --first-parent "$sha..$tip") \
+  || fail "cannot list the commits between $sha and $tip"
 newest_code=""
 while IFS= read -r commit; do
+  [[ -z $commit ]] && continue
   starts_no_run "$commit" || newest_code=$commit
-done < <(git rev-list --reverse --first-parent "$sha..$tip")
+done <<<"$commits"
 
 if [[ -z $newest_code ]]; then
   # Every commit since started no run. Checked again on the whole range,
   # which is what the release will actually contain.
+  range_files=$(git diff --no-renames --name-only "$sha" "$tip") \
+    || fail "cannot list the files changed between $sha and $tip"
   while IFS= read -r file; do
     [[ -z $file ]] && continue
     ignored_path "$file" || release_file "$file" \
       || fail "$file changed between $sha and $tip without a run"
-  done < <(git diff --no-renames --name-only "$sha" "$tip")
+  done <<<"$range_files"
   echo "main moved to $tip by commits that start no run; releasing from it" >&2
   output "release=true"
   output "ref=$tip"
@@ -147,8 +157,8 @@ done
 read -r status conclusion run_id url <<<"$run"
 if [[ $status != completed ]]; then
   # A run still going whose release job is already over cannot release
-  # any more: GitHub cancels a waiting release job when a newer one
-  # queues (``concurrency: release``), and the run stays "in progress"
+  # any more: that job was cancelled (by hand: every waiting release job
+  # is queued, ``queue: max``) or failed, and the run stays "in progress"
   # for a moment after.
   release_job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs?per_page=100"     --jq '[.jobs[] | select(.name == "release")][0] | select(. != null) | (.conclusion // "none")')
   case $release_job in

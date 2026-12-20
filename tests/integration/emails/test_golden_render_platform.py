@@ -193,10 +193,11 @@ class TestOperatorAlerts:
         assert_sent("platform_health_alert", language)
 
     def test_backup_failed(self, language):
-        chain = Mock()
-        chain.apply_async.side_effect = Exception("Broker unreachable")
         with (
-            patch("celery.chain", return_value=chain),
+            patch(
+                "tenant.tasks.backup_database_task.apply_async",
+                side_effect=Exception("Broker unreachable"),
+            ),
             patch("tenant.tasks.logger"),
             pytest.raises(Exception, match="Broker unreachable"),
         ):

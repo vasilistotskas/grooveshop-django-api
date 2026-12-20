@@ -26,13 +26,15 @@
 #               the PR's own api-contract/ (script, rules, `until` entries);
 #   storefront  uses: vasilistotskas/grooveshop-django-api/.github/workflows/api-contract-check.yml@main
 #   gateway     (a reusable workflow's ref cannot be an expression, so it is
-#               fixed at main and fetches the script and the rules from the
-#               Django release that is live in each environment, exactly the
-#               files the deploy gate runs for a consumer-only sync).
+#               fixed at main and fetches the script, the rules and the
+#               oasdiff image (oasdiff-image.txt) from the Django release
+#               that is live in each environment, exactly the files the
+#               deploy gate runs for a consumer-only sync).
 #
 # A pull request that touches no contract document passes at once
-# (api-contract/watched.txt): the job always reports, so it can be a
-# required status check.
+# (api-contract/watched.txt, read by api-contract/pr-scope.sh, which refuses
+# when it cannot read the pull request's files): the job always reports, so
+# it can be a required status check.
 name: API contract check
 
 on:
@@ -73,17 +75,11 @@ jobs:
         env:
           PR: ${{ github.event.pull_request.number }}
         run: |
-          files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename')
-          relevant=false
-          while read -r kind prefix; do
-            case $kind in ''|'#'*) continue ;; esac
-            [ "$kind" = "$KIND" ] || continue
-            if awk -v prefix="$prefix" 'index($0, prefix) == 1 { found = 1 } END { exit !found }' <<<"$files"; then
-              relevant=true
-            fi
-          done < .api-contract-tooling/api-contract/watched.txt
-          echo "relevant=$relevant" >> "$GITHUB_OUTPUT"
-          [ "$relevant" = true ] || echo "::notice::No contract document changed in this pull request."
+          set -euo pipefail
+          scope=$(.api-contract-tooling/api-contract/pr-scope.sh "$KIND" \
+            .api-contract-tooling/api-contract/watched.txt "$GITHUB_REPOSITORY" "$PR")
+          echo "$scope" >> "$GITHUB_OUTPUT"
+          [ "$scope" = relevant=true ] || echo "::notice::No contract document changed in this pull request."
 
       - name: What is live
         if: steps.scope.outputs.relevant == 'true'
@@ -97,13 +93,20 @@ jobs:
         if: steps.scope.outputs.relevant == 'true'
         run: |
           set -euo pipefail
-          image=$(cat .api-contract-tooling/api-contract/oasdiff-image.txt)
           services=.api-contract-tooling/api-contract/services.txt
           mkdir -p live-dir && cp live.env live-dir/live.env
 
           verdict() { # RULES_DIR ENVIRONMENT...
             rules=$1
             shift
+            # The image the rules are written for is read from the rules'
+            # own directory, as the deploy gate does: the PR's own for a
+            # Django PR, the live release's for each environment otherwise.
+            image=$(tr -d '[:space:]' < "$rules/oasdiff-image.txt")
+            [[ $image =~ ^[A-Za-z0-9._/-]+:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$ ]] || {
+              echo "$rules/oasdiff-image.txt does not name an image by digest: the rules cannot be run" >&2
+              return 2
+            }
             docker run --rm --user "$(id -u):$(id -g)" -e LIVE_FILE=/live/live.env \
               -v "$rules:/contract:ro" -v "$PWD/live-dir:/live:ro" -v "$PWD:/repo:ro" \
               --entrypoint /bin/sh "$image" /contract/api-contract.sh pr "$KIND" /repo "$@"
@@ -126,8 +129,8 @@ jobs:
               mkdir -p "$rules"
               curl -fsSL "https://codeload.github.com/$django_repo/tar.gz/refs/tags/$tag" \
                 | tar -xz --strip-components=2 -C "$rules" --wildcards '*/api-contract/*'
-              [ -f "$rules/api-contract.sh" ] || {
-                echo "Django $tag, live in $environment, predates api-contract/: its rules cannot be run" >&2
+              [ -f "$rules/api-contract.sh" ] && [ -f "$rules/oasdiff-image.txt" ] || {
+                echo "Django $tag, live in $environment, lacks api-contract/ or its oasdiff-image.txt: its rules cannot be run" >&2
                 exit 2
               }
               verdict "$rules" "$environment" 2>&1 | tee -a verdict.txt || code=$(( code == 1 ? 1 : PIPESTATUS[0] ))

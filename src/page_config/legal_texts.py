@@ -7,7 +7,8 @@ acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
 ν. 3471/2006 art. 11(3) basis for messages to customers stated as the law
 states it, and no consent by browsing or given "to the third party" in the
-cookie policy (CJEU C-673/17 Planet49, C-40/17 Fashion ID).
+cookie policy (CJEU C-673/17 Planet49, C-40/17 Fashion ID). Revision 5
+adds to the privacy policy what deleted data leave in the backups.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -63,6 +64,28 @@ PRIVACY_SERVER_LOGS_SECTION: dict[str, str] = {
 <p><strong>Your rights.</strong> You can ask for access to this information, for its erasure or for its processing to be restricted, and for information about the legitimate-interest assessment the processing relies on, through the store's contact page. The logs are not organised by person, so finding the entries about you needs your IP address and the time of your visit; entries older than 14 days have already been deleted. You also have the right to lodge a complaint with the Hellenic Data Protection Authority (www.dpa.gr).</p>
 <p><strong>Right to object.</strong> You have the right to object at any time, on grounds relating to your particular situation, to this processing, because it is based on legitimate interest (Article 21 GDPR). Your data is then no longer processed, unless compelling legitimate grounds are demonstrated that override your interests, rights and freedoms, or the data is needed for the establishment, exercise or defence of legal claims.</p></section>
 """,
+}
+
+
+# What happens to deleted data in the platform's off-site backups: the
+# closing paragraph of the privacy policy's retention section, added as
+# revision 5 of ``LEGAL_TEXT_UPDATES`` (grooveshop-django-api#1163).
+#
+# The facts are grooveshop-infrastructure's
+# (``grooveshop-infrastructure/docs/backups.md`` and the off-site backup
+# manifest it names): every volume that holds store data is a
+# LUKS-encrypted Longhorn volume, backed up to Cloudflare R2 in the EU
+# jurisdiction (the Cloudflare row of
+# ``legal_disclosures.PLATFORM_RECIPIENTS``) with 7 daily and 4 weekly
+# restore points. Five weeks, not four: a deleted row lives on in the
+# database dumps for 7 days (``DATABASE_DUMP_RETENTION_DAYS``, which
+# ``cleanup_old_backups`` applies to every dump on the volume), so the
+# weekly restore point taken up to 6 days after the deletion still holds
+# it, and that point is kept 4 weeks. Change any of these and this text
+# changes with it, as a new ``LEGAL_TEXT_UPDATES`` revision.
+PRIVACY_BACKUPS_RETENTION: dict[str, str] = {
+    "el": "<p>Τα δεδομένα που διαγράφονται παραμένουν, για διάστημα έως πέντε εβδομάδων περίπου, στα κρυπτογραφημένα αντίγραφα ασφαλείας που τηρεί ο πάροχος της πλατφόρμας για την αποκατάσταση του ιστοτόπου και των δεδομένων του σε περίπτωση βλάβης, και στη συνέχεια διαγράφονται αυτόματα μαζί με τα αντίγραφα αυτά.</p>",
+    "en": "<p>Data that are deleted remain, for up to about five weeks, in the encrypted backup copies the platform's provider keeps to restore the site and its data after a failure, and are then deleted automatically along with those copies.</p>",
 }
 
 
@@ -126,7 +149,7 @@ PRIVACY: dict[str, str] = {
 <section id="required-data"><h2>Ποια στοιχεία είναι υποχρεωτικά</h2><p>Τα στοιχεία που η φόρμα της παραγγελίας σημειώνει ως υποχρεωτικά είναι απαραίτητα για τη σύναψη και την εκτέλεση της σύμβασης: χωρίς αυτά δεν μπορούμε να εκτελέσουμε την παραγγελία σας. Η παροχή των υπόλοιπων είναι προαιρετική.</p></section>
 <section id="recipients"><h2>Σε ποιους διαβιβάζονται τα δεδομένα</h2><p>Τα δεδομένα σας λαμβάνουν μόνο όσοι τα χρειάζονται για τους σκοπούς που περιγράφονται παραπάνω. Ο πίνακας ενημερώνεται αυτόματα όταν το κατάστημα ενεργοποιεί ή απενεργοποιεί μια υπηρεσία:</p>{_block("data-recipients", "el")}<p>Στοιχεία μπορεί επίσης να δοθούν σε δημόσιες αρχές, όταν το επιβάλλει ο νόμος, και στους νομικούς και λογιστικούς συμβούλους του καταστήματος, που δεσμεύονται από υποχρέωση εχεμύθειας.</p></section>
 <section id="transfers"><h2>Διαβιβάσεις εκτός της Ευρωπαϊκής Ένωσης</h2><p>Όπου ο πίνακας σημειώνει διαβίβαση εκτός της ΕΕ, αυτή στηρίζεται σε απόφαση επάρκειας της Ευρωπαϊκής Επιτροπής (για τις ΗΠΑ, στο Πλαίσιο Προστασίας Δεδομένων ΕΕ-ΗΠΑ, για τους αποδέκτες που είναι πιστοποιημένοι σε αυτό) ή στις τυποποιημένες συμβατικές ρήτρες που έχει εγκρίνει η Επιτροπή (άρθρα 45 και 46 παρ. 2 στοιχ. γ΄ ΓΚΠΔ). Μπορείτε να ζητήσετε πληροφορίες για τις εγγυήσεις αυτές στα στοιχεία επικοινωνίας του καταστήματος.</p></section>
-<section id="retention"><h2>Για πόσο τηρούνται τα δεδομένα</h2><ul><li>Τα στοιχεία των παραγγελιών και τα παραστατικά: για όσο ορίζει η φορολογική και η εμπορική νομοθεσία για την τήρηση βιβλίων και στοιχείων, και για όσο χρειάζεται για τη θεμελίωση, την άσκηση ή την υπεράσπιση νομικών αξιώσεων από την πώληση.</li><li>Ο λογαριασμός σας: μέχρι να ζητήσετε τη διαγραφή του.</li><li>Η εγγραφή στα ενημερωτικά μηνύματα: μέχρι να ανακαλέσετε τη συγκατάθεσή σας.</li><li>Τα μηνύματά σας προς το κατάστημα: για όσο χρειάζεται για να εξυπηρετηθεί το αίτημά σας και η τυχόν συνέχειά του.</li><li>Τα αρχεία καταγραφής διακομιστή: 14 ημέρες, όπως εξηγείται παρακάτω.</li><li>Τα cookies: όσο αναφέρει η Πολιτική Cookies.</li></ul></section>
+<section id="retention"><h2>Για πόσο τηρούνται τα δεδομένα</h2><ul><li>Τα στοιχεία των παραγγελιών και τα παραστατικά: για όσο ορίζει η φορολογική και η εμπορική νομοθεσία για την τήρηση βιβλίων και στοιχείων, και για όσο χρειάζεται για τη θεμελίωση, την άσκηση ή την υπεράσπιση νομικών αξιώσεων από την πώληση.</li><li>Ο λογαριασμός σας: μέχρι να ζητήσετε τη διαγραφή του.</li><li>Η εγγραφή στα ενημερωτικά μηνύματα: μέχρι να ανακαλέσετε τη συγκατάθεσή σας.</li><li>Τα μηνύματά σας προς το κατάστημα: για όσο χρειάζεται για να εξυπηρετηθεί το αίτημά σας και η τυχόν συνέχειά του.</li><li>Τα αρχεία καταγραφής διακομιστή: 14 ημέρες, όπως εξηγείται παρακάτω.</li><li>Τα cookies: όσο αναφέρει η Πολιτική Cookies.</li></ul>{PRIVACY_BACKUPS_RETENTION["el"]}</section>
 <section id="rights"><h2>Τα δικαιώματά σας</h2><p>Έχετε δικαίωμα πρόσβασης στα δεδομένα σας (άρθρο 15 ΓΚΠΔ), διόρθωσής τους (άρθρο 16), διαγραφής τους (άρθρο 17), περιορισμού της επεξεργασίας τους (άρθρο 18) και φορητότητάς τους (άρθρο 20), καθώς και δικαίωμα να αντιταχθείτε στην επεξεργασία που βασίζεται σε έννομο συμφέρον, για λόγους που σχετίζονται με την ιδιαίτερη κατάστασή σας, και οποτεδήποτε στην απευθείας προώθηση (άρθρο 21). Όπου η επεξεργασία βασίζεται στη συγκατάθεσή σας, μπορείτε να την ανακαλέσετε οποτεδήποτε, χωρίς να θίγεται η νομιμότητα της επεξεργασίας πριν από την ανάκληση. Για να ασκήσετε τα δικαιώματά σας, επικοινωνήστε με το κατάστημα στα στοιχεία που αναφέρονται παραπάνω.</p><p>Έχετε επίσης δικαίωμα να υποβάλετε καταγγελία στην Αρχή Προστασίας Δεδομένων Προσωπικού Χαρακτήρα (Κηφισίας 1-3, 115 23 Αθήνα, www.dpa.gr).</p></section>
 <section id="automated-decisions"><h2>Αυτοματοποιημένες αποφάσεις</h2><p>Το κατάστημα δεν λαμβάνει αποφάσεις που σας αφορούν αποκλειστικά με αυτοματοποιημένη επεξεργασία, συμπεριλαμβανομένης της κατάρτισης προφίλ, οι οποίες παράγουν έννομα αποτελέσματα για εσάς ή σας επηρεάζουν σημαντικά με παρόμοιο τρόπο (άρθρο 22 ΓΚΠΔ).</p></section>
 <section id="changes"><h2>Αλλαγές της πολιτικής</h2><p>Αν αλλάξει η παρούσα πολιτική, η νέα της μορφή δημοσιεύεται σε αυτή τη σελίδα, με την ημερομηνία της τελευταίας ενημέρωσης.</p></section>
@@ -140,7 +163,7 @@ PRIVACY: dict[str, str] = {
 <section id="required-data"><h2>Which details are required</h2><p>The details the order form marks as required are necessary to conclude and perform the contract: without them we cannot carry out your order. Providing the others is optional.</p></section>
 <section id="recipients"><h2>Who receives the data</h2><p>Your data are received only by those who need them for the purposes described above. The table is updated automatically when the store switches a service on or off:</p>{_block("data-recipients", "en")}<p>Data may also be given to public authorities where the law requires it, and to the store's legal and accounting advisers, who are bound by a duty of confidentiality.</p></section>
 <section id="transfers"><h2>Transfers outside the European Union</h2><p>Where the table marks a transfer outside the EU, it relies on an adequacy decision of the European Commission (for the United States, the EU-U.S. Data Privacy Framework, for recipients certified under it) or on the standard contractual clauses adopted by the Commission (Articles 45 and 46(2)(c) GDPR). You can ask for information about these safeguards at the store's contact details.</p></section>
-<section id="retention"><h2>How long the data are kept</h2><ul><li>Order details and receipts or invoices: for as long as tax and commercial law requires books and records to be kept, and as long as needed to establish, exercise or defend legal claims arising from the sale.</li><li>Your account: until you ask for it to be deleted.</li><li>Your newsletter subscription: until you withdraw your consent.</li><li>Your messages to the store: as long as needed to deal with your request and any follow-up.</li><li>Server logs: 14 days, as explained below.</li><li>Cookies: as stated in the Cookie Policy.</li></ul></section>
+<section id="retention"><h2>How long the data are kept</h2><ul><li>Order details and receipts or invoices: for as long as tax and commercial law requires books and records to be kept, and as long as needed to establish, exercise or defend legal claims arising from the sale.</li><li>Your account: until you ask for it to be deleted.</li><li>Your newsletter subscription: until you withdraw your consent.</li><li>Your messages to the store: as long as needed to deal with your request and any follow-up.</li><li>Server logs: 14 days, as explained below.</li><li>Cookies: as stated in the Cookie Policy.</li></ul>{PRIVACY_BACKUPS_RETENTION["en"]}</section>
 <section id="rights"><h2>Your rights</h2><p>You have the right of access to your data (Article 15 GDPR), to rectification (Article 16), to erasure (Article 17), to restriction of processing (Article 18) and to data portability (Article 20), and the right to object to processing based on legitimate interest, on grounds relating to your particular situation, and at any time to direct marketing (Article 21). Where processing is based on your consent, you can withdraw it at any time, without affecting the lawfulness of the processing before the withdrawal. To exercise your rights, contact the store at the details given above.</p><p>You also have the right to lodge a complaint with the Hellenic Data Protection Authority (Kifisias 1-3, 115 23 Athens, www.dpa.gr).</p></section>
 <section id="automated-decisions"><h2>Automated decisions</h2><p>The store takes no decision about you based solely on automated processing, including profiling, which produces legal effects concerning you or similarly significantly affects you (Article 22 GDPR).</p></section>
 <section id="changes"><h2>Changes to this policy</h2><p>If this policy changes, its new version is published on this page, with the date it was last updated.</p></section>

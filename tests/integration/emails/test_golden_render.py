@@ -56,6 +56,7 @@ from order.tasks.periodic import send_review_request_emails
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
+from product.models import ProductImage
 from region.models import Region
 from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory
@@ -86,7 +87,9 @@ ORDER_ID = 900_001
 PLACED_AT = datetime(2026, 3, 14, 10, 30, tzinfo=UTC)
 
 #: Two lines, named in both languages: the language of the mail is then
-#: visible in every product name it prints.
+#: visible in every product name it prints. The first has a main photo
+#: under a fixed file name, so the review emails' photo row (and its
+#: absolute URL) is recorded; the second has none, so the plain row is too.
 PRODUCTS = (
     {
         "id": 700_001,
@@ -94,6 +97,7 @@ PRODUCTS = (
         "names": {"el": "Ασύρματα ακουστικά", "en": "Wireless earbuds"},
         "price": Decimal("20.00"),
         "quantity": 1,
+        "photo": "uploads/products/wireless-earbuds.jpg",
     },
     {
         "id": 700_002,
@@ -159,6 +163,7 @@ def _store(settings, language):
     no suggestion strip (``recommendation`` has its own tests, and the
     strip is drawn from whatever products the database holds)."""
     settings.NUXT_BASE_URL = "https://shop.example"
+    settings.MEDIA_STREAM_BASE_URL = "https://assets.shop.example"
     settings.DEFAULT_FROM_EMAIL = "noreply@platform.test"
     previous = bind_store_tenant(
         store_tenant(
@@ -232,6 +237,18 @@ def build_order(language: str, *, items: bool = True, **fields) -> Order:
                 product.set_current_language(code)
                 product.name = name
                 product.save()
+            if "photo" in line:
+                # A stored name, not an upload: a file saved under a fixed
+                # name gets a random suffix the second time, so the URL
+                # would differ from one test to the next. The sizes are
+                # stated so the field does not open the missing file.
+                ProductImage.objects.create(
+                    product=product,
+                    image=line["photo"],
+                    image_width=1280,
+                    image_height=720,
+                    is_main=True,
+                )
             OrderItemFactory(
                 order=order,
                 product=product,

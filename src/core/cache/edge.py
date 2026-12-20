@@ -52,7 +52,10 @@ from core.db.encrypted_fields import (
     decrypt_value,
     encrypt_value,
 )
-from core.utils.tenant_urls import resolve_tenant_assets_domain
+from core.utils.tenant_urls import (
+    MEDIA_STREAM_IMAGE_PREFIX,
+    resolve_tenant_assets_domain,
+)
 from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 lazy from core import tasks as core_tasks
@@ -63,9 +66,9 @@ logger = logging.getLogger(__name__)
 EDGE_CACHE_TAG = "storefront-html"
 
 #: media-stream's route under every assets host, ending where the tenant
-#: schema starts (``media/:tenantSchema/uploads/…`` below ``/media_stream-image``).
+#: schema starts (``media/:tenantSchema/uploads/…`` below its image prefix).
 #: A contract with media-stream's ``IMAGE_SOURCES``.
-MEDIA_PATH = "media_stream-image/media"
+MEDIA_PATH = f"{MEDIA_STREAM_IMAGE_PREFIX}/media"
 
 #: How long a merchant's edits are gathered before one purge is sent.
 PURGE_DELAY_SECONDS = 30

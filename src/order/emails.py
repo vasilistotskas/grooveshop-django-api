@@ -50,7 +50,7 @@ from djmoney.money import Money
 
 from core.store_settings import store_setting
 from core.utils.i18n import get_order_language
-from core.utils.sanitize import resolve_relative_urls
+from core.utils.sanitize import has_visible_content, resolve_relative_urls
 from core.utils.tenant_urls import (
     email_product_thumbnail_url,
     get_tenant_assets_base_url,
@@ -214,11 +214,14 @@ def _pay_way_rich_text(pay_way: PayWay, field: str) -> tuple[str, str]:
     paths resolved against the store, since an email has no address of
     its own. The plain-text email needs the tags stripped and entities
     unescaped, otherwise the customer sees raw ``<div>`` markup.
+
+    A field the editor emptied (``<p>&nbsp;</p>``) shows nothing, so it
+    is ``("", "")``: the email prints no empty card for it.
     """
-    html = resolve_relative_urls(
-        pay_way.safe_translation_getter(field, any_language=True) or "",
-        get_tenant_base_url(),
-    )
+    stored = pay_way.safe_translation_getter(field, any_language=True) or ""
+    if not has_visible_content(stored):
+        return "", ""
+    html = resolve_relative_urls(stored, get_tenant_base_url())
     return html, unescape(strip_tags(html)).strip()
 
 

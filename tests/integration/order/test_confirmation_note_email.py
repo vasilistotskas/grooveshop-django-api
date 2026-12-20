@@ -5,12 +5,14 @@ shopper who still has to pay (``order.emails._confirmation_context``)."""
 
 from __future__ import annotations
 
+import re
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.db.models.signals import post_save
 from factory.django import mute_signals
 
+from core.utils.sanitize import has_visible_content
 from emails.preview import build_preview
 from emails.registry import registry
 from order.enum.status import OrderStatus, PaymentStatus
@@ -147,3 +149,14 @@ def test_the_sample_preview_shows_a_confirmation_note(key):
     assert preview.error is None
     assert "Sample confirmation note." in preview.text
     assert "<div>Sample confirmation note.</div>" in preview.html
+
+
+def test_a_note_the_editor_emptied_prints_no_card():
+    text, html, _ = _send(
+        _pay_way(PaySettlement.COURIER_CASH, note="<p>&nbsp;</p>"),
+        payment_status=PaymentStatus.PENDING,
+    )
+
+    cards = re.findall(r'<div class="email-card">(.*?)</div>', html, re.DOTALL)
+    assert [card for card in cards if not has_visible_content(card)] == []
+    assert "\n\n\n\n" not in text

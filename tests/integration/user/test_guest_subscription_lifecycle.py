@@ -103,9 +103,10 @@ class TestClaim:
         guest.refresh_from_db()
         assert guest.user == user
 
-    def test_a_lookalike_address_claims_nothing(self, topic):
-        """An address that differs only in a letter a linguistic case
-        mapping folds to ASCII is another mailbox."""
+    def test_an_address_differing_in_a_non_ascii_letter_claims_nothing(
+        self, topic
+    ):
+        """Addresses are compared ASCII case aside and nothing more."""
         guest = _guest(topic, status=Status.ACTIVE)
         user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
         address = _address(user, user.email, verified=True)
@@ -118,9 +119,7 @@ class TestClaim:
         guest.refresh_from_db()
         assert guest.user is None
 
-    def test_a_form_submission_is_not_filed_under_a_lookalike_account(
-        self, topic
-    ):
+    def test_a_form_submission_is_filed_under_its_own_mailbox_only(self, topic):
         user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
         _address(user, user.email, verified=True)
 

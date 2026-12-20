@@ -12,10 +12,10 @@ def fold_mailbox(address: str) -> str:
     """*address* in the form two spellings of one mailbox share: its ASCII
     letters lower-cased, every other character kept as it is.
 
-    Only ASCII letters fold. ``str.lower``, ``str.casefold`` and the
-    database's ``UPPER``/``LOWER`` under a linguistic collation also map
-    some non-ASCII letters onto ASCII ones, which would make two different
-    addresses one mailbox. ``SameMailbox`` is the same rule in SQL."""
+    Only ASCII letters fold, never through ``str.lower`` or
+    ``str.casefold``, whose mappings reach beyond ASCII: two addresses
+    that differ in any non-ASCII letter are two mailboxes. ``SameMailbox``
+    is the same rule in SQL."""
     return address.translate(_ASCII_LOWER)
 
 

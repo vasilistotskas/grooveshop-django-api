@@ -1,8 +1,8 @@
 """Stored addresses are matched through ``same_mailbox``, never ``iexact``.
 
-``iexact`` compares ``UPPER()`` under the database's collation, which also
-folds some non-ASCII letters into ASCII ones, so two different mailboxes
-compare equal. ``core.utils.email.SameMailbox`` folds ASCII letters only.
+``iexact`` folds case by the database collation's rules;
+``core.utils.email.SameMailbox`` holds the one rule for mailboxes, ASCII
+case aside and nothing more.
 
 This scans the application source for an ``__iexact`` lookup on a field
 whose name contains ``email``, written out or built in an f-string

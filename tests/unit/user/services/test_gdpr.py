@@ -407,18 +407,17 @@ class TestErasureMatchesTheExport:
         assert ProductAlert.objects.filter(pk=alert.pk).exists()
         assert Contact.objects.filter(pk=contact.pk).exists()
 
-    def test_a_lookalike_address_reaches_no_strangers_rows(self):
-        """A verified address that differs from a stranger's only in a
-        letter a linguistic case mapping folds to ASCII is another mailbox:
-        the export lists none of the stranger's rows and the erasure keeps
-        them."""
+    def test_an_address_differing_in_a_non_ascii_letter_is_another(self):
+        """Addresses are compared ASCII case aside and nothing more: the
+        rows of an address that differs in a non-ASCII letter are another
+        mailbox's, neither exported nor erased."""
         user = UserAccountFactory()
-        self._verified(user, f"me@gma{chr(0x131)}l.com")
-        alert = self._alert(email="me@gmail.com")
+        self._verified(user, f"me@t{chr(0x131)}.example.test")
+        alert = self._alert(email="me@ti.example.test")
         contact = Contact.objects.create(
-            name="Stranger", email="me@gmail.com", message="Mine"
+            name="Other", email="me@ti.example.test", message="x"
         )
-        order = OrderFactory(user=None, email="me@gmail.com")
+        order = OrderFactory(user=None, email="me@ti.example.test")
 
         exported = compile_user_data(user)
         counts = anonymise_and_delete_user(user)
@@ -430,7 +429,7 @@ class TestErasureMatchesTheExport:
         assert ProductAlert.objects.filter(pk=alert.pk).exists()
         assert Contact.objects.filter(pk=contact.pk).exists()
         order.refresh_from_db()
-        assert order.email == "me@gmail.com"
+        assert order.email == "me@ti.example.test"
 
     def test_the_export_and_the_erasure_find_the_same_rows(self):
         user = UserAccountFactory()

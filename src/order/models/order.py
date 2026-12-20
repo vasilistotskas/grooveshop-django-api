@@ -733,7 +733,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         skews new-customer acquisition reporting for every campaign.
 
         Identity is the account when there is one, else the email
-        (case-insensitive), so a guest who later registers is still one
+        (ASCII case aside), so a guest who later registers is still one
         customer. Canceled orders do not count: a checkout that never
         completed is not a prior purchase. Queries the table once; the
         only reader is the order detail on the success page.
@@ -1254,8 +1254,8 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         key, and only for an order served as a guest's
         (:attr:`served_as_guest`): an account holder's order on a store
         with accounts is read signed in. It works for the window a guest's
-        uuid does (:meth:`opens_for_guest`), compared without regard to
-        case, as mailboxes are.
+        uuid does (:meth:`opens_for_guest`), compared as mailboxes are,
+        ASCII case aside (``is_same_mailbox``).
         """
         if not (self.served_as_guest and is_same_mailbox(email, self.email)):
             return False

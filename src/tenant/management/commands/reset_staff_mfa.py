@@ -26,7 +26,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, email: str, **options):
         with schema_context(get_public_schema_name()):
-            user = UserAccount.objects.filter(email__iexact=email).first()
+            user = UserAccount.objects.filter(email__same_mailbox=email).first()
         if user is None:
             raise CommandError(f"No platform user with the email {email}.")
         removed = staff_mfa.reset(user)

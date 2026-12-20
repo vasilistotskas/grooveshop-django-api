@@ -742,7 +742,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
             prior = Order.objects.filter(user_id=self.user_id)
         else:
             prior = Order.objects.filter(
-                user__isnull=True, email__iexact=self.email
+                user__isnull=True, email__same_mailbox=self.email
             )
         return not (
             prior.exclude(pk=self.pk)

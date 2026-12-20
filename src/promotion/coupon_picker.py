@@ -181,7 +181,7 @@ class CouponPickerService:
         if user is not None and getattr(user, "is_authenticated", False):
             owned = Q(assigned_to=user)
             if user.email:
-                owned |= Q(assigned_to_email__iexact=user.email)
+                owned |= Q(assigned_to_email__same_mailbox=user.email)
 
         codes = list(
             PromotionCode.objects.filter(

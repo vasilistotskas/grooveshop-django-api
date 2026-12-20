@@ -16,7 +16,10 @@ from django.utils import timezone
 from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
-from user.services.subscription import claim_guest_subscriptions
+from user.services.subscription import (
+    claim_guest_subscriptions,
+    subscribe_email_to_newsletter,
+)
 from user.tasks import (
     purge_unconfirmed_guest_subscriptions,
     send_subscription_confirmation_email_task,
@@ -99,6 +102,41 @@ class TestClaim:
 
         guest.refresh_from_db()
         assert guest.user == user
+
+    def test_a_lookalike_address_claims_nothing(self, topic):
+        """An address that differs only in a letter a linguistic case
+        mapping folds to ASCII is another mailbox."""
+        guest = _guest(topic, status=Status.ACTIVE)
+        user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
+        address = _address(user, user.email, verified=True)
+
+        email_confirmed.send(
+            sender=EmailAddress, request=None, email_address=address
+        )
+
+        assert claim_guest_subscriptions(user, user.email) == 0
+        guest.refresh_from_db()
+        assert guest.user is None
+
+    def test_a_form_submission_is_not_filed_under_a_lookalike_account(
+        self, topic
+    ):
+        user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
+        _address(user, user.email, verified=True)
+
+        result = subscribe_email_to_newsletter(
+            topic=topic,
+            email="guest@example.com",
+            consent_text="I agree.",
+            consent_ip=None,
+            consent_user_agent="",
+            language="en",
+            consented_at=timezone.now(),
+        )
+
+        assert result is not None
+        assert result.subscription.user_id is None
+        assert result.subscription.email == "guest@example.com"
 
     def test_conflict_active_guest_row_wins(self, topic):
         guest = _guest(topic, status=Status.ACTIVE)

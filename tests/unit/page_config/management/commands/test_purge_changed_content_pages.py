@@ -18,12 +18,15 @@ from unittest.mock import patch
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.db import DatabaseError, transaction
 from django.test import override_settings
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
+from redis.exceptions import ConnectionError as RedisConnectionError
 
 from core.cache import invalidation
+from core.cache_backend import CustomCache
 from page_config import legal_disclosures
 from page_config.management.commands import purge_changed_content_pages
 from page_config.management.commands.purge_changed_content_pages import (
@@ -298,3 +301,64 @@ def test_a_database_error_in_a_live_store_raises(monkeypatch):
         _run_command()
 
     assert _cached_versions("live_store") is None
+
+
+@override_settings(DISABLE_CACHE=False)
+def test_a_failed_hand_off_records_nothing_and_a_rerun_purges():
+    store_tenant("shop_a")
+    page = _page("terms")
+    _text(page, "el", "Όροι", "<p>Κείμενο.</p>")
+    expected = {"terms:el": legal_text_hash("Όροι", "<p>Κείμενο.</p>")}
+    out = StringIO()
+
+    with (
+        patch.object(
+            CustomCache,
+            "add_to_set",
+            side_effect=RedisConnectionError("redis is down"),
+        ),
+        patch(APPLY_ASYNC) as queue,
+        pytest.raises(CommandError) as failure,
+    ):
+        call_command("purge_changed_content_pages", "--all-tenants", stdout=out)
+
+    assert str(failure.value) == (
+        "shop_a: the purge of the cached content pages could not be handed "
+        "off (ConnectionError: redis is down). No record was written: run "
+        "the command again once Redis answers."
+    )
+    assert failure.value.returncode == 1
+    assert "purged" not in out.getvalue()
+    assert queue.call_count == 0
+    assert _cached_versions("shop_a") is None
+
+    with patch(APPLY_ASYNC) as queue:
+        lines = _run_command()
+
+    assert lines == ["shop_a: purged (no record)"]
+    assert _cached_versions("shop_a") == expected
+    assert _queued_schemas(queue) == ["shop_a"]
+    assert _pending_surfaces("shop_a") == CONTENT_PAGE_SURFACES
+
+
+@override_settings(DISABLE_CACHE=True)
+def test_with_caching_disabled_nothing_is_handed_off_and_the_record_is_kept():
+    store_tenant("shop_a")
+    page = _page("terms")
+    _text(page, "el", "Όροι", "<p>Κείμενο.</p>")
+    expected = {"terms:el": legal_text_hash("Όροι", "<p>Κείμενο.</p>")}
+
+    with (
+        patch.object(
+            CustomCache,
+            "add_to_set",
+            side_effect=RedisConnectionError("redis is down"),
+        ) as add_to_set,
+        patch(APPLY_ASYNC) as queue,
+    ):
+        lines = _run_command()
+
+    assert lines == ["shop_a: purged (no record)"]
+    assert add_to_set.call_count == 0
+    assert queue.call_count == 0
+    assert _cached_versions("shop_a") == expected

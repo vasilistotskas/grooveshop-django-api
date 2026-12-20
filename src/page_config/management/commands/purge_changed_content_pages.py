@@ -10,17 +10,20 @@ without any store write firing a purge. Until the storefront's cached
 content-page response expires (up to about an hour), checkouts send the old
 ``contentHashes`` and hit 409 ``legal_document_changed``.
 
-The post-deploy hook runs this command once the release serves. For each
-store it computes ``served_content_page_versions()`` and compares it with
-the map stored in that store's cache (``VERSIONS_CACHE_KEY``, no expiry).
-When the record is missing or differs, it calls
-``core.cache.invalidation.mark_model_stale(ContentPage)`` and records the
-new map through ``transaction.on_commit`` after that call: outside a
-transaction, ``mark_model_stale`` flushes at once (recording
+An operator runs this command after a deploy. For each store it computes
+``served_content_page_versions()`` and compares it with the map stored in
+that store's cache (``VERSIONS_CACHE_KEY``, no expiry). When the record is
+missing or differs, one ``transaction.on_commit`` callback hands the purge on
+with ``core.cache.invalidation.queue_model_purge(ContentPage)`` (recording
 ``ContentPage``'s surfaces and queueing
-``core.tasks.invalidate_cache_surfaces_task`` via ``dispatch_on_commit``)
-before the new map is written; inside one, both run on commit in that
-order and neither runs on rollback.
+``core.tasks.invalidate_cache_surfaces_task`` via ``dispatch_on_commit``) and
+only then records the new map: outside a transaction it runs at once, inside
+one on commit, and not at all on rollback.
+
+The hand-off raises on failure, unlike a save's (``_queue`` logs). When Redis
+refuses it, no record is written and the command ends with a
+``CommandError`` (exit 1), as an unreadable database does, so the next run
+purges again.
 
 If the broker is unreachable during the hand-off, ``dispatch_on_commit``
 keeps a ``tenant.DeferredDispatch`` row for ``redispatch_deferred_tasks``
@@ -34,7 +37,7 @@ from __future__ import annotations
 from functools import partial
 
 from django.core import cache as django_cache
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from django.db import DEFAULT_DB_ALIAS, connections, transaction
 from django_tenants import utils as tenant_utils
 
@@ -45,8 +48,22 @@ from page_config.models import ContentPage, served_content_page_versions
 VERSIONS_CACHE_KEY = "page_config:served_content_page_versions"
 
 
-def _write_record(schema_name: str, versions: dict[str, str]) -> None:
+def _purge_and_record(schema_name: str, versions: dict[str, str]) -> None:
+    """Hand the purge on, then record *versions*, in *schema_name*.
+
+    The record is written only once the hand-off has been made, so a failed
+    one leaves the old record and the next run purges again.
+    """
     with tenant_utils.schema_context(schema_name):
+        try:
+            cache_invalidation.queue_model_purge(ContentPage, schema_name)
+        except Exception as exc:
+            raise CommandError(
+                f"{schema_name}: the purge of the cached content pages "
+                f"could not be handed off ({type(exc).__name__}: {exc}). "
+                "No record was written: run the command again once Redis "
+                "answers."
+            ) from exc
         django_cache.cache.set(VERSIONS_CACHE_KEY, versions, timeout=None)
 
 
@@ -90,8 +107,7 @@ class Command(TenantCommandMixin, BaseCommand):
             self.stdout.write(f"{schema_name}: unchanged")
             return
 
-        cache_invalidation.mark_model_stale(ContentPage)
-        transaction.on_commit(partial(_write_record, schema_name, current))
+        transaction.on_commit(partial(_purge_and_record, schema_name, current))
 
         if previous is None:
             self.stdout.write(f"{schema_name}: purged (no record)")

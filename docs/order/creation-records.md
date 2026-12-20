@@ -331,11 +331,17 @@ at the terms of this placement.
   throttles run before any view code, so a refused request counts against
   them as any other. A Django release can also change a generated block
   without a store write, leaving cached content-page responses with old
-  hashes until they expire; `manage.py purge_changed_content_pages --all-tenants`
-  (`src/page_config/management/commands/purge_changed_content_pages.py`,
-  run once the release serves) compares each store's
-  `served_content_page_versions()` against the last recorded map in the
-  store's cache and marks `ContentPage` stale when any differ.
+  hashes until they expire. An operator runs
+  `uv run python manage.py purge_changed_content_pages --all-tenants`
+  (`src/page_config/management/commands/purge_changed_content_pages.py`)
+  after a deploy: it compares each store's `served_content_page_versions()`
+  against the last recorded map in the store's cache, hands the purge of
+  `ContentPage`'s surfaces on when any differ, and only then records the new
+  map. When the hand-off fails (Redis refuses it) no map is recorded, the
+  command ends with exit code 1 and the next run purges again. Exit code 3
+  (`NO_ACTIVE_TENANTS_RETURNCODE`) means `--all-tenants` matched no active
+  store, so nothing was checked and nothing failed. No deploy hook runs it
+  yet.
   - **A code, not an enum value.** As `cart_changed`,
     `legal_document_changed` is sent under `error.type`
     `invalid_order_data` (`order.enum.create_error.LEGAL_DOCUMENT_CHANGED_CODE`)

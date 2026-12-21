@@ -1,11 +1,14 @@
 import logging
 from typing import Any
 
+from allauth.account.signals import user_signed_up
 from django.core.cache import cache
 from django.db import connection, transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import Signal, receiver
+from django.http import HttpRequest
 
+from loyalty import referrals
 from loyalty import tasks as loyalty_tasks
 from loyalty.models.tier import LoyaltyTier
 from order.enum.status import OrderStatus, PaymentStatus
@@ -85,6 +88,19 @@ def handle_order_completed_loyalty(
         )
 
 
+def _queue_reversal(order: Order) -> None:
+    """Queue the reversal of everything *order* paid out in points: an
+    account's order, or one that paid a referral reward before its buyer
+    deleted their account, which the referrer still holds."""
+    try:
+        if order.user_id or referrals.paid_for(order.id):
+            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order.id])
+    except Exception:
+        logger.exception(
+            "Failed to queue loyalty reversal for order %s", order.id
+        )
+
+
 @receiver(order_canceled, dispatch_uid="loyalty.handle_order_canceled_loyalty")
 def handle_order_canceled_loyalty(
     sender: type[Order], order: Order, **kwargs: Any
@@ -92,17 +108,9 @@ def handle_order_canceled_loyalty(
     """Trigger async points reversal when order is canceled.
 
     Queues a Celery task to reverse any loyalty points that were
-    previously earned for this order. Only processes orders with
-    an authenticated user.
+    previously earned for this order.
     """
-    try:
-        if order.user_id:
-            order_id = order.id
-            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order_id])
-    except Exception:
-        logger.exception(
-            "Failed to queue loyalty reversal for order %s", order.id
-        )
+    _queue_reversal(order)
 
 
 def _queue_reversal_if_returned_in_full(order: Order) -> None:
@@ -116,21 +124,13 @@ def _queue_reversal_if_returned_in_full(order: Order) -> None:
     The reversal is all-or-nothing and runs once per order (any ADJUST row
     blocks a second run), so taking it on the first slice would never take
     the rest, and taking all of it for a EUR 5 goodwill refund would wipe
-    the points of an order the shopper still keeps. Only processes orders
-    with an authenticated user.
+    the points of an order the shopper still keeps.
     """
     if order.payment_status != PaymentStatus.REFUNDED and (
         not PaymentLedger.fully_returned(order)
     ):
         return
-    try:
-        if order.user_id:
-            order_id = order.id
-            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order_id])
-    except Exception:
-        logger.exception(
-            "Failed to queue loyalty reversal for order %s", order.id
-        )
+    _queue_reversal(order)
 
 
 @receiver(order_refunded, dispatch_uid="loyalty.handle_order_refunded_loyalty")
@@ -209,13 +209,39 @@ def handle_order_status_refunded_loyalty(
     """
     if (new_status or order.status) != OrderStatus.REFUNDED:
         return
+    _queue_reversal(order)
+
+
+# The code of the link the shopper opened, which the storefront sends with
+# every request that can create an account (sign-up, passkey sign-up, a
+# provider's token or its finished sign-up).
+REFERRAL_CODE_HEADER = "X-Referral-Code"
+
+
+@receiver(user_signed_up, dispatch_uid="loyalty.record_referral_at_signup")
+def record_referral_at_signup(
+    sender: type[UserAccount],
+    request: HttpRequest | None,
+    user: UserAccount,
+    **kwargs: Any,
+) -> None:
+    """Keep whose code the new account signed up with.
+
+    A referral never stops a signup: a code nobody has is ignored
+    (``referrals.record_signup``), and a failure is logged and rolled back
+    on its own. The signup answers the same with a code or without, so it
+    says nothing about an address that already has an account, for which
+    allauth sends no signal. No request (an account made by a command)
+    means no code.
+    """
+    code = request.headers.get(REFERRAL_CODE_HEADER) if request else None
+    if not code:
+        return
     try:
-        if order.user_id:
-            dispatch_on_commit(loyalty_tasks.reverse_order_points, [order.id])
+        with transaction.atomic():
+            referrals.record_signup(user, code)
     except Exception:
-        logger.exception(
-            "Failed to queue loyalty reversal for order %s", order.id
-        )
+        logger.exception("Failed to record the referral of account %s", user.pk)
 
 
 @receiver(

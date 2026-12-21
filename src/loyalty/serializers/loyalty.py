@@ -34,6 +34,32 @@ class LoyaltySummarySerializer(serializers.Serializer):
     )
 
 
+class ReferralSummarySerializer(serializers.Serializer):
+    """The signed-in shopper's referral code and what it has earned.
+
+    Counts only: who the friends are is theirs to tell.
+    """
+
+    code = serializers.CharField(
+        read_only=True,
+        help_text="The shopper's own referral code. It never changes.",
+    )
+    share_url = serializers.URLField(
+        read_only=True,
+        help_text="The store's sign-up page with the code in its ref "
+        "parameter, in the language of the request.",
+    )
+    rewarded_friends = serializers.IntegerField(
+        read_only=True,
+        help_text="How many friends the shopper was rewarded for. A reward "
+        "taken back after a refund is not counted.",
+    )
+    points_earned = serializers.IntegerField(
+        read_only=True,
+        help_text="The points those friends earned the shopper.",
+    )
+
+
 class PointsTransactionSerializer(
     serializers.ModelSerializer[PointsTransaction]
 ):

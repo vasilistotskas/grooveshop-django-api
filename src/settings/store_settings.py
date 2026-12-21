@@ -904,6 +904,38 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 100,
     },
     {
+        "name": "LOYALTY_REFERRAL_REFERRER_POINTS",
+        "type": "int",
+        "value": 0,
+        "description": (
+            "Points a customer earns when a friend who signed up with their "
+            "referral link completes a first order. 0: none. With this and "
+            "LOYALTY_REFERRAL_FRIEND_POINTS both 0, referral rewards are off."
+        ),
+    },
+    {
+        "name": "LOYALTY_REFERRAL_FRIEND_POINTS",
+        "type": "int",
+        "value": 0,
+        "description": (
+            "Points the invited friend earns when their first order "
+            "completes. 0: none."
+        ),
+    },
+    {
+        # The one limit on invented accounts: each still costs a delivered,
+        # kept order from a new address, but nothing else bounds their
+        # number.
+        "name": "LOYALTY_REFERRAL_MAX_FRIENDS",
+        "type": "int",
+        "value": 20,
+        "description": (
+            "How many friends one customer is rewarded for. After that the "
+            "friends still earn their own points and the customer earns no "
+            "more. A reward taken back after a refund does not count."
+        ),
+    },
+    {
         "name": "LOYALTY_REDEMPTION_RATIO_EUR",
         "type": "decimal",
         "value": 100.0,

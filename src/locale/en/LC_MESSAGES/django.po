@@ -7011,6 +7011,22 @@ msgstr "Free-gift promotions need a gift quantity of at least 1."
 msgid "Free-text additional information from BoxNow"
 msgstr "Free-text additional information from BoxNow"
 
+msgid "Friend"
+msgstr "Friend"
+
+msgid "Friend referral"
+msgstr "Friend referral"
+
+#, python-format
+msgid "Friend referral #%(id)s"
+msgstr "Friend referral #%(id)s"
+
+msgid "Friend referrals"
+msgstr "Friend referrals"
+
+msgid "Friend's points"
+msgstr "Friend's points"
+
 msgid "From"
 msgstr "From"
 
@@ -7322,6 +7338,9 @@ msgstr "Get the current user's subscribed and available subscription topics."
 
 msgid "Get the posts for the RSS feed"
 msgstr "Get the posts for the RSS feed"
+
+msgid "Get the shopper's referral code"
+msgstr "Get the shopper's referral code"
 
 msgid "Get the sibling products in this product's variant group, plus the variant axes (e.g. Colour, Memory) to render as selectors. Returns just the product itself when it has no variant group."
 msgstr "Get the sibling products in this product's variant group, plus the variant axes (e.g. Colour, Memory) to render as selectors. Returns just the product itself when it has no variant group."
@@ -10185,6 +10204,9 @@ msgstr "Not found."
 msgid "Not in Use"
 msgstr "Not in Use"
 
+msgid "Not paid"
+msgstr "Not paid"
+
 msgid "Not printed"
 msgstr "Not printed"
 
@@ -12898,8 +12920,26 @@ msgctxt "order source type"
 msgid "Referral"
 msgstr "Referral"
 
+msgid "Referral Code"
+msgstr "Referral Code"
+
+msgid "Referral Codes"
+msgstr "Referral Codes"
+
+msgid "Referral reward"
+msgstr "Referral reward"
+
+msgid "Referral rewards"
+msgstr "Referral rewards"
+
+msgid "Referrer"
+msgstr "Referrer"
+
 msgid "Referrer host"
 msgstr "Referrer host"
+
+msgid "Referrer's points"
+msgstr "Referrer's points"
 
 msgid "Refreshed"
 msgstr "Refreshed"
@@ -13597,6 +13637,10 @@ msgstr "Revisions"
 
 msgid "Reward Products"
 msgstr "Reward Products"
+
+#, python-format
+msgid "Reward of friend referral #%(id)s"
+msgstr "Reward of friend referral #%(id)s"
 
 msgid "Rewrite backup"
 msgstr "Rewrite backup"
@@ -15396,6 +15440,12 @@ msgstr "Tagged Items"
 msgid "Tags"
 msgstr "Tags"
 
+msgid "Taken back after a refund"
+msgstr "Taken back after a refund"
+
+msgid "Taken back at"
+msgstr "Taken back at"
+
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 
@@ -15929,6 +15979,12 @@ msgstr "The customer paid more than the order is for: refund it"
 msgid "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 msgstr "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 
+msgid "The customer who signed up with the code."
+msgstr "The customer who signed up with the code."
+
+msgid "The customer whose code it was."
+msgstr "The customer whose code it was."
+
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 
@@ -16042,6 +16098,18 @@ msgid "The following %(counter)s shipment has shown no tracking movement for %(t
 msgid_plural "The following %(counter)s shipments have shown no tracking movement for %(threshold_days)s+ days:"
 msgstr[0] "The following %(counter)s shipment has shown no tracking movement for %(threshold_days)s+ days:"
 msgstr[1] "The following %(counter)s shipments have shown no tracking movement for %(threshold_days)s+ days:"
+
+msgid "The friend and the referrer use the same email address"
+msgstr "The friend and the referrer use the same email address"
+
+msgid "The friend had already ordered from the store"
+msgstr "The friend had already ordered from the store"
+
+msgid "The friend has no verified email address"
+msgstr "The friend has no verified email address"
+
+msgid "The friend's first completed order."
+msgstr "The friend's first completed order."
 
 msgid "The gift card cannot be used."
 msgstr "The gift card cannot be used."
@@ -16277,6 +16345,15 @@ msgstr "The order total has changed. Review the new total and place the order ag
 msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "The order total is below this wholesale tier's minimum of {minimum}."
 
+msgid "The order was refunded"
+msgstr "The order was refunded"
+
+msgid "The order was wholesale and earns no points"
+msgstr "The order was wholesale and earns no points"
+
+msgid "The order went to an address the referrer uses"
+msgstr "The order went to an address the referrer uses"
+
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 
@@ -16498,6 +16575,12 @@ msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, le
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 
+msgid "The referrer deleted their account"
+msgstr "The referrer deleted their account"
+
+msgid "The referrer had already been rewarded for as many friends as the store allows"
+msgstr "The referrer had already been rewarded for as many friends as the store allows"
+
 msgid "The refund amount must be greater than zero."
 msgstr "The refund amount must be greater than zero."
 
@@ -16618,6 +16701,9 @@ msgstr "The shopper's Google Analytics identity, sent only when they accepted an
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
+
+msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
+msgstr "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
@@ -17174,6 +17260,9 @@ msgstr "This store does not deliver to this country."
 
 msgid "This store does not deliver to this region."
 msgstr "This store does not deliver to this region."
+
+msgid "This store does not reward referrals."
+msgstr "This store does not reward referrals."
 
 #, python-format
 msgid "This store has no block called %(type)s."
@@ -18475,6 +18564,9 @@ msgstr "WHAT YOU'LL RECEIVE"
 msgid "Waiting for approval"
 msgstr "Waiting for approval"
 
+msgid "Waiting for the friend's first order"
+msgstr "Waiting for the friend's first order"
+
 msgid "Waiting for wholesale prices"
 msgstr "Waiting for wholesale prices"
 
@@ -18790,6 +18882,9 @@ msgstr "When the parcel left while the receipt, which carries a movement indicat
 msgid "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 msgstr "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 
+msgid "When the points were taken back because the order was refunded in full."
+msgstr "When the points were taken back because the order was refunded in full."
+
 msgid "When the product was favourited"
 msgstr "When the product was favourited"
 
@@ -18963,6 +19058,9 @@ msgstr "Why it could not be released: [{path, code, message}]"
 
 msgid "Why it is rejected"
 msgstr "Why it is rejected"
+
+msgid "Why it was not paid"
+msgstr "Why it was not paid"
 
 msgid "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 msgstr "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
@@ -20855,9 +20953,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 #~ msgstr "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
-
-#~ msgid "Please provide a valid email address"
-#~ msgstr "Please provide a valid email address"
 
 #~ msgid "Primary Color"
 #~ msgstr "Primary Color"

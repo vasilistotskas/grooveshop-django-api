@@ -45,9 +45,11 @@ pytestmark = pytest.mark.django_db
 # tracks a session with an UPDATE first, one query more on the request that
 # creates the tracked session and one fewer on every later one; 40 warm /
 # 85 cold on 2026-12-13: the What's New header badge adds one unread_count
-# query per page in each_context); re-measure before raising.
-WARM_BUDGET = 40
-COLD_BUDGET = 85
+# query per page in each_context; 41 warm / 86 cold on 2026-12-22: with the
+# loyalty programme off, its Friend referrals page is one more look for
+# rows); re-measure before raising.
+WARM_BUDGET = 41
+COLD_BUDGET = 86
 
 
 @pytest.fixture

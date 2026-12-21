@@ -87,12 +87,12 @@ The agent gateway's `track_order` is its caller.
 A guest order has no account and keeps the email it was placed with. When an
 account proves it owns that address, its guest orders become the account's, as
 the newsletter subscriptions do (`claim_guest_subscriptions`):
-`order.guest_claim.claim_guest_orders`, called from `src/user/signals.py` by
-allauth's `email_confirmed` (a verified address, through
-`user.services.mailbox_proof`) and, for a social signup whose address arrives
-verified, `user_signed_up`, which queues `user.tasks.claim_signup_guest_data`
-for the addresses the signup verified (a provider's callback is no single
-transaction, so the task's retries keep the claim).
+`order.guest_claim.claim_guest_orders`, called through
+`user.services.mailbox_proof` on allauth's `email_confirmed` (a verified
+address, `src/user/signals.py`) and, for a provider's signup, whose addresses
+arrive verified and are followed by no proof, by
+`user.adapter.SocialAccountAdapter.save_user` (`claim_on_signup`), in the one
+transaction that saves the account once the provider has answered.
 
 - **Only a verified address.** An order holds its buyer's name, address and
   phone, so an address typed into a signup form and never confirmed attaches

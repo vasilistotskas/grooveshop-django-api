@@ -36,7 +36,8 @@ account that has a proven one: no reset link goes to it and a provider
 does not sign in through it, and no sign-in code goes to it
 (``opens_account``, ``user.login_code``).
 
-The receivers in ``user.signals`` call these functions; the guest claims
+The receivers in ``user.signals`` and the provider signup
+(``user.adapter.SocialAccountAdapter.save_user``) call these functions; the guest claims
 themselves are ``order.guest_claim`` and
 ``user.services.subscription.claim_guest_subscriptions``.
 """
@@ -134,6 +135,16 @@ def opens_account(user: AbstractBaseUser, email: str) -> bool:
     if not verified.exists():
         return True
     return any(is_same_mailbox(email, row.email) for row in verified)
+
+
+def claim_on_signup(user: UserAccount) -> None:
+    """Hand a new account the guest data of the addresses it signed up
+    with verified: a provider's signup, whose addresses arrive verified
+    and are followed by no proof. Runs in the transaction that saves the
+    account (``user.adapter.SocialAccountAdapter.save_user``)."""
+    for address in EmailAddress.objects.filter(user=user, verified=True):
+        guest_claim.claim_guest_orders(user, address.email)
+        claim_guest_subscriptions(user, address.email)
 
 
 def first_it_opens(

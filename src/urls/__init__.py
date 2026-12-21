@@ -165,8 +165,9 @@ def _atomic(patterns: list) -> None:
     provider's sign-in into an unproven address asks for its code, in a
     request of its own), a proof outside a transaction is refused and
     its address set back to unverified
-    (``mailbox_proof.on_address_verified``), and a signup's claims run
-    in a task of their own (``user.signals.claim_guest_data_on_signup``).
+    (``mailbox_proof.on_address_verified``), and a provider's signup
+    claims in a transaction of its own once the provider has answered
+    (``user.adapter.SocialAccountAdapter.save_user``).
     ``transaction.atomic`` wraps sync views only, so an async view
     refuses to start."""
     for pattern in patterns:

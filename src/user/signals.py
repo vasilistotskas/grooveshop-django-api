@@ -3,7 +3,6 @@ from __future__ import annotations
 import logging
 import time
 
-from allauth.account.models import EmailAddress
 from allauth.account.signals import (
     authentication_step_completed,
     email_added,
@@ -285,23 +284,3 @@ def mark_session_signed_up(sender, request, user, **kwargs):
     if request is not None:
         mark_signed_up(request, user)
         mailbox_proof.record_signup(request, user)
-
-
-@receiver(user_signed_up, dispatch_uid="user.claim_guest_data_on_signup")
-def claim_guest_data_on_signup(sender, request, user, **kwargs):
-    """A social signup arrives with the provider's addresses already
-    verified (allauth saves the EmailAddress rows before this signal), so
-    no ``email_confirmed`` follows. An email/password signup has none
-    verified yet and is claimed on confirmation instead.
-
-    The claims run in a task queued after the commit: a provider's
-    callback is no single transaction (``urls._atomic``), and the task's
-    retries keep a failed claim from being lost with the request. It
-    claims these addresses only, the ones the signup verified."""
-    verified = list(
-        EmailAddress.objects.filter(user=user, verified=True).values_list(
-            "pk", flat=True
-        )
-    )
-    if verified:
-        dispatch_on_commit(tasks.claim_signup_guest_data, [user.pk, verified])

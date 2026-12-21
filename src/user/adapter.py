@@ -8,6 +8,7 @@ from allauth.core.internal.httpkit import clean_client_ip
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpRequest
 from django.utils.http import url_has_allowed_host_and_scheme
 lazy from allauth.socialaccount.models import SocialAccount
@@ -141,13 +142,20 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     # behaviour without weakening MFA enforcement.
 
     def save_user(self, request, sociallogin, form=None):
-        user = super().save_user(request, sociallogin, form=form)
-        if (
-            not user.language_code
-            or user.language_code == settings.LANGUAGE_CODE
-        ):
-            user.language_code = resolve_request_language(request)
-            user.save(update_fields=["language_code"])
+        """Save a provider's new account and hand it the guest data of the
+        addresses the provider verified, in one transaction once the
+        provider has answered (its pages run in none, ``urls._atomic``).
+        No proof follows such an address, so the claim commits with the
+        account or neither does."""
+        with transaction.atomic():
+            user = super().save_user(request, sociallogin, form=form)
+            if (
+                not user.language_code
+                or user.language_code == settings.LANGUAGE_CODE
+            ):
+                user.language_code = resolve_request_language(request)
+                user.save(update_fields=["language_code"])
+            mailbox_proof.claim_on_signup(user)
         return user
 
     def authenticate_by_email(self, sociallogin):

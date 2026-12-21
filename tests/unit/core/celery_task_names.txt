@@ -229,7 +229,6 @@ tenant.tasks.purge_expired_tenant_archives
 tenant.tasks.redispatch_deferred_tasks
 tenant.tasks.refresh_stats_snapshot
 tenant.tasks.send_staff_password_reset_email
-user.tasks.claim_signup_guest_data
 user.tasks.cleanup_expired_data_exports
 user.tasks.erase_late_carrier_data
 user.tasks.purge_unconfirmed_guest_subscriptions

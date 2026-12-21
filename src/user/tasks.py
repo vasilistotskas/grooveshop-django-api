@@ -3,14 +3,12 @@ import logging
 from datetime import datetime, timedelta
 from typing import Any
 
-from allauth.account.models import EmailAddress
 from celery.exceptions import SoftTimeLimitExceeded
 from channels.layers import get_channel_layer
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
@@ -26,7 +24,6 @@ from core.store_settings import store_setting
 from core.uploads import image_limits, prepare_servable_image
 from emails.send import Status, send_email, was_sent
 from notification.groups import send_to_user_group
-from order import guest_claim
 from order import privacy as order_privacy
 from user.emails import AllauthMail
 from user.models.account import UserAccount
@@ -35,7 +32,6 @@ from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services import gdpr, subscription_mail
 from user.services.subscription import (
     NewsletterFormOutcome,
-    claim_guest_subscriptions,
     dispatch_already_subscribed_notice,
     dispatch_confirmation,
     subscribe_email_to_newsletter,
@@ -383,35 +379,6 @@ def delete_user_account_task(self, user_id: int) -> dict:
 
     counts = gdpr.anonymise_and_delete_user(user)
     return {"status": "success", "counts": counts}
-
-
-@celery_app.task(
-    base=MonitoredTask,
-    bind=True,
-    max_retries=3,
-    autoretry_for=TRANSIENT_ERRORS,
-    retry_backoff=True,
-    retry_jitter=True,
-)
-def claim_signup_guest_data(self, user_id: int, address_ids: list[int]) -> int:
-    """Attach the guest orders and newsletter rows of the addresses a
-    signup verified (``user.signals.claim_guest_data_on_signup``).
-
-    Only those addresses, and only while each is still verified on the
-    account: an address proven later is claimed by its own proof
-    (``user.services.mailbox_proof``). Both claims link rows that have no
-    account yet, so a retry or a second copy claims nothing twice.
-    Returns how many orders were attached."""
-    attached = 0
-    with transaction.atomic():
-        for address in EmailAddress.objects.filter(
-            pk__in=address_ids, user_id=user_id, verified=True
-        ).select_related("user"):
-            claim_guest_subscriptions(address.user, address.email)
-            attached += guest_claim.claim_guest_orders(
-                address.user, address.email
-            )
-    return attached
 
 
 @celery_app.task(

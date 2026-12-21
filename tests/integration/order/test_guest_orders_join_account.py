@@ -1,8 +1,8 @@
 """A guest's orders join the account that proves it owns the same address.
 
-The claim runs on the two events that prove an address (allauth's
-``email_confirmed``, and a social signup's ``user_signed_up``, whose
-address arrives verified) and never on an unverified one. It is a link and
+The claim runs where an address is proven (allauth's ``email_confirmed``)
+and where a provider's signup saves an address that arrives verified
+(``SocialAccountAdapter.save_user``), and never on an unverified one. It is a link and
 nothing else: no email, no notification, no loyalty points.
 """
 
@@ -12,7 +12,7 @@ import logging
 
 import pytest
 from allauth.account.models import EmailAddress
-from allauth.account.signals import email_confirmed, user_signed_up
+from allauth.account.signals import email_confirmed
 from django.contrib import admin as django_admin
 from django.core import mail
 from django.db.models.signals import post_save
@@ -23,14 +23,16 @@ from rest_framework.test import APIClient
 from emails.models import EmailLog
 from loyalty.models import PointsTransaction
 from notification.models.user import NotificationUser
+from order import guest_claim
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.guest_claim import claim_guest_orders
 from order.models.history import OrderHistory
 from order.models.order import Order
+from tests.utils.provider_signup import provider_signup
 from tests.utils.signed_out import signed_out_request
 from user.factories.account import UserAccountFactory
-from user.tasks import claim_signup_guest_data
+from user.models.account import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -111,35 +113,27 @@ class TestVerifiedAddress:
 
     def test_a_social_signup_with_a_verified_address_attaches(self):
         order = _guest_order()
-        user = _account(verified=True)
 
-        user_signed_up.send(sender=type(user), request=None, user=user)
+        user = provider_signup(ADDRESS)
 
         assert _owners(order) == [user.pk]
 
-    def test_a_signup_claims_only_the_addresses_it_verified(self):
-        at_signup = _guest_order()
-        later = _guest_order("later@example.com")
-        user = _account(verified=True)
-        signed_up_with = EmailAddress.objects.get(user=user)
-        EmailAddress.objects.create(
-            user=user, email="later@example.com", verified=True
-        )
-
-        claim_signup_guest_data(user.pk, [signed_up_with.pk])
-
-        assert _owners(at_signup, later) == [user.pk, None]
-
-    def test_a_signup_address_unverified_since_attaches_nothing(self):
+    def test_a_provider_signup_and_its_claim_commit_together(self, monkeypatch):
+        """No proof follows a provider's verified address, so a signup
+        whose claim fails leaves no account that would never get it."""
         order = _guest_order()
-        user = _account(verified=True)
-        address = EmailAddress.objects.get(user=user)
-        address.verified = False
-        address.save(update_fields=["verified"])
 
-        claim_signup_guest_data(user.pk, [address.pk])
+        def fails(user, email):
+            raise RuntimeError("claim failed")
 
-        assert _owners(order) == [None]
+        monkeypatch.setattr(guest_claim, "claim_guest_orders", fails)
+        with pytest.raises(RuntimeError):
+            provider_signup(ADDRESS)
+        monkeypatch.undo()
+
+        assert list(UserAccount.objects.filter(email=ADDRESS)) == []
+        user = provider_signup(ADDRESS)
+        assert _owners(order) == [user.pk]
 
     def test_a_soft_deleted_order_is_attached_too(self):
         """Ownership follows the address: the export and the erasure read a
@@ -167,9 +161,8 @@ class TestUnverifiedAddress:
 
     def test_a_signup_with_an_unverified_address_attaches_nothing(self):
         order = _guest_order()
-        user = _account(verified=False)
 
-        user_signed_up.send(sender=type(user), request=None, user=user)
+        provider_signup(ADDRESS, verified=False)
 
         assert _owners(order) == [None]
 

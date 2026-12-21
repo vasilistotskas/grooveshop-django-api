@@ -63,8 +63,9 @@ class Cart(TimeStampMixinModel, UUIDModel):
     def refresh_last_activity(self):
         # Use UPDATE to touch only last_activity — avoids triggering
         # pre_save/post_save signals and saves all other fields.
-        Cart.objects.filter(pk=self.pk).update(last_activity=now())
-        self.last_activity = now()
+        stamp = now()
+        Cart.objects.filter(pk=self.pk).update(last_activity=stamp)
+        self.last_activity = stamp
 
     def take_lines(self, quantities: Mapping[int, int]) -> bool:
         """Take *quantities* (product id -> units) out of this cart, and

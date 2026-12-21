@@ -3,6 +3,24 @@
 
 
 
+## v3.316.0 (2026-12-21)
+
+### Bug fixes
+
+* fix(order): a pay way text the editor emptied prints no card in the order email (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* fix(order): the pay way texts keep their lines in the text email, and the note sits after the address (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+### Features
+
+* feat(pay_way): a confirmation note for the order email, for every payment method (#1177) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* feat(pay_way): a confirmation note field, edited next to the payment instructions (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* feat(order): the order confirmation email carries the pay way's confirmation note (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* feat(pay_way): a confirmation note for the order email, for every payment method (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
 ## v3.315.0 (2026-12-21)
 
 ### Bug fixes

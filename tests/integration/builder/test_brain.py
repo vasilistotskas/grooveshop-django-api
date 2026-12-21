@@ -39,6 +39,7 @@ from tests.utils.meilisearch import (
 from tests.utils.staff import store_staff
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
+from user.models.account import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -370,6 +371,16 @@ def _serve(tenant, *codes: str) -> None:
     tenant.save(update_fields=["available_locales"])
 
 
+def _reviewer() -> UserAccount:
+    """A review's author whose name no test comment contains: the summary
+    redacts the author's name from the excerpt, and a random one (Faker's
+    surnames include "English") would redact the asserted text."""
+    reviewer: UserAccount = UserAccountFactory(
+        first_name="Reviewer", last_name="Placeholder"
+    )
+    return reviewer
+
+
 def _make_review(
     product,
     user,
@@ -397,9 +408,9 @@ def _make_review(
 def test_only_published_reviews_are_counted_and_quoted(staff, store_schema):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    u1 = UserAccountFactory()
-    u2 = UserAccountFactory()
-    u3 = UserAccountFactory()
+    u1 = _reviewer()
+    u2 = _reviewer()
+    u3 = _reviewer()
 
     _make_review(product, u1, rate=10, comment="Approved and live")
     _make_review(
@@ -428,7 +439,7 @@ def test_only_published_reviews_are_counted_and_quoted(staff, store_schema):
 def test_review_excerpts_carry_only_allowlisted_fields(staff, store_schema):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    _make_review(product, UserAccountFactory(), rate=9, comment="Solid build")
+    _make_review(product, _reviewer(), rate=9, comment="Solid build")
 
     response = api_as(staff).get(_reviews_url())
 
@@ -647,7 +658,7 @@ def test_search_query_count_is_fixed(staff, store_schema):
 def test_review_query_count_is_fixed(staff, store_schema):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    _make_review(product, UserAccountFactory(), rate=10, comment="First")
+    _make_review(product, _reviewer(), rate=10, comment="First")
 
     # Warm-up
     assert api_as(staff).get(_reviews_url()).status_code == status.HTTP_200_OK
@@ -658,9 +669,7 @@ def test_review_query_count_is_fixed(staff, store_schema):
     assert len(resp1.json()["excerpts"]) == 1
 
     for i in range(7):
-        _make_review(
-            product, UserAccountFactory(), rate=8, comment=f"Review {i}"
-        )
+        _make_review(product, _reviewer(), rate=8, comment=f"Review {i}")
 
     with CaptureQueriesContext(connection) as ctx8:
         resp8 = api_as(staff).get(_reviews_url())
@@ -679,11 +688,9 @@ def test_reviews_of_inactive_products_are_excluded_from_totals_and_excerpts(
     hidden = ProductFactory(active=False, num_images=0, num_reviews=0)
 
     _make_review(
-        visible, UserAccountFactory(), rate=10, comment="Visible product review"
+        visible, _reviewer(), rate=10, comment="Visible product review"
     )
-    _make_review(
-        hidden, UserAccountFactory(), rate=2, comment="Hidden product review"
-    )
+    _make_review(hidden, _reviewer(), rate=2, comment="Hidden product review")
 
     response = api_as(staff).get(_reviews_url())
 
@@ -708,14 +715,14 @@ def test_review_locale_narrows_totals_and_excerpts_without_q(
 
     _make_review(
         product,
-        UserAccountFactory(),
+        _reviewer(),
         rate=4,
         comment="Εξαιρετικό προϊόν",
         locale="el",
     )
     _make_review(
         product,
-        UserAccountFactory(),
+        _reviewer(),
         rate=10,
         comment="Great product in English",
         locale="en",
@@ -738,9 +745,7 @@ def test_review_locale_the_platform_does_not_know_is_refused(
 ):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    _make_review(
-        product, UserAccountFactory(), rate=10, comment="Ελληνικό", locale="el"
-    )
+    _make_review(product, _reviewer(), rate=10, comment="Ελληνικό", locale="el")
 
     response = api_as(staff).get(_reviews_url(), {"locale": locale})
 
@@ -759,9 +764,7 @@ def test_review_locale_the_store_does_not_serve_is_refused(
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     _serve(tenant, "el")
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    _make_review(
-        product, UserAccountFactory(), rate=10, comment="Ελληνικό", locale="el"
-    )
+    _make_review(product, _reviewer(), rate=10, comment="Ελληνικό", locale="el")
     client = api_as(staff)
 
     refused = client.get(_reviews_url(), {"locale": "en"})
@@ -778,9 +781,7 @@ def test_review_locale_is_matched_case_and_space_insensitively(
 ):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    _make_review(
-        product, UserAccountFactory(), rate=10, comment="Ελληνικό", locale="el"
-    )
+    _make_review(product, _reviewer(), rate=10, comment="Ελληνικό", locale="el")
 
     response = api_as(staff).get(_reviews_url(), {"locale": " EL "})
 
@@ -794,12 +795,8 @@ def test_review_locale_omitted_or_blank_means_every_language(
 ):
     switch_store_settings(PRODUCT_REVIEWS_ENABLED=True)
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
-    _make_review(
-        product, UserAccountFactory(), rate=4, comment="Ελληνικό", locale="el"
-    )
-    _make_review(
-        product, UserAccountFactory(), rate=10, comment="English", locale="en"
-    )
+    _make_review(product, _reviewer(), rate=4, comment="Ελληνικό", locale="el")
+    _make_review(product, _reviewer(), rate=10, comment="English", locale="en")
 
     response = api_as(staff).get(_reviews_url(), params)
 
@@ -838,7 +835,7 @@ def test_review_search_accepts_ordinary_word(staff, store_schema):
     product = ProductFactory(active=True, num_images=0, num_reviews=0)
     _make_review(
         product,
-        UserAccountFactory(),
+        _reviewer(),
         rate=8,
         comment="Very durable ceramic mug",
         locale="en",

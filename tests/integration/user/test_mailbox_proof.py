@@ -587,6 +587,43 @@ class TestAnAccountWithAVerifiedAddress:
         assert EmailAddress.objects.get(email=MAILBOX).verified is False
         assert _owner_of(order) is None
 
+    def test_a_code_to_an_address_that_no_longer_opens_it_signs_no_one_in(
+        self,
+    ):
+        """The code went out while the address could open the account; by
+        the time it is used the account has proven another address."""
+        account: UserAccount = UserAccountFactory(
+            email=MAILBOX, plain_password=PASSWORD
+        )
+        EmailAddress.objects.filter(user=account).delete()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=True
+        )
+        mail.outbox.clear()
+        pending = _call("post", "/auth/code/request", {"email": MAILBOX})
+        code = _code_in(_only_mail_to(MAILBOX))
+        EmailAddress.objects.create(
+            user=account, email="first@example.com", verified=True
+        )
+
+        used = _call(
+            "post",
+            "/auth/code/confirm",
+            {"code": code},
+            token=pending.json()["meta"]["session_token"],
+        )
+
+        assert used.status_code == status.HTTP_403_FORBIDDEN
+        session = _call(
+            "get",
+            "/auth/session",
+            token=pending.json()["meta"]["session_token"],
+        )
+        assert session.status_code == status.HTTP_401_UNAUTHORIZED
+        assert EmailAddress.objects.get(email=MAILBOX).verified is False
+        account.refresh_from_db()
+        assert account.has_usable_password()
+
     def test_allauths_own_sign_in_code_page_uses_the_same_rule(self):
         account = self._account()
         EmailAddress.objects.create(

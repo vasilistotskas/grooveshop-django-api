@@ -105,7 +105,10 @@ transaction that saves the account once the provider has answered.
   account's settings); verified any other way, it attaches nothing. Until then
   it never opens that account: no reset link or sign-in code goes to it and a
   provider does not sign in through it (`opens_account`, called by the
-  adapters in `user.adapter` and the code request in `user.login_code`). The first verified address of an account brings them
+  adapters in `user.adapter` and the code request in `user.login_code`), and a
+  code sent while it could open the account signs no one in once the account
+  has verified another address (`on_address_verified`). The first verified
+  address of an account brings them
   always, and unless the session that verifies it also created the account,
   the account then belongs to the mailbox owner: every way in set up before
   ends (the password, provider links, authenticators, other sessions, API and

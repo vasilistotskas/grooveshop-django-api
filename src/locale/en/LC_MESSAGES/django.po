@@ -1510,9 +1510,6 @@ msgstr "Abandoned Carts"
 msgid "Abandoned checkout reminder"
 msgstr "Abandoned checkout reminder"
 
-msgid "Abandonment Notified"
-msgstr "Abandonment Notified"
-
 msgid "Accept"
 msgstr "Accept"
 
@@ -3537,6 +3534,12 @@ msgstr "Checkout funnel"
 msgid "Checkout started, awaiting payment"
 msgstr "Checkout started, awaiting payment"
 
+msgid "Checkout visit"
+msgstr "Checkout visit"
+
+msgid "Checkout visits"
+msgstr "Checkout visits"
+
 msgid "Checkpoint action"
 msgstr "Checkpoint action"
 
@@ -5001,6 +5004,9 @@ msgstr "Each never-translate term must be text."
 
 msgid "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
 msgstr "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
+
+msgid "Each reminder waits its hours from this moment."
+msgstr "Each reminder waits its hours from this moment."
 
 msgid "Each store's commercial terms, and how the platform records and enforces them."
 msgstr "Each store's commercial terms, and how the platform records and enforces them."
@@ -7916,6 +7922,9 @@ msgstr "How it works"
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
+msgid "How many of the store's reminder steps are spent for this checkout. A step is spent before its email is sent."
+msgstr "How many of the store's reminder steps are spent for this checkout. A step is spent before its email is sent."
+
 msgid "How many posts to return."
 msgstr "How many posts to return."
 
@@ -8527,8 +8536,8 @@ msgstr "Issuing receipts through myDATA"
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "It conflicts with data the store already holds. Ask for it again."
 
-msgid "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
-msgstr "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
+msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
+msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "It stays hidden from shoppers until you approve it."
@@ -8673,6 +8682,9 @@ msgstr "Last Re-engagement Email At"
 msgid "Last Synced At"
 msgstr "Last Synced At"
 
+msgid "Last at the checkout"
+msgstr "Last at the checkout"
+
 msgid "Last attempt at"
 msgstr "Last attempt at"
 
@@ -8705,6 +8717,9 @@ msgstr "Last order"
 
 msgid "Last polled at"
 msgstr "Last polled at"
+
+msgid "Last reminder at"
+msgstr "Last reminder at"
 
 msgid "Last run"
 msgstr "Last run"
@@ -13152,6 +13167,9 @@ msgstr "Remaining balance"
 msgid "Remaining payment on this order"
 msgstr "Remaining payment on this order"
 
+msgid "Reminders sent"
+msgstr "Reminders sent"
+
 #, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Remove %(locale)s: the default locale's line is Store Description."
@@ -14089,9 +14107,6 @@ msgstr "Sent once to a customer who asked to hear when a product is available ag
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Sent once to a customer who asked to hear when a product reaches their target price."
 
-msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
-msgstr "Sent once to a signed-in customer who reserved stock and never placed the order."
-
 msgid "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 msgstr "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 
@@ -14100,6 +14115,9 @@ msgstr "Sent once, shortly before an unused gift card expires."
 
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
+
+msgid "Sent to a signed-in customer who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter."
+msgstr "Sent to a signed-in customer who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Sent to confirm a subscription before it starts (double opt-in)."
@@ -17530,9 +17548,6 @@ msgstr "Triggered by (staff)"
 msgid "True if reservation was converted to actual stock decrement"
 msgstr "True if reservation was converted to actual stock decrement"
 
-msgid "True if the customer has been emailed about this abandoned reservation"
-msgstr "True if the customer has been emailed about this abandoned reservation"
-
 msgid "True when BOX NOW rates the chance of a free compartment below BOXNOW_LIMITED_AVAILABILITY_BELOW; false when it is not known."
 msgstr "True when BOX NOW rates the chance of a free compartment below BOXNOW_LIMITED_AVAILABILITY_BELOW; false when it is not known."
 
@@ -20155,6 +20170,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "AI API key saved"
 #~ msgstr "AI API key saved"
 
+#~ msgid "Abandonment Notified"
+#~ msgstr "Abandonment Notified"
+
 #~ msgid "About Content"
 #~ msgstr "About Content"
 
@@ -20573,9 +20591,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "LLM API key for the storefront chat assistant (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Each tenant brings their own key — own quota, consent, and billing. Never expose to the browser. Empty disables the chat assistant for this tenant."
 #~ msgstr "LLM API key for the storefront chat assistant (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Each tenant brings their own key — own quota, consent, and billing. Never expose to the browser. Empty disables the chat assistant for this tenant."
 
-#~ msgid "Last Reminder Sent At"
-#~ msgstr "Last Reminder Sent At"
-
 #~ msgid "Layout"
 #~ msgstr "Layout"
 
@@ -20917,9 +20932,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Refunded before"
 #~ msgstr "Refunded before"
 
-#~ msgid "Reminder Count"
-#~ msgstr "Reminder Count"
-
 #, python-brace-format
 #~ msgid "Reminder: Complete Your Order #{order_id}"
 #~ msgstr "Reminder: Complete Your Order #{order_id}"
@@ -20963,6 +20975,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Select an email to preview"
 #~ msgstr "Select an email to preview"
+
+#~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
+#~ msgstr "Sent once to a signed-in customer who reserved stock and never placed the order."
 
 #~ msgid "Sent when an order's payment fails, with a link to the order."
 #~ msgstr "Sent when an order's payment fails, with a link to the order."
@@ -21178,6 +21193,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "True"
 #~ msgstr "True"
+
+#~ msgid "True if the customer has been emailed about this abandoned reservation"
+#~ msgstr "True if the customer has been emailed about this abandoned reservation"
 
 #~ msgid "Trust Badges"
 #~ msgstr "Trust Badges"

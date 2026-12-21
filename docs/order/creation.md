@@ -18,7 +18,7 @@ caller:
 
 | Caller | Locks | Reads |
 |---|---|---|
-| `POST /api/v1/cart/quote` (`CartViewSet.quote`) | none | the whole quote, partial input allowed |
+| `POST /api/v1/cart/quote` (`CartViewSet.quote`) | none | the whole quote, partial input allowed; for a signed-in shopper it also records the checkout visit the reminders count from ([§6.6](emails-and-notifications.md)) |
 | `create_order_from_cart` (§3.1) | `lock=True` | the order's charges |
 
 - **The lines** (`CheckoutQuote.lines`, `QuoteLine`): the cart's lines

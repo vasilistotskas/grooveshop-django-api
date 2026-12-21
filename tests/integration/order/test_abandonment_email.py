@@ -9,17 +9,17 @@ now carries the pipeline's signed token.
 from __future__ import annotations
 
 import re
-from datetime import timedelta
 
 from django.core import mail
 from django.test import TestCase, override_settings
-from django.utils import timezone
 
 from cart.factories.cart import CartFactory
 from emails import optout
-from order.models.stock_reservation import StockReservation
 from order.tasks.periodic import send_checkout_abandonment_emails
-from product.factories.product import ProductFactory
+from tests.utils.checkout_reminders import (
+    left_checkout,
+    subscribed_to_newsletter,
+)
 from user.factories.account import UserAccountFactory
 
 
@@ -32,23 +32,8 @@ from user.factories.account import UserAccountFactory
 class AbandonmentEmailUnsubscribeTestCase(TestCase):
     def test_unsubscribe_link_is_a_valid_signing_token(self):
         user = UserAccountFactory(email="shopper@example.com", num_addresses=0)
-        cart = CartFactory(user=user, num_cart_items=0)
-        product = ProductFactory(stock=5, num_images=0, num_reviews=0)
-
-        reservation = StockReservation.objects.create(
-            product=product,
-            quantity=1,
-            reserved_by=user,
-            session_id=str(cart.uuid),
-            expires_at=timezone.now() - timedelta(hours=5),
-            consumed=True,
-            abandonment_notified=False,
-            order=None,
-        )
-        # updated_at is auto_now — force it past the abandonment cutoff.
-        StockReservation.objects.filter(pk=reservation.pk).update(
-            updated_at=timezone.now() - timedelta(hours=5)
-        )
+        subscribed_to_newsletter(user)
+        left_checkout(CartFactory(user=user, num_cart_items=0))
 
         mail.outbox = []
         sent = send_checkout_abandonment_emails()

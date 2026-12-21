@@ -376,9 +376,9 @@ the gate.
   the RFC 8058 `List-Unsubscribe` headers (Gmail and Yahoo require
   one-click unsubscribe on marketing mail; the HTTPS URI carries a signed
   token, and the relay DKIM-signs both headers).
-- A cart reminder skipped (opt-out, or the type OFF) has its reservations
-  settled (`abandonment_notified`), so the next run does not find it again
-  and a lifted opt-out never sends a months-old reminder.
+- A checkout reminder skipped (opt-out, or the type OFF) has its step spent
+  (`CheckoutVisit.steps_sent`), so the next run does not find it again and a
+  lifted opt-out never sends an old reminder (§6.6).
 - Product alerts (restock, price drop) are marketing types too
   (`product.restock_alert`, `product.price_drop_alert`): each fires once for
   one product the customer picked, and they honour the same opt-out. An
@@ -427,3 +427,44 @@ the logo and theme. See `docs/emails/sending.md` (allauth mail).
 `tests/integration/user/test_allauth_email_store_identity.py` discovers
 the kinds from the installed allauth, so a template a later allauth adds
 fails there until it is covered.
+
+### 6.6 The checkout reminder
+
+A shopper who leaves the checkout without ordering is reminded at each of the
+store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS` (a JSON list of hours after the
+visit, `[2]` by default, `[]` sends none; the validator refuses anything but up
+to five rising whole numbers from 1 to 168). `src/cart/checkout_reminder.py`
+holds every rule; `order.tasks.send_checkout_abandonment_emails` sends what is
+due, hourly.
+
+- **What a checkout visit is.** `cart.CheckoutVisit`, one row per cart, stamped
+  by `POST /cart/quote` for a signed-in shopper: the storefront asks for a quote
+  only at the checkout. A quote with an `X-Cart-Token` (the assistant's) is not
+  a visit. Stock reservations are no signal: the storefront reserves only as
+  the order is placed, so a shopper who left before that never had one.
+- **Who may get one.** The reminder is marketing. Law 3471/2006 art. 11(3)
+  allows it without consent only to a customer, so an account needs a completed
+  purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
+  neither canceled nor given back) or an active newsletter subscription.
+  Everybody else gets none. An `EmailOptOut` wins over both.
+- **Once.** `claim_due_reminder` spends the step under the cart's row lock and
+  commits before the email is sent, so two workers never send it twice. A
+  failure another attempt may cure gives the step back; the next run sends it.
+  A worker killed between the two loses that step.
+- **Late.** A step is sent up to `CHECKOUT_REMINDER_CATCH_UP_HOURS` (24) after it
+  was due. Steps that fell due together are one email.
+- **What ends it.** Order creation deletes the visit in its own transaction, for
+  a cart kept until its online payment too. The run also looks for an order of
+  the shopper since the visit (another device) and for one of this cart that
+  still waits for its payment.
+- **What it offers.** Only lines the shopper can order now (`offered_lines`): a
+  withdrawn product or one short of stock is left out, and with none left no
+  email goes out.
+- **Coming back.** Within a day of a reminder (`SEQUENCE_REST`) a new visit goes
+  on from the next step; after that it starts again from the first.
+- **The rows go** with the cart, or once no step can follow
+  (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended stores included).
+  The database holds no constraint to the cart (`db_constraint=False`): the
+  release from before the table deletes carts knowing nothing of it.
+- **The link** opens `/cart/recover/{uuid}`, which asks an account holder to sign
+  in and shows the cart of whoever did: the uuid opens nobody else's.

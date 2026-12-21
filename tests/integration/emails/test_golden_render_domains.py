@@ -50,7 +50,6 @@ from giftcard.tasks import (
     send_gift_card_expiry_reminders,
     send_gift_card_purchase_receipt,
 )
-from order.models.stock_reservation import StockReservation
 from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
@@ -61,6 +60,10 @@ from product.tasks import (
     send_product_alert_restock,
 )
 from scheduler.models import PeriodicTask
+from tests.utils.checkout_reminders import (
+    left_checkout,
+    subscribed_to_newsletter,
+)
 from tests.utils.golden import assert_golden, snapshot
 from tests.utils.staff import (
     bind_store_tenant,
@@ -498,19 +501,8 @@ class TestMarketingEmails:
             price=Money(Decimal("20.00"), "EUR"),
         )
         CartItemFactory(cart=cart, product=product, quantity=2)
-        reservation = StockReservation.objects.create(
-            product=product,
-            quantity=2,
-            reserved_by=user,
-            session_id=str(cart.uuid),
-            expires_at=timezone_ago(hours=5),
-            consumed=True,
-            abandonment_notified=False,
-            order=None,
-        )
-        StockReservation.objects.filter(pk=reservation.pk).update(
-            updated_at=timezone_ago(hours=5)
-        )
+        subscribed_to_newsletter(user)
+        left_checkout(cart)
         mail.outbox.clear()
 
         assert send_checkout_abandonment_emails.run() == 1

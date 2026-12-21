@@ -20,11 +20,14 @@ from django.utils import timezone
 from cart.factories.cart import CartFactory
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
-from order.models.stock_reservation import StockReservation
 from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import send_product_alert_restock
+from tests.utils.checkout_reminders import (
+    left_checkout,
+    subscribed_to_newsletter,
+)
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 from user.tasks import send_inactive_user_notifications
@@ -116,20 +119,8 @@ class TestAfterTheImportOnlyTheRowDecides:
 
     def test_no_abandoned_checkout_mail(self, leaver):
         cart = CartFactory(user=leaver, num_cart_items=0)
-        product = ProductFactory(stock=5, num_images=0, num_reviews=0)
-        reservation = StockReservation.objects.create(
-            product=product,
-            quantity=1,
-            reserved_by=leaver,
-            session_id=str(cart.uuid),
-            expires_at=timezone.now() - timedelta(hours=5),
-            consumed=True,
-            abandonment_notified=False,
-            order=None,
-        )
-        StockReservation.objects.filter(pk=reservation.pk).update(
-            updated_at=timezone.now() - timedelta(hours=5)
-        )
+        subscribed_to_newsletter(leaver)
+        left_checkout(cart)
         run_migration()
         mail.outbox.clear()
 

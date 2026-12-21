@@ -15,6 +15,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from cart.agent_token import mint_cart_token
+from cart.checkout_reminder import note_checkout_visit
 from cart.filters.cart import CartFilter
 from cart.models import Cart
 from cart.serializers.cart import (
@@ -807,6 +808,11 @@ class CartViewSet(BaseModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        # Only the checkout page asks for a signed-in shopper's quote. The
+        # shopping assistant asks with a cart token: a question about the
+        # total, not a visit to the checkout.
+        if request.user.is_authenticated:
+            note_checkout_visit(cart)
 
         request_serializer = self.get_request_serializer()(data=request.data)
         request_serializer.is_valid(raise_exception=True)

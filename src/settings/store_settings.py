@@ -201,9 +201,20 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
-        "name": "CHECKOUT_ABANDONMENT_HOURS",
-        "type": "int",
-        "value": 2,
+        "name": "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
+        "type": "json",
+        "value": [2],
+        "validator": "cart.checkout_reminder.validate_reminder_hours_setting",
+        "description": (
+            "When to email a shopper who left the checkout without "
+            "ordering, as a JSON list of hours after they left: [1, 24] "
+            "sends one reminder after an hour and one after a day, [2] a "
+            "single one. Up to 5 whole numbers from 1 to 168, each larger "
+            "than the one before; [] sends none. The reminders go out once "
+            "an hour, and stop when the shopper orders. Only an account "
+            "with an earlier purchase or an active newsletter subscription "
+            "gets them, and nobody who opted out of marketing email."
+        ),
     },
     {
         "name": "REVIEW_REQUEST_DELAY_DAYS",

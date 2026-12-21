@@ -1515,9 +1515,6 @@ msgstr "Εγκαταλελειμμένα Καλάθια"
 msgid "Abandoned checkout reminder"
 msgstr "Υπενθύμιση ολοκλήρωσης αγοράς"
 
-msgid "Abandonment Notified"
-msgstr "Ενημερώθηκε για εγκατάλειψη"
-
 msgid "Accept"
 msgstr "Αποδοχή"
 
@@ -3544,6 +3541,12 @@ msgstr "Πορεία ολοκλήρωσης αγοράς"
 msgid "Checkout started, awaiting payment"
 msgstr "Η ολοκλήρωση αγοράς ξεκίνησε, αναμένεται πληρωμή"
 
+msgid "Checkout visit"
+msgstr "Επίσκεψη στην ολοκλήρωση αγοράς"
+
+msgid "Checkout visits"
+msgstr "Επισκέψεις στην ολοκλήρωση αγοράς"
+
 msgid "Checkpoint action"
 msgstr "Ενέργεια σημείου ελέγχου"
 
@@ -5006,6 +5009,9 @@ msgstr "Κάθε όρος που δεν μεταφράζεται πρέπει ν
 
 msgid "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
 msgstr "Κάθε τμήμα ενός domain έχει 1 έως 63 γράμματα, ψηφία ή παύλες και δεν αρχίζει ούτε τελειώνει με παύλα."
+
+msgid "Each reminder waits its hours from this moment."
+msgstr "Κάθε υπενθύμιση μετρά τις ώρες της από αυτή τη στιγμή."
 
 msgid "Each store's commercial terms, and how the platform records and enforces them."
 msgstr "Οι εμπορικοί όροι κάθε καταστήματος και πώς η πλατφόρμα τους καταχωρεί και τους επιβάλλει."
@@ -7924,6 +7930,9 @@ msgstr "Πώς λειτουργεί"
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
 
+msgid "How many of the store's reminder steps are spent for this checkout. A step is spent before its email is sent."
+msgstr "Πόσα από τα βήματα υπενθύμισης του καταστήματος έχουν χρησιμοποιηθεί για αυτή την ολοκλήρωση αγοράς. Κάθε βήμα σημειώνεται πριν σταλεί το email του."
+
 msgid "How many posts to return."
 msgstr "Πόσα άρθρα να επιστραφούν."
 
@@ -8535,8 +8544,8 @@ msgstr "Έκδοση αποδείξεων μέσω myDATA"
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "Συγκρούεται με δεδομένα που έχει ήδη το κατάστημα. Ζητήστε την ξανά."
 
-msgid "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
-msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα δεν είναι πλέον δεσμευμένα, αλλά σας περιμένουν στο καλάθι σας."
+msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
+msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα σας περιμένουν ακόμη στο καλάθι σας."
 
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "Παραμένει κρυμμένη από τους αγοραστές μέχρι να την εγκρίνετε."
@@ -8682,6 +8691,9 @@ msgstr "Τελευταίο re-engagement email"
 msgid "Last Synced At"
 msgstr "Τελευταίος συγχρονισμός"
 
+msgid "Last at the checkout"
+msgstr "Τελευταία φορά στην ολοκλήρωση αγοράς"
+
 msgid "Last attempt at"
 msgstr "Τελευταία προσπάθεια"
 
@@ -8714,6 +8726,9 @@ msgstr "Τελευταία παραγγελία"
 
 msgid "Last polled at"
 msgstr "Τελευταία ανάκτηση"
+
+msgid "Last reminder at"
+msgstr "Τελευταία υπενθύμιση"
 
 msgid "Last run"
 msgstr "Τελευταία εκτέλεση"
@@ -13160,6 +13175,9 @@ msgstr "Υπόλοιπο"
 msgid "Remaining payment on this order"
 msgstr "Υπόλοιπο πληρωμής της παραγγελίας"
 
+msgid "Reminders sent"
+msgstr "Υπενθυμίσεις που στάλθηκαν"
+
 #, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Αφαιρέστε το %(locale)s: η γραμμή της προεπιλεγμένης γλώσσας είναι η Περιγραφή Καταστήματος."
@@ -14096,9 +14114,6 @@ msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτ
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτησε να ενημερωθεί όταν ένα προϊόν φτάσει στην τιμή-στόχο του."
 
-msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
-msgstr "Αποστέλλεται μία φορά σε συνδεδεμένο πελάτη που δέσμευσε απόθεμα και δεν ολοκλήρωσε την παραγγελία."
-
 msgid "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 msgstr "Στέλνεται μία φορά, λίγες ημέρες μετά την παράδοση μιας παραγγελίας, για να ζητήσει κριτική για τα προϊόντα που ο πελάτης δεν έχει ακόμη αξιολογήσει."
 
@@ -14107,6 +14122,9 @@ msgstr "Αποστέλλεται μία φορά, λίγο πριν λήξει �
 
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Αποστέλλεται σε πελάτη που δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
+
+msgid "Sent to a signed-in customer who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter."
+msgstr "Αποστέλλεται σε συνδεδεμένο πελάτη που άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή είναι εγγεγραμμένος στο newsletter του."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Αποστέλλεται για να επιβεβαιωθεί μια εγγραφή πριν ξεκινήσει (διπλή επιβεβαίωση)."
@@ -17532,9 +17550,6 @@ msgstr "Στάλθηκε από (προσωπικό)"
 msgid "True if reservation was converted to actual stock decrement"
 msgstr "True αν η δέσμευση μετατράπηκε σε πραγματική μείωση αποθέματος"
 
-msgid "True if the customer has been emailed about this abandoned reservation"
-msgstr "True αν έχει σταλεί email στον πελάτη για αυτή την εγκαταλελειμμένη δέσμευση"
-
 msgid "True when BOX NOW rates the chance of a free compartment below BOXNOW_LIMITED_AVAILABILITY_BELOW; false when it is not known."
 msgstr "True όταν η BOX NOW εκτιμά την πιθανότητα ελεύθερης θυρίδας κάτω από το BOXNOW_LIMITED_AVAILABILITY_BELOW· false όταν δεν είναι γνωστή."
 
@@ -20241,6 +20256,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "AI API key saved"
 #~ msgstr "Αποθηκευμένο κλειδί API AI"
 
+#~ msgid "Abandonment Notified"
+#~ msgstr "Ενημερώθηκε για εγκατάλειψη"
+
 #~ msgid "About Content"
 #~ msgstr "Περιεχόμενο «Σχετικά με εμάς»"
 
@@ -20917,9 +20935,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Language code filter (e.g., en, el, de)"
 #~ msgstr "Φίλτρο κωδικού γλώσσας (π.χ. en, el, de)"
 
-#~ msgid "Last Reminder Sent At"
-#~ msgstr "Τελευταία Υπενθύμιση Απεστάλη Στις"
-
 #~ msgid "Last activity"
 #~ msgstr "Τελευταία δραστηριότητα"
 
@@ -21503,9 +21518,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Refunded before"
 #~ msgstr "Είχαν ήδη επιστραφεί"
 
-#~ msgid "Reminder Count"
-#~ msgstr "Πλήθος υπενθυμίσεων"
-
 #~ msgid "Reminder for pending orders after 24 hours"
 #~ msgstr "Υπενθύμιση για παραγγελίες σε εκκρεμότητα μετά από 24 ώρες"
 
@@ -21573,6 +21585,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Sender address for outbound email from this tenant (e.g. 'no-reply@myshop.com'). Empty falls back to settings.DEFAULT_FROM_EMAIL."
 #~ msgstr "Διεύθυνση αποστολέα για εξερχόμενα email από αυτό το κατάστημα (π.χ. 'no-reply@myshop.com'). Κενό → χρησιμοποιείται η τιμή settings.DEFAULT_FROM_EMAIL."
+
+#~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
+#~ msgstr "Αποστέλλεται μία φορά σε συνδεδεμένο πελάτη που δέσμευσε απόθεμα και δεν ολοκλήρωσε την παραγγελία."
 
 #~ msgid "Sent when an order's payment fails, with a link to the order."
 #~ msgstr "Αποστέλλεται όταν αποτυγχάνει η πληρωμή μιας παραγγελίας, με σύνδεσμο στην παραγγελία."
@@ -21895,6 +21910,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "True"
 #~ msgstr "Ναι"
+
+#~ msgid "True if the customer has been emailed about this abandoned reservation"
+#~ msgstr "True αν έχει σταλεί email στον πελάτη για αυτή την εγκαταλελειμμένη δέσμευση"
 
 #~ msgid "Trust Badges"
 #~ msgstr "Σήματα εμπιστοσύνης"

@@ -477,6 +477,9 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "notification.Notification": Delete(),
     "notification.NotificationTranslation": Delete(),
     "order.StockReservation": Delete(),
+    # A reminder is owed to a real shopper: staging must not send one from
+    # a restored copy.
+    "cart.CheckoutVisit": Delete(),
     "emails.EmailOptOut": Delete(),
     "emails.EmailLog": Delete(),
     "emails.EmailEvent": Delete(),

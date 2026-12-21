@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
 from b2b.services import B2BPricingService
+from cart.checkout_reminder import end_reminders
 from cart.models import Cart
 from giftcard.services import GiftCardService
 from loyalty.services import LoyaltyService
@@ -376,6 +377,7 @@ class CheckoutService:
                 expected_cart_digest=expected_cart_digest,
             )
             if resumed is not None:
+                end_reminders(cart)
                 return resumed
 
             # Step 1: Validate cart for checkout
@@ -817,6 +819,10 @@ class CheckoutService:
                     payment_id=settle_id,
                     payment_method=settle_method,
                 )
+
+            # The shopper did not leave the checkout: no reminder follows,
+            # also on a cart kept until its online payment.
+            end_reminders(cart)
 
             # Step 7: Clear cart
             # Keep the cart while the shopper still owes a hosted

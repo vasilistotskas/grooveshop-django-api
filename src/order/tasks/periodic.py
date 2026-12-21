@@ -10,7 +10,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
 from django.utils import timezone
 
-from cart.models.cart import Cart
+from cart import checkout_reminder
 from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
@@ -50,7 +50,6 @@ from order.models import (
     Order,
     PendingPaymentFee,
 )
-from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, settlement
 from order.payments.payment import get_payment_provider_class
 from order.payments.provider import OpenPayment
@@ -608,63 +607,32 @@ def finish_pending_shipment_cancels(
     retry_jitter=True,
 )
 def send_checkout_abandonment_emails() -> int:
-    """Email customers who reserved stock but never placed an order.
+    """Send the checkout reminders due now; returns how many went out.
 
-    Finds authenticated users whose StockReservations expired without
-    being consumed (no order created) and who have not yet been
-    notified. Uses StockReservation.abandonment_notified as the
-    idempotency flag — flipped to True for the whole session after a
-    successful send, preventing repeat emails across daily runs.
+    ``cart.checkout_reminder`` decides which cart is due which of the
+    store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
+    before the email is sent. A step stays spent whether the email left or
+    was skipped (an opt-out, the reminder switched off): it must not go out
+    late the day that changes. Only a failure another attempt may cure gives
+    it back, and the next hourly run is that attempt.
     """
-
-    hours = store_setting("CHECKOUT_ABANDONMENT_HOURS")
-    cutoff = timezone.now() - timedelta(hours=hours)
-
-    # NOTE: we intentionally do NOT filter on `consumed=False`. The
-    # `cleanup_expired_stock_reservations` task runs every 5 minutes
-    # and flips `consumed=True` on every expired reservation, so
-    # by the time this task fires (daily) the flag is always True.
-    # `abandonment_notified=False` is the correct idempotency gate,
-    # and `order__isnull=True` still restricts us to reservations
-    # that never converted into a real sale.
-    abandoned_session_ids = list(
-        StockReservation.objects.filter(
-            abandonment_notified=False,
-            expires_at__lt=timezone.now(),
-            updated_at__lt=cutoff,
-            order__isnull=True,
-        )
-        .values_list("session_id", flat=True)
-        .distinct()
-    )
-
-    if not abandoned_session_ids:
+    hours = checkout_reminder.reminder_hours()
+    if not hours:
         return 0
-
-    carts = Cart.objects.select_related("user").filter(
-        uuid__in=abandoned_session_ids,
-        user__isnull=False,
-    )
-
+    now = timezone.now()
     sent = 0
-    for cart in carts:
+    for cart_id in checkout_reminder.carts_to_check(hours, now):
+        due = checkout_reminder.claim_due_reminder(cart_id, hours, now)
+        if due is None:
+            continue
         try:
-            deliveries = send_email("cart.checkout_abandoned", cart)
-            # Settled whether it was sent or not: an account that opted
-            # out through the one-click header, a store that switched the
-            # reminder off, or a closed cart feature must not have today's
-            # reservations found again tomorrow, nor a months-old reminder
-            # go out the day the reminder is back on.
-            StockReservation.objects.filter(session_id=str(cart.uuid)).update(
-                abandonment_notified=True
+            sent += was_sent(
+                send_email(checkout_reminder.REMINDER_EMAIL, due.cart)
             )
-            sent += was_sent(deliveries)
-        except Exception:
-            logger.exception(
-                "Error sending checkout-abandonment email for cart %s",
-                cart.id,
-            )
-
+        except Exception as error:
+            logger.exception("Checkout reminder for cart %s failed", cart_id)
+            if not is_permanent_failure(error):
+                due.give_back()
     if sent:
         logger.info("Sent %s checkout-abandonment emails", sent)
     return sent

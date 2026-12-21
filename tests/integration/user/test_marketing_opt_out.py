@@ -23,11 +23,14 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from cart.factories.cart import CartFactory
+from cart.models import CheckoutVisit
 from emails import optout
-from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
-from order.models.stock_reservation import StockReservation
+from emails.models import EVERY_MARKETING_TYPE, EmailLog, EmailOptOut
 from order.tasks.periodic import send_checkout_abandonment_emails
-from product.factories.product import ProductFactory
+from tests.utils.checkout_reminders import (
+    left_checkout,
+    subscribed_to_newsletter,
+)
 from tests.utils.emails import open_email_gates  # noqa: F401
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
@@ -83,23 +86,9 @@ def _inactive_user(**kwargs):
     )
 
 
-def _abandoned_cart(user) -> StockReservation:
-    cart = CartFactory(user=user, num_cart_items=0)
-    product = ProductFactory(stock=5, num_images=0, num_reviews=0)
-    reservation = StockReservation.objects.create(
-        product=product,
-        quantity=1,
-        reserved_by=user,
-        session_id=str(cart.uuid),
-        expires_at=timezone.now() - timedelta(hours=5),
-        consumed=True,
-        abandonment_notified=False,
-        order=None,
-    )
-    StockReservation.objects.filter(pk=reservation.pk).update(
-        updated_at=timezone.now() - timedelta(hours=5)
-    )
-    return reservation
+def _abandoned_cart(user) -> CheckoutVisit:
+    subscribed_to_newsletter(user)
+    return left_checkout(CartFactory(user=user, num_cart_items=0))
 
 
 class TestReengagementHonoursTheOptOut:
@@ -155,24 +144,25 @@ class TestAbandonedCartHonoursTheOptOut:
     def test_the_one_click_link_in_the_email_stops_the_next_one(self):
         leaver = UserAccountFactory(num_addresses=0, language_code="en")
         stayer = UserAccountFactory(num_addresses=0, language_code="en")
-        leaver_reservation = _abandoned_cart(leaver)
-        stayer_reservation = _abandoned_cart(stayer)
+        leaver_visit = _abandoned_cart(leaver)
+        stayer_visit = _abandoned_cart(stayer)
 
         assert send_checkout_abandonment_emails() == 2
         leaver_mail = next(m for m in mail.outbox if m.to == [leaver.email])
-        StockReservation.objects.update(abandonment_notified=False)
+        CheckoutVisit.objects.update(steps_sent=0, last_sent_at=None)
+        EmailLog.objects.all().delete()
         mail.outbox = []
 
         assert _one_click(_one_click_url(leaver_mail)).status_code == 200
         assert send_checkout_abandonment_emails() == 1
 
         assert [m.to[0] for m in mail.outbox] == [stayer.email]
-        # The opted-out cart is settled, so tomorrow's run does not find
-        # it again, and lifting the opt-out later does not send it late.
-        leaver_reservation.refresh_from_db()
-        assert leaver_reservation.abandonment_notified is True
-        stayer_reservation.refresh_from_db()
-        assert stayer_reservation.abandonment_notified is True
+        # The opted-out cart's step is spent, so lifting the opt-out later
+        # does not send it late.
+        leaver_visit.refresh_from_db()
+        assert leaver_visit.steps_sent == 1
+        stayer_visit.refresh_from_db()
+        assert stayer_visit.steps_sent == 1
 
     def test_an_opted_out_account_gets_no_reminder(self):
         user = UserAccountFactory(num_addresses=0)

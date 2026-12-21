@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: admin
+feature: cart
+el:
+  title: Υπενθυμίσεις καλαθιού στις ώρες που ορίζετε
+  body: Στις Ρυθμίσεις ορίζετε μετά από πόσες ώρες στέλνεται υπενθύμιση σε όποιον αφήνει την ολοκλήρωση αγοράς, π.χ. 1 και 24. Τη λαμβάνουν όσοι έχουν αγοράσει από εσάς ή έχουν εγγραφεί στο newsletter και σταματά μόλις παραγγείλουν.
+en:
+  title: Cart reminders at the hours you choose
+  body: In Settings you choose how many hours after a shopper leaves the checkout a reminder goes out, such as 1 and 24. It goes to account holders who have bought from you or joined your newsletter, and stops as soon as they order.

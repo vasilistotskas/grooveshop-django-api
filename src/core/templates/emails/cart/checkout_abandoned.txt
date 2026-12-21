@@ -1,6 +1,6 @@
 {% load i18n %}{% trans "YOU LEFT SOMETHING BEHIND" %}
 
-{% trans "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart." %}
+{% trans "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart." %}
 
 {% trans "YOUR CART" %}
 {% for item in items %}- {{ item.product.name }} x {{ item.quantity }}

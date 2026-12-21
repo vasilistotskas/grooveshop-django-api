@@ -4,10 +4,12 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from cart.checkout_reminder import ended_visits
 from cart.models import Cart
 from core import celery_app
 from core.monitored_task import MonitoredTask
-from core.retry import TRANSIENT_ERRORS
+from core.retention import delete_in_batches
+from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_ERRORS
 from core.store_settings import store_setting
 
 logger = logging.getLogger(__name__)
@@ -94,3 +96,20 @@ def cleanup_old_guest_carts():
     except Exception:
         logger.exception("Error cleaning up old guest carts")
         raise
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def purge_ended_checkout_visits() -> dict[str, int]:
+    """Delete the checkout visits no reminder can follow any more
+    (``cart.checkout_reminder.ended_visits``). Runs per tenant through
+    ``tenant.tasks.fanout_purge_ended_checkout_visits``."""
+    deleted = delete_in_batches(ended_visits())
+    if deleted:
+        logger.info("Deleted %s ended checkout visits", deleted)
+    return {"deleted": deleted}

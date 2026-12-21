@@ -17,11 +17,13 @@ Generate a complete DRF API endpoint that matches every convention in this codeb
 
 ## Before You Start
 
-1. Ask the user which **model** they want to expose (existing or new).
-2. Ask which **app** it belongs to (existing or new).
-3. Ask what **actions** are needed beyond standard CRUD (custom `@action` endpoints).
-4. Ask about **permissions** — public, authenticated, owner-only, admin-only, or mixed per-action.
-5. Ask if the model is **translatable** (django-parler), **soft-deletable**, **publishable**, etc.
+Settle these from the request and the existing code, and ask only about what neither answers:
+
+- the **model** to expose and the **app** it belongs to (existing or new)
+- **actions** beyond standard CRUD (custom `@action` endpoints)
+- **permissions**: public, authenticated, owner-only, admin-only, or mixed per-action. Never
+  assume who gets access: ask unless the request states it.
+- whether the model is **translatable** (django-parler), **soft-deletable**, **publishable**, etc.
 
 If the model doesn't exist yet, scaffold the model + manager first, then the endpoint.
 

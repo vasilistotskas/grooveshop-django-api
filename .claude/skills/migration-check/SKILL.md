@@ -25,10 +25,10 @@ Validate that Django migrations are consistent with model definitions.
    ```bash
    uv run python manage.py makemigrations --dry-run
    ```
-   - Show the user the proposed migration names and changes
-   - Ask if they want to generate the migrations
+   - Report the proposed migration names and changes
+   - Asked only for a check? Stop here
 
-3. **Generate migrations** (if user approves):
+3. **Generate migrations** (when the task includes the model change):
    ```bash
    uv run python manage.py makemigrations
    ```

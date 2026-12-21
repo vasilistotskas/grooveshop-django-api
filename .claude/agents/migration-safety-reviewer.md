@@ -94,25 +94,31 @@ For every entry in `operations = [...]`, assign one of:
 
 Default template:
 
-> **Release 1 (additive):**
-> 1. Migration that adds the new column / table / field name (additive only)
-> 2. Code change: dual-write — write both old and new; read from new with
->    fallback to old
-> 3. Deploy. Old + new pods both work because the old shape still exists.
+> **Release N (expand):**
+> 1. The migration adds the new column / table and copies the old values
+>    into it
+> 2. The code reads and writes only the new shape: no dual write, no
+>    fallback read
+> 3. The migration gives the old column a `db_default` or `null=True` (the
+>    new code stops writing it) and takes it out of STATE only
+>    (`SeparateDatabaseAndState`, `database_operations=[]`). The old pods
+>    keep working because the column is still in the database.
 >
-> **Release 2 (cleanup), after release 1 is what production runs:**
-> 1. Code change: drop the dual-write, read only from new
-> 2. Release 1 took the old field out of STATE
->    (`SeparateDatabaseAndState`, `database_operations=[]`, after giving
->    the column a `db_default` or `null=True`), so this migration drops
->    it with `RunSQL` and declares
->    `contract_of = [("<app>", "<release 1 migration>")]`
-> 3. Deploy. A deploy that skips release 1 is refused by the preflight.
+> **Release N+1 (contract), once N is what production runs:**
+> 1. A `RunSQL` re-copies what the old pods wrote to the old column during
+>    N's rollout, only into rows whose new column still holds its default,
+>    then drops the old column. The migration declares
+>    `contract_of = [("<app>", "<release N migration>")]`
+> 2. Deploy. A deploy that skips N is refused by the preflight.
+
+The worked example is the `amount_due` rename in `docs/migrations.md`. While
+N rolls out, old and new pods each write their own column: where a stale
+value would do harm (stock, payment state), report that as a finding.
 
 Specialise per op type:
 - `RemoveField`: split is "stop reading/writing it" → "remove column"
-- `RenameField`: split is "add new column + RunPython copy + dual-write" →
-  "remove old column"
+- `RenameField`: split is "add new column + copy, use only the new one, old
+  one out of state" → "re-copy, then drop the old column"
 - `AlterField` narrowing: split is "validate all rows fit the new constraint"
   → "alter the column"
 - `DeleteModel`: split is "stop querying the model" → "delete the table"

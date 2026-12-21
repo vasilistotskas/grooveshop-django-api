@@ -6,6 +6,7 @@ import time
 from allauth.account.models import EmailAddress
 from allauth.account.signals import (
     authentication_step_completed,
+    email_added,
     email_changed,
     email_confirmed,
     password_changed,
@@ -13,7 +14,6 @@ from allauth.account.signals import (
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
-from allauth.socialaccount.signals import social_account_added
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
     user_logged_in,
@@ -275,9 +275,9 @@ def reset_proves_address(sender, request, user, **kwargs):
     mailbox_proof.on_password_reset(request, user)
 
 
-@receiver(social_account_added, dispatch_uid="user.record_provider_link")
-def record_provider_link(sender, request, sociallogin, **kwargs):
-    mailbox_proof.record_provider_link(request, sociallogin.account)
+@receiver(email_added, dispatch_uid="user.record_address_added")
+def record_address_added(sender, request, user, email_address, **kwargs):
+    mailbox_proof.record_address_added(request, email_address)
 
 
 @receiver(user_signed_up, dispatch_uid="user.mark_session_signed_up")

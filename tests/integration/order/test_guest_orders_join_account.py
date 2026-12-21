@@ -94,6 +94,15 @@ class TestVerifiedAddress:
 
         assert _owners(*near) == [None, None]
 
+    def test_a_non_ascii_letter_in_another_case_is_another_mailbox(self):
+        other = _guest_order("ΜΑΡΙΑ@example.com")
+        same = _guest_order("μαρια@EXAMPLE.com")
+        user = _account("μαρια@example.com", verified=True)
+
+        _confirm(user)
+
+        assert _owners(other, same) == [None, user.pk]
+
     def test_a_social_signup_with_a_verified_address_attaches(self):
         order = _guest_order()
         user = _account(verified=True)

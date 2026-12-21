@@ -18,6 +18,7 @@ from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
+from user.services import mailbox_proof
 lazy from user import tasks
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,23 @@ class UserAccountAdapter(DefaultAccountAdapter):
             tasks.send_allauth_email_task, kwargs=mail.task_kwargs(type_key)
         )
 
+    def send_password_reset_mail(self, user, email, context):
+        """Send a reset link only to an address that may open the account.
+
+        allauth finds the account by any of its addresses, an unverified
+        one too, and a reset link to an address someone only added to an
+        account that has a verified one would hand that account to the
+        address's mailbox (``mailbox_proof.opens_account``). The visitor
+        sees the same answer either way.
+        """
+        if not mailbox_proof.opens_account(user, email):
+            logger.info(
+                "Password reset not sent: address unverified on account",
+                extra={"user_id": user.pk},
+            )
+            return
+        super().send_password_reset_mail(user, email, context)
+
     def get_client_ip(self, request: HttpRequest) -> str:
         """
         Resolve the client IP for UserSession tracking and rate limiting.
@@ -130,6 +148,27 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             user.language_code = resolve_request_language(request)
             user.save(update_fields=["language_code"])
         return user
+
+    def authenticate_by_email(self, sociallogin):
+        """Sign in by a provider's verified address only into an account
+        that address may open (``mailbox_proof.opens_account``).
+
+        allauth matches the address against every account's addresses,
+        unverified ones too. An address only added to an account that has a
+        verified one must not open it: the sign-in goes on as a new
+        account's, like any address no account has proven.
+        """
+        found = super().authenticate_by_email(sociallogin)
+        if found is None:
+            return None
+        user, email = found
+        if not mailbox_proof.opens_account(user, email):
+            logger.info(
+                "Provider sign-in by address refused: unverified on account",
+                extra={"user_id": user.pk},
+            )
+            return None
+        return found
 
     def get_connect_redirect_url(self, request, socialaccount: SocialAccount):
         """Honour ``next`` only when it stays on the ACTIVE store's own

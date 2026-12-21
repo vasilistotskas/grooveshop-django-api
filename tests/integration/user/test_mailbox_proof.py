@@ -5,8 +5,9 @@ address goes to whoever proves its address, unless the session that proves
 it created the account: every earlier way in ends (password, provider links,
 authenticators, other sessions, API and agent tokens), what the proving
 session set up stays, and the guest orders follow. An account that already
-has a verified address keeps everything, and takes guest orders only through
-its own signed-in session.
+has a verified address keeps everything, takes guest orders only for an
+address its own signed-in session added, and is never opened through an
+address it only added (no reset link, no provider sign-in).
 """
 
 from __future__ import annotations
@@ -25,14 +26,19 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth as totp_auth
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.providers.google.provider import GoogleProvider
+from allauth.usersessions.models import UserSession
+from django.contrib.sessions.backends.cached_db import SessionStore
 from django.core import mail
+from django.core.cache import cache
 from django.test import Client
 from django.utils import timezone
 from knox.models import get_token_model
 from rest_framework import status
 
+from order import guest_claim
 from order.factories.order import OrderFactory
 from order.models.order import Order
+from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 from user.services import mailbox_proof
@@ -123,7 +129,7 @@ def _signed_in(token: str) -> bool:
     )
 
 
-def _google(monkeypatch, settings, sub: str, email: str):
+def _google(monkeypatch, settings, sub: str, email: str, *, verified=True):
     settings.SOCIALACCOUNT_PROVIDERS = {
         **settings.SOCIALACCOUNT_PROVIDERS,
         "google": {
@@ -134,7 +140,7 @@ def _google(monkeypatch, settings, sub: str, email: str):
 
     def verified_by_google(provider, request, token):
         return provider.sociallogin_from_response(
-            request, {"sub": sub, "email": email, "email_verified": True}
+            request, {"sub": sub, "email": email, "email_verified": verified}
         )
 
     monkeypatch.setattr(GoogleProvider, "verify_token", verified_by_google)
@@ -302,6 +308,157 @@ class TestAnAccountWithNoVerifiedAddress:
         )
         assert _owner_of(order) is None
 
+    def test_a_platform_identity_with_its_id_ends_and_attaches_nothing(self):
+        account, earlier_tokens = _unproven_account()
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        address = EmailAddress.objects.get(user=account)
+        address.verified = True
+        address.save(update_fields=["verified"])
+        operator = SimpleNamespace(
+            pk=account.pk,
+            is_authenticated=True,
+            **{PLATFORM_IDENTITY_ATTR: True},
+        )
+
+        mailbox_proof.on_address_verified(
+            SimpleNamespace(user=operator, session={}), address
+        )
+
+        account.refresh_from_db()
+        assert account.has_usable_password()
+        assert SocialAccount.objects.filter(user=account).count() == 1
+        assert (
+            get_token_model().objects.filter(pk__in=earlier_tokens).count() == 1
+        )
+        assert _owner_of(order) is None
+
+    def test_a_failed_claim_leaves_the_address_to_prove_again(
+        self, monkeypatch
+    ):
+        account, earlier_tokens = _unproven_account()
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+
+        def fails(user, email):
+            raise RuntimeError("claim failed")
+
+        monkeypatch.setattr(guest_claim, "claim_guest_orders", fails)
+
+        with pytest.raises(RuntimeError, match="claim failed"):
+            _sign_in_by_code(MAILBOX)
+
+        assert not EmailAddress.objects.get(user=account).verified
+        account.refresh_from_db()
+        assert account.has_usable_password()
+        assert SocialAccount.objects.filter(user=account).count() == 1
+        assert (
+            get_token_model().objects.filter(pk__in=earlier_tokens).count() == 1
+        )
+        assert _owner_of(order) is None
+
+    def test_a_reset_of_an_account_with_two_addresses_proves_neither(self):
+        account, _ = _unproven_account()
+        EmailAddress.objects.create(
+            user=account, email="second@example.com", verified=False
+        )
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        mail.outbox.clear()
+        _call("post", "/auth/password/request", {"email": MAILBOX})
+        key = re.search(
+            r"/password/reset/key/([^\s/]+)", _only_mail_to(MAILBOX).body
+        )[1]
+
+        _call(
+            "post",
+            "/auth/password/reset",
+            {"key": key, "password": NEW_PASSWORD},
+        )
+
+        assert list(
+            EmailAddress.objects.filter(user=account)
+            .order_by("email")
+            .values_list("email", "verified")
+        ) == [(MAILBOX, False), ("second@example.com", False)]
+        assert _owner_of(order) is None
+
+    def test_a_later_proof_keeps_the_provider_link_it_signed_in_with(
+        self, monkeypatch, settings
+    ):
+        signed_up = _google(
+            monkeypatch, settings, "mailbox-owner", MAILBOX, verified=False
+        )
+        assert _pending_flows(signed_up) == ["verify_email"]
+        account = UserAccount.objects.get(email=MAILBOX)
+        mail.outbox.clear()
+        cache.clear()  # a later visit: the sign-in rate limit has passed
+
+        verified = _verify_pending_email(
+            _google(
+                monkeypatch, settings, "mailbox-owner", MAILBOX, verified=False
+            ),
+            MAILBOX,
+        )
+
+        assert verified.status_code == status.HTTP_200_OK, verified.json()
+        assert list(
+            SocialAccount.objects.filter(user=account).values_list(
+                "uid", flat=True
+            )
+        ) == ["mailbox-owner"]
+        assert EmailAddress.objects.get(user=account).verified
+
+    def test_a_proof_that_keeps_the_password_still_ends_earlier_sessions(
+        self,
+    ):
+        """A reset keeps the password it set, so nothing but the proof
+        itself ends the sessions signed in before it."""
+        account, _ = _unproven_account()
+        earlier = Client()
+        earlier.force_login(account)
+        earlier_key = earlier.session.session_key
+        UserSession.objects.create(
+            user=account, session_key=earlier_key, ip="192.0.2.1"
+        )
+        mail.outbox.clear()
+        _call("post", "/auth/password/request", {"email": MAILBOX})
+        key = re.search(
+            r"/password/reset/key/([^\s/]+)", _only_mail_to(MAILBOX).body
+        )[1]
+
+        _call(
+            "post",
+            "/auth/password/reset",
+            {"key": key, "password": NEW_PASSWORD},
+        )
+
+        assert EmailAddress.objects.get(user=account).verified
+        assert not UserSession.objects.filter(session_key=earlier_key).exists()
+        assert not SessionStore().exists(earlier_key)
+
+    def test_a_reset_by_an_address_the_record_does_not_name_proves_neither(
+        self,
+    ):
+        account, _ = _unproven_account()
+        UserAccount.objects.filter(pk=account.pk).update(
+            email="someone.else@example.com"
+        )
+        mail.outbox.clear()
+        _call("post", "/auth/password/request", {"email": MAILBOX})
+        key = re.search(
+            r"/password/reset/key/([^\s/]+)", _only_mail_to(MAILBOX).body
+        )[1]
+
+        _call(
+            "post",
+            "/auth/password/reset",
+            {"key": key, "password": NEW_PASSWORD},
+        )
+
+        assert list(
+            EmailAddress.objects.filter(user=account).values_list(
+                "verified", flat=True
+            )
+        ) == [False, False]
+
 
 class TestAnAccountWithAVerifiedAddress:
     def _account(self) -> UserAccount:
@@ -379,3 +536,65 @@ class TestAnAccountWithAVerifiedAddress:
         assert _owner_of(order) == account.pk
         account.refresh_from_db()
         assert account.has_usable_password()
+
+    def test_a_later_session_proving_an_address_it_did_not_add_attaches_nothing(
+        self,
+    ):
+        account = self._account()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=False
+        )
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        session = _password_sign_in("first@example.com").json()["meta"][
+            "session_token"
+        ]
+        mail.outbox.clear()
+        resent = _call(
+            "put", "/account/email", {"email": MAILBOX}, token=session
+        )
+        assert resent.status_code == status.HTTP_200_OK, resent.json()
+
+        verified = _call(
+            "post",
+            "/auth/email/verify",
+            {"key": _code_in(_only_mail_to(MAILBOX))},
+            token=session,
+        )
+
+        assert verified.status_code == status.HTTP_200_OK, verified.json()
+        assert EmailAddress.objects.get(email=MAILBOX).verified
+        assert _owner_of(order) is None
+
+    def test_no_reset_link_goes_to_an_address_it_only_added(self):
+        account = self._account()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=False
+        )
+        mail.outbox.clear()
+
+        requested = _call("post", "/auth/password/request", {"email": MAILBOX})
+
+        assert requested.status_code == status.HTTP_200_OK
+        assert mail.outbox == []
+        account.refresh_from_db()
+        assert account.check_password(PASSWORD)
+
+    def test_a_provider_does_not_sign_in_through_an_address_it_only_added(
+        self, monkeypatch, settings
+    ):
+        account = self._account()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=False
+        )
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        mail.outbox.clear()
+
+        signed_in = _google(monkeypatch, settings, "mailbox-owner", MAILBOX)
+
+        assert signed_in.status_code == status.HTTP_401_UNAUTHORIZED
+        assert _pending_flows(signed_in) == ["verify_email"]
+        assert list(UserAccount.objects.values_list("pk", flat=True)) == [
+            account.pk
+        ]
+        assert list(SocialAccount.objects.all()) == []
+        assert _owner_of(order) is None

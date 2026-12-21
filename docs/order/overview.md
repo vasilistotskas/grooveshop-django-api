@@ -99,15 +99,20 @@ verified, `user_signed_up`.
 - **What the proof hands over** (`user.services.mailbox_proof`, from
   `user.signals.address_proven`). An address added to an account that already
   has a verified one brings its guest orders only when the account's own
-  signed-in session verifies it (adding an address in the account's settings);
-  verified any other way, it attaches nothing. The first verified address of an
-  account brings them always, and unless the session that verifies it also
-  created the account, the account then belongs to the mailbox owner: every way
-  in set up before ends (the password, provider links, authenticators, other
-  sessions, API and agent tokens), and what the verifying session set up itself
-  (the password a reset link set, the provider link it connected) stays.
-  A reset link verifies the address it went to when the account has no
-  verified address and that one address (`on_password_reset`). Staff marking an
+  signed-in session added it and verifies it (adding an address in the
+  account's settings); verified any other way, it attaches nothing. Until then
+  it never opens that account: no reset link goes to it and a provider does not
+  sign in through it (`opens_account`, called by the adapters in
+  `user.adapter`). The first verified address of an account brings them
+  always, and unless the session that verifies it also created the account,
+  the account then belongs to the mailbox owner: every way in set up before
+  ends (the password, provider links, authenticators, other sessions, API and
+  agent tokens), and what the verifying session used or set itself (the
+  password a reset link set, the provider link it signed in with) stays. The
+  ending and the claims run in one transaction; when they fail, the address is
+  unverified again, so the next proof repeats them. A reset link verifies the
+  address it went to when the account has no verified address and that one
+  address (`on_password_reset`). Staff, or a platform operator, marking an
   address verified in the admin attaches nothing.
 - **The store's own orders.** The table is per store and the signal runs in the
   store's schema. The address is compared ASCII case aside

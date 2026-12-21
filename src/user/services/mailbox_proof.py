@@ -56,7 +56,6 @@ from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
 from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
-from django.contrib.auth.base_user import AbstractBaseUser
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
@@ -127,14 +126,21 @@ def record_address_added(
         _record(request, address.user, added=address.pk)
 
 
-def opens_account(user: AbstractBaseUser, email: str) -> bool:
+def opens_account(user: UserAccount, email: str) -> bool:
     """Whether *email* may open *user* (a reset link, a provider's sign-in
-    by address): a verified address of it does; an unverified one only
-    while the account has no verified address."""
-    verified = EmailAddress.objects.filter(user=user, verified=True)
-    if not verified.exists():
-        return True
-    return any(is_same_mailbox(email, row.email) for row in verified)
+    by address, a sign-in code when it is asked for and when it is used): a
+    verified address of it does; an unverified address of it (a row, or the
+    account's own email field, where allauth also finds accounts) only while
+    the account has no verified address. An address the account no longer
+    has opens nothing."""
+    rows = list(EmailAddress.objects.filter(user=user))
+    verified = [row.email for row in rows if row.verified]
+    if verified:
+        return any(is_same_mailbox(email, held) for held in verified)
+    held = [row.email for row in rows]
+    if user.email:
+        held.append(user.email)
+    return any(is_same_mailbox(email, address) for address in held)
 
 
 def claim_on_signup(user: UserAccount) -> None:

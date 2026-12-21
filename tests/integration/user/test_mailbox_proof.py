@@ -636,6 +636,26 @@ class TestAnAccountWithAVerifiedAddress:
         self._assert_refused(used, token)
         assert list(EmailAddress.objects.filter(email=MAILBOX)) == []
 
+    def test_a_code_to_an_address_an_unproven_account_replaced_opens_nothing(
+        self,
+    ):
+        """An account with no verified address goes to whoever proves an
+        address of it, and an address it has replaced is no longer one."""
+        account, code, token = self._code_for_an_unproven_account()
+        EmailAddress.objects.filter(user=account).delete()
+        EmailAddress.objects.create(
+            user=account, email="corrected@example.com", primary=True
+        )
+        account.email = "corrected@example.com"
+        account.save(update_fields=["email"])
+
+        used = _call("post", "/auth/code/confirm", {"code": code}, token=token)
+
+        self._assert_refused(used, token)
+        account.refresh_from_db()
+        assert account.has_usable_password()
+        assert list(EmailAddress.objects.filter(email=MAILBOX)) == []
+
     def test_allauths_own_code_page_refuses_it_too(self):
         account: UserAccount = UserAccountFactory(
             email=MAILBOX, plain_password=PASSWORD
@@ -657,6 +677,7 @@ class TestAnAccountWithAVerifiedAddress:
         )
 
         assert used.status_code == status.HTTP_200_OK
+        assert used.context["form"].has_error("code", "incorrect_code")
         assert "_auth_user_id" not in browser.session
         assert EmailAddress.objects.get(email=MAILBOX).verified is False
 

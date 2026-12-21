@@ -380,6 +380,19 @@ class BlogCategoryAdmin(BaseTranslatableAdmin):
             },
         ),
         (
+            _("Content"),
+            {
+                "fields": ("intro_text", "footer_text"),
+            },
+        ),
+        (
+            _("SEO"),
+            {
+                "fields": ("seo_title", "seo_description", "seo_keywords"),
+                "classes": ("collapse",),
+            },
+        ),
+        (
             _("URL"),
             {
                 "fields": ("slug",),

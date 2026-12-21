@@ -307,7 +307,14 @@ Read `docs/cart-agent-token.md` for the token,
 `src/blog/views/`. Indexed in Meilisearch beside the products. Read
 `docs/blog-related-posts.md`. A category's `icon` is one of the page
 builder's icons, checked against the store's catalogue (`src/blog/icons.py`,
-`docs/builder/documents.md`).
+`docs/builder/documents.md`). A category's translations also hold the SEO
+set (`seo_title`, `seo_description`, `seo_keywords`) and two rich texts,
+`intro_text` (above the category's posts) and `footer_text` (below them),
+served on the detail only: a list and every embedded category carry `name`
+and `description` (`LIST_TRANSLATED_FIELDS` in
+`src/blog/serializers/category.py`). The plain `description` stays the short
+text other surfaces use. Neither the category nor the product category
+is indexed in Meilisearch.
 
 ### `promotion/`, `giftcard/`, `b2b/`
 

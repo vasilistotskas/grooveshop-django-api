@@ -58,17 +58,28 @@ class SeoTranslationModel(models.Model):
       ``TranslatedFields(name=..., **SeoTranslationModel.translated_fields())``.
     """
 
+    # ``db_default`` as well as ``default``: these columns are added to
+    # tables that already exist, and the release still serving during a
+    # deploy inserts without them (``docs/migrations.md``).
     seo_title = models.CharField(
-        _("Seo Title"), max_length=70, blank=True, default=""
+        _("Seo Title"), max_length=70, blank=True, default="", db_default=""
     )
     # PlainTextField, not TextField: this lands verbatim inside
     # ``<meta name="description" content="...">``, where markup cannot
     # render and only corrupts the snippet.
     seo_description = PlainTextField(
-        _("Seo Description"), max_length=300, blank=True, default=""
+        _("Seo Description"),
+        max_length=300,
+        blank=True,
+        default="",
+        db_default="",
     )
     seo_keywords = models.CharField(
-        _("Seo Keywords"), max_length=255, blank=True, default=""
+        _("Seo Keywords"),
+        max_length=255,
+        blank=True,
+        default="",
+        db_default="",
     )
 
     class Meta:

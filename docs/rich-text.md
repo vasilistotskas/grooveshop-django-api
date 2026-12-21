@@ -1,9 +1,10 @@
 # Rich text
 
 Every admin-authored HTML column is a `core.fields.rich_text.RichTextField`:
-product and category descriptions, blog bodies and author bios, content
-pages, payment instructions. One `pre_save` runs on every write path (the
-admin, DRF, a shell, a command), in this order:
+product and category descriptions, blog bodies and author bios, a blog
+category's intro and footer text, content pages, payment instructions and
+confirmation notes. One `pre_save` runs on every write path (the admin, DRF,
+a shell, a command), in this order:
 
 1. **Refuse lost content and invalid slot markers.** `RichTextField.pre_save`
    runs `self.run_validators(value)`. `validate_rich_text` calls
@@ -47,7 +48,7 @@ off), so a link to a store page may be a path such as `/blog/post/12`. The
 storefront resolves it against its own address; an email has none, so an
 email that shows rich text passes it through
 `core.utils.sanitize.resolve_relative_urls(html, get_tenant_base_url())`
-when it builds its context (the payment instructions in
+when it builds its context (a pay way's instructions and confirmation note in
 `src/order/emails.py`): relative `href` and `src` values become absolute on
 the store's domain, while absolute URLs, `mailto:`/`tel:` links and
 `#fragments` stay as written. The stored text is never changed.

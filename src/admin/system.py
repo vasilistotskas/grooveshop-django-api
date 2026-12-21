@@ -107,7 +107,7 @@ SETTING_CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
             "CHAT_WIDGET_",
             "ACCOUNT_REVIEWS_",
             "PRODUCT_REVIEWS_",
-            "BLOG_COMMENTS_",
+            "BLOG_",
             "FAVOURITES_",
             "NEWSLETTER_",
             "FEEDBACK_",

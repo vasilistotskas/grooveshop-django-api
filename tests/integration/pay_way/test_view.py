@@ -181,6 +181,52 @@ class PayWayViewSetTestCase(APITestCase):
                 places=2,
             )
 
+    def test_retrieve_serves_the_confirmation_note_beside_the_instructions(
+        self,
+    ):
+        self.pay_way.set_current_language(default_language)
+        self.pay_way.instructions = "<p>Pay on delivery.</p>"
+        self.pay_way.confirmation_note = (
+            "<p>The receipt comes with the parcel.</p>"
+        )
+        self.pay_way.save()
+
+        response = self.client.get(self.get_pay_way_detail_url(self.pay_way.pk))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        translation = response.data["translations"][default_language]
+        self.assertEqual(translation["instructions"], "<p>Pay on delivery.</p>")
+        self.assertEqual(
+            translation["confirmation_note"],
+            "<p>The receipt comes with the parcel.</p>",
+        )
+
+    def test_create_stores_the_confirmation_note(self):
+        self.client.force_authenticate(user=self.staff_user)
+        payload = {
+            "active": True,
+            "cost": 0,
+            "key": PayWayEnum.PAY_ON_DELIVERY,
+            "settlement": "courier_cash",
+            "translations": {
+                default_language: {
+                    "confirmation_note": "<p>The receipt comes with the parcel.</p>"
+                }
+            },
+        }
+
+        response = self.client.post(
+            self.get_pay_way_list_url(), data=payload, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        created = PayWay.objects.get(pk=response.data["id"])
+        created.set_current_language(default_language)
+        self.assertEqual(
+            created.confirmation_note,
+            "<p>The receipt comes with the parcel.</p>",
+        )
+
     def test_retrieve_invalid(self):
         invalid_pay_way_id = 9999
         url = self.get_pay_way_detail_url(invalid_pay_way_id)

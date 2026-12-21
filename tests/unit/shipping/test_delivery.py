@@ -7,13 +7,15 @@ UTC+2 in December (EET).
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, time
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 
 from shipping.delivery import (
+    DeliveryEstimate,
     add_business_days,
     dispatch_date,
+    dispatch_day_ends,
     estimated_delivery,
     greek_holidays,
     is_business_day,
@@ -160,21 +162,87 @@ class TestDispatchDate:
 
 
 class TestEstimatedDelivery:
-    def test_adds_the_rates_max_business_days_to_dispatch(self):
-        # Mon 10:00 EEST, dispatch Mon, +2 -> Wed.
+    """The date, and the moment it stops holding: the first moment
+    whose dispatch day is a later one."""
+
+    def test_before_the_cutoff_it_holds_until_that_cutoff(self):
+        # Mon 10:00 EEST, dispatch Mon, +2 -> Wed; Mon 15:00 EEST.
         assert estimated_delivery(
             _rate(2), _utc(2026, 10, 5, 7, 0), CUTOFF
-        ) == date(2026, 10, 7)
+        ) == DeliveryEstimate(
+            date=date(2026, 10, 7), valid_until=_utc(2026, 10, 5, 12, 0)
+        )
 
-    def test_after_cutoff_shifts_the_estimate_by_a_business_day(self):
+    def test_after_the_cutoff_it_holds_until_the_next_days_cutoff(self):
+        # Mon 15:30 EEST, dispatch Tue, +2 -> Thu; Tue 15:00 EEST.
         assert estimated_delivery(
             _rate(2), _utc(2026, 10, 5, 12, 30), CUTOFF
-        ) == date(2026, 10, 8)
+        ) == DeliveryEstimate(
+            date=date(2026, 10, 8), valid_until=_utc(2026, 10, 6, 12, 0)
+        )
+
+    def test_friday_after_the_cutoff_holds_over_the_weekend(self):
+        # Fri 9 Oct 16:00 EEST, dispatch Mon 12, +2 -> Wed 14; every
+        # moment of the weekend dispatches Monday, so it holds until
+        # Monday's cutoff.
+        assert estimated_delivery(
+            _rate(2), _utc(2026, 10, 9, 13, 0), CUTOFF
+        ) == DeliveryEstimate(
+            date=date(2026, 10, 14), valid_until=_utc(2026, 10, 12, 12, 0)
+        )
+
+    def test_friday_after_cutoff_across_spring_clock_change(self):
+        # Fri 26 Mar 2027 14:00 UTC is 16:00 EET (UTC+2), after cutoff.
+        # Clocks spring forward on Sun 28 Mar at 03:00 EET -> 04:00 EEST,
+        # so dispatch Mon 29 Mar (+2 -> Wed 31 Mar) holds until
+        # Mon 15:00 EEST (12:00 UTC, UTC+3).
+        estimate = estimated_delivery(
+            _rate(2), _utc(2027, 3, 26, 14, 0), CUTOFF
+        )
+        assert estimate is not None
+        assert estimate == DeliveryEstimate(
+            date=date(2027, 3, 31),
+            valid_until=_utc(2027, 3, 29, 12, 0),
+        )
+        assert estimate.valid_until.utcoffset() == timedelta(hours=3)
+
+    def test_friday_after_cutoff_across_autumn_clock_change(self):
+        # Fri 23 Oct 2026 13:00 UTC is 16:00 EEST (UTC+3), after cutoff.
+        # Clocks fall back on Sun 25 Oct at 04:00 EEST -> 03:00 EET, so
+        # dispatch Mon 26 Oct (+2 skipping Wed 28 Ochi Day -> Thu 29 Oct)
+        # holds until Mon 15:00 EET (13:00 UTC, UTC+2).
+        estimate = estimated_delivery(
+            _rate(2), _utc(2026, 10, 23, 13, 0), CUTOFF
+        )
+        assert estimate is not None
+        assert estimate == DeliveryEstimate(
+            date=date(2026, 10, 29),
+            valid_until=_utc(2026, 10, 26, 13, 0),
+        )
+        assert estimate.valid_until.utcoffset() == timedelta(hours=2)
+
+    def test_before_a_holiday_it_skips_the_holiday(self):
+        # Clocks went back on Sun 25 Oct, so Tue 27 Oct 14:00 UTC is
+        # 16:00 EET, after the cutoff: Wed 28 is Ochi Day, so dispatch
+        # Thu 29, +1 -> Fri 30, holding until Thu 15:00 EET.
+        assert estimated_delivery(
+            _rate(1), _utc(2026, 10, 27, 14, 0), CUTOFF
+        ) == DeliveryEstimate(
+            date=date(2026, 10, 30), valid_until=_utc(2026, 10, 29, 13, 0)
+        )
+
+    def test_with_no_cutoff_it_holds_until_the_dispatch_days_midnight(self):
+        # Mon 23:00 EEST ships Monday with no cutoff; Tuesday 00:00 EEST.
+        assert estimated_delivery(
+            _rate(2), _utc(2026, 10, 5, 20, 0), None
+        ) == DeliveryEstimate(
+            date=date(2026, 10, 7), valid_until=_utc(2026, 10, 5, 21, 0)
+        )
 
     def test_zero_days_delivers_on_dispatch_day(self):
-        assert estimated_delivery(
-            _rate(0), _utc(2026, 10, 5, 7, 0), CUTOFF
-        ) == date(2026, 10, 5)
+        estimate = estimated_delivery(_rate(0), _utc(2026, 10, 5, 7, 0), CUTOFF)
+        assert estimate is not None
+        assert estimate.date == date(2026, 10, 5)
 
     def test_rate_without_an_estimate_gives_none(self):
         assert (
@@ -184,6 +252,34 @@ class TestEstimatedDelivery:
 
     def test_no_rate_gives_none(self):
         assert estimated_delivery(None, _utc(2026, 10, 5, 7, 0), CUTOFF) is None
+
+
+class TestDispatchDayEnds:
+    """``dispatch_day_ends`` is the boundary ``dispatch_date`` draws:
+    the moment before it gives the day, the moment at it the next one."""
+
+    @pytest.mark.parametrize(
+        ("placed_at", "cutoff"),
+        [
+            (_utc(2026, 10, 5, 7, 0), CUTOFF),  # Mon morning
+            (_utc(2026, 10, 9, 13, 0), CUTOFF),  # Fri after the cutoff
+            (_utc(2026, 10, 10, 8, 0), CUTOFF),  # Saturday
+            (_utc(2026, 10, 27, 14, 0), CUTOFF),  # eve of Ochi Day
+            (_utc(2026, 4, 9, 13, 0), CUTOFF),  # Thu before Easter
+            (_utc(2026, 12, 31, 14, 0), CUTOFF),  # New Year's Eve
+            (_utc(2026, 10, 5, 20, 0), None),  # no cutoff
+            (_utc(2026, 10, 9, 20, 0), None),  # Friday night, no cutoff
+            (_utc(2027, 3, 26, 14, 0), CUTOFF),  # Fri before spring DST
+            (_utc(2026, 10, 23, 13, 0), CUTOFF),  # Fri before autumn DST
+        ],
+    )
+    def test_the_day_holds_up_to_it_and_not_at_it(self, placed_at, cutoff):
+        day = dispatch_date(placed_at, cutoff)
+        ends = dispatch_day_ends(day, cutoff)
+
+        assert ends > placed_at
+        assert dispatch_date(ends - timedelta(microseconds=1), cutoff) == day
+        assert dispatch_date(ends, cutoff) > day
 
 
 @pytest.mark.parametrize(

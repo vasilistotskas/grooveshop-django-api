@@ -204,7 +204,16 @@ accepting Cyprus orders at the Greek flat rate.
   business day; weekends and Greek public holidays (fixed dates plus
   Orthodox-Easter-relative ones) are not business days. The Greek
   calendar governs the dispatch day because every parcel leaves from
-  Greece, whatever the destination country.
+  Greece, whatever the destination country. `estimated_delivery(rate,
+  placed_at, cutoff)` answers a `DeliveryEstimate`: the `date`, and
+  `valid_until`, the first moment whose dispatch day is a later one
+  (`dispatch_day_ends`: the dispatch day's cutoff, or its midnight with
+  no cutoff), so a weekend or a holiday holds until the next business
+  day's cutoff. `store_estimated_delivery(rate, placed_at)` reads the
+  store's cutoff for it, and is what the order and the product page
+  both call: a stored cutoff that is not `HH:MM` gives no date and is
+  logged, because an estimate is advisory and must not lose the order
+  or the price it is shown with.
 - **`/shipping/free-shipping-info`** is the store's standing "free from
   X" promise, for a page with no cart to judge (a product page, a
   visitor who has added nothing). It defaults to
@@ -233,7 +242,10 @@ accepting Cyprus orders at the Greek flat rate.
   wins, a promotion on a tie; a units teaser ("2 more items") costs what
   the engine's own simulation adds (`promotion.engine.teasers.teaser_cost`).
   `free` once checkout charges 0, else exactly one of `remainingAmount`
-  and `remainingQuantity`; `threshold` is the value a meter fills to.
+  and `remainingQuantity`; `threshold` is the value a meter fills to;
+  `progress` is how far along the chosen route the cart is, from `0` to
+  `1` (quantized to 4 decimal places, `1` once `free`), computed from
+  the same numbers for both amount and units routes.
   `null` when the cart has no route at all. `promotionNearMiss` entries
   carry `freeShipping`: those offers are routes the progress has already
   weighed, so a client shows the progress and not them. (Staging webside,
@@ -284,15 +296,31 @@ accepting Cyprus orders at the Greek flat rate.
   The response is `{estimate}`: the cheapest row's `price` and `currency`,
   `free` (`price` is 0), `countryCode`, and `freeShippingThreshold`, the
   lowest threshold of `free_threshold_rates(country, weight_grams, items)`
-  (the carriers that can take it). `estimate` is `null` when the store
+  (the carriers that can take it). `estimatedDelivery` (a date) is the
+  latest day that cheapest delivery is expected for an order placed
+  now, from the rate `cheapest_delivery` picked (`CheapestDelivery`; of
+  equal prices the first in checkout's order) through
+  `store_estimated_delivery`, and `estimatedDeliveryValidUntil` (a
+  date-time with its offset) the moment it stops holding; both are null
+  when that rate states no days or the stored cutoff is unreadable.
+  `estimate` is `null` when the store
   ships nowhere or no delivery it offers can take the product; 404 for a
   product that is missing or inactive. Retail only: a wholesale price
   never reaches it (no shopper). Not on the product serializer, which
   would tie the product cache to every rate. Anonymous, cached by
-  `@cache_methods` (`ProductShippingView`); the `shipping`, `products`
+  `@cache_methods(None, ...)` (`ProductShippingView`): the date moves
+  with the clock, so the answer states its own `Cache-Control: max-age`
+  (`product_shipping_max_age`: `DEFAULT_CACHE_TTL`, cut short to
+  `estimatedDeliveryValidUntil`), which Django's page cache honours only
+  without a fixed `page_timeout`, and no copy outlives the date it shows.
+  A client keeps the same rule for every copy it holds (its cached
+  route, its cached pages, a browser tab left open): it shows the date
+  only before `estimatedDeliveryValidUntil`. The `shipping`, `products`
   (the product's price, weight and size) and `promotions` surfaces all
   purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
-  `src/shipping/cache_surfaces.py`). A live ACS price can move within
+  `src/shipping/cache_surfaces.py`), and so does an edit of
+  `DISPATCH_CUTOFF`: the `settings` surface it marks stale purges
+  `shipping` with it (`related`). A live ACS price can move within
   the TTL.
 - **`GET /shipping/cart`** is the cart's "shipping from X", shown in the
   cart and its drawer while free shipping does not apply:

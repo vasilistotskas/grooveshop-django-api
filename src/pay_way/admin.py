@@ -145,6 +145,7 @@ class PayWayAdmin(BaseTranslatableAdmin):
                     "icon",
                     "description",
                     "instructions",
+                    "confirmation_note",
                 ),
             },
         ),

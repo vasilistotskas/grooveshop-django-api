@@ -3847,6 +3847,9 @@ msgstr "Επιβεβαίωση εγγραφής"
 msgid "Confirm your subscription to {topic_name}"
 msgstr "Επιβεβαίωση εγγραφής στο {topic_name}"
 
+msgid "Confirmation Note"
+msgstr "Σημείωση επιβεβαίωσης"
+
 msgid "Confirmation Sent At"
 msgstr "Αποστολή επιβεβαίωσης"
 
@@ -4279,8 +4282,8 @@ msgstr "Νόμισμα"
 msgid "Currency must match the store's own currency (%(currency)s)."
 msgstr "Το νόμισμα πρέπει να είναι το νόμισμα του καταστήματος (%(currency)s)."
 
-msgid "Currency of ``price`` and ``free_shipping_threshold``."
-msgstr "Νόμισμα των ``price`` και ``free_shipping_threshold``."
+msgid "Currency of ``price`` and ``freeShippingThreshold``."
+msgstr "Νόμισμα των ``price`` και ``freeShippingThreshold``."
 
 msgid "Currency of ``price``."
 msgstr "Νόμισμα του ``price``."
@@ -8348,6 +8351,9 @@ msgstr "Εσωτερική σημαία — αποτρέπει διπλές ει
 
 msgid "Internal grams; converted to kilograms (>= 0.5) at API call time per ACS Weight requirements."
 msgstr "Εσωτερικά γραμμάρια· μετατρέπονται σε κιλά (>= 0,5) κατά την κλήση API σύμφωνα με τις απαιτήσεις βάρους της ACS."
+
+msgid "Intro text"
+msgstr "Εισαγωγικό κείμενο"
 
 msgid "Invalid"
 msgstr "Μη έγκυρο"
@@ -14536,6 +14542,9 @@ msgstr "Να μην εμφανίζεται τίποτα αντί για λιγό
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Εμφανίζεται στους αγοραστές και αποστέλλεται στις πλατφόρμες αγορών (ως τίτλος ομάδας προϊόντων της Google) για κάθε προϊόν της ομάδας. Χρησιμοποιήστε τον τίτλο του προϊόντος χωρίς τη διαφοροποίηση, ανά γλώσσα."
 
+msgid "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
+msgstr "Εμφανίζεται στον πελάτη μετά την παραγγελία, στο email επιβεβαίωσης της παραγγελίας και στη σελίδα ευχαριστίας, όποια κι αν είναι η κατάσταση πληρωμής (για παράδειγμα: η απόδειξη έρχεται με το δέμα). Οι οδηγίες πληρωμής μένουν στο δικό τους πεδίο."
+
 msgid "Sign In"
 msgstr "Είσοδος"
 
@@ -15587,6 +15596,12 @@ msgstr "Αντικατάσταση κειμένου"
 msgid "Text overrides"
 msgstr "Αντικαταστάσεις κειμένων"
 
+msgid "Text shown above the category's posts. The short description stays as it is: the places that list the category still show it."
+msgstr "Κείμενο που εμφανίζεται πάνω από τα άρθρα της κατηγορίας. Η σύντομη περιγραφή παραμένει ως έχει: εμφανίζεται ακόμα εκεί όπου παρουσιάζονται οι κατηγορίες."
+
+msgid "Text shown below the category's posts, such as tips or frequently asked questions. The intro text stays above the posts."
+msgstr "Κείμενο που εμφανίζεται κάτω από τα άρθρα της κατηγορίας, όπως συμβουλές ή συχνές ερωτήσεις. Το εισαγωγικό κείμενο παραμένει πάνω από τα άρθρα."
+
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Κείμενο που εμφανίζεται κάτω από τα προϊόντα της κατηγορίας, όπως συμβουλές αγοράς ή συχνές ερωτήσεις. Η περιγραφή παραμένει πάνω από τα προϊόντα."
 
@@ -16128,6 +16143,9 @@ msgstr "Το τελευταίο αίτημα voucher για την παραγγ�
 msgid "The last voucher request whose answer was lost, as ACS or the network reported it."
 msgstr "Το τελευταίο αίτημα voucher του οποίου η απάντηση χάθηκε, όπως το ανέφερε η ACS ή το δίκτυο."
 
+msgid "The latest day the cheapest delivery is expected, for an order placed now: its dispatch day (the store's dispatch cutoff, weekends and Greek public holidays) plus its rate's slowest business days. An estimate, not a promise. Null when that rate states no delivery days, or the store's dispatch cutoff cannot be read."
+msgstr "Η αργότερη ημέρα που αναμένεται η φθηνότερη αποστολή, για παραγγελία που καταχωρίζεται τώρα: η ημέρα αποστολής της (η ώρα αποκοπής αποστολής του καταστήματος, τα σαββατοκύριακα και οι ελληνικές επίσημες αργίες) συν τις περισσότερες εργάσιμες ημέρες της τιμής αποστολής της. Εκτίμηση, όχι δέσμευση. Null όταν η τιμή αποστολής δεν δηλώνει ημέρες παράδοσης ή όταν η ώρα αποκοπής αποστολής του καταστήματος δεν μπορεί να διαβαστεί."
+
 msgid "The latest moment a send of this document may still register at AADE: each send moves it to its own start plus the window the store's settings gave it then, never back. Until it passes a send with no answer is in flight, and a lookup that finds nothing decides nothing."
 msgstr "Η τελευταία στιγμή κατά την οποία μια αποστολή του παραστατικού μπορεί ακόμη να καταχωριστεί στην ΑΑΔΕ: κάθε αποστολή τη μεταφέρει στην έναρξή της συν το διάστημα που έδιναν τότε οι ρυθμίσεις του καταστήματος, ποτέ προς τα πίσω. Μέχρι να περάσει, μια αποστολή χωρίς απάντηση θεωρείται σε εξέλιξη και μια αναζήτηση που δεν βρίσκει τίποτα δεν αποφαίνεται."
 
@@ -16195,6 +16213,9 @@ msgstr "Το αναγνωριστικό του μοντέλου ακριβώς �
 
 msgid "The model of the object the change made or changed. Empty until a proposal is applied."
 msgstr "Το μοντέλο του αντικειμένου που δημιούργησε ή άλλαξε η αλλαγή. Κενό μέχρι να εφαρμοστεί μια πρόταση."
+
+msgid "The moment ``estimatedDelivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimatedDelivery`` is."
+msgstr "Η στιγμή από την οποία το ``estimatedDelivery`` παύει να ισχύει: η ώρα αποκοπής της ημέρας αποστολής του ή, όταν το κατάστημα δεν έχει ώρα αποκοπής, τα μεσάνυχτα που κλείνουν αυτή την ημέρα. Μια παραγγελία από εκείνη τη στιγμή και μετά αποστέλλεται σε επόμενη ημέρα, οπότε ένα αντίγραφο αυτής της απάντησης δεν εμφανίζεται μετά από αυτήν. Null ακριβώς όταν είναι και το ``estimatedDelivery``."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "Τα χρήματα πέρα από την απόδειξη και τα εμπορεύματα που λείπουν από αυτήν επιβεβαιώθηκαν."
@@ -20533,6 +20554,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Currency is required when amount is provided"
 #~ msgstr "Το νόμισμα είναι υποχρεωτικό όταν δίνεται ποσό"
+
+#~ msgid "Currency of ``price`` and ``free_shipping_threshold``."
+#~ msgstr "Νόμισμα των ``price`` και ``free_shipping_threshold``."
 
 #~ msgid "Custom"
 #~ msgstr "Προσαρμοσμένο"

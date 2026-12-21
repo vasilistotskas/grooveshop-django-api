@@ -2,7 +2,8 @@
 
 The product page's "shipping from X" line: what the cheapest delivery
 of that one product costs, priced as checkout would price it
-(``ShippingService.product_shipping_from``).
+(``ShippingService.product_shipping_from``), and the day it is expected
+by for a parcel sent now.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ class ProductShippingEstimateSerializer(serializers.Serializer):
     currency = serializers.CharField(
         source="price.currency",
         max_length=3,
-        help_text=_("Currency of ``price`` and ``free_shipping_threshold``."),
+        help_text=_("Currency of ``price`` and ``freeShippingThreshold``."),
     )
     free = serializers.BooleanField(
         help_text=_("The product ships free on its own: ``price`` is 0."),
@@ -47,6 +48,27 @@ class ProductShippingEstimateSerializer(serializers.Serializer):
             "The lowest products subtotal, after discounts, from which a "
             "carrier that can take this product ships free. Null when "
             "none ever does."
+        ),
+    )
+    estimated_delivery = serializers.DateField(
+        allow_null=True,
+        help_text=_(
+            "The latest day the cheapest delivery is expected, for an "
+            "order placed now: its dispatch day (the store's dispatch "
+            "cutoff, weekends and Greek public holidays) plus its rate's "
+            "slowest business days. An estimate, not a promise. Null when "
+            "that rate states no delivery days, or the store's dispatch "
+            "cutoff cannot be read."
+        ),
+    )
+    estimated_delivery_valid_until = serializers.DateTimeField(
+        allow_null=True,
+        help_text=_(
+            "The moment ``estimatedDelivery`` stops holding: the dispatch "
+            "cutoff of its dispatch day, or the midnight ending that day "
+            "when the store has none. An order placed from then on is "
+            "dispatched on a later day, so a copy of this answer is not "
+            "shown after it. Null exactly when ``estimatedDelivery`` is."
         ),
     )
 

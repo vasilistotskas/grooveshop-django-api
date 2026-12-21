@@ -14,6 +14,7 @@ import operator
 import threading
 from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import date, datetime
 from decimal import Decimal
 from functools import reduce
 from typing import Any
@@ -22,6 +23,7 @@ from django.conf import settings
 from django.core import cache as django_cache
 from django.db import connection, transaction
 from django.db.models import Q, QuerySet
+from django.utils import timezone
 from django_tenants.utils import schema_context
 from djmoney.money import Money
 
@@ -34,6 +36,7 @@ from pay_way.models import PayWay
 from pay_way.services import PayWayService
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
+from shipping.delivery import store_estimated_delivery
 from shipping.enum import FreeShippingSource, ShippingKind
 from shipping.exceptions import (
     PickupPointCheckUnavailableError,
@@ -167,6 +170,15 @@ class ShippingCharge:
 
 
 @dataclass(frozen=True, slots=True)
+class CheapestDelivery:
+    """The delivery :meth:`ShippingService.cheapest_delivery` picked:
+    its ``price`` and the ``rate`` it is priced by."""
+
+    price: Money
+    rate: ShippingRate
+
+
+@dataclass(frozen=True, slots=True)
 class ProductShippingEstimate:
     """What shipping one product on its own costs, at the cheapest.
 
@@ -174,11 +186,18 @@ class ProductShippingEstimate:
     holding that product alone, to ``country_code``; ``free_shipping_
     threshold`` the lowest products subtotal from which a carrier that
     can take it ships free, ``None`` when none ever does.
+
+    ``estimated_delivery`` is that delivery's latest expected day for a
+    parcel sent now, and ``estimated_delivery_valid_until`` the moment it
+    stops holding (``shipping.delivery.DeliveryEstimate``); both ``None``
+    when its rate states no days or the stored cutoff is unreadable.
     """
 
     country_code: str
     price: Money
     free_shipping_threshold: Decimal | None
+    estimated_delivery: date | None
+    estimated_delivery_valid_until: datetime | None
 
     @property
     def free(self) -> bool:
@@ -760,6 +779,9 @@ class ShippingService:
                     "compartment_size": compartment_size,
                     "delivery_days_min": rate.delivery_days_min,
                     "delivery_days_max": rate.delivery_days_max,
+                    # The row itself, for server-side readers
+                    # (``cheapest_delivery``); no serializer declares it.
+                    "rate": rate,
                 }
             )
 
@@ -777,6 +799,10 @@ class ShippingService:
         waives every carrier; weighed and sized with the gifts those
         promotions add.
 
+        The delivery date is that cheapest delivery's
+        (``shipping.delivery.store_estimated_delivery``), for a parcel
+        sent now.
+
         ``None`` when the store ships nowhere, or no delivery it offers
         to that country can take the product.
         """
@@ -790,13 +816,13 @@ class ShippingService:
         order_value = threshold_value(
             product.final_price, promotion.discount_total
         )
-        price = cls.cheapest_delivery(
+        cheapest = cls.cheapest_delivery(
             country_code,
             items=items,
             order_value=order_value,
             free=promotion.free_shipping,
         )
-        if price is None:
+        if cheapest is None:
             return None
 
         free_rates = cls.free_threshold_rates(
@@ -804,13 +830,18 @@ class ShippingService:
             weight_grams=compute_total_weight_grams(items),
             items=items,
         )
+        delivery = store_estimated_delivery(cheapest.rate, timezone.now())
         return ProductShippingEstimate(
             country_code=country_code,
-            price=price,
+            price=cheapest.price,
             free_shipping_threshold=(
                 free_rates[0].free_shipping_threshold.amount
                 if free_rates
                 else None
+            ),
+            estimated_delivery=None if delivery is None else delivery.date,
+            estimated_delivery_valid_until=(
+                None if delivery is None else delivery.valid_until
             ),
         )
 
@@ -848,15 +879,17 @@ class ShippingService:
             OrderQuoteService.items_subtotal(lines), promotion.discount_total
         )
         parcel_items, _weight_grams = ShippingQuote.parcel(lines, promotion)
-        price = cls.cheapest_delivery(
+        cheapest = cls.cheapest_delivery(
             country_code,
             items=list(parcel_items),
             order_value=order_value,
             free=promotion.free_shipping,
         )
-        if price is None:
+        if cheapest is None:
             return None
-        return CartShippingEstimate(country_code=country_code, price=price)
+        return CartShippingEstimate(
+            country_code=country_code, price=cheapest.price
+        )
 
     @classmethod
     def cheapest_delivery(
@@ -866,7 +899,7 @@ class ShippingService:
         items: list[tuple[Product, int]],
         order_value: Money,
         free: bool,
-    ) -> Money | None:
+    ) -> CheapestDelivery | None:
         """The cheapest delivery checkout would charge ``items`` to
         ``country_code``, before the shopper has given an address.
 
@@ -879,13 +912,16 @@ class ShippingService:
         which waives every carrier. A delivery that cannot carry the
         parcel (``exceeds_max_weight`` / ``exceeds_parcel_size``) does
         not count. A carrier priced live is asked as checkout asks it.
+        Of deliveries at the same price, the first in the order checkout
+        lists them (destination, then provider ``priority`` and code)
+        wins, so the rate it answers with is never left to chance.
 
         ``None`` when no delivery the store offers there can take them.
         """
 
         weight_grams = compute_total_weight_grams(items)
-        prices = [
-            option["price"]
+        options = [
+            option
             for destination in standing_destinations([country_code])[
                 country_code
             ]
@@ -902,9 +938,14 @@ class ShippingService:
             and not option["exceeds_max_weight"]
             and not option["exceeds_parcel_size"]
         ]
-        if not prices:
+        if not options:
             return None
-        return Money(min(prices), order_value.currency)
+        # ``min`` keeps the first of equal prices.
+        cheapest = min(options, key=operator.itemgetter("price"))
+        return CheapestDelivery(
+            price=Money(cheapest["price"], order_value.currency),
+            rate=cheapest["rate"],
+        )
 
     @classmethod
     def offered_rates(

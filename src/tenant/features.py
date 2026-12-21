@@ -141,6 +141,7 @@ STORE_PREFERENCES: dict[str, str] = {
     "product_assurances": "PRODUCT_ASSURANCES_ENABLED",
     "demo_account": "DEMO_ACCOUNT_ENABLED",
     "external_links_new_tab": "EXTERNAL_LINKS_NEW_TAB_ENABLED",
+    "blog_faq_first_open": "BLOG_FAQ_FIRST_OPEN_ENABLED",
 }
 
 

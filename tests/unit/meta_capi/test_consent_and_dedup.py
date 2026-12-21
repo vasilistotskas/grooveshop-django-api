@@ -147,6 +147,25 @@ class TestCompleteRegistrationConsent:
         assert event.user_data.fbc == "fb.1.1700000000.AbCdEf"
         assert event.event_source_url == "https://shop-b.example/account/signup"
 
+    def test_the_browsers_event_id_is_passed_on_as_sent(self, bind_tenant):
+        # Meta pairs the two legs by comparing the strings.
+        bind_tenant(_fake_store_tenant("shop-b.example"))
+        req = self._request(
+            HTTP_X_CONSENT_ADS="granted",
+            HTTP_X_META_EVENT_ID="550E8400E29B41D4A716446655440000",
+        )
+        with patch(
+            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
+        ) as mock_dispatch:
+            _on_user_signed_up(
+                sender=None, request=req, user=UserAccountFactory()
+            )
+
+        assert (
+            mock_dispatch.call_args.kwargs["kwargs"]["event_id"]
+            == "550E8400E29B41D4A716446655440000"
+        )
+
     def test_non_uuid_event_id_falls_back_to_server_id(self, bind_tenant):
         bind_tenant(_fake_store_tenant("shop-b.example"))
         user = UserAccountFactory()

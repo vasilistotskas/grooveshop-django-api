@@ -353,7 +353,7 @@ def subscribe_email_to_newsletter(
     when the row is (re-)armed, since only then was consent asked for.
     """
     owner = (
-        EmailAddress.objects.filter(email__iexact=email, verified=True)
+        EmailAddress.objects.filter(email__same_mailbox=email, verified=True)
         .values_list("user_id", flat=True)
         .first()
     )
@@ -363,7 +363,7 @@ def subscribe_email_to_newsletter(
             if owner is not None:
                 rows = rows.filter(user_id=owner)
             else:
-                rows = rows.filter(user__isnull=True, email__iexact=email)
+                rows = rows.filter(user__isnull=True, email__same_mailbox=email)
             subscription = rows.filter(topic=topic).first()
 
             if subscription is not None:
@@ -418,7 +418,7 @@ def holds_active_newsletter_subscription(
     """
     return (
         EmailAddress.objects.filter(
-            user=user, email__iexact=email, verified=True
+            user=user, email__same_mailbox=email, verified=True
         ).exists()
         and UserSubscription.objects.filter(
             user=user, topic=topic, status=Status.ACTIVE
@@ -491,7 +491,7 @@ def claim_guest_subscriptions(user: UserAccount, email: str) -> int:
     claimed = 0
     with transaction.atomic():
         guests = UserSubscription.objects.select_for_update().filter(
-            user__isnull=True, email__iexact=email
+            user__isnull=True, email__same_mailbox=email
         )
         for guest in guests:
             existing = (

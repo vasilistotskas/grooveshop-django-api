@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.db.models import Q
 from django.utils import timezone
 
+from core.utils.email import fold_mailbox
 from order.models.order import Order
 from promotion.engine.scope import attach_category_scopes, matching_items
 from promotion.enum import CouponRejectionReason
@@ -205,15 +206,16 @@ def _identity_q(
     )
     emails = set()
     if authenticated and user.email:
-        emails.add(user.email.lower())
+        emails.add(fold_mailbox(user.email))
     if email:
-        emails.add(email.lower())
+        emails.add(fold_mailbox(email))
 
     clauses = []
     if authenticated:
         clauses.append(Q(**{user_field: user}))
     clauses.extend(
-        Q(**{f"{email_field}__iexact": address}) for address in sorted(emails)
+        Q(**{f"{email_field}__same_mailbox": address})
+        for address in sorted(emails)
     )
     if not clauses:
         return None
@@ -234,9 +236,9 @@ def _is_code_owner(code: PromotionCode, user, email: str) -> bool:
     )
     identity_emails = set()
     if authenticated and user.email:
-        identity_emails.add(user.email.lower())
+        identity_emails.add(fold_mailbox(user.email))
     if email:
-        identity_emails.add(email.lower())
+        identity_emails.add(fold_mailbox(email))
 
     if not authenticated and not identity_emails:
         return True
@@ -246,7 +248,7 @@ def _is_code_owner(code: PromotionCode, user, email: str) -> bool:
 
     allowed_emails = set()
     if code.assigned_to_email:
-        allowed_emails.add(code.assigned_to_email.lower())
+        allowed_emails.add(fold_mailbox(code.assigned_to_email))
     if code.assigned_to is not None and code.assigned_to.email:
-        allowed_emails.add(code.assigned_to.email.lower())
+        allowed_emails.add(fold_mailbox(code.assigned_to.email))
     return bool(identity_emails & allowed_emails)

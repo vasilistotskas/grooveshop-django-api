@@ -39322,12 +39322,32 @@ components:
                   type: string
                 description:
                   type: string
+                introText:
+                  type: string
+                footerText:
+                  type: string
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
+                  type: string
             en:
               type: object
               properties:
                 name:
                   type: string
                 description:
+                  type: string
+                introText:
+                  type: string
+                footerText:
+                  type: string
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
                   type: string
           additionalProperties: false
         slug:
@@ -39486,12 +39506,32 @@ components:
                   type: string
                 description:
                   type: string
+                introText:
+                  type: string
+                footerText:
+                  type: string
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
+                  type: string
             en:
               type: object
               properties:
                 name:
                   type: string
                 description:
+                  type: string
+                introText:
+                  type: string
+                footerText:
+                  type: string
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
                   type: string
           additionalProperties: false
         slug:
@@ -39950,6 +39990,139 @@ components:
       - updatedAt
       - uuid
       - viewCount
+    BlogPostCategory:
+      type: object
+      description: 'A post''s category: the detail''s tree fields, the list''s texts.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        translations:
+          type: object
+          properties:
+            el:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+            en:
+              type: object
+              properties:
+                name:
+                  type: string
+                description:
+                  type: string
+          additionalProperties: false
+        slug:
+          type: string
+          maxLength: 255
+          pattern: ^[-a-zA-Z0-9_]+$
+        parent:
+          type: integer
+          nullable: true
+          title: Γονική κατηγορία
+        level:
+          type: integer
+          readOnly: true
+        sortOrder:
+          type: integer
+          readOnly: true
+          nullable: true
+          title: Σειρά ταξινόμησης
+        postCount:
+          type: integer
+          description: |-
+            Return post count from annotation if available, otherwise query.
+
+            Uses _post_count annotation from BlogCategoryManager.for_list().
+          readOnly: true
+        hasChildren:
+          type: boolean
+          description: |-
+            Return has_children from annotation if available, otherwise query.
+
+            Uses _has_children annotation from BlogCategoryManager.for_list().
+          readOnly: true
+        mainImagePath:
+          type: string
+          readOnly: true
+        mainImageWidth:
+          type: integer
+          readOnly: true
+          nullable: true
+        mainImageHeight:
+          type: integer
+          readOnly: true
+          nullable: true
+        icon:
+          type: string
+          readOnly: true
+          title: Εικονίδιο
+          description: Το εικονίδιο της κατηγορίας, ένα από τα εικονίδια του Page
+            Builder.
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Δημιουργήθηκε στις
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Ενημερώθηκε στις
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogCategory'
+          readOnly: true
+        ancestors:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogCategory'
+          readOnly: true
+        siblingsCount:
+          type: integer
+          readOnly: true
+        descendantsCount:
+          type: integer
+          readOnly: true
+        recursivePostCount:
+          type: integer
+          readOnly: true
+        categoryPath:
+          type: string
+          readOnly: true
+        treeId:
+          type: integer
+          readOnly: true
+        uuid:
+          type: string
+          format: uuid
+          readOnly: true
+      required:
+      - ancestors
+      - categoryPath
+      - children
+      - createdAt
+      - descendantsCount
+      - hasChildren
+      - icon
+      - id
+      - level
+      - mainImageHeight
+      - mainImagePath
+      - mainImageWidth
+      - postCount
+      - recursivePostCount
+      - siblingsCount
+      - slug
+      - sortOrder
+      - translations
+      - treeId
+      - updatedAt
+      - uuid
     BlogPostDetail:
       type: object
       description: Serializer that saves :class:`TranslatedFieldsField` automatically.
@@ -40005,7 +40178,7 @@ components:
           readOnly: true
         category:
           allOf:
-          - $ref: '#/components/schemas/BlogCategoryDetail'
+          - $ref: '#/components/schemas/BlogPostCategory'
           readOnly: true
         tags:
           type: array
@@ -42044,6 +42217,12 @@ components:
               nullable: true
               description: The value the route is reached at, for a meter; null for
                 a units route or a promotion that waives shipping outright
+            progress:
+              type: number
+              minimum: 0
+              maximum: 1
+              description: How far the cart is along the chosen route, from 0 to 1
+                (1 once free)
             countryCode:
               type: string
               nullable: true
@@ -42059,6 +42238,7 @@ components:
           - remainingAmount
           - remainingQuantity
           - threshold
+          - progress
           - countryCode
           readOnly: true
           description: 'Πόσο απέχει αυτό το καλάθι από τα δωρεάν μεταφορικά, με τον
@@ -49632,12 +49812,32 @@ components:
                   type: string
                 description:
                   type: string
+                introText:
+                  type: string
+                footerText:
+                  type: string
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
+                  type: string
             en:
               type: object
               properties:
                 name:
                   type: string
                 description:
+                  type: string
+                introText:
+                  type: string
+                footerText:
+                  type: string
+                seoTitle:
+                  type: string
+                seoDescription:
+                  type: string
+                seoKeywords:
                   type: string
           additionalProperties: false
         slug:
@@ -57704,7 +57904,11 @@ components:
         externalLinksNewTab:
           type: boolean
           readOnly: true
+        blogFaqFirstOpen:
+          type: boolean
+          readOnly: true
       required:
+      - blogFaqFirstOpen
       - cartDrawerSuggestions
       - demoAccount
       - externalLinksNewTab

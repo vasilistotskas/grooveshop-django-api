@@ -8344,6 +8344,9 @@ msgstr "Internal flag — prevents duplicate alerts. Automatically cleared when 
 msgid "Internal grams; converted to kilograms (>= 0.5) at API call time per ACS Weight requirements."
 msgstr "Internal grams; converted to kilograms (>= 0.5) at API call time per ACS Weight requirements."
 
+msgid "Intro text"
+msgstr "Intro text"
+
 msgid "Invalid"
 msgstr "Invalid"
 
@@ -15590,6 +15593,12 @@ msgstr "Text override"
 
 msgid "Text overrides"
 msgstr "Text overrides"
+
+msgid "Text shown above the category's posts. The short description stays as it is: the places that list the category still show it."
+msgstr "Text shown above the category's posts. The short description stays as it is: the places that list the category still show it."
+
+msgid "Text shown below the category's posts, such as tips or frequently asked questions. The intro text stays above the posts."
+msgstr "Text shown below the category's posts, such as tips or frequently asked questions. The intro text stays above the posts."
 
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."

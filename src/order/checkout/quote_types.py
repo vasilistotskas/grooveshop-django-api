@@ -35,12 +35,15 @@ class FreeShippingProgress:
     promotion's products still missing) is set. ``threshold`` is the
     value the route is reached at — the rate's threshold, or the
     promotion's minimum subtotal — and ``None`` for a units route or a
-    promotion that waives shipping outright. ``country_code`` is the
+    promotion that waives shipping outright. ``progress`` is how far the
+    cart is along the chosen route, from ``0`` to ``1`` (quantized to 4
+    decimal places, ``1`` once ``free``). ``country_code`` is the
     country the rates were judged for.
     """
 
     source: FreeShippingSource
     country_code: str | None
+    progress: Decimal
     free: bool = False
     remaining_amount: Decimal | None = None
     remaining_quantity: int | None = None

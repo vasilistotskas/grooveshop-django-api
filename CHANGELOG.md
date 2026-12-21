@@ -3,6 +3,49 @@
 
 
 
+## v3.314.1 (2026-12-20)
+
+### Bug fixes
+
+* fix(user): match stored email addresses on ASCII case alone (#1178) ([`85f4166`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85f41666d21428569cad4a6d277fbb8af15e2151))
+
+* fix(user): match stored email addresses on ASCII case alone
+
+One rule compares a stored address with another everywhere: ASCII
+letters fold, every other character compares as written.
+
+- core.utils.email.fold_mailbox and the same_mailbox lookup on
+  EmailField (LOWER under the "C" collation), registered in
+  CoreConfig.ready; is_same_mailbox folds the same way.
+- Every email __iexact lookup moves to same_mailbox: the data export
+  and erasure, the newsletter form and guest subscription claim,
+  product alerts, opt-outs, the unpaid order limit, new-customer
+  detection, coupon ownership and eligibility, store provisioning and
+  staff membership.
+- tests/unit/core/test_email_match_guard.py refuses a new email
+  __iexact lookup. ([`85f4166`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85f41666d21428569cad4a6d277fbb8af15e2151))
+
+### Continuous integration
+
+* ci(api-contract): oasdiff v1.46.0 (#1128)
+
+v1.42 to v1.46 change the level of several findings (required across
+allOf, closed objects, enums in an open anyOf, shared schemas). The
+fixture pairs (compare.sh), the recorded deadlock (replay.sh) and the
+main documents against the storefront's, released ones included, give
+the same verdicts on v1.41.0 and v1.46.0. ([`4c56e05`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4c56e054b13eb017294ef563b44e5da4316c20e4))
+
+### Testing
+
+* test(core): the mailbox rule's tests state the rule; stale case wording
+
+- The shared cases add the letters whose LOWER and str.lower mappings
+  reach ASCII (U+212A, U+0130) and two str.casefold-only ones, so the
+  COLLATE "C" in same_mailbox and the ASCII-only fold are each pinned.
+- Test names and fixtures state the rule on example.test addresses.
+- Docstrings and docs that said "case aside" or "case-insensitive"
+  name the ASCII rule. ([`85f4166`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85f41666d21428569cad4a6d277fbb8af15e2151))
+
 ## v3.314.0 (2026-12-20)
 
 ### Bug fixes

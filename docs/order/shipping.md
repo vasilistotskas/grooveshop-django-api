@@ -233,7 +233,10 @@ accepting Cyprus orders at the Greek flat rate.
   wins, a promotion on a tie; a units teaser ("2 more items") costs what
   the engine's own simulation adds (`promotion.engine.teasers.teaser_cost`).
   `free` once checkout charges 0, else exactly one of `remainingAmount`
-  and `remainingQuantity`; `threshold` is the value a meter fills to.
+  and `remainingQuantity`; `threshold` is the value a meter fills to;
+  `progress` is how far along the chosen route the cart is, from `0` to
+  `1` (quantized to 4 decimal places, `1` once `free`), computed from
+  the same numbers for both amount and units routes.
   `null` when the cart has no route at all. `promotionNearMiss` entries
   carry `freeShipping`: those offers are routes the progress has already
   weighed, so a client shows the progress and not them. (Staging webside,

@@ -18,10 +18,15 @@ account it lands on:
   too, since a password can be known by more than one person; the owner
   sets a new one. Then the guest data follows.
 - **Staff marking an address verified** in the admin proves nothing: no
-  change, no guest data.
+  change, no guest data. A proof made while the browser is signed into
+  another customer's account is a proof all the same, made in a session
+  that set up nothing of this account.
 
-The ending and the claims run in one transaction; when they fail, the
-address goes back to unverified, so the next proof repeats them.
+The ending and the claims run in the transaction of the request that
+proves the address, with allauth's own writes (every customer identity
+route is atomic, ``urls._atomic``): when they fail, nothing the request
+did stays, the address is still unproven, and the next proof repeats
+them.
 
 A reset link proves the address it was sent to, so a reset of an account
 with no proven address and a single address proves that address
@@ -55,8 +60,8 @@ from knox.models import get_token_model
 
 from core.utils.email import is_same_mailbox
 from order import guest_claim
+from tenant import celery as tenant_celery
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
-from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.account import UserAccount
 from user.services.subscription import claim_guest_subscriptions
@@ -64,9 +69,15 @@ from user.services.subscription import claim_guest_subscriptions
 logger = logging.getLogger(__name__)
 
 #: The session's record of what it set up for one account: ``user`` (pk),
-#: ``created`` (its signup made the account), ``password`` (it set the
-#: password by a reset link), ``added`` (addresses it added, by pk).
+#: ``created`` (its signup made the account), ``added`` (addresses it
+#: added, by pk).
 _SET_UP_HERE = "grooveshop_set_up_here"
+
+#: Set on the request by ``on_password_reset`` to the pk of the account
+#: whose password this request's reset link just set. It lives on the
+#: request, not in the session: the reset can be finished in a browser
+#: signed into another account, whose session is not this account's.
+_RESET_SET_PASSWORD = "_grooveshop_reset_set_password"
 
 
 def _record(
@@ -74,7 +85,6 @@ def _record(
     user: UserAccount,
     *,
     created: bool = False,
-    password: bool = False,
     added: int | None = None,
 ) -> None:
     if request is None or not hasattr(request, "session"):
@@ -86,7 +96,6 @@ def _record(
     request.session[_SET_UP_HERE] = {
         "user": user.pk,
         "created": created or bool(record.get("created")),
-        "password": password or bool(record.get("password")),
         "added": addresses,
     }
 
@@ -139,7 +148,7 @@ def on_password_reset(request: HttpRequest | None, user: UserAccount) -> None:
     if len(addresses) != 1 or addresses[0].verified:
         return
     [address] = addresses
-    _record(request, user, password=True)
+    setattr(request, _RESET_SET_PASSWORD, user.pk)
     get_account_adapter(request).confirm_email(request, address)
 
 
@@ -152,11 +161,12 @@ def on_address_verified(
         return
     user = address.user
     signed_in = _signed_in(request)
-    if signed_in is not None and (
-        getattr(signed_in, PLATFORM_IDENTITY_ATTR, False)
-        or signed_in.pk != user.pk
-    ):
-        # Staff marking the address verified: no proof by its owner.
+    if getattr(signed_in, PLATFORM_IDENTITY_ATTR, False):
+        # Staff marking the address verified: no proof by its owner. Staff
+        # are platform identities on every schema; a signed-in customer of
+        # another account is not staff, and a proof made in that session
+        # keeps nothing this account had (its record and its sign-in
+        # records are that other account's).
         return
     set_up = _set_up_here(request, user)
     proven_before = (
@@ -166,24 +176,21 @@ def on_address_verified(
     )
     if proven_before and address.pk not in set_up.get("added", []):
         return
-    try:
-        with transaction.atomic():
-            if not proven_before and not set_up.get("created"):
-                ended = end_prior_access(
-                    user,
-                    keep_password=bool(set_up.get("password")),
-                    keep_links=_links_signed_in_with(request, user),
-                )
-                logger.info(
-                    "Auth: an address proof took over an unproven account",
-                    extra={"user_id": user.pk, **ended},
-                )
-            guest_claim.claim_guest_orders(user, address.email)
-            claim_guest_subscriptions(user, address.email)
-    except Exception:
-        address.verified = False
-        address.save(update_fields=["verified"])
-        raise
+    with transaction.atomic():
+        if not proven_before and not set_up.get("created"):
+            ended = end_prior_access(
+                user,
+                keep_password=(
+                    getattr(request, _RESET_SET_PASSWORD, None) == user.pk
+                ),
+                keep_links=_links_signed_in_with(request, user),
+            )
+            logger.info(
+                "Auth: an address proof took over an unproven account",
+                extra={"user_id": user.pk, **ended},
+            )
+        guest_claim.claim_guest_orders(user, address.email)
+        claim_guest_subscriptions(user, address.email)
 
 
 def _signed_in(request: HttpRequest | None):
@@ -229,7 +236,9 @@ def end_prior_access(
     get_sessions_adapter().end_sessions(sessions)
     api_tokens = get_token_model().objects.filter(user=user).delete()[0]
     agent_tokens = AgentToken.objects.filter(user=user).delete()[0]
-    dispatch_on_commit(tasks.push_force_logout, [user.pk, time.time()])
+    tenant_celery.dispatch_on_commit(
+        tasks.push_force_logout, [user.pk, time.time()]
+    )
     return {
         "password": password,
         "social_accounts": social,

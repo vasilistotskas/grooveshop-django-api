@@ -19,6 +19,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from allauth.account import app_settings as account_settings
 from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Client as AgentClient
 from allauth.idp.oidc.models import Token as AgentToken
@@ -293,7 +294,11 @@ class TestAnAccountWithNoVerifiedAddress:
         address = EmailAddress.objects.get(user=account)
         address.verified = True
         address.save(update_fields=["verified"])
-        staff = UserAccountFactory(email="staff@example.com")
+        staff = SimpleNamespace(
+            pk=account.pk + 1,
+            is_authenticated=True,
+            **{PLATFORM_IDENTITY_ATTR: True},
+        )
 
         mailbox_proof.on_address_verified(
             SimpleNamespace(user=staff, session={}), address
@@ -354,6 +359,61 @@ class TestAnAccountWithNoVerifiedAddress:
             get_token_model().objects.filter(pk__in=earlier_tokens).count() == 1
         )
         assert _owner_of(order) is None
+
+    def test_a_later_proof_after_a_failed_one_hands_it_over(self, monkeypatch):
+        account, earlier_tokens = _unproven_account()
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+
+        def fails(user, email):
+            raise RuntimeError("claim failed")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(guest_claim, "claim_guest_orders", fails)
+            with pytest.raises(RuntimeError, match="claim failed"):
+                _sign_in_by_code(MAILBOX)
+        cache.clear()
+
+        confirmed = _sign_in_by_code(MAILBOX)
+
+        assert confirmed.status_code == status.HTTP_200_OK
+        assert EmailAddress.objects.get(user=account).verified
+        account.refresh_from_db()
+        assert not account.has_usable_password()
+        _assert_earlier_ways_in_ended(account, earlier_tokens, links=[])
+        assert _owner_of(order) == account.pk
+
+    def test_a_reset_finished_signed_into_another_account_hands_it_over(self):
+        account, earlier_tokens = _unproven_account()
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        other: UserAccount = UserAccountFactory(
+            email="other@example.com", plain_password=PASSWORD
+        )
+        EmailAddress.objects.filter(user=other).delete()
+        EmailAddress.objects.create(
+            user=other, email="other@example.com", verified=True, primary=True
+        )
+        signed_in = _password_sign_in("other@example.com")
+        assert signed_in.status_code == status.HTTP_200_OK
+        mail.outbox.clear()
+        _call("post", "/auth/password/request", {"email": MAILBOX})
+        key = re.search(
+            r"/password/reset/key/([^\s/]+)", _only_mail_to(MAILBOX).body
+        )[1]
+
+        _call(
+            "post",
+            "/auth/password/reset",
+            {"key": key, "password": NEW_PASSWORD},
+            token=signed_in.json()["meta"]["session_token"],
+        )
+
+        assert EmailAddress.objects.get(user=account).verified
+        _assert_earlier_ways_in_ended(account, earlier_tokens, links=[])
+        assert _owner_of(order) == account.pk
+        assert (
+            _password_sign_in(MAILBOX, NEW_PASSWORD).status_code
+            == status.HTTP_200_OK
+        )
 
     def test_a_reset_of_an_account_with_two_addresses_proves_neither(self):
         account, _ = _unproven_account()
@@ -537,6 +597,47 @@ class TestAnAccountWithAVerifiedAddress:
         account.refresh_from_db()
         assert account.has_usable_password()
 
+    def test_an_added_address_whose_claim_failed_can_be_added_again(
+        self, monkeypatch
+    ):
+        account = self._account()
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        session = _password_sign_in("first@example.com").json()["meta"][
+            "session_token"
+        ]
+
+        def fails(user, email):
+            raise RuntimeError("claim failed")
+
+        with monkeypatch.context() as patched:
+            patched.setattr(guest_claim, "claim_guest_orders", fails)
+            mail.outbox.clear()
+            _call("post", "/account/email", {"email": MAILBOX}, token=session)
+            with pytest.raises(RuntimeError, match="claim failed"):
+                _call(
+                    "post",
+                    "/auth/email/verify",
+                    {"key": _code_in(_only_mail_to(MAILBOX))},
+                    token=session,
+                )
+        assert not EmailAddress.objects.filter(email=MAILBOX).exists()
+        cache.clear()
+        mail.outbox.clear()
+        added = _call(
+            "post", "/account/email", {"email": MAILBOX}, token=session
+        )
+        assert added.status_code == status.HTTP_200_OK, added.json()
+
+        verified = _call(
+            "post",
+            "/auth/email/verify",
+            {"key": _code_in(_only_mail_to(MAILBOX))},
+            token=session,
+        )
+
+        assert verified.status_code == status.HTTP_200_OK, verified.json()
+        assert _owner_of(order) == account.pk
+
     def test_a_later_session_proving_an_address_it_did_not_add_attaches_nothing(
         self,
     ):
@@ -578,6 +679,12 @@ class TestAnAccountWithAVerifiedAddress:
         assert mail.outbox == []
         account.refresh_from_db()
         assert account.check_password(PASSWORD)
+
+    def test_no_reset_by_code_is_offered(self):
+        """A reset by code mails through allauth's ``send_mail``, not
+        ``send_password_reset_mail``, so it would skip ``opens_account``.
+        Turning it on needs that guard first."""
+        assert account_settings.PASSWORD_RESET_BY_CODE_ENABLED is False
 
     def test_a_provider_does_not_sign_in_through_an_address_it_only_added(
         self, monkeypatch, settings

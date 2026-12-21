@@ -108,9 +108,12 @@ verified, `user_signed_up`.
   the account then belongs to the mailbox owner: every way in set up before
   ends (the password, provider links, authenticators, other sessions, API and
   agent tokens), and what the verifying session used or set itself (the
-  password a reset link set, the provider link it signed in with) stays. The
-  ending and the claims run in one transaction; when they fail, the address is
-  unverified again, so the next proof repeats them. A reset link verifies the
+  password a reset link set, the provider link it signed in with) stays; a
+  verification finished in a browser signed into another customer's account
+  keeps nothing of this one. Every customer identity route runs in one
+  transaction (`urls._atomic`), so the ending and the claims commit with
+  allauth's own writes or not at all: when they fail, the address is still
+  unverified and the next proof repeats them. A reset link verifies the
   address it went to when the account has no verified address and that one
   address (`on_password_reset`). Staff, or a platform operator, marking an
   address verified in the admin attaches nothing.

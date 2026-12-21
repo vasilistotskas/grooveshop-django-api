@@ -1,5 +1,6 @@
 import re
 from collections.abc import Iterator
+from inspect import iscoroutinefunction
 from urllib.parse import urlsplit
 
 from allauth.idp.oidc import views as oidc_views
@@ -7,6 +8,8 @@ from django.conf import settings
 from django.conf.urls.i18n import i18n_patterns
 from django.contrib import admin
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
+from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
 from django.urls import URLPattern, URLResolver, include, path, re_path
 from django.utils.translation import gettext_lazy as _
 from django.views.static import serve as serve_media
@@ -122,6 +125,37 @@ def _views(patterns) -> Iterator:
         elif isinstance(pattern, URLPattern):
             yield pattern.callback
 
+
+def _atomic(patterns: list) -> None:
+    """Run every view under *patterns* in one transaction.
+
+    allauth saves as it goes (an address marked verified, a primary
+    address and the account's email moved, a password set) and only then
+    sends its signals, whose receivers decide what the account keeps
+    (``user.services.mailbox_proof``). ``ATOMIC_REQUESTS`` is off, so
+    without this a receiver that fails, or a process killed after
+    allauth's save, leaves an address proven with its handover undone.
+    In one transaction the request's writes stand or fall together, and
+    allauth's mail, queued after the commit (``user.adapter``), goes
+    out only for a request that committed. ``transaction.atomic`` wraps
+    sync views only, so an async view refuses to start."""
+    for pattern in patterns:
+        if isinstance(pattern, URLResolver):
+            _atomic(pattern.url_patterns)
+        elif isinstance(pattern, URLPattern):
+            if iscoroutinefunction(pattern.callback):
+                raise ImproperlyConfigured(
+                    f"{pattern.lookup_str} is async: a customer identity "
+                    "view must be sync to run in one transaction"
+                )
+            pattern.callback = transaction.atomic(pattern.callback)
+
+
+_atomic(
+    _customer_identity_root_patterns
+    + _customer_identity_storefront_patterns
+    + _customer_identity_i18n_patterns
+)
 
 #: Every view of a store's customer identity, as ``resolve`` returns it.
 CUSTOMER_IDENTITY_VIEWS = frozenset(

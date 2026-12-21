@@ -121,6 +121,14 @@ The same sweep clears the billing fields of an erased order that does not
 need them: an INVOICE order that was owed an invoice at erasure and was
 canceled since.
 
+## Friend referrals
+
+Two people share a `loyalty.Referral` row. Erasing one empties their column
+(`SET_NULL`) and deletes their `ReferralCode`; the row, which then says nothing
+about them, stays so a refund can still take the other's points back. Each
+export holds its subject's side alone
+([`docs/loyalty-referrals.md`](loyalty-referrals.md)).
+
 ## Half-erased orders
 
 The same daily sweep, as its last step, finishes the orders an erasure left

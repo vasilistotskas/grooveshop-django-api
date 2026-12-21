@@ -3,6 +3,112 @@
 
 
 
+## v3.317.0 (2026-12-21)
+
+### Bug fixes
+
+* fix(user): a sign-in code that verifies an address ends the account's earlier ways in
+
+When a sign-in or reauthentication code verifies an address the account
+had not verified, the password, provider links, authenticators, other
+sessions and Knox tokens set up before end
+(user.services.mailbox_proof, from the authentication step allauth sends
+right before it verifies). A code through a verified address changes
+nothing. A password reset by code stays off: it verifies without that
+step. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(order): guest order claim review items
+
+- The claim compares the address with same_mailbox.
+- The order change form shows the owner read-only, so a form opened
+  before a claim cannot write the empty owner back.
+- Tests: an order another account owns never moves (the old test set up
+  no addresses); the claim runs no Order.save() and sends no post_save;
+  the admin form has no owner field.
+- Docs: a sign-in code hands the account to the mailbox; orders placed as
+  a guest after the address is verified stay guest orders, and why.
+- promotion eligibility's docstring says when the account is set on a
+  guest order. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): proving an address decides what its account keeps
+
+An address proven on an account that has no verified address hands the
+account to the mailbox owner unless the session that proves it created
+the account: the earlier password, provider links, authenticators, other
+sessions, API and agent tokens end, and what the proving session set up
+(the password a reset link set, the provider link it connected) stays.
+A reset link proves the address it went to on such an account. An address
+proven on an account that already has a verified one keeps everything and
+brings its guest orders and newsletter rows only through the account's own
+signed-in session. Staff marking an address verified attaches nothing.
+
+One email_confirmed receiver decides for orders and subscriptions alike. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): an address only added to a proven account never opens it
+
+A reset link is not sent to, and a provider does not sign in through,
+an address an account with a verified address has only added
+(mailbox_proof.opens_account, called by both adapters). Proving such an
+address brings its guest orders only when the account's own session
+added it. Taking over an unproven account keeps the provider link the
+proving session signed in with, ignores a platform operator's change,
+and runs in one transaction that leaves the address unverified when it
+fails, so the next proof repeats it. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a proof commits with allauth's writes or not at all
+
+Every customer identity route runs in one transaction (urls._atomic), so
+the handover a proof makes commits together with allauth's verified save,
+primary address and email change, or not at all. This replaces the
+hand-written revert, which could not undo allauth's primary-address move.
+Only a platform identity is staff: a proof made while signed into another
+customer's account is a proof, and keeps nothing of the account's earlier
+ways in. The password a reset link set travels on the request, not in the
+session. Tests: a later proof after a failed one, an added address whose
+claim failed added again, a reset finished signed into another account,
+and reset by code staying off. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): one rule for what opens an account; provider pages wait outside a transaction
+
+- A sign-in code request goes only to an address that may open the
+  account (`user.login_code`, through the headless API and allauth's own
+  page), as a reset link and a provider's sign-in already do.
+- A provider's sign-in by address tries each of its verified addresses,
+  as allauth's own loop does, and signs into the first account one may
+  open.
+- allauth's provider pages and the headless provider token view stay out
+  of the request transaction (`urls._atomic`): they wait on the
+  provider, which the database's idle-in-transaction timeout would cut.
+  They verify no address; a proof outside a transaction is refused, and
+  an address verified outside a request proves nothing.
+- A social signup's claims run in `user.tasks.claim_signup_guest_data`,
+  queued after the commit, for the addresses the signup verified.
+- Test passwords are generated. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a proof outside a transaction leaves its address unverified; a sign-in code tries every account the address may open ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a provider signup and its guest claims commit in one transaction ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a sign-in code signs no one in once its address no longer opens the account ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a sign-in code is checked against the account when it is used, on both allauth paths ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): only an address the account still has may open it ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+### Features
+
+* feat(order): a guest's orders join the account that verifies the same email (#1175) ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* feat(order): a guest's orders join the account that verifies the same email (#1077) ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* feat(order): a guest's orders join the account that verifies the same email (#1077) ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+### Testing
+
+* test(user): every mailbox proof in the tests arrives in a signed-out request ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* test(builder): review authors in the brain tests carry a fixed name ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
 ## v3.316.0 (2026-12-21)
 
 ### Bug fixes

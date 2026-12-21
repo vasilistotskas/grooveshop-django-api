@@ -4275,8 +4275,8 @@ msgstr "Currency"
 msgid "Currency must match the store's own currency (%(currency)s)."
 msgstr "Currency must match the store's own currency (%(currency)s)."
 
-msgid "Currency of ``price`` and ``free_shipping_threshold``."
-msgstr "Currency of ``price`` and ``free_shipping_threshold``."
+msgid "Currency of ``price`` and ``freeShippingThreshold``."
+msgstr "Currency of ``price`` and ``freeShippingThreshold``."
 
 msgid "Currency of ``price``."
 msgstr "Currency of ``price``."
@@ -16135,6 +16135,9 @@ msgstr "The last voucher request for order #%(order)s may have reached ACS witho
 msgid "The last voucher request whose answer was lost, as ACS or the network reported it."
 msgstr "The last voucher request whose answer was lost, as ACS or the network reported it."
 
+msgid "The latest day the cheapest delivery is expected, for an order placed now: its dispatch day (the store's dispatch cutoff, weekends and Greek public holidays) plus its rate's slowest business days. An estimate, not a promise. Null when that rate states no delivery days, or the store's dispatch cutoff cannot be read."
+msgstr "The latest day the cheapest delivery is expected, for an order placed now: its dispatch day (the store's dispatch cutoff, weekends and Greek public holidays) plus its rate's slowest business days. An estimate, not a promise. Null when that rate states no delivery days, or the store's dispatch cutoff cannot be read."
+
 msgid "The latest moment a send of this document may still register at AADE: each send moves it to its own start plus the window the store's settings gave it then, never back. Until it passes a send with no answer is in flight, and a lookup that finds nothing decides nothing."
 msgstr "The latest moment a send of this document may still register at AADE: each send moves it to its own start plus the window the store's settings gave it then, never back. Until it passes a send with no answer is in flight, and a lookup that finds nothing decides nothing."
 
@@ -16202,6 +16205,9 @@ msgstr "The model ID exactly as the chosen provider names it. Leave empty to dis
 
 msgid "The model of the object the change made or changed. Empty until a proposal is applied."
 msgstr "The model of the object the change made or changed. Empty until a proposal is applied."
+
+msgid "The moment ``estimatedDelivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimatedDelivery`` is."
+msgstr "The moment ``estimatedDelivery`` stops holding: the dispatch cutoff of its dispatch day, or the midnight ending that day when the store has none. An order placed from then on is dispatched on a later day, so a copy of this answer is not shown after it. Null exactly when ``estimatedDelivery`` is."
 
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "The money beyond the receipt and the goods short of it are acknowledged."
@@ -20345,6 +20351,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Currency is required when amount is provided"
 #~ msgstr "Currency is required when amount is provided"
+
+#~ msgid "Currency of ``price`` and ``free_shipping_threshold``."
+#~ msgstr "Currency of ``price`` and ``free_shipping_threshold``."
 
 #~ msgid "Custom"
 #~ msgstr "Custom"

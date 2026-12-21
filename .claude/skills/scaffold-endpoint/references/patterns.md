@@ -603,6 +603,12 @@ from django.conf import settings
 class YourModelViewSet(BaseModelViewSet): ...
 ```
 
+A fixed timeout wins over the response's own `Cache-Control: max-age`.
+An answer that stops holding at a moment it computes (a delivery date
+that moves at the dispatch cutoff) is cached with `cache_methods(None,
+...)` and sets `max-age` on every response it returns
+(`ProductShippingView`; `requires_max_age` refuses one without it).
+
 ### Custom Action Patterns
 
 **Detail action (operates on single object):**

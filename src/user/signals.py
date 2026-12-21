@@ -214,10 +214,9 @@ def populate_profile(
             logger.warning("Unsupported social provider: %s", provider)
 
     if picture_url:
-        # Dispatch after the outer transaction commits so the worker can
-        # always read the new user row.  (Social signups run inside an
-        # atomic block; firing bare .delay() risks the task reading before
-        # the INSERT is visible to the Celery worker's DB connection.)
+        # Dispatch after the transaction commits, when the signup runs in
+        # one (the headless signup form), so the worker can always read the
+        # new user row; with none (a provider's callback) it goes at once.
         dispatch_on_commit(
             tasks.download_social_avatar_task,
             kwargs={"user_id": user.pk, "picture_url": picture_url},

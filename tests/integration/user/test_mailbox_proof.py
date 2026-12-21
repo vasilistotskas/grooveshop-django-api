@@ -20,7 +20,8 @@ from types import SimpleNamespace
 
 import pytest
 from allauth.account import app_settings as account_settings
-from allauth.account.forms import RequestLoginCodeForm
+from allauth.account import forms as allauth_forms
+from allauth.account.internal.flows.email_verification import verify_email
 from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Client as AgentClient
 from allauth.idp.oidc.models import Token as AgentToken
@@ -28,14 +29,19 @@ from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth as totp_auth
 from allauth.socialaccount.models import SocialAccount, SocialLogin
 from allauth.socialaccount.providers.google.provider import GoogleProvider
+from allauth.socialaccount.providers.oauth2.views import (
+    OAuth2CallbackView,
+    OAuth2LoginView,
+)
 from allauth.usersessions.models import UserSession
-from allauth.utils import get_form_class
 from django.contrib.sessions.backends.cached_db import SessionStore
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
+from django.http import HttpResponse
 from django.test import Client, RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 from knox.models import get_token_model
 from rest_framework import status
@@ -44,9 +50,9 @@ from order import guest_claim
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from tests.utils.signed_out import signed_out_request
 from user.adapter import SocialAccountAdapter
 from user.factories.account import UserAccountFactory
-from user.login_code import StoreRequestLoginCodeForm
 from user.models.account import UserAccount
 from user.services import mailbox_proof
 
@@ -582,14 +588,50 @@ class TestAnAccountWithAVerifiedAddress:
         assert _owner_of(order) is None
 
     def test_allauths_own_sign_in_code_page_uses_the_same_rule(self):
-        assert (
-            get_form_class(
-                account_settings.FORMS,
-                "request_login_code",
-                RequestLoginCodeForm,
-            )
-            is StoreRequestLoginCodeForm
+        account = self._account()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=False
         )
+        mail.outbox.clear()
+
+        Client().post(reverse("account_request_login_code"), {"email": MAILBOX})
+
+        assert not _has_code(_only_mail_to(MAILBOX))
+        assert EmailAddress.objects.get(email=MAILBOX).verified is False
+
+    def test_a_sign_in_code_goes_to_the_account_the_address_may_open(
+        self, monkeypatch
+    ):
+        """Two accounts hold the address unverified: the code signs into
+        the one it may open, whichever allauth finds first."""
+        holder = self._account()
+        EmailAddress.objects.create(
+            user=holder, email=MAILBOX, verified=False, primary=False
+        )
+        unproven: UserAccount = UserAccountFactory(
+            email=MAILBOX, plain_password=PASSWORD
+        )
+        EmailAddress.objects.filter(user=unproven).delete()
+        EmailAddress.objects.create(
+            user=unproven, email=MAILBOX, verified=False, primary=True
+        )
+        found = allauth_forms.filter_users_by_email
+
+        def holder_first(*args, **kwargs):
+            return sorted(found(*args, **kwargs), key=lambda u: u != holder)
+
+        monkeypatch.setattr(
+            allauth_forms, "filter_users_by_email", holder_first
+        )
+
+        signed_in = _sign_in_by_code(MAILBOX)
+
+        assert signed_in.status_code == status.HTTP_200_OK
+        assert list(
+            EmailAddress.objects.filter(
+                email=MAILBOX, verified=True
+            ).values_list("user_id", flat=True)
+        ) == [unproven.pk]
 
     def test_a_provider_signs_in_through_its_verified_address_of_it(
         self, settings
@@ -769,25 +811,49 @@ class TestAnAccountWithAVerifiedAddress:
         assert _owner_of(order) is None
 
 
-def _signed_out_request() -> SimpleNamespace:
-    return SimpleNamespace(user=SimpleNamespace(is_authenticated=False))
-
-
 @pytest.mark.django_db(transaction=True)
 def test_a_proof_outside_a_transaction_is_refused():
+    """allauth saves the address verified before it sends the proof, and
+    with no transaction nothing undoes that save: the refusal sets the
+    address back, so its next proof repeats the handover."""
     account, earlier_tokens = _unproven_account()
     order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
     address = EmailAddress.objects.get(user=account)
-    address.verified = True
-    address.save(update_fields=["verified"])
 
     with pytest.raises(ImproperlyConfigured):
-        mailbox_proof.on_address_verified(_signed_out_request(), address)
+        verify_email(signed_out_request(), address)
 
+    assert EmailAddress.objects.get(pk=address.pk).verified is False
     account.refresh_from_db()
     assert account.has_usable_password()
     assert get_token_model().objects.filter(pk__in=earlier_tokens).count() == 1
     assert _owner_of(order) is None
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("page", "view"),
+    [
+        ("google_login", OAuth2LoginView),
+        ("google_callback", OAuth2CallbackView),
+    ],
+)
+def test_a_providers_own_pages_run_outside_a_transaction(
+    monkeypatch, settings, page, view
+):
+    """The storefront sends the visitor to the provider and back through
+    allauth's own pages, which wait on the provider."""
+    seen: list[bool] = []
+    _google_app(settings)
+
+    def answered(self, request, *args, **kwargs):
+        seen.append(transaction.get_connection().in_atomic_block)
+        return HttpResponse()
+
+    monkeypatch.setattr(view, "dispatch", answered)
+
+    assert Client().get(reverse(page)).status_code == status.HTTP_200_OK
+    assert seen == [False]
 
 
 @pytest.mark.django_db(transaction=True)

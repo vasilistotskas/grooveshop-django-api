@@ -163,7 +163,8 @@ def _atomic(patterns: list) -> None:
     the provider answers would be ended by the database's
     ``idle_in_transaction_session_timeout``. They prove no address (a
     provider's sign-in into an unproven address asks for its code, in a
-    request of its own), a proof outside a transaction is refused
+    request of its own), a proof outside a transaction is refused and
+    its address set back to unverified
     (``mailbox_proof.on_address_verified``), and a signup's claims run
     in a task of their own (``user.signals.claim_guest_data_on_signup``).
     ``transaction.atomic`` wraps sync views only, so an async view

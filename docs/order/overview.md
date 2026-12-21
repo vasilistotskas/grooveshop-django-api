@@ -117,8 +117,8 @@ transaction, so the task's retries keep the claim).
   provider token view, which wait on the provider, verify none), so the ending
   and the claims commit with allauth's own writes or not at all: when they
   fail, the address is still unverified and the next proof repeats them. A
-  proof outside a transaction is refused, and an address verified outside a
-  request (a command) proves nothing. A reset link verifies the
+  proof outside a transaction is refused, its address set back to unverified,
+  and an address verified outside a request (a command) proves nothing. A reset link verifies the
   address it went to when the account has no verified address and that one
   address (`on_password_reset`). Staff, or a platform operator, marking an
   address verified in the admin attaches nothing.

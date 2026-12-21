@@ -24,8 +24,8 @@ account it lands on:
 
 The ending and the claims run in the transaction of the request that
 proves the address, with allauth's own writes (every customer identity
-route that proves one is atomic, ``urls._atomic``, and a proof outside a
-transaction is refused): when they fail, nothing the request did stays,
+route that proves one is atomic, ``urls._atomic``; a proof outside a
+transaction is refused, its address set back to unverified): when they fail, nothing the request did stays,
 the address is still unproven, and the next proof repeats them. An
 address verified outside a request proves nothing.
 
@@ -45,6 +45,7 @@ from __future__ import annotations
 
 import logging
 import time
+lazy from collections.abc import Iterable
 
 from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.authentication import get_authentication_records
@@ -135,6 +136,26 @@ def opens_account(user: AbstractBaseUser, email: str) -> bool:
     return any(is_same_mailbox(email, row.email) for row in verified)
 
 
+def first_it_opens(
+    users: Iterable[UserAccount], email: str
+) -> UserAccount | None:
+    """The first of *users*, the accounts allauth finds for a sign-in by
+    *email*, that *email* may open (``opens_account``). None when it opens
+    none of them: the sign-in goes on as one for an address no account
+    holds."""
+    refused = None
+    for user in users:
+        if opens_account(user, email):
+            return user
+        refused = user
+    if refused is not None:
+        logger.info(
+            "Sign-in by address refused: unverified on account",
+            extra={"user_id": refused.pk},
+        )
+    return None
+
+
 def on_password_reset(request: HttpRequest | None, user: UserAccount) -> None:
     """A reset link proves the address it went to.
 
@@ -174,6 +195,10 @@ def on_address_verified(
         # records are that other account's).
         return
     if not transaction.get_connection().in_atomic_block:
+        # allauth saved the address verified before it sent the signal, and
+        # with no transaction that save has committed: set it back, so the
+        # address stays unproven and its next proof repeats the handover.
+        EmailAddress.objects.filter(pk=address.pk).update(verified=False)
         raise ImproperlyConfigured(
             "An address proof runs in the transaction of the request that "
             "verified it (urls._atomic), or a failure would leave the "

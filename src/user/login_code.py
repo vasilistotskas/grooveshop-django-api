@@ -17,27 +17,27 @@ sign-in page through allauth's own pages (``ACCOUNT_FORMS``).
 
 from __future__ import annotations
 
-import logging
-
 from allauth.account.forms import RequestLoginCodeForm
+from allauth.account.internal.userkit import filter_users_by_email
 from allauth.headless.account.views import RequestLoginCodeView
 from allauth.headless.internal.restkit import inputs
 
 from user.services import mailbox_proof
 
-logger = logging.getLogger(__name__)
-
 
 class StoreRequestLoginCodeForm(RequestLoginCodeForm):
     def clean_email(self) -> str:
+        """allauth keeps the first account it finds (``users[0]``, in no
+        set order); the code goes to the first of the same candidates the
+        address may open."""
         email = super().clean_email()
-        user = getattr(self, "_user", None)
-        if user is not None and not mailbox_proof.opens_account(user, email):
-            logger.info(
-                "Sign-in code not sent: address unverified on account",
-                extra={"user_id": user.pk},
+        if getattr(self, "_user", None) is not None:
+            self._user = mailbox_proof.first_it_opens(
+                filter_users_by_email(
+                    email, is_active=True, prefer_verified=True, for_login=True
+                ),
+                email,
             )
-            self._user = None
         return email
 
 

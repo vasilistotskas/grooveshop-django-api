@@ -162,23 +162,19 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         signs in. None: the sign-in goes on as a new account's, like any
         address no account has proven.
         """
-        refused = None
         for address in sociallogin.email_addresses:
             if not address.verified or not self.can_authenticate_by_email(
                 sociallogin, address.email
             ):
                 continue
-            for user in filter_users_by_email(
-                address.email, prefer_verified=True, for_login=True
-            ):
-                if mailbox_proof.opens_account(user, address.email):
-                    return user, address.email
-                refused = user
-        if refused is not None:
-            logger.info(
-                "Provider sign-in by address refused: unverified on account",
-                extra={"user_id": refused.pk},
+            user = mailbox_proof.first_it_opens(
+                filter_users_by_email(
+                    address.email, prefer_verified=True, for_login=True
+                ),
+                address.email,
             )
+            if user is not None:
+                return user, address.email
         return None
 
     def get_connect_redirect_url(self, request, socialaccount: SocialAccount):

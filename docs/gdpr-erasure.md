@@ -182,7 +182,10 @@ five weeks in all (`grooveshop-infrastructure/docs/backups.md`). The 7 days
 hold for every dump: `cleanup-old-backups` deletes, every day at 02:00
 Athens time, before the 01:30 UTC off-site copy in winter and in summer, any
 file under `DATABASE_DUMP_DIR` (`backups/`, in any folder) older than
-`DATABASE_DUMP_RETENTION_DAYS` (`src/settings/schedule.py`). A dump written
+`DATABASE_DUMP_RETENTION_DAYS` (`src/settings/schedule.py`), and fails
+when it cannot list a folder. The one folder it leaves out is the volume's
+own `lost+found` at its root, which the filesystem owns and no dump is
+written to (`core.tasks.FILESYSTEM_RECOVERY_FOLDER`). A dump written
 anywhere else is not on the backed-up volume. The privacy policy says so
 (`PRIVACY_BACKUPS_RETENTION` in `src/page_config/legal_texts.py`); a change
 to either retention changes that text, as a new `LEGAL_TEXT_UPDATES`

@@ -14,8 +14,12 @@ import pytest
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed, user_signed_up
 from django.contrib import admin as django_admin
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail
 from django.db.models.signals import post_save
+from django.http import HttpResponse
+from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -29,6 +33,7 @@ from order.guest_claim import claim_guest_orders
 from order.models.history import OrderHistory
 from order.models.order import Order
 from user.factories.account import UserAccountFactory
+from user.tasks import claim_signup_guest_data
 
 pytestmark = pytest.mark.django_db
 
@@ -54,9 +59,14 @@ def _account(address: str = ADDRESS, *, verified: bool):
 
 
 def _confirm(user) -> None:
+    """Prove the account's address in a signed-out request, as a code or
+    a link from the mailbox does."""
     address = EmailAddress.objects.get(user=user)
+    request = RequestFactory().post("/")
+    request.user = AnonymousUser()
+    SessionMiddleware(lambda _: HttpResponse()).process_request(request)
     email_confirmed.send(
-        sender=EmailAddress, request=None, email_address=address
+        sender=EmailAddress, request=request, email_address=address
     )
 
 
@@ -110,6 +120,30 @@ class TestVerifiedAddress:
         user_signed_up.send(sender=type(user), request=None, user=user)
 
         assert _owners(order) == [user.pk]
+
+    def test_a_signup_claims_only_the_addresses_it_verified(self):
+        at_signup = _guest_order()
+        later = _guest_order("later@example.com")
+        user = _account(verified=True)
+        signed_up_with = EmailAddress.objects.get(user=user)
+        EmailAddress.objects.create(
+            user=user, email="later@example.com", verified=True
+        )
+
+        claim_signup_guest_data(user.pk, [signed_up_with.pk])
+
+        assert _owners(at_signup, later) == [user.pk, None]
+
+    def test_a_signup_address_unverified_since_attaches_nothing(self):
+        order = _guest_order()
+        user = _account(verified=True)
+        address = EmailAddress.objects.get(user=user)
+        address.verified = False
+        address.save(update_fields=["verified"])
+
+        claim_signup_guest_data(user.pk, [address.pk])
+
+        assert _owners(order) == [None]
 
     def test_a_soft_deleted_order_is_attached_too(self):
         """Ownership follows the address: the export and the erasure read a

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.internal.userkit import filter_users_by_email
 from allauth.core.internal.httpkit import clean_client_ip
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
@@ -153,22 +154,32 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         """Sign in by a provider's verified address only into an account
         that address may open (``mailbox_proof.opens_account``).
 
-        allauth matches the address against every account's addresses,
-        unverified ones too. An address only added to an account that has a
-        verified one must not open it: the sign-in goes on as a new
-        account's, like any address no account has proven.
+        allauth's own takes the first account any verified address of the
+        provider finds, matching every account's addresses, unverified ones
+        too. An address only added to an account that has a verified one
+        must not open it, so each verified address of the provider is tried
+        in turn, as allauth's loop does, and the first account it may open
+        signs in. None: the sign-in goes on as a new account's, like any
+        address no account has proven.
         """
-        found = super().authenticate_by_email(sociallogin)
-        if found is None:
-            return None
-        user, email = found
-        if not mailbox_proof.opens_account(user, email):
+        refused = None
+        for address in sociallogin.email_addresses:
+            if not address.verified or not self.can_authenticate_by_email(
+                sociallogin, address.email
+            ):
+                continue
+            for user in filter_users_by_email(
+                address.email, prefer_verified=True, for_login=True
+            ):
+                if mailbox_proof.opens_account(user, address.email):
+                    return user, address.email
+                refused = user
+        if refused is not None:
             logger.info(
                 "Provider sign-in by address refused: unverified on account",
-                extra={"user_id": user.pk},
+                extra={"user_id": refused.pk},
             )
-            return None
-        return found
+        return None
 
     def get_connect_redirect_url(self, request, socialaccount: SocialAccount):
         """Honour ``next`` only when it stays on the ACTIVE store's own

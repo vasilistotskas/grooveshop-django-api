@@ -20,18 +20,22 @@ from types import SimpleNamespace
 
 import pytest
 from allauth.account import app_settings as account_settings
+from allauth.account.forms import RequestLoginCodeForm
 from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Client as AgentClient
 from allauth.idp.oidc.models import Token as AgentToken
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth as totp_auth
-from allauth.socialaccount.models import SocialAccount
+from allauth.socialaccount.models import SocialAccount, SocialLogin
 from allauth.socialaccount.providers.google.provider import GoogleProvider
 from allauth.usersessions.models import UserSession
+from allauth.utils import get_form_class
 from django.contrib.sessions.backends.cached_db import SessionStore
 from django.core import mail
 from django.core.cache import cache
-from django.test import Client
+from django.core.exceptions import ImproperlyConfigured
+from django.db import transaction
+from django.test import Client, RequestFactory
 from django.utils import timezone
 from knox.models import get_token_model
 from rest_framework import status
@@ -40,15 +44,17 @@ from order import guest_claim
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from user.adapter import SocialAccountAdapter
 from user.factories.account import UserAccountFactory
+from user.login_code import StoreRequestLoginCodeForm
 from user.models.account import UserAccount
 from user.services import mailbox_proof
 
 pytestmark = pytest.mark.django_db
 
 BASE = "/_allauth/app/v1"
-PASSWORD = "S3cure-pass-phrase!"
-NEW_PASSWORD = "An0ther-pass-phrase!"
+PASSWORD = secrets.token_urlsafe(16)
+NEW_PASSWORD = secrets.token_urlsafe(16)
 MAILBOX = "mailbox.owner@example.com"
 
 
@@ -130,7 +136,7 @@ def _signed_in(token: str) -> bool:
     )
 
 
-def _google(monkeypatch, settings, sub: str, email: str, *, verified=True):
+def _google_app(settings) -> None:
     settings.SOCIALACCOUNT_PROVIDERS = {
         **settings.SOCIALACCOUNT_PROVIDERS,
         "google": {
@@ -138,6 +144,10 @@ def _google(monkeypatch, settings, sub: str, email: str, *, verified=True):
             "APP": {"client_id": "test-client", "secret": "test-secret"},
         },
     }
+
+
+def _google(monkeypatch, settings, sub: str, email: str, *, verified=True):
+    _google_app(settings)
 
     def verified_by_google(provider, request, token):
         return provider.sociallogin_from_response(
@@ -303,6 +313,24 @@ class TestAnAccountWithNoVerifiedAddress:
         mailbox_proof.on_address_verified(
             SimpleNamespace(user=staff, session={}), address
         )
+
+        account.refresh_from_db()
+        assert account.has_usable_password()
+        assert SocialAccount.objects.filter(user=account).count() == 1
+        assert AgentToken.objects.filter(user=account).count() == 1
+        assert (
+            get_token_model().objects.filter(pk__in=earlier_tokens).count() == 1
+        )
+        assert _owner_of(order) is None
+
+    def test_an_address_verified_outside_a_request_proves_nothing(self):
+        account, earlier_tokens = _unproven_account()
+        order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        address = EmailAddress.objects.get(user=account)
+        address.verified = True
+        address.save(update_fields=["verified"])
+
+        mailbox_proof.on_address_verified(None, address)
 
         account.refresh_from_db()
         assert account.has_usable_password()
@@ -531,28 +559,62 @@ class TestAnAccountWithAVerifiedAddress:
         )
         return account
 
-    def test_a_code_to_another_of_its_addresses_keeps_mfa_and_attaches_nothing(
-        self,
-    ):
+    def test_no_sign_in_code_goes_to_an_address_it_only_added(self):
         account = self._account()
-        Authenticator.objects.create(
-            user=account,
-            type=Authenticator.Type.TOTP,
-            data={"secret": totp_auth.generate_totp_secret()},
-        )
         EmailAddress.objects.create(
             user=account, email=MAILBOX, verified=False, primary=False
         )
         order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+        mail.outbox.clear()
 
-        confirmed = _sign_in_by_code(MAILBOX)
+        pending = _call("post", "/auth/code/request", {"email": MAILBOX})
+        message = _only_mail_to(MAILBOX)
+        unknown = _call(
+            "post", "/auth/code/request", {"email": "nobody@example.com"}
+        )
+        unknown_message = _only_mail_to("nobody@example.com")
 
-        assert confirmed.status_code == status.HTTP_401_UNAUTHORIZED
-        assert _pending_flows(confirmed) == ["mfa_authenticate"]
-        account.refresh_from_db()
-        assert account.has_usable_password()
-        assert Authenticator.objects.filter(user=account).count() == 1
+        assert pending.status_code == unknown.status_code
+        assert _pending_flows(pending) == _pending_flows(unknown)
+        assert not _has_code(message)
+        assert message.subject == unknown_message.subject
+        assert EmailAddress.objects.get(email=MAILBOX).verified is False
         assert _owner_of(order) is None
+
+    def test_allauths_own_sign_in_code_page_uses_the_same_rule(self):
+        assert (
+            get_form_class(
+                account_settings.FORMS,
+                "request_login_code",
+                RequestLoginCodeForm,
+            )
+            is StoreRequestLoginCodeForm
+        )
+
+    def test_a_provider_signs_in_through_its_verified_address_of_it(
+        self, settings
+    ):
+        """allauth tries the provider's addresses in turn: one only added
+        to the account is skipped, a later verified one opens it."""
+        account = self._account()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=False
+        )
+        _google_app(settings)
+        sociallogin = SocialLogin(
+            account=SocialAccount(provider="google", uid="1"),
+            provider=SocialAccountAdapter().get_provider(
+                RequestFactory().get("/"), "google"
+            ),
+            email_addresses=[
+                EmailAddress(email=MAILBOX, verified=True),
+                EmailAddress(email="first@example.com", verified=True),
+            ],
+        )
+
+        found = SocialAccountAdapter().authenticate_by_email(sociallogin)
+
+        assert found == (account, "first@example.com")
 
     def test_a_code_through_it_changes_nothing(self):
         account = self._account()
@@ -705,3 +767,56 @@ class TestAnAccountWithAVerifiedAddress:
         ]
         assert list(SocialAccount.objects.all()) == []
         assert _owner_of(order) is None
+
+
+def _signed_out_request() -> SimpleNamespace:
+    return SimpleNamespace(user=SimpleNamespace(is_authenticated=False))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_proof_outside_a_transaction_is_refused():
+    account, earlier_tokens = _unproven_account()
+    order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+    address = EmailAddress.objects.get(user=account)
+    address.verified = True
+    address.save(update_fields=["verified"])
+
+    with pytest.raises(ImproperlyConfigured):
+        mailbox_proof.on_address_verified(_signed_out_request(), address)
+
+    account.refresh_from_db()
+    assert account.has_usable_password()
+    assert get_token_model().objects.filter(pk__in=earlier_tokens).count() == 1
+    assert _owner_of(order) is None
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_provider_is_never_waited_on_inside_a_transaction(
+    monkeypatch, settings
+):
+    """The provider's own check of its token runs with no transaction
+    open; a signup through it still brings the address's guest orders."""
+    order = OrderFactory(user=None, email=MAILBOX, num_order_items=0)
+    seen: list[bool] = []
+    _google_app(settings)
+
+    def verified_by_google(provider, request, token):
+        seen.append(transaction.get_connection().in_atomic_block)
+        return provider.sociallogin_from_response(
+            request, {"sub": "new", "email": MAILBOX, "email_verified": True}
+        )
+
+    monkeypatch.setattr(GoogleProvider, "verify_token", verified_by_google)
+    signed_up = _call(
+        "post",
+        "/auth/provider/token",
+        {
+            "provider": "google",
+            "process": "login",
+            "token": {"client_id": "test-client", "id_token": "signed"},
+        },
+    )
+
+    assert signed_up.status_code == status.HTTP_200_OK
+    assert seen == [False]
+    assert _owner_of(order) == UserAccount.objects.get(email=MAILBOX).pk

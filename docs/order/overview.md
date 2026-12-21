@@ -90,7 +90,9 @@ the newsletter subscriptions do (`claim_guest_subscriptions`):
 `order.guest_claim.claim_guest_orders`, called from `src/user/signals.py` by
 allauth's `email_confirmed` (a verified address, through
 `user.services.mailbox_proof`) and, for a social signup whose address arrives
-verified, `user_signed_up`.
+verified, `user_signed_up`, which queues `user.tasks.claim_signup_guest_data`
+for the addresses the signup verified (a provider's callback is no single
+transaction, so the task's retries keep the claim).
 
 - **Only a verified address.** An order holds its buyer's name, address and
   phone, so an address typed into a signup form and never confirmed attaches
@@ -101,19 +103,22 @@ verified, `user_signed_up`.
   has a verified one brings its guest orders only when the account's own
   signed-in session added it and verifies it (adding an address in the
   account's settings); verified any other way, it attaches nothing. Until then
-  it never opens that account: no reset link goes to it and a provider does not
-  sign in through it (`opens_account`, called by the adapters in
-  `user.adapter`). The first verified address of an account brings them
+  it never opens that account: no reset link or sign-in code goes to it and a
+  provider does not sign in through it (`opens_account`, called by the
+  adapters in `user.adapter` and the code request in `user.login_code`). The first verified address of an account brings them
   always, and unless the session that verifies it also created the account,
   the account then belongs to the mailbox owner: every way in set up before
   ends (the password, provider links, authenticators, other sessions, API and
   agent tokens), and what the verifying session used or set itself (the
   password a reset link set, the provider link it signed in with) stays; a
   verification finished in a browser signed into another customer's account
-  keeps nothing of this one. Every customer identity route runs in one
-  transaction (`urls._atomic`), so the ending and the claims commit with
-  allauth's own writes or not at all: when they fail, the address is still
-  unverified and the next proof repeats them. A reset link verifies the
+  keeps nothing of this one. Every customer identity route that can verify an
+  address runs in one transaction (`urls._atomic`; the provider pages and the
+  provider token view, which wait on the provider, verify none), so the ending
+  and the claims commit with allauth's own writes or not at all: when they
+  fail, the address is still unverified and the next proof repeats them. A
+  proof outside a transaction is refused, and an address verified outside a
+  request (a command) proves nothing. A reset link verifies the
   address it went to when the account has no verified address and that one
   address (`on_password_reset`). Staff, or a platform operator, marking an
   address verified in the admin attaches nothing.

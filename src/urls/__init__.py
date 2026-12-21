@@ -1,8 +1,9 @@
 import re
 from collections.abc import Iterator
-from inspect import iscoroutinefunction
+from inspect import iscoroutinefunction, unwrap
 from urllib.parse import urlsplit
 
+from allauth.headless.socialaccount.views import ProviderTokenView
 from allauth.idp.oidc import views as oidc_views
 from django.conf import settings
 from django.conf.urls.i18n import i18n_patterns
@@ -39,6 +40,7 @@ from core.views import (
 from emails.webhooks import ResendWebhookView
 from order.webhooks.viva.endpoint import viva_wallet_webhook
 from releases.views import WhatsNewSummaryView
+from user.login_code import StoreRequestLoginCodeView
 
 app_name = "core"
 
@@ -77,6 +79,13 @@ app_name = "core"
 # so non-default locales don't get a /{lang}/_allauth/ prefix that the Nuxt
 # proxy never sends.
 _customer_identity_root_patterns = [
+    # Ahead of allauth's include: a sign-in code goes only to an address
+    # that may open the account (``user.login_code``).
+    path(
+        "_allauth/app/v1/auth/code/request",
+        StoreRequestLoginCodeView.as_api_view(client="app"),
+        name="request_login_code",
+    ),
     path("_allauth/", include("allauth.headless.urls")),
     path(
         "_allauth/app/v1/account/authenticators/totp/svg",
@@ -126,6 +135,17 @@ def _views(patterns) -> Iterator:
             yield pattern.callback
 
 
+def _waits_on_a_provider(callback) -> bool:
+    """allauth's provider pages (``allauth.socialaccount.providers``: the
+    redirect to a provider and its callback) and the headless provider
+    token view, which call the provider over the network."""
+    view = unwrap(callback)
+    view_class = getattr(view, "view_class", None)
+    return view.__module__.startswith("allauth.socialaccount.providers.") or (
+        view_class is not None and issubclass(view_class, ProviderTokenView)
+    )
+
+
 def _atomic(patterns: list) -> None:
     """Run every view under *patterns* in one transaction.
 
@@ -137,12 +157,23 @@ def _atomic(patterns: list) -> None:
     allauth's save, leaves an address proven with its handover undone.
     In one transaction the request's writes stand or fall together, and
     allauth's mail, queued after the commit (``user.adapter``), goes
-    out only for a request that committed. ``transaction.atomic`` wraps
-    sync views only, so an async view refuses to start."""
+    out only for a request that committed.
+
+    The views that wait on a provider stay out: a transaction open while
+    the provider answers would be ended by the database's
+    ``idle_in_transaction_session_timeout``. They prove no address (a
+    provider's sign-in into an unproven address asks for its code, in a
+    request of its own), a proof outside a transaction is refused
+    (``mailbox_proof.on_address_verified``), and a signup's claims run
+    in a task of their own (``user.signals.claim_guest_data_on_signup``).
+    ``transaction.atomic`` wraps sync views only, so an async view
+    refuses to start."""
     for pattern in patterns:
         if isinstance(pattern, URLResolver):
             _atomic(pattern.url_patterns)
         elif isinstance(pattern, URLPattern):
+            if _waits_on_a_provider(pattern.callback):
+                continue
             if iscoroutinefunction(pattern.callback):
                 raise ImproperlyConfigured(
                     f"{pattern.lookup_str} is async: a customer identity "

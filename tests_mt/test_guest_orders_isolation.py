@@ -11,6 +11,10 @@ from __future__ import annotations
 import pytest
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed
+from django.contrib.auth.models import AnonymousUser
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.http import HttpResponse
+from django.test import RequestFactory
 from django_tenants.utils import schema_context
 
 from order.factories.order import OrderFactory
@@ -49,8 +53,11 @@ def test_an_address_verified_in_one_store_attaches_that_stores_orders_only(
         address = EmailAddress.objects.create(
             user=user, email=ADDRESS, verified=True, primary=True
         )
+        request = RequestFactory().post("/")
+        request.user = AnonymousUser()
+        SessionMiddleware(lambda _: HttpResponse()).process_request(request)
         email_confirmed.send(
-            sender=EmailAddress, request=None, email_address=address
+            sender=EmailAddress, request=request, email_address=address
         )
         assert Order.objects.get(pk=in_a).user_id == user.pk
 

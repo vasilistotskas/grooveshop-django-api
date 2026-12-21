@@ -24,15 +24,17 @@ account it lands on:
 
 The ending and the claims run in the transaction of the request that
 proves the address, with allauth's own writes (every customer identity
-route is atomic, ``urls._atomic``): when they fail, nothing the request
-did stays, the address is still unproven, and the next proof repeats
-them.
+route that proves one is atomic, ``urls._atomic``, and a proof outside a
+transaction is refused): when they fail, nothing the request did stays,
+the address is still unproven, and the next proof repeats them. An
+address verified outside a request proves nothing.
 
 A reset link proves the address it was sent to, so a reset of an account
 with no proven address and a single address proves that address
 (``on_password_reset``). An address that is not proven never opens an
 account that has a proven one: no reset link goes to it and a provider
-does not sign in through it (``opens_account``).
+does not sign in through it, and no sign-in code goes to it
+(``opens_account``, ``user.login_code``).
 
 The receivers in ``user.signals`` call these functions; the guest claims
 themselves are ``order.guest_claim`` and
@@ -53,6 +55,7 @@ from allauth.socialaccount.models import SocialAccount
 from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest
@@ -157,7 +160,9 @@ def on_address_verified(
 ) -> None:
     """Hand the guest data of a just-proven *address* to its account, after
     ending the earlier ways in when the account had no proven address."""
-    if not address.verified:
+    if not address.verified or request is None:
+        # Verified outside a request (a command, a data fix): no mailbox
+        # owner proved anything.
         return
     user = address.user
     signed_in = _signed_in(request)
@@ -168,6 +173,12 @@ def on_address_verified(
         # keeps nothing this account had (its record and its sign-in
         # records are that other account's).
         return
+    if not transaction.get_connection().in_atomic_block:
+        raise ImproperlyConfigured(
+            "An address proof runs in the transaction of the request that "
+            "verified it (urls._atomic), or a failure would leave the "
+            "address proven with its handover undone"
+        )
     set_up = _set_up_here(request, user)
     proven_before = (
         EmailAddress.objects.filter(user=user, verified=True)
@@ -176,21 +187,20 @@ def on_address_verified(
     )
     if proven_before and address.pk not in set_up.get("added", []):
         return
-    with transaction.atomic():
-        if not proven_before and not set_up.get("created"):
-            ended = end_prior_access(
-                user,
-                keep_password=(
-                    getattr(request, _RESET_SET_PASSWORD, None) == user.pk
-                ),
-                keep_links=_links_signed_in_with(request, user),
-            )
-            logger.info(
-                "Auth: an address proof took over an unproven account",
-                extra={"user_id": user.pk, **ended},
-            )
-        guest_claim.claim_guest_orders(user, address.email)
-        claim_guest_subscriptions(user, address.email)
+    if not proven_before and not set_up.get("created"):
+        ended = end_prior_access(
+            user,
+            keep_password=(
+                getattr(request, _RESET_SET_PASSWORD, None) == user.pk
+            ),
+            keep_links=_links_signed_in_with(request, user),
+        )
+        logger.info(
+            "Auth: an address proof took over an unproven account",
+            extra={"user_id": user.pk, **ended},
+        )
+    guest_claim.claim_guest_orders(user, address.email)
+    claim_guest_subscriptions(user, address.email)
 
 
 def _signed_in(request: HttpRequest | None):

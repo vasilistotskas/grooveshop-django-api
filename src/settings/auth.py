@@ -166,6 +166,11 @@ SOCIALACCOUNT_FORMS = {
     "signup": "allauth.socialaccount.forms.SignupForm",
 }
 
+# A sign-in code goes only to an address that may open the account
+# (``user.login_code``); the headless API's view is mounted in ``urls``.
+ACCOUNT_FORMS = {
+    "request_login_code": "user.login_code.StoreRequestLoginCodeForm",
+}
 ACCOUNT_CHANGE_EMAIL = getenv("ACCOUNT_CHANGE_EMAIL", "True") == "True"
 ACCOUNT_USER_MODEL_USERNAME_FIELD = "username"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]

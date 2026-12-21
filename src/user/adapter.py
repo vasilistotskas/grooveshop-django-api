@@ -3,10 +3,12 @@ from __future__ import annotations
 import logging
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.internal.userkit import filter_users_by_email
 from allauth.core.internal.httpkit import clean_client_ip
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpRequest
 from django.utils.http import url_has_allowed_host_and_scheme
 lazy from allauth.socialaccount.models import SocialAccount
@@ -18,6 +20,7 @@ from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
+from user.services import mailbox_proof
 lazy from user import tasks
 
 logger = logging.getLogger(__name__)
@@ -78,6 +81,23 @@ class UserAccountAdapter(DefaultAccountAdapter):
             tasks.send_allauth_email_task, kwargs=mail.task_kwargs(type_key)
         )
 
+    def send_password_reset_mail(self, user, email, context):
+        """Send a reset link only to an address that may open the account.
+
+        allauth finds the account by any of its addresses, an unverified
+        one too, and a reset link to an address someone only added to an
+        account that has a verified one would hand that account to the
+        address's mailbox (``mailbox_proof.opens_account``). The visitor
+        sees the same answer either way.
+        """
+        if not mailbox_proof.opens_account(user, email):
+            logger.info(
+                "Password reset not sent: address unverified on account",
+                extra={"user_id": user.pk},
+            )
+            return
+        super().send_password_reset_mail(user, email, context)
+
     def get_client_ip(self, request: HttpRequest) -> str:
         """
         Resolve the client IP for UserSession tracking and rate limiting.
@@ -122,14 +142,48 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     # behaviour without weakening MFA enforcement.
 
     def save_user(self, request, sociallogin, form=None):
-        user = super().save_user(request, sociallogin, form=form)
-        if (
-            not user.language_code
-            or user.language_code == settings.LANGUAGE_CODE
-        ):
-            user.language_code = resolve_request_language(request)
-            user.save(update_fields=["language_code"])
+        """Save a provider's new account and hand it the guest data of the
+        addresses the provider verified, in one transaction once the
+        provider has answered (its pages run in none, ``urls._atomic``).
+        No proof follows such an address, so the claim commits with the
+        account or neither does."""
+        with transaction.atomic():
+            user = super().save_user(request, sociallogin, form=form)
+            if (
+                not user.language_code
+                or user.language_code == settings.LANGUAGE_CODE
+            ):
+                user.language_code = resolve_request_language(request)
+                user.save(update_fields=["language_code"])
+            mailbox_proof.claim_on_signup(user)
         return user
+
+    def authenticate_by_email(self, sociallogin):
+        """Sign in by a provider's verified address only into an account
+        that address may open (``mailbox_proof.opens_account``).
+
+        allauth's own takes the first account any verified address of the
+        provider finds, matching every account's addresses, unverified ones
+        too. An address only added to an account that has a verified one
+        must not open it, so each verified address of the provider is tried
+        in turn, as allauth's loop does, and the first account it may open
+        signs in. None: the sign-in goes on as a new account's, like any
+        address no account has proven.
+        """
+        for address in sociallogin.email_addresses:
+            if not address.verified or not self.can_authenticate_by_email(
+                sociallogin, address.email
+            ):
+                continue
+            user = mailbox_proof.first_it_opens(
+                filter_users_by_email(
+                    address.email, prefer_verified=True, for_login=True
+                ),
+                address.email,
+            )
+            if user is not None:
+                return user, address.email
+        return None
 
     def get_connect_redirect_url(self, request, socialaccount: SocialAccount):
         """Honour ``next`` only when it stays on the ACTIVE store's own

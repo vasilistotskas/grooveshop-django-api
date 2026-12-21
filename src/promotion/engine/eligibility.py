@@ -189,10 +189,12 @@ def _identity_q(
     """Match rows belonging to this shopper, by account OR by email.
 
     Both signals have to be UNIONED, never chosen between. A guest
-    checkout writes `user=None, email=...`, and nothing backfills the
-    account onto that row when the shopper later registers — so a
-    check that looks only at `user=` once someone is authenticated
-    cannot see their own guest history, and `first_order_only` and
+    checkout writes `user=None, email=...`, and the account is set on
+    that row only once an account verifies the address
+    (`order.guest_claim`); a guest order placed after that, or one whose
+    shopper never verified, keeps `user=None`. So a check that looks
+    only at `user=` once someone is authenticated cannot see their own
+    guest history, and `first_order_only` and
     `usage_limit_per_customer` each hand the discount out a second
     time. `_is_code_owner` below already unions the two; these were
     the sites that branched instead.

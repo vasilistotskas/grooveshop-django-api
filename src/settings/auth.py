@@ -166,6 +166,13 @@ SOCIALACCOUNT_FORMS = {
     "signup": "allauth.socialaccount.forms.SignupForm",
 }
 
+# A sign-in code goes only to an address that may open the account, and
+# signs in only while it still may (``user.login_code``). This form is the
+# request on allauth's own page; the headless request and confirm views and
+# the page's confirm view are mounted in ``urls``.
+ACCOUNT_FORMS = {
+    "request_login_code": "user.login_code.StoreRequestLoginCodeForm",
+}
 ACCOUNT_CHANGE_EMAIL = getenv("ACCOUNT_CHANGE_EMAIL", "True") == "True"
 ACCOUNT_USER_MODEL_USERNAME_FIELD = "username"
 ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]

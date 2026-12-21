@@ -3,6 +3,102 @@
 
 
 
+## v3.315.0 (2026-12-21)
+
+### Bug fixes
+
+* fix(core): the nightly backup cleanup skips the volume's lost+found folder (#1183) ([`7605310`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7605310b6305e951ba1a1d8903bd9cd2635601bf))
+
+* fix(core): the nightly backup cleanup skips the volume's lost+found folder
+
+The dump folder is a volume of its own, and the root of an ext4 volume
+holds lost+found, which mkfs makes, owned by root and closed to the
+app's user. The walk now leaves it out at the root of a mount point, so
+the run no longer fails every night; a lost+found anywhere else is still
+checked. ([`7605310`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7605310b6305e951ba1a1d8903bd9cd2635601bf))
+
+* fix(shipping): the estimate's help texts name estimatedDelivery as the API spells it ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* fix(shipping): the policy's currency help text names freeShippingThreshold as the API spells it ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* fix(cart): a cart's activity stamp is one clock reading for the row and the instance ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* fix(blog): a post embeds its category with the name and description only ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+### Documentation
+
+* docs(core): the erasure guide names the folder the backup cleanup leaves out
+
+Review follow-up: docs/gdpr-erasure.md says the cleanup fails on a
+folder it cannot list and leaves out the volume's lost+found at its root. ([`7605310`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7605310b6305e951ba1a1d8903bd9cd2635601bf))
+
+### Features
+
+* feat(shipping): the product page's shipping estimate carries an estimated delivery date (#1180) ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(shipping): a delivery estimate states the moment it stops holding
+
+estimated_delivery answers a DeliveryEstimate: the date and valid_until,
+the first moment whose dispatch day is a later one (dispatch_day_ends:
+the dispatch day's cutoff, or its midnight with no cutoff).
+store_estimated_delivery reads the store's DISPATCH_CUTOFF for it and
+gives no date, logged, when the stored value is unreadable; the order
+path now goes through it. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(core): cache_methods caches a response for the max-age it states
+
+A fixed timeout is cache_page's page_timeout, which takes precedence
+over the response's Cache-Control max-age. timeout=None lets the
+response's own max-age set the entry's lifetime, and requires_max_age
+refuses a response without one instead of caching it for
+CACHE_MIDDLEWARE_SECONDS. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(shipping): the product page's shipping estimate carries an estimated delivery date (#1078)
+
+GET /shipping/product/<id> adds estimatedDelivery, the latest day the
+cheapest delivery is expected for an order placed now, and
+estimatedDeliveryValidUntil, the moment it stops holding; both null
+when that rate states no days or the stored cutoff is unreadable.
+cheapest_delivery answers the rate it picked (CheapestDelivery), the
+first of equal prices in checkout's order.
+
+The date moves with the clock, so the view is cached for the max-age it
+states: the catalogue TTL cut short to estimatedDeliveryValidUntil. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(blog): blog categories get SEO fields and an intro and footer text (#1176) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(blog): blog categories get SEO fields and an intro and footer text (#1081) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(blog): the category texts are never NULL, and the SEO fields carry their database default in one place (#1081)
+
+intro_text and footer_text are NOT NULL with an empty default (tests/unit/core/test_nullable_string_fields.py). SeoTranslationModel's fields now declare db_default themselves, so any table they join takes inserts from the release still serving; the blog category's own copy of that rule is gone. AlterField on the blog post, content page, product and product category translations. ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(blog): category lists carry only the name and description, the texts stay on the category's page (#1081) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(tenant): a store preference to open the first FAQ answer in blog articles (#1079) (#1174) ([`a585f8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a585f8e56412508a2ceea2f9202237ba17b9bf39))
+
+* feat(tenant): a store preference to open the first FAQ answer in blog articles (#1079) ([`a585f8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a585f8e56412508a2ceea2f9202237ba17b9bf39))
+
+* feat(cart): free-shipping progress carries a ratio for amount and units routes (#1086) (#1173) ([`02889f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/02889f138df0c23ece7834d115d1dbbf5f438953))
+
+### Testing
+
+* test(core): cache_methods without a timeout keeps a response for its max-age, with the cache on ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* test(shipping): the delivery estimate across both clock changes ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* test(shipping): the cached-view test goes through cache_methods itself
+
+The probe view is now ProductShippingView decorated by cache_methods, so
+a change to how cache_methods stacks or times its decorators fails the
+test. The caching_on fixture moves to the shared conftest for it. The
+estimate's docstring and the shipping doc say what the code does: a
+missing estimate is null, and a client keeps the valid-until rule. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* test(core): the multi-language schema test lists every blog category field (#1081) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* test(store): the blog settings sit in Storefront UI; the FAQ setting's description says where it is served (#1079) ([`a585f8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a585f8e56412508a2ceea2f9202237ba17b9bf39))
+
 ## v3.314.1 (2026-12-20)
 
 ### Bug fixes

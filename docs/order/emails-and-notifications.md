@@ -90,6 +90,20 @@ switched it off or a gate is closed is a deliberate no-op: the task returns
 store-staff tasks, which return `False` for a store with neither a contact
 nor an owner address.
 
+**What a pay way adds to the confirmation.** The shopper gets one
+confirmation (`order.received`, or `order.payment_confirmed` for an online
+payment already captured), and the pay way writes two texts into it. Its
+`instructions` (how to pay) show only where the shopper must act to pay: a
+bank transfer or BOX NOW pay-on-the-go, while the order is unpaid. Its
+`confirmation_note` (for example "the receipt comes with the parcel") shows
+for every settlement and payment state, right after the order card (its
+number, date and status; in the payment-confirmed email the card also holds
+the shipping address); an empty note renders nothing. Both are built by
+`order.emails._pay_way_rich_text` (HTML with its relative links resolved on
+the store; text with a line for each line break and block, tags stripped),
+and the note is served to the storefront
+beside `instructions` in each language of the pay way's `translations`.
+
 **The confirmation is the contract's durable record** (art. 8(7) of
 Directive 2011/83/EU; a link is not a durable medium, CJEU C-49/11). Both
 `order.received` and `order.payment_confirmed` include

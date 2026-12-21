@@ -20,6 +20,11 @@
     {% endif %}
 </div>
 
+{% if confirmation_note %}
+{# confirmation_note is admin-authored WYSIWYG HTML — render as HTML, not escaped #}
+<div class="email-card">{{ confirmation_note|safe }}</div>
+{% endif %}
+
 {% if payment_instructions %}
 <div class="email-card" style="border-left: 4px solid #2563eb;">
     <h3>{% trans "How to complete your payment" %}</h3>

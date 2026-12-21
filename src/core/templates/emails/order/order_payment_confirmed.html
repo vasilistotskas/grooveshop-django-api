@@ -33,6 +33,11 @@
     </p>
 </div>
 
+{% if confirmation_note %}
+{# confirmation_note is admin-authored WYSIWYG HTML — render as HTML, not escaped #}
+<div class="email-card">{{ confirmation_note|safe }}</div>
+{% endif %}
+
 {% if order.document_type == "INVOICE" %}
 <div class="email-card" style="border-left: 4px solid #1d4ed8;">
     <h3>{% trans "Invoice request" %}</h3>

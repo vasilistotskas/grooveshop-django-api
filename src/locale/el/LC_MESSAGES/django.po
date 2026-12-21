@@ -3847,6 +3847,9 @@ msgstr "Επιβεβαίωση εγγραφής"
 msgid "Confirm your subscription to {topic_name}"
 msgstr "Επιβεβαίωση εγγραφής στο {topic_name}"
 
+msgid "Confirmation Note"
+msgstr "Σημείωση επιβεβαίωσης"
+
 msgid "Confirmation Sent At"
 msgstr "Αποστολή επιβεβαίωσης"
 
@@ -14538,6 +14541,9 @@ msgstr "Να μην εμφανίζεται τίποτα αντί για λιγό
 
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Εμφανίζεται στους αγοραστές και αποστέλλεται στις πλατφόρμες αγορών (ως τίτλος ομάδας προϊόντων της Google) για κάθε προϊόν της ομάδας. Χρησιμοποιήστε τον τίτλο του προϊόντος χωρίς τη διαφοροποίηση, ανά γλώσσα."
+
+msgid "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
+msgstr "Εμφανίζεται στον πελάτη μετά την παραγγελία, στο email επιβεβαίωσης της παραγγελίας και στη σελίδα ευχαριστίας, όποια κι αν είναι η κατάσταση πληρωμής (για παράδειγμα: η απόδειξη έρχεται με το δέμα). Οι οδηγίες πληρωμής μένουν στο δικό τους πεδίο."
 
 msgid "Sign In"
 msgstr "Είσοδος"

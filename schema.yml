@@ -50181,12 +50181,16 @@ components:
                   type: string
                 instructions:
                   type: string
+                confirmationNote:
+                  type: string
             en:
               type: object
               properties:
                 description:
                   type: string
                 instructions:
+                  type: string
+                confirmationNote:
                   type: string
           additionalProperties: false
         key:
@@ -50842,12 +50846,16 @@ components:
                   type: string
                 instructions:
                   type: string
+                confirmationNote:
+                  type: string
             en:
               type: object
               properties:
                 description:
                   type: string
                 instructions:
+                  type: string
+                confirmationNote:
                   type: string
           additionalProperties: false
         id:
@@ -50985,12 +50993,16 @@ components:
                   type: string
                 instructions:
                   type: string
+                confirmationNote:
+                  type: string
             en:
               type: object
               properties:
                 description:
                   type: string
                 instructions:
+                  type: string
+                confirmationNote:
                   type: string
           additionalProperties: false
         key:

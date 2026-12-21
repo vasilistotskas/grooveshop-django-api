@@ -32,6 +32,7 @@ nothing reads the database for it (``_is_sample``).
 from __future__ import annotations
 
 import logging
+import re
 from collections.abc import Callable, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -50,7 +51,7 @@ from djmoney.money import Money
 
 from core.store_settings import store_setting
 from core.utils.i18n import get_order_language
-from core.utils.sanitize import resolve_relative_urls
+from core.utils.sanitize import has_visible_content, resolve_relative_urls
 from core.utils.tenant_urls import (
     email_product_thumbnail_url,
     get_tenant_assets_base_url,
@@ -150,8 +151,8 @@ def is_paid_online(order: Order) -> bool:
 
 
 # The translated rows an order email prints through the order:
-# ``{{ order.country }}``, the region, the pay way's name and its
-# payment instructions.
+# ``{{ order.country }}``, the region, the pay way's name, its payment
+# instructions and its confirmation note.
 _TRANSLATED_RELATIONS = ("pay_way", "country", "region")
 
 
@@ -203,6 +204,44 @@ def suggestion_strip_of(order: Order) -> EmailStrip | None:
     return getattr(order, _STRIP_ATTRIBUTE, None)
 
 
+# Where a rich text breaks a line: a ``<br>`` and the end of each block
+# the policy allows (``core.utils.sanitize``). The text part puts a line
+# there, and keeps at most one blank line in a row.
+_LINE_ENDS = re.compile(
+    r"<(?:br|hr)\s*/?>"
+    r"|</(?:p|div|li|h[1-6]|blockquote|pre|section|details|summary"
+    r"|ul|ol|table|caption|tr)>",
+    re.IGNORECASE,
+)
+_BLANK_RUNS = re.compile(r"\n{3,}")
+
+
+def _pay_way_rich_text(pay_way: PayWay, field: str) -> tuple[str, str]:
+    """A pay way's translated rich text *field* for an email, as
+    ``(html, text)``.
+
+    The fields a store authors on a pay way (``instructions``,
+    ``confirmation_note``) come from the admin WYSIWYG editor, so they
+    carry HTML (e.g. ``<div>…</div>``) and links kept as typed, a path
+    among them: the HTML email renders *html* with ``|safe`` and its
+    paths resolved against the store, since an email has no address of
+    its own. The plain-text email needs the tags stripped and entities
+    unescaped, otherwise the customer sees raw ``<div>`` markup, and a
+    line for each line break and block, or "line one<br>line two" and
+    two paragraphs run together into one word.
+
+    A field the editor emptied (``<p>&nbsp;</p>``) shows nothing, so it
+    is ``("", "")``: the email prints no empty card for it.
+    """
+    stored = pay_way.safe_translation_getter(field, any_language=True) or ""
+    if not has_visible_content(stored):
+        return "", ""
+    html = resolve_relative_urls(stored, get_tenant_base_url())
+    lines = unescape(strip_tags(_LINE_ENDS.sub("\n", html))).splitlines()
+    text = "\n".join(line.strip() for line in lines)
+    return html, _BLANK_RUNS.sub("\n\n", text).strip()
+
+
 def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     """The context shared by the two confirmation emails."""
     pay_way = order.pay_way
@@ -231,21 +270,20 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
         and settlement
         in (PaySettlement.OFFLINE_TRANSFER, PaySettlement.CARRIER_TERMINAL)
     ):
-        # ``PayWay.instructions`` is authored in the admin WYSIWYG
-        # editor, so it carries HTML (e.g. ``<div>…</div>``) and links
-        # kept as typed, a path among them: the HTML email renders it
-        # with ``|safe`` and its paths resolved against the store,
-        # since an email has no address of its own. The plain-text
-        # email needs the tags stripped and entities unescaped,
-        # otherwise the customer sees raw ``<div>`` markup.
-        payment_instructions = resolve_relative_urls(
-            pay_way.safe_translation_getter("instructions", any_language=True)
-            or "",
-            get_tenant_base_url(),
+        payment_instructions, payment_instructions_text = _pay_way_rich_text(
+            pay_way, "instructions"
         )
-        payment_instructions_text = unescape(
-            strip_tags(payment_instructions)
-        ).strip()
+
+    # The store's note after the order (``PayWay.confirmation_note``) is
+    # not "how to pay": it goes out whatever the settlement and the
+    # payment state, in the one confirmation email the shopper gets
+    # (``send_order_confirmation_email`` sends either this or the
+    # payment-confirmed one, once).
+    confirmation_note, confirmation_note_text = (
+        _pay_way_rich_text(pay_way, "confirmation_note")
+        if pay_way
+        else ("", "")
+    )
 
     # Does a SECOND email actually follow this one? Only when
     # the shopper still owes us a payment we will confirm
@@ -284,6 +322,8 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
         "pay_way": pay_way,
         "payment_instructions": payment_instructions,
         "payment_instructions_text": payment_instructions_text,
+        "confirmation_note": confirmation_note,
+        "confirmation_note_text": confirmation_note_text,
         "is_paid": is_paid_online(order),
         "expects_payment_confirmation": expects_payment_confirmation,
         "collected_on_delivery": bool(
@@ -598,6 +638,7 @@ def _sample_order(
         pay_way.set_current_language(code)
         pay_way.description = "Sample payment method"
         pay_way.instructions = "<div>Sample payment instructions.</div>"
+        pay_way.confirmation_note = "<div>Sample confirmation note.</div>"
         country.set_current_language(code)
         country.name = "Greece"
     pay_way.set_current_language(env.language)

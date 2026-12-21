@@ -2,7 +2,8 @@
 
 One allowlist, applied by ``core.fields.rich_text.RichTextField`` to
 every rich-text column: product and category descriptions, blog bodies,
-content pages and payment instructions. The storefront re-sanitises the
+content pages, payment instructions and a pay way's confirmation note.
+The storefront re-sanitises the
 same markup on render, so this module decides what can be stored and
 the storefront can only ever show less.
 

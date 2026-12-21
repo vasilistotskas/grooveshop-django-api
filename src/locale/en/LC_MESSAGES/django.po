@@ -3843,6 +3843,9 @@ msgstr "Confirm your subscription"
 msgid "Confirm your subscription to {topic_name}"
 msgstr "Confirm your subscription to {topic_name}"
 
+msgid "Confirmation Note"
+msgstr "Confirmation Note"
+
 msgid "Confirmation Sent At"
 msgstr "Confirmation Sent At"
 
@@ -14531,6 +14534,9 @@ msgstr "Show nothing rather than fewer than this many suggestions."
 
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
+
+msgid "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
+msgstr "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
 
 msgid "Sign In"
 msgstr "Sign In"

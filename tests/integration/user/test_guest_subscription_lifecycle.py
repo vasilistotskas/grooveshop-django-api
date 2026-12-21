@@ -13,6 +13,7 @@ from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed, user_signed_up
 from django.utils import timezone
 
+from tests.utils.signed_out import signed_out_request
 from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
@@ -65,7 +66,9 @@ class TestClaim:
         address = _address(user, "Guest@Example.com", verified=True)
 
         email_confirmed.send(
-            sender=EmailAddress, request=None, email_address=address
+            sender=EmailAddress,
+            request=signed_out_request(),
+            email_address=address,
         )
 
         guest.refresh_from_db()
@@ -79,7 +82,9 @@ class TestClaim:
         address = _address(user, "guest@example.com", verified=False)
 
         email_confirmed.send(
-            sender=EmailAddress, request=None, email_address=address
+            sender=EmailAddress,
+            request=signed_out_request(),
+            email_address=address,
         )
         user_signed_up.send(sender=type(user), request=None, user=user)
 
@@ -112,7 +117,9 @@ class TestClaim:
         address = _address(user, user.email, verified=True)
 
         email_confirmed.send(
-            sender=EmailAddress, request=None, email_address=address
+            sender=EmailAddress,
+            request=signed_out_request(),
+            email_address=address,
         )
 
         assert claim_guest_subscriptions(user, user.email) == 0

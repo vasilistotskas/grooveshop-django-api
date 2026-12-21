@@ -14,12 +14,8 @@ import pytest
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed, user_signed_up
 from django.contrib import admin as django_admin
-from django.contrib.auth.models import AnonymousUser
-from django.contrib.sessions.middleware import SessionMiddleware
 from django.core import mail
 from django.db.models.signals import post_save
-from django.http import HttpResponse
-from django.test import RequestFactory
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -32,6 +28,7 @@ from order.factories.order import OrderFactory
 from order.guest_claim import claim_guest_orders
 from order.models.history import OrderHistory
 from order.models.order import Order
+from tests.utils.signed_out import signed_out_request
 from user.factories.account import UserAccountFactory
 from user.tasks import claim_signup_guest_data
 
@@ -62,11 +59,10 @@ def _confirm(user) -> None:
     """Prove the account's address in a signed-out request, as a code or
     a link from the mailbox does."""
     address = EmailAddress.objects.get(user=user)
-    request = RequestFactory().post("/")
-    request.user = AnonymousUser()
-    SessionMiddleware(lambda _: HttpResponse()).process_request(request)
     email_confirmed.send(
-        sender=EmailAddress, request=request, email_address=address
+        sender=EmailAddress,
+        request=signed_out_request(),
+        email_address=address,
     )
 
 

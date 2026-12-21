@@ -395,6 +395,30 @@ deprecate_fields=[...])`, and `"deprecated": True` in a hand-written
 clients read the new name, removes it together with the old columns (the
 `paidAmount` removal shipped with `order` 0071).
 
+### The re-copy in a contract step
+
+Release N writes only the new column, while the pods before N keep writing
+the old one until the rollout ends. Release N+1 re-copies those values before
+the drop, and nothing in the row says which release wrote last (both move
+`updated_at`). A re-copy guarded by the values themselves is safe only when
+all of these hold, checked in the code of both releases:
+
+- the release before N writes the column only when it inserts the row, and
+  never updates it;
+- the new code never writes the new column's default over a copied value;
+- the `WHERE` asks for both halves: the new column still holds its default,
+  and the old one holds a value the new code's INSERTs cannot have left there
+  (they leave its `db_default` or NULL). `order` 0071 does:
+  `amount_due = 0 AND paid_amount > 0`.
+
+Anything else needs a design decision before N ships: a column the release
+before N also updates, a column where a stale or default value read during the
+rollout does harm (stock, payment state), and a move to another table (rows
+the old pods insert after the copy are missing from it, and rows they delete
+stay). `order` 0071 is the shape of the SQL, not a template for such a
+column: the release before 0070 also updated `paid_amount` when points were
+redeemed, and that re-copy does not catch those updates.
+
 ### Rollback
 
 After a contract migration runs, the image can roll back to N, not to

@@ -34,7 +34,9 @@ constraint's `contract_of` names really writes only rows that obey it.
 ### 1. Locate the migrations under review
 
 ```bash
-git diff --name-only --diff-filter=AM | grep migrations/
+# the branch's commits, uncommitted edits and new untracked files
+{ git diff --name-only --diff-filter=AM "$(git merge-base origin/main HEAD)"
+  git ls-files --others --exclude-standard; } | grep '/migrations/'
 ```
 
 Read every changed migration file in full. Cross-reference against the
@@ -94,27 +96,37 @@ For every entry in `operations = [...]`, assign one of:
 
 Default template:
 
-> **Release 1 (additive):**
-> 1. Migration that adds the new column / table / field name (additive only)
-> 2. Code change: dual-write — write both old and new; read from new with
->    fallback to old
-> 3. Deploy. Old + new pods both work because the old shape still exists.
+> **Release N (expand):**
+> 1. A migration adds the new column with `null=True` or `db_default`, and a
+>    data migration of its own copies the old values into it
+> 2. The code reads and writes only the new shape: no dual write, no
+>    fallback read
+> 3. A migration gives the old column a `db_default` or `null=True` (the
+>    new code stops writing it) and takes it out of STATE only
+>    (`SeparateDatabaseAndState`, `database_operations=[]`). The old pods
+>    keep working because the column is still in the database.
 >
-> **Release 2 (cleanup), after release 1 is what production runs:**
-> 1. Code change: drop the dual-write, read only from new
-> 2. Release 1 took the old field out of STATE
->    (`SeparateDatabaseAndState`, `database_operations=[]`, after giving
->    the column a `db_default` or `null=True`), so this migration drops
->    it with `RunSQL` and declares
->    `contract_of = [("<app>", "<release 1 migration>")]`
-> 3. Deploy. A deploy that skips release 1 is refused by the preflight.
+> **Release N+1 (contract), once N is what production runs:**
+> 1. A `RunSQL` re-copies what the old pods wrote to the old column during
+>    N's rollout (conditions below), then drops the old column. The
+>    migration declares
+>    `contract_of = [("<app>", "<release N migration>")]`
+> 2. Deploy. A deploy that skips N is refused by the preflight.
+
+The re-copy is safe only under the conditions in `docs/migrations.md`, "The
+re-copy in a contract step". Read that section and check each one against the
+code of both releases. A column that does not meet them, or a move to another
+table, is a finding that needs a design decision, never a guessed `WHERE`: the
+drop makes a wrong one permanent.
 
 Specialise per op type:
-- `RemoveField`: split is "stop reading/writing it" → "remove column"
-- `RenameField`: split is "add new column + RunPython copy + dual-write" →
-  "remove old column"
-- `AlterField` narrowing: split is "validate all rows fit the new constraint"
-  → "alter the column"
+- `RemoveField`: split is "stop reading/writing it, out of state" → "drop the
+  column with `RunSQL`"
+- `RenameField`: split is "add new column + copy, use only the new one, old
+  one out of state" → "re-copy, then drop the old column"
+- `AlterField` narrowing: split is "stop writing values that no longer fit" →
+  "repair the rows the old pods wrote, then alter the column". The preflight
+  does not classify column type changes, so only this review catches it
 - `DeleteModel`: split is "stop querying the model" → "delete the table"
 
 ### 4. Check infrastructure timing
@@ -158,8 +170,9 @@ UNSAFE
     RemoveField(Product, "legacy_sku")
     Old pods break: ProductSerializer reads legacy_sku → KeyError on response
     Fix: split into two releases
-      Release 1: stop using legacy_sku in serializers/views/admin
-      Release 2: this migration
+      Release 1: stop using legacy_sku in serializers/views/admin, give the
+        column a db_default or null=True, take it out of state only
+      Release 2: a RunSQL drop with contract_of, instead of this RemoveField
 
 CONDITIONAL
   src/order/migrations/0089_add_status_index.py:8

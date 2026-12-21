@@ -52,6 +52,7 @@ from meta_capi.exceptions import (
 )
 from meta_capi.models import MetaCapiEventLog, MetaCapiEventStatus
 from meta_capi.services import (
+    build_browse_event,
     build_complete_registration_event,
     build_initiate_checkout_event,
     build_purchase_event,
@@ -60,6 +61,7 @@ from meta_capi.services import (
     should_dispatch_for_order,
 )
 from order.models.order import Order
+from product.models.product import Product
 from tenant.celery import dispatch_on_commit
 from user.models.account import UserAccount
 
@@ -359,6 +361,68 @@ def dispatch_complete_registration_event(
         event_name=str(StandardEvent.COMPLETE_REGISTRATION),
         order_id=None,
         user_id=user.id,
+    )
+
+
+@shared_task(
+    base=MonitoredTask,
+    bind=True,
+    autoretry_for=(MetaCapiTransientError,),
+    retry_backoff=10,
+    retry_backoff_max=600,
+    retry_jitter=True,
+    # Fewer than the order events: one is queued per product view, and in a
+    # Meta outage each retry holds a worker for up to the request timeout.
+    max_retries=2,
+    ignore_result=True,
+    # A stored failure row keeps the task's arguments, a visitor's address
+    # and click ids among them. The event log has the failure, without them.
+    store_errors_even_if_ignored=False,
+    sensitive_kwargs=frozenset(
+        {"fbp", "fbc", "client_ip_address", "client_user_agent"}
+    ),
+)
+def dispatch_browse_event(
+    self,
+    *,
+    event_name: str,
+    product_id: int,
+    quantity: int,
+    language: str,
+    event_id: str,
+    fbp: str | None,
+    fbc: str | None,
+    client_ip_address: str | None,
+    client_user_agent: str | None,
+) -> None:
+    """Send one ViewContent or AddToCart (``meta_capi.browse``).
+
+    Consent was checked on the request that queued it.
+    """
+    if not is_capi_enabled():
+        return
+
+    product = Product.objects.filter(pk=product_id).first()
+    if product is None:
+        return
+
+    event = build_browse_event(
+        StandardEvent(event_name),
+        product,
+        quantity=quantity,
+        language=language,
+        event_id=event_id,
+        fbp=fbp,
+        fbc=fbc,
+        client_ip_address=client_ip_address,
+        client_user_agent=client_user_agent,
+    )
+    _dispatch(
+        event=event,
+        event_id=event_id,
+        event_name=event_name,
+        order_id=None,
+        user_id=None,
     )
 
 

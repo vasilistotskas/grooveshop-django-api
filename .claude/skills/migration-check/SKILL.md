@@ -62,7 +62,7 @@ Validate that Django migrations are consistent with model definitions.
 
 | Issue | Cause | Fix |
 |-------|-------|-----|
-| Missing migration | Model field added/changed without makemigrations | Run `uv run python manage.py makemigrations` |
+| Missing migration | Model field added/changed without makemigrations | Run `uv run python manage.py makemigrations <app_label>` |
 | Conflicting migrations | Two branches added migrations to same app | Run `uv run python manage.py makemigrations --merge` |
 | Dependency error | Migration references non-existent migration | Check `dependencies` list in the migration file |
 | RunPython error | Data migration has a bug | Fix the `RunPython` callable in the migration |

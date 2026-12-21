@@ -57699,7 +57699,11 @@ components:
         externalLinksNewTab:
           type: boolean
           readOnly: true
+        blogFaqFirstOpen:
+          type: boolean
+          readOnly: true
       required:
+      - blogFaqFirstOpen
       - cartDrawerSuggestions
       - demoAccount
       - externalLinksNewTab

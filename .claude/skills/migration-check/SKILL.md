@@ -26,11 +26,12 @@ Validate that Django migrations are consistent with model definitions.
    uv run python manage.py makemigrations --dry-run
    ```
    - Report the proposed migration names and changes
-   - Asked only for a check? Stop here
+   - Asked only for a check? Skip step 3, run the rest, then report
 
-3. **Generate migrations** (when the task includes the model change):
+3. **Generate migrations** for the apps whose models the task changed; report
+   unrelated changes in other apps instead of generating them:
    ```bash
-   uv run python manage.py makemigrations
+   uv run python manage.py makemigrations <app_label>
    ```
 
 4. **Show the unapplied migrations** (conflicting leaf nodes from merged branches are reported by step 1's `makemigrations --check`):

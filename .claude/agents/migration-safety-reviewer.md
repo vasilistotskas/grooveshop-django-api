@@ -106,14 +106,24 @@ Default template:
 >
 > **Release N+1 (contract), once N is what production runs:**
 > 1. A `RunSQL` re-copies what the old pods wrote to the old column during
->    N's rollout, only into rows whose new column still holds its default,
->    then drops the old column. The migration declares
+>    N's rollout (the condition below), then drops the old column. The
+>    migration declares
 >    `contract_of = [("<app>", "<release N migration>")]`
 > 2. Deploy. A deploy that skips N is refused by the preflight.
 
-The worked example is the `amount_due` rename in `docs/migrations.md`. While
-N rolls out, old and new pods each write their own column: where a stale
-value would do harm (stock, payment state), report that as a finding.
+The worked example is the `amount_due` rename in `docs/migrations.md`. Its
+re-copy fills only rows whose new column still holds the default. Read the
+code of both releases before prescribing that condition: it is safe only when
+the old pods never update a copied value and the new code never writes the
+default over one. Otherwise the re-copy misses the old pods' update or
+restores a value the new code cleared, and the drop makes the loss permanent.
+
+Report as a finding that needs a design decision, never with a guessed
+condition:
+- a column either release may update during the rollout, unless something in
+  the row says which write is newer
+- a column where a stale or default value read during the rollout does harm
+  (stock, payment state)
 
 Specialise per op type:
 - `RemoveField`: split is "stop reading/writing it" → "remove column"

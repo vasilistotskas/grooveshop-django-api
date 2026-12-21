@@ -82,9 +82,13 @@ For each UNSAFE op, output:
   copy the old values; the code reads and writes only the new field (no
   dual write, no fallback read), and the old one leaves the state as above.
 - Release N+1: a `RunSQL` with `contract_of` re-copies what the old pods
-  wrote during N's rollout, only into rows whose new field still holds its
-  default, then drops the old column. The `amount_due` rename in
-  `docs/migrations.md` is the worked example.
+  wrote during N's rollout, then drops the old column. The `amount_due`
+  rename in `docs/migrations.md` is the worked example: it re-copies only
+  into rows whose new field still holds the default.
+- That condition is safe only when the old pods never update a copied value
+  and the new code never writes the default over one. Report any other
+  column, and one where a stale or default value read during the rollout
+  does harm (stock, payment state), as needing a design decision.
 - When only the Python name changes, a state-only `RenameField` plus
   `AlterField(db_column=<old column>)` touches no column and is safe in
   one release.

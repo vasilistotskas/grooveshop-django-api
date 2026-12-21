@@ -416,6 +416,17 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "BLOG_FAQ_FIRST_OPEN_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Open the first answer of the first FAQ block in each blog "
+            "article when the page loads. The others stay closed. A store "
+            "UI preference, off by default, served in "
+            "TenantConfig.preferences."
+        ),
+    },
+    {
         "name": "BLOG_COMMENTS_ENABLED",
         "type": "bool",
         "value": True,

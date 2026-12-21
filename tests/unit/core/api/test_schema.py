@@ -6,6 +6,17 @@ from django.test import TestCase, override_settings
 from blog.models.category import BlogCategory
 from core.api.schema import generate_schema_multi_lang
 
+# Every translated field of a blog category, in the model's order.
+CATEGORY_FIELDS = (
+    "name",
+    "description",
+    "intro_text",
+    "footer_text",
+    "seo_title",
+    "seo_description",
+    "seo_keywords",
+)
+
 
 class GenerateSchemaMultiLangTest(TestCase):
     def _get_languages(self):
@@ -28,8 +39,7 @@ class GenerateSchemaMultiLangTest(TestCase):
             expected_schema["properties"][lang] = {
                 "type": "object",
                 "properties": {
-                    "name": {"type": "string"},
-                    "description": {"type": "string"},
+                    name: {"type": "string"} for name in CATEGORY_FIELDS
                 },
             }
 
@@ -52,8 +62,7 @@ class GenerateSchemaMultiLangTest(TestCase):
             expected_schema["properties"][lang] = {
                 "type": "object",
                 "properties": {
-                    "name": {"type": "string"},
-                    "description": {"type": "string"},
+                    name: {"type": "string"} for name in CATEGORY_FIELDS
                 },
             }
 

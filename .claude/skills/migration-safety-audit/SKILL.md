@@ -77,12 +77,17 @@ For each UNSAFE op, output:
   cannot — the field already left the state. A deploy that skips N is
   refused by `migration_preflight`.
 
-**Replacing a shape (rename, move, type change):**
-- Release N: `AddField` the new field (`null=True` or `db_default=`) +
-  RunPython copy; the code dual-writes and reads new with fallback.
-- Release N+1: the code uses only the new field; the old one leaves the
-  state as above.
-- Release N+2: the `RunSQL` drop with `contract_of`.
+**Replacing a column (rename, type change):**
+- Release N: `AddField` the new field (`null=True` or `db_default=`), and a
+  data migration of its own copies the old values; the code reads and writes
+  only the new field (no dual write, no fallback read), and the old one
+  leaves the state as above.
+- Release N+1: a `RunSQL` with `contract_of` re-copies what the old pods
+  wrote during N's rollout, then drops the old column.
+- The re-copy is safe only under the conditions in `docs/migrations.md`,
+  "The re-copy in a contract step": check each one against the code of both
+  releases. A column that does not meet them, or a move to another table,
+  needs a design decision, never a guessed `WHERE`.
 - When only the Python name changes, a state-only `RenameField` plus
   `AlterField(db_column=<old column>)` touches no column and is safe in
   one release.

@@ -115,10 +115,12 @@ PAY_WAY_TEXTS = {
     "el": {
         "description": "Πληρωμή με μεταφορά",
         "instructions": "<div>Κάντε κατάθεση στον λογαριασμό μας.</div>",
+        "confirmation_note": "<p>Η απόδειξη έρχεται με το δέμα.</p>",
     },
     "en": {
         "description": "Pay by transfer",
         "instructions": "<div>Deposit to our bank account.</div>",
+        "confirmation_note": "<p>The receipt comes with the parcel.</p>",
     },
 }
 
@@ -141,6 +143,7 @@ def pay_way(kind: str = "offline"):
         created.set_current_language(code)
         created.description = texts["description"]
         created.instructions = texts["instructions"]
+        created.confirmation_note = texts["confirmation_note"]
         created.save()
     return created
 

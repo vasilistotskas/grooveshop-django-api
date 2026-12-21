@@ -123,7 +123,7 @@ def request_guest_alert(
                     kind=kind,
                     product_id=product_id,
                     user__isnull=True,
-                    email__iexact=email,
+                    email__same_mailbox=email,
                 )
                 .first()
             )
@@ -239,7 +239,9 @@ def confirm_guest_alert(
         alert.save(update_fields=["is_active", "confirmed_at", "updated_at"])
         set_marketing_preferences(
             alert.email,
-            account_pk=UserAccount.objects.filter(email__iexact=alert.email)
+            account_pk=UserAccount.objects.filter(
+                email__same_mailbox=alert.email
+            )
             .values_list("pk", flat=True)
             .first(),
             choices={ALERT_EMAIL_TYPES[ProductAlertKind(alert.kind)]: True},

@@ -32,7 +32,10 @@ holds `PERSONAL_FIELDS` to the staging anonymiser's list.
 `_subject_orders` in `src/user/services/gdpr.py` is the one queryset the
 export and the erasure read. It covers the account's orders and the guest
 orders placed with one of its verified addresses, as every other guest record
-is. Soft-deleted ones are included (`all_with_deleted`), because an admin
+is. The guest orders of an address are attached to the account when it verifies the
+address (`order.guest_claim`, [`docs/order/overview.md`](order/overview.md)); the
+export and the erasure still read the unattached ones, so neither depends on the
+claim having run. Soft-deleted ones are included (`all_with_deleted`), because an admin
 delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
@@ -182,7 +185,10 @@ five weeks in all (`grooveshop-infrastructure/docs/backups.md`). The 7 days
 hold for every dump: `cleanup-old-backups` deletes, every day at 02:00
 Athens time, before the 01:30 UTC off-site copy in winter and in summer, any
 file under `DATABASE_DUMP_DIR` (`backups/`, in any folder) older than
-`DATABASE_DUMP_RETENTION_DAYS` (`src/settings/schedule.py`). A dump written
+`DATABASE_DUMP_RETENTION_DAYS` (`src/settings/schedule.py`), and fails
+when it cannot list a folder. The one folder it leaves out is the volume's
+own `lost+found` at its root, which the filesystem owns and no dump is
+written to (`core.tasks.FILESYSTEM_RECOVERY_FOLDER`). A dump written
 anywhere else is not on the backed-up volume. The privacy policy says so
 (`PRIVACY_BACKUPS_RETENTION` in `src/page_config/legal_texts.py`); a change
 to either retention changes that text, as a new `LEGAL_TEXT_UPDATES`

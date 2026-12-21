@@ -650,6 +650,38 @@ class TestCleanupOldBackupsTask:
         )
         assert _left(dumps) == {"locked/old.dump"}
 
+    def test_the_volume_recovery_folder_is_not_walked(self, dumps):
+        """The dump folder is a volume of its own in production, and its
+        root holds ext4's ``lost+found``, closed to the app's user."""
+        _dump(dumps, "scheduled/old.dump", timedelta(days=8))
+        recovery = dumps / "lost+found"
+        recovery.mkdir()
+
+        with (
+            patch.object(Path, "is_mount", return_value=True),
+            self._deny_listing(recovery),
+        ):
+            result = cleanup_old_backups()
+
+        assert (result["status"], result["deleted_count"]) == ("success", 1)
+        assert _left(dumps) == set()
+
+    def test_a_lost_and_found_folder_off_a_volume_root_is_checked(self, dumps):
+        _dump(dumps, "lost+found/old.dump", timedelta(days=8))
+        recovery = dumps / "lost+found"
+
+        with (
+            patch.object(Path, "is_mount", return_value=False),
+            self._deny_listing(recovery),
+            pytest.raises(OSError) as raised,
+        ):
+            cleanup_old_backups()
+
+        assert str(raised.value) == (
+            "Cleaned up 0 old backup files, freed 0 bytes, but could not "
+            f"read 1 folder(s), so their dumps were not checked: {recovery}"
+        )
+
     def test_an_unreadable_dump_folder_fails_the_run(self, dumps):
         _dump(dumps, "old.dump", timedelta(days=8))
 

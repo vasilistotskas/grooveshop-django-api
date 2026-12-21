@@ -24,6 +24,12 @@ class CoreConfig(AppConfig):
 
         fields.BLANK_CHOICE_LABEL = BLANK_CHOICE_LABEL
 
+        # One way to ask "is this stored address that mailbox?": see
+        # ``core.utils.email.SameMailbox``.
+        from core.utils.email import SameMailbox
+
+        fields.EmailField.register_lookup(SameMailbox)
+
         # Every image a serializer takes passes the media service's rule,
         # not only the ones that remember to say so.
         from rest_framework import serializers

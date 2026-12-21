@@ -1,0 +1,98 @@
+"""One mailbox, compared one way: ASCII letters fold, nothing else does.
+
+``fold_mailbox`` / ``is_same_mailbox`` in Python and the ``same_mailbox``
+lookup in SQL. An address that differs from another in any non-ASCII letter
+is another mailbox, whatever that letter's case mappings are.
+"""
+
+from __future__ import annotations
+
+import pytest
+from allauth.account.models import EmailAddress
+
+from core.utils.email import fold_mailbox, is_same_mailbox
+from user.factories.account import UserAccountFactory
+from user.models.account import UserAccount
+
+# Pairs of addresses that differ in one non-ASCII letter whose case
+# mappings (SQL UPPER/LOWER under a linguistic collation, str.lower,
+# str.casefold) produce an ASCII letter.
+OTHER_LETTERS = [
+    pytest.param("ki@example.test", f"{chr(0x212A)}i@example.test", id="212A"),
+    pytest.param("in@example.test", f"{chr(0x130)}n@example.test", id="0130"),
+    pytest.param("ti@example.test", f"t{chr(0x131)}@example.test", id="0131"),
+    pytest.param("si@example.test", f"{chr(0x17F)}i@example.test", id="017F"),
+]
+# What str.casefold alone also folds.
+CASEFOLD_ONLY = [
+    pytest.param("ss@example.test", f"{chr(0xDF)}@example.test", id="00DF"),
+    pytest.param("ff@example.test", f"{chr(0xFB00)}@example.test", id="FB00"),
+]
+
+
+class TestFoldMailbox:
+    def test_ascii_letters_fold(self):
+        assert fold_mailbox("Buyer@Example.COM") == "buyer@example.com"
+
+    @pytest.mark.parametrize(("plain", "other"), OTHER_LETTERS + CASEFOLD_ONLY)
+    def test_other_letters_are_kept_as_written(self, plain, other):
+        assert fold_mailbox(other) == other
+        assert fold_mailbox(other) != fold_mailbox(plain)
+
+    def test_non_ascii_capitals_are_kept_as_written(self):
+        assert fold_mailbox("ÉLENA@Éxample.test") == "Élena@Éxample.test"
+
+
+class TestIsSameMailbox:
+    def test_case_and_space_aside(self):
+        assert is_same_mailbox("  Buyer@Example.COM ", "buyer@example.com")
+
+    @pytest.mark.parametrize(("plain", "other"), OTHER_LETTERS + CASEFOLD_ONLY)
+    def test_another_letter_is_another_mailbox(self, plain, other):
+        assert not is_same_mailbox(other, plain)
+        assert not is_same_mailbox(plain, other)
+
+    @pytest.mark.parametrize("given", [None, "", "   ", 7])
+    def test_no_value_is_no_mailbox(self, given):
+        assert not is_same_mailbox(given, "buyer@example.com")
+
+
+@pytest.mark.django_db
+class TestSameMailboxLookup:
+    def test_matches_across_ascii_case(self):
+        user = UserAccountFactory(email="buyer@example.com")
+
+        found = UserAccount.objects.filter(
+            email__same_mailbox="Buyer@Example.COM"
+        )
+
+        assert list(found) == [user]
+
+    @pytest.mark.parametrize(("plain", "other"), OTHER_LETTERS + CASEFOLD_ONLY)
+    def test_another_letter_matches_nothing(self, plain, other):
+        UserAccountFactory(email=plain)
+
+        assert not UserAccount.objects.filter(
+            email__same_mailbox=other
+        ).exists()
+
+    @pytest.mark.parametrize(("plain", "other"), OTHER_LETTERS + CASEFOLD_ONLY)
+    def test_a_stored_other_letter_is_not_matched_either(self, plain, other):
+        UserAccountFactory(email=other)
+
+        assert not UserAccount.objects.filter(
+            email__same_mailbox=plain
+        ).exists()
+
+    def test_compares_across_a_relation(self):
+        user = UserAccountFactory(email="buyer@example.com")
+        EmailAddress.objects.filter(user=user).delete()
+        EmailAddress.objects.create(
+            user=user, email="buyer@example.com", verified=True, primary=True
+        )
+
+        found = UserAccount.objects.filter(
+            emailaddress__email__same_mailbox="BUYER@example.com"
+        )
+
+        assert list(found) == [user]

@@ -9,8 +9,8 @@
   policy (one row per provider × kind × country it offers), for the
   storefront's Organization structured data.
 * ``GET /api/v1/shipping/product/<product_id>`` — the cheapest
-  delivery of one product bought on its own, for the product page's
-  "shipping from X" line.
+  delivery of one product bought on its own, and the day it is expected
+  by, for the product page's "shipping from X" line.
 * ``GET /api/v1/shipping/cart`` — the cheapest delivery of the cart
   the request names, as it is, for the cart's "shipping from X" line.
 * ``GET /api/v1/shipping/providers`` — admin-only list of provider rows
@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from django.conf import settings
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
@@ -45,7 +47,7 @@ from shipping.serializers import (
     ShippingPolicyEntrySerializer,
     ShippingProviderSerializer,
 )
-from shipping.services import ShippingService
+from shipping.services import ProductShippingEstimate, ShippingService
 
 
 class ShippingOptionsView(APIView):
@@ -238,15 +240,39 @@ class ShippingPolicyView(APIView):
         return Response(serializer.data)
 
 
-@cache_methods(settings.DEFAULT_CACHE_TTL, methods=["get"])
+def product_shipping_max_age(estimate: ProductShippingEstimate | None) -> int:
+    """How many seconds a product's shipping answer may be cached.
+
+    ``DEFAULT_CACHE_TTL``, the other public catalogue reads' lifetime,
+    cut short to the moment its delivery date stops holding
+    (``estimated_delivery_valid_until``), so no copy outlives the date
+    it shows. Rounded down: 0 when less than a second is left, which
+    Django's cache middleware does not store.
+    """
+
+    if estimate is None or estimate.estimated_delivery_valid_until is None:
+        return settings.DEFAULT_CACHE_TTL
+    left = (
+        estimate.estimated_delivery_valid_until - timezone.now()
+    ).total_seconds()
+    # Below 0 only when the moment passed between computing the date and
+    # this line.
+    return max(0, min(settings.DEFAULT_CACHE_TTL, int(left)))
+
+
+@cache_methods(None, methods=["get"])
 class ProductShippingView(APIView):
     """The cheapest delivery of one product bought on its own.
 
     Read-only and public, for a shopper not known yet, so every caller
     gets the same answer and it is cached like the other public
-    catalogue reads. The ``shipping``, ``products`` and ``promotions``
-    cache surfaces purge it: a rate, the product (price, weight, size)
-    and a promotion each move it.
+    catalogue reads, for the ``max-age`` each answer states
+    (:func:`product_shipping_max_age`): its delivery date moves with the
+    clock, at the dispatch cutoff and at midnight. The ``shipping``,
+    ``products`` and ``promotions`` cache surfaces purge it: a rate, the
+    product (price, weight, size) and a promotion each move it, and the
+    ``settings`` surface, which a ``DISPATCH_CUTOFF`` edit marks stale,
+    purges ``shipping`` with it.
     """
 
     permission_classes = [AllowAny]
@@ -262,7 +288,12 @@ class ProductShippingView(APIView):
             "that cannot carry the product (weight cap, parcel size). "
             "``estimate`` is null when the store ships nowhere or no "
             "delivery can take the product. Returns 404 when the "
-            "product does not exist or is not active."
+            "product does not exist or is not active. "
+            "``estimatedDelivery`` is the day that delivery is expected "
+            "by for an order placed now, which moves at the dispatch "
+            "cutoff and at midnight: a copy of the answer is shown only "
+            "before ``estimatedDeliveryValidUntil``, and ``Cache-Control: "
+            "max-age`` never runs past it."
         ),
         responses={
             200: ProductShippingSerializer,
@@ -275,10 +306,14 @@ class ProductShippingView(APIView):
             Product.objects.filter(active=True).select_related("vat"),
             pk=product_id,
         )
-        serializer = ProductShippingSerializer(
-            {"estimate": ShippingService.product_shipping_from(product)}
+        estimate = ShippingService.product_shipping_from(product)
+        response = Response(
+            ProductShippingSerializer({"estimate": estimate}).data
         )
-        return Response(serializer.data)
+        patch_cache_control(
+            response, max_age=product_shipping_max_age(estimate)
+        )
+        return response
 
 
 class CartShippingView(APIView):

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
@@ -42,6 +42,18 @@ from shipping.utils import compute_total_weight_grams
 lazy from shipping.services import ShippingCharge, ShippingService
 
 logger = logging.getLogger(__name__)
+
+PROGRESS_PLACES = Decimal("0.0001")
+PROGRESS_FULL = Decimal("1.0000")
+
+
+def _progress_ratio(current: Decimal, target: Decimal) -> Decimal:
+    """How far ``current`` is along ``target``, clamped to [0, 1] and
+    quantized to four decimal places half-up."""
+    if target <= 0:
+        return PROGRESS_FULL
+    clamped = min(max(current / target, Decimal(0)), Decimal(1))
+    return clamped.quantize(PROGRESS_PLACES, rounding=ROUND_HALF_UP)
 
 
 class ShippingQuote:
@@ -166,8 +178,11 @@ class ShippingQuote:
         A threshold's distance is measured on :func:`threshold_value`,
         the products after discounts, as checkout judges it; a
         promotion's on the products before them, as the engine judges
-        its minimum. ``None`` when the cart has no route to free
-        shipping at all.
+        its minimum. ``progress`` is how far along the chosen route the
+        cart is, clamped to ``[0, 1]`` and quantized to 4 decimal places
+        half-up (``1`` once ``free``), computed from the same numbers
+        that yield ``remaining_amount`` or ``remaining_quantity``.
+        ``None`` when the cart has no route to free shipping at all.
         """
 
         country = (country_code or "").upper() or (
@@ -177,6 +192,7 @@ class ShippingQuote:
             return FreeShippingProgress(
                 source=FreeShippingSource.PROMOTION,
                 country_code=country,
+                progress=PROGRESS_FULL,
                 free=True,
             )
 
@@ -202,6 +218,7 @@ class ShippingQuote:
                     return FreeShippingProgress(
                         source=FreeShippingSource.THRESHOLD,
                         country_code=country,
+                        progress=PROGRESS_FULL,
                         free=True,
                         threshold=threshold,
                     )
@@ -213,6 +230,7 @@ class ShippingQuote:
                         FreeShippingProgress(
                             source=FreeShippingSource.THRESHOLD,
                             country_code=country,
+                            progress=_progress_ratio(value, threshold),
                             remaining_amount=remaining,
                             threshold=threshold,
                         ),
@@ -224,6 +242,7 @@ class ShippingQuote:
             if promotion.benefit_type != BenefitType.FREE_SHIPPING:
                 continue
             if entry.remaining_amount is not None:
+                threshold = promotion.min_subtotal.amount
                 routes.append(
                     (
                         entry.remaining_amount,
@@ -231,15 +250,21 @@ class ShippingQuote:
                         FreeShippingProgress(
                             source=FreeShippingSource.PROMOTION,
                             country_code=country,
+                            progress=_progress_ratio(
+                                threshold - entry.remaining_amount, threshold
+                            ),
                             remaining_amount=entry.remaining_amount,
-                            threshold=promotion.min_subtotal.amount,
+                            threshold=threshold,
                         ),
                     )
                 )
                 continue
+            if entry.remaining_quantity is None or not promotion.min_quantity:
+                continue
             cost = teaser_cost(entry, cart_items)
             if cost is None:
                 continue
+            min_quantity = promotion.min_quantity
             routes.append(
                 (
                     cost,
@@ -247,6 +272,10 @@ class ShippingQuote:
                     FreeShippingProgress(
                         source=FreeShippingSource.PROMOTION,
                         country_code=country,
+                        progress=_progress_ratio(
+                            Decimal(min_quantity - entry.remaining_quantity),
+                            Decimal(min_quantity),
+                        ),
                         remaining_quantity=entry.remaining_quantity,
                     ),
                 )

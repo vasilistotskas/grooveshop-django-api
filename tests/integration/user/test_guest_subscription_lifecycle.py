@@ -6,17 +6,22 @@ if never confirmed."""
 from __future__ import annotations
 
 from datetime import timedelta
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
-from allauth.account.signals import email_confirmed, user_signed_up
+from allauth.account.signals import email_confirmed
 from django.utils import timezone
 
+from tests.utils.provider_signup import provider_signup
+from tests.utils.signed_out import signed_out_request
 from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
-from user.services.subscription import claim_guest_subscriptions
+from user.services.subscription import (
+    claim_guest_subscriptions,
+    subscribe_email_to_newsletter,
+)
 from user.tasks import (
     purge_unconfirmed_guest_subscriptions,
     send_subscription_confirmation_email_task,
@@ -62,7 +67,9 @@ class TestClaim:
         address = _address(user, "Guest@Example.com", verified=True)
 
         email_confirmed.send(
-            sender=EmailAddress, request=None, email_address=address
+            sender=EmailAddress,
+            request=signed_out_request(),
+            email_address=address,
         )
 
         guest.refresh_from_db()
@@ -76,9 +83,10 @@ class TestClaim:
         address = _address(user, "guest@example.com", verified=False)
 
         email_confirmed.send(
-            sender=EmailAddress, request=None, email_address=address
+            sender=EmailAddress,
+            request=signed_out_request(),
+            email_address=address,
         )
-        user_signed_up.send(sender=type(user), request=None, user=user)
 
         guest.refresh_from_db()
         assert guest.user is None
@@ -87,18 +95,47 @@ class TestClaim:
         """A social signup arrives with the address already verified, and
         no email_confirmed follows."""
         guest = _guest(topic)
-        user = UserAccountFactory(email="guest@example.com")
-        _address(user, "guest@example.com", verified=True)
 
-        user_signed_up.send(
-            sender=type(user),
-            request=None,
-            user=user,
-            sociallogin=MagicMock(),
-        )
+        user = provider_signup("guest@example.com")
 
         guest.refresh_from_db()
         assert guest.user == user
+
+    def test_an_address_differing_in_a_non_ascii_letter_claims_nothing(
+        self, topic
+    ):
+        """Addresses are compared ASCII case aside and nothing more."""
+        guest = _guest(topic, status=Status.ACTIVE)
+        user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
+        address = _address(user, user.email, verified=True)
+
+        email_confirmed.send(
+            sender=EmailAddress,
+            request=signed_out_request(),
+            email_address=address,
+        )
+
+        assert claim_guest_subscriptions(user, user.email) == 0
+        guest.refresh_from_db()
+        assert guest.user is None
+
+    def test_a_form_submission_is_filed_under_its_own_mailbox_only(self, topic):
+        user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
+        _address(user, user.email, verified=True)
+
+        result = subscribe_email_to_newsletter(
+            topic=topic,
+            email="guest@example.com",
+            consent_text="I agree.",
+            consent_ip=None,
+            consent_user_agent="",
+            language="en",
+            consented_at=timezone.now(),
+        )
+
+        assert result is not None
+        assert result.subscription.user_id is None
+        assert result.subscription.email == "guest@example.com"
 
     def test_conflict_active_guest_row_wins(self, topic):
         guest = _guest(topic, status=Status.ACTIVE)

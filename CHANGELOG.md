@@ -3,6 +3,269 @@
 
 
 
+## v3.317.0 (2026-12-21)
+
+### Bug fixes
+
+* fix(user): a sign-in code that verifies an address ends the account's earlier ways in
+
+When a sign-in or reauthentication code verifies an address the account
+had not verified, the password, provider links, authenticators, other
+sessions and Knox tokens set up before end
+(user.services.mailbox_proof, from the authentication step allauth sends
+right before it verifies). A code through a verified address changes
+nothing. A password reset by code stays off: it verifies without that
+step. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(order): guest order claim review items
+
+- The claim compares the address with same_mailbox.
+- The order change form shows the owner read-only, so a form opened
+  before a claim cannot write the empty owner back.
+- Tests: an order another account owns never moves (the old test set up
+  no addresses); the claim runs no Order.save() and sends no post_save;
+  the admin form has no owner field.
+- Docs: a sign-in code hands the account to the mailbox; orders placed as
+  a guest after the address is verified stay guest orders, and why.
+- promotion eligibility's docstring says when the account is set on a
+  guest order. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): proving an address decides what its account keeps
+
+An address proven on an account that has no verified address hands the
+account to the mailbox owner unless the session that proves it created
+the account: the earlier password, provider links, authenticators, other
+sessions, API and agent tokens end, and what the proving session set up
+(the password a reset link set, the provider link it connected) stays.
+A reset link proves the address it went to on such an account. An address
+proven on an account that already has a verified one keeps everything and
+brings its guest orders and newsletter rows only through the account's own
+signed-in session. Staff marking an address verified attaches nothing.
+
+One email_confirmed receiver decides for orders and subscriptions alike. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): an address only added to a proven account never opens it
+
+A reset link is not sent to, and a provider does not sign in through,
+an address an account with a verified address has only added
+(mailbox_proof.opens_account, called by both adapters). Proving such an
+address brings its guest orders only when the account's own session
+added it. Taking over an unproven account keeps the provider link the
+proving session signed in with, ignores a platform operator's change,
+and runs in one transaction that leaves the address unverified when it
+fails, so the next proof repeats it. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a proof commits with allauth's writes or not at all
+
+Every customer identity route runs in one transaction (urls._atomic), so
+the handover a proof makes commits together with allauth's verified save,
+primary address and email change, or not at all. This replaces the
+hand-written revert, which could not undo allauth's primary-address move.
+Only a platform identity is staff: a proof made while signed into another
+customer's account is a proof, and keeps nothing of the account's earlier
+ways in. The password a reset link set travels on the request, not in the
+session. Tests: a later proof after a failed one, an added address whose
+claim failed added again, a reset finished signed into another account,
+and reset by code staying off. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): one rule for what opens an account; provider pages wait outside a transaction
+
+- A sign-in code request goes only to an address that may open the
+  account (`user.login_code`, through the headless API and allauth's own
+  page), as a reset link and a provider's sign-in already do.
+- A provider's sign-in by address tries each of its verified addresses,
+  as allauth's own loop does, and signs into the first account one may
+  open.
+- allauth's provider pages and the headless provider token view stay out
+  of the request transaction (`urls._atomic`): they wait on the
+  provider, which the database's idle-in-transaction timeout would cut.
+  They verify no address; a proof outside a transaction is refused, and
+  an address verified outside a request proves nothing.
+- A social signup's claims run in `user.tasks.claim_signup_guest_data`,
+  queued after the commit, for the addresses the signup verified.
+- Test passwords are generated. ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a proof outside a transaction leaves its address unverified; a sign-in code tries every account the address may open ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a provider signup and its guest claims commit in one transaction ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a sign-in code signs no one in once its address no longer opens the account ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): a sign-in code is checked against the account when it is used, on both allauth paths ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* fix(user): only an address the account still has may open it ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+### Features
+
+* feat(order): a guest's orders join the account that verifies the same email (#1175) ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* feat(order): a guest's orders join the account that verifies the same email (#1077) ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* feat(order): a guest's orders join the account that verifies the same email (#1077) ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+### Testing
+
+* test(user): every mailbox proof in the tests arrives in a signed-out request ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+* test(builder): review authors in the brain tests carry a fixed name ([`4076074`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4076074d2a9e313380cca9b792ed842e6b713301))
+
+## v3.316.0 (2026-12-21)
+
+### Bug fixes
+
+* fix(order): a pay way text the editor emptied prints no card in the order email (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* fix(order): the pay way texts keep their lines in the text email, and the note sits after the address (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+### Features
+
+* feat(pay_way): a confirmation note for the order email, for every payment method (#1177) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* feat(pay_way): a confirmation note field, edited next to the payment instructions (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* feat(order): the order confirmation email carries the pay way's confirmation note (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+* feat(pay_way): a confirmation note for the order email, for every payment method (#1084) ([`31f9c48`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31f9c48239b7f3151ce584e15e6738880ee135ff))
+
+## v3.315.0 (2026-12-21)
+
+### Bug fixes
+
+* fix(core): the nightly backup cleanup skips the volume's lost+found folder (#1183) ([`7605310`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7605310b6305e951ba1a1d8903bd9cd2635601bf))
+
+* fix(core): the nightly backup cleanup skips the volume's lost+found folder
+
+The dump folder is a volume of its own, and the root of an ext4 volume
+holds lost+found, which mkfs makes, owned by root and closed to the
+app's user. The walk now leaves it out at the root of a mount point, so
+the run no longer fails every night; a lost+found anywhere else is still
+checked. ([`7605310`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7605310b6305e951ba1a1d8903bd9cd2635601bf))
+
+* fix(shipping): the estimate's help texts name estimatedDelivery as the API spells it ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* fix(shipping): the policy's currency help text names freeShippingThreshold as the API spells it ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* fix(cart): a cart's activity stamp is one clock reading for the row and the instance ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* fix(blog): a post embeds its category with the name and description only ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+### Documentation
+
+* docs(core): the erasure guide names the folder the backup cleanup leaves out
+
+Review follow-up: docs/gdpr-erasure.md says the cleanup fails on a
+folder it cannot list and leaves out the volume's lost+found at its root. ([`7605310`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7605310b6305e951ba1a1d8903bd9cd2635601bf))
+
+### Features
+
+* feat(shipping): the product page's shipping estimate carries an estimated delivery date (#1180) ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(shipping): a delivery estimate states the moment it stops holding
+
+estimated_delivery answers a DeliveryEstimate: the date and valid_until,
+the first moment whose dispatch day is a later one (dispatch_day_ends:
+the dispatch day's cutoff, or its midnight with no cutoff).
+store_estimated_delivery reads the store's DISPATCH_CUTOFF for it and
+gives no date, logged, when the stored value is unreadable; the order
+path now goes through it. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(core): cache_methods caches a response for the max-age it states
+
+A fixed timeout is cache_page's page_timeout, which takes precedence
+over the response's Cache-Control max-age. timeout=None lets the
+response's own max-age set the entry's lifetime, and requires_max_age
+refuses a response without one instead of caching it for
+CACHE_MIDDLEWARE_SECONDS. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(shipping): the product page's shipping estimate carries an estimated delivery date (#1078)
+
+GET /shipping/product/<id> adds estimatedDelivery, the latest day the
+cheapest delivery is expected for an order placed now, and
+estimatedDeliveryValidUntil, the moment it stops holding; both null
+when that rate states no days or the stored cutoff is unreadable.
+cheapest_delivery answers the rate it picked (CheapestDelivery), the
+first of equal prices in checkout's order.
+
+The date moves with the clock, so the view is cached for the max-age it
+states: the catalogue TTL cut short to estimatedDeliveryValidUntil. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* feat(blog): blog categories get SEO fields and an intro and footer text (#1176) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(blog): blog categories get SEO fields and an intro and footer text (#1081) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(blog): the category texts are never NULL, and the SEO fields carry their database default in one place (#1081)
+
+intro_text and footer_text are NOT NULL with an empty default (tests/unit/core/test_nullable_string_fields.py). SeoTranslationModel's fields now declare db_default themselves, so any table they join takes inserts from the release still serving; the blog category's own copy of that rule is gone. AlterField on the blog post, content page, product and product category translations. ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(blog): category lists carry only the name and description, the texts stay on the category's page (#1081) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* feat(tenant): a store preference to open the first FAQ answer in blog articles (#1079) (#1174) ([`a585f8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a585f8e56412508a2ceea2f9202237ba17b9bf39))
+
+* feat(tenant): a store preference to open the first FAQ answer in blog articles (#1079) ([`a585f8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a585f8e56412508a2ceea2f9202237ba17b9bf39))
+
+* feat(cart): free-shipping progress carries a ratio for amount and units routes (#1086) (#1173) ([`02889f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/02889f138df0c23ece7834d115d1dbbf5f438953))
+
+### Testing
+
+* test(core): cache_methods without a timeout keeps a response for its max-age, with the cache on ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* test(shipping): the delivery estimate across both clock changes ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* test(shipping): the cached-view test goes through cache_methods itself
+
+The probe view is now ProductShippingView decorated by cache_methods, so
+a change to how cache_methods stacks or times its decorators fails the
+test. The caching_on fixture moves to the shared conftest for it. The
+estimate's docstring and the shipping doc say what the code does: a
+missing estimate is null, and a client keeps the valid-until rule. ([`cfe936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cfe936c1e7071bd923b918ac121c1bf4e1ccd678))
+
+* test(core): the multi-language schema test lists every blog category field (#1081) ([`0be599c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0be599c7e41ba2f943363f81ac952d8a06eb9be1))
+
+* test(store): the blog settings sit in Storefront UI; the FAQ setting's description says where it is served (#1079) ([`a585f8e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a585f8e56412508a2ceea2f9202237ba17b9bf39))
+
+## v3.314.1 (2026-12-20)
+
+### Bug fixes
+
+* fix(user): match stored email addresses on ASCII case alone (#1178) ([`85f4166`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85f41666d21428569cad4a6d277fbb8af15e2151))
+
+* fix(user): match stored email addresses on ASCII case alone
+
+One rule compares a stored address with another everywhere: ASCII
+letters fold, every other character compares as written.
+
+- core.utils.email.fold_mailbox and the same_mailbox lookup on
+  EmailField (LOWER under the "C" collation), registered in
+  CoreConfig.ready; is_same_mailbox folds the same way.
+- Every email __iexact lookup moves to same_mailbox: the data export
+  and erasure, the newsletter form and guest subscription claim,
+  product alerts, opt-outs, the unpaid order limit, new-customer
+  detection, coupon ownership and eligibility, store provisioning and
+  staff membership.
+- tests/unit/core/test_email_match_guard.py refuses a new email
+  __iexact lookup. ([`85f4166`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85f41666d21428569cad4a6d277fbb8af15e2151))
+
+### Continuous integration
+
+* ci(api-contract): oasdiff v1.46.0 (#1128)
+
+v1.42 to v1.46 change the level of several findings (required across
+allOf, closed objects, enums in an open anyOf, shared schemas). The
+fixture pairs (compare.sh), the recorded deadlock (replay.sh) and the
+main documents against the storefront's, released ones included, give
+the same verdicts on v1.41.0 and v1.46.0. ([`4c56e05`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4c56e054b13eb017294ef563b44e5da4316c20e4))
+
+### Testing
+
+* test(core): the mailbox rule's tests state the rule; stale case wording
+
+- The shared cases add the letters whose LOWER and str.lower mappings
+  reach ASCII (U+212A, U+0130) and two str.casefold-only ones, so the
+  COLLATE "C" in same_mailbox and the ASCII-only fold are each pinned.
+- Test names and fixtures state the rule on example.test addresses.
+- Docstrings and docs that said "case aside" or "case-insensitive"
+  name the ASCII rule. ([`85f4166`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85f41666d21428569cad4a6d277fbb8af15e2151))
+
 ## v3.314.0 (2026-12-20)
 
 ### Bug fixes

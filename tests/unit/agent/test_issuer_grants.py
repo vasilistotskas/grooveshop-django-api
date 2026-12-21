@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import secrets
 from datetime import timedelta
+from inspect import unwrap
 from unittest.mock import patch
 
 from allauth.idp.oidc.models import Client, Token
@@ -145,8 +146,10 @@ class DeviceFlowRoutesTestCase(SimpleTestCase):
     def test_a_store_host_does_not_serve_them(self) -> None:
         for path in ("/identity/o/device", "/identity/o/api/device/code"):
             with self.subTest(path):
+                # Every customer identity view runs in a transaction
+                # (``urls._atomic``), so the route holds it wrapped.
                 self.assertIs(
-                    resolve(path, urlconf="urls").func,
+                    unwrap(resolve(path, urlconf="urls").func),
                     device_flow_not_offered,
                 )
 

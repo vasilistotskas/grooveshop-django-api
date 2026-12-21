@@ -104,6 +104,7 @@ class StorePreferencesSerializer(serializers.Serializer):
     product_assurances = serializers.BooleanField(read_only=True)
     demo_account = serializers.BooleanField(read_only=True)
     external_links_new_tab = serializers.BooleanField(read_only=True)
+    blog_faq_first_open = serializers.BooleanField(read_only=True)
 
     def to_representation(self, instance) -> dict[str, bool]:
         return effective_preferences(instance)

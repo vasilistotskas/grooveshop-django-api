@@ -3,9 +3,9 @@ from __future__ import annotations
 import logging
 import time
 
-from allauth.account.models import EmailAddress
 from allauth.account.signals import (
     authentication_step_completed,
+    email_added,
     email_changed,
     email_confirmed,
     password_changed,
@@ -26,10 +26,8 @@ from knox.models import get_token_model
 from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services.subscription import (
-    claim_guest_subscriptions,
-    subscribe_account,
-)
+from user.services import mailbox_proof
+from user.services.subscription import subscribe_account
 from user.signup import mark_signed_up
 
 User = get_user_model()
@@ -215,10 +213,9 @@ def populate_profile(
             logger.warning("Unsupported social provider: %s", provider)
 
     if picture_url:
-        # Dispatch after the outer transaction commits so the worker can
-        # always read the new user row.  (Social signups run inside an
-        # atomic block; firing bare .delay() risks the task reading before
-        # the INSERT is visible to the Celery worker's DB connection.)
+        # Dispatch after the transaction commits, when the signup runs in
+        # one (the headless signup form), so the worker can always read the
+        # new user row; with none (a provider's callback) it goes at once.
         dispatch_on_commit(
             tasks.download_social_avatar_task,
             kwargs={"user_id": user.pk, "picture_url": picture_url},
@@ -254,36 +251,36 @@ def create_default_subscriptions(sender, instance, created, **kwargs):
 
 
 # ---------------------------------------------------------------------------
-# Guest newsletter subscriptions follow the address to its account — but
-# only once the account has PROVEN it owns the address. A guest row
-# carries its subscriber's consent record; attaching it on an unverified
-# address would hand one person's subscription (and IP/user agent) to
-# whoever typed their email into a signup form.
+# Guest newsletter subscriptions and guest orders follow the address to its
+# account, but only once the account has PROVEN it owns the address, and the
+# proof decides what else the account keeps (``user.services.mailbox_proof``).
+# A guest row carries its subscriber's consent record, an order its buyer's
+# name, address and phone.
 # ---------------------------------------------------------------------------
 
 
-@receiver(email_confirmed, dispatch_uid="user.claim_guest_subs_on_confirm")
-def claim_guest_subscriptions_on_email_confirmed(
-    sender, request, email_address, **kwargs
-):
-    if email_address.verified:
-        claim_guest_subscriptions(email_address.user, email_address.email)
+@receiver(email_confirmed, dispatch_uid="user.address_proven")
+def address_proven(sender, request, email_address, **kwargs):
+    mailbox_proof.on_address_verified(request, email_address)
+
+
+@receiver(password_reset, dispatch_uid="user.reset_proves_address")
+def reset_proves_address(sender, request, user, **kwargs):
+    mailbox_proof.on_password_reset(request, user)
+
+
+@receiver(email_added, dispatch_uid="user.record_address_added")
+def record_address_added(sender, request, user, email_address, **kwargs):
+    mailbox_proof.record_address_added(request, email_address)
 
 
 @receiver(user_signed_up, dispatch_uid="user.mark_session_signed_up")
 def mark_session_signed_up(sender, request, user, **kwargs):
     """The session's first signed-in answer says it created the account
-    (``user.signup``). allauth sends the signal without a request when
-    an account is made outside a request (a management command)."""
+    (``user.signup``), and the session's proof of its address ends
+    nothing (``user.services.mailbox_proof``). allauth sends the signal
+    without a request when an account is made outside a request (a
+    management command)."""
     if request is not None:
         mark_signed_up(request, user)
-
-
-@receiver(user_signed_up, dispatch_uid="user.claim_guest_subs_on_signup")
-def claim_guest_subscriptions_on_signup(sender, request, user, **kwargs):
-    # A social signup arrives with the provider's address already
-    # verified (allauth saves the EmailAddress rows before this signal),
-    # so no ``email_confirmed`` follows. An email/password signup has
-    # none verified yet and is claimed on confirmation instead.
-    for address in EmailAddress.objects.filter(user=user, verified=True):
-        claim_guest_subscriptions(user, address.email)
+        mailbox_proof.record_signup(request, user)

@@ -7,7 +7,10 @@ and purge itself when any of them changes.
 
 from __future__ import annotations
 
-from core.cache.registry import get_surface
+from extra_settings.models import Setting
+
+from core.cache.invalidation import surfaces_invalidated_by
+from core.cache.registry import expand_with_related, get_surface
 from core.utils.views import response_cache_key_prefix
 from shipping.cache_surfaces import PRODUCT_SHIPPING_HANDLER
 from shipping.views import ProductShippingView, ShippingPolicyView
@@ -54,3 +57,27 @@ def test_a_product_or_promotion_edit_purges_the_product_shipping_price():
             PRODUCT_SHIPPING_HANDLER in pattern
             for pattern in surface.nuxt_patterns
         ), code
+
+
+def test_a_dispatch_cutoff_edit_purges_the_product_shipping_date():
+    """``GET /shipping/product/<id>`` carries a delivery date computed
+    from ``DISPATCH_CUTOFF``, an ``extra_settings.Setting`` row: the
+    ``settings`` surface such a save marks stale purges ``shipping``
+    with it (``related``), Django and Nuxt."""
+    key = response_cache_key_prefix(ProductShippingView.__name__, "get")
+
+    purged = [
+        get_surface(code)
+        for code in expand_with_related(surfaces_invalidated_by(Setting))
+    ]
+
+    assert any(
+        pattern.strip("*") in key and pattern.startswith("*")
+        for surface in purged
+        for pattern in surface.django_patterns
+    )
+    assert any(
+        PRODUCT_SHIPPING_HANDLER in pattern
+        for surface in purged
+        for pattern in surface.nuxt_patterns
+    )

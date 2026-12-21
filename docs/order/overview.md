@@ -81,3 +81,78 @@ budget, `order_lookup` (`OrderLookupThrottle`, per visitor whether signed in
 or not, failing closed), which the withdrawal function's two public posts
 share.
 The agent gateway's `track_order` is its caller.
+
+### A guest's orders join the account that verifies the address
+
+A guest order has no account and keeps the email it was placed with. When an
+account proves it owns that address, its guest orders become the account's, as
+the newsletter subscriptions do (`claim_guest_subscriptions`):
+`order.guest_claim.claim_guest_orders`, called through
+`user.services.mailbox_proof` on allauth's `email_confirmed` (a verified
+address, `src/user/signals.py`) and, for a provider's signup, whose addresses
+arrive verified and are followed by no proof, by
+`user.adapter.SocialAccountAdapter.save_user` (`claim_on_signup`), in the one
+transaction that saves the account once the provider has answered.
+
+- **Only a verified address.** An order holds its buyer's name, address and
+  phone, so an address typed into a signup form and never confirmed attaches
+  nothing. Only an order with no account moves, and only to the account that
+  verified the address: an order that has an owner is never touched.
+- **What the proof hands over** (`user.services.mailbox_proof`, from
+  `user.signals.address_proven`). An address added to an account that already
+  has a verified one brings its guest orders only when the account's own
+  signed-in session added it and verifies it (adding an address in the
+  account's settings); verified any other way, it attaches nothing. Until then
+  it never opens that account: no reset link or sign-in code goes to it and a
+  provider does not sign in through it (`opens_account`, called by the
+  adapters in `user.adapter` and the code request in `user.login_code`), and a
+  code sent while it could open the account counts as incorrect once the account
+  has verified another address or dropped this one (the code confirmation in
+  `user.login_code`). The first verified
+  address of an account brings them
+  always, and unless the session that verifies it also created the account,
+  the account then belongs to the mailbox owner: every way in set up before
+  ends (the password, provider links, authenticators, other sessions, API and
+  agent tokens), and what the verifying session used or set itself (the
+  password a reset link set, the provider link it signed in with) stays; a
+  verification finished in a browser signed into another customer's account
+  keeps nothing of this one. Every customer identity route that can verify an
+  address runs in one transaction (`urls._atomic`; the provider pages and the
+  provider token view, which wait on the provider, verify none), so the ending
+  and the claims commit with allauth's own writes or not at all: when they
+  fail, the address is still unverified and the next proof repeats them. A
+  proof outside a transaction is refused, its address set back to unverified,
+  and an address verified outside a request (a command) proves nothing. A reset link verifies the
+  address it went to when the account has no verified address and that one
+  address (`on_password_reset`). Staff, or a platform operator, marking an
+  address verified in the admin attaches nothing.
+- **The store's own orders.** The table is per store and the signal runs in the
+  store's schema. The address is compared ASCII case aside
+  (`email__same_mailbox`, `lower(email COLLATE "C")`). No index serves that
+  comparison (`order_email_search_ix` is a trigram index on `email` itself):
+  the query reads the guest rows through `order_user_created_ix`
+  (`user IS NULL`) and filters them. It runs once per address verified.
+  Soft-deleted orders move too, as the data export and the erasure read them
+  (`_subject_orders`).
+- **A link, nothing else.** One `UPDATE` (no `save()`, so no `post_save`) sets
+  `user` and `updated_at`. It sends no email, writes no notification and earns
+  no loyalty points for an order already placed. It also writes no promotion
+  redemption: a usage limit per customer and "first order only" already count
+  a shopper's rows by account or by email.
+- **From then on it is an account holder's order** (`Order.served_as_guest` is
+  false on a store with customer accounts). Its owner reads it signed in
+  (`GET /user/account/{id}/orders`, `GET /order/my_orders`, the order's detail), and its
+  uuid no longer opens it without a sign-in, as for any account's order: an
+  email sent earlier that links `/checkout/success/{uuid}` asks for the sign-in
+  once the address is verified. The lookup by number and email and the
+  withdrawal by number and email stop finding it too, for the same reason;
+  the owner withdraws signed in. An event after the claim (a status change, a
+  refund, the order completing) treats it as the account's: an in-app
+  notification, loyalty points for an order that completes later, its
+  review invitations.
+- **Orders placed as a guest later stay guest orders.** A signed-out checkout
+  with an address an account has already verified is not attached: its
+  success page and emails open it by uuid, which an account's order does not
+  allow. The data export and the erasure still reach it through the verified
+  address (`_subject_orders`).
+- **One INFO line** per claim: the user id and the count, never the address.

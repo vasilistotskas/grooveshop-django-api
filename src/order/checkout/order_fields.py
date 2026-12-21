@@ -20,7 +20,7 @@ from order.exceptions import (
 )
 from order.inventory.stock import StockManager
 from order.models.item import OrderItem
-from shipping.delivery import configured_cutoff, estimated_delivery
+from shipping.delivery import store_estimated_delivery
 from shipping.models import ShippingProvider
 from shipping.zones import destination_rates
 
@@ -185,8 +185,11 @@ class CheckoutOrderFields:
         """Fix ``Order.estimated_delivery`` from the chosen rate at create.
 
         Runs after :meth:`_assign_shipping_provider`. Left unset when no
-        provider resolved, the rate advertises no estimate, or the
-        stored ``DISPATCH_CUTOFF`` is unreadable.
+        provider or no destination country resolved; set to null when
+        the rate states no delivery days or the stored
+        ``DISPATCH_CUTOFF`` is unreadable: an advisory estimate inside
+        the create-order transaction never loses the order
+        (``store_estimated_delivery``).
         """
 
         provider = order_data.get("shipping_provider")
@@ -204,16 +207,9 @@ class CheckoutOrderFields:
             )
             .first()
         )
-        try:
-            cutoff = configured_cutoff()
-        except ValueError:
-            # Advisory estimate inside the create-order transaction: a
-            # bad stored setting must not lose the order. No date is
-            # better than one computed from an invented cutoff.
-            logger.exception("Estimated delivery skipped")
-            return
-        order_data["estimated_delivery"] = estimated_delivery(
-            rate, timezone.now(), cutoff
+        estimate = store_estimated_delivery(rate, timezone.now())
+        order_data["estimated_delivery"] = (
+            None if estimate is None else estimate.date
         )
 
     @staticmethod

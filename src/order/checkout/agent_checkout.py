@@ -69,7 +69,9 @@ class AgentCheckout:
         if user is not None and user.is_authenticated:
             waiting = waiting.filter(user=user)
         elif email:
-            waiting = waiting.filter(user__isnull=True, email__iexact=email)
+            waiting = waiting.filter(
+                user__isnull=True, email__same_mailbox=email
+            )
         else:
             return
         if waiting.count() >= limit:

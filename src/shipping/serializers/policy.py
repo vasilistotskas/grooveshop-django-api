@@ -44,7 +44,7 @@ class ShippingPolicyEntrySerializer(serializers.Serializer):
     )
     currency = serializers.CharField(
         max_length=3,
-        help_text=_("Currency of ``price`` and ``free_shipping_threshold``."),
+        help_text=_("Currency of ``price`` and ``freeShippingThreshold``."),
     )
     free_shipping_threshold = serializers.DecimalField(
         max_digits=11,

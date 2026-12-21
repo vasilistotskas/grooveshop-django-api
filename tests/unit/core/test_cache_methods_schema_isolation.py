@@ -19,8 +19,6 @@ PayWay rows, and lost 19 components. These tests force the decorator on.
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import serializers
@@ -35,13 +33,6 @@ class _FirstSerializer(serializers.Serializer):
 
 class _SecondSerializer(serializers.Serializer):
     second = serializers.CharField()
-
-
-@pytest.fixture
-def caching_on(monkeypatch, settings):
-    """``cache_methods`` decides at decoration time; make it decorate."""
-    settings.DISABLE_CACHE = False
-    monkeypatch.setattr(sys, "argv", ["manage.py", "spectacular"])
 
 
 def _cached_viewset(name, serializer):

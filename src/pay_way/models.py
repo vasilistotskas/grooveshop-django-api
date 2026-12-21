@@ -89,6 +89,18 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
                 "Instructions for the customer on how to complete payment (e.g., bank transfer details)"
             ),
         ),
+        confirmation_note=RichTextField(
+            _("Confirmation Note"),
+            blank=True,
+            default="",
+            db_default="",
+            help_text=_(
+                "Shown to the customer after the order, in the order "
+                "confirmation email and on the thank-you page, whatever "
+                "the payment state (for example: the receipt comes with "
+                "the parcel). Payment instructions stay in their own field."
+            ),
+        ),
     )
 
     objects: PayWayManager = PayWayManager()

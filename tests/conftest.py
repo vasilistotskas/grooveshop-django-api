@@ -1,6 +1,7 @@
 import functools
 import logging
 import os
+import sys
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -926,3 +927,10 @@ def documented(openapi_schema):
         validate_against(openapi_schema, declared, response.json())
 
     return check
+
+
+@pytest.fixture
+def caching_on(monkeypatch, settings):
+    """``cache_methods`` decides at decoration time; make it decorate."""
+    settings.DISABLE_CACHE = False
+    monkeypatch.setattr(sys, "argv", ["manage.py", "spectacular"])

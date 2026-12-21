@@ -25,12 +25,13 @@ Validate that Django migrations are consistent with model definitions.
    ```bash
    uv run python manage.py makemigrations --dry-run
    ```
-   - Show the user the proposed migration names and changes
-   - Ask if they want to generate the migrations
+   - Report the proposed migration names and changes
+   - Asked only for a check? Skip step 3, run the rest, then report
 
-3. **Generate migrations** (if user approves):
+3. **Generate migrations** for the apps whose models the task changed; report
+   unrelated changes in other apps instead of generating them:
    ```bash
-   uv run python manage.py makemigrations
+   uv run python manage.py makemigrations <app_label>
    ```
 
 4. **Show the unapplied migrations** (conflicting leaf nodes from merged branches are reported by step 1's `makemigrations --check`):
@@ -61,7 +62,7 @@ Validate that Django migrations are consistent with model definitions.
 
 | Issue | Cause | Fix |
 |-------|-------|-----|
-| Missing migration | Model field added/changed without makemigrations | Run `uv run python manage.py makemigrations` |
+| Missing migration | Model field added/changed without makemigrations | Run `uv run python manage.py makemigrations <app_label>` |
 | Conflicting migrations | Two branches added migrations to same app | Run `uv run python manage.py makemigrations --merge` |
 | Dependency error | Migration references non-existent migration | Check `dependencies` list in the migration file |
 | RunPython error | Data migration has a bug | Fix the `RunPython` callable in the migration |

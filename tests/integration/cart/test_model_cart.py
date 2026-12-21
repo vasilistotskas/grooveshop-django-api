@@ -1,4 +1,3 @@
-import datetime
 from decimal import Decimal
 
 import pytest
@@ -141,21 +140,12 @@ class CartModelTestCase(TestCase):
         self.assertEqual(self.cart.total_weight_grams, 0)
 
     def test_refresh_last_activity(self):
-        # Verify the DB row gets written and the in-memory value is updated.
-        # Compare UTC timestamps — auto_now=True fields are stored in UTC
-        # but our in-memory now() may carry a local ZoneInfo offset.
+        # The row and the instance hold the same instant, to the
+        # microsecond: one clock reading serves both.
         self.cart.refresh_last_activity()
-        in_memory_utc = self.cart.last_activity.utctimetuple()
+        in_memory = self.cart.last_activity
         self.cart.refresh_from_db(fields=["last_activity"])
-        db_utc = self.cart.last_activity.utctimetuple()
-        # Both must represent the same UTC second.
-        # Naive on purpose: both sides are rebuilt from UTC tuples and
-        # compared only against each other, so attaching a tzinfo would
-        # add nothing and obscure that they are already the same instant.
-        self.assertEqual(
-            datetime.datetime(*in_memory_utc[:6]).replace(microsecond=0),
-            datetime.datetime(*db_utc[:6]).replace(microsecond=0),
-        )
+        self.assertEqual(in_memory, self.cart.last_activity)
 
     def test_refresh_last_activity_does_not_fire_save_signals(self):
         """refresh_last_activity must use UPDATE, not .save(), so that

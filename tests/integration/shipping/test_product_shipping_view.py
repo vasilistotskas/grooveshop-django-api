@@ -28,15 +28,12 @@ from django.core.cache import cache
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.cache import get_cache_key, get_max_age
-from django.utils.decorators import method_decorator
-from django.views.decorators.cache import cache_page
-from django.views.decorators.vary import vary_on_headers
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from core.utils.views import requires_max_age
+from core.utils.views import cache_methods, response_cache_key_prefix
 from product.factories import ProductFactory
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories import PromotionFactory
@@ -309,13 +306,10 @@ def _days(code: str, *, low: int | None, high: int | None) -> None:
 
 @contextmanager
 def _at(*args: int):
-    """Freeze the clock where the service (the date) and the view (its
-    ``max-age``) read it."""
+    """Freeze Django's clock (``django.utils.timezone.now``), which the
+    service (the date) and the view (its ``max-age``) both read."""
     now = datetime(*args, tzinfo=UTC)
-    with (
-        patch("shipping.services.timezone.now", return_value=now),
-        patch("shipping.views.timezone.now", return_value=now),
-    ):
+    with patch("shipping.services.timezone.now", return_value=now):
         yield
 
 
@@ -453,24 +447,14 @@ class TestCachedNoLongerThanTheDateHolds:
         ) in source
 
 
-def _cached_view(timeout, prefix):
-    """``ProductShippingView`` behind the decorators ``cache_methods``
-    stacks (``cache_page`` outside ``vary_on_headers``)."""
-
-    class Probe(ProductShippingView):
-        pass
-
-    get = (
-        requires_max_age(ProductShippingView.get)
-        if timeout is None
-        else ProductShippingView.get
-    )
-    Probe.get = method_decorator(cache_page(timeout, key_prefix=prefix))(
-        method_decorator(vary_on_headers("Authorization", "Cookie"))(get)
-    )
-    return Probe.as_view()
+def _cached_view(timeout, name: str):
+    """``ProductShippingView`` as ``cache_methods`` decorates it, in a
+    class of its own *name*, which keys its cache entries."""
+    probe = type(name, (ProductShippingView,), {})
+    return cache_methods(timeout, methods=["get"])(probe).as_view()
 
 
+@pytest.mark.usefixtures("caching_on")
 class TestADjangoCopyIsNeverStale:
     """Served through Django's real page cache: a copy made one second
     before the cutoff is gone once the cutoff passes."""
@@ -479,9 +463,9 @@ class TestADjangoCopyIsNeverStale:
     def _rates_with_days(self):
         _days("boxnow", low=1, high=2)
 
-    def _two_requests(self, timeout, prefix):
+    def _two_requests(self, timeout, name):
         cache.clear()
-        view = _cached_view(timeout, prefix)
+        view = _cached_view(timeout, name)
         product = _product()
         request = RequestFactory().get(f"/probe/{product.pk}")
 
@@ -493,7 +477,9 @@ class TestADjangoCopyIsNeverStale:
 
         # Mon 14:59:59 EEST: dispatch Mon, +2 -> Wed 7.
         before = serve(2026, 10, 5, 11, 59, 59)
-        key = get_cache_key(request, key_prefix=prefix)
+        key = get_cache_key(
+            request, key_prefix=response_cache_key_prefix(name, "get")
+        )
         assert key is not None
         assert cache.get(key) is not None, "the first answer was not cached"
         # The real clock moves past the entry's one second.
@@ -508,7 +494,7 @@ class TestADjangoCopyIsNeverStale:
         return before, after
 
     def test_the_copy_expires_at_the_cutoff(self):
-        assert self._two_requests(None, "t1078-a") == (
+        assert self._two_requests(None, "ShippingProbeA") == (
             "2026-10-07",
             "2026-10-08",
         )
@@ -516,7 +502,7 @@ class TestADjangoCopyIsNeverStale:
     def test_a_fixed_timeout_would_serve_yesterdays_promise(self):
         """The control: with a fixed ``page_timeout`` the entry outlives
         the cutoff, so the assertion above can fail."""
-        assert self._two_requests(60, "t1078-b") == (
+        assert self._two_requests(60, "ShippingProbeB") == (
             "2026-10-07",
             "2026-10-07",
         )

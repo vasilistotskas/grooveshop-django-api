@@ -185,9 +185,10 @@ class CheckoutOrderFields:
         """Fix ``Order.estimated_delivery`` from the chosen rate at create.
 
         Runs after :meth:`_assign_shipping_provider`. Left unset when no
-        provider resolved, the rate advertises no estimate, or the
-        stored ``DISPATCH_CUTOFF`` is unreadable: an advisory estimate
-        inside the create-order transaction never loses the order
+        provider or no destination country resolved; set to null when
+        the rate states no delivery days or the stored
+        ``DISPATCH_CUTOFF`` is unreadable: an advisory estimate inside
+        the create-order transaction never loses the order
         (``store_estimated_delivery``).
         """
 

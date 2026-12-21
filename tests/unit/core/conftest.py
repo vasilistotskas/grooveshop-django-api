@@ -1,16 +1,7 @@
 """Fixtures for the tests of ``core``."""
 
-import sys
-
 import pytest
 from django.test.utils import isolate_apps
-
-
-@pytest.fixture
-def caching_on(monkeypatch, settings):
-    """``cache_methods`` decides at decoration time; make it decorate."""
-    settings.DISABLE_CACHE = False
-    monkeypatch.setattr(sys, "argv", ["manage.py", "spectacular"])
 
 
 @pytest.fixture

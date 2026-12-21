@@ -310,9 +310,9 @@ accepting Cyprus orders at the Greek flat rate.
   (`product_shipping_max_age`: `DEFAULT_CACHE_TTL`, cut short to
   `estimatedDeliveryValidUntil`), which Django's page cache honours only
   without a fixed `page_timeout`, and no copy outlives the date it shows.
-  Every copy downstream (the storefront's cached route, its cached
-  pages, a browser tab left open) shows the date only before
-  `estimatedDeliveryValidUntil`. The `shipping`, `products`
+  A client keeps the same rule for every copy it holds (its cached
+  route, its cached pages, a browser tab left open): it shows the date
+  only before `estimatedDeliveryValidUntil`. The `shipping`, `products`
   (the product's price, weight and size) and `promotions` surfaces all
   purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
   `src/shipping/cache_surfaces.py`), and so does an edit of

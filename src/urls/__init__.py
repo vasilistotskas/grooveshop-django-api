@@ -40,7 +40,11 @@ from core.views import (
 from emails.webhooks import ResendWebhookView
 from order.webhooks.viva.endpoint import viva_wallet_webhook
 from releases.views import WhatsNewSummaryView
-from user.login_code import StoreRequestLoginCodeView
+from user.login_code import (
+    StoreConfirmLoginCodePage,
+    StoreConfirmLoginCodeView,
+    StoreRequestLoginCodeView,
+)
 
 app_name = "core"
 
@@ -80,11 +84,17 @@ app_name = "core"
 # proxy never sends.
 _customer_identity_root_patterns = [
     # Ahead of allauth's include: a sign-in code goes only to an address
-    # that may open the account (``user.login_code``).
+    # that may open the account, and signs in only while it still may
+    # (``user.login_code``).
     path(
         "_allauth/app/v1/auth/code/request",
         StoreRequestLoginCodeView.as_api_view(client="app"),
         name="request_login_code",
+    ),
+    path(
+        "_allauth/app/v1/auth/code/confirm",
+        StoreConfirmLoginCodeView.as_api_view(client="app"),
+        name="confirm_login_code",
     ),
     path("_allauth/", include("allauth.headless.urls")),
     path(
@@ -123,6 +133,11 @@ _customer_identity_storefront_patterns = [
 # sign-in answered 500. Platform staff sign in at the platform admin's own
 # login (``tenant.urls_public``), never through allauth's pages.
 _customer_identity_i18n_patterns = [
+    path(
+        "accounts/login/code/confirm/",
+        StoreConfirmLoginCodePage.as_view(),
+        name="account_confirm_login_code",
+    ),
     path("accounts/", include("allauth.urls")),
 ]
 

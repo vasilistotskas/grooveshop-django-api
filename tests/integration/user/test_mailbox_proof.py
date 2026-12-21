@@ -587,11 +587,10 @@ class TestAnAccountWithAVerifiedAddress:
         assert EmailAddress.objects.get(email=MAILBOX).verified is False
         assert _owner_of(order) is None
 
-    def test_a_code_to_an_address_that_no_longer_opens_it_signs_no_one_in(
-        self,
-    ):
-        """The code went out while the address could open the account; by
-        the time it is used the account has proven another address."""
+    def _code_for_an_unproven_account(self):
+        """A code to the only address of an account with none verified,
+        which it may open; then the account changes before the code is
+        used. Returns the account, the code and the session token."""
         account: UserAccount = UserAccountFactory(
             email=MAILBOX, plain_password=PASSWORD
         )
@@ -602,27 +601,64 @@ class TestAnAccountWithAVerifiedAddress:
         mail.outbox.clear()
         pending = _call("post", "/auth/code/request", {"email": MAILBOX})
         code = _code_in(_only_mail_to(MAILBOX))
+        return account, code, pending.json()["meta"]["session_token"]
+
+    def _assert_refused(self, used, token):
+        assert used.status_code == status.HTTP_400_BAD_REQUEST
+        assert [e["code"] for e in used.json()["errors"]] == ["incorrect_code"]
+        session = _call("get", "/auth/session", token=token)
+        assert session.status_code == status.HTTP_401_UNAUTHORIZED
+
+    def test_a_code_to_an_address_that_no_longer_opens_it_signs_no_one_in(
+        self,
+    ):
+        account, code, token = self._code_for_an_unproven_account()
         EmailAddress.objects.create(
             user=account, email="first@example.com", verified=True
         )
 
-        used = _call(
-            "post",
-            "/auth/code/confirm",
-            {"code": code},
-            token=pending.json()["meta"]["session_token"],
-        )
+        used = _call("post", "/auth/code/confirm", {"code": code}, token=token)
 
-        assert used.status_code == status.HTTP_403_FORBIDDEN
-        session = _call(
-            "get",
-            "/auth/session",
-            token=pending.json()["meta"]["session_token"],
-        )
-        assert session.status_code == status.HTTP_401_UNAUTHORIZED
+        self._assert_refused(used, token)
         assert EmailAddress.objects.get(email=MAILBOX).verified is False
         account.refresh_from_db()
         assert account.has_usable_password()
+
+    def test_a_code_to_an_address_the_account_dropped_signs_no_one_in(self):
+        account, code, token = self._code_for_an_unproven_account()
+        EmailAddress.objects.filter(user=account).delete()
+        EmailAddress.objects.create(
+            user=account, email="first@example.com", verified=True, primary=True
+        )
+
+        used = _call("post", "/auth/code/confirm", {"code": code}, token=token)
+
+        self._assert_refused(used, token)
+        assert list(EmailAddress.objects.filter(email=MAILBOX)) == []
+
+    def test_allauths_own_code_page_refuses_it_too(self):
+        account: UserAccount = UserAccountFactory(
+            email=MAILBOX, plain_password=PASSWORD
+        )
+        EmailAddress.objects.filter(user=account).delete()
+        EmailAddress.objects.create(
+            user=account, email=MAILBOX, verified=False, primary=True
+        )
+        browser = Client()
+        mail.outbox.clear()
+        browser.post(reverse("account_request_login_code"), {"email": MAILBOX})
+        code = _code_in(_only_mail_to(MAILBOX))
+        EmailAddress.objects.create(
+            user=account, email="first@example.com", verified=True
+        )
+
+        used = browser.post(
+            reverse("account_confirm_login_code"), {"code": code}
+        )
+
+        assert used.status_code == status.HTTP_200_OK
+        assert "_auth_user_id" not in browser.session
+        assert EmailAddress.objects.get(email=MAILBOX).verified is False
 
     def test_allauths_own_sign_in_code_page_uses_the_same_rule(self):
         account = self._account()

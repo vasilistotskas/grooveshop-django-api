@@ -34,8 +34,7 @@ with no proven address and a single address proves that address
 (``on_password_reset``). An address that is not proven never opens an
 account that has a proven one: no reset link goes to it and a provider
 does not sign in through it, and no sign-in code goes to it
-(``opens_account``, ``user.login_code``), nor signs in when the account
-proves another address between the code and its use.
+(``opens_account``, ``user.login_code``), at its request and at its use.
 
 The receivers in ``user.signals`` and the provider signup
 (``user.adapter.SocialAccountAdapter.save_user``) call these functions; the guest claims
@@ -58,7 +57,7 @@ from allauth.socialaccount.models import SocialAccount
 from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest
@@ -223,13 +222,6 @@ def on_address_verified(
         .exists()
     )
     if proven_before and address.pk not in set_up.get("added", []):
-        if _signs_in_by_code_to(request, user, address):
-            # The code went out while the address could open the account,
-            # which has proven another address since: as no code would go
-            # to it now, it signs nobody in (the transaction rolls back).
-            raise PermissionDenied(
-                "A sign-in code to an address that no longer opens the account"
-            )
         return
     if not proven_before and not set_up.get("created"):
         ended = end_prior_access(
@@ -252,20 +244,6 @@ def _signed_in(request: HttpRequest | None):
     if user is None or not user.is_authenticated:
         return None
     return user
-
-
-def _signs_in_by_code_to(
-    request: HttpRequest, user: UserAccount, address: EmailAddress
-) -> bool:
-    """Whether the request signs into *user* with a code sent to
-    *address* (allauth records the sign-in just before it proves the
-    address)."""
-    records = get_authentication_records(request, user)
-    return (
-        bool(records)
-        and records[-1].get("method") == "code"
-        and is_same_mailbox(records[-1].get("email") or "", address.email)
-    )
 
 
 def _links_signed_in_with(request: HttpRequest | None, user: UserAccount) -> Q:

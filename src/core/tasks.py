@@ -1,5 +1,6 @@
 import logging
 import os
+from contextlib import suppress
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TypedDict
@@ -37,6 +38,10 @@ from core.retry import (
 from core.store_settings import store_setting
 
 logger = logging.getLogger(__name__)
+
+#: The folder mkfs makes at the root of an ext4 volume for fsck's
+#: orphaned blocks (``cleanup_old_backups`` does not walk it).
+FILESYSTEM_RECOVERY_FOLDER = "lost+found"
 
 
 class _DeletedLogFile(TypedDict):
@@ -637,9 +642,15 @@ def cleanup_old_backups():
         # dumps still on the volume. ``walk`` hands each such error to
         # ``on_error`` instead.
         unreadable: list[OSError] = []
-        for folder, _dirs, names in backup_path.walk(
-            on_error=unreadable.append
-        ):
+        on_own_volume = backup_path.is_mount()
+        for folder, dirs, names in backup_path.walk(on_error=unreadable.append):
+            if on_own_volume and folder == backup_path:
+                # The filesystem's own recovery folder: mkfs makes it at
+                # the root of a volume, owned by root and closed to this
+                # process, and fsck files orphaned blocks there. No dump
+                # is ever written to it, so it is not walked.
+                with suppress(ValueError):
+                    dirs.remove(FILESYSTEM_RECOVERY_FOLDER)
             for file_name in names:
                 backup_file = folder / file_name
                 if not backup_file.is_file():

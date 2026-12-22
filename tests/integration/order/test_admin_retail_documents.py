@@ -193,6 +193,15 @@ class TestRecordReturnedParcel:
             )
         ]
 
+    def test_a_canceled_order_is_scheduled(self, order_admin, staff_user):
+        """Its parcel could not be stopped, and it cannot be marked as
+        returned."""
+        order, _invoice = self._order(OrderStatus.CANCELED)
+
+        delay, _shown = self._press(order_admin, staff_user, order)
+
+        delay.assert_called_once_with(order.pk, by_staff=True)
+
     def test_an_order_not_marked_as_returned_is_refused(
         self, order_admin, staff_user
     ):
@@ -281,13 +290,18 @@ class TestRecordReturnedParcel:
             ]
 
 
+def _platform_client() -> Client:
+    client = Client()
+    client.force_login(
+        UserAccountFactory(admin=True),
+        backend="tenant.auth_backends.PlatformStaffBackend",
+    )
+    return client
+
+
 class TestTheReturnReceiptRegister:
     def test_it_lists_what_needs_a_look_and_edits_nothing(self):
-        client = Client()
-        client.force_login(
-            UserAccountFactory(admin=True),
-            backend="tenant.auth_backends.PlatformStaffBackend",
-        )
+        client = _platform_client()
         receipts = {}
         for number, code in (("1", "829"), ("2", "828")):
             order = OrderFactory(num_order_items=0)
@@ -299,6 +313,8 @@ class TestTheReturnReceiptRegister:
                 return_number=f"RET-2027-00000{number}",
                 mydata_status=MyDataStatus.CONFIRMED,
                 mydata_mark=400000000000100 + int(number),
+                mydata_cancellation_mark=900000000000000 + int(number),
+                mydata_qr_url="https://www1.aade.gr/mydata/qr/1103",
                 mydata_confirmed_at=timezone.now(),
                 movement_close_code=code,
             )
@@ -319,6 +335,120 @@ class TestTheReturnReceiptRegister:
         assert list(listed.context["cl"].queryset) == [receipts["829"]]
         assert page.status_code == 200
         assert b'name="_save"' not in page.content
+        html = page.content.decode()
+        assert "900000000000001" in html
+        # The movement is "Open"; the link to AADE's page says what it does.
+        assert "View in myDATA" in html
+
+    def test_the_order_list_shows_the_ones_owed(self):
+        order = OrderFactory(num_order_items=0)
+        with mydata_enabled(auto_submit=False):
+            listed = _platform_client().get(
+                reverse("admin:order_order_changelist"),
+                {"return_receipt": "owed"},
+            )
+
+        assert listed.status_code == 200
+        assert order not in listed.context["cl"].queryset
+
+
+class TestCancelAReturnReceiptInMyData:
+    """ "Cancel in myDATA (issued in error)" on a return receipt's own page:
+    the same rules as a credit document's."""
+
+    @pytest.fixture
+    def tenant(self):
+        tenant = store_tenant("return_cancel")
+        previous = bind_store_tenant(tenant)
+        yield tenant
+        unbind_store_tenant(previous)
+
+    @staticmethod
+    def _receipt(**fields) -> ReturnReceipt:
+        order = _shipped_order()
+        return ReturnReceipt.objects.create(
+            order=order,
+            invoice=Invoice.objects.create(
+                order=order, invoice_number="INV-2027-000001"
+            ),
+            return_number="RET-2027-000001",
+            **{
+                "mydata_status": MyDataStatus.CONFIRMED,
+                "mydata_mark": 400000000001103,
+            }
+            | fields,
+        )
+
+    @staticmethod
+    def _press(tenant, receipt, *, ready=True):
+        """The answer to a confirmed press by the store's staff, the messages
+        it leaves and the task's mock."""
+        client = Client(raise_request_exception=False)
+        client.force_login(
+            store_staff(tenant, role=TenantMembershipRole.STAFF),
+            backend=PLATFORM_STAFF_BACKEND_PATH,
+        )
+        with (
+            mydata_enabled(ready=ready),
+            patch("order.admin.return_receipt.cancel_mydata_return") as task,
+        ):
+            response = client.post(
+                reverse(
+                    "admin:order_returnreceipt_cancel_in_mydata",
+                    args=[receipt.pk],
+                ),
+                CONFIRMED,
+            )
+        return response, _messages(response.wsgi_request), task.delay
+
+    def test_a_registered_one_is_scheduled(self, tenant):
+        receipt = self._receipt()
+
+        response, messages, cancel = self._press(tenant, receipt)
+
+        assert response.status_code == 200
+        cancel.assert_called_once_with(receipt.pk)
+        assert messages == [
+            (
+                "Scheduled myDATA cancellation for return receipt "
+                "RET-2027-000001 (MARK 400000000001103)."
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        ("fields", "message"),
+        [
+            (
+                {"mydata_status": MyDataStatus.CANCELED},
+                "Return receipt RET-2027-000001 is already canceled in myDATA.",
+            ),
+            (
+                {"mydata_status": MyDataStatus.REJECTED, "mydata_mark": None},
+                (
+                    "Return receipt RET-2027-000001 has no myDATA MARK - "
+                    "nothing to cancel."
+                ),
+            ),
+        ],
+        ids=["canceled", "never-registered"],
+    )
+    def test_one_with_nothing_to_cancel_is_refused(
+        self, tenant, fields, message
+    ):
+        _response, messages, cancel = self._press(
+            tenant, self._receipt(**fields)
+        )
+
+        cancel.assert_not_called()
+        assert messages == [message]
+
+    def test_refused_where_the_store_issues_outside_the_platform(self, tenant):
+        response, _shown, cancel = self._press(
+            tenant, self._receipt(), ready=False
+        )
+
+        assert response.status_code == 403
+        cancel.assert_not_called()
 
 
 class TestTheOrderPage:
@@ -637,6 +767,31 @@ class TestCancelAReceiptInMyData:
             "admin:order_order_change", args=[order.pk]
         )
         cancel.assert_called_once_with(order.pk)
+
+    def test_a_live_return_receipt_is_canceled_first(self, tenant):
+        order = self._order()
+        ReturnReceipt.objects.create(
+            order=order,
+            invoice=Invoice.objects.get(order=order),
+            return_number="RET-2027-000001",
+            mydata_status=MyDataStatus.CONFIRMED,
+            mydata_mark=400000000001103,
+        )
+
+        with (
+            mydata_enabled(),
+            patch("order.tasks.fiscal.cancel_mydata_invoice.delay") as cancel,
+        ):
+            response = self._client(tenant).post(self._url(order), CONFIRMED)
+
+        cancel.assert_not_called()
+        assert _messages(response.wsgi_request) == [
+            (
+                "Return receipt RET-2027-000001 names this receipt. Cancel it "
+                "in myDATA first, from its own page under Return Receipts, "
+                "then cancel the receipt."
+            )
+        ]
 
     def test_a_post_without_the_csrf_token_is_refused(self, tenant):
 

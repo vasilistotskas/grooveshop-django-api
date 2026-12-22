@@ -427,6 +427,16 @@ class StoreAttention(DashboardWidget):
                 urlencode({"movement": "to_check"}),
             ),
             (
+                features.live(RETAIL_DOCUMENTS),
+                "returns_owed",
+                "assignment_return",
+                "danger",
+                _("Returned parcels not recorded in myDATA"),
+                _("Record each one from its order"),
+                "order.Order",
+                urlencode({"return_receipt": "owed"}),
+            ),
+            (
                 features.live("product_reviews"),
                 "pending_reviews",
                 "star_rate",

@@ -66,6 +66,22 @@ class ReturnCounter(models.Model):
 
 
 class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
+    def live(self):
+        """Every one but those canceled: a receipt has at most one."""
+        return self.exclude(mydata_status=MyDataStatus.CANCELED)
+
+    def held_by_aade(self):
+        """The live ones AADE registered, or may have: a send of theirs has
+        no answer that decides it."""
+        return self.live().filter(
+            models.Q(mydata_mark__isnull=False)
+            | models.Q(mydata_unanswered_since__isnull=False)
+            | models.Q(
+                mydata_status=MyDataStatus.SUBMITTED,
+                mydata_error_code__in=["", ERROR_NO_ANSWER],
+            )
+        )
+
     def movement_open(self):
         """Registered with AADE, their movement not closed there yet."""
         return self.filter(
@@ -93,10 +109,20 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
         )
 
     def to_check(self):
-        """The ones staff should look at: AADE refused the return receipt;
-        or refused to close the movement (for any reason but a courier that
-        has not declared the failed delivery yet); or the movement is still
-        open ``MYDATA_RETURN_CLOSE_OVERDUE_HOURS`` after the registration."""
+        """The ones staff should look at: AADE refused the return receipt
+        (its content, or the store's credentials, which leaves the row
+        SUBMITTED) or to close the movement (for any reason but a courier
+        that has not declared the failed delivery yet); or either is still
+        undone ``MYDATA_RETURN_CLOSE_OVERDUE_HOURS`` later, whatever the
+        reason."""
+        overdue = timezone.now() - timedelta(
+            hours=settings.MYDATA_RETURN_CLOSE_OVERDUE_HOURS
+        )
+        unregistered = models.Q(mydata_mark__isnull=True) & (
+            models.Q(mydata_status=MyDataStatus.REJECTED)
+            | ~models.Q(mydata_error_code__in=["", ERROR_NO_ANSWER])
+            | models.Q(created_at__lte=overdue)
+        )
         refused_to_close = ~models.Q(
             movement_close_code__in=[
                 "",
@@ -104,25 +130,16 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
                 *ERRORS_COURIER_HAS_NOT_DECLARED,
             ]
         )
-        open_too_long = models.Q(
-            mydata_confirmed_at__lte=timezone.now()
-            - timedelta(hours=settings.MYDATA_RETURN_CLOSE_OVERDUE_HOURS)
-        )
-        return self.filter(
-            models.Q(mydata_status=MyDataStatus.REJECTED)
-            | (
-                models.Q(
-                    mydata_status=MyDataStatus.CONFIRMED,
-                    movement_closed_at__isnull=True,
-                )
-                & (refused_to_close | open_too_long)
-            )
-        )
+        movement_open = models.Q(
+            mydata_mark__isnull=False, movement_closed_at__isnull=True
+        ) & (refused_to_close | models.Q(mydata_confirmed_at__lte=overdue))
+        return self.live().filter(unregistered | movement_open)
 
 
 class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
     """The quantity receipt (10.2) for the goods of the order's receipt whose
-    parcel came back undelivered, one per receipt.
+    parcel came back undelivered, one per receipt. One issued in error is
+    canceled in myDATA, and only then may staff issue another.
 
     What it declares is the receipt's own stored movement
     (``Invoice.movement``: the goods, the parties and the two addresses,
@@ -139,15 +156,15 @@ class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         on_delete=models.PROTECT,
         verbose_name=_("Order"),
     )
-    invoice = models.OneToOneField(
+    invoice = models.ForeignKey(
         "order.Invoice",
-        related_name="return_receipt",
+        related_name="return_receipts",
         on_delete=models.PROTECT,
         verbose_name=_("Receipt of the parcel"),
         help_text=_(
             "The retail receipt (11.1) with movement indication whose parcel "
             "came back undelivered. A receipt declares one movement, so it "
-            "has one return receipt."
+            "has one return receipt at a time."
         ),
     )
     return_number = models.CharField(
@@ -213,6 +230,13 @@ class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             *TimeStampMixinModel.Meta.indexes,
             BTreeIndex(
                 fields=["mydata_status"], name="returnrcpt_mydata_status_ix"
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["invoice"],
+                condition=~models.Q(mydata_status=MyDataStatus.CANCELED),
+                name="returnrcpt_one_live_per_receipt",
             ),
         ]
 

@@ -3075,6 +3075,9 @@ msgstr "Ακύρωση πιστωτικού παραστατικού στο myDA
 msgid "Cancel the receipt in myDATA"
 msgstr "Ακύρωση απόδειξης στο myDATA"
 
+msgid "Cancel the return receipt in myDATA"
+msgstr "Ακύρωση δελτίου παραλαβής επιστροφής στο myDATA"
+
 msgid "Canceled"
 msgstr "Ακυρώθηκε"
 
@@ -3111,6 +3114,9 @@ msgstr "Ακυρώνει αυτό το δέμα στο BOX NOW. Ακυρώνετ
 
 msgid "Cancels this receipt at AADE. It cannot be undone. Only for a receipt issued in error and never used: a sale that did not happen is undone by a credit document instead."
 msgstr "Ακυρώνει αυτή την απόδειξη στην ΑΑΔΕ. Δεν αναιρείται. Μόνο για απόδειξη που εκδόθηκε κατά λάθος και δεν έχει χρησιμοποιηθεί ποτέ: μια πώληση που δεν έγινε αναιρείται με πιστωτικό παραστατικό."
+
+msgid "Cancels this return receipt at AADE. It cannot be undone. Only for one issued in error. You can then record the returned parcel again."
+msgstr "Ακυρώνει αυτό το δελτίο παραλαβής επιστροφής στην ΑΑΔΕ. Δεν αναιρείται. Μόνο για δελτίο που εκδόθηκε κατά λάθος. Μετά μπορείτε να καταγράψετε ξανά το δέμα που επέστρεψε."
 
 msgid "Candidate"
 msgstr "Υποψήφιο"
@@ -11179,6 +11185,9 @@ msgstr "Υπερχρεώθηκε στις"
 msgid "Override the slot's limit, capped at 12."
 msgstr "Παράκαμψη του ορίου της θέσης, με μέγιστο το 12."
 
+msgid "Owed to myDATA"
+msgstr "Οφείλεται στο myDATA"
+
 msgid "Owner"
 msgstr "Ιδιοκτήτης"
 
@@ -12873,6 +12882,9 @@ msgstr "Καταγραφή αντικαταβολής που εισπράχθη�
 msgid "Record a suggestion impression or click"
 msgstr "Καταγραφή προβολής ή κλικ πρότασης"
 
+msgid "Record each one from its order"
+msgstr "Καταγράψτε το καθένα από την παραγγελία του"
+
 msgid "Record refund outcome"
 msgstr "Καταγραφή αποτελέσματος επιστροφής"
 
@@ -13556,8 +13568,23 @@ msgid "Return receipt"
 msgstr "Δελτίο παραλαβής επιστροφής"
 
 #, python-format
+msgid "Return receipt %(number)s has no myDATA MARK - nothing to cancel."
+msgstr "Το δελτίο παραλαβής επιστροφής %(number)s δεν έχει MARK στο myDATA - δεν υπάρχει τίποτα για ακύρωση."
+
+#, python-format
+msgid "Return receipt %(number)s is already canceled in myDATA."
+msgstr "Το δελτίο παραλαβής επιστροφής %(number)s έχει ήδη ακυρωθεί στο myDATA."
+
+#, python-format
 msgid "Return receipt %(number)s is registered in myDATA and its movement is closed. There is nothing left to do."
 msgstr "Το δελτίο παραλαβής επιστροφής %(number)s έχει καταχωριστεί στο myDATA και η διακίνησή του έχει κλείσει. Δεν απομένει καμία ενέργεια."
+
+#, python-format
+msgid "Return receipt %(number)s names this receipt. Cancel it in myDATA first, from its own page under Return Receipts, then cancel the receipt."
+msgstr "Το δελτίο παραλαβής επιστροφής %(number)s αναφέρει αυτή την απόδειξη. Ακυρώστε πρώτα εκείνο στο myDATA, από τη δική του σελίδα στα Δελτία παραλαβής επιστροφών, και μετά την απόδειξη."
+
+msgid "Return receipt not found."
+msgstr "Το δελτίο παραλαβής επιστροφής δεν βρέθηκε."
 
 msgid "Return the most popular search queries from the last 24 hours, suitable for surfacing in the search modal empty state. Cached for 5 minutes per (language_code, content_type, limit)."
 msgstr "Επιστρέφει τα πιο δημοφιλή ερωτήματα αναζήτησης των τελευταίων 24 ωρών, κατάλληλα για εμφάνιση στην κενή κατάσταση του modal αναζήτησης. Αποθηκεύεται σε cache για 5 λεπτά ανά (language_code, content_type, limit)."
@@ -13593,6 +13620,9 @@ msgstr "Επιστράφηκαν / δεν παραδόθηκαν"
 
 msgid "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
 msgstr "Επιστράφηκε ή δεν παραδόθηκε: η πώληση αντιστρέφεται και η απόδειξη πιστώνεται (ή εκδίδεται μειωμένη κατά το chargeback αν δεν έχει εκδοθεί ακόμη). Κρατήθηκε: η πώληση ισχύει και δεν πιστώνεται τίποτα."
+
+msgid "Returned parcels not recorded in myDATA"
+msgstr "Επιστροφές δεμάτων που δεν καταγράφηκαν στο myDATA"
 
 msgid "Returned parcels to check in myDATA"
 msgstr "Επιστροφές δεμάτων προς έλεγχο στο myDATA"
@@ -13892,6 +13922,10 @@ msgstr "Προγραμματίστηκε ακύρωση στο myDATA για τ�
 #, python-format
 msgid "Scheduled myDATA cancellation for credit document %(number)s (MARK %(mark)s)."
 msgstr "Προγραμματίστηκε ακύρωση στο myDATA για το πιστωτικό παραστατικό %(number)s (MARK %(mark)s)."
+
+#, python-format
+msgid "Scheduled myDATA cancellation for return receipt %(number)s (MARK %(mark)s)."
+msgstr "Προγραμματίστηκε ακύρωση στο myDATA για το δελτίο παραλαβής επιστροφής %(number)s (MARK %(mark)s)."
 
 #, python-format
 msgid "Scheduled myDATA submission for invoice %(num)s (order #%(order_id)s). Refresh the Invoice admin to see the MARK once AADE responds."
@@ -16393,6 +16427,10 @@ msgid "The parcel of order #%(order_id)s has not come back. Mark the order as re
 msgstr "Το δέμα της παραγγελίας #%(order_id)s δεν έχει επιστρέψει. Σημειώστε την παραγγελία ως επιστραφείσα όταν το δέμα βρίσκεται στο κατάστημα."
 
 #, python-format
+msgid "The parcel of order #%(order_id)s was canceled before the carrier took it. It never left the store, so there is no movement to return."
+msgstr "Το δέμα της παραγγελίας #%(order_id)s ακυρώθηκε πριν το παραλάβει ο μεταφορέας. Δεν έφυγε ποτέ από το κατάστημα, οπότε δεν υπάρχει διακίνηση για επιστροφή."
+
+#, python-format
 msgid "The parcel of order #%(order_id)s was delivered. Goods returned after the delivery need no return receipt: the refund issues the credit document."
 msgstr "Το δέμα της παραγγελίας #%(order_id)s παραδόθηκε. Για είδη που επιστρέφονται μετά την παράδοση δεν χρειάζεται δελτίο παραλαβής επιστροφής: το πιστωτικό εκδίδεται με την επιστροφή χρημάτων."
 
@@ -16654,8 +16692,12 @@ msgstr "Η τιμή της ``ShippingRate`` που ισχύει (ή η ζωντ�
 msgid "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
 msgstr "Η απόδειξη λιανικής (11.1) που πιστώνει αυτό το παραστατικό. Η ΑΑΔΕ δεν συνδέει ένα 11.4 με την απόδειξή του, οπότε η σύνδεση τηρείται μόνο εδώ."
 
-msgid "The retail receipt (11.1) with movement indication whose parcel came back undelivered. A receipt declares one movement, so it has one return receipt."
-msgstr "Η απόδειξη λιανικής (11.1) με ένδειξη διακίνησης, το δέμα της οποίας επέστρεψε χωρίς να παραδοθεί. Κάθε απόδειξη δηλώνει μία διακίνηση, άρα έχει ένα δελτίο παραλαβής επιστροφής."
+msgid "The retail receipt (11.1) with movement indication whose parcel came back undelivered. A receipt declares one movement, so it has one return receipt at a time."
+msgstr "Η απόδειξη λιανικής (11.1) με ένδειξη διακίνησης, το δέμα της οποίας επέστρεψε χωρίς να παραδοθεί. Κάθε απόδειξη δηλώνει μία διακίνηση, άρα έχει ένα δελτίο παραλαβής επιστροφής κάθε φορά."
+
+#, python-format
+msgid "The return receipt of order #%(order_id)s was canceled in myDATA. Only you can issue another."
+msgstr "Το δελτίο παραλαβής επιστροφής της παραγγελίας #%(order_id)s ακυρώθηκε στο myDATA. Μόνο εσείς μπορείτε να εκδώσετε άλλο."
 
 msgid "The returned units were restocked."
 msgstr "Τα επιστρεφόμενα τεμάχια επανήλθαν στο απόθεμα."
@@ -18363,6 +18405,9 @@ msgstr "Ο μετρητής προβολών μηδενίστηκε για %(cou
 
 msgid "View customers"
 msgstr "Προβολή πελατών"
+
+msgid "View in myDATA"
+msgstr "Προβολή στο myDATA"
 
 msgid "View on the storefront"
 msgstr "Προβολή στο κατάστημα"

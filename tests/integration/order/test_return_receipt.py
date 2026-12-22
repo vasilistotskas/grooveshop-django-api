@@ -52,8 +52,6 @@ from shipping_acs.services.tracking import AcsTracking
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
 from shipping_boxnow.services.tracking import BoxNowTracking
 from tests.integration.order.test_receipt_with_movement import (
-    LOADING,
-    SELLER,
     _acs_order,
     _issue,
     _notes,
@@ -63,53 +61,19 @@ from tests.integration.order.test_receipt_with_movement import (
     _unanswered,
 )
 from tests.utils.concurrency import race
-from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata import LOADING, FakeAade, mydata_enabled
 
-pytestmark = pytest.mark.django_db
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.usefixtures("returns_in_force"),
+]
 
 LOCKER = "apm-1103"
 
 
-@pytest.fixture(autouse=True)
-def _in_force(settings):
-    """The duty started before today, whatever day the suite runs."""
-    settings.MYDATA_RETURN_RECEIPTS_FROM = timezone.localdate()
-
-
-@pytest.fixture(autouse=True)
-def _no_weasyprint():
-    with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
-        return_value=b"%PDF-1.4 test",
-    ):
-        yield
-
-
-@pytest.fixture(autouse=True)
-def _dispatch_point(db):
-    for name, value in (LOADING | SELLER).items():
-        Setting.objects.update_or_create(
-            name=name,
-            defaults={"value_type": "string", "value_string": value},
-        )
-
-
-@pytest.fixture
-def aade():
-    """A store the platform issues for, and the AADE it sends to."""
-    with mydata_enabled(), FakeAade() as fake:
-        yield fake
-
-
-@pytest.fixture
-def commit(django_capture_on_commit_callbacks):
-    """Run a block and then what it left for after the commit."""
-    return lambda: django_capture_on_commit_callbacks(execute=True)
-
-
-def _acs_reports(shipment: AcsShipment, *, returned: bool, delivered=True):
-    """One poll of ACS, whose summary sets ``delivery_flag`` for the delivery
-    back to the sender too."""
+def _acs_client(*, returned: bool, delivered: bool = True) -> MagicMock:
+    """ACS, whose summary sets ``delivery_flag`` for the delivery back to the
+    sender too."""
     client = MagicMock()
     client.return_value.tracking_summary.return_value = {
         "shipment_status": "7" if returned else "5",
@@ -117,6 +81,12 @@ def _acs_reports(shipment: AcsShipment, *, returned: bool, delivered=True):
         "returned_flag": "1" if returned else "0",
     }
     client.return_value.tracking_details.return_value = []
+    return client
+
+
+def _acs_reports(shipment: AcsShipment, *, returned: bool, delivered=True):
+    """One poll of ACS."""
+    client = _acs_client(returned=returned, delivered=delivered)
     with patch("shipping_acs.client.AcsClient", client):
         AcsTracking.poll_shipment_tracking(shipment)
 
@@ -369,12 +339,13 @@ class TestAReturnAfterTheDelivery:
     def test_a_carrier_that_contradicts_the_order_is_noted_for_staff(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
-        order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        shipment, _invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
+        order = Order.objects.get(pk=shipment.order_id)
         with commit():
             _mark(order, OrderStatus.DELIVERED)
 
         with commit():
-            _acs_reports(order.acs_shipment, returned=True)
+            _boxnow_webhook(shipment, "returned")
 
         assert aade.returns == []
         [note] = [n for n in _notes(order) if "return receipt" in n]
@@ -871,6 +842,7 @@ class TestClosingTheMovement:
     ):
         order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
         Invoice.objects.filter(pk=invoice.pk).update(mydata_qr_url="")
+        aade.lists_qr = False
 
         with commit():
             _mark(order, OrderStatus.RETURNED)
@@ -880,6 +852,25 @@ class TestClosingTheMovement:
         assert aade.close_asked == []
         assert any("no myDATA QR address" in note for note in _notes(order))
         assert list(ReturnReceipt.objects.to_check()) == [receipt]
+
+    def test_a_missing_qr_address_is_read_from_aades_listing(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        """Its MARK was recovered from a listing that carried no address. It
+        is looked for again, so staff are never left with a movement that
+        cannot be closed."""
+        order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        qr_url = invoice.mydata_qr_url
+        Invoice.objects.filter(pk=invoice.pk).update(mydata_qr_url="")
+
+        with commit():
+            _mark(order, OrderStatus.RETURNED)
+
+        invoice.refresh_from_db()
+        assert invoice.mydata_qr_url == qr_url
+        assert aade.closed == [qr_url]
+        receipt = ReturnReceipt.objects.get(order=order)
+        assert receipt.movement_closed_at is not None
 
     def test_one_still_waiting_for_its_courier_a_day_later_needs_a_look(
         self, aade, commit, django_capture_on_commit_callbacks

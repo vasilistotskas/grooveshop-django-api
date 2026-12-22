@@ -1,17 +1,25 @@
-from django.contrib import admin
+from django import urls
+from django.contrib import admin, messages
+from django.http import HttpRequest, HttpResponse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateFilter,
 )
-from unfold.decorators import display
+from unfold.dataclasses import ActionDialog
+from unfold.decorators import action, display
+from unfold.enums import ActionVariant
 
 from admin.base import BaseModelAdmin
 from admin.displays import change_link
+from admin.responses import hx_redirect
+from order.admin.order import OrderAdmin
 from order.admin.variants import MYDATA_STATUS_VARIANT
+from order.models.invoice import MyDataStatus
 from order.models.order import Order
 from order.models.return_receipt import ReturnReceipt
+from order.tasks.returns import cancel_mydata_return
 
 
 class ReturnMovementFilter(DropdownFilter):
@@ -46,8 +54,11 @@ class ReturnReceiptAdmin(BaseModelAdmin):
 
     Like the receipts, a tax record: browse and search only.
     ``OrderAdmin``'s "Record returned parcel (myDATA)" sends again one AADE
-    refused, and asks again for a movement it did not close.
+    refused, and asks again for a movement it did not close. "Cancel in
+    myDATA" on its own page is for one issued in error.
     """
+
+    actions_detail = ["cancel_in_mydata"]
 
     list_display = (
         "return_number",
@@ -93,6 +104,7 @@ class ReturnReceiptAdmin(BaseModelAdmin):
         "mydata_uid",
         "mydata_mark",
         "mydata_page",
+        "mydata_cancellation_mark",
         "mydata_error_code",
         "mydata_error_message",
         "mydata_submitted_at",
@@ -135,6 +147,7 @@ class ReturnReceiptAdmin(BaseModelAdmin):
                     "mydata_uid",
                     "mydata_mark",
                     "mydata_page",
+                    "mydata_cancellation_mark",
                     "mydata_error_code",
                     "mydata_error_message",
                     "mydata_submitted_at",
@@ -166,7 +179,7 @@ class ReturnReceiptAdmin(BaseModelAdmin):
         return format_html(
             '<a href="{url}" target="_blank" rel="noopener">{label}</a>',
             url=obj.mydata_qr_url,
-            label=_("Open"),
+            label=_("View in myDATA"),
         )
 
     @display(
@@ -189,3 +202,66 @@ class ReturnReceiptAdmin(BaseModelAdmin):
         if obj.movement_closed_at is not None:
             return "closed", _("Closed")
         return "open", _("Open")
+
+    def has_cancel_in_mydata_permission(self, request, object_id=None) -> bool:
+        """Who may cancel a return receipt in myDATA: the rule of the credit
+        document's own cancel
+        (``RetailCreditAdmin.has_cancel_in_mydata_permission``)."""
+        return request.user.has_perm(
+            "order.change_returnreceipt"
+        ) and OrderAdmin._issues_receipts(request)
+
+    @action(
+        description=_("Cancel in myDATA (issued in error)"),
+        variant=ActionVariant.DANGER,
+        icon="cancel",
+        permissions=["cancel_in_mydata"],
+        dialog=ActionDialog(
+            title=_("Cancel the return receipt in myDATA"),
+            description=_(
+                "Cancels this return receipt at AADE. It cannot be undone. "
+                "Only for one issued in error. You can then record the "
+                "returned parcel again."
+            ),
+        ),
+    )
+    def cancel_in_mydata(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Schedule a ``CancelInvoice`` for this return receipt's MARK, one
+        at a time like a credit document's."""
+        change_url = urls.reverse(
+            "admin:order_returnreceipt_change", args=[object_id]
+        )
+        receipt = ReturnReceipt.objects.filter(pk=object_id).first()
+        if receipt is None:
+            messages.error(request, _("Return receipt not found."))
+            return hx_redirect(change_url)
+        if receipt.mydata_status == MyDataStatus.CANCELED:
+            messages.warning(
+                request,
+                _("Return receipt %(number)s is already canceled in myDATA.")
+                % {"number": receipt.return_number},
+            )
+            return hx_redirect(change_url)
+        if not receipt.mydata_mark:
+            messages.warning(
+                request,
+                _(
+                    "Return receipt %(number)s has no myDATA MARK - nothing "
+                    "to cancel."
+                )
+                % {"number": receipt.return_number},
+            )
+            return hx_redirect(change_url)
+
+        cancel_mydata_return.delay(receipt.pk)
+        messages.success(
+            request,
+            _(
+                "Scheduled myDATA cancellation for return receipt "
+                "%(number)s (MARK %(mark)s)."
+            )
+            % {"number": receipt.return_number, "mark": receipt.mydata_mark},
+        )
+        return hx_redirect(change_url)

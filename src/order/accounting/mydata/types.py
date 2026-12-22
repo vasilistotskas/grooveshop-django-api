@@ -132,9 +132,14 @@ ERROR_MARK_NOT_FOUND = "301"
 ERROR_MOVEMENT_COMPLETED = "826"
 ERRORS_COURIER_HAS_NOT_DECLARED = frozenset({"827", "828"})
 
-# Our own code: the receipt's row holds no AADE QR address, which is the one
-# thing ``ConfirmDeliveryReturn`` names a movement by.
+# Our own code: AADE's QR address of the receipt, the one thing
+# ``ConfirmDeliveryReturn`` names a movement by, is not on its row and AADE's
+# listing has none either.
 ERROR_NO_QR = "NO_QR"
+
+# Our own code: the receipt a return receipt names was canceled in myDATA, so
+# there is no movement left to return.
+ERROR_RECEIPT_CANCELED = "RECEIPT"
 
 # Our own code: the receipt names a pickup point whose address the
 # carrier's catalogue does not hold yet (``shipping.interfaces.

@@ -46,20 +46,29 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 | ACS `returned`, BOX NOW `returned` | `RETURNED` | issued, whatever the order's status |
 | ACS or BOX NOW `delivered` | `DELIVERED` | none |
 | ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost` | `NOT_BACK` | none yet, and an order note says so |
+| BOX NOW `canceled` | `NEVER_LEFT` | none, and staff cannot issue one: BOX NOW cancels a parcel only before the pickup |
+| ACS `canceled` | `UNCLEAR` | none by itself: a voucher can be retired before the pickup or on the road, so an order note asks staff to decide |
 | anything else | not said | issued when staff mark the order as returned |
 
 - **An order need not be RETURNED.** One canceled while its parcel could not be
-  stopped stays CANCELED, and its parcel comes back all the same.
+  stopped stays CANCELED, and its parcel comes back all the same. The ACS poll
+  leaves finished orders alone, except such a one: while its receipt stands in
+  myDATA with its movement, it is polled for `RETURNED_PARCEL_WATCH_DAYS` (60)
+  after the cancel (`watched_return_q`, `src/shipping_acs/tasks/tracking.py`).
+  Staff can also issue its return receipt from the order, which cannot be marked
+  as returned.
 - **RETURNED does not mean the parcel is back.** BOX NOW's `expired` makes the
   order RETURNED when nobody collected it in time. The receipt waits for
-  `returned`. The poll stops at `expired` (a final state,
-  `src/shipping_boxnow/tasks.py`), so that event comes by webhook only. Staff
-  issue it from the order if it never comes.
-- **When ACS says `returned`.** The receipt is issued at `returned_flag=1`,
-  "returned to sender" in ACS's documentation. In production it arrived
-  together with `delivery_flag=1`, the delivery back. The goods can still reach
-  the store some days later ([§5.1](shipping-acs.md)), and the receipt is then
-  dated before that day.
+  `returned`, by webhook or by the poll, which asks about an expired parcel
+  every `BOXNOW_EXPIRED_POLL_HOURS` (6) until `RETURNED_PARCEL_WATCH_DAYS` after
+  its last event. Staff issue it from the order if it never comes.
+- **When ACS says `returned`.** Α.1123/2024 art. 7 par. 6 has the 10.2 issued
+  «κατά την επιστροφή» of the goods, so the state is `returned` only with
+  `returned_flag=1` **and** `delivery_flag=1`, the delivery back. **This is our
+  reading**: ACS documents `returned_flag` as "returned to sender" and does not
+  document the pair, which is how it arrived in production. `returned_flag=1`
+  alone is a parcel on its way back: the shipment keeps its state, the poll goes
+  on, and nothing is issued ([§5.1](shipping-acs.md)).
 
 Three cases have an answer of their own:
 
@@ -82,15 +91,37 @@ Three cases have an answer of their own:
 The carrier's poll, its webhook, staff marking the order, the receipt's own
 registration (the parcel can be back before an outage ends) and its release
 from a cancel hold may all ask at once. `create_return_receipt` decides and
-writes under the order's row lock, and `ReturnReceipt.invoice` is one-to-one, so
-the database refuses a second row. The number (`RET-YYYY-NNNNNN`,
+writes under the order's row lock, and the constraint
+`returnrcpt_one_live_per_receipt` has the database refuse a second row of a
+receipt that is not canceled. The number (`RET-YYYY-NNNNNN`,
 `ReturnCounter`) is taken in the same transaction, so the series
 (`MYDATA_RETURN_SERIES_PREFIX`, `GRVR-2027`) keeps no gap.
 
 The carriers send `order_parcel_returned` (`src/order/signals/__init__.py`) when
 they record a parcel back; RETURNED itself is read from `order_status_changed`.
-With `MYDATA_AUTO_SUBMIT` off nothing is issued by itself: staff press "Record
-returned parcel (myDATA)" on the order.
+With `MYDATA_AUTO_SUBMIT` off nothing is issued by itself: an order note asks
+staff to press "Record returned parcel (myDATA)" on the order.
+
+**Owed and never created.** `orders_owing_return_receipt` is the rule above as
+a query. The dashboard's "Returned parcels not recorded in myDATA" counts it, and
+the order list filters by it ("Return receipt: Owed to myDATA"). In a store that
+issues by hand these are the ones to do; in any other, one means that something
+was missed.
+
+## Canceling
+
+- **A return receipt issued in error** is canceled in myDATA from its own page
+  ("Cancel in myDATA (issued in error)", `order.tasks.cancel_mydata_return`), by
+  the rules of the credit document's cancel. Its cancellation MARK is shown
+  there. After that nothing issues another by itself, the carrier's reports
+  included: staff do, from the order.
+- **The retail receipt cannot be canceled under a live return receipt**, one
+  AADE registered or may have. The order's action and the cancel task both
+  refuse and say to cancel the return receipt first.
+- **A return receipt whose retail receipt was canceled first** is never sent: its
+  row is closed as canceled with the code `RECEIPT` and an order note. If an
+  earlier send of it went unanswered, its MARK is looked up before that; found,
+  it stands, its movement is not asked about, and staff are told to cancel it.
 
 ## The document
 
@@ -132,11 +163,17 @@ time (a `cache.lock` claim), and its answer is kept on the row
 | 826, completed already | closed too, with a note that says it was closed already |
 | 827, 828 | the courier has not declared the failed delivery: asked again every `MYDATA_RETURN_CLOSE_RETRY_HOURS` (6) |
 | no answer | retried by the task, then by the sweep |
-| any other code, refused credentials, or no QR address on the receipt (`NO_QR`) | waits for staff |
+| the retail receipt was canceled meanwhile (`RECEIPT`) | not asked: staff cancel the return receipt |
+| any other code, refused credentials, or no QR address (`NO_QR`) | waits for staff |
+
+A receipt whose row has no QR address (its MARK was recovered from a listing
+that carried none) is looked up in `RequestTransmittedDocs` again before each
+ask (`service.recover_qr_url`). `NO_QR` means that AADE lists none either.
 
 Staff see each answer once in the order's notes. The dashboard's "Returned
-parcels to check in myDATA" counts the refused ones and every movement still
-open `MYDATA_RETURN_CLOSE_OVERDUE_HOURS` (24) after the registration
+parcels to check in myDATA" counts the ones AADE refused, refused credentials
+(401, 403) included, and any still unregistered, or with its movement still open,
+`MYDATA_RETURN_CLOSE_OVERDUE_HOURS` (24) later
 (`ReturnReceiptQuerySet.to_check`). Pressing "Record returned parcel (myDATA)"
 again sends or asks again.
 
@@ -157,5 +194,9 @@ open question ends in one of the answers above, never in silence:
   January 2027.** They are planned values in the XSD, both optional. A refusal
   shows like any receipt's
   ([`fiscal-movement-receipts.md`](fiscal-movement-receipts.md)).
+- **Whether `returned_flag` and `delivery_flag` together mean "back in the
+  store"**, our reading of ACS above. If ACS ever sends the first alone for a
+  parcel that is back, the order stays SHIPPED, the staleness watch mails it
+  ([§5.1](shipping-acs.md)), and staff mark it as returned.
 - **What canceling a receipt answers once the courier scanned the parcel.**
   A refusal sends the receipt the credit path, as today.

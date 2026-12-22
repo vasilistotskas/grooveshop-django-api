@@ -1111,15 +1111,15 @@ def send_credit_email(self, credit_id: int) -> bool:
 
 def _cancel_claim_key(order: Order, document) -> str:
     """One claim per document. A receipt shares the settle path's key, so
-    a staff cancel and ``settle_canceled_receipt`` exclude each other; a
-    credit document has a key of its own."""
+    a staff cancel and ``settle_canceled_receipt`` exclude each other; every
+    other document has a key of its own, by its kind and id."""
 
     if isinstance(document, Invoice):
         return _settle_claim_key(order.id)
-    return f"mydata:cancel_credit:{document.pk}"
+    return f"mydata:cancel:{document._meta.model_name}:{document.pk}"
 
 
-def _cancel_registered_document(task, order: Order, document) -> bool:
+def cancel_registered_document(task, order: Order, document) -> bool:
     """Send ``CancelInvoice`` for a registered document issued in error.
 
     One cancel per document at a time: a claim (``cache.lock``,
@@ -1174,6 +1174,26 @@ def _send_cancellation(task, order: Order, document) -> bool:
             "myDATA cancellation skipped for order #%s — %s has no MARK",
             order.id,
             document.document_number,
+        )
+        return False
+
+    if isinstance(document, Invoice) and (
+        returned := return_documents.return_receipt_to_cancel_first(document)
+    ):
+        logger.warning(
+            "myDATA cancellation of %s (order #%s) refused - return receipt "
+            "%s names it",
+            document.document_number,
+            order.id,
+            returned.return_number,
+        )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"{document.document_number} was not canceled in myDATA: "
+                f"return receipt {returned.return_number} names it. Cancel "
+                "the return receipt in myDATA first."
+            ),
         )
         return False
 
@@ -1233,7 +1253,7 @@ def cancel_mydata_invoice(self, order_id: int) -> bool:
     invoice = getattr(order, "invoice", None)
     if invoice is None:
         return False
-    return _cancel_registered_document(self, order, invoice)
+    return cancel_registered_document(self, order, invoice)
 
 
 @celery_app.task(
@@ -1254,4 +1274,4 @@ def cancel_mydata_credit(self, credit_id: int) -> bool:
     )
     if credit is None:
         return False
-    return _cancel_registered_document(self, credit.order, credit)
+    return cancel_registered_document(self, credit.order, credit)

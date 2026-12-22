@@ -30,6 +30,7 @@ from order.admin.order_filters import (
     PaymentReviewFilter,
     RecentOrdersFilter,
     RefundOwedFilter,
+    ReturnReceiptOwedFilter,
     WholesaleOrderFilter,
 )
 from order.admin.order_fiscal_actions import OrderFiscalActionsMixin
@@ -153,6 +154,7 @@ class OrderAdmin(
         PaymentReviewFilter,
         RefundOwedFilter,
         OverchargedFilter,
+        ReturnReceiptOwedFilter,
         BooksFilter,
         ChargebackDecisionFilter,
         FollowUpFilter,

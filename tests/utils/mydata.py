@@ -33,6 +33,18 @@ AADE_NS = "{http://www.aade.gr/myDATA/invoice/v1.0}"
 ISSUER_VAT = "123456789"
 FIRST_MARK = 400000000000001
 
+#: A store's dispatch point, which makes its receipts declare the movement.
+LOADING = {
+    "MYDATA_LOADING_STREET": "Τατοΐου",
+    "MYDATA_LOADING_NUMBER": "5",
+    "MYDATA_LOADING_POSTAL_CODE": "14561",
+    "MYDATA_LOADING_CITY": "Κηφισιά",
+}
+
+
+#: The store's name, which a receipt with movement names its issuer by.
+SELLER = {"INVOICE_SELLER_NAME": "Κατάστημα ΑΕ"}
+
 READY_CONFIG = MyDataConfig(
     enabled=True,
     fhm_exemption_ground="ΠΟΛ.1002/2014 (test fixture)",
@@ -194,6 +206,8 @@ class FakeAade:
         self.close_asked: list[str] = []
         self.closed: list[str] = []
         self.close_refusals: list[str | Exception] = []
+        #: Whether the listing carries the QR address of what it sent.
+        self.lists_qr = True
         self._next = FIRST_MARK
         self._patches = [
             mock.patch(
@@ -302,6 +316,11 @@ class FakeAade:
         }
         invoices = "".join(
             f"<invoice><uid>{uid}</uid><mark>{mark}</mark>"
+            + (
+                f"<qrCodeUrl>https://www1.aade.gr/mydata/qr/{mark}</qrCodeUrl>"
+                if self.lists_qr and mark in self.marks
+                else ""
+            )
             + (
                 f"<cancelledByMark>{self.cancellations[mark]}</cancelledByMark>"
                 if mark in self.cancellations

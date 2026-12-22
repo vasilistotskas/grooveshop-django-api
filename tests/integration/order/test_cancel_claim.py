@@ -1,6 +1,6 @@
 """One myDATA cancel per document at a time.
 
-``_cancel_registered_document`` sends ``CancelInvoice`` for a document staff
+``cancel_registered_document`` sends ``CancelInvoice`` for a document staff
 issued in error. Two confirmed clicks, or a staff cancel racing the
 automatic settle of a canceled order's receipt, must not send it twice:
 the cancel takes a claim per document (a receipt's is the settle path's own

@@ -565,6 +565,28 @@ def find_cancellation_mark(invoice: Any) -> int | None:
     return None
 
 
+def recover_qr_url(invoice: Any) -> str:
+    """AADE's QR address of a registered *invoice* whose row holds none (its
+    MARK was recovered from a listing that carried none), looked for in
+    ``RequestTransmittedDocs`` again and stored. Empty when AADE lists none.
+    Raises ``MyDataTransportError`` when AADE cannot be asked."""
+    config = load_config()
+    date_from, date_to = _issue_window(invoice.issue_date)
+    for page in _requested_pages(
+        MyDataClient(config),
+        entity_vat_number=_resolve_issuer_vat(),
+        after_mark=invoice.mydata_mark - 1,
+        date_from=date_from,
+        date_to=date_to,
+    ):
+        for doc in page.docs:
+            if doc.invoice_mark == invoice.mydata_mark and doc.qr_code_url:
+                invoice.mydata_qr_url = doc.qr_code_url
+                invoice.save(update_fields=["mydata_qr_url", "updated_at"])
+                return doc.qr_code_url
+    return ""
+
+
 def _issue_window(issue_date: date) -> tuple[date, date]:
     """The ``RequestTransmittedDocs`` date window of a document: a day
     either side of its issue date. AADE filters on the issue date, and the

@@ -22,10 +22,12 @@ from order.accounting.mydata import (
     MyDataValidationError,
 )
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata import service as mydata_service
 from order.accounting.mydata.delivery_return import confirm_delivery_return
 from order.accounting.mydata.types import (
     ERROR_MOVEMENT_COMPLETED,
     ERROR_NO_ANSWER,
+    ERROR_RECEIPT_CANCELED,
     ERRORS_COURIER_HAS_NOT_DECLARED,
 )
 from order.accounting.return_documents import create_return_receipt
@@ -82,7 +84,8 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
 
     Closing waits for the registration, so a refused return receipt leaves
     the movement open in myDATA, where the goods still are on their way for
-    all AADE knows."""
+    all AADE knows. One whose retail receipt was canceled in myDATA
+    meanwhile is withdrawn instead (:func:`_withdraw`)."""
     receipt = (
         ReturnReceipt.objects.select_related("order", "invoice")
         .filter(pk=receipt_id)
@@ -94,7 +97,10 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
             receipt_id,
         )
         return False
-    if receipt.mydata_mark is None:
+    if receipt.mydata_mark is None and not _receipt_stands(receipt):
+        if not _withdraw(receipt):
+            return False
+    elif receipt.mydata_mark is None:
         response = fiscal.submit_document_to_mydata(
             self, receipt.order, receipt
         )
@@ -169,7 +175,18 @@ def _close_returned_movement(receipt_id: int) -> str:
     if not config.is_ready():
         return "mydata_not_ready"
     number = receipt.invoice.invoice_number
+    if not _receipt_stands(receipt):
+        return _record_refusal(
+            receipt,
+            MyDataValidationError(
+                "the receipt was canceled in myDATA, so it has no movement "
+                "to close",
+                code=ERROR_RECEIPT_CANCELED,
+            ),
+        )
     try:
+        if not receipt.invoice.mydata_qr_url:
+            mydata_service.recover_qr_url(receipt.invoice)
         response = confirm_delivery_return(receipt.invoice, config)
     except MyDataTransportError as exc:
         _record_answer(receipt, code=ERROR_NO_ANSWER, message=exc.message)
@@ -197,6 +214,70 @@ def _close_returned_movement(receipt_id: int) -> str:
     return "closed"
 
 
+def _receipt_stands(receipt: ReturnReceipt) -> bool:
+    """Whether AADE still holds the retail receipt that *receipt* names."""
+    return receipt.invoice.mydata_status == MyDataStatus.CONFIRMED
+
+
+def _withdraw(receipt: ReturnReceipt) -> bool:
+    """The retail receipt *receipt* names was canceled in myDATA before this
+    one was registered: it is never sent, and is closed as canceled, its
+    number used. Returns whether AADE holds it after all.
+
+    A send of it that AADE did not answer may have registered it, so its MARK
+    is looked up first. Found, it stands until staff cancel it (closing its
+    movement says so); not decided yet, the sweep asks again."""
+    if ReturnReceipt.objects.held_by_aade().filter(pk=receipt.pk).exists():
+        asked_at = timezone.now()
+        try:
+            verdict = mydata_service.look_up_mark(receipt)
+        except MyDataAuthError:
+            verdict = mydata_service.MarkLookup.UNKNOWN
+        if verdict is mydata_service.MarkLookup.FOUND:
+            return True
+        deadline = receipt.mydata_send_deadline
+        if verdict is mydata_service.MarkLookup.UNKNOWN or (
+            deadline is not None and asked_at < deadline
+        ):
+            # To the back of the sweep.
+            receipt.save(update_fields=["updated_at"])
+            return False
+    number = receipt.invoice.invoice_number
+    with transaction.atomic():
+        locked = (
+            ReturnReceipt.objects.live()
+            .select_for_update()
+            .filter(pk=receipt.pk, mydata_mark__isnull=True)
+            .first()
+        )
+        if locked is None:
+            return False
+        locked.mydata_status = MyDataStatus.CANCELED
+        locked.mydata_error_code = ERROR_RECEIPT_CANCELED
+        locked.mydata_error_message = (
+            f"Never sent: receipt {number} was canceled in myDATA first."
+        )
+        locked.mydata_unanswered_since = None
+        locked.save(
+            update_fields=[
+                "mydata_status",
+                "mydata_error_code",
+                "mydata_error_message",
+                "mydata_unanswered_since",
+                "updated_at",
+            ]
+        )
+        OrderHistory.log_note(
+            order=receipt.order,
+            note=(
+                f"Return receipt {receipt.return_number} was not sent to "
+                f"myDATA: receipt {number}, whose parcel it returns, was "
+                "canceled there first."
+            ),
+        )
+    return False
+
+
 def _record_refusal(
     receipt: ReturnReceipt, exc: MyDataAuthError | MyDataValidationError
 ) -> str:
@@ -221,13 +302,21 @@ def _record_refusal(
         )
     if not told_before:
         number = receipt.invoice.invoice_number
-        what_next = (
-            "The courier has not declared the failed delivery in myDATA yet. "
-            "It is asked again automatically."
-            if waiting
-            else "It is not asked again automatically. Once the reason is "
-            'dealt with, press "Record returned parcel (myDATA)".'
-        )
+        if waiting:
+            what_next = (
+                "The courier has not declared the failed delivery in myDATA "
+                "yet. It is asked again automatically."
+            )
+        elif exc.code == ERROR_RECEIPT_CANCELED:
+            what_next = (
+                f"Cancel return receipt {receipt.return_number} in myDATA "
+                "too, from its own page under Return Receipts."
+            )
+        else:
+            what_next = (
+                "It is not asked again automatically. Once the reason is "
+                'dealt with, press "Record returned parcel (myDATA)".'
+            )
         OrderHistory.log_note(
             order=receipt.order,
             note=(
@@ -275,6 +364,26 @@ def _save_while_open(receipt: ReturnReceipt, **values: Any) -> None:
         for field, value in values.items():
             setattr(locked, field, value)
         locked.save(update_fields=[*values, "updated_at"])
+
+
+@celery_app.task(
+    name="order.tasks.cancel_mydata_return",
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    default_retry_delay=300,
+)
+def cancel_mydata_return(self, receipt_id: int) -> bool:
+    """Send a ``CancelInvoice`` for a return receipt issued in error (admin
+    only). Staff may then issue another."""
+    receipt = (
+        ReturnReceipt.objects.select_related("order")
+        .filter(pk=receipt_id)
+        .first()
+    )
+    if receipt is None:
+        return False
+    return fiscal.cancel_registered_document(self, receipt.order, receipt)
 
 
 def queue_unfinished_returns(*, untouched_since: datetime, batch: int) -> int:

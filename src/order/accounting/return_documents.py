@@ -18,6 +18,10 @@ came back *undelivered*:
 * the carrier has not said how the parcel ended and staff marked the order
   as returned.
 
+Staff may also say it themselves (``by_staff``), for a parcel its carrier has
+not reported back, once the order is over: returned, or canceled with its
+receipt still in force. A canceled order cannot be marked as returned.
+
 **What is not this case.**
 
 * A return after the delivery. An order that was ever delivered, by its
@@ -27,6 +31,9 @@ came back *undelivered*:
   pickup point and still to be brought back. The order is RETURNED by then,
   so its notes say why no return receipt was issued. The carrier's report
   that the parcel is back issues it, or staff do once they have it.
+* A parcel that never left: BOX NOW cancels one only before the pickup. For a
+  canceled ACS voucher nobody can tell from its record, so the order's notes
+  ask staff to decide.
 * Part of a parcel. A carrier brings back a parcel whole, so the return
   receipt declares every good the receipt declared, with the same
   quantities, whatever was refunded since: a refund before the return took
@@ -39,16 +46,19 @@ names the other.
 
 **Once per parcel.** Polls, webhooks, staff and the receipt's own
 registration may all ask at the same time. The row is created under the
-order's lock, and ``ReturnReceipt.invoice`` is unique.
+order's lock, and the database holds one live row per receipt. After staff
+canceled one in myDATA, nothing issues another by itself: they do.
 """
 
 from __future__ import annotations
 
 import logging
+from datetime import date, datetime, time, timedelta
 from enum import Enum
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
@@ -70,6 +80,9 @@ logger = logging.getLogger(__name__)
 #: is reached from RETURNED alone.
 _RETURNED_STATUSES = frozenset({OrderStatus.RETURNED, OrderStatus.REFUNDED})
 
+#: The statuses at which staff may say that the parcel is back.
+_OVER_STATUSES = _RETURNED_STATUSES | {OrderStatus.CANCELED}
+
 
 class _Parcel(Enum):
     """Where the parcel of a receipt is, for its return receipt."""
@@ -77,6 +90,8 @@ class _Parcel(Enum):
     BACK = "back"
     WAS_DELIVERED = "was_delivered"
     NOT_WITH_THE_STORE = "not_with_the_store"
+    NEVER_LEFT = "never_left"
+    UNCLEAR = "unclear"
     NOT_RETURNED = "not_returned"
 
 
@@ -87,26 +102,28 @@ def _where_is_the_parcel(order: Order) -> _Parcel:
         or OrderHistory.objects.deliveries().filter(order=order).exists()
     ):
         return _Parcel.WAS_DELIVERED
-    if outcome is ParcelOutcome.RETURNED:
-        return _Parcel.BACK
-    if outcome is ParcelOutcome.NOT_BACK:
-        return _Parcel.NOT_WITH_THE_STORE
+    match outcome:
+        case ParcelOutcome.RETURNED:
+            return _Parcel.BACK
+        case ParcelOutcome.NOT_BACK:
+            return _Parcel.NOT_WITH_THE_STORE
+        case ParcelOutcome.NEVER_LEFT:
+            return _Parcel.NEVER_LEFT
+        case ParcelOutcome.UNCLEAR:
+            return _Parcel.UNCLEAR
     if order.status in _RETURNED_STATUSES:
         return _Parcel.BACK
     return _Parcel.NOT_RETURNED
 
 
 def _declares_a_movement(invoice: Invoice | None) -> bool:
-    """Whether AADE holds *invoice* as a movement document in force."""
+    """Whether AADE holds *invoice* as a movement document in force. One set
+    aside for a cancel is asked about again by its release."""
     return (
         invoice is not None
-        and bool(invoice.movement)
-        and invoice.mydata_mark is not None
-        and invoice.mydata_status == MyDataStatus.CONFIRMED
-        # Set aside to be canceled in myDATA: whether it stands is decided
-        # by the courier's answer (``tasks.fiscal.settle_canceled_receipt``),
-        # and its release asks again.
-        and invoice.cancel_requested_at is None
+        and Invoice.objects.declaring_a_movement()
+        .filter(pk=invoice.pk)
+        .exists()
     )
 
 
@@ -114,9 +131,8 @@ def return_receipt_refusal(
     order: Order, invoice: Invoice | None, *, by_staff: bool = False
 ) -> str | None:
     """Why no return receipt is issued for *order* now, or ``None`` when one
-    is. Staff (*by_staff*) answer for a parcel their carrier last reported
-    lost or expired: once the order is marked as returned, they may say it
-    is in the store after all."""
+    is. Staff (*by_staff*) answer for a parcel its carrier did not report
+    back, and may issue again after they canceled one in myDATA."""
     starts = settings.MYDATA_RETURN_RECEIPTS_FROM
     if timezone.localdate() < starts:
         return _(
@@ -127,16 +143,31 @@ def return_receipt_refusal(
             "Order #%(order_id)s has no receipt with movement of goods "
             "registered in myDATA, so there is no movement to return."
         ) % {"order_id": order.pk}
+    if (
+        not by_staff
+        and ReturnReceipt.objects.filter(
+            invoice=invoice, mydata_status=MyDataStatus.CANCELED
+        ).exists()
+    ):
+        return _(
+            "The return receipt of order #%(order_id)s was canceled in "
+            "myDATA. Only you can issue another."
+        ) % {"order_id": order.pk}
     parcel = _where_is_the_parcel(order)
+    if parcel is _Parcel.NEVER_LEFT:
+        return _(
+            "The parcel of order #%(order_id)s was canceled before the "
+            "carrier took it. It never left the store, so there is no "
+            "movement to return."
+        ) % {"order_id": order.pk}
     if parcel is _Parcel.WAS_DELIVERED:
         return _(
             "The parcel of order #%(order_id)s was delivered. Goods returned "
             "after the delivery need no return receipt: the refund issues "
             "the credit document."
         ) % {"order_id": order.pk}
-    if parcel is _Parcel.NOT_RETURNED or (
-        parcel is _Parcel.NOT_WITH_THE_STORE
-        and not (by_staff and order.status in _RETURNED_STATUSES)
+    if parcel is not _Parcel.BACK and not (
+        by_staff and order.status in _OVER_STATUSES
     ):
         return _(
             "The parcel of order #%(order_id)s has not come back. Mark the "
@@ -156,7 +187,7 @@ def create_return_receipt(
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
         invoice = Invoice.objects.filter(order=order).first()
-        existing = ReturnReceipt.objects.filter(invoice=invoice).first()
+        existing = ReturnReceipt.objects.live().filter(invoice=invoice).first()
         if existing is not None:
             return existing
         refusal = return_receipt_refusal(order, invoice, by_staff=by_staff)
@@ -188,53 +219,152 @@ def request_return_receipt(order_id: int) -> None:
         )
 
 
+#: What the order's notes say of a returned order whose return receipt was
+#: not issued, by where its parcel is.
+_WHY_NONE = {
+    _Parcel.NOT_WITH_THE_STORE: (
+        "No return receipt (10.2) was issued in myDATA: the carrier reports "
+        "the parcel as lost, missing or not collected, not as back in the "
+        "store. It is issued when the carrier reports the return. If the "
+        'parcel is already in the store, press "Record returned parcel '
+        '(myDATA)".'
+    ),
+    _Parcel.NEVER_LEFT: (
+        "No return receipt (10.2) is owed to myDATA: the parcel was canceled "
+        "before the carrier took it, so it never left the store."
+    ),
+    _Parcel.UNCLEAR: (
+        "No return receipt (10.2) was issued in myDATA: the voucher was "
+        "canceled, and its record does not say whether the carrier had "
+        "already taken the parcel. If it had, and the parcel is back in the "
+        'store, press "Record returned parcel (myDATA)". If it never left, '
+        "nothing is owed."
+    ),
+}
+
+
 def order_marked_returned(order: Order) -> None:
     """The order became RETURNED: issue its return receipt, or leave a note
-    when the carrier says that the goods are not with the store, which is
-    the one RETURNED order staff have to act on later."""
+    that says why none was issued and what staff do."""
     request_return_receipt(order.pk)
-    if (
-        _owes_an_explanation(order)
-        and _where_is_the_parcel(order) is _Parcel.NOT_WITH_THE_STORE
-    ):
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                "No return receipt (10.2) was issued in myDATA: the carrier "
-                "reports the parcel as lost, missing or not collected, not "
-                "as back in the store. It is issued when the carrier "
-                "reports the return. If the parcel is already in the store, "
-                'press "Record returned parcel (myDATA)".'
-            ),
-        )
+    if not _owes_an_explanation(order):
+        return
+    parcel = _where_is_the_parcel(order)
+    if parcel in _WHY_NONE:
+        _note_once(order, parcel.value, _WHY_NONE[parcel])
+    elif parcel is _Parcel.BACK:
+        _ask_staff_to_issue(order)
 
 
 def carrier_returned_parcel(order: Order) -> None:
     """The carrier reported the parcel back at the store: issue its return
-    receipt, or leave a note when the order says that it was delivered, a
+    receipt, or leave a note when staff have to: the store issues by hand,
+    they canceled one before, or the order says that it was delivered, a
     contradiction only a person can settle."""
     request_return_receipt(order.pk)
-    if (
-        _owes_an_explanation(order)
-        and _where_is_the_parcel(order) is _Parcel.WAS_DELIVERED
-    ):
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                "The carrier reports the parcel as returned to the store, "
-                "but this order was marked as delivered, so no return "
-                "receipt (10.2) was issued in myDATA. If it was never "
-                "delivered, ask the store's accountant how to document the "
-                "return."
-            ),
+    if not _owes_an_explanation(order):
+        return
+    parcel = _where_is_the_parcel(order)
+    if parcel is _Parcel.WAS_DELIVERED:
+        _note_once(
+            order,
+            parcel.value,
+            "The carrier reports the parcel as returned to the store, but "
+            "this order was marked as delivered, so no return receipt (10.2) "
+            "was issued in myDATA. If it was never delivered, ask the "
+            "store's accountant how to document the return.",
+        )
+    elif parcel is _Parcel.BACK:
+        _ask_staff_to_issue(order)
+
+
+def _ask_staff_to_issue(order: Order) -> None:
+    """Note a return receipt that is owed and that nothing issues by itself."""
+    receipts = ReturnReceipt.objects.filter(order=order)
+    if receipts.live().exists():
+        return
+    if receipts.exists():
+        _note_once(
+            order,
+            "after_a_cancel",
+            "The parcel is back in the store, and the return receipt issued "
+            "before was canceled in myDATA. To issue another, press "
+            '"Record returned parcel (myDATA)".',
+        )
+    elif not mydata_config.load_config().issues_automatically():
+        _note_once(
+            order,
+            "by_hand",
+            "The parcel came back undelivered and owes myDATA a return "
+            "receipt (10.2). This store issues its documents by hand: press "
+            '"Record returned parcel (myDATA)".',
         )
 
 
+def _note_once(order: Order, about: str, note: str) -> None:
+    """The carrier's report and the order's status tell the same return, so
+    each thing is said once per order."""
+    if not OrderHistory.objects.filter(
+        order=order, change_type="NOTE", new_value__return_receipt=about
+    ).exists():
+        OrderHistory.log_note(order=order, note=note, return_receipt=about)
+
+
 def _owes_an_explanation(order: Order) -> bool:
-    """Whether a return receipt would have been issued by itself had the
-    parcel's story been the usual one."""
+    """Whether the platform would document the return of this order's parcel,
+    by itself or by staff."""
     return (
         timezone.localdate() >= settings.MYDATA_RETURN_RECEIPTS_FROM
-        and mydata_config.load_config().issues_automatically()
+        and mydata_config.load_config().is_ready()
         and _declares_a_movement(Invoice.objects.filter(order=order).first())
     )
+
+
+def orders_owing_return_receipt() -> QuerySet[Order]:
+    """Orders whose return receipt is owed and has no row: the rule of
+    :func:`return_receipt_refusal` as a query, for the dashboard and the
+    order list. In a store that issues by hand it is how they are found; in
+    any other, one means that something was missed. One that staff canceled
+    in myDATA is not owed."""
+    marked_returned = Q(status__in=_RETURNED_STATUSES) & Exists(
+        OrderHistory.objects.status_changes().filter(
+            order=OuterRef("pk"),
+            new_value__status=OrderStatus.RETURNED,
+            created_at__gte=timezone.make_aware(
+                datetime.combine(settings.MYDATA_RETURN_RECEIPTS_FROM, time.min)
+            ),
+        )
+    )
+    return Order.objects.filter(
+        ShippingService.parcel_outcome_q(ParcelOutcome.RETURNED)
+        | (
+            marked_returned
+            & ~ShippingService.parcel_outcome_q(
+                ParcelOutcome.NOT_BACK,
+                ParcelOutcome.NEVER_LEFT,
+                ParcelOutcome.UNCLEAR,
+            )
+        ),
+        ~ShippingService.parcel_outcome_q(ParcelOutcome.DELIVERED),
+        ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk"))),
+        ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),
+        pk__in=Invoice.objects.declaring_a_movement()
+        .filter(issue_date__gte=_first_issue_date())
+        .values("order"),
+    )
+
+
+def _first_issue_date() -> date:
+    """The issue date of the oldest receipt a return receipt can be owed for:
+    a parcel is followed for ``RETURNED_PARCEL_WATCH_DAYS``, so what came back
+    before the duty started is not counted for ever."""
+    return settings.MYDATA_RETURN_RECEIPTS_FROM - timedelta(
+        days=settings.RETURNED_PARCEL_WATCH_DAYS
+    )
+
+
+def return_receipt_to_cancel_first(invoice: Invoice) -> ReturnReceipt | None:
+    """The return receipt that keeps *invoice* from being canceled in myDATA:
+    AADE holds it, or may, and it names the receipt. One AADE never
+    registered does not: it is withdrawn once the receipt is canceled."""
+    return ReturnReceipt.objects.held_by_aade().filter(invoice=invoice).first()

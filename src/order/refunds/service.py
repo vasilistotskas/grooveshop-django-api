@@ -26,7 +26,12 @@ from djmoney.money import Money
 
 from giftcard.services import GiftCardService
 from loyalty.services import LoyaltyService
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import blockers as credit_blockers
+from order.accounting.credit_allocation import pieces as credit_pieces
+from order.accounting.credit_allocation import records as credit_records
+from order.accounting.credit_allocation import reversals as credit_reversals
+from order.accounting.credit_allocation import room as credit_room
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
 from order.enum.withdrawal import OrderWithdrawalStatus
@@ -221,12 +226,12 @@ class RefundService:
             )
         if attempt is not None:
             if LedgerEntries.settle_attempt(attempt, row):
-                credit_allocation.link_attempt(attempt, row)
+                credit_records.link_attempt(attempt, row)
             else:
                 # The refund is another attempt's and carries that attempt's
                 # allocation: this one's money did not move, so it holds no
                 # room and owes no credit.
-                credit_allocation.drop(refund_attempt=attempt)
+                credit_records.drop(refund_attempt=attempt)
         if created:
             # Whoever booked it, the order's unallocated sources are decided
             # now, oldest first: a refund nobody claimed (a provider's
@@ -287,7 +292,7 @@ class RefundService:
                 kind=PaymentTransactionKind.REFUND,
             ).first()
             if refunded is not None:
-                credit_allocation.free_reversed(refunded)
+                credit_reversals.free_reversed(refunded)
             Overcharge.sync_overcharge(order, row)
         return row, created
 
@@ -623,7 +628,7 @@ class RefundService:
             cls._require_resumable(resumed)
             return resumed, None, True
 
-        pieces: list[credit_allocation.Piece] = []
+        pieces: list[credit_pieces.Piece] = []
         if by_lines:
             pieces = plan_pieces(
                 order,
@@ -791,14 +796,14 @@ class RefundService:
                 "%(blockers)s to be settled, so nothing more can be "
                 "refunded until then."
             )
-            % {"blockers": credit_allocation.describe_blockers(order, claims)}
+            % {"blockers": credit_blockers.describe_blockers(order, claims)}
         )
 
     @staticmethod
     def _allocate_claim(
         order: Order,
         attempts: Sequence[RefundAttempt],
-        pieces: Sequence[credit_allocation.Piece] = (),
+        pieces: Sequence[credit_pieces.Piece] = (),
     ) -> None:
         """Fix, now and under the order lock, where the refund sits on the
         receipt's VAT rates: its amount spread over the headroom left at
@@ -811,11 +816,11 @@ class RefundService:
         if pieces:
             RefundService._allocate_lines_claim(order, attempts, pieces)
             return
-        if not credit_allocation.has_rates(order):
+        if not credit_room.has_rates(order):
             # Nothing taxable: nothing is owed, and each claim is marked
             # allocated so the backfill never picks it up.
             for attempt in attempts:
-                credit_allocation.store(
+                credit_records.store(
                     order, [], nothing_owed=True, refund_attempt=attempt
                 )
             return
@@ -852,7 +857,7 @@ class RefundService:
             # does.
             raise RefundService._waiting_error(
                 order,
-                credit_allocation.excess_holders(
+                credit_blockers.excess_holders(
                     order, provider_amount, exclude=ids
                 ),
             )
@@ -864,17 +869,15 @@ class RefundService:
             excess -= taken
         total = sum(owed, Decimal(0))
         allocation = (
-            credit_allocation.allocate_pro_rata(order, total)
-            if total > 0
-            else {}
+            credit_room.allocate_pro_rata(order, total) if total > 0 else {}
         )
         held = sum(allocation.values(), Decimal(0))
         if held < total:
-            if blockers := credit_allocation.room_blockers(
+            if blockers := credit_blockers.room_blockers(
                 order,
                 lambda **held_by: (
                     sum(
-                        credit_allocation.allocate_pro_rata(
+                        credit_room.allocate_pro_rata(
                             order, total, **held_by
                         ).values(),
                         Decimal(0),
@@ -893,11 +896,11 @@ class RefundService:
                 )
                 % {"left": held, "amount": total}
             )
-        per_share = credit_allocation.split_over_shares(
-            credit_allocation.pieces_of(allocation), owed
+        per_share = credit_pieces.split_over_shares(
+            credit_pieces.pieces_of(allocation), owed
         )
         for attempt, share_pieces in zip(attempts, per_share, strict=True):
-            credit_allocation.store(
+            credit_records.store(
                 order,
                 share_pieces,
                 nothing_owed=not share_pieces,
@@ -908,7 +911,7 @@ class RefundService:
     def _allocate_lines_claim(
         order: Order,
         attempts: Sequence[RefundAttempt],
-        pieces: Sequence[credit_allocation.Piece],
+        pieces: Sequence[credit_pieces.Piece],
     ) -> None:
         """Store a refund by lines as what it is: the lines' own pieces
         (order line, kind, VAT rate, units, exact gross from the frozen
@@ -928,11 +931,11 @@ class RefundService:
         holds is refused before any provider is called, as a bare amount
         the headroom cannot hold is."""
         stored = StoredValues.stored_value(order)
-        per_share = credit_allocation.split_over_shares(
+        per_share = credit_pieces.split_over_shares(
             pieces, [a.amount.amount for a in attempts]
         )
         kept = [
-            credit_allocation.scale_pieces(
+            credit_pieces.scale_pieces(
                 share_pieces,
                 StoredValues.split_stored_value(stored, a.amount.amount)[0],
             )
@@ -940,17 +943,17 @@ class RefundService:
             else share_pieces
             for a, share_pieces in zip(attempts, per_share, strict=True)
         ]
-        wanted = credit_allocation.by_rate(
+        wanted = credit_pieces.by_rate(
             piece for share_pieces in kept for piece in share_pieces
         )
-        short = credit_allocation.first_short_rate(order, wanted)
+        short = credit_room.first_short_rate(order, wanted)
         if short is not None:
             # A claim still PENDING may hold the room: the refusal is then
             # "wait", never the final "the receipt holds only".
-            if blockers := credit_allocation.room_blockers(
+            if blockers := credit_blockers.room_blockers(
                 order,
                 lambda **held: (
-                    credit_allocation.first_short_rate(order, wanted, **held)
+                    credit_room.first_short_rate(order, wanted, **held)
                     is not None
                 ),
                 exclude=[a.pk for a in attempts],
@@ -968,7 +971,7 @@ class RefundService:
                 % {"left": left, "rate": rate, "amount": wanted[rate]}
             )
         for attempt, share_pieces in zip(attempts, kept, strict=True):
-            credit_allocation.store(
+            credit_records.store(
                 order,
                 share_pieces,
                 nothing_owed=not share_pieces,
@@ -1358,7 +1361,7 @@ class RefundService:
             if gift_card <= 0 and points <= 0:
                 settled.status = RefundAttemptStatus.DECLINED
                 settled.save(update_fields=["status"])
-                credit_allocation.drop(refund_attempt=settled)
+                credit_records.drop(refund_attempt=settled)
                 response = {
                     "error": str(
                         _(
@@ -1381,11 +1384,11 @@ class RefundService:
             returned = StoredValues.stored_returned_by(order, settled)
             # Only the gift cards are payment the receipt holds: points are
             # a discount and owe no credit document.
-            credit_allocation.scale(gift_card, refund_attempt=settled)
-            credit_allocation.scale_points(
+            credit_records.scale(gift_card, refund_attempt=settled)
+            credit_records.scale_points(
                 Decimal(returned.amount) - gift_card, refund_attempt=settled
             )
-            credit_allocation.mark_moved(timezone.now(), refund_attempt=settled)
+            credit_records.mark_moved(timezone.now(), refund_attempt=settled)
             order_stored_value_returned.send(
                 sender=cls,
                 order=order,

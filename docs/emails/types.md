@@ -91,7 +91,8 @@ moved onto the pipeline are none of its business.
 
 ## Registered types
 
-Declared in `src/order/emails.py`, next to the builders that read the order:
+Declared in `src/order/emails/customer.py`, next to the builders that read the
+order:
 
 | Key | About | Requirement / gates |
 |---|---|---|
@@ -106,7 +107,7 @@ Declared in `src/order/emails.py`, next to the builders that read the order:
 | `team.new_order` | the `Order` | switchable, store staff |
 | `team.dispute_opened`, `team.dispute_lost` | an `OrderDispute` (order, dispute id, provider) | switchable, store staff |
 
-Declared by the carrier apps through `order.emails.shipment_email`
+Declared by the carrier apps through `order.emails.customer.shipment_email`
 (`src/shipping_acs/emails.py`, `src/shipping_boxnow/emails.py`): order
 emails about the order's shipment, previewed from an order through the
 carrier's `shipment_for_order`, with their templates in `emails/order/`:
@@ -227,11 +228,11 @@ the order note, whatever the switch says.
 | `ops.unattributable_cod_payouts` | an `UnattributablePayouts` (counts, payment date) | `src/shipping_acs/emails.py` | `CarrierGate("acs")` |
 | `ops.acs_voucher_request_unknown` | a `VoucherRequestUnknown` (order id, how the request ended) | `src/shipping_acs/emails.py` | `CarrierGate("acs")` |
 | `ops.acs_unrecognised_vouchers` | an `UnrecognisedVouchers` (the voucher numbers ACS named for the first time, the pickup date) | `src/shipping_acs/emails.py` | `CarrierGate("acs")` |
-| `ops.payment_after_cancel` | a `PaymentAfterCancel` | `src/order/emails.py` | |
-| `ops.payment_without_order` | a `PaymentWithoutOrder` (the intent id and what Stripe collected) | `src/order/emails.py` | |
-| `ops.payment_mismatch` | a `PaymentMismatch` | `src/order/emails.py` | |
-| `ops.overcharged` | an `Overcharged` (order, the payment that tipped it, the excess) | `src/order/emails.py` | |
-| `ops.refund_failed` | a `RefundFailed` | `src/order/emails.py` | |
+| `ops.payment_after_cancel` | a `PaymentAfterCancel` | `src/order/emails/ops.py` | |
+| `ops.payment_without_order` | a `PaymentWithoutOrder` (the intent id and what Stripe collected) | `src/order/emails/ops.py` | |
+| `ops.payment_mismatch` | a `PaymentMismatch` | `src/order/emails/ops.py` | |
+| `ops.overcharged` | an `Overcharged` (order, the payment that tipped it, the excess) | `src/order/emails/ops.py` | |
+| `ops.refund_failed` | a `RefundFailed` | `src/order/emails/ops.py` | |
 | `ops.builder_schedule_failed` | a `ScheduleFailed` (a failed scheduled page publish) | `src/builder/emails.py` | |
 | `ops.gift_card_reversal` | a `GiftCardReversal` (the purchase, and what was already spent, or none when only disputed) | `src/giftcard/emails.py` | none |
 | `ops.review_pending` | the `ProductReview` | `src/product/emails.py` | `FeatureGate("product_reviews")` |

@@ -10,8 +10,8 @@ an order each reminder goes out, and
 Who may get one is law, not taste: the reminder is marketing, and Greek law
 3471/2006 art. 11(3) (ePrivacy art. 13(2)) allows it without consent only to
 a customer of the store. So an account gets it with a completed purchase
-here, or with recorded consent (an active newsletter subscription); a guest
-gets it only by ticking the checkout's marketing box
+here; a newsletter subscription is no ground for it, since its consent is to
+news and offers. A guest gets it only by ticking the checkout's marketing box
 (``POST /cart/checkout-reminder``), and nobody else does. ``EmailOptOut``
 wins over all of it, in ``send_email``. A buyer who refused the mail sent
 without consent (``MARKETING_WITHOUT_CONSENT``) gets none as an account; a
@@ -50,7 +50,9 @@ from cart.models import (
     ReminderConsent,
 )
 from cart.reminder_switch import (
+    GUEST_SEQUENCE_REST,
     REMINDER_EMAIL,
+    reminded_for,
     reminder_hours,
     reminders_are_sent,
 )
@@ -64,8 +66,6 @@ from emails.status import NOT_SENT
 from order.inventory.reservations import StockReservations
 from order.models.order import Order
 from tenant import features
-from user.models.account import UserAccount
-from user.models.subscription import SubscriptionTopic, UserSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -74,11 +74,6 @@ logger = logging.getLogger(__name__)
 #: Without it a shopper who follows the link and leaves again would be
 #: reminded from the first step each time.
 SEQUENCE_REST = timedelta(days=1)
-
-#: How long an address a guest typed waits for another sequence, unless it
-#: ordered since; and how long the proof of its consent, which says so, is
-#: kept: as long as the newsletter keeps a sign-up nobody confirmed.
-GUEST_SEQUENCE_REST = timedelta(days=30)
 
 #: The checkout asks for a quote on every change: one visit is written this
 #: often at most, so a step can be this much early.
@@ -93,10 +88,7 @@ def _still_reminded_after(hours: Sequence[int], now: datetime) -> datetime:
     step is past its catch-up time."""
     if not hours:
         return now
-    return now - (
-        timedelta(hours=hours[-1])
-        + timedelta(hours=settings.CHECKOUT_REMINDER_CATCH_UP_HOURS)
-    )
+    return now - reminded_for(hours)
 
 
 def note_checkout_visit(cart: Cart) -> None:
@@ -241,19 +233,6 @@ def forget_guest(address_hash: str) -> None:
     CheckoutVisit.objects.filter(address_hash=address_hash).forget_address()
 
 
-def _may_be_marketed_to(user: UserAccount) -> bool:
-    """Whether the law lets the store send *user* marketing email: a
-    customer who bought here, or one who asked for the newsletter."""
-    return (
-        Order.objects.purchased().filter(user=user).exists()
-        or UserSubscription.objects.filter(
-            user=user,
-            status=UserSubscription.SubscriptionStatus.ACTIVE,
-            topic__category=SubscriptionTopic.TopicCategory.NEWSLETTER,
-        ).exists()
-    )
-
-
 def reminder_recipient(cart: Cart) -> Recipient | None:
     """Who a reminder about *cart* may be sent to, ``None`` when nobody."""
     user = cart.user
@@ -269,7 +248,7 @@ def reminder_recipient(cart: Cart) -> Recipient | None:
     if (
         not user.email
         or not features.feature_on("customer_accounts")
-        or not _may_be_marketed_to(user)
+        or not Order.objects.purchased().filter(user=user).exists()
     ):
         return None
     return customer_of(user)

@@ -119,8 +119,7 @@ marketing_email(
     description=_(
         "Sent to a shopper who left the checkout without ordering, at the "
         "hours the store set. Only to a customer who has bought from the "
-        "store or is subscribed to its newsletter, or to a guest who ticked "
-        "the box at the checkout."
+        "store, or to a guest who ticked the box at the checkout."
     ),
     area="orders",
     templates="emails/cart/checkout_abandoned",

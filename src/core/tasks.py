@@ -1,6 +1,7 @@
 import logging
 import os
 from contextlib import suppress
+from dataclasses import asdict
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TypedDict
@@ -36,6 +37,7 @@ from core.retry import (
     TRANSIENT_ERRORS,
 )
 from core.store_settings import store_setting
+from core.unreferenced_files import sweep
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +337,24 @@ def purge_expired_admin_log_entries() -> dict[str, int]:
             "Purged %s admin log entries older than %s days", deleted, days
         )
     return {"deleted": deleted}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def purge_unreferenced_files() -> dict[str, int]:
+    """Sweep the active store's uploads that no row names any more.
+
+    Reports only, until the store's ``UNREFERENCED_FILES_DELETE_ENABLED`` is
+    on (``core.unreferenced_files``).
+    """
+    return asdict(
+        sweep(delete=store_setting("UNREFERENCED_FILES_DELETE_ENABLED"))
+    )
 
 
 @celery_app.task(

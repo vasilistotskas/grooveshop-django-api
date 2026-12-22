@@ -3,6 +3,14 @@
 
 
 
+## v3.323.1 (2026-12-22)
+
+### Refactoring
+
+* refactor(order): split the fiscal tasks, myDATA service and invoicing (#1205)
+
+Part of the checkpoint 8 module splits: no behaviour change. ([`5747bbe`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5747bbe876262f13b4dc4efbaf278c4bd46de351))
+
 ## v3.323.0 (2026-12-22)
 
 ### Features

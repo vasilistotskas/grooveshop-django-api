@@ -315,6 +315,16 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_admin_log_entries",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "purge-unreferenced-files": {
+            # Fanout: each store's uploads and rows are its own. Removes the
+            # files no row has named for UNREFERENCED_FILE_GRACE_DAYS, in the
+            # stores that switched it on; elsewhere it only counts them.
+            # Weekly: it reads every text column of the store.
+            "task": "tenant.tasks.fanout_purge_unreferenced_files",
+            "schedule": hourly_under_debug(
+                SCHEDULE_PRESETS["weekly_sunday_5am"]
+            ),
+        },
         # Runs in PUBLIC: CachePurgeLog exists only there (every store's
         # purges, tagged by schema_name).
         "purge-expired-cache-purge-logs": {

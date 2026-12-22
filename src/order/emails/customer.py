@@ -1,55 +1,23 @@
-"""The order emails: their types, their builders and their samples.
-
-Each email about an order is an :class:`~emails.types.EmailType`, declared
-here next to the code that reads the order for it (``emails.EmailsConfig``
-imports this module at boot and then freezes the catalogue). A type's
-``build_context`` is the ONE reader of the order for that email: the
-sending task (``emails.send.send_email``) and the admin preview
-(``emails.preview``) both go through ``emails.render.render``,
-so what the preview shows is what the order is sent. A change to what an
-email says is made once.
-
-Every builder runs under ``_email_language(order, language)``: the
-recipient's language is active, so every lazy label in the context
-resolves in it, and the order's translated rows (pay way, country, region)
-are switched to it whatever language they were loaded in. The subject is a
-msgid with plain named fields, filled from the context by the pipeline
-(``emails.render.format_subject``).
-
-A carrier declares its own emails about a shipment in its app
-(``shipping_acs.emails``, ``shipping_boxnow.emails``) through
-:func:`shipment_email`, so this module names no carrier.
-
-What stays with the tasks (``order.tasks``, ``shipping_acs.tasks``,
-``shipping_boxnow.tasks``): choosing WHEN to send (idempotency claims,
-status gates) and the bookkeeping after a send.
-
-Each type has a ``sample``: an unsaved object graph the preview renders
-when no order is chosen. A sample carries its own lines and totals, so
-nothing reads the database for it (``_is_sample``).
+"""The emails about one order (to its customer, and the store staff's
+alerts about it): their builders and their types, ``shipment_email`` for a
+carrier's own among them.
 """
 
 from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Generator, Iterable, Mapping
-from contextlib import contextmanager
-from dataclasses import dataclass
-from datetime import timedelta
+from collections.abc import Callable, Iterable
 from decimal import Decimal
 from html import unescape
 from typing import Any
 
-from django.conf import settings
-from django.utils import timezone, translation
 from django.utils.html import format_html, strip_tags
-from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 from djmoney.money import Money
 
-from core.store_settings import store_setting
+from core import store_settings
 from core.utils.i18n import get_order_language
 from core.utils.sanitize import has_visible_content, resolve_relative_urls
 from core.utils.tenant_urls import (
@@ -58,22 +26,39 @@ from core.utils.tenant_urls import (
     get_tenant_base_url,
     get_tenant_frontend_url,
 )
-from country.models import Country
 from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate, StoreSwitchGate
 from emails.recipients import Recipient, customer_of
 from emails.types import EmailType, Kind, MarketingBasis, RenderEnv
 from order import confirmation_documents
+from order.emails.context import (
+    REVIEW_FORM_FRAGMENT,
+    REVIEW_INVITING_STATUSES,
+    STATUS_EMAIL_KEYS,
+    STRIP_ATTRIBUTE,
+    OrderDispute,
+    email_language,
+    is_paid_online,
+    is_sample,
+    order_lines,
+)
+from order.emails.previews import (
+    ORDER_EMAIL_KEYS,
+    PREVIEW_OBJECTS,
+    sample_credit,
+    sample_dispute,
+    sample_invoice,
+    sample_order,
+    sample_refund,
+    sample_withdrawal,
+    shipment_of,
+)
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models import (
-    Invoice,
     Order,
-    OrderItem,
     OrderWithdrawal,
-    OrderWithdrawalItem,
     PaymentTransaction,
-    RetailCredit,
 )
 from order.payments.payment import payment_provider_label
 from order.payments.payment_ledger import PaymentLedger
@@ -83,125 +68,13 @@ from pay_way.models import PayWay
 from product.models import Product
 from product.models.image import ProductImage
 from product.models.review import ProductReview
-from recommendation.order_email import EmailStrip, order_email_strip
-from shipping.interfaces import get_provider
-from tenant import legal_identity
+from recommendation.order_email import order_email_strip
+from tenant import features, legal_identity
 from tenant.credentials import tenant_site_name
-from tenant.features import feature_on
 
 logger = logging.getLogger(__name__)
 
 TEMPLATE_DIR = "emails/order"
-
-#: The attribute a confirmation's builder leaves on the order: the strip
-#: its mail shows, which the sending task records as an impression once the
-#: mail has gone (``suggestion_strip_of``).
-_STRIP_ATTRIBUTE = "email_suggestion_strip"
-
-#: The key of the email each status change sends. PENDING, PROCESSING and
-#: SHIPPED have none: the confirmation and the shipping notification own
-#: those moments (``order.tasks.send_order_status_update_email``).
-STATUS_EMAIL_KEYS: Mapping[str, str] = {
-    OrderStatus.DELIVERED: "order.delivered",
-    OrderStatus.COMPLETED: "order.completed",
-    OrderStatus.CANCELED: "order.canceled",
-    OrderStatus.RETURNED: "order.returned",
-    OrderStatus.REFUNDED: "order.status_refunded",
-}
-
-
-#: The statuses whose email invites the shopper to review what arrived.
-REVIEW_INVITING_STATUSES = frozenset(
-    {OrderStatus.DELIVERED, OrderStatus.COMPLETED}
-)
-
-#: The fragment the storefront's product page reads to open the review form.
-REVIEW_FORM_FRAGMENT = "#write-review"
-
-
-class NothingToPreview(Exception):
-    """The order has no record this email is about (no refund, no
-    receipt, no shipment ...), so there is nothing real to render."""
-
-
-@dataclass(frozen=True, slots=True)
-class OrderDispute:
-    """What a dispute email is about: the order, the provider's dispute
-    and the provider that raised it."""
-
-    order: Order
-    dispute_id: str
-    provider_code: str
-
-
-# ---------------------------------------------------------------------------
-# Building blocks
-# ---------------------------------------------------------------------------
-
-
-def is_paid_online(order: Order) -> bool:
-    """Whether the order's online payment has been captured: the line
-    between the "payment confirmed" and the "order received" email."""
-    pay_way = order.pay_way
-    return bool(
-        pay_way
-        and PaySettlement(pay_way.settlement) == PaySettlement.ONLINE
-        and order.payment_status == PaymentStatus.COMPLETED
-    )
-
-
-# The translated rows an order email prints through the order:
-# ``{{ order.country }}``, the region, the pay way's name, its payment
-# instructions and its confirmation note.
-_TRANSLATED_RELATIONS = ("pay_way", "country", "region")
-
-
-@contextmanager
-def _email_language(order: Order, language: str) -> Generator[None]:
-    """Build one email in *language*, the order's translated rows included.
-
-    parler fixes a model instance's language when it is loaded, so a pay
-    way or country the sending task loaded before it chose the email's
-    language printed its name and instructions in the worker's language
-    (an English email showed the Greek payment instructions). Every
-    builder enters through here, so how a caller loaded the order no
-    longer decides the language of what the email says.
-    """
-    with translation.override(language):
-        for name in _TRANSLATED_RELATIONS:
-            related = getattr(order, name, None)
-            if related is not None:
-                related.set_current_language(language)
-        yield
-
-
-def _is_sample(order: Order) -> bool:
-    """Whether *order* is a preview sample: never saved, so there is
-    nothing to query for it."""
-    return order._state.adding
-
-
-def _lines(order: Order):
-    """The order's lines, read NOW, in the active language.
-
-    The builders call this under ``translation.override``. parler fixes a
-    model instance's language when it is created, so lines (and their
-    products) a task loaded before the override named every product in the
-    worker's language, whatever language the customer's email is in. A
-    query made here is created in the email's language; the translations
-    are prefetched, so it costs two queries, not one per line. A sample
-    carries its own lines.
-    """
-    if _is_sample(order):
-        return vars(order)["sample_items"]
-    return order.items.select_related("product").prefetch_related(
-        "product__translations"
-    )
-
-
-def suggestion_strip_of(order: Order) -> EmailStrip | None:
-    """The suggestions the confirmation mail built for *order* showed."""
-    return getattr(order, _STRIP_ATTRIBUTE, None)
 
 
 # Where a rich text breaks a line: a ``<br>`` and the end of each block
@@ -309,13 +182,13 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
             extra={"order_id": order.id},
         )
         suggestion_strip = None
-    setattr(order, _STRIP_ATTRIBUTE, suggestion_strip)
+    setattr(order, STRIP_ATTRIBUTE, suggestion_strip)
 
     return {
         **_contract_terms_context(order, env),
         "order_id": order.id,
         "order": order,
-        "items": _lines(order),
+        "items": order_lines(order),
         "suggested_products": (
             suggestion_strip.items if suggestion_strip else []
         ),
@@ -354,7 +227,7 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     attached = {attachment.filename for attachment in env.attachments}
     recorded = order.terms_version_id is not None
     withdrawal_url = withdrawal_function_url(language=language)
-    return_fees = store_setting("RETURN_FEES")
+    return_fees = store_settings.store_setting("RETURN_FEES")
     return {
         "withdrawal_days": order.withdrawal_period_days,
         "withdrawal_url": withdrawal_url,
@@ -383,7 +256,7 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
 
 
 def _confirmation(order: Order, env: RenderEnv) -> dict[str, Any]:
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return _confirmation_context(order, env)
 
 
@@ -398,12 +271,14 @@ def unreviewed_products(order: Order) -> dict[int, Product]:
     lead to a refusal), and for a product the shopper has reviewed already
     (one review per product and account).
     """
-    if not feature_on("product_reviews"):
+    if not features.feature_on("product_reviews"):
         return {}
-    if not order.user_id and store_setting("PRODUCT_REVIEWS_PURCHASE_REQUIRED"):
+    if not order.user_id and store_settings.store_setting(
+        "PRODUCT_REVIEWS_PURCHASE_REQUIRED"
+    ):
         return {}
-    products = {line.product_id: line.product for line in _lines(order)}
-    if order.user_id and not _is_sample(order):
+    products = {line.product_id: line.product for line in order_lines(order)}
+    if order.user_id and not is_sample(order):
         reviewed = ProductReview.objects.filter(
             user_id=order.user_id, product_id__in=products
         ).values_list("product_id", flat=True)
@@ -440,7 +315,7 @@ def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
     products = unreviewed_products(order)
     if not products:
         return []
-    thumbnails = {} if _is_sample(order) else _thumbnail_urls(products)
+    thumbnails = {} if is_sample(order) else _thumbnail_urls(products)
     return [
         {
             "name": product.safe_translation_getter("name", any_language=True)
@@ -458,11 +333,11 @@ def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
 
 
 def _status_update(order: Order, env: RenderEnv, status: str) -> dict[str, Any]:
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
-            "items": _lines(order),
+            "items": order_lines(order),
             "status": status,
             "status_display": OrderStatus(status).label,
             "review_links": (
@@ -474,7 +349,7 @@ def _status_update(order: Order, env: RenderEnv, status: str) -> dict[str, Any]:
 
 
 def _review_request(order: Order, env: RenderEnv) -> dict[str, Any]:
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
@@ -486,7 +361,7 @@ def _review_request(order: Order, env: RenderEnv) -> dict[str, Any]:
 
 
 def _order_shipped(order: Order, env: RenderEnv) -> dict[str, Any]:
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
@@ -500,13 +375,13 @@ def _refund_confirmation(
 ) -> dict[str, Any]:
     """The email about ONE refund (a ``PaymentTransaction`` REFUND)."""
     order = refund.order
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         # What THIS refund paid back and what is still held, so a partial
         # refund does not read as the whole order refunded.
         currency = refund.amount.currency
         still_held = (
             Decimal(0)
-            if _is_sample(order)
+            if is_sample(order)
             else (
                 PaymentLedger.captured(order)
                 - PaymentLedger.refunded(order)
@@ -526,7 +401,7 @@ def _refund_confirmation(
                 if order.payment_status
                 else PaymentStatus.REFUNDED.label
             ),
-            "items": _lines(order),
+            "items": order_lines(order),
             "refund_amount": refund.amount,
             "payment_remaining": (
                 Money(still_held, currency) if still_held > 0 else None
@@ -539,7 +414,7 @@ def _document_issued(
 ) -> dict[str, Any]:
     """The email that carries a registered receipt (or credit) PDF."""
     order = document.order
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
@@ -551,11 +426,11 @@ def _document_issued(
 
 
 def _new_order_alert(order: Order, env: RenderEnv) -> dict[str, Any]:
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
-            "items": _lines(order),
+            "items": order_lines(order),
             "pay_way": order.pay_way,
         }
 
@@ -568,10 +443,10 @@ def _withdrawal_statement(
     order = withdrawal.order
     lines = (
         vars(withdrawal)["sample_lines"]
-        if _is_sample(order)
+        if is_sample(order)
         else withdrawal.items.select_related("order_item")
     )
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
@@ -593,13 +468,13 @@ def _dispute_notification(
             kind=PaymentTransactionKind.CHARGEBACK,
             provider_reference=dispute.dispute_id,
         ).first()
-        if lost and not _is_sample(order)
+        if lost and not is_sample(order)
         else None
     )
     provider_name = (
         payment_provider_label(dispute.provider_code) or dispute.provider_code
     )
-    with _email_language(order, env.language):
+    with email_language(order, env.language):
         return {
             "order_id": order.id,
             "order": order,
@@ -611,234 +486,6 @@ def _dispute_notification(
             "lost": lost,
             "provider_name": provider_name,
         }
-
-
-# ---------------------------------------------------------------------------
-# Samples: ``sample(env)`` of each type, an unsaved object graph
-# ---------------------------------------------------------------------------
-
-SAMPLE_ORDER_ID = 12345
-
-
-def _sample_order(
-    env: RenderEnv,
-    *,
-    status: str = OrderStatus.PENDING,
-    payment_status: str = PaymentStatus.PENDING,
-    settlement: str = PaySettlement.ONLINE,
-) -> Order:
-    """A made-up order that was never saved, with two lines and the totals
-    the queries would have annotated."""
-
-    codes = [code for code, _name in settings.LANGUAGES]
-
-    pay_way = PayWay(key="STRIPE", settlement=settlement)
-    country = Country(alpha_2="GR")
-    for code in codes:
-        pay_way.set_current_language(code)
-        pay_way.description = "Sample payment method"
-        pay_way.instructions = "<div>Sample payment instructions.</div>"
-        pay_way.confirmation_note = "<div>Sample confirmation note.</div>"
-        country.set_current_language(code)
-        country.name = "Greece"
-    pay_way.set_current_language(env.language)
-    country.set_current_language(env.language)
-
-    lines = []
-    for product_id, (name, price, quantity) in enumerate(
-        (
-            ("Wireless headphones", Decimal("89.99"), 1),
-            ("USB-C cable", Decimal("12.99"), 2),
-        ),
-        start=1,
-    ):
-        product = Product(id=product_id, slug=slugify(name))
-        for code in codes:
-            product.set_current_language(code)
-            product.name = name
-        product.set_current_language(env.language)
-        lines.append(
-            OrderItem(
-                product=product,
-                product_name=name,
-                price=Money(price, "EUR"),
-                quantity=quantity,
-            )
-        )
-
-    order = Order(
-        id=SAMPLE_ORDER_ID,
-        user_id=SAMPLE_ORDER_ID,
-        status=status,
-        payment_status=payment_status,
-        first_name="Maria",
-        last_name="Papadopoulou",
-        email=env.recipient.address,
-        phone="+302101234567",
-        street="Ermou",
-        street_number="12",
-        city="Athens",
-        zipcode="10563",
-        country=country,
-        pay_way=pay_way,
-        language_code=env.language,
-        shipping_price=Money(Decimal("4.90"), "EUR"),
-        tracking_number="SAMPLE-TRACKING-0001",
-        shipping_carrier="ACS",
-        created_at=timezone.now() - timedelta(days=1),
-        status_updated_at=timezone.now(),
-    )
-    items_total = sum(line.total_price.amount for line in lines)
-    # What ``Order.total_price_items`` reads instead of a query.
-    vars(order).update(
-        sample_items=lines, items_total=items_total, items_currencies=["EUR"]
-    )
-    return order
-
-
-def _sample_refund(env: RenderEnv) -> PaymentTransaction:
-
-    order = _sample_order(env, payment_status=PaymentStatus.COMPLETED)
-    return PaymentTransaction(
-        order=order,
-        kind=PaymentTransactionKind.REFUND,
-        amount=Money(Decimal("10.00"), "EUR"),
-        provider="stripe",
-    )
-
-
-def _sample_invoice(env: RenderEnv) -> Any:
-
-    return Invoice(
-        order=_sample_order(env),
-        invoice_number="A-00001",
-        issue_date=timezone.localdate(),
-        mydata_mark=400000000000001,
-    )
-
-
-def _sample_credit(env: RenderEnv) -> Any:
-
-    return RetailCredit(
-        order=_sample_order(env),
-        credit_number="CRD-00001",
-        issue_date=timezone.localdate(),
-        mydata_mark=400000000000002,
-    )
-
-
-def _sample_withdrawal(env: RenderEnv) -> OrderWithdrawal:
-    order = _sample_order(env, status=OrderStatus.DELIVERED)
-    withdrawal = OrderWithdrawal(
-        order=order,
-        full_name=order.customer_full_name,
-        email=env.recipient.address,
-        reason="The colour is not what I expected.",
-        submitted_at=timezone.now(),
-    )
-    vars(withdrawal)["sample_lines"] = [
-        OrderWithdrawalItem(order_item=line, quantity=line.quantity)
-        for line in vars(order)["sample_items"]
-    ]
-    return withdrawal
-
-
-def _sample_dispute(env: RenderEnv) -> OrderDispute:
-    return OrderDispute(
-        order=_sample_order(env, payment_status=PaymentStatus.COMPLETED),
-        dispute_id="dp_sample",
-        provider_code="stripe",
-    )
-
-
-# ---------------------------------------------------------------------------
-# The preview's real object for each type
-# ---------------------------------------------------------------------------
-
-
-def _latest_transaction(order: Order, kind: str) -> PaymentTransaction | None:
-    return order.payment_transactions.filter(kind=kind).order_by("-pk").first()
-
-
-def _refund_of(order: Order) -> PaymentTransaction:
-    refund = _latest_transaction(order, PaymentTransactionKind.REFUND)
-    if refund is None:
-        raise NothingToPreview(_("This order has no refund to describe."))
-    return refund
-
-
-def _invoice_of(order: Order) -> Any:
-    invoice = getattr(order, "invoice", None)
-    if invoice is None:
-        raise NothingToPreview(_("This order has no receipt to send."))
-    return invoice
-
-
-def _credit_of(order: Order) -> Any:
-    credit = order.credit_documents.order_by("-pk").first()
-    if credit is None:
-        raise NothingToPreview(_("This order has no credit receipt to send."))
-    return credit
-
-
-def _withdrawal_of(order: Order) -> OrderWithdrawal:
-    withdrawal = order.withdrawals.order_by("-pk").first()
-    if withdrawal is None:
-        raise NothingToPreview(_("This order has no withdrawal statement."))
-    return withdrawal
-
-
-def _dispute_of(order: Order) -> OrderDispute:
-    chargeback = _latest_transaction(order, PaymentTransactionKind.CHARGEBACK)
-    if chargeback is None:
-        raise NothingToPreview(_("This order has no dispute to report."))
-    return OrderDispute(
-        order=order,
-        dispute_id=chargeback.provider_reference,
-        provider_code=chargeback.provider,
-    )
-
-
-def _shipment_of(carrier: str) -> Callable[[Order], Any]:
-    def shipment_of(order: Order) -> Any:
-        shipment = get_provider(carrier).shipment_for_order(order)
-        if shipment is None:
-            raise NothingToPreview(_("This order has no such shipment."))
-        return shipment
-
-    return shipment_of
-
-
-#: The object each type is about, found from an order, for the admin
-#: preview of a real order. A type absent here is about the order itself;
-#: a carrier's shipment email adds its own (``shipment_email``).
-_PREVIEW_OBJECTS: dict[str, Callable[[Order], Any]] = {
-    "order.refunded": _refund_of,
-    "order.receipt_issued": _invoice_of,
-    "order.credit_issued": _credit_of,
-    "team.dispute_opened": _dispute_of,
-    "team.dispute_lost": _dispute_of,
-    "order.withdrawal_received": _withdrawal_of,
-    "team.withdrawal_received": _withdrawal_of,
-}
-
-
-#: The keys of the types declared in this module: the emails that are about
-#: an order, which the admin previews from a chosen order.
-ORDER_EMAIL_KEYS: set[str] = set()
-
-
-def preview_object(key: str, order: Order) -> Any:
-    """What the email of type *key* would be about for *order*.
-
-    Raises :class:`NothingToPreview` when the order has no such record, and
-    ``KeyError`` for a type this module did not declare (it is not about an
-    order: ``ORDER_EMAIL_KEYS``).
-    """
-    if key not in ORDER_EMAIL_KEYS:
-        raise KeyError(key)
-    find = _PREVIEW_OBJECTS.get(key)
-    return order if find is None else find(order)
 
 
 # ---------------------------------------------------------------------------
@@ -897,21 +544,21 @@ def shipment_email(
     ``emails/order/``, its recipient is the order's customer, and the admin
     previews it from a chosen order, through *carrier*'s shipment of it
     (``shipment_for_order``). *build_context* runs in the email's language
-    with the order's translated rows switched to it (``_email_language``);
+    with the order's translated rows switched to it (``email_language``);
     *sample* is given the unsaved sample order and returns the unsaved
     shipment the preview renders.
     """
-    _PREVIEW_OBJECTS[key] = _shipment_of(carrier)
+    PREVIEW_OBJECTS[key] = shipment_of(carrier)
 
     def build(shipment: Any, env: RenderEnv) -> dict[str, Any]:
-        with _email_language(shipment.order, env.language):
+        with email_language(shipment.order, env.language):
             return build_context(shipment, env)
 
     return _customer_email(
         key,
         templates=templates,
         build_context=build,
-        sample=lambda env: sample(_sample_order(env)),
+        sample=lambda env: sample(sample_order(env)),
         recipients=_customer_of_related_order,
         area="shipping",
         **fields,
@@ -927,7 +574,7 @@ _customer_email(
     templates="order_received",
     subject=gettext_noop("Order Received - #{order_id}"),
     build_context=_confirmation,
-    sample=lambda env: _sample_order(
+    sample=lambda env: sample_order(
         env, settlement=PaySettlement.OFFLINE_TRANSFER
     ),
     list_id="order_confirmation",
@@ -940,7 +587,7 @@ _customer_email(
     templates="order_payment_confirmed",
     subject=gettext_noop("Payment Confirmed - Order #{order_id}"),
     build_context=_confirmation,
-    sample=lambda env: _sample_order(
+    sample=lambda env: sample_order(
         env, payment_status=PaymentStatus.COMPLETED
     ),
     list_id="order_confirmation",
@@ -953,7 +600,7 @@ _customer_email(
     templates="order_shipped",
     subject=gettext_noop("Your Order #{order_id} Has Shipped"),
     build_context=_order_shipped,
-    sample=lambda env: _sample_order(env, status=OrderStatus.SHIPPED),
+    sample=lambda env: sample_order(env, status=OrderStatus.SHIPPED),
     list_id="shipping_notification",
 )
 
@@ -966,7 +613,7 @@ _customer_email(
     templates="order_refunded",
     subject=gettext_noop("Refund Processed - Order #{order_id}"),
     build_context=_refund_confirmation,
-    sample=_sample_refund,
+    sample=sample_refund,
     list_id="refund_confirmation",
     recipients=_customer_of_related_order,
 )
@@ -991,7 +638,7 @@ def _status_email(
         templates=templates,
         subject=_STATUS_SUBJECT,
         build_context=lambda order, env: _status_update(order, env, status),
-        sample=lambda env: _sample_order(env, status=status),
+        sample=lambda env: sample_order(env, status=status),
         list_id="order_status",
         required=required,
     )
@@ -1043,7 +690,7 @@ _customer_email(
     templates="review_request",
     subject=gettext_noop("How are you finding your order #{order_id}?"),
     build_context=_review_request,
-    sample=lambda env: _sample_order(env, status=OrderStatus.DELIVERED),
+    sample=lambda env: sample_order(env, status=OrderStatus.DELIVERED),
     list_id="order_review_request",
     required=False,
     kind=Kind.MARKETING,
@@ -1069,7 +716,7 @@ _customer_email(
     build_context=lambda document, env: _document_issued(
         document, env, is_credit=False
     ),
-    sample=_sample_invoice,
+    sample=sample_invoice,
     list_id="order_invoice",
     recipients=_customer_of_related_order,
     gates=(_mydata,),
@@ -1085,7 +732,7 @@ _customer_email(
     build_context=lambda document, env: _document_issued(
         document, env, is_credit=True
     ),
-    sample=_sample_credit,
+    sample=sample_credit,
     list_id="order_credit",
     recipients=_customer_of_related_order,
     gates=(_mydata,),
@@ -1101,7 +748,7 @@ _customer_email(
     templates="withdrawal_received",
     subject=gettext_noop("We received your withdrawal - Order #{order_id}"),
     build_context=_withdrawal_statement,
-    sample=_sample_withdrawal,
+    sample=sample_withdrawal,
     list_id="order_withdrawal",
     recipients=lambda withdrawal: [
         Recipient(
@@ -1117,7 +764,7 @@ _staff_email(
     templates="withdrawal_alert",
     subject=gettext_noop("Withdrawal statement - Order #{order_id}"),
     build_context=_withdrawal_statement,
-    sample=_sample_withdrawal,
+    sample=sample_withdrawal,
 )
 _staff_email(
     "team.new_order",
@@ -1126,7 +773,7 @@ _staff_email(
     templates="admin_new_order",
     subject=gettext_noop("New order — #{order_id}"),
     build_context=_new_order_alert,
-    sample=_sample_order,
+    sample=sample_order,
 )
 _staff_email(
     "team.dispute_opened",
@@ -1139,7 +786,7 @@ _staff_email(
     build_context=lambda dispute, env: _dispute_notification(
         dispute, env, lost=False
     ),
-    sample=_sample_dispute,
+    sample=sample_dispute,
 )
 _staff_email(
     "team.dispute_lost",
@@ -1152,204 +799,5 @@ _staff_email(
     build_context=lambda dispute, env: _dispute_notification(
         dispute, env, lost=True
     ),
-    sample=_sample_dispute,
-)
-
-
-@dataclass(frozen=True, slots=True)
-class PaymentAfterCancel:
-    """A confirmed payment that arrived for an order already canceled."""
-
-    order_id: int
-    payment_id: str
-    payment_method: str
-
-
-@dataclass(frozen=True, slots=True)
-class PaymentWithoutOrder:
-    """A confirmed payment no order of the store accounts for."""
-
-    payment_id: str
-    provider: str
-    amount: object
-
-
-@dataclass(frozen=True, slots=True)
-class PaymentMismatch:
-    """A confirmed charge whose amount is not the order's."""
-
-    order_id: int
-    payment_id: str
-    provider: str
-    observed: object
-    expected: object
-
-
-@dataclass(frozen=True, slots=True)
-class Overcharged:
-    """A customer who paid an order more than once: the ledger holds more
-    than the order is for."""
-
-    order_id: int
-    payment_id: str
-    provider: str
-    excess: object
-
-
-@dataclass(frozen=True, slots=True)
-class RefundFailed:
-    """A refund the provider accepted and later failed."""
-
-    order_id: int
-    provider: str
-    refund_id: str
-    amount: object
-    reason: str
-
-
-def _payment_after_cancel(
-    alert: PaymentAfterCancel, env: RenderEnv
-) -> dict[str, Any]:
-    return {
-        "site": tenant_site_name(),
-        "order_id": alert.order_id,
-        "payment_id": alert.payment_id,
-        "provider": alert.payment_method,
-    }
-
-
-def _payment_without_order(
-    alert: PaymentWithoutOrder, env: RenderEnv
-) -> dict[str, Any]:
-    return {
-        "site": tenant_site_name(),
-        "payment_id": alert.payment_id,
-        "provider": alert.provider,
-        "amount": alert.amount,
-    }
-
-
-def _payment_mismatch(alert: PaymentMismatch, env: RenderEnv) -> dict[str, Any]:
-    return {
-        "site": tenant_site_name(),
-        "order_id": alert.order_id,
-        "payment_id": alert.payment_id,
-        "provider": alert.provider,
-        "observed": alert.observed,
-        "expected": alert.expected,
-    }
-
-
-def _overcharged(alert: Overcharged, env: RenderEnv) -> dict[str, Any]:
-    return {
-        "site": tenant_site_name(),
-        "order_id": alert.order_id,
-        "payment_id": alert.payment_id,
-        "provider": alert.provider,
-        "excess": alert.excess,
-    }
-
-
-def _refund_failed(alert: RefundFailed, env: RenderEnv) -> dict[str, Any]:
-    return {
-        "site": tenant_site_name(),
-        "order_id": alert.order_id,
-        "provider": alert.provider,
-        "refund_id": alert.refund_id,
-        "amount": alert.amount,
-        "reason": alert.reason,
-    }
-
-
-OPS_TEMPLATE_DIR = "emails/ops"
-
-staff_email(
-    "ops.payment_after_cancel",
-    area="ops",
-    title=_("Payment received for a canceled order"),
-    description=_(
-        "Tells the store's staff that a payment arrived for an order that "
-        "was already canceled, so the customer must be refunded."
-    ),
-    templates=f"{OPS_TEMPLATE_DIR}/payment_after_cancel",
-    subject=gettext_noop(
-        "[{site}] Payment received for canceled order {order_id}"
-    ),
-    build_context=_payment_after_cancel,
-    sample=lambda env: PaymentAfterCancel(
-        order_id=1234, payment_id="pi_3QxExample", payment_method="stripe"
-    ),
-)
-staff_email(
-    "ops.payment_without_order",
-    area="ops",
-    title=_("Payment that no order accounts for"),
-    description=_(
-        "Tells the store's staff that a confirmed payment has no order "
-        "behind it, so the customer must be refunded or the order found."
-    ),
-    templates=f"{OPS_TEMPLATE_DIR}/payment_without_order",
-    subject=gettext_noop("[{site}] Payment {payment_id} has no order"),
-    build_context=_payment_without_order,
-    sample=lambda env: PaymentWithoutOrder(
-        payment_id="pi_3QxExample",
-        provider="Stripe",
-        amount=Money(Decimal("45.50"), "EUR"),
-    ),
-)
-staff_email(
-    "ops.payment_mismatch",
-    area="ops",
-    title=_("Payment that does not match its order"),
-    description=_(
-        "Tells the store's staff that a confirmed payment collected a "
-        "different amount than its order is for."
-    ),
-    templates=f"{OPS_TEMPLATE_DIR}/payment_mismatch",
-    subject=gettext_noop("[{site}] Payment does not match order {order_id}"),
-    build_context=_payment_mismatch,
-    sample=lambda env: PaymentMismatch(
-        order_id=1234,
-        payment_id="pi_3QxExample",
-        provider="Stripe",
-        observed=Money(Decimal("40.00"), "EUR"),
-        expected=Money(Decimal("45.50"), "EUR"),
-    ),
-)
-staff_email(
-    "ops.overcharged",
-    area="ops",
-    title=_("Customer charged more than the order is for"),
-    description=_(
-        "Tells the store's staff that an order was paid more than once, so "
-        "the extra payment must be refunded."
-    ),
-    templates=f"{OPS_TEMPLATE_DIR}/overcharged",
-    subject=gettext_noop("[{site}] Order {order_id} was paid more than once"),
-    build_context=_overcharged,
-    sample=lambda env: Overcharged(
-        order_id=1234,
-        payment_id="pi_3QxExample",
-        provider="stripe",
-        excess=Money(Decimal("45.50"), "EUR"),
-    ),
-)
-staff_email(
-    "ops.refund_failed",
-    area="ops",
-    title=_("A refund the provider accepted failed"),
-    description=_(
-        "Tells the store's staff that a refund failed after the provider "
-        "accepted it, so the customer has not been paid back."
-    ),
-    templates=f"{OPS_TEMPLATE_DIR}/refund_failed",
-    subject=gettext_noop("[{site}] Refund failed for order {order_id}"),
-    build_context=_refund_failed,
-    sample=lambda env: RefundFailed(
-        order_id=1234,
-        provider="Stripe",
-        refund_id="re_3QxExample",
-        amount=Money(Decimal("45.50"), "EUR"),
-        reason="expired_or_canceled_card",
-    ),
+    sample=sample_dispute,
 )

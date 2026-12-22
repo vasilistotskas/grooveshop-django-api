@@ -54,7 +54,7 @@ def send_test(
     language: str,
 ) -> Delivery:
     """Send *email_type* to *user*'s address. Raises :class:`NoAddress`,
-    :class:`Throttled`, or ``order.emails.NothingToPreview`` for an order
+    :class:`Throttled`, or ``order.emails.context.NothingToPreview`` for an order
     with no record this email is about."""
     if not user.email:
         raise NoAddress

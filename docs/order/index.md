@@ -91,7 +91,7 @@ BoxNow shipment changes nothing, [§5.2](shipping-boxnow.md); before that
 `update_order_status` and the `update_status` endpoint refuse it, and the
 `order_canceled` voucher safety net is gone, [§2.1](state-machines.md) /
 [§7.1](cancel.md); before that 2026-10-29: the order emails' subject and
-context are built once in `src/order/emails.py` for the sender and the admin
+context are built once in `src/order/emails/` for the sender and the admin
 preview, [§6.1](emails-and-notifications.md); marketing mail honours the
 account-level opt-out the one-click link records,
 [§6.5](emails-and-notifications.md); the store's contact/feedback notifications

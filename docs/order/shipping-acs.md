@@ -433,12 +433,17 @@ and says which file holds each § number used here.
   so `AcsDocuments.fetch_labels_pdf` concatenates them); pair it with the
   `Label printed at` / empty filter. A voucher that fails is reported
   and the rest still print. This action stamps `label_printed_at` on
-  every voucher in the file. A single download (`fetch_label_bytes`: the
-  order page button, the order and shipment label API) stamps it too while
-  the store setting `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` is on, the
-  default; off, it only returns the file. A store that turns it off and
-  prints from single downloads keeps those vouchers in the empty filter,
-  and a silent refusal (below) counts them as unprinted.
+  every voucher in the file; one it cannot save is still in the file and
+  the action warns about it. A single download (`fetch_label_bytes`: the
+  order page button, the order and shipment label API) stamps it too when
+  the store's staff make it and the store setting
+  `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` is on, the default; off, it only
+  returns the file. A customer's download (the order label route for a
+  signed-in shopper, the shipment label route for a shopper or a guest with
+  `?uuid=`) never stamps it, whatever the setting: "printed" means the
+  store printed it. A store that turns the setting off and prints from
+  single downloads keeps those vouchers in the empty filter, and a silent
+  refusal (below) counts them as unprinted.
 - An "empty day" is not a refusal. `ACS_Issue_Pickup_List` takes a date
   and no voucher list — ACS picks the vouchers, scoped by
   `Pickup_Date` — so when every local candidate is a dead voucher (no

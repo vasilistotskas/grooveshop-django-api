@@ -5,7 +5,7 @@ feature: null
 guide: /admin/shipping/acs
 el:
   title: Επιλέξτε αν η λήψη ενός Voucher το σημειώνει ως εκτυπωμένο
-  body: Στις ρυθμίσεις καταστήματος, η ACS_SINGLE_DOWNLOAD_MARKS_PRINTED ορίζει αν η λήψη ενός Voucher ACS το σημειώνει ως εκτυπωμένο. Ισχύει ήδη. Αν την κλείσετε, το κάνει μόνο η μαζική εκτύπωση.
+  body: Η ρύθμιση καταστήματος ACS_SINGLE_DOWNLOAD_MARKS_PRINTED ορίζει αν η λήψη ενός Voucher ACS από εσάς το σημειώνει ως εκτυπωμένο. Είναι ανοιχτή, όπως πριν. Αν την κλείσετε, το κάνει μόνο η μαζική εκτύπωση. Η λήψη από πελάτη δεν το σημειώνει ποτέ.
 en:
   title: Choose whether downloading one voucher marks it printed
-  body: In Store Settings, ACS_SINGLE_DOWNLOAD_MARKS_PRINTED decides whether downloading one ACS voucher marks it printed. It is on, as before. Turn it off and only printing labels in bulk does.
+  body: The store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED decides whether your download of one ACS voucher marks it printed. It is on, as before. Turn it off and only bulk printing does. A customer's download never marks it.

@@ -17234,6 +17234,10 @@ msgstr "Αυτές οι περιφέρειες δεν ανήκουν στη χώ
 msgid "These system components failed their health checks:"
 msgstr "Αυτά τα στοιχεία του συστήματος απέτυχαν στους ελέγχους υγείας:"
 
+#, python-format
+msgid "These vouchers are in the file but could not be marked as printed: %(vouchers)s"
+msgstr "Αυτά τα Voucher είναι στο αρχείο, αλλά δεν ήταν δυνατό να σημειωθούν ως εκτυπωμένα: %(vouchers)s"
+
 msgid "Third Floor"
 msgstr "3ος όροφος"
 
@@ -19125,8 +19129,8 @@ msgstr "Πότε η εξαγωγή παύει να είναι διαθέσιμη
 msgid "When the guest ticked the box."
 msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."
 
-msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does downloading one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
-msgstr "Πότε εκτυπώθηκε για πρώτη φορά η ετικέτα αυτού του Voucher. Τη συμπληρώνει η μαζική εκτύπωση ετικετών, καθώς και η λήψη ενός Voucher, εκτός αν η ρύθμιση καταστήματος ACS_SINGLE_DOWNLOAD_MARKS_PRINTED είναι κλειστή. Η ACS αρνείται να εκδώσει την ημερήσια λίστα παραλαβής όσο κάποιο Voucher σε αυτήν δεν έχει εκτυπωθεί, οπότε εδώ φαίνεται ποια απομένουν ΠΡΙΝ από την εκτέλεση της λίστας στις 16:30. Μόνο ενημερωτικό: μια ετικέτα που εκτυπώνεται από την πύλη της ίδιας της ACS δεν φτάνει ποτέ σε αυτόν τον κώδικα, οπότε τίποτα δεν εξαρτάται από αυτό."
+msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
+msgstr "Πότε εκτυπώθηκε για πρώτη φορά η ετικέτα αυτού του Voucher. Τη συμπληρώνει η μαζική εκτύπωση ετικετών, καθώς και η λήψη ενός Voucher από το προσωπικό, εκτός αν η ρύθμιση καταστήματος ACS_SINGLE_DOWNLOAD_MARKS_PRINTED είναι κλειστή. Η λήψη από πελάτη δεν τη συμπληρώνει ποτέ. Η ACS αρνείται να εκδώσει την ημερήσια λίστα παραλαβής όσο κάποιο Voucher σε αυτήν δεν έχει εκτυπωθεί, οπότε εδώ φαίνεται ποια απομένουν ΠΡΙΝ από την εκτέλεση της λίστας στις 16:30. Μόνο ενημερωτικό: μια ετικέτα που εκτυπώνεται από την πύλη της ίδιας της ACS δεν φτάνει ποτέ σε αυτόν τον κώδικα, οπότε τίποτα δεν εξαρτάται από αυτό."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "Πότε ξεκίνησε η τελευταία αποστολή στην ΑΑΔΕ. Μια αποστολή χωρίς καταγεγραμμένη απάντηση θεωρείται σε εξέλιξη μέχρι να περάσει η καθυστέρηση επανάληψης από τότε, ό,τι άλλο κι αν άλλαξε στο παραστατικό στο μεταξύ."

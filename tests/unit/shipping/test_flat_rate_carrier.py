@@ -122,4 +122,4 @@ class TestFulfilment(TestCase):
     def test_asking_for_a_label_fails_loudly(self):
         """Rather than handing the operator a zero-byte PDF."""
         with pytest.raises(NotImplementedError):
-            self.carrier.fetch_label_bytes(None)
+            self.carrier.fetch_label_bytes(None, by_store_staff=True)

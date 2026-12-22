@@ -122,13 +122,14 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
         blank=True,
         help_text=_(
             "When the label of this voucher was first printed. The bulk "
-            "label printing sets it, and so does downloading one voucher, "
-            "unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED "
-            "is off. ACS refuses to issue the daily pickup list while any "
-            "voucher on it is unprinted, so this shows which ones are left "
-            "BEFORE the 16:30 manifest run. Advisory only: a label printed "
-            "from ACS's own portal never reaches this code, so nothing "
-            "gates on it."
+            "label printing sets it, and so does a staff member's download "
+            "of one voucher, unless the store setting "
+            "ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's "
+            "download never does. ACS refuses to issue the daily pickup "
+            "list while any voucher on it is unprinted, so this shows which "
+            "ones are left BEFORE the 16:30 manifest run. Advisory only: a "
+            "label printed from ACS's own portal never reaches this code, "
+            "so nothing gates on it."
         ),
     )
 

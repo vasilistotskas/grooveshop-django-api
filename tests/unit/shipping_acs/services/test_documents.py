@@ -51,7 +51,7 @@ class TestFetchLabelBytes:
         shipment = self._shipment()
         assert shipment.label_printed_at is None
 
-        pdf = AcsDocuments.fetch_label_bytes(shipment)
+        pdf = AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
 
         assert pdf == b"%PDF-1.4 label"
         assert calls == [("7227891111", 1)]
@@ -63,11 +63,11 @@ class TestFetchLabelBytes:
         self._client(monkeypatch, calls)
         shipment = self._shipment()
 
-        AcsDocuments.fetch_label_bytes(shipment)
+        AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
         shipment.refresh_from_db()
         first = shipment.label_printed_at
 
-        AcsDocuments.fetch_label_bytes(shipment)
+        AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
         shipment.refresh_from_db()
         assert shipment.label_printed_at == first
 
@@ -83,12 +83,23 @@ class TestFetchLabelBytes:
         self._client(monkeypatch, calls)
         shipment = self._shipment()
         if cached:
-            AcsDocuments.fetch_label_bytes(shipment)
+            AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
 
-        pdf = AcsDocuments.fetch_label_bytes(shipment)
+        pdf = AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
 
         assert pdf == b"%PDF-1.4 label"
         assert calls == [("7227891111", 1)]
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is None
+
+    def test_a_customer_download_never_stamps(self, monkeypatch):
+        calls: list = []
+        self._client(monkeypatch, calls)
+        shipment = self._shipment()
+
+        pdf = AcsDocuments.fetch_label_bytes(shipment, by_store_staff=False)
+
+        assert pdf == b"%PDF-1.4 label"
         shipment.refresh_from_db()
         assert shipment.label_printed_at is None
 
@@ -100,7 +111,7 @@ class TestFetchLabelBytes:
         shipment.save(update_fields=["voucher_no"])
 
         with pytest.raises(AcsAPIError):
-            AcsDocuments.fetch_label_bytes(shipment)
+            AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
 
         shipment.refresh_from_db()
         assert shipment.label_printed_at is None

@@ -24,12 +24,13 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.factories import OrderFactory, PaymentTransactionFactory
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.viva_provider import VivaWalletPaymentProvider
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
@@ -108,7 +109,7 @@ class TestNoTransactionIsOpenWhileTheProviderAnswers:
         order = _order(status=OrderStatus.PROCESSING)
 
         with _TransactionWatchingStripe() as stripe_api:
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="changed mind", customer_initiated=False
             )
 
@@ -124,7 +125,7 @@ class TestNoTransactionIsOpenWhileTheProviderAnswers:
         order = _order(status=OrderStatus.PROCESSING)
 
         with FakeStripeRefunds(status="failed"):
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="changed mind", customer_initiated=False
             )
 
@@ -395,7 +396,7 @@ class TestTheWebhookBeatsTheRecord:
                 refund = super()._create(**kwargs)
                 # ``charge.refunded`` lands while the call is in flight,
                 # before the caller can record it.
-                RefundService.book_refund(
+                RefundBooking.book_refund(
                     order,
                     charge=charge,
                     amount=_eur("40.00"),
@@ -422,7 +423,7 @@ class TestTheWebhookBeatsTheRecord:
             order=order, charge=charge, amount=_eur("40.00")
         )
 
-        row, created = RefundService.book_refund(
+        row, created = RefundBooking.book_refund(
             order, charge=charge, amount=_eur("40.00"), reference="re_x"
         )
 

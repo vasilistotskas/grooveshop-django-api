@@ -300,7 +300,7 @@ class PaymentProvider(ABC):
         ``idempotency_key`` names this one refund attempt and is sent to
         the provider, which must hand back the refund it already made when
         asked again with the same key: a refund whose answer was lost is
-        retried under its key (``RefundService``), never as a new refund.
+        retried under its key (``RefundPayout``), never as a new refund.
 
         True only for a refund the provider accepted. The data then carries
         ``refund_id`` and ``amount``, the decimal string it paid back; a

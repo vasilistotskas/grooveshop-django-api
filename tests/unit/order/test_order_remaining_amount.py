@@ -23,7 +23,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
 from order.payments.offline_settlement import OfflineSettlementService
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -108,7 +108,7 @@ class TestARefundedOrder:
         order = _order(PaymentStatus.COMPLETED)
         charge = PaymentTransactionFactory(order=order, amount=_eur(DUE))
 
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=_eur("20.00"), reference="re_part"
         )
         order.refresh_from_db()
@@ -121,7 +121,7 @@ class TestARefundedOrder:
         order = _order(PaymentStatus.COMPLETED)
         charge = PaymentTransactionFactory(order=order, amount=_eur(DUE))
 
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=_eur(DUE), reference="re_full"
         )
         order.refresh_from_db()

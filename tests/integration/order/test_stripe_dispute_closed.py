@@ -29,7 +29,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory, RefundNotification
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.signals import order_charged_back
 from order.tasks.email import send_dispute_notification_email
 from order.webhooks.stripe.disputes import (
@@ -284,7 +284,7 @@ class TestDisputeClosedOtherwise:
 
 class TestChargebackIsCappedAtWhatIsLeft:
     def _refund(self, order, charge, amount):
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=charge,
             amount=Money(Decimal(amount), "EUR"),
@@ -366,7 +366,7 @@ class TestChargebackAmongRefunds:
         self, refunded_signals
     ):
         order, charge = _paid_order()
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=charge,
             amount=Money(Decimal("10.00"), "EUR"),
@@ -415,7 +415,7 @@ class TestLoyaltyReversal:
 
     def test_refund_and_chargeback_together_cover_it(self, queued):
         order, charge = self._order_with_customer()
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=charge,
             amount=Money(Decimal("10.00"), "EUR"),
@@ -453,7 +453,7 @@ class TestLoyaltyReversal:
         _close(_event("evt_loy_4", amount=2000))
         queued.assert_not_called()
 
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=charge,
             amount=Money(Decimal("30.00"), "EUR"),

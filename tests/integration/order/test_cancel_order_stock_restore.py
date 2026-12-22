@@ -1,4 +1,4 @@
-"""``OrderLifecycleService.cancel_order`` restores the stock an order HOLDS.
+"""``OrderCancellation.cancel_order`` restores the stock an order HOLDS.
 
 The restore sums the order's own ``StockLog`` movements rather than its
 listed quantities, so an item that never took stock gets none back and a
@@ -15,7 +15,7 @@ from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.inventory.reservations import StockReservations
 from order.inventory.stock import StockManager
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models import OrderItem, StockLog, StockReservation
 from product.factories import ProductFactory
 
@@ -50,7 +50,7 @@ class TestCancelOrderWithStockManager:
         product.refresh_from_db()
         assert product.stock == 10
 
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order=order, reason="Customer request", refund_payment=False
         )
 
@@ -79,7 +79,7 @@ class TestCancelOrderWithStockManager:
             reason="test: order created",
         )
 
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order=order, reason="Customer request", refund_payment=False
         )
 
@@ -108,7 +108,7 @@ class TestCancelOrderWithStockManager:
             reason="test: order created",
         )
 
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order=order, reason="first", refund_payment=False
         )
         product.refresh_from_db()
@@ -116,7 +116,7 @@ class TestCancelOrderWithStockManager:
 
         order.status = OrderStatus.PENDING
         order.save(update_fields=["status"])
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order=order, reason="second", refund_payment=False
         )
 
@@ -152,7 +152,7 @@ class TestCancelOrderWithStockManager:
         product.refresh_from_db()
         assert product.stock == 2
 
-        canceled_order, _refund_info = OrderLifecycleService.cancel_order(
+        canceled_order, _refund_info = OrderCancellation.cancel_order(
             order=order, reason="Customer request", refund_payment=False
         )
 
@@ -219,7 +219,7 @@ class TestAdjustStockAuditRow:
         product.refresh_from_db()
         assert product.stock == 0
 
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order=order, reason="Customer request", refund_payment=False
         )
 

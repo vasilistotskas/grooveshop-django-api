@@ -41,7 +41,7 @@ refunded, payment by payment) and:
   settled or declined attempt lets go (`RefundAttempt.objects.live()`). **(2)
   call** the provider with
   `idempotency_key=f"refund-{attempt.idempotency_key}"` and no transaction
-  open. **(3) record**: under the lock again, `RefundService.book_refund` books
+  open. **(3) record**: under the lock again, `RefundBooking.book_refund` books
   it (the REFUND row through `LedgerEntries.record_refund`, then the attempt
   and its allocation) and `order_refunded` is signalled;
 - records each refund the provider accepted as it goes, and signals it, so a
@@ -84,7 +84,7 @@ Merchant ID and API Key, which `VivaWalletPaymentProvider.has_basic_credentials`
 checks before sending, or a connection that timed out before it was made) marks
 it `DECLINED` and frees its amount. A request never sent (`not_sent`) refuses
 only a first attempt: on a resumed one the earlier request may have refunded,
-so it counts as an unknown outcome (`RefundService._unsent_on_resume`); an **unknown outcome** (`outcome_unknown` in
+so it counts as an unknown outcome (`RefundPayout._unsent_on_resume`); an **unknown outcome** (`outcome_unknown` in
 the answer, only for a request that may have reached the provider: a read
 timeout, a dropped connection, a 5xx, or Viva accepting without a `TransactionId`, which cannot be
 booked under an id the 1797 would not repeat) keeps it `PENDING`, because the
@@ -92,7 +92,7 @@ refund may have been made, writes a staff note saying so, and lets the webhook,
 a retry or the reconciliation below settle it. It keeps holding its amount
 until one does. **A webhook that books the refund mid-call** (`refund.created`
 or 1797 arriving before step 3) settles the matching `PENDING` attempt (same
-charge, same amount, whatever its age) in `RefundService.book_refund`, and step 3 then
+charge, same amount, whatever its age) in `RefundBooking.book_refund`, and step 3 then
 books nothing and signals nothing: the refund is counted once and announced
 once. A Stripe attempt Stripe ANSWERED with an error keeps that answer for its
 key for up to 24 hours: refund it in the dashboard instead, and the webhook
@@ -112,9 +112,9 @@ stay under the 24 hours Stripe remembers a key) is *overdue*
 attempt is never sent again: a retry of its amount is refused (Stripe may have
 forgotten the key, so a resend could refund twice). Three things resolve it,
 all through the ledger paths a refund made in one go takes
-(`RefundService.book_share` settles, a `DECLINED` status frees):
+(`RefundBooking.book_share` settles, a `DECLINED` status frees):
 
-- the provider's webhook (`RefundService.book_refund`);
+- the provider's webhook (`RefundBooking.book_refund`);
 - the beat task `order.tasks.reconcile_pending_refunds`
   (`reconcile-pending-refunds`, hourly, through
   `tenant.tasks.fanout_reconcile_pending_refunds`), which asks the provider
@@ -186,7 +186,7 @@ REFUNDED, once, with the last refund**: the loyalty points
 once per order). Gift-card value does not go through `order_refunded`: there is
 no receiver for it. `refund_order` credits the cards itself, in parts, with the
 value of a refund beyond the provider's money (`GiftCardService.credit_refund`,
-called from `RefundService._return_stored_value`; [§7.2](refunds.md)). When the
+called from `RefundPayout._return_stored_value`; [§7.2](refunds.md)). When the
 order used gift cards and points, the excess is split between them in
 proportion to what each has not yet got back
 (`StoredValues.split_stored_value`): the cards get their share, not the whole

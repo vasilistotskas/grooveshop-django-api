@@ -27,6 +27,7 @@ from order.models import OrderHistory
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold, viva_settlement
 from order.payments.payment_ledger import PaymentLedger
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.signals import order_refunded
 from order.webhooks.viva.disputes import (
@@ -215,7 +216,7 @@ class TestDisputeLost:
 
 class TestDisputeLostOnAPartlyRefundedSale:
     def _refund(self, order, amount):
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE

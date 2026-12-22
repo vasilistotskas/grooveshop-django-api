@@ -30,7 +30,7 @@ went back on the shelf is a separate, physical question (confirmed with
 the site owner on 2026-09-08 that stock was already correct for the nine
 above). A CANCELED shipment — a voucher retired before the parcel ever
 left — is different: the shared transition routes that order through
-``OrderLifecycleService.cancel_order``, so stock IS restored, the payment settled
+``OrderCancellation.cancel_order``, so stock IS restored, the payment settled
 and the cancellation recorded exactly as a staff cancel would.
 """
 

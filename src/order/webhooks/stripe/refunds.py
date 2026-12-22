@@ -18,7 +18,7 @@ from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.payments.provider import money_from_minor_units
 from order.payments.stripe_provider import StripePaymentProvider
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.webhooks.stripe.lookup import (
     _gift_card_purchase_for_intent,
     _locked_order_for_stripe_intent,
@@ -96,7 +96,7 @@ def handle_stripe_refund_made(sender, **kwargs):
     cannot disagree. A refund this app made is already
     in the ledger under the same id, so its event adds nothing, and so
     does a redelivery. One nobody claimed settles the PENDING attempt that
-    matches it (``RefundService.book_refund``).
+    matches it (``RefundBooking.book_refund``).
 
     ``Order.status`` is intentionally NOT changed: deciding whether a
     refund means the goods came back is a business call.
@@ -176,7 +176,7 @@ def handle_stripe_refund_made(sender, **kwargs):
                 if key
                 else None
             )
-            refund_row, created = RefundService.book_refund(
+            refund_row, created = RefundBooking.book_refund(
                 order,
                 charge=charge,
                 amount=refunded,
@@ -187,7 +187,7 @@ def handle_stripe_refund_made(sender, **kwargs):
             if not created:
                 return
 
-        RefundService.announce_reported_refund(
+        RefundBooking.announce_reported_refund(
             order,
             previous_payment_status=previous_payment_status,
             amount=refunded,
@@ -282,7 +282,7 @@ def handle_stripe_refund_failed(sender, **kwargs):
 
             previous_payment_status = order.payment_status
             try:
-                _row, created = RefundService.book_refund_reversal(
+                _row, created = RefundBooking.book_refund_reversal(
                     order,
                     charge=charge,
                     amount=failed,

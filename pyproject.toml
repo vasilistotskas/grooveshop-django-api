@@ -790,12 +790,20 @@ source_modules = [
     "order.checkout.stock_consumption",
     "order.checkout.supersede",
     "order.checkout.validation",
+    "order.lifecycle.cancel",
+    "order.lifecycle.reorder",
     "order.lifecycle.service",
+    "order.lifecycle.shipment_cancel",
     "order.lifecycle.tracking",
     "order.payments.offline_settlement",
     "order.payments.payment_poll",
     "order.payments.payment_review",
     "order.payments.service",
+    "order.refunds.booking",
+    "order.refunds.claim",
+    "order.refunds.claim_allocation",
+    "order.refunds.payout",
+    "order.refunds.resume",
     "order.refunds.service",
 ]
 forbidden_modules = ["order.refunds.refund_reconciliation", "order.tasks"]
@@ -846,7 +854,7 @@ allow_indirect_imports = true
 # models, which reach every app and so every subpackage, so the layers
 # contract above cannot hold it without one ignored chain per module: this
 # contract checks its direct imports. A refund is booked above both, by
-# ``order.refunds.service.RefundService`` (#658), so the ledger imports
+# ``order.refunds.booking.RefundBooking`` (#658), so the ledger imports
 # none of them.
 [[tool.importlinter.contracts]]
 name = "order payments import neither accounting, refunds, reporting nor checkout"

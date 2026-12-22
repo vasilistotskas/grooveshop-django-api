@@ -23,7 +23,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice
 from order.tasks.mydata import (
@@ -223,7 +223,7 @@ def staff_cancel(
         else patch("order.signals.handlers.settle_canceled_receipt"),
         django_capture_on_commit_callbacks(execute=True),
     ):
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order, "changed my mind", customer_initiated=False
         )
 

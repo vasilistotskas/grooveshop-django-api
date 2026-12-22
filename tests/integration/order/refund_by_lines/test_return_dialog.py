@@ -24,6 +24,7 @@ from order.models.refund_attempt import (
 )
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.refund_lines import plan_pieces
+from order.refunds.resume import RefundResume
 from order.refunds.service import RefundService
 from tests.integration.order.refund_by_lines.support import (
     allocated_lines,
@@ -226,8 +227,8 @@ class TestTheDialogAnswersAsTheLockedPathDoes:
 
         # A bare repeat of the amount resumes the claim; the same value
         # asked by lines is planned fresh (the locked path never resumes).
-        assert RefundService.resumes_a_refund(order, euros("40.00"))
-        assert not RefundService.resumes_a_refund(
+        assert RefundResume.resumes_a_refund(order, euros("40.00"))
+        assert not RefundResume.resumes_a_refund(
             order, euros("40.00"), by_lines=True
         )
 
@@ -349,7 +350,7 @@ class TestTheDialogAnswersAsTheLockedPathDoes:
         form = ReturnOrderForm(dialog_request(staff, {}), order.pk)
 
         assert not form.fields["retry_pending"].disabled
-        assert RefundService.unresumable_reason([card]) is None
+        assert RefundResume.unresumable_reason([card]) is None
 
     def test_a_refund_that_lands_meanwhile_is_a_message_not_a_server_error(
         self, order_admin, staff

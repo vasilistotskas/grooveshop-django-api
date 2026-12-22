@@ -3,6 +3,12 @@
 
 
 
+## v3.321.1 (2026-12-22)
+
+### Bug fixes
+
+* fix(order): undelivered parcels around the start date of the 10.2 (#1195) ([`14b643f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/14b643faf4b2cf58b6f1f044f212274283a18927))
+
 ## v3.321.0 (2026-12-22)
 
 ### Bug fixes

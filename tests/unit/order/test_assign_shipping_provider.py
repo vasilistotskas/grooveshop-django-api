@@ -10,7 +10,7 @@ import pytest
 
 from order.checkout.order_fields import CheckoutOrderFields
 from order.checkout.quote_types import ShippingChoice
-from shipping.services import ShippingService
+from shipping.rates import ShippingRates
 
 pytestmark = pytest.mark.django_db
 
@@ -40,9 +40,7 @@ def test_a_home_delivery_takes_the_carrier_the_quote_resolved(monkeypatch):
     def _never(*args, **kwargs):
         raise AssertionError("resolved a second time")
 
-    monkeypatch.setattr(
-        ShippingService, "resolve_home_delivery_provider", _never
-    )
+    monkeypatch.setattr(ShippingRates, "resolve_home_delivery_provider", _never)
 
     order_data = _assigned(
         ShippingChoice(

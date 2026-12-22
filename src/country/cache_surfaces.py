@@ -18,7 +18,7 @@ SURFACES = (
         django_patterns=("*RegionViewSet_*", "*CountryViewSet_*"),
         nuxt_patterns=nuxt_handlers("RegionViewSet", "CountryViewSet"),
         # ``?shippable=true`` is answered from the store's zones and
-        # their active rates (``ShippingService.shippable_country_codes``
+        # their active rates (``ShippingPolicy.shippable_country_codes``
         # for countries, ``shipping.zones.HomeCoverage`` for regions), so
         # a rate, a zone or a zone's region set changes this surface's own
         # responses, not just ``shipping``. A zone's region set changes

@@ -86,7 +86,7 @@ def standing_destinations(
 
     Only offered rates count (:func:`offered`: active, an active carrier
     that passes the gate a quote puts on it), as for
-    ``ShippingService.shippable_country_codes``. The base zone stands for
+    ``ShippingPolicy.shippable_country_codes``. The base zone stands for
     what it offers. A home delivery the base zone does not offer is judged
     at each region zone that offers one instead: the store delivers home
     only to some regions. A country with nothing offered maps to an empty
@@ -175,7 +175,7 @@ def carrier_offers(
     at checkout, whatever its rates: a registered adapter, the kind
     supported, and enabled by the adapter for the country (ACS without the
     store's credentials offers neither kind). The carrier half of the gate
-    ``ShippingService.active_rate`` puts on every quote."""
+    ``ShippingRates.active_rate`` puts on every quote."""
     return country_code.upper() in carrier_offering_countries(
         provider, kind, [country_code]
     )
@@ -221,7 +221,7 @@ def offered(rates: QuerySet[ShippingRate]) -> list[ShippingRate]:
 def chargeable(rates: QuerySet[ShippingRate]) -> QuerySet[ShippingRate]:
     """``rates`` a shopper can be charged: active, with an active
     provider, and reaching an address (:func:`reaching`). The same rule
-    as ``ShippingService.shippable_country_codes``."""
+    as ``ShippingPolicy.shippable_country_codes``."""
     return reaching(rates.filter(is_active=True, provider__is_active=True))
 
 

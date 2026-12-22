@@ -1,4 +1,4 @@
-"""Unit tests for the rate-resolution + pricing half of ``ShippingService``.
+"""Unit tests for rate resolution and pricing (``ShippingRates``).
 
 Covers the gate every quote and every order-creation path shares:
 
@@ -41,7 +41,8 @@ from shipping.exceptions import (
 )
 from shipping.factories import ShippingProviderFactory, ShippingRateFactory
 from shipping.models import ShippingProvider
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
+from shipping.rates import ShippingRates
 from tests.utils.shipping import registered_carrier
 
 pytestmark = pytest.mark.django_db
@@ -57,10 +58,10 @@ def active_flat_rate() -> ShippingProvider:
 
 class TestActiveProvider:
     def test_inactive_provider_returns_none(self):
-        assert ShippingService.active_provider("flat_rate") is None
+        assert ShippingRates.active_provider("flat_rate") is None
 
     def test_active_provider_returns_its_row(self, active_flat_rate):
-        resolved = ShippingService.active_provider("flat_rate")
+        resolved = ShippingRates.active_provider("flat_rate")
         assert resolved is not None
         assert resolved.pk == active_flat_rate.pk
 
@@ -70,7 +71,7 @@ class TestActiveRate:
         country = CountryFactory()
         rate = ShippingRateFactory(provider=active_flat_rate, country=country)
 
-        resolved = ShippingService.active_rate(
+        resolved = ShippingRates.active_rate(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -81,7 +82,7 @@ class TestActiveRate:
         country = CountryFactory()
         ShippingRateFactory(provider=active_flat_rate, country=country)
 
-        resolved = ShippingService.active_rate(
+        resolved = ShippingRates.active_rate(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2.lower(),
@@ -91,7 +92,7 @@ class TestActiveRate:
     def test_raises_without_a_provider_code(self):
         country = CountryFactory()
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code=None,
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -99,7 +100,7 @@ class TestActiveRate:
 
     def test_raises_without_a_country_code(self, active_flat_rate):
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=None,
@@ -108,7 +109,7 @@ class TestActiveRate:
     def test_raises_for_an_unregistered_provider_code(self):
         country = CountryFactory()
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="not_a_real_carrier",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -125,7 +126,7 @@ class TestActiveRate:
         )
 
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -138,7 +139,7 @@ class TestActiveRate:
         country = CountryFactory()
 
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.PICKUP_POINT.value,
                 country_code=country.alpha_2,
@@ -152,7 +153,7 @@ class TestActiveRate:
         ShippingRateFactory(provider=active_flat_rate, country=other_country)
 
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=no_rate_country.alpha_2,
@@ -165,7 +166,7 @@ class TestActiveRate:
         )
 
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -178,7 +179,7 @@ class TestAssertAvailable:
         ShippingRateFactory(
             provider=active_flat_rate, country=country, max_weight_grams=4000
         )
-        ShippingService.assert_available(
+        ShippingRates.assert_available(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -191,7 +192,7 @@ class TestAssertAvailable:
             provider=active_flat_rate, country=country, max_weight_grams=4000
         )
         with pytest.raises(ShippingWeightExceededError):
-            ShippingService.assert_available(
+            ShippingRates.assert_available(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -203,7 +204,7 @@ class TestAssertAvailable:
         ShippingRateFactory(
             provider=active_flat_rate, country=country, max_weight_grams=None
         )
-        ShippingService.assert_available(
+        ShippingRates.assert_available(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -213,7 +214,7 @@ class TestAssertAvailable:
     def test_unavailable_still_raises_before_the_weight_check(self):
         country = CountryFactory()
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.assert_available(
+            ShippingRates.assert_available(
                 provider_code="not_a_real_carrier",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -230,7 +231,7 @@ class TestQuote:
             price=Decimal("4.20"),
             free_shipping_threshold=None,
         )
-        price = ShippingService.quote(
+        price = ShippingRates.quote(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -259,7 +260,7 @@ class TestQuote:
             free_shipping_threshold=Decimal("50.00"),
         )
 
-        charge = ShippingService.quote(
+        charge = ShippingRates.quote(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -278,7 +279,7 @@ class TestQuote:
             price=Decimal("4.20"),
             free_shipping_threshold=Decimal("50.00"),
         )
-        price = ShippingService.quote(
+        price = ShippingRates.quote(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -294,7 +295,7 @@ class TestQuote:
             price=Decimal("4.20"),
             free_shipping_threshold=Decimal("50.00"),
         )
-        price = ShippingService.quote(
+        price = ShippingRates.quote(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=country.alpha_2,
@@ -321,7 +322,7 @@ class TestQuote:
             "shipping.carriers.flat_rate.FlatRateCarrier.live_quote",
             return_value=Decimal("7.77"),
         ):
-            price = ShippingService.quote(
+            price = ShippingRates.quote(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -332,7 +333,7 @@ class TestQuote:
     def test_raises_when_unavailable(self):
         country = CountryFactory()
         with pytest.raises(ShippingUnavailableError):
-            ShippingService.quote(
+            ShippingRates.quote(
                 provider_code="not_a_real_carrier",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -345,7 +346,7 @@ class TestQuote:
             provider=active_flat_rate, country=country, max_weight_grams=4000
         )
         with pytest.raises(ShippingWeightExceededError):
-            ShippingService.quote(
+            ShippingRates.quote(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY.value,
                 country_code=country.alpha_2,
@@ -373,13 +374,13 @@ class TestShippableCountryCodes:
         provider = ShippingProviderFactory(code="rate_shippable_test")
         country = CountryFactory()
         ShippingRateFactory(provider=provider, country=country)
-        assert country.alpha_2 in ShippingService.shippable_country_codes()
+        assert country.alpha_2 in ShippingPolicy.shippable_country_codes()
 
     def test_excludes_a_country_whose_rate_is_inactive(self):
         provider = ShippingProviderFactory(code="rate_shippable_inactive_test")
         country = CountryFactory()
         ShippingRateFactory(provider=provider, country=country, is_active=False)
-        assert country.alpha_2 not in ShippingService.shippable_country_codes()
+        assert country.alpha_2 not in ShippingPolicy.shippable_country_codes()
 
     def test_excludes_a_country_whose_provider_is_inactive(self):
         provider = ShippingProviderFactory(
@@ -387,7 +388,7 @@ class TestShippableCountryCodes:
         )
         country = CountryFactory()
         ShippingRateFactory(provider=provider, country=country)
-        assert country.alpha_2 not in ShippingService.shippable_country_codes()
+        assert country.alpha_2 not in ShippingPolicy.shippable_country_codes()
 
     def test_ordered_by_country_sort_order(self):
         provider = ShippingProviderFactory(code="rate_shippable_order_test")
@@ -396,7 +397,7 @@ class TestShippableCountryCodes:
         ShippingRateFactory(provider=provider, country=second)
         ShippingRateFactory(provider=provider, country=first)
 
-        codes = ShippingService.shippable_country_codes()
+        codes = ShippingPolicy.shippable_country_codes()
         assert codes.index(first.alpha_2) < codes.index(second.alpha_2)
 
     def test_both_kinds_for_the_same_provider_count_as_one_country(self):
@@ -416,7 +417,7 @@ class TestShippableCountryCodes:
             provider=provider, country=country, kind=ShippingKind.PICKUP_POINT
         )
 
-        codes = ShippingService.shippable_country_codes()
+        codes = ShippingPolicy.shippable_country_codes()
         assert codes.count(country.alpha_2) == 1
 
 
@@ -436,7 +437,7 @@ class TestResolveHomeDeliveryProvider:
             registered_carrier(low_priority.code),
             registered_carrier(high_priority.code),
         ):
-            picked = ShippingService.resolve_home_delivery_provider(
+            picked = ShippingRates.resolve_home_delivery_provider(
                 country.alpha_2
             )
 
@@ -452,7 +453,7 @@ class TestResolveHomeDeliveryProvider:
         ShippingRateFactory(provider=offered, country=country)
 
         with registered_carrier(offered.code):
-            picked = ShippingService.resolve_home_delivery_provider(
+            picked = ShippingRates.resolve_home_delivery_provider(
                 country.alpha_2
             )
 
@@ -472,10 +473,10 @@ class TestResolveHomeDeliveryProvider:
         )
 
         with registered_carrier(capped.code), registered_carrier(roomy.code):
-            heavy = ShippingService.resolve_home_delivery_provider(
+            heavy = ShippingRates.resolve_home_delivery_provider(
                 country.alpha_2, weight_grams=5000
             )
-            light = ShippingService.resolve_home_delivery_provider(
+            light = ShippingRates.resolve_home_delivery_provider(
                 country.alpha_2, weight_grams=1500
             )
 
@@ -498,7 +499,7 @@ class TestResolveHomeDeliveryProvider:
         )
 
         with registered_carrier(first.code), registered_carrier(second.code):
-            picked = ShippingService.resolve_home_delivery_provider(
+            picked = ShippingRates.resolve_home_delivery_provider(
                 country.alpha_2, weight_grams=9000
             )
 
@@ -511,7 +512,7 @@ class TestResolveHomeDeliveryProvider:
         ShippingRateFactory(provider=provider, country=rated_country)
 
         assert (
-            ShippingService.resolve_home_delivery_provider(
+            ShippingRates.resolve_home_delivery_provider(
                 unrated_country.alpha_2
             )
             is None
@@ -522,7 +523,7 @@ class TestResolveHomeDeliveryProvider:
         rows have no GR-only rate for."""
         country = CountryFactory()
         assert (
-            ShippingService.resolve_home_delivery_provider(country.alpha_2)
+            ShippingRates.resolve_home_delivery_provider(country.alpha_2)
             is None
         )
 
@@ -532,6 +533,4 @@ class TestResolveHomeDeliveryProvider:
         """Without a destination yet, there is nothing more specific
         to prefer — the lowest-priority active home-delivery provider
         wins even without checking rate coverage."""
-        assert (
-            ShippingService.resolve_home_delivery_provider(None) == "flat_rate"
-        )
+        assert ShippingRates.resolve_home_delivery_provider(None) == "flat_rate"

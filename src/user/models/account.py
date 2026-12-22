@@ -284,7 +284,8 @@ class UserAccount(
 
     def _photo_changed(self) -> bool:
         """Whether this instance was given another photo since it was loaded,
-        or last saved one."""
+        or last saved one. One it saved in a transaction still open, or
+        rolled back, counts as changed: what the row holds is not known."""
         if "image" not in self.__dict__:
             return False
         return not self.image._committed or (
@@ -341,8 +342,10 @@ class UserAccount(
             stored = self.image.name or ""
             if replaced and replaced != stored:
                 photo_removal.record_photo_removal(replaced)
-            # Once it commits: a photo whose save is rolled back is still a
-            # change the next save has to write.
+            # Known again once it commits. Until then neither name is safe to
+            # compare with: the loaded one would hide a change back to it in
+            # this transaction, the saved one a save that is rolled back.
+            self.__dict__.pop("_stored_photo", None)
             transaction.on_commit(
                 partial(setattr, self, "_stored_photo", stored), using=using
             )

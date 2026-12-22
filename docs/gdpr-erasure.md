@@ -135,8 +135,11 @@ Django deletes rows, never files, so a photo is removed by
 
 A save writes the photo only when that instance changed it. A request that
 loaded the account before another one uploaded a photo leaves the new photo
-alone, whatever else it saves. Saving an account that was erased meanwhile
-raises `UserAccount.NotUpdated`; it does not insert the account again.
+alone, whatever else it saves. An instance that saved a photo in a transaction
+still open writes it again at each save until the commit, so a photo set and
+then cleared, or put back, in one transaction ends as it was last set. Saving
+an account that was erased meanwhile raises `UserAccount.NotUpdated`; it does
+not insert the account again.
 
 ### A cache that cannot be purged
 

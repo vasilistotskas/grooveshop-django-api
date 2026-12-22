@@ -365,6 +365,62 @@ def test_a_photo_whose_save_was_rolled_back_is_written_by_the_next(
     assert _recorded() == {old}
 
 
+def test_a_photo_set_and_cleared_in_one_transaction_is_cleared(
+    services, storage, committed
+):
+    """Loaded without a photo, the account ends as it was loaded."""
+    user = User.objects.get(pk=_account(image=None).pk)
+    with committed(), transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        second = user.image.name
+        user.image = None
+        user.save()
+
+    assert not User.objects.get(pk=user.pk).image
+    assert _recorded() == {second}
+
+    _daily_run()
+
+    assert not storage.exists(second)
+
+
+def test_a_photo_put_back_in_one_transaction_is_the_one_kept(
+    services, storage, committed
+):
+    user = User.objects.get(pk=_account().pk)
+    old = user.image.name
+    with committed(), transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        second = user.image.name
+        user.image = old
+        user.save()
+
+    assert User.objects.get(pk=user.pk).image.name == old
+
+    _daily_run()
+
+    assert storage.exists(old)
+    assert not storage.exists(second)
+    assert _recorded() == set()
+
+
+def test_a_photo_whose_savepoint_was_rolled_back_is_written_by_the_next(
+    services, committed
+):
+    user = User.objects.get(pk=_account().pk)
+    old = user.image.name
+    with committed(), transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        second = user.image.name
+        with pytest.raises(RuntimeError), transaction.atomic():
+            user.image.save("third.png", ContentFile(b"third"))
+            raise RuntimeError("later step failed")
+        user.save()
+
+    assert User.objects.get(pk=user.pk).image.name == user.image.name != second
+    assert _recorded() == {old, second}
+
+
 def test_a_photo_is_not_replaced_when_its_removal_cannot_be_recorded(
     services, storage
 ):

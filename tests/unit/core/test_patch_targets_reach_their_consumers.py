@@ -33,6 +33,11 @@ is already listed (the baseline is per file, target and consumer, not per
 call), `patch.object(module, "name")` (the object is resolved by the test,
 not by a string), a target built at run time, and a consumer that binds the
 name from a re-exporting package other than the one the test patches.
+
+One unit: a detector and the one table it reads. Nearly every line is
+`_BASELINE`, data no other module uses, which only shrinks; moving it out
+would leave a module just as long and part the list from the rule that
+explains its entries.
 """
 
 from __future__ import annotations

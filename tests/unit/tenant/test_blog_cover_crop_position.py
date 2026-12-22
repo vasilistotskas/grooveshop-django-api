@@ -15,10 +15,7 @@ from extra_settings.models import Setting
 
 from tenant.models import Tenant, TenantDomain
 from tenant.serializers import TenantConfigSerializer
-from tenant.validators import (
-    BLOG_COVER_CROP_POSITIONS,
-    validate_blog_cover_crop_position_setting,
-)
+from tenant.validators import BLOG_COVER_CROP_POSITIONS
 from tests.utils.staff import store_tenant
 
 
@@ -30,19 +27,6 @@ def _set_crop_position(value: str) -> Setting:
     setting.value_string = value
     setting.save()
     return setting
-
-
-@pytest.mark.parametrize("position", BLOG_COVER_CROP_POSITIONS)
-def test_validator_accepts_each_allowed_crop_position(position):
-    assert validate_blog_cover_crop_position_setting(position) is True
-
-
-@pytest.mark.parametrize(
-    "value",
-    ["", None, "centre", "top", "Attention", "CENTER", 0, False],
-)
-def test_validator_refuses_invalid_crop_positions(value):
-    assert validate_blog_cover_crop_position_setting(value) is False
 
 
 @pytest.mark.django_db

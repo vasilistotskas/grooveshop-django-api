@@ -636,6 +636,26 @@ class TestMatching:
         assert log.status == Status.SENT
         assert not EmailEvent.objects.exists()
 
+    def test_a_sent_row_with_no_id_takes_the_events(self):
+        """The attempt Resend accepted never got its answer, so its id is
+        known from its events: a complaint must not be lost."""
+        log = _log(provider_message_id=None)
+        payload = _event(log, "email.delivered", "s", email_id=EMAIL_ID)
+
+        assert events.process("msg_x", payload, team=TEAM) is True
+
+        log.refresh_from_db()
+        assert log.status == Status.DELIVERED
+        assert log.provider_message_id == EMAIL_ID
+
+    def test_a_row_still_being_sent_waits_for_its_answer(self):
+        log = _log(provider_message_id=None)
+        EmailLog.objects.update(status=Status.QUEUED)
+        payload = _event(log, "email.delivered", "s", email_id=EMAIL_ID)
+
+        with pytest.raises(events.EmailLogNotFound):
+            events.process("msg_x", payload, team=TEAM)
+
     def test_another_rows_uuid_updates_nothing(self):
         log = _log()
         payload = _event(log, "email.delivered", "s")

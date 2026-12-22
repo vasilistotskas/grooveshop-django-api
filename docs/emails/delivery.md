@@ -97,7 +97,11 @@ failure a mail task retries over the others (`sending.md`).
 
 The idempotency key is the delivery's uuid (see Delivery identity across
 retries), so a task retry after a lost response sends the same key and Resend
-answers with the first message instead of sending a second one.
+answers with the first message instead of sending a second one. A marketing mail
+rendered again differs by its signed unsubscribe token, and Resend then answers
+`409 invalid_idempotent_request`. It keeps a key only with a request it accepted,
+so that answer is a sent mail whose id is unknown: the row is `SENT` with no
+`provider_message_id`, and its first event brings the id.
 
 ## The email log (`EmailLog`, `log.py`)
 
@@ -111,7 +115,9 @@ one row with its status and, for a closed gate, the gate's label in `reason`.
 
 **Delivery identity across retries.** `EmailLog.uuid` is the delivery's identity (`log.delivery_id`). Inside a Celery
 task it is derived from the task id plus the type, the recipient hash and the
-subject; outside a task it is a fresh uuid4. Every copy of a task carries the
+subject; outside a task it is a fresh uuid4. A caller that attempts a mail to one
+recipient again from another task passes its own `ref` to `send_email` instead
+(the checkout reminder, whose next attempt is the next hourly run). Every copy of a task carries the
 same id: its retries, a message delivered again after a worker was lost, and
 the sweep's copy of a publish that also wrote its message
 (`tenant.celery.dispatch_on_commit` picks the id, see
@@ -231,7 +237,8 @@ There is no fallback between the two secrets, and a host with none answers
    a warning.
 4. **Matching** (`events.process`): the row must match BOTH the `log` tag
    (the row's uuid) and `data.email_id` (the provider's id), so a valid event
-   can never update another row. A row not there yet (a fast event can beat
+   can never update another row. A `SENT` row without a provider id (its answer
+   was lost, see above) is matched by the tag and takes the id. A row not there yet (a fast event can beat
    the send's write of the id) retries up to four times with backoff, then
    ends as a recorded task failure.
 5. **Dedupe:** `EmailEvent.provider_event_id` is the `svix-id`, unique per

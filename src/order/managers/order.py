@@ -94,6 +94,25 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         """
         return self.awaiting_online_payment().pending()
 
+    def purchased(self) -> Self:
+        """Orders that were a completed purchase: paid, or handed over, and
+        neither canceled nor given back since. What makes someone a customer
+        of the store for its marketing email (law 3471/2006 art. 11(3),
+        ``cart.checkout_reminder``)."""
+        return self.filter(
+            Q(
+                payment_status__in=(
+                    PaymentStatus.COMPLETED,
+                    PaymentStatus.PARTIALLY_REFUNDED,
+                )
+            )
+            | Q(status__in=(OrderStatus.DELIVERED, OrderStatus.COMPLETED))
+        ).exclude(
+            Q(status__in=ORDER_STATUSES_SHIPPING_NOTHING)
+            | Q(status=OrderStatus.RETURNED)
+            | Q(payment_status__in=PAYMENT_STATUSES_KEEPING_NOTHING)
+        )
+
     def refund_owed(self) -> Self:
         """Canceled orders whose payment was not (fully) returned.
 

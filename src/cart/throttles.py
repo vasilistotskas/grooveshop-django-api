@@ -166,3 +166,12 @@ class CouponApplyThrottle(GatewayIdentMixin, UserOrIpRateThrottle):
 
     scope = "coupon_apply"
     fail_closed = True
+
+
+class CheckoutReminderThrottle(UserOrIpRateThrottle):
+    """Per-visitor budget for the checkout's marketing box, which has the
+    store write to whatever address it is given: the newsletter form's rate,
+    in a budget of its own so that neither spends the other's."""
+
+    scope = "checkout_reminder"
+    fail_closed = True

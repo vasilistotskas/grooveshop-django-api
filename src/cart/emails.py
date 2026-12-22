@@ -1,8 +1,8 @@
 """The cart email: its type, builder and sample.
 
-The reminder to a customer who reserved stock and never ordered.
+The reminder to a customer who left the checkout and never ordered.
 ``emails.EmailsConfig`` imports this module at boot;
-``order.tasks.send_checkout_abandonment_emails`` chooses WHEN to send.
+``cart.checkout_reminder`` decides who may get it and when it is due.
 """
 
 from __future__ import annotations
@@ -14,11 +14,18 @@ from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
+from cart.checkout_reminder import (
+    REMINDER_EMAIL,
+    offered_lines,
+    reminder_recipient,
+)
 from cart.models import Cart, CartItem
 from core.utils.tenant_urls import get_tenant_frontend_url
+from emails import optout
 from emails.declare import marketing_email
 from emails.gates import FeatureGate
-from emails.recipients import Recipient, customer_of
+from emails.recipients import Recipient
+from emails.registry import registry
 from emails.types import RenderEnv
 from product.models import Product
 from tenant.credentials import tenant_site_name
@@ -28,16 +35,11 @@ SAMPLE_CART_UUID = UUID("00000000-0000-4000-8000-000000000001")
 
 
 def _lines(cart: Cart):
-    """The cart's lines, read NOW, in the active language: parler fixes a
-    product's language when it is loaded, and the task loaded them in the
-    worker's. A sample carries its own lines."""
+    """The lines the shopper can still order, read NOW, in the active
+    language. A sample carries its own lines."""
     if cart._state.adding:
         return vars(cart)["sample_items"]
-    return list(
-        cart.items.select_related("product").prefetch_related(
-            "product__translations"
-        )
-    )
+    return offered_lines(cart)
 
 
 def _checkout_abandoned(cart: Cart, env: RenderEnv) -> dict[str, Any]:
@@ -45,10 +47,19 @@ def _checkout_abandoned(cart: Cart, env: RenderEnv) -> dict[str, Any]:
         "site_name": tenant_site_name(),
         "cart": cart,
         "items": _lines(cart),
-        # The CTA points at the recovery route: the storefront page there
-        # re-attaches the cart to the session (including the logged-out ->
-        # login -> back round-trip) and forwards to /cart with a
-        # ``recovered=1`` flag so the shopper sees a welcome banner.
+        **(
+            _account_links(cart, env)
+            if cart.user_id is not None
+            else _guest_links(cart, env)
+        ),
+    }
+
+
+def _account_links(cart: Cart, env: RenderEnv) -> dict[str, str]:
+    """The recovery page asks an account holder to sign in and forwards to
+    /cart, which shows the cart of whoever signed in: the uuid in the link
+    opens nothing."""
+    return {
         "cart_url": get_tenant_frontend_url(
             f"/cart/recover/{cart.uuid}", language=env.language
         ),
@@ -58,10 +69,26 @@ def _checkout_abandoned(cart: Cart, env: RenderEnv) -> dict[str, Any]:
     }
 
 
-def _owner(cart: Cart) -> list[Recipient]:
-    if cart.user is None or not cart.user.email:
-        return []
-    return [customer_of(cart.user)]
+def _guest_links(cart: Cart, env: RenderEnv) -> dict[str, str]:
+    """A guest has no account to sign in to: the page takes the cart back by
+    its uuid, which names a guest's cart only (``X-Cart-Id``,
+    ``CartService.get_existing_cart``), and the way out of the reminders is
+    the unsubscribe page."""
+    return {
+        "cart_url": get_tenant_frontend_url(
+            f"/cart/restore/{cart.uuid}", language=env.language
+        ),
+        "unsubscribe_url": optout.confirm_url(
+            env.recipient.address,
+            registry.get(REMINDER_EMAIL),
+            language=env.language,
+        ),
+    }
+
+
+def _recipients(cart: Cart) -> list[Recipient]:
+    recipient = reminder_recipient(cart)
+    return [] if recipient is None else [recipient]
 
 
 def _sample_cart(env: RenderEnv) -> Cart:
@@ -87,24 +114,22 @@ def _sample_cart(env: RenderEnv) -> Cart:
 
 
 marketing_email(
-    "cart.checkout_abandoned",
+    REMINDER_EMAIL,
     title=_("Abandoned checkout reminder"),
     description=_(
-        "Sent once to a signed-in customer who reserved stock and never "
-        "placed the order."
+        "Sent to a shopper who left the checkout without ordering, at the "
+        "hours the store set. Only to a customer who has bought from the "
+        "store or is subscribed to its newsletter, or to a guest who ticked "
+        "the box at the checkout."
     ),
     area="orders",
     templates="emails/cart/checkout_abandoned",
     subject=gettext_noop("Did you forget something? — {site_name}"),
     build_context=_checkout_abandoned,
     sample=_sample_cart,
-    recipients=_owner,
+    recipients=_recipients,
     list_id="abandoned-cart",
-    # Its link opens the cart in the shopper's account.
-    gates=(
-        FeatureGate(feature="cart", label=_("Cart feature")),
-        FeatureGate(
-            feature="customer_accounts", label=_("Customer accounts feature")
-        ),
-    ),
+    # A store without customer accounts reminds its guests:
+    # ``reminder_recipient`` leaves its accounts out.
+    gates=(FeatureGate(feature="cart", label=_("Cart feature")),),
 )

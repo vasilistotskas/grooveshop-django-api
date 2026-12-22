@@ -27,6 +27,7 @@ from promotion.serializers import (
 )
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import FreeShippingSource, ShippingKind
+from user.serializers.subscription import MarketingConsentSerializer
 
 
 class CartWriteSerializer(serializers.ModelSerializer[Cart]):
@@ -806,6 +807,10 @@ class CartQuoteRequestSerializer(PickupPointSerializer):
         ):
             raise serializers.ValidationError(errors, code="region_invalid")
         return attrs
+
+
+class CheckoutReminderRequestSerializer(MarketingConsentSerializer):
+    """Request body for ``POST /api/v1/cart/checkout-reminder``."""
 
 
 class CouponApplyRequestSerializer(serializers.Serializer):

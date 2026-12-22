@@ -290,7 +290,7 @@ class CartService:
         return moved
 
     @staticmethod
-    def _orders_awaiting_on(cart: Cart) -> list[Order]:
+    def orders_awaiting_on(cart: Cart) -> list[Order]:
         """The orders awaiting an online payment whose lines are in *cart*:
         its owner's (settlement finds a signed-in order's cart by its user)
         and the guest orders an earlier sign-in moved to it."""
@@ -361,7 +361,7 @@ class CartService:
         # line capped at the stock left would lose the shopper's own units
         # when a settlement takes an order's out of it.
         held: dict[int, int] = {}
-        for order in [*repointed, *self._orders_awaiting_on(target_cart)]:
+        for order in [*repointed, *self.orders_awaiting_on(target_cart)]:
             for product_id, quantity in ordered_cart_quantities(order).items():
                 held[product_id] = held.get(product_id, 0) + quantity
 

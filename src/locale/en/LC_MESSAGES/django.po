@@ -1510,9 +1510,6 @@ msgstr "Abandoned Carts"
 msgid "Abandoned checkout reminder"
 msgstr "Abandoned checkout reminder"
 
-msgid "Abandonment Notified"
-msgstr "Abandonment Notified"
-
 msgid "Accept"
 msgstr "Accept"
 
@@ -3537,8 +3534,20 @@ msgstr "Checkout email. Lets promotion eligibility checks that depend on custome
 msgid "Checkout funnel"
 msgstr "Checkout funnel"
 
+msgid "Checkout reminder consent"
+msgstr "Checkout reminder consent"
+
+msgid "Checkout reminder consents"
+msgstr "Checkout reminder consents"
+
 msgid "Checkout started, awaiting payment"
 msgstr "Checkout started, awaiting payment"
+
+msgid "Checkout visit"
+msgstr "Checkout visit"
+
+msgid "Checkout visits"
+msgstr "Checkout visits"
 
 msgid "Checkpoint action"
 msgstr "Checkpoint action"
@@ -5004,6 +5013,9 @@ msgstr "Each never-translate term must be text."
 
 msgid "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
 msgstr "Each part of a domain is 1 to 63 letters, digits or hyphens and neither starts nor ends with a hyphen."
+
+msgid "Each reminder waits its hours from this moment."
+msgstr "Each reminder waits its hours from this moment."
 
 msgid "Each store's commercial terms, and how the platform records and enforces them."
 msgstr "Each store's commercial terms, and how the platform records and enforces them."
@@ -8549,8 +8561,8 @@ msgstr "Issuing receipts through myDATA"
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "It conflicts with data the store already holds. Ask for it again."
 
-msgid "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
-msgstr "It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart."
+msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
+msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "It stays hidden from shoppers until you approve it."
@@ -8695,6 +8707,9 @@ msgstr "Last Re-engagement Email At"
 msgid "Last Synced At"
 msgstr "Last Synced At"
 
+msgid "Last at the checkout"
+msgstr "Last at the checkout"
+
 msgid "Last attempt at"
 msgstr "Last attempt at"
 
@@ -8727,6 +8742,12 @@ msgstr "Last order"
 
 msgid "Last polled at"
 msgstr "Last polled at"
+
+msgid "Last reminder at"
+msgstr "Last reminder at"
+
+msgid "Last reminder step"
+msgstr "Last reminder step"
 
 msgid "Last run"
 msgstr "Last run"
@@ -10494,6 +10515,9 @@ msgstr "Only a delivered shipment can be settled (this one is %(state)s)."
 
 msgid "Only a failed schedule needs acknowledging."
 msgstr "Only a failed schedule needs acknowledging."
+
+msgid "Only a guest's cart can be reminded of."
+msgstr "Only a guest's cart can be reminded of."
 
 msgid "Only a page can be deleted."
 msgstr "Only a page can be deleted."
@@ -13231,6 +13255,9 @@ msgstr "Remaining balance"
 msgid "Remaining payment on this order"
 msgstr "Remaining payment on this order"
 
+msgid "Remind a guest of the checkout they leave"
+msgstr "Remind a guest of the checkout they leave"
+
 #, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Remove %(locale)s: the default locale's line is Store Description."
@@ -14175,9 +14202,6 @@ msgstr "Sent once to a customer who asked to hear when a product is available ag
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Sent once to a customer who asked to hear when a product reaches their target price."
 
-msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
-msgstr "Sent once to a signed-in customer who reserved stock and never placed the order."
-
 msgid "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 msgstr "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 
@@ -14186,6 +14210,9 @@ msgstr "Sent once, shortly before an unused gift card expires."
 
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
+
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
+msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Sent to confirm a subscription before it starts (double opt-in)."
@@ -14319,6 +14346,9 @@ msgstr "Seo Keywords"
 
 msgid "Seo Title"
 msgstr "Seo Title"
+
+msgid "Sequence"
+msgstr "Sequence"
 
 #, python-brace-format
 msgid "Sequential identifier in the form ``CRD-{YEAR}-{NNNNNN}``."
@@ -15482,6 +15512,9 @@ msgstr "Tagged Items"
 msgid "Tags"
 msgstr "Tags"
 
+msgid "Take back a guest's consent to checkout reminders"
+msgstr "Take back a guest's consent to checkout reminders"
+
 msgid "Taken back after a refund"
 msgstr "Taken back after a refund"
 
@@ -15871,6 +15904,9 @@ msgstr "The aade-user-id of the store's TAXISnet myDATA developer account. No pl
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 
+msgid "The address a guest agreed to be reminded at."
+msgstr "The address a guest agreed to be reminded at."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 
@@ -16100,6 +16136,9 @@ msgstr "The endpoint already acknowledged the webhook (200), so the carrier will
 msgid "The erasure is queued"
 msgstr "The erasure is queued"
 
+msgid "The exact consent sentence shown to the guest."
+msgstr "The exact consent sentence shown to the guest."
+
 msgid "The exact consent sentence shown to the subscriber."
 msgstr "The exact consent sentence shown to the subscriber."
 
@@ -16171,8 +16210,17 @@ msgstr "The gift for this code is not available right now"
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 
+msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgstr "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+
+msgid "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
+msgstr "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
+
 msgid "The hold in the store's admin"
 msgstr "The hold in the store's admin"
+
+msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
+msgstr "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 
 msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
 msgstr "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
@@ -16236,6 +16284,9 @@ msgstr "The kind of document is not valid."
 
 msgid "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
 msgstr "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
+
+msgid "The language the guest agreed in; the email uses it."
+msgstr "The language the guest agreed in; the email uses it."
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
@@ -16667,6 +16718,9 @@ msgstr "The regions of the country this row applies to; empty when it applies to
 
 msgid "The release whose versions this one restores."
 msgstr "The release whose versions this one restores."
+
+msgid "The reminders of one checkout. Each one's delivery is named after it, so an attempt made again is the same delivery."
+msgstr "The reminders of one checkout. Each one's delivery is named after it, so an attempt made again is the same delivery."
 
 msgid "The rendered PDF. Stored in per-tenant private storage — customer access goes through ``OrderViewSet.invoice_download`` (streamed through Django auth); the private tree lives outside every public web root as a defence in depth."
 msgstr "The rendered PDF. Stored in per-tenant private storage — customer access goes through ``OrderViewSet.invoice_download`` (streamed through Django auth); the private tree lives outside every public web root as a defence in depth."
@@ -17672,9 +17726,6 @@ msgstr "Triggered by (staff)"
 
 msgid "True if reservation was converted to actual stock decrement"
 msgstr "True if reservation was converted to actual stock decrement"
-
-msgid "True if the customer has been emailed about this abandoned reservation"
-msgstr "True if the customer has been emailed about this abandoned reservation"
 
 msgid "True when BOX NOW rates the chance of a free compartment below BOXNOW_LIMITED_AVAILABILITY_BELOW; false when it is not known."
 msgstr "True when BOX NOW rates the chance of a free compartment below BOXNOW_LIMITED_AVAILABILITY_BELOW; false when it is not known."
@@ -18915,6 +18966,9 @@ msgstr "When the earliest send AADE has not decided began: it may hold the docum
 msgid "When the export can no longer be downloaded."
 msgstr "When the export can no longer be downloaded."
 
+msgid "When the guest ticked the box."
+msgstr "When the guest ticked the box."
+
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 
@@ -19316,6 +19370,10 @@ msgstr "You are only liable for any diminished value of the goods resulting from
 
 msgid "You are receiving this email because the following change was made to your account:"
 msgstr "You are receiving this email because the following change was made to your account:"
+
+#, python-format
+msgid "You are receiving this email because this address was entered at the checkout of %(site_name)s and the box for emails was ticked. If that was not you, unsubscribe and we will not write to you again about a cart."
+msgstr "You are receiving this email because this address was entered at the checkout of %(site_name)s and the box for emails was ticked. If that was not you, unsubscribe and we will not write to you again about a cart."
 
 #, python-format
 msgid "You are receiving this email because you, or someone else, tried to access an account with email %(email)s. However, we do not have any record of such an account."
@@ -20307,6 +20365,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "AI API key saved"
 #~ msgstr "AI API key saved"
 
+#~ msgid "Abandonment Notified"
+#~ msgstr "Abandonment Notified"
+
 #~ msgid "About Content"
 #~ msgstr "About Content"
 
@@ -20725,9 +20786,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "LLM API key for the storefront chat assistant (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Each tenant brings their own key — own quota, consent, and billing. Never expose to the browser. Empty disables the chat assistant for this tenant."
 #~ msgstr "LLM API key for the storefront chat assistant (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Each tenant brings their own key — own quota, consent, and billing. Never expose to the browser. Empty disables the chat assistant for this tenant."
 
-#~ msgid "Last Reminder Sent At"
-#~ msgstr "Last Reminder Sent At"
-
 #~ msgid "Layout"
 #~ msgstr "Layout"
 
@@ -21113,6 +21171,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Select an email to preview"
 #~ msgstr "Select an email to preview"
 
+#~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
+#~ msgstr "Sent once to a signed-in customer who reserved stock and never placed the order."
+
 #~ msgid "Sent when an order's payment fails, with a link to the order."
 #~ msgstr "Sent when an order's payment fails, with a link to the order."
 
@@ -21327,6 +21388,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "True"
 #~ msgstr "True"
+
+#~ msgid "True if the customer has been emailed about this abandoned reservation"
+#~ msgstr "True if the customer has been emailed about this abandoned reservation"
 
 #~ msgid "Trust Badges"
 #~ msgstr "Trust Badges"

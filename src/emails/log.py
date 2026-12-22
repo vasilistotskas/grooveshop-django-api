@@ -106,8 +106,10 @@ def delivering(
     ref: uuid.UUID | None = None,
 ) -> Generator[EmailLog]:
     """The row of a message about to be sent, held until the block ends.
-    Outside a task its uuid is *ref* when given, so the caller can read its
-    own row after the send (``emails.inbox_check``), else a fresh one.
+    Its uuid is *ref* when given: the caller reads its own row after the send
+    (``emails.inbox_check``), or attempts the same mail again from another
+    task (``cart.checkout_reminder``). Else it is the task's
+    (``delivery_id``), or a fresh one outside a task.
 
     Another copy of the task (``delivery_id``) finds the row the earlier one
     wrote: one the provider has is yielded as it is, so the caller does not
@@ -122,6 +124,8 @@ def delivering(
     """
     fields = _recipient_fields(recipient)
     delivery = delivery_id(type_key, fields["recipient_hash"], subject)
+    if delivery is not None and ref is not None:
+        delivery = ref
     entry = EmailLog(
         uuid=delivery or ref or uuid.uuid4(),
         type_key=type_key,

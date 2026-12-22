@@ -156,7 +156,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |
 | `user.reengagement` | the `UserAccount` | **marketing**; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
-| `cart.checkout_abandoned` | the `Cart` | **marketing**; `FeatureGate("cart")`, `FeatureGate("customer_accounts")` |
+| `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.8 | **marketing**; `FeatureGate("cart")` (a store without accounts reminds its guests) |
 | `account.*` (12), `mfa.*` (5), `social.*` (2) | an `AllauthMail` | required; `FeatureGate("customer_accounts")`; see allauth mail in [`sending.md`](sending.md) |
 
 ### The newsletter form's answer
@@ -340,9 +340,8 @@ reminder skipped because its type is OFF (gate closed, or switched off)
 stays armed for when it is back on: the product alerts stay active, a gift
 card stays undelivered, a low-stock claim is released. One that is settled
 for good is not found again: an alert or reminder to a recipient who opted
-out, and an abandoned-checkout reservation (also settled when the store
-switched the reminder off, so turning it on later never sends a
-months-old reminder).
+out, and a step of the checkout reminder (also spent when the store
+switched the reminder off, so turning it on later sends no old one).
 
 Customer types are transactional with a `list_id` of their own
 (`order_confirmation`, `order_status`, `order_invoice`, ...), so every customer

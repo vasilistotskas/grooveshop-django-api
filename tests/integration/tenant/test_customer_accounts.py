@@ -203,7 +203,6 @@ def test_the_favourites_notifications_stand_down_without_accounts(task_name):
 @pytest.mark.parametrize(
     "key",
     [
-        "cart.checkout_abandoned",
         "user.data_export_ready",
         "user.reengagement",
         "account.email_confirmation_signup",

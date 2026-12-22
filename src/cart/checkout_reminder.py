@@ -91,23 +91,29 @@ def reminder_hours() -> list[int]:
     return store_settings.store_setting(HOURS_SETTING)
 
 
+def reminded_for(hours: Sequence[int]) -> timedelta:
+    """How long after the checkout a reminder can still go out: the last
+    step's hours and its catch-up time. What is kept for the reminders is
+    kept no longer (``ended_visits``), and the privacy policy says so
+    (``page_config.legal_disclosures``)."""
+    return timedelta(
+        hours=hours[-1] + settings.CHECKOUT_REMINDER_CATCH_UP_HOURS
+    )
+
+
 def _still_reminded_after(hours: Sequence[int], now: datetime) -> datetime:
     """A checkout left before this moment gets no reminder any more: every
     step is past its catch-up time."""
     if not hours:
         return now
-    return now - (
-        timedelta(hours=hours[-1])
-        + timedelta(hours=settings.CHECKOUT_REMINDER_CATCH_UP_HOURS)
-    )
+    return now - reminded_for(hours)
 
 
-def _reminders_are_sent() -> bool:
-    """Whether the store sends reminders at all: it has a step, and did not
-    switch the email off."""
-    return bool(reminder_hours()) and (
-        REMINDER_EMAIL not in email_send.switched_off_keys()
-    )
+def reminders_are_sent() -> bool:
+    """Whether the store sends reminders at all: it has a step, its cart is
+    on and it did not switch the email off. The storefront reads the answer
+    as ``TenantConfig.preferences.checkoutReminders``."""
+    return bool(reminder_hours()) and email_send.is_type_on(REMINDER_EMAIL)
 
 
 def note_checkout_visit(cart: Cart) -> None:
@@ -118,7 +124,7 @@ def note_checkout_visit(cart: Cart) -> None:
     The quote calls it, so it never fails one nor holds it up: a database
     error is logged, and a row somebody else holds is left alone.
     """
-    if not _reminders_are_sent():
+    if not reminders_are_sent():
         return
     now = timezone.now()
     try:
@@ -193,7 +199,7 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
         visit.last_step_hours = 0
         visit.last_sent_at = None
     if (
-        not _reminders_are_sent()
+        not reminders_are_sent()
         or optout.is_opted_out(consent.email, registry.get(REMINDER_EMAIL))
         or _had_its_sequence(consent.email, visit.sequence, timezone.now())
         or CartService.orders_awaiting_on(locked)

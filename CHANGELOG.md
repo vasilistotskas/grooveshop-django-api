@@ -3,6 +3,14 @@
 
 
 
+## v3.324.1 (2026-12-22)
+
+### Refactoring
+
+* refactor(shipping): split services.py into rates, policy and pickup points (#1213)
+
+Part of the checkpoint 7 module splits: no behaviour change. ([`7b39b51`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7b39b518407419ea3c45335abef51d003c538a57))
+
 ## v3.324.0 (2026-12-22)
 
 ### Features

@@ -65,7 +65,7 @@ named here, and when a path named here does not exist.
 ### `core/`
 
 Shared infrastructure. Models: `Translation` (the database overlay of the
-translation catalogue), `SweepCursor` and `CachePurgeLog`
+translation catalogue), `SweepCursor`, `UnreferencedFile` and `CachePurgeLog`
 (`src/core/cache/models.py`). It owns:
 
 - the abstract models (`src/core/models.py`) and the custom fields
@@ -85,8 +85,9 @@ translation catalogue), `SweepCursor` and `CachePurgeLog`
   (`src/core/monitored_task.py`), `OrderEventSenderTask` and
   `mark_order_event_log_failed` (`src/core/order_event_log.py`), the system
   tasks (`src/core/tasks.py`),
-  the retry sets (`src/core/retry.py`) and the retention helper
-  (`src/core/retention.py`);
+  the retry sets (`src/core/retry.py`), the retention helper
+  (`src/core/retention.py`) and the sweep of uploaded files nothing uses
+  (`src/core/unreferenced_files.py`);
 - the cache backend (`src/core/cache_backend.py`) and the cache surface registry
   (`src/core/cache/`), with the surfaces no single app owns (settings,
   storefront pages, sitemap and SEO);
@@ -95,8 +96,8 @@ translation catalogue), `SweepCursor` and `CachePurgeLog`
 
 Read `docs/core-patterns.md`, `docs/client-ip.md`,
 `docs/error-contract.md`, `docs/image-uploads.md`, `docs/rich-text.md`,
-`docs/safe-fetch.md`, `docs/celery-results.md` and `docs/migrations.md`
-for the part you touch.
+`docs/safe-fetch.md`, `docs/unreferenced-files.md`,
+`docs/celery-results.md` and `docs/migrations.md` for the part you touch.
 
 ### `tenant/`
 

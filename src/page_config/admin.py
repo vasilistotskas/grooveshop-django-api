@@ -332,9 +332,10 @@ LEGAL_BOX_HELP = _(
 
 LEGAL_UPDATE_HELP = _(
     "The platform added the text below to its own version of this "
-    "document. Your page was not changed automatically, because its text "
-    "(or a translation of it) is yours. Add the text to every language "
-    "your store serves, adjusting it if your store works differently, "
+    "document, or corrected it there. Your page was not changed "
+    "automatically, because its text (or a translation of it) is yours. In "
+    "every language your store serves, add the text, or put it in place of "
+    "yours on the same matter, adjusting it if your store works differently, "
     'then select this page in the list and run "Mark platform legal '
     'update as reviewed".'
 )

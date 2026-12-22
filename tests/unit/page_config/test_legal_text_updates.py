@@ -41,6 +41,7 @@ from page_config.legal_texts import (
     PRIVACY_BACKUPS_RETENTION,
     PRIVACY_CHECKOUT_REMINDERS,
     PRIVACY_COMPLAINTS,
+    PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
 )
@@ -161,6 +162,7 @@ class TestBackupsRetention:
                 PRIVACY_BACKUPS_RETENTION,
                 PRIVACY_CHECKOUT_REMINDERS,
                 PRIVACY_COMPLAINTS,
+                PRIVACY_CUSTOMER_MESSAGES,
             )
             for language in ("el", "en")
         )
@@ -222,6 +224,36 @@ class TestComplaints:
             assert "115 23" not in text
 
 
+class TestCustomerMessages:
+    """Revision 8: the whole condition of law 3471/2006 art. 11(3)."""
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_stands_among_the_purposes(self, language):
+        purposes = PRIVACY[language].split('<section id="purposes">')[1]
+        assert (
+            PRIVACY_CUSTOMER_MESSAGES[language]
+            in purposes.split("</section>")[0]
+        )
+
+    @pytest.mark.parametrize(
+        ("language", "chances"),
+        [
+            (
+                "el",
+                "αυτό τόσο κατά τη συλλογή της όσο και σε κάθε μήνυμα.</li>",
+            ),
+            ("en", "both when it is collected and in every message.</li>"),
+        ],
+    )
+    def test_names_both_chances_to_object(self, language, chances):
+        assert PRIVACY_CUSTOMER_MESSAGES[language].endswith(chances)
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_survives_sanitization_byte_for_byte(self, language):
+        item = PRIVACY_CUSTOMER_MESSAGES[language]
+        assert sanitize_html(item) == item
+
+
 class TestAdminShowsEachParagraphOnce:
     """What the admin offers a privacy page at each revision: the rewrite
     already holds the backups paragraph, so it is not shown a second
@@ -262,11 +294,11 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 2, "privacy": 7, "cookies": 4, "faq": None}
+        } == {"terms": 2, "privacy": 8, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 and what revisions 5 to 7 added included, so
+        section of revision 1 and what revisions 5 to 8 changed included, so
         it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
             3
@@ -286,7 +318,7 @@ class TestPendingLegalUpdates:
     ):
         assert [
             u.revision for u in pending_legal_updates("privacy", revision)
-        ] == [5, 6, 7]
+        ] == [5, 6, 7, 8]
 
     def test_an_update_the_rewrite_does_not_hold_is_still_pending(
         self, monkeypatch
@@ -330,6 +362,7 @@ class TestPendingLegalUpdates:
             (5, PRIVACY_BACKUPS_RETENTION, False),
             (6, PRIVACY_CHECKOUT_REMINDERS, False),
             (7, PRIVACY_COMPLAINTS, False),
+            (8, PRIVACY_CUSTOMER_MESSAGES, False),
         ]
 
     def test_a_current_page_has_none(self):
@@ -461,7 +494,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 7, "cookies": 4, "faq": None}
+        ) == {"privacy": 8, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

@@ -124,7 +124,7 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             for slug, rewrite in migration_module.REWRITES.items()
             if slug != "privacy"
         }
-        # Revisions 5 to 7 changed the privacy policy after it: a page this
+        # Revisions 5 to 8 changed the privacy policy after it: a page this
         # migration left on revision 3 is not stranded there.
         assert migration_module.REWRITES["privacy"] == (
             3,

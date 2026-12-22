@@ -39,6 +39,7 @@ from page_config.legal_texts import (
     PRIVACY_BACKUPS_RETENTION,
     PRIVACY_CHECKOUT_REMINDERS,
     PRIVACY_COMPLAINTS,
+    PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TITLES,
@@ -155,11 +156,15 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
         revision=5, slug="privacy", sections=PRIVACY_BACKUPS_RETENTION
     ),
     # The reminders to a shopper who left the checkout
-    # (grooveshop-django-api#1092), and the Authority's new address.
+    # (grooveshop-django-api#1092), the Authority's new address and the whole
+    # condition for messages to customers without prior consent.
     LegalTextUpdate(
         revision=6, slug="privacy", sections=PRIVACY_CHECKOUT_REMINDERS
     ),
     LegalTextUpdate(revision=7, slug="privacy", sections=PRIVACY_COMPLAINTS),
+    LegalTextUpdate(
+        revision=8, slug="privacy", sections=PRIVACY_CUSTOMER_MESSAGES
+    ),
 )
 """Every platform change to a legal document, oldest first.
 

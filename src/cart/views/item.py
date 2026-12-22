@@ -30,6 +30,8 @@ from core.api.action_config import (
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
+from meta_capi.browse import report_browse_event
+from meta_capi.events import StandardEvent
 from tenant.membership import is_store_staff
 from tenant.permissions import IsCartEnabled, IsCatalogueEnabled
 
@@ -263,12 +265,28 @@ class CartItemViewSet(BaseModelViewSet):
             CartItem.objects.for_detail().get(pk=item.pk)
         )
 
+    def _report_add_to_cart(self, item, quantity: int) -> None:
+        report_browse_event(
+            self.request,
+            StandardEvent.ADD_TO_CART,
+            product_id=item.product_id,
+            quantity=quantity,
+        )
+
     def perform_create(self, serializer):
         super().perform_create(serializer)
+        # The units this request added, not the line's new total.
+        self._report_add_to_cart(
+            serializer.instance, serializer.validated_data["quantity"]
+        )
         serializer.instance = self._reload_line(serializer.instance)
 
     def perform_update(self, serializer):
+        before = serializer.instance.quantity
         super().perform_update(serializer)
+        added = serializer.instance.quantity - before
+        if added > 0:
+            self._report_add_to_cart(serializer.instance, added)
         serializer.instance = self._reload_line(serializer.instance)
 
     def create(self, request, *args, **kwargs):

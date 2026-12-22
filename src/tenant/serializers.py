@@ -22,6 +22,7 @@ from tenant.features import (
     effective_preferences,
 )
 from tenant.models import Tenant, TenantDomain
+from tenant.validators import BLOG_COVER_CROP_POSITIONS
 
 
 class ActiveShippingCarrierListSerializer(serializers.ListSerializer):
@@ -122,6 +123,23 @@ class _ResendCooldownField(serializers.IntegerField):
 
     def get_attribute(self, instance) -> int:
         return settings.ACCOUNT_RESEND_COOLDOWN_SECONDS
+
+
+class _BlogCoverCropPositionField(serializers.ChoiceField):
+    """``BLOG_COVER_CROP_POSITION`` store setting, read in the tenant's schema.
+
+    Not a boolean, so it does not live in ``StorePreferencesSerializer``.
+    The control plane (public schema) is not a store and answers the
+    declared default.
+    """
+
+    def get_attribute(self, instance: Tenant) -> str:
+        if instance.schema_name == tenant_utils.get_public_schema_name():
+            return str(
+                store_settings.declared_default("BLOG_COVER_CROP_POSITION")
+            )
+        with tenant_utils.schema_context(instance.schema_name):
+            return str(store_settings.store_setting("BLOG_COVER_CROP_POSITION"))
 
 
 class TenantConfigSerializer(serializers.Serializer):
@@ -238,6 +256,13 @@ class TenantConfigSerializer(serializers.Serializer):
     # schema like ``features``: the storefront reads it in place of a
     # settings read, so it ships after a Django release serving it.
     preferences = StorePreferencesSerializer(source="*", read_only=True)
+    # Crop position for blog cover images (``BLOG_COVER_CROP_POSITION``):
+    # a non-boolean store presentation setting, so it sits beside
+    # ``preferences`` rather than inside it.
+    blog_cover_crop_position = _BlogCoverCropPositionField(
+        choices=[(pos, pos) for pos in BLOG_COVER_CROP_POSITIONS],
+        read_only=True,
+    )
     loyalty_enabled = serializers.BooleanField(read_only=True)
     blog_enabled = serializers.BooleanField(read_only=True)
     promotions_enabled = serializers.BooleanField(read_only=True)

@@ -349,6 +349,11 @@ and says which file holds each § number used here.
   not. So stage does not apply the documented default and the filter
   itself works; the documents say otherwise, and production was not
   tried, so the poll names the mode.
+- **An expired parcel is still polled**, every `RETURNING_PARCEL_POLL_HOURS`
+  (6) until `RETURNED_PARCEL_WATCH_DAYS` (60) after its last event: it is on
+  its way back to the store, and a lost `returned` webhook would hide its
+  return receipt ([§7.4](fiscal-return-receipts.md)). Every other final state
+  ends the polling.
 - **One cancel rule**: `BoxNowCancellation.can_cancel_shipment`. A shipment
   with no `parcel_id` can cancel (the paragraph above says how); a parcel
   cancels only while it is `new` (BoxNow answers P420

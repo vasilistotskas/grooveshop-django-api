@@ -211,6 +211,7 @@ UNFOLD = {
                 "order.orderwithdrawal",
                 "order.invoice",
                 "order.retailcredit",
+                "order.returnreceipt",
                 "order.stocklog",
                 "order.orderhistory",
                 "order.orderitemhistory",
@@ -248,6 +249,13 @@ UNFOLD = {
                     "title": _("Credit Documents"),
                     "link": reverse_lazy(
                         "admin:order_retailcredit_changelist",
+                        urlconf=ROOT_URLCONF,
+                    ),
+                },
+                {
+                    "title": _("Return Receipts"),
+                    "link": reverse_lazy(
+                        "admin:order_returnreceipt_changelist",
                         urlconf=ROOT_URLCONF,
                     ),
                 },

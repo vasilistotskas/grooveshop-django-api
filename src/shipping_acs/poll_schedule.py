@@ -6,7 +6,9 @@ shipment" until then, which can take days, so a voucher it does not know
 is asked about less and less often: after a fraction of the time it has
 not known it (``ACS_UNKNOWN_VOUCHER_BACKOFF_DIVISOR``), never more often
 than the runs and never less often than
-``ACS_UNKNOWN_VOUCHER_MAX_POLL_INTERVAL_MINUTES``.
+``ACS_UNKNOWN_VOUCHER_MAX_POLL_INTERVAL_MINUTES``. A parcel on its way back
+to the store takes days, and is asked about every
+``RETURNING_PARCEL_POLL_HOURS``.
 """
 
 from __future__ import annotations
@@ -21,12 +23,17 @@ def poll_interval() -> timedelta:
     return timedelta(minutes=settings.ACS_TRACKING_POLL_EVERY_MINUTES)
 
 
-def next_poll_at(*, now: datetime, unknown_since: datetime | None) -> datetime:
+def next_poll_at(
+    *, now: datetime, unknown_since: datetime | None, returning: bool
+) -> datetime:
     """When to ask ACS again about a shipment polled at ``now``.
 
     ``unknown_since`` is when ACS first answered that it does not know
-    the voucher, ``None`` once it knows it.
+    the voucher, ``None`` once it knows it. ``returning``: the parcel is
+    on its way back to the store.
     """
+    if returning:
+        return now + timedelta(hours=settings.RETURNING_PARCEL_POLL_HOURS)
     interval = poll_interval()
     if unknown_since is None:
         return now + interval

@@ -18,6 +18,10 @@ from order.accounting.movement import (
     parcel_left_unregistered,
 )
 from order.accounting.mydata.config import load_config as load_mydata_config
+from order.accounting.return_documents import (
+    carrier_returned_parcel,
+    order_marked_returned,
+)
 from order.communications.notifications import (
     notify_order_created_live,
     notify_order_refunded_live,
@@ -44,6 +48,7 @@ from order.signals import (
     order_created,
     order_delivered,
     order_paid,
+    order_parcel_returned,
     order_refunded,
     order_shipment_cancel_answered,
     order_shipment_dispatched,
@@ -549,6 +554,33 @@ def settle_receipt_of_canceled_order(
         .exists()
     ):
         dispatch_on_commit(settle_canceled_receipt, [order.id])
+
+
+@receiver(
+    order_parcel_returned, dispatch_uid="order.issue_return_receipt_of_parcel"
+)
+def issue_return_receipt_of_parcel(
+    sender: type[Order], order: Order, **kwargs: Any
+) -> None:
+    """The carrier brought the undelivered parcel back: its goods owe myDATA
+    a return receipt (``order.accounting.return_documents``)."""
+    carrier_returned_parcel(order)
+
+
+@receiver(
+    order_status_changed, dispatch_uid="order.issue_return_receipt_of_order"
+)
+def issue_return_receipt_of_order(
+    sender: type[Order],
+    order: Order,
+    old_status: str,
+    new_status: str | None = None,
+    **kwargs: Any,
+) -> None:
+    """The order was marked as returned, by staff or by its carrier: its
+    parcel owes myDATA a return receipt if it came back undelivered."""
+    if (new_status or order.status) == OrderStatus.RETURNED:
+        order_marked_returned(order)
 
 
 @receiver(order_delivered, dispatch_uid="order.handle_order_delivered")

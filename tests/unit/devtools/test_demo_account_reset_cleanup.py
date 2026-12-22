@@ -31,7 +31,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.inventory.stock import StockManager
-from order.models import Invoice, RetailCredit
+from order.models import Invoice, RetailCredit, ReturnReceipt
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
@@ -287,6 +287,25 @@ class TestGuestCheckoutsAreCleared:
         assert not RetailCredit.objects.filter(order_id=order.pk).exists()
         assert not Invoice.objects.filter(order_id=order.pk).exists()
         assert not PaymentTransaction.objects.filter(order_id=order.pk).exists()
+
+    def test_a_returned_parcel_s_receipt_is_cleared_too(self):
+        """``ReturnReceipt`` is ``PROTECT`` towards the order and its
+        receipt, like the credit document."""
+
+        order, _product, _reservation = self._guest_order_holding_stock()
+        invoice = Invoice.objects.create(
+            order=order, invoice_number="INV-2027-900001"
+        )
+        ReturnReceipt.objects.create(
+            order=order, invoice=invoice, return_number="RET-2027-900001"
+        )
+
+        account_reset._wipe_guest_checkouts(
+            before=order.created_at + timedelta(seconds=1)
+        )
+
+        assert not Order.objects.all_with_deleted().filter(pk=order.pk).exists()
+        assert not ReturnReceipt.objects.filter(order_id=order.pk).exists()
 
     def test_an_order_placed_after_the_run_began_is_kept(self):
 

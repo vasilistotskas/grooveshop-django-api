@@ -2,8 +2,9 @@
 
 Public surface used by ``order.tasks`` and the admin layer. A
 "document" is an :class:`order.models.Invoice` (the order's retail
-receipt, 11.1) or an :class:`order.models.RetailCredit` (a retail credit
-document, 11.4):
+receipt, 11.1), an :class:`order.models.RetailCredit` (a retail credit
+document, 11.4) or an :class:`order.models.ReturnReceipt` (the receipt of a
+parcel that came back undelivered, 10.2):
 
 - :func:`submit_document` — serialise the document, POST it to
   ``SendInvoices``, persist the MARK / UID / QR on the row. When AADE
@@ -24,6 +25,8 @@ Internals:
   ``extra_settings``.
 - :mod:`order.accounting.mydata.uid` — deterministic request UID generation.
 - :mod:`order.accounting.mydata.builder` — ``Invoice`` → ``InvoicesDoc`` XML.
+- :mod:`order.accounting.mydata.delivery_return` — closing the movement of
+  a returned parcel (``ConfirmDeliveryReturn``).
 - :mod:`order.accounting.mydata.client` — HTTP layer with retry/backoff.
 - :mod:`order.accounting.mydata.parser` — ``ResponseDoc`` / ``RequestedDoc`` →
   Python dataclasses.

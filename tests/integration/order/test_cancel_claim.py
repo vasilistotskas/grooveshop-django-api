@@ -1,6 +1,6 @@
 """One myDATA cancel per document at a time.
 
-``_cancel_registered_document`` sends ``CancelInvoice`` for a document staff
+``cancel_registered_document`` sends ``CancelInvoice`` for a document staff
 issued in error. Two confirmed clicks, or a staff cancel racing the
 automatic settle of a canceled order's receipt, must not send it twice:
 the cancel takes a claim per document (a receipt's is the settle path's own
@@ -18,7 +18,10 @@ from django.conf import settings
 from django.core.cache import cache
 
 from order.accounting.invoicing import generate_invoice
-from order.accounting.mydata import MyDataTransportError
+from order.accounting.mydata import (
+    MyDataTransportError,
+    MyDataValidationError,
+)
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
@@ -26,9 +29,9 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason, RetailCredit
 from order.tasks.fiscal import (
     _cancel_claim_key,
-    _settle_claim_key,
     cancel_mydata_credit,
     cancel_mydata_invoice,
+    receipt_claim_key,
 )
 from tests.utils.mydata import FakeAade, issuable, mydata_enabled, registered
 
@@ -79,6 +82,46 @@ class TestTheClaim:
         credit.refresh_from_db()
         assert credit.mydata_status == MyDataStatus.CANCELED
 
+    def test_a_cancel_whose_answer_was_lost_is_recorded_by_the_next(self):
+        """AADE refuses the second cancel of a document it canceled."""
+        credit = _credit()
+
+        with mydata_enabled(), FakeAade(lose_cancel_answers=True) as aade:
+            aade.registered["uid"] = credit.mydata_mark
+            with patch.object(cancel_mydata_credit, "max_retries", 0):
+                assert cancel_mydata_credit(credit.pk) is False
+            assert cancel_mydata_credit(credit.pk) is True
+
+        credit.refresh_from_db()
+        assert credit.mydata_status == MyDataStatus.CANCELED
+        assert (
+            credit.mydata_cancellation_mark
+            == aade.cancellations[credit.mydata_mark]
+        )
+
+    def test_a_refusal_is_noted_for_staff(self):
+        credit = _credit()
+
+        with (
+            mydata_enabled(),
+            FakeAade() as aade,
+            patch(
+                "order.accounting.mydata.cancel_document",
+                side_effect=MyDataValidationError("too late", code="280"),
+            ),
+        ):
+            aade.registered["uid"] = credit.mydata_mark
+            assert cancel_mydata_credit(credit.pk) is False
+
+        credit.refresh_from_db()
+        assert credit.mydata_status != MyDataStatus.CANCELED
+        assert OrderHistory.objects.filter(
+            order=credit.order,
+            new_value__note=(
+                f"myDATA refused to cancel {credit.credit_number}: 280 too late"
+            ),
+        ).exists()
+
     def test_a_second_run_while_the_claim_is_held_sends_nothing(self):
         credit = _credit()
         claim = _held(_cancel_claim_key(credit.order, credit))
@@ -107,8 +150,8 @@ class TestTheClaim:
 
     def test_the_receipt_cancel_and_the_settle_share_the_claim(self):
         order, invoice = _receipt()
-        assert _cancel_claim_key(order, invoice) == _settle_claim_key(order.id)
-        claim = _held(_settle_claim_key(order.id))
+        assert _cancel_claim_key(order, invoice) == receipt_claim_key(order.id)
+        claim = _held(receipt_claim_key(order.id))
 
         try:
             with mydata_enabled(), FakeAade() as aade:
@@ -122,7 +165,7 @@ class TestTheClaim:
     def test_a_credit_has_a_claim_of_its_own(self):
         credit = _credit()
 
-        assert _cancel_claim_key(credit.order, credit) != _settle_claim_key(
+        assert _cancel_claim_key(credit.order, credit) != receipt_claim_key(
             credit.order.id
         )
 

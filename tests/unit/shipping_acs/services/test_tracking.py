@@ -486,10 +486,8 @@ class TestPollShippedInference:
 def acs_client_mock_returned(monkeypatch):
     """Variant of ``acs_client_mock`` that drives summaries to RETURNED.
 
-    Mirrors the production payload for a returned-to-sender parcel:
-    per the ACS web-services doc, ``shipment_status`` 7 pairs
-    ``returned_flag=1`` with ``delivery_flag=1`` (the delivery back to
-    the sender) — ``from_tracking_summary`` must classify that as
+    A parcel delivered back to the sender (``returned_flag=1`` with
+    ``delivery_flag=1``): ``from_tracking_summary`` must classify that as
     RETURNED, not DELIVERED.
     """
 

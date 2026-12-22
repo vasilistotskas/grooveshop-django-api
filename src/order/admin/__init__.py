@@ -17,6 +17,8 @@ from order.admin import (  # noqa: F401
     order_item,
     order_item_history,
     retail_credit,
+    return_counter,
+    return_receipt,
     stock_log,
     viva_webhook_event,
     withdrawal,

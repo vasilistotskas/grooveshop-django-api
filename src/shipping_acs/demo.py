@@ -84,7 +84,8 @@ def create_demo_shipment(
         delivery_products="COD" if collect.amount > 0 else "",
         delivery_kind=row.kind,
         label_printed_at=times[0],
-        delivery_flag="1" if delivered else "0",
+        # Delivered to the buyer, or back to the store.
+        delivery_flag="1" if row.state in FINAL_STATES else "0",
         returned_flag="1" if row.state == "returned" else "0",
         raw_shipment_status="5" if delivered else "4",
         delivery_date=times[-1] if delivered else None,

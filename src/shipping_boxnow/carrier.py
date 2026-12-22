@@ -8,11 +8,11 @@ time.  All public methods delegate to the BoxNow service classes
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import Any, ClassVar
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -22,7 +22,7 @@ from core.utils.json_paths import drop_paths, pick_paths
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import (
     AdminPage,
@@ -60,6 +60,28 @@ from tenant import celery as tenant_celery
 lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
+
+# How each final state left the goods. EXPIRED (not collected in time) and
+# ACCEPTED_FOR_RETURN are parcels still to be brought back: BOX NOW reports
+# RETURNED once the store has them. BOX NOW cancels a parcel only while it is
+# ``new``, so a canceled one never left the store.
+PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
+    BoxNowParcelState.DELIVERED: ParcelOutcome.DELIVERED,
+    BoxNowParcelState.RETURNED: ParcelOutcome.RETURNED,
+    BoxNowParcelState.EXPIRED: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.ACCEPTED_FOR_RETURN: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.MISSING: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.LOST: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.CANCELED: ParcelOutcome.NEVER_LEFT,
+}
+
+# The states that say a parcel is not with the store. Whatever scan follows one
+# of them, the parcel is still on its way back until BOX NOW says otherwise.
+NOT_BACK_STATES = [
+    state
+    for state, outcome in PARCEL_OUTCOME.items()
+    if outcome is ParcelOutcome.NOT_BACK
+]
 
 # The admin's colour of each parcel state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {
@@ -147,6 +169,43 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     def last_reported_at(self, shipment: Any) -> datetime | None:
         return shipment.last_event_at
+
+    def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
+        outcome = PARCEL_OUTCOME.get(shipment.parcel_state)
+        if (
+            outcome is None
+            and shipment.events.filter(event_type__in=NOT_BACK_STATES).exists()
+        ):
+            return ParcelOutcome.NOT_BACK
+        return outcome
+
+    def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q:
+        states = [
+            state
+            for state, outcome in PARCEL_OUTCOME.items()
+            if outcome in outcomes
+        ]
+        # Never a condition across the join: an order without a shipment of
+        # ours would read NULL, and drop out of a negation.
+        shipments = BoxNowShipment.objects.filter(order=OuterRef("pk"))
+        rule = Q(Exists(shipments.filter(parcel_state__in=states)))
+        if ParcelOutcome.NOT_BACK not in outcomes:
+            return rule
+        turned_around = shipments.filter(
+            events__event_type__in=NOT_BACK_STATES
+        ).exclude(parcel_state__in=PARCEL_OUTCOME)
+        return rule | Q(Exists(turned_around))
+
+    def parcel_returned_q(self, since: datetime) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    order=OuterRef("pk"),
+                    last_event_at__gte=since,
+                    parcel_state=BoxNowParcelState.RETURNED,
+                )
+            )
+        )
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """BOX NOW holds a parcel for the shipment (created, or taken over

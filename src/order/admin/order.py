@@ -30,6 +30,7 @@ from order.admin.order_filters import (
     PaymentReviewFilter,
     RecentOrdersFilter,
     RefundOwedFilter,
+    ReturnReceiptOwedFilter,
     WholesaleOrderFilter,
 )
 from order.admin.order_fiscal_actions import OrderFiscalActionsMixin
@@ -41,6 +42,7 @@ from order.admin.order_inlines import (
     OrderWithdrawalInline,
     PaymentTransactionInline,
     RetailCreditInline,
+    ReturnReceiptInline,
 )
 from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
@@ -152,6 +154,7 @@ class OrderAdmin(
         PaymentReviewFilter,
         RefundOwedFilter,
         OverchargedFilter,
+        ReturnReceiptOwedFilter,
         BooksFilter,
         ChargebackDecisionFilter,
         FollowUpFilter,
@@ -405,6 +408,7 @@ class OrderAdmin(
                 "regenerate_invoice",
                 "send_invoice_to_mydata_now",
                 "issue_credit_documents_now",
+                "record_returned_parcel",
                 "cancel_mydata_invoice_now",
             ],
         },
@@ -421,6 +425,7 @@ class OrderAdmin(
         PaymentTransactionInline,
         InvoiceInline,
         RetailCreditInline,
+        ReturnReceiptInline,
         OrderWithdrawalInline,
         OrderLegalAcceptanceInline,
         OrderHistoryInline,

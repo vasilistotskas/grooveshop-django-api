@@ -19,7 +19,7 @@ abstraction *dynamic*: adding a new provider is one new app + one
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -35,7 +35,7 @@ from rest_framework.serializers import BaseSerializer, Field
 
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind
 from shipping.exceptions import ShippingProviderNotFoundError
 lazy from order.models.order import Order
 lazy from shipping.models import ShippingRate
@@ -324,6 +324,33 @@ class ShippingCarrierInterface(ABC):
         order reads (``order.lifecycle.follow_up``).
 
         Default: never, for a carrier that reports nothing.
+        """
+        return None
+
+    def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
+        """How the carrier says the parcel of *shipment* ended, or ``None``
+        while it has not said. Read from the shipment row only, no carrier
+        call. The receipt of a parcel that came back undelivered waits for
+        it (``order.accounting.return_documents``).
+
+        Default: never said, for a carrier that reports nothing.
+        """
+        return None
+
+    def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q | None:
+        """Orders whose shipment with this carrier ended in one of
+        *outcomes*, as a ``Q`` on ``Order``: :meth:`parcel_outcome` for a
+        list of orders.
+
+        Default: ``None``, for a carrier that reports nothing.
+        """
+        return None
+
+    def parcel_returned_q(self, since: datetime) -> Q | None:
+        """Orders whose parcel this carrier reports back at the store, its
+        last event at *since* or later, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that reports nothing.
         """
         return None
 

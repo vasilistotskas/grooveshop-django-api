@@ -106,7 +106,13 @@ from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
 from tenant.models import DeferredDispatch
 from tests.utils.concurrency import in_thread, wait_for_a_blocked_backend
-from tests.utils.mydata import ISSUER_VAT, FakeAade, mydata_enabled
+from tests.utils.mydata import (
+    ISSUER_VAT,
+    LOADING,
+    SELLER,
+    FakeAade,
+    mydata_enabled,
+)
 from tests.utils.orders import courier_cash_order
 from user.factories import UserAccountFactory
 from vat.factories import VatFactory
@@ -122,18 +128,6 @@ def _no_weasyprint():
         return_value=b"%PDF-1.4 test",
     ):
         yield
-
-
-LOADING = {
-    "MYDATA_LOADING_STREET": "Τατοΐου",
-    "MYDATA_LOADING_NUMBER": "5",
-    "MYDATA_LOADING_POSTAL_CODE": "14561",
-    "MYDATA_LOADING_CITY": "Κηφισιά",
-}
-
-
-#: The store's name, which a receipt with movement names its issuer by.
-SELLER = {"INVOICE_SELLER_NAME": "Κατάστημα ΑΕ"}
 
 
 @pytest.fixture

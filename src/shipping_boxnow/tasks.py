@@ -596,7 +596,24 @@ def poll_boxnow_tracking_batch(
         return {"dispatched": 0, "skipped": True}
 
     try:
-        cutoff = timezone.now() - timedelta(minutes=15)
+        now = timezone.now()
+        due = Q(last_polled_at__isnull=True) | Q(
+            last_polled_at__lt=now - timedelta(minutes=15)
+        )
+        # An expired parcel is on its way back to the store, and only its
+        # "returned" event says when it gets there. Asked now and then, for
+        # a bounded time, so a lost webhook does not hide it.
+        coming_back = Q(
+            parcel_state=BoxNowParcelState.EXPIRED,
+            last_event_at__gte=now
+            - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
+        ) & (
+            Q(last_polled_at__isnull=True)
+            | Q(
+                last_polled_at__lt=now
+                - timedelta(hours=settings.RETURNING_PARCEL_POLL_HOURS)
+            )
+        )
         candidates = list(
             BoxNowShipment.objects.real()
             .filter(parcel_id__isnull=False)
@@ -605,14 +622,13 @@ def poll_boxnow_tracking_batch(
                     BoxNowParcelState.PENDING_CREATION,
                     BoxNowParcelState.DELIVERED,
                     BoxNowParcelState.RETURNED,
-                    BoxNowParcelState.EXPIRED,
                     BoxNowParcelState.CANCELED,
                     BoxNowParcelState.LOST,
                     BoxNowParcelState.MISSING,
                 ]
             )
             .filter(
-                Q(last_polled_at__lt=cutoff) | Q(last_polled_at__isnull=True)
+                (due & ~Q(parcel_state=BoxNowParcelState.EXPIRED)) | coming_back
             )
             .order_by("last_polled_at")
             .values_list("id", flat=True)[:max_per_run]

@@ -1200,6 +1200,13 @@ EXTRA_SETTINGS_DEFAULTS = [
         "description": "Prefix for the AADE series code of the retail credit documents (11.4), which are a gapless series of their own. Combined with the year to form e.g. 'GRVC-2026'. At most 45 characters, so the series fits AADE's 50.",
     },
     {
+        "name": "MYDATA_RETURN_SERIES_PREFIX",
+        "type": "string",
+        "validator": "order.setting_validators.validate_series_prefix_setting",
+        "value": "GRVR",
+        "description": "Prefix for the AADE series code of the return receipts (10.2), issued when a courier or locker parcel comes back undelivered, which are a gapless series of their own. Combined with the year to form e.g. 'GRVR-2027'. At most 45 characters, so the series fits AADE's 50.",
+    },
+    {
         "name": "MYDATA_ISSUER_BRANCH",
         "type": "int",
         "value": 0,

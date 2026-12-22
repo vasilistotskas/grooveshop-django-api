@@ -25,6 +25,7 @@ from order.models.item import OrderItem
 from order.models.legal_acceptance import OrderLegalAcceptance
 from order.models.payment_transaction import PaymentTransaction
 from order.models.retail_credit import RetailCredit
+from order.models.return_receipt import ReturnReceipt
 from order.models.withdrawal import OrderWithdrawal
 
 
@@ -313,6 +314,35 @@ class InvoiceInline(FeatureInline, TabularInline):
             url=_invoice_download_url(obj) or "",
             label=_("Download PDF"),
         )
+
+
+class ReturnReceiptInline(FeatureInline, TabularInline):
+    """The return receipt of the order's parcel, if it came back
+    undelivered."""
+
+    feature = RETAIL_DOCUMENTS
+    model = ReturnReceipt
+    extra = 0
+    max_num = 0
+    can_delete = False
+    show_change_link = True
+    tab = True
+    per_page = 15
+    collapsible = True
+
+    fields = (
+        "return_number",
+        "issue_date",
+        "mydata_status",
+        "mydata_mark",
+        "mydata_error_message",
+        "movement_closed_at",
+        "movement_close_message",
+    )
+    readonly_fields = fields
+
+    def has_add_permission(self, request, obj=None):
+        return False
 
 
 class RetailCreditInline(FeatureInline, TabularInline):

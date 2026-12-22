@@ -207,6 +207,22 @@ class BoxNowCarrier(ShippingCarrierInterface):
             )
         )
 
+    def parcel_coming_back_q(self, first: datetime, last: datetime) -> Q:
+        shipments = BoxNowShipment.objects.filter(
+            order=OuterRef("pk"), last_event_at__range=(first, last)
+        )
+        turned_around = shipments.filter(
+            parcel_state__in=[
+                BoxNowParcelState.EXPIRED,
+                BoxNowParcelState.ACCEPTED_FOR_RETURN,
+            ]
+        )
+        # A scan on the way back followed one of those.
+        scanned_since = shipments.filter(
+            events__event_type__in=NOT_BACK_STATES
+        ).exclude(parcel_state__in=PARCEL_OUTCOME)
+        return Q(Exists(turned_around)) | Q(Exists(scanned_since))
+
     def holds_the_parcel(self, shipment: Any) -> bool:
         """BOX NOW holds a parcel for the shipment (created, or taken over
         after a P410)."""

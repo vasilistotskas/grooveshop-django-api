@@ -88,7 +88,7 @@ def unanswered(aade, commit, django_capture_on_commit_callbacks):
 def _never_sent(order: Order) -> ReturnReceipt:
     """A return receipt whose worker stopped before the send."""
     Order.objects.filter(pk=order.pk).update(status=OrderStatus.RETURNED)
-    receipt = create_return_receipt(order.pk)
+    receipt = create_return_receipt(order.pk, by_staff=True)
     assert receipt is not None
     return receipt
 
@@ -184,6 +184,44 @@ class TestItsRetailReceiptIsCanceled:
         receipt.refresh_from_db()
         assert receipt.mydata_status == MyDataStatus.REJECTED
         assert list(ReturnReceipt.objects.to_check()) == [receipt]
+
+    @pytest.mark.parametrize("then", ["credentials", "build"])
+    def test_a_later_error_does_not_hide_that_aade_holds_it(
+        self, aade, commit, unanswered, then
+    ):
+        """228, its MARK not found, and then an error that says nothing of
+        that send."""
+        order, _invoice, receipt = unanswered
+        sent_at = receipt.mydata_sent_at - timedelta(hours=1)
+        ReturnReceipt.objects.filter(pk=receipt.pk).update(
+            mydata_status=MyDataStatus.REJECTED,
+            mydata_error_code="228",
+            mydata_unanswered_since=None,
+            mydata_sent_at=sent_at,
+            mydata_send_deadline=sent_at,
+        )
+        error = (
+            patch(SEND, side_effect=MyDataAuthError("denied", code="401"))
+            if then == "credentials"
+            else patch(
+                "order.accounting.mydata.service._build_document",
+                side_effect=ValueError("no VAT category"),
+            )
+        )
+        listing = patch(
+            "order.accounting.mydata.client.MyDataClient."
+            "request_transmitted_docs",
+            side_effect=MyDataTransportError("timeout"),
+        )
+
+        with error, listing, commit():
+            issue_return_receipt(order.pk, by_staff=True)
+
+        receipt.refresh_from_db()
+        assert receipt.mydata_error_code != "228"
+        assert receipt.mydata_unanswered_since == sent_at
+        assert cancel_mydata_invoice(order.pk) is False
+        assert aade.cancelled == []
 
     def test_a_movement_still_open_is_not_asked_about(
         self, aade, commit, django_capture_on_commit_callbacks
@@ -469,6 +507,94 @@ class TestOneThatIsOwed:
         Order.objects.filter(pk=order.pk).update(status=OrderStatus.CANCELED)
 
         assert [o.pk for o in self._owed()] == ([order.pk] if counted else [])
+
+    @pytest.mark.parametrize("by_staff", [False, True])
+    def test_only_staff_issue_one_for_a_parcel_back_before_that_day(
+        self,
+        commit,
+        settings,
+        django_capture_on_commit_callbacks,
+        by_staff,
+    ):
+        """The receipt's own late registration asks for it too."""
+        with mydata_enabled(), FakeAade() as aade:
+            order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
+            AcsShipment.objects.filter(order=order).update(
+                last_event_at=timezone.now() - timedelta(days=1),
+                **BACK_IN_STORE,
+            )
+            Order.objects.filter(pk=order.pk).update(
+                status=OrderStatus.CANCELED
+            )
+
+            with commit():
+                issue_return_receipt(order.pk, by_staff=by_staff)
+
+        assert len(aade.returns) == int(by_staff)
+
+    @pytest.mark.parametrize(
+        ("started_days_ago", "last_event_days_ago", "counted"),
+        [
+            (30, 9, False),
+            (30, 11, True),
+            # Turned around shortly before the duty started, or long before.
+            (30, 39, True),
+            (30, 41, False),
+        ],
+    )
+    @pytest.mark.parametrize("carrier", ["acs", "boxnow", "boxnow-scanned"])
+    def test_one_that_should_be_back_by_now_is_counted(
+        self,
+        settings,
+        django_capture_on_commit_callbacks,
+        carrier,
+        started_days_ago,
+        last_event_days_ago,
+        counted,
+    ):
+        """Its carrier turned it around and never said that it arrived."""
+        settings.MYDATA_RETURN_RECEIPTS_FROM -= timedelta(days=started_days_ago)
+        last_event_at = timezone.now() - timedelta(days=last_event_days_ago)
+        with mydata_enabled(), FakeAade():
+            if carrier == "acs":
+                order, _invoice = _shipped_acs(
+                    django_capture_on_commit_callbacks
+                )
+                AcsShipment.objects.filter(order=order).update(
+                    last_event_at=last_event_at,
+                    shipment_state=AcsShipmentState.RETURNED,
+                    returned_flag="1",
+                    delivery_flag="0",
+                )
+            else:
+                shipment, _invoice = _shipped_boxnow(
+                    django_capture_on_commit_callbacks
+                )
+                order = shipment.order
+                _boxnow_webhook(shipment, "expired")
+                if carrier == "boxnow-scanned":
+                    _boxnow_webhook(shipment, "in-depot")
+                BoxNowShipment.objects.filter(pk=shipment.pk).update(
+                    last_event_at=last_event_at
+                )
+
+        assert [o.pk for o in self._owed()] == ([order.pk] if counted else [])
+
+    def test_one_reported_lost_is_never_overdue(
+        self, settings, django_capture_on_commit_callbacks
+    ):
+        settings.MYDATA_RETURN_RECEIPTS_FROM -= timedelta(days=30)
+        with mydata_enabled(), FakeAade():
+            shipment, _invoice = _shipped_boxnow(
+                django_capture_on_commit_callbacks
+            )
+            _boxnow_webhook(shipment, "expired")
+            _boxnow_webhook(shipment, "lost")
+        BoxNowShipment.objects.filter(pk=shipment.pk).update(
+            last_event_at=timezone.now() - timedelta(days=20)
+        )
+
+        assert self._owed() == []
 
     def test_a_parcel_on_its_way_back_is_not_counted_yet(
         self, aade, commit, django_capture_on_commit_callbacks

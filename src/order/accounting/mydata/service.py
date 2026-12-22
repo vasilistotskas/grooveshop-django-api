@@ -415,7 +415,8 @@ def _settle_the_last_send(locked: Any, verdict: MarkLookup | None) -> list[str]:
     The caller has checked it is the send this sender's lookup covered.
     Nothing registered under its uid (*verdict* ``ABSENT``) decides it and
     every earlier one; otherwise a send that may still be held (no answer,
-    or none on record) is kept as undecided
+    or none on record; or 228, AADE's answer that it holds the uid, whose
+    MARK was not found) is kept as undecided
     (``mydata_unanswered_since``), so no later error can hide it. Returns
     the fields written."""
 
@@ -424,11 +425,11 @@ def _settle_the_last_send(locked: Any, verdict: MarkLookup | None) -> list[str]:
             return []
         locked.mydata_unanswered_since = None
         return ["mydata_unanswered_since"]
-    if (
-        locked.mydata_unanswered_since is None
-        and locked.mydata_status == MyDataStatus.SUBMITTED
+    may_be_held = locked.mydata_error_code == ERROR_DUPLICATE_UID or (
+        locked.mydata_status == MyDataStatus.SUBMITTED
         and locked.mydata_error_code in ("", ERROR_NO_ANSWER)
-    ):
+    )
+    if locked.mydata_unanswered_since is None and may_be_held:
         locked.mydata_unanswered_since = locked.mydata_sent_at
         return ["mydata_unanswered_since"]
     return []

@@ -289,8 +289,14 @@ class ShippingCarrierInterface(ABC):
         """
 
     @abstractmethod
-    def fetch_label_bytes(self, shipment: Any) -> bytes:
+    def fetch_label_bytes(
+        self, shipment: Any, *, by_store_staff: bool
+    ) -> bytes:
         """Return the raw label PDF bytes (provider-format may vary).
+
+        ``by_store_staff`` says who is downloading: the store's staff, or
+        the customer of the order. A carrier that records what the store
+        printed records nothing for a customer.
 
         Raises when :meth:`has_label` is false.
         """

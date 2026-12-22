@@ -156,7 +156,9 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def has_label(self, shipment: Any) -> bool:
         return bool(shipment.parcel_id)
 
-    def fetch_label_bytes(self, shipment: Any) -> bytes:
+    def fetch_label_bytes(
+        self, shipment: Any, *, by_store_staff: bool
+    ) -> bytes:
         return BoxNowLabels.fetch_label_bytes(shipment)
 
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:

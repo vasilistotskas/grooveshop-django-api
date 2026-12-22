@@ -3642,6 +3642,12 @@ msgstr "Clean"
 msgid "Clear discount from selected products"
 msgstr "Clear discount from selected products"
 
+msgid "Clear the GTIN and MPN before you tick this box."
+msgstr "Clear the GTIN and MPN before you tick this box."
+
+msgid "Clear the declaration in the product admin before adding a GTIN or MPN."
+msgstr "Clear the declaration in the product admin before adding a GTIN or MPN."
+
 msgid "Clearance (>50%)"
 msgstr "Clearance (>50%)"
 
@@ -8835,6 +8841,9 @@ msgstr "Leave empty to cover the whole country. Choose regions to cover only tho
 msgid "Leave the reasoning effort empty when AI features are off."
 msgstr "Leave the reasoning effort empty when AI features are off."
 
+msgid "Leave unchecked if you do not know the numbers yet."
+msgstr "Leave unchecked if you do not know the numbers yet."
+
 msgid "Ledger"
 msgstr "Ledger"
 
@@ -9349,6 +9358,9 @@ msgstr "Mark payout as reconciled"
 
 msgid "Mark platform legal update as reviewed"
 msgstr "Mark platform legal update as reviewed"
+
+msgid "Mark products as having no barcode or manufacturer part number"
+msgstr "Mark products as having no barcode or manufacturer part number"
 
 msgid "Mark selected orders as completed"
 msgstr "Mark selected orders as completed"
@@ -12453,6 +12465,10 @@ msgstr "Products assigned to this group. Add or remove members from each Product
 
 msgid "Products in these categories (subcategories included) are never counted or discounted by this promotion"
 msgstr "Products in these categories (subcategories included) are never counted or discounted by this promotion"
+
+#, python-format
+msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
+msgstr "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
 
 msgid "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 msgstr "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
@@ -16538,8 +16554,8 @@ msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty View
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
-msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
-msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
+msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
+msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
@@ -17508,6 +17524,9 @@ msgstr "This pickup point is not in the delivery country. Choose another one."
 
 msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
 msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+
+msgid "This product has no barcode or manufacturer part number"
+msgstr "This product has no barcode or manufacturer part number"
 
 msgid "This product is already in the user's favorites."
 msgstr "This product is already in the user's favorites."
@@ -19529,8 +19548,8 @@ msgstr "Wrong item sent"
 msgid "XML export successful."
 msgstr "XML export successful."
 
-msgid "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
-msgstr "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgid "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgstr "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
 
 msgid "Xpress Point"
 msgstr "Xpress Point"

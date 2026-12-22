@@ -117,6 +117,12 @@ class TestSurfacesPurgeRenderedPages:
             in get_surface("sitemap_seo").nuxt_patterns
         )
 
+    def test_news_sitemap_route_is_declared_on_the_seo_surface(self):
+        assert (
+            "cache:nitro:routes:_:*newssitemapxml*"
+            in get_surface("sitemap_seo").nuxt_patterns
+        )
+
     def test_store_pages_surface_purges_the_settings_read_and_every_page(
         self,
     ):

@@ -3649,6 +3649,12 @@ msgstr "Καθαρό"
 msgid "Clear discount from selected products"
 msgstr "Αφαίρεση έκπτωσης από τα επιλεγμένα προϊόντα"
 
+msgid "Clear the GTIN and MPN before you tick this box."
+msgstr "Διαγράψτε το GTIN και το MPN πριν επιλέξετε αυτό το πεδίο."
+
+msgid "Clear the declaration in the product admin before adding a GTIN or MPN."
+msgstr "Αφαιρέστε τη δήλωση από την καρτέλα του προϊόντος πριν προσθέσετε GTIN ή MPN."
+
 msgid "Clearance (>50%)"
 msgstr "Εκποίηση (>50%)"
 
@@ -8844,6 +8850,9 @@ msgstr "Αφήστε το κενό για να καλύψετε ολόκληρη
 msgid "Leave the reasoning effort empty when AI features are off."
 msgstr "Αφήστε κενή την προσπάθεια συλλογισμού όταν οι λειτουργίες AI είναι ανενεργές."
 
+msgid "Leave unchecked if you do not know the numbers yet."
+msgstr "Αφήστε το πεδίο κενό αν δεν γνωρίζετε ακόμη τους κωδικούς."
+
 msgid "Ledger"
 msgstr "Καθολικό"
 
@@ -9358,6 +9367,9 @@ msgstr "Σήμανση απόδοσης ως συμφωνημένης"
 
 msgid "Mark platform legal update as reviewed"
 msgstr "Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης"
+
+msgid "Mark products as having no barcode or manufacturer part number"
+msgstr "Δηλώστε ότι τα προϊόντα δεν έχουν barcode ή κωδικό κατασκευαστή"
 
 msgid "Mark selected orders as completed"
 msgstr "Επισήμανση επιλεγμένων παραγγελιών ως «Ολοκληρωμένες»"
@@ -12461,6 +12473,10 @@ msgstr "Προϊόντα που έχουν εκχωρηθεί σε αυτή τη
 
 msgid "Products in these categories (subcategories included) are never counted or discounted by this promotion"
 msgstr "Τα προϊόντα αυτών των κατηγοριών (συμπεριλαμβανομένων των υποκατηγοριών) δεν υπολογίζονται ούτε λαμβάνουν έκπτωση από αυτή την προσφορά"
+
+#, python-format
+msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
+msgstr "Προϊόντα που δηλώθηκαν χωρίς κωδικούς: %(updated)d. Παραλείφθηκαν λόγω GTIN ή MPN: %(skipped)d."
 
 msgid "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 msgstr "Υποσύνολο προϊόντων, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, από το οποίο ο συνδυασμός αποστέλλεται δωρεάν. Null όταν δεν γίνεται ποτέ δωρεάν."
@@ -16540,8 +16556,8 @@ msgstr "Η κλίμακα βαθμίδων loyalty και οι σελίδες π
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "Ο διακομιστής email απέρριψε το %(address)s, οπότε αποκλείστηκε και η πλατφόρμα έχει ενημερωθεί. Ο λόγος αναγράφεται στο αρχείο email."
 
-msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
-msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει."
+msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
+msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "Τα προωθητικά email που στέλνει αυτό το κατάστημα, με ένδειξη αν η διεύθυνση του λογαριασμού σας τα λαμβάνει ακόμη."
@@ -17510,6 +17526,9 @@ msgstr "Αυτό το σημείο παραλαβής δεν βρίσκεται 
 
 msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
 msgstr "Το άρθρο είναι δημοσιευμένο ή προγραμματισμένο, οπότε δεν μπορεί να αλλάξει εδώ. Επεξεργάσου το στο διαχειριστικό."
+
+msgid "This product has no barcode or manufacturer part number"
+msgstr "Το προϊόν δεν έχει barcode ή κωδικό κατασκευαστή"
 
 msgid "This product is already in the user's favorites."
 msgstr "Αυτό το προϊόν βρίσκεται ήδη στα αγαπημένα του χρήστη."
@@ -19531,8 +19550,8 @@ msgstr "Στάλθηκε λάθος προϊόν"
 msgid "XML export successful."
 msgstr "Η εξαγωγή XML ολοκληρώθηκε επιτυχώς."
 
-msgid "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
-msgstr "XML sitemap, RSS, llms.txt και η cache εικόνων OG. Καθαρίζει όταν αλλάζει ή δημοσιεύεται ένα άρθρο, προϊόν, κατηγορία ή σελίδα περιεχομένου."
+msgid "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgstr "XML sitemaps, RSS, llms.txt και η cache εικόνων OG. Καθαρίζει όταν αλλάζει ή δημοσιεύεται ένα άρθρο, προϊόν, κατηγορία ή σελίδα περιεχομένου."
 
 msgid "Xpress Point"
 msgstr "Xpress Point"

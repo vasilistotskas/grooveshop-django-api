@@ -3,15 +3,13 @@
 - **The code.** One per account, made when it is first asked for
   (:func:`code_for`).
 - **The signup.** The storefront sends the code of the link the friend
-  opened with the request that creates the account
-  (``loyalty.signals.record_referral_at_signup``), and
+  opened with the request that creates the account, or that proves its
+  address in another session (:func:`record_from_request`), and
   :func:`record_signup` keeps who invited them, once.
 - **The reward.** When an order of the friend completes, :func:`settle`
   pays both, as ``BONUS`` transactions, or records why it did not.
-- **The refund.** :func:`take_back` takes the referrer's points back when
-  the paying order's money is returned in full. The friend's hang off the
-  order, so ``LoyaltyService.reverse_order_points`` takes them back with
-  the order's other points.
+- **The refund.** :func:`take_back` takes both rewards back when the paying
+  order's money is returned in full, and keeps how much it really took.
 
 A referrer never learns who their friends are: the points they earn name no
 order and no person, and :func:`summary` gives counts alone.
@@ -30,7 +28,8 @@ from typing import Any
 
 from allauth.account.models import EmailAddress
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet, Sum
+from django.db.models import Count, F, Q, QuerySet, Sum
+from django.http import HttpRequest
 from django.utils import timezone
 
 from core.greeklish import greek_to_greeklish
@@ -38,6 +37,7 @@ from core.store_settings import store_settings
 from core.utils.codes import random_code
 from core.utils.email import fold_mailbox
 from core.utils.tenant_urls import get_tenant_frontend_url
+from loyalty import descriptions
 from loyalty.enum import ReferralRefusal, TransactionType
 from loyalty.models.referral import Referral, ReferralCode, ReferralReward
 from loyalty.models.transaction import PointsTransaction
@@ -56,11 +56,19 @@ CODE_LENGTH = 10
 #: The query parameter a share link carries the code in.
 SHARE_PARAMETER = "ref"
 
+#: The header the storefront sends the code of the opened link in, with
+#: every request that can create an account or prove its address.
+CODE_HEADER = "X-Referral-Code"
+
 _SETTINGS = (
     "LOYALTY_REFERRAL_REFERRER_POINTS",
     "LOYALTY_REFERRAL_FRIEND_POINTS",
     "LOYALTY_REFERRAL_MAX_FRIENDS",
 )
+
+
+#: Country, postcode, and the words of the street and its number.
+type AddressKey = tuple[str | None, str, frozenset[str]]
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,13 +111,17 @@ def code_for(user: UserAccount) -> str:
 def summary(user: UserAccount, *, language: str) -> dict[str, Any]:
     """*user*'s code, the link that carries it and what it has earned.
 
-    Only what still stands: a reward taken back is not counted. Never who
-    the friends are, nor how many signed up without ordering, which would
-    tell the one person invited apart.
+    Only what the shopper still has of it: points taken back are not
+    counted, nor a friend whose points all were. Never who the friends
+    are, nor how many signed up without ordering, which would tell the one
+    person invited apart.
     """
     code = code_for(user)
-    earned = _standing_rewards(user).aggregate(
-        friends=Count("pk"), points=Sum("referrer_points", default=0)
+    kept = F("referrer_points") - F("referrer_points_taken_back")
+    earned = (
+        _paid_by(user)
+        .filter(referrer_points__gt=F("referrer_points_taken_back"))
+        .aggregate(friends=Count("pk"), points=Sum(kept, default=0))
     )
     signup = get_tenant_frontend_url("/account/signup", language=language)
     return {
@@ -118,6 +130,28 @@ def summary(user: UserAccount, *, language: str) -> dict[str, Any]:
         "rewarded_friends": earned["friends"],
         "points_earned": earned["points"],
     }
+
+
+def record_from_request(
+    request: HttpRequest | None, friend: UserAccount
+) -> None:
+    """Keep whose code *request* carries (``CODE_HEADER``) for the account
+    it made, or whose address it proved.
+
+    A referral never stops a signup: a code nobody has is ignored, and a
+    failure is logged and rolled back on its own. No request (an account
+    made by a command) means no code.
+    """
+    code = request.headers.get(CODE_HEADER) if request else None
+    if not code:
+        return
+    try:
+        with transaction.atomic():
+            record_signup(friend, code)
+    except Exception:
+        logger.exception(
+            "Failed to record the referral of account %s", friend.pk
+        )
 
 
 def record_signup(friend: UserAccount, code: str) -> None:
@@ -163,15 +197,10 @@ def settle(friend_id: int) -> ReferralReward | None:
     if terms is None:
         return None
 
-    # Both accounts, in one order for every caller. The friend's lock is
-    # the one a reversal of their order waits for, the referrer's keeps
-    # two friends from passing the limit together.
-    accounts = {
-        account.pk: account
-        for account in UserAccount.objects.select_for_update()
-        .filter(pk__in=filter(None, (friend_id, referral.referrer_id)))
-        .order_by("pk")
-    }
+    # The friend's lock is the one a reversal of their order waits for; the
+    # referrer's keeps two friends from passing the limit, or sharing an
+    # address, unseen by each other.
+    accounts = _lock_accounts(friend_id, referral.referrer_id)
     friend = accounts.get(friend_id)
     if friend is None:
         return None
@@ -213,23 +242,21 @@ def settle(friend_id: int) -> ReferralReward | None:
     )
     if not created:
         return None
-    if referrer_points:
-        # No ``reference_order``: the referrer reads their own
-        # transactions, and the order is the friend's.
-        PointsTransaction.objects.create(
-            user=referrer,
-            points=referrer_points,
-            transaction_type=TransactionType.BONUS,
-            description="Referral reward",
-        )
-    if friend_points:
-        PointsTransaction.objects.create(
-            user=friend,
-            points=friend_points,
-            transaction_type=TransactionType.BONUS,
-            reference_order=order,
-            description="Referral welcome reward",
-        )
+    # Neither row names the order. The referrer reads their own
+    # transactions, and the order is the friend's; and what names an order
+    # is reversed with it (``reverse_order_points``), while both rewards are
+    # taken back by ``take_back``, which keeps how much came back.
+    for account, points, description in (
+        (referrer, referrer_points, descriptions.REFERRAL_REWARD),
+        (friend, friend_points, descriptions.REFERRAL_WELCOME),
+    ):
+        if account is not None and points:
+            PointsTransaction.objects.create(
+                user=account,
+                points=points,
+                transaction_type=TransactionType.BONUS,
+                description=description,
+            )
     logger.info(
         "Referral settled",
         extra={
@@ -243,62 +270,92 @@ def settle(friend_id: int) -> ReferralReward | None:
 
 @transaction.atomic
 def take_back(order_id: int) -> int:
-    """Take the referrer's points back: *order_id*, which paid them, has
-    been refunded in full. Returns what was taken.
+    """Take both rewards back: *order_id*, which paid them, has been
+    refunded in full. Returns what was taken, which the row keeps too: a
+    store that keeps refunds from taking a balance below zero gets back
+    only what each account still has.
 
-    Call it after ``LoyaltyService.reverse_order_points``, which takes the
-    friend's points back and waits for the friend's lock: a reward being
-    paid meanwhile is committed by then, and one judged later sees the
-    refund and pays nothing.
+    Call it after ``LoyaltyService.reverse_order_points``, which waits for
+    the friend's lock: a reward being paid meanwhile is committed by then,
+    and one judged later sees the refund and pays nothing.
     """
-    reward = (
+    paid = (
         ReferralReward.objects.filter(order_id=order_id)
         .exclude(referrer_points=0, friend_points=0)
         .select_related("referral")
         .first()
     )
-    if reward is None:
+    if paid is None:
         return 0
-    referrer = (
-        UserAccount.objects.select_for_update()
-        .filter(pk=reward.referral.referrer_id)
-        .first()
+    referral = paid.referral
+    accounts = _lock_accounts(referral.friend_id, referral.referrer_id)
+    reward = ReferralReward.objects.select_for_update().get(pk=paid.pk)
+    if reward.taken_back_at:
+        return 0
+    reward.taken_back_at = timezone.now()
+    # A deleted account gives nothing back.
+    if friend := accounts.get(referral.friend_id or 0):
+        reward.friend_points_taken_back = LoyaltyService.take_back_bonus(
+            friend,
+            reward.friend_points,
+            description=descriptions.REFERRAL_WELCOME_TAKEN_BACK,
+        )
+    if referrer := accounts.get(referral.referrer_id or 0):
+        reward.referrer_points_taken_back = LoyaltyService.take_back_bonus(
+            referrer,
+            reward.referrer_points,
+            description=descriptions.REFERRAL_REWARD_TAKEN_BACK,
+        )
+    reward.save(
+        update_fields=[
+            "taken_back_at",
+            "friend_points_taken_back",
+            "referrer_points_taken_back",
+            "updated_at",
+        ]
     )
-    if not ReferralReward.objects.filter(
-        pk=reward.pk, taken_back_at__isnull=True
-    ).update(taken_back_at=timezone.now(), updated_at=timezone.now()):
-        return 0
-    if referrer is None or not reward.referrer_points:
-        return 0
-    return LoyaltyService.take_back_bonus(
-        referrer,
-        reward.referrer_points,
-        description="Referral reward taken back",
-    )
+    return reward.friend_points_taken_back + reward.referrer_points_taken_back
 
 
 def paid_for(order_id: int) -> bool:
-    """Whether *order_id* paid a referral reward that still stands."""
+    """Whether *order_id* paid a referrer who was not asked to give the
+    points back yet."""
     return ReferralReward.objects.filter(
         order_id=order_id, referrer_points__gt=0, taken_back_at__isnull=True
     ).exists()
 
 
-def _standing_rewards(referrer: UserAccount) -> QuerySet[ReferralReward]:
+def _lock_accounts(*ids: int | None) -> dict[int, UserAccount]:
+    """The accounts still there, locked in one order for every caller."""
+    return {
+        account.pk: account
+        for account in UserAccount.objects.select_for_update()
+        .filter(pk__in=[pk for pk in ids if pk is not None])
+        .order_by("pk")
+    }
+
+
+def _paid_by(referrer: UserAccount) -> QuerySet[ReferralReward]:
+    """The rewards that gave *referrer* points."""
     return ReferralReward.objects.filter(
-        referral__referrer=referrer,
-        referrer_points__gt=0,
-        taken_back_at__isnull=True,
+        referral__referrer=referrer, referrer_points__gt=0
     )
 
 
 def _limit_reached(referrer: UserAccount, terms: ReferralTerms) -> bool:
     """Whether *referrer* was rewarded for as many friends as the store
-    allows; nothing to limit while the store pays the friend alone."""
-    return (
-        terms.referrer_points > 0
-        and _standing_rewards(referrer).count() >= terms.max_friends
+    allows; nothing to limit while the store pays the friend alone.
+
+    A place is free again only when every point of its reward came back,
+    the friend's too: points already spent, or gone with a deleted account,
+    were given for good."""
+    if not terms.referrer_points:
+        return False
+    given = _paid_by(referrer).exclude(
+        referrer_points_taken_back=F("referrer_points"),
+        friend_points_taken_back=F("friend_points"),
     )
+    return given.count() >= terms.max_friends
 
 
 def _verified_emails(user: UserAccount) -> list[str]:
@@ -349,46 +406,59 @@ def _refusal(
         .exists()
     ):
         return ReferralRefusal.EXISTING_CUSTOMER
-    if _delivered_to_the_referrer(order, referrer):
-        return ReferralRefusal.SAME_ADDRESS
-    if reversal_due(order.pk):
+    # A locker or a carrier's shop is nobody's address: neighbours share it.
+    if order.shipping_kind != ShippingKind.PICKUP_POINT:
+        delivered_to = _address_key(
+            order.country_id, order.zipcode, order.street, order.street_number
+        )
+        if delivered_to in _addresses_of(referrer):
+            return ReferralRefusal.SAME_ADDRESS
+        if delivered_to in _addresses_of_paid_friends(referrer):
+            return ReferralRefusal.FRIENDS_ADDRESS
+    if reversal_due(order):
         return ReferralRefusal.ORDER_REFUNDED
     if LoyaltyService.wholesale_blocks_accrual(order):
         return ReferralRefusal.WHOLESALE_ORDER
     return ""
 
 
-def _delivered_to_the_referrer(order: Order, referrer: UserAccount) -> bool:
-    """Whether *order* went to an address the referrer saved or ordered to.
-
-    A locker or a carrier's shop is nobody's address: neighbours share it,
-    so an order collected from one is compared with nothing, and one of the
-    referrer's collected from one says nothing about where they live.
-    """
-    if order.shipping_kind == ShippingKind.PICKUP_POINT:
-        return False
-    fields = ("country_id", "zipcode", "street", "street_number")
-    theirs = {
-        _address_key(*row)
-        for rows in (
-            UserAddress.objects.filter(user=referrer),
-            Order.objects.all_with_deleted()
-            .filter(user=referrer)
-            .exclude(shipping_kind=ShippingKind.PICKUP_POINT),
-        )
-        for row in rows.order_by().values_list(*fields).distinct()
-    }
-    return (
-        _address_key(
-            order.country_id, order.zipcode, order.street, order.street_number
-        )
-        in theirs
+def _home_deliveries() -> QuerySet[Order]:
+    """Deleted orders too, as in :func:`_orders_of`; never those collected
+    from a pickup point, which say nothing about where anyone lives."""
+    return Order.objects.all_with_deleted().exclude(
+        shipping_kind=ShippingKind.PICKUP_POINT
     )
+
+
+def _addresses_of(referrer: UserAccount) -> set[AddressKey]:
+    """Where *referrer* saved an address or had an order brought."""
+    return _addresses(UserAddress.objects.filter(user=referrer)) | _addresses(
+        _home_deliveries().filter(user=referrer)
+    )
+
+
+def _addresses_of_paid_friends(referrer: UserAccount) -> set[AddressKey]:
+    """Where the orders went that already paid for a friend of *referrer*,
+    so one household is not a row of new friends. A reward taken back
+    counts too. An erased order no longer holds its address."""
+    paid = ReferralReward.objects.filter(referral__referrer=referrer).exclude(
+        referrer_points=0, friend_points=0
+    )
+    return _addresses(_home_deliveries().filter(pk__in=paid.values("order_id")))
+
+
+def _addresses(rows: QuerySet[Any]) -> set[AddressKey]:
+    return {
+        _address_key(*row)
+        for row in rows.order_by()
+        .values_list("country_id", "zipcode", "street", "street_number")
+        .distinct()
+    }
 
 
 def _address_key(
     country: str | None, zipcode: str, street: str, street_number: str
-) -> tuple[str | None, str, frozenset[str]]:
+) -> AddressKey:
     """An address as two spellings of it share it: "Ερμού 12", "ΕΡΜΟΥ" with
     the number "12" and "Ermou 12" are one. The flat, the floor and the
     city are left out: the first two are free to change without the parcel

@@ -432,6 +432,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "referral_rewards": [
             {
                 "points": reward.referrer_points,
+                "points_taken_back": reward.referrer_points_taken_back,
                 "taken_back_at": _iso(reward.taken_back_at),
                 "created_at": _iso(reward.created_at),
             }

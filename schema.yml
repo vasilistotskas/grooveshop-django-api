@@ -51280,8 +51280,10 @@ components:
           title: Σχετική παραγγελία
         description:
           type: string
+          description: |-
+            What the points are for, in the language of the request. A
+            reason staff typed is shown as they typed it.
           readOnly: true
-          title: Περιγραφή
         createdAt:
           type: string
           format: date-time
@@ -55825,12 +55827,13 @@ components:
         rewardedFriends:
           type: integer
           readOnly: true
-          description: How many friends the shopper was rewarded for. A reward taken
-            back after a refund is not counted.
+          description: How many friends the shopper has points from. A friend whose
+            points were all taken back after a refund is not counted.
         pointsEarned:
           type: integer
           readOnly: true
-          description: The points those friends earned the shopper.
+          description: The points those friends earned the shopper, less what was
+            taken back.
       required:
       - code
       - pointsEarned

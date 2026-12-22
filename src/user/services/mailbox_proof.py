@@ -15,7 +15,8 @@ account it lands on:
   the other signed-in sessions, API tokens and agent (OAuth) tokens. What
   the proving session used or set itself stays: the provider link it signed
   in with, the password a reset link set. The referral recorded at the
-  signup (``loyalty.referrals``) goes: the owner did not make that signup. A password it signed in with goes
+  signup (``loyalty.referrals``) goes, for the one whose code the proving
+  request carries: the owner did not make that signup. A password it signed in with goes
   too, since a password can be known by more than one person; the owner
   sets a new one. Then the guest data follows.
 - **Staff marking an address verified** in the admin proves nothing: no
@@ -64,6 +65,7 @@ from django.http import HttpRequest
 from knox.models import get_token_model
 
 from core.utils.email import is_same_mailbox
+from loyalty import referrals
 from loyalty.models.referral import Referral
 from order import guest_claim
 from tenant import celery as tenant_celery
@@ -244,8 +246,11 @@ def on_address_verified(
             extra={"user_id": user.pk, **ended},
         )
         # Whoever signed up with the owner's address chose who "invited"
-        # them.
+        # them. The owner's own code, if this request carries one, is the
+        # one that counts: a friend may sign up in one browser and open the
+        # email in another.
         Referral.objects.filter(friend=user).delete()
+        referrals.record_from_request(request, user)
     guest_claim.claim_guest_orders(user, address.email)
     claim_guest_subscriptions(user, address.email)
 

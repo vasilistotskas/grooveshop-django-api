@@ -9822,6 +9822,13 @@ msgstr "New contact form submission"
 msgid "New contact form submission from {name}"
 msgstr "New contact form submission from {name}"
 
+msgid "New customer bonus"
+msgstr "New customer bonus"
+
+#, python-format
+msgid "New customer bonus reversed for order #%(order)s"
+msgstr "New customer bonus reversed for order #%(order)s"
+
 msgid "New customers"
 msgstr "New customers"
 
@@ -11923,8 +11930,20 @@ msgstr "Points can only be redeemed in the order's currency."
 msgid "Points can only be redeemed on a pending order."
 msgstr "Points can only be redeemed on a pending order."
 
+#, python-format
+msgid "Points earned for %(product)s x%(quantity)s"
+msgstr "Points earned for %(product)s x%(quantity)s"
+
+#, python-format
+msgid "Points expired from transaction %(transaction)s"
+msgstr "Points expired from transaction %(transaction)s"
+
 msgid "Points have already been redeemed for this order."
 msgstr "Points have already been redeemed for this order."
+
+#, python-format
+msgid "Points reversed for order #%(order)s"
+msgstr "Points reversed for order #%(order)s"
 
 msgid "Poll a gift card purchase's payment status"
 msgstr "Poll a gift card purchase's payment status"
@@ -12889,6 +12908,14 @@ msgstr "Redeem"
 msgid "Redeem loyalty points"
 msgstr "Redeem loyalty points"
 
+#, python-format
+msgid "Redeemed %(points)s points for %(discount)s %(currency)s discount"
+msgstr "Redeemed %(points)s points for %(discount)s %(currency)s discount"
+
+#, python-format
+msgid "Redeemed points restored for order #%(order)s"
+msgstr "Redeemed points restored for order #%(order)s"
+
 msgid "Redemptions"
 msgstr "Redemptions"
 
@@ -12929,8 +12956,17 @@ msgstr "Referral Codes"
 msgid "Referral reward"
 msgstr "Referral reward"
 
+msgid "Referral reward taken back"
+msgstr "Referral reward taken back"
+
 msgid "Referral rewards"
 msgstr "Referral rewards"
+
+msgid "Referral welcome reward"
+msgstr "Referral welcome reward"
+
+msgid "Referral welcome reward taken back"
+msgstr "Referral welcome reward taken back"
 
 msgid "Referrer"
 msgstr "Referrer"
@@ -15446,6 +15482,12 @@ msgstr "Taken back after a refund"
 msgid "Taken back at"
 msgstr "Taken back at"
 
+msgid "Taken back from the friend"
+msgstr "Taken back from the friend"
+
+msgid "Taken back from the referrer"
+msgstr "Taken back from the referrer"
+
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 
@@ -16345,14 +16387,17 @@ msgstr "The order total has changed. Review the new total and place the order ag
 msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "The order total is below this wholesale tier's minimum of {minimum}."
 
-msgid "The order was refunded"
-msgstr "The order was refunded"
+msgid "The order was refunded or charged back"
+msgstr "The order was refunded or charged back"
 
 msgid "The order was wholesale and earns no points"
 msgstr "The order was wholesale and earns no points"
 
 msgid "The order went to an address the referrer uses"
 msgstr "The order went to an address the referrer uses"
+
+msgid "The order went to the address of another friend already rewarded"
+msgstr "The order went to the address of another friend already rewarded"
 
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."

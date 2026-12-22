@@ -1,7 +1,8 @@
 """Who invited whom, and what the invitation paid (``loyalty.referrals``).
 
-Three tables, each written once: the code of an account, the referral a
-signup recorded, and the one decision its first completed order led to.
+Three tables: the code of an account, the referral a signup recorded, and
+the one decision its first completed order led to, which a full refund adds
+what it took back to.
 """
 
 from django.contrib.postgres.indexes import BTreeIndex
@@ -131,6 +132,12 @@ class ReferralReward(TimeStampMixinModel, UUIDModel):
             "When the points were taken back because the order was refunded "
             "in full."
         ),
+    )
+    referrer_points_taken_back = models.PositiveIntegerField(
+        _("Taken back from the referrer"), default=0
+    )
+    friend_points_taken_back = models.PositiveIntegerField(
+        _("Taken back from the friend"), default=0
     )
 
     class Meta(TypedModelMeta):

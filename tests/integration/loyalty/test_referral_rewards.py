@@ -24,11 +24,15 @@ from loyalty.models import (
     ReferralCode,
     ReferralReward,
 )
+from loyalty.services import LoyaltyService
 from loyalty.signals import handle_order_refunded_loyalty
 from loyalty.tasks import process_order_points, reverse_order_points
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderItemFactory, PaymentTransactionFactory
 from order.guest_claim import claim_guest_orders
 from order.models.order import Order
+from product.factories import ProductFactory
 from shipping.enum.shipping_kind import ShippingKind
 from tests.utils.concurrency import in_thread, race
 from tests.utils.referrals import (
@@ -103,6 +107,14 @@ class TestPaid:
         assert _ledger(friend) == [(TransactionType.BONUS, FRIEND_POINTS)]
         assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
         assert ReferralReward.objects.get().order_id == order.pk
+
+    def test_the_friends_points_name_no_order(self, referral, friend):
+        """What names an order is reversed with it, and would be taken
+        back twice."""
+        process_order_points(order_of(friend, number="12").id)
+
+        paid = PointsTransaction.objects.get(user=friend)
+        assert paid.reference_order_id is None
 
     def test_the_referrers_points_name_neither_the_order_nor_the_friend(
         self, referral, friend, referrer
@@ -381,6 +393,113 @@ class TestRefused:
         )
 
 
+class TestChargedBack:
+    """A lost card dispute moves neither status column, only the ledger."""
+
+    def _lost_dispute(self, order: Order) -> None:
+        charge = PaymentTransactionFactory(order=order)
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.CHARGEBACK,
+            charge=charge,
+            provider_reference="dp_lost",
+        )
+
+    def test_it_pays_no_referral_reward(self, referral, friend, referrer):
+        order = order_of(friend, number="12")
+        self._lost_dispute(order)
+
+        process_order_points(order.id)
+
+        assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
+        assert _ledger(referrer) == []
+
+    def test_the_order_earns_no_points_of_its_own(self, friend):
+        order = order_of(friend, number="12")
+        OrderItemFactory(order=order, product=ProductFactory(points=100))
+        self._lost_dispute(order)
+
+        assert LoyaltyService.get_order_points(order) == 0
+        process_order_points(order.id)
+
+        assert _ledger(friend) == []
+
+
+class TestFriendsOfOneAddress:
+    @pytest.fixture
+    def second(self, referrer):
+        second = shopper("me+2@example.com")
+        invited(second, referrer)
+        return second
+
+    def test_a_second_friend_at_the_first_ones_address_pays_nobody(
+        self, referral, friend, second, referrer
+    ):
+        process_order_points(order_of(friend, number="12").id)
+
+        process_order_points(order_of(second, number="", street="ERMOU 12").id)
+
+        assert _decision(second.referral) == (
+            ReferralRefusal.FRIENDS_ADDRESS,
+            0,
+            0,
+        )
+        assert _ledger(second) == []
+        assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
+
+    def test_a_reward_taken_back_keeps_its_address(
+        self, referral, friend, second
+    ):
+        first = order_of(friend, number="12")
+        process_order_points(first.id)
+        _refund_in_full(first)
+        reverse_order_points(first.id)
+
+        process_order_points(order_of(second, number="12").id)
+
+        assert _decision(second.referral)[0] == ReferralRefusal.FRIENDS_ADDRESS
+
+    def test_a_refused_friends_address_refuses_nobody(
+        self, referral, friend, second
+    ):
+        process_order_points(
+            order_of(
+                friend, number="12", payment_status=PaymentStatus.REFUNDED
+            ).id
+        )
+
+        process_order_points(order_of(second, number="12").id)
+
+        assert _decision(second.referral) == PAID
+
+    def test_friends_of_two_referrers_may_share_an_address(
+        self, referral, friend
+    ):
+        other = shopper("other@example.com")
+        invited(other, shopper("another.referrer@example.com"))
+        process_order_points(order_of(friend, number="12").id)
+
+        process_order_points(order_of(other, number="12").id)
+
+        assert _decision(other.referral) == PAID
+
+    @pytest.mark.parametrize("collects", ["first", "second", "both"])
+    def test_a_pickup_point_is_not_compared(
+        self, referral, friend, second, collects
+    ):
+        locker = {"shipping_kind": ShippingKind.PICKUP_POINT}
+        for account, name in ((friend, "first"), (second, "second")):
+            process_order_points(
+                order_of(
+                    account,
+                    number="12",
+                    **(locker if collects in {name, "both"} else {}),
+                ).id
+            )
+
+        assert _decision(second.referral) == PAID
+
+
 class TestLimit:
     @pytest.fixture(autouse=True)
     def _one_friend(self, _on):
@@ -417,6 +536,37 @@ class TestLimit:
         process_order_points(order.id)
 
         assert _decision(later) == PAID
+
+    @pytest.mark.parametrize("spender", ["referrer", "friend"])
+    def test_points_that_did_not_come_back_keep_the_place(
+        self, referral, friend, referrer, spender
+    ):
+        """The store keeps refunds from taking a balance below zero, so
+        spent points are not taken back."""
+        switch_store_settings(LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE=False)
+        first = order_of(friend, number="12")
+        process_order_points(first.id)
+        PointsTransaction.objects.create(
+            user=referrer if spender == "referrer" else friend,
+            points=-1,
+            transaction_type=TransactionType.REDEEM,
+        )
+        _refund_in_full(first)
+        reverse_order_points(first.id)
+        reward = ReferralReward.objects.get()
+        assert (
+            reward.referrer_points_taken_back,
+            reward.friend_points_taken_back,
+        ) == (
+            (REFERRER_POINTS - 1, FRIEND_POINTS)
+            if spender == "referrer"
+            else (REFERRER_POINTS, FRIEND_POINTS - 1)
+        )
+        later, order = self._second(referrer)
+
+        process_order_points(order.id)
+
+        assert _decision(later)[0] == ReferralRefusal.REFERRER_LIMIT
 
     def test_a_friend_who_deletes_their_account_still_counts(
         self, referral, friend, referrer
@@ -550,6 +700,26 @@ class TestAtTheSameMoment:
         assert _decision(referral) == PAID
         assert ReferralReward.objects.get().order_id == orders[0]
         assert _ledger(friend) == [(TransactionType.BONUS, FRIEND_POINTS)]
+        assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
+
+    def test_two_friends_of_one_address_completing_together_pay_once(
+        self, referral, friend, referrer
+    ):
+        second = shopper("second@example.com")
+        invited(second, referrer)
+        waiting = iter(
+            [order_of(who, number="12").id for who in (friend, second)]
+        )
+        pick = threading.Lock()
+
+        def complete():
+            with pick:
+                order_id = next(waiting)
+            return process_order_points(order_id)
+
+        _results, failures = race(complete)
+
+        assert not failures
         assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
 
     def test_two_friends_completing_together_pass_the_limit_once(

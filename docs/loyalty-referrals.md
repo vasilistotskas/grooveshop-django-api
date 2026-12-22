@@ -31,29 +31,45 @@ by the settings yet: a validator ships one release before its path is attached
    `rewardedFriends` and `pointsEarned`. Never who the friends are, and never
    how many signed up without ordering.
 2. **The signup.** The storefront keeps the code until the account is made and
-   sends it as the `X-Referral-Code` header with the request that makes it:
-   `auth/signup`, the `POST` of `auth/webauthn/signup`, `auth/provider/token`
-   and `auth/provider/signup`. `loyalty.signals.record_referral_at_signup` reads
-   it on allauth's `user_signed_up`. A code nobody has is ignored, and a failure
+   its address proven, and sends it as the `X-Referral-Code` header with every
+   request that can do either (the paths are under `/_allauth/app/v1/`):
+   - making the account: `POST` of `auth/signup`, `auth/webauthn/signup`,
+     `auth/provider/token` and `auth/provider/signup`, read on allauth's
+     `user_signed_up` (`loyalty.signals.record_referral_at_signup`);
+   - proving the address: `POST` of `auth/email/verify`, `auth/code/confirm`
+     and `auth/password/reset`, read only in the case of step 3.
+
+   `referrals.record_from_request` is the one reader. A code nobody has is ignored, and a failure
    is logged: neither stops the signup. The answer is the same with a code or
    without, a taken address included.
-3. **Once.** A friend has one `Referral` row, never changed. When the owner of an
-   address takes over an account somebody else opened with it
-   (`user.services.mailbox_proof`), the row is deleted: the owner did not choose
-   that code.
+3. **Once.** A friend has one `Referral` row, never changed. The exception is an
+   account with no proven address whose address another session proves
+   (`user.services.mailbox_proof`): the row of the signup is deleted, because
+   somebody else may have made it, and the code the proving request carries takes
+   its place. A friend who signs up in one browser and opens the email in another
+   is still their referrer's; without a code in the second request nobody invited
+   them.
 4. **The reward.** `process_order_points` runs when an order completes and calls
    `referrals.settle`. The decision is one `ReferralReward` row, written in the
    transaction that writes the points. Its `referral` column is unique, so the
    database refuses a second payment. The points are `BONUS` transactions.
    They add no XP and do not expire, like the new-customer bonus.
-5. **The refund.** When the order's money is returned in full,
-   `reverse_order_points` takes the friend's points back with the order's own,
-   and `referrals.take_back` takes the referrer's, both under
-   `LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE`. The referrer's are taken back even
-   when the friend has deleted their account since.
+5. **The refund.** When the order's money is returned in full, by refunds or a
+   lost card dispute, `referrals.take_back` takes both rewards back under
+   `LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE`: with that setting off, only what each
+   account still has. The `ReferralReward` row keeps what was really taken
+   (`referrer_points_taken_back`, `friend_points_taken_back`). The referrer's are
+   taken back even when the friend has deleted their account since.
 
 The order judged is the earliest completed one, not the one whose task happens
 to run first, so two orders completing together lead to one answer.
+
+## What a transaction says
+
+A row's `description` is stored in English and served by
+`GET /api/v1/loyalty/transactions` in the language of the request, old rows
+included: `src/loyalty/descriptions.py` holds every sentence, for the writers and
+for the reader that recognises them. A reason staff typed is served as typed.
 
 ## Why a reward is not paid
 
@@ -64,8 +80,9 @@ The decision is final and staff read it under Loyalty, Friend referrals.
 | `EXISTING_CUSTOMER` | the person had ordered before the signup, or completed a first order outside this account |
 | `SAME_EMAIL` | the order, or a verified address of the friend, uses an address of the referrer |
 | `SAME_ADDRESS` | the order went to an address the referrer saved or ordered to |
+| `FRIENDS_ADDRESS` | the order went to the address of an order that already paid for another friend of the same referrer; neither side is paid |
 | `UNVERIFIED_EMAIL` | the friend has no verified address |
-| `ORDER_REFUNDED` | the order was refunded, in full or in part, before the points were given |
+| `ORDER_REFUNDED` | the order was refunded or charged back, in full or in part, before the points were given |
 | `WHOLESALE_ORDER` | a wholesale order, while `B2B_LOYALTY_ENABLED` is off |
 | `REFERRER_GONE` | the referrer deleted their account |
 | `REFERRER_LIMIT` | the referrer reached `LOYALTY_REFERRAL_MAX_FRIENDS`; the friend is still paid |
@@ -77,18 +94,26 @@ The decision is final and staff read it under Loyalty, Friend referrals.
   canceled order is no purchase.
 - **An address is compared by country, postcode, street and number**, whatever the
   case, the accents or the alphabet ("Ερμού 12", "Ermou 12"). The floor and the
-  flat are left out: they are free to change without the parcel going elsewhere.
+  flat are left out: they are free to change without the parcel going elsewhere,
+  so two friends in one building count as one address. It is compared with the
+  referrer's saved addresses and the home deliveries of their orders, and with
+  the order that paid for each other friend of theirs, a reward taken back
+  included. Nothing else is compared: not a name, a phone or a card, and an
+  address with a "+" in it is another mailbox. The order of a friend who
+  deleted their account no longer holds an address to compare.
 - **A locker is nobody's address.** Neighbours share one, so an order collected
   from a pickup point is not compared.
-- **The limit** is there because a new address costs nothing: each invented
-  friend still needs an order that completes and is not refunded, but nothing
-  else bounds how many. It counts rewards that still stand, under the referrer's
-  row lock.
+- **The limit** is there because a new email address costs nothing: an invented
+  friend still needs a completed order to an address of its own, and nothing else
+  bounds how many. It is counted under the referrer's row lock. A place is free
+  again only when every point of its reward came back, the referrer's and the
+  friend's; points that were spent, or went with a deleted account, were given for
+  good.
 
 ## What the other person never sees
 
-- The referrer's transaction names no order (`reference_order` is empty), since a
-  customer reads their own transactions.
+- Neither transaction names the order (`reference_order` is empty): the referrer
+  reads their own transactions, and the order is the friend's.
 - Deleting an account empties its side of the `Referral` row and deletes its code.
   The row stays, so a later refund still takes the points back and the reward
   still counts towards the limit.

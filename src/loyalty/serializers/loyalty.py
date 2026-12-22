@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from core.api.url_field import WebURLField
+from loyalty import descriptions
 from loyalty.models.transaction import PointsTransaction
 from loyalty.serializers.tier import LoyaltyTierSerializer
 
@@ -52,12 +53,13 @@ class ReferralSummarySerializer(serializers.Serializer):
     )
     rewarded_friends = serializers.IntegerField(
         read_only=True,
-        help_text="How many friends the shopper was rewarded for. A reward "
-        "taken back after a refund is not counted.",
+        help_text="How many friends the shopper has points from. A friend "
+        "whose points were all taken back after a refund is not counted.",
     )
     points_earned = serializers.IntegerField(
         read_only=True,
-        help_text="The points those friends earned the shopper.",
+        help_text="The points those friends earned the shopper, less what "
+        "was taken back.",
     )
 
 
@@ -65,6 +67,8 @@ class PointsTransactionSerializer(
     serializers.ModelSerializer[PointsTransaction]
 ):
     """Serializer for points transaction history records."""
+
+    description = serializers.SerializerMethodField()
 
     class Meta:
         model = PointsTransaction
@@ -84,6 +88,13 @@ class PointsTransactionSerializer(
             "description",
             "created_at",
         )
+
+    def get_description(self, transaction: PointsTransaction) -> str:
+        """What the points are for, in the language of the request. A
+        reason staff typed is shown as they typed it."""
+        if transaction.created_by_id is not None:
+            return transaction.description
+        return descriptions.localized(transaction.description)
 
 
 class RedeemPointsRequestSerializer(serializers.Serializer):

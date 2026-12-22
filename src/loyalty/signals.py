@@ -212,12 +212,6 @@ def handle_order_status_refunded_loyalty(
     _queue_reversal(order)
 
 
-# The code of the link the shopper opened, which the storefront sends with
-# every request that can create an account (sign-up, passkey sign-up, a
-# provider's token or its finished sign-up).
-REFERRAL_CODE_HEADER = "X-Referral-Code"
-
-
 @receiver(user_signed_up, dispatch_uid="loyalty.record_referral_at_signup")
 def record_referral_at_signup(
     sender: type[UserAccount],
@@ -227,21 +221,10 @@ def record_referral_at_signup(
 ) -> None:
     """Keep whose code the new account signed up with.
 
-    A referral never stops a signup: a code nobody has is ignored
-    (``referrals.record_signup``), and a failure is logged and rolled back
-    on its own. The signup answers the same with a code or without, so it
-    says nothing about an address that already has an account, for which
-    allauth sends no signal. No request (an account made by a command)
-    means no code.
-    """
-    code = request.headers.get(REFERRAL_CODE_HEADER) if request else None
-    if not code:
-        return
-    try:
-        with transaction.atomic():
-            referrals.record_signup(user, code)
-    except Exception:
-        logger.exception("Failed to record the referral of account %s", user.pk)
+    The signup answers the same with a code or without, so it says nothing
+    about an address that already has an account, for which allauth sends no
+    signal."""
+    referrals.record_from_request(request, user)
 
 
 @receiver(

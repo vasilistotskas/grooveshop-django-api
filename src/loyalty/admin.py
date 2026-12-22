@@ -102,7 +102,12 @@ class ReferralAdmin(BaseModelAdmin):
     ordering = ("-created_at",)
     date_hierarchy = "created_at"
     list_per_page = 50
-    fields = (*list_display, "taken_back_at")
+    fields = (
+        *list_display,
+        "taken_back_at",
+        "referrer_points_taken_back",
+        "friend_points_taken_back",
+    )
     readonly_fields = fields
 
     @display(
@@ -148,6 +153,16 @@ class ReferralAdmin(BaseModelAdmin):
     def taken_back_at(self, obj):
         reward = getattr(obj, "reward", None)
         return reward.taken_back_at if reward else None
+
+    @display(description=_("Taken back from the referrer"))
+    def referrer_points_taken_back(self, obj):
+        reward = getattr(obj, "reward", None)
+        return reward.referrer_points_taken_back if reward else None
+
+    @display(description=_("Taken back from the friend"))
+    def friend_points_taken_back(self, obj):
+        reward = getattr(obj, "reward", None)
+        return reward.friend_points_taken_back if reward else None
 
     def has_add_permission(self, request):
         return False

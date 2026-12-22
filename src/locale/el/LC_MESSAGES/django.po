@@ -9831,6 +9831,13 @@ msgstr "Νέο μήνυμα από τη φόρμα επικοινωνίας"
 msgid "New contact form submission from {name}"
 msgstr "Νέο μήνυμα από τη φόρμα επικοινωνίας: {name}"
 
+msgid "New customer bonus"
+msgstr "Μπόνους νέου πελάτη"
+
+#, python-format
+msgid "New customer bonus reversed for order #%(order)s"
+msgstr "Ανάκληση του μπόνους νέου πελάτη για την παραγγελία #%(order)s"
+
 msgid "New customers"
 msgstr "Νέοι πελάτες"
 
@@ -11931,8 +11938,20 @@ msgstr "Οι πόντοι μπορούν να εξαργυρωθούν μόνο 
 msgid "Points can only be redeemed on a pending order."
 msgstr "Οι πόντοι μπορούν να εξαργυρωθούν μόνο σε παραγγελία σε εκκρεμότητα."
 
+#, python-format
+msgid "Points earned for %(product)s x%(quantity)s"
+msgstr "Πόντοι για %(product)s x%(quantity)s"
+
+#, python-format
+msgid "Points expired from transaction %(transaction)s"
+msgstr "Λήξη των πόντων της συναλλαγής %(transaction)s"
+
 msgid "Points have already been redeemed for this order."
 msgstr "Οι πόντοι έχουν ήδη εξαργυρωθεί για αυτή την παραγγελία."
+
+#, python-format
+msgid "Points reversed for order #%(order)s"
+msgstr "Ανάκληση των πόντων της παραγγελίας #%(order)s"
 
 msgid "Poll a gift card purchase's payment status"
 msgstr "Έλεγχος κατάστασης πληρωμής αγοράς δωροκάρτας"
@@ -12897,6 +12916,14 @@ msgstr "Εξαργύρωση"
 msgid "Redeem loyalty points"
 msgstr "Εξαργύρωση πόντων Loyalty"
 
+#, python-format
+msgid "Redeemed %(points)s points for %(discount)s %(currency)s discount"
+msgstr "Εξαργύρωση %(points)s πόντων για έκπτωση %(discount)s %(currency)s"
+
+#, python-format
+msgid "Redeemed points restored for order #%(order)s"
+msgstr "Επιστροφή των πόντων που εξαργυρώθηκαν στην παραγγελία #%(order)s"
+
 msgid "Redemptions"
 msgstr "Εξαργυρώσεις"
 
@@ -12937,8 +12964,17 @@ msgstr "Κωδικοί σύστασης"
 msgid "Referral reward"
 msgstr "Επιβράβευση σύστασης"
 
+msgid "Referral reward taken back"
+msgstr "Ανάκληση της επιβράβευσης σύστασης"
+
 msgid "Referral rewards"
 msgstr "Επιβραβεύσεις συστάσεων"
+
+msgid "Referral welcome reward"
+msgstr "Επιβράβευση πρώτης παραγγελίας μετά από σύσταση"
+
+msgid "Referral welcome reward taken back"
+msgstr "Ανάκληση της επιβράβευσης πρώτης παραγγελίας μετά από σύσταση"
 
 msgid "Referrer"
 msgstr "Πελάτης που έκανε τη σύσταση"
@@ -15448,6 +15484,12 @@ msgstr "Ανακλήθηκε μετά από επιστροφή χρημάτων
 msgid "Taken back at"
 msgstr "Ανακλήθηκε στις"
 
+msgid "Taken back from the friend"
+msgstr "Ανακλήθηκαν από τον φίλο"
+
+msgid "Taken back from the referrer"
+msgstr "Ανακλήθηκαν από τον πελάτη που έκανε τη σύσταση"
+
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Εκτελεί την πληρωμή σας με κάρτα: λαμβάνει τα στοιχεία της κάρτας που καταχωρίζετε στη φόρμα του (το κατάστημα δεν τα βλέπει ποτέ), το ποσό και τα στοιχεία της παραγγελίας."
 
@@ -16347,14 +16389,17 @@ msgstr "Το σύνολο της παραγγελίας άλλαξε. Ελέγξ
 msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "Το σύνολο της παραγγελίας είναι κάτω από το ελάχιστο {minimum} αυτής της βαθμίδας χονδρικής."
 
-msgid "The order was refunded"
-msgstr "Τα χρήματα της παραγγελίας επιστράφηκαν"
+msgid "The order was refunded or charged back"
+msgstr "Τα χρήματα της παραγγελίας επιστράφηκαν ή αντιλογίστηκαν από την τράπεζα"
 
 msgid "The order was wholesale and earns no points"
 msgstr "Η παραγγελία ήταν χονδρικής και δεν δίνει πόντους"
 
 msgid "The order went to an address the referrer uses"
 msgstr "Η παραγγελία στάλθηκε σε διεύθυνση που χρησιμοποιεί ο πελάτης που έκανε τη σύσταση"
+
+msgid "The order went to the address of another friend already rewarded"
+msgstr "Η παραγγελία στάλθηκε στη διεύθυνση άλλου φίλου που έχει ήδη επιβραβευτεί"
 
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "Το UUID της παραγγελίας. Απαιτείται όταν η παραγγελία ανήκει σε επισκέπτη (χωρίς λογαριασμό)· αγνοείται για συνδεδεμένους ιδιοκτήτες και προσωπικό του καταστήματος."

@@ -19,6 +19,7 @@ from core.store_settings import (
     store_setting,
     store_settings,
 )
+from loyalty import descriptions
 from loyalty.enum import PriceBasis, TransactionType
 from loyalty.models.pause import LoyaltyPause
 from loyalty.models.tier import LoyaltyTier
@@ -69,18 +70,20 @@ class PointsRates:
         )
 
 
-def reversal_due(order_id: int) -> bool:
-    """Whether *order_id* was canceled or refunded.
+def reversal_due(order: Order) -> bool:
+    """Whether *order* was canceled, refunded or charged back.
 
     Refunded means either the order status (``RETURNED`` → ``REFUNDED``
-    moves only that column) or the payment status.
+    moves only that column) or the payment status. A lost card dispute
+    moves neither: only the ledger holds it, and any part of it counts, as
+    a part refund does.
 
-    Both queue ``reverse_order_points`` once they commit, so points
-    granted after that ran would never be taken back. Read fresh, under
+    Each queues ``reverse_order_points`` once all the money is back, so
+    points granted after that ran would never be taken back. Read fresh, under
     the caller's user-row lock, which the reversal takes too.
     """
     return (
-        Order.objects.filter(pk=order_id)
+        Order.objects.filter(pk=order.pk)
         .filter(
             models.Q(status__in=(OrderStatus.CANCELED, OrderStatus.REFUNDED))
             | models.Q(
@@ -91,6 +94,7 @@ def reversal_due(order_id: int) -> bool:
             )
         )
         .exists()
+        or PaymentLedger.charged_back(order) > 0
     )
 
 
@@ -227,7 +231,7 @@ class LoyaltyService:
         account, it is wholesale-priced without the opt-in, or it was
         canceled or refunded — the cases ``award_order_points`` refuses.
         """
-        if not cls.is_enabled() or not order.user_id or reversal_due(order.pk):
+        if not cls.is_enabled() or not order.user_id or reversal_due(order):
             return 0
 
         earned = PointsTransaction.objects.get_earn_transactions_for_order(
@@ -283,7 +287,7 @@ class LoyaltyService:
         # check below before either commits, double-awarding points.
         User.objects.select_for_update().get(pk=order.user_id)
 
-        if reversal_due(order.id):
+        if reversal_due(order):
             logger.info(
                 "Order %s was canceled or refunded — no points to award",
                 order_id,
@@ -309,9 +313,8 @@ class LoyaltyService:
                     points=points,
                     transaction_type=TransactionType.EARN,
                     reference_order=order,
-                    description=(
-                        f"Points earned for {item.product} x{item.quantity}"
-                    ),
+                    description=descriptions.EARNED
+                    % {"product": item.product, "quantity": item.quantity},
                 )
             )
             total_points += points
@@ -341,10 +344,10 @@ class LoyaltyService:
         """Reverse all EARN and BONUS transactions for an order.
 
         Returns total points reversed. Creates ADJUST transactions that negate
-        the original EARN amounts, then every BONUS the customer was granted
-        for this order (new customer, invited by a friend), clamping to
-        prevent negative balance. Only the EARN reversal comes off XP: a
-        bonus never added any.
+        the original EARN amounts, then the new-customer BONUS granted for
+        this order, clamping to prevent negative balance. Only the EARN
+        reversal comes off XP: the bonus never added any. A referral reward
+        names no order and is taken back by ``referrals.take_back``.
 
         Runs whether or not the programme is on: an order cancelled or
         refunded while loyalty is off must still give back what it
@@ -432,7 +435,7 @@ class LoyaltyService:
                 points=restored,
                 transaction_type=TransactionType.ADJUST,
                 reference_order=order,
-                description=f"Redeemed points restored for order #{order.id}",
+                description=descriptions.SPENT_RESTORED % {"order": order.id},
             )
 
         total_reversed = 0
@@ -466,7 +469,8 @@ class LoyaltyService:
                     points=-reversal_amount,
                     transaction_type=TransactionType.ADJUST,
                     reference_order=order,
-                    description=f"Points reversed for order #{order.id}",
+                    description=descriptions.EARNED_REVERSED
+                    % {"order": order.id},
                 )
                 current_balance -= reversal_amount
                 total_reversed += reversal_amount
@@ -481,7 +485,8 @@ class LoyaltyService:
                 user,
                 bonus_tx.points,
                 order=order,
-                description=f"Bonus reversed for order #{order.id}",
+                description=descriptions.NEW_CUSTOMER_REVERSED
+                % {"order": order.id},
             )
 
         # Recalculate the tier from the just-updated XP on this fresh instance.
@@ -553,7 +558,7 @@ class LoyaltyService:
             transaction_type=TransactionType.ADJUST,
             reference_order=order,
             refund_attempt=refund_attempt,
-            description=f"Redeemed points restored for order #{order.id}",
+            description=descriptions.SPENT_RESTORED % {"order": order.id},
         )
         return grant
 
@@ -721,7 +726,12 @@ class LoyaltyService:
             points=-points_amount,
             transaction_type=TransactionType.REDEEM,
             reference_order=order,
-            description=f"Redeemed {points_amount} points for {discount} {currency} discount",
+            description=descriptions.SPENT
+            % {
+                "points": points_amount,
+                "discount": discount,
+                "currency": currency,
+            },
         )
 
         # Store redemption metadata in Order if provided (Requirement 4.5)
@@ -850,9 +860,8 @@ class LoyaltyService:
                         user=user,
                         points=-expire_amount,
                         transaction_type=TransactionType.EXPIRE,
-                        description=(
-                            f"Points expired from transaction {earn_tx.id}"
-                        ),
+                        description=descriptions.EXPIRED
+                        % {"transaction": earn_tx.id},
                     )
                     balance -= expire_amount
                     count += 1
@@ -876,7 +885,7 @@ class LoyaltyService:
         # "no prior EARN" check and each award the bonus.
         User.objects.select_for_update().get(pk=user.pk)
 
-        if reversal_due(order.pk):
+        if reversal_due(order):
             return 0
 
         # Check if user has any prior EARN transactions (excluding current order)
@@ -896,7 +905,7 @@ class LoyaltyService:
             points=bonus_points,
             transaction_type=TransactionType.BONUS,
             reference_order=order,
-            description="New customer bonus",
+            description=descriptions.NEW_CUSTOMER,
         )
 
         return bonus_points

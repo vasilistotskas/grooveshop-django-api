@@ -13,7 +13,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from loyalty import referrals
-from loyalty.enum import ReferralRefusal
+from loyalty.enum import ReferralRefusal, TransactionType
 from loyalty.models import PointsTransaction, Referral, ReferralCode
 from loyalty.tasks import process_order_points, reverse_order_points
 from order.enum.status import PaymentStatus
@@ -84,7 +84,7 @@ def test_it_says_what_the_code_earned_and_not_from_whom(referrer, friend):
         "results"
     ]
     assert row["referenceOrder"] is None
-    assert row["description"] == "Referral reward"
+    assert row["description"] == "Επιβράβευση σύστασης"
 
     Order.objects.filter(pk=order.pk).update(
         payment_status=PaymentStatus.REFUNDED
@@ -92,6 +92,24 @@ def test_it_says_what_the_code_earned_and_not_from_whom(referrer, friend):
     reverse_order_points(order.id)
     body = _get(referrer).json()
     assert (body["rewardedFriends"], body["pointsEarned"]) == (0, 0)
+
+
+def test_points_that_did_not_come_back_are_still_earned(referrer, friend):
+    switch_store_settings(LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE=False)
+    invited(friend, referrer)
+    order = order_of(friend, number="12")
+    process_order_points(order.id)
+    PointsTransaction.objects.create(
+        user=referrer, points=-20, transaction_type=TransactionType.REDEEM
+    )
+    Order.objects.filter(pk=order.pk).update(
+        payment_status=PaymentStatus.REFUNDED
+    )
+    reverse_order_points(order.id)
+
+    body = _get(referrer).json()
+
+    assert (body["rewardedFriends"], body["pointsEarned"]) == (1, 20)
 
 
 def test_a_friend_who_has_not_ordered_is_not_reported(referrer, friend):
@@ -211,7 +229,7 @@ class TestAdmin:
         assert self._row(referral) == (
             "refused",
             "Not paid",
-            "The order was refunded",
+            "The order was refunded or charged back",
         )
 
     def test_staff_see_a_reward_paid_then_taken_back(self, referrer, friend):

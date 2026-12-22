@@ -11,19 +11,19 @@ import json
 import pytest
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed, user_signed_up
+from allauth.socialaccount.providers.google.provider import GoogleProvider
+from django.core import mail
 from django.test import Client
 from rest_framework import status
 
 from loyalty import referrals
 from loyalty.models import Referral, ReferralCode
-from tests.utils.provider_signup import provider_signup
 from tests.utils.referrals import invited, referrals_on, shopper
 from tests.utils.signed_out import signed_out_request
 from user.models.account import UserAccount
 
 pytestmark = pytest.mark.django_db
 
-SIGNUP = "/_allauth/app/v1/auth/signup"
 NEW = "new.shopper@example.com"
 
 
@@ -37,13 +37,32 @@ def referrer(db):
     return shopper("referrer@example.com")
 
 
-def _sign_up(code: str | None = None, *, email: str = NEW):
-    headers = {} if code is None else {"X-Referral-Code": code}
+def _post(
+    path: str,
+    body: dict,
+    *,
+    code: str | None = None,
+    token: str | None = None,
+):
+    """A request of a browser of its own, unless *token* continues one."""
+    headers = {}
+    if code is not None:
+        headers["X-Referral-Code"] = code
+    if token is not None:
+        headers["X-Session-Token"] = token
     return Client().post(
-        SIGNUP,
-        data=json.dumps({"email": email, "password": "S3cure-pass-phrase!"}),
+        f"/_allauth/app/v1{path}",
+        data=json.dumps(body),
         content_type="application/json",
         headers=headers,
+    )
+
+
+def _sign_up(code: str | None = None, *, email: str = NEW):
+    return _post(
+        "/auth/signup",
+        {"email": email, "password": "S3cure-pass-phrase!"},
+        code=code,
     )
 
 
@@ -106,14 +125,72 @@ def test_the_accounts_own_code_is_not_kept(referrer, caplog):
     assert not [r for r in caplog.records if r.levelname == "ERROR"]
 
 
-def test_a_provider_signup_with_a_code_is_kept(referrer):
-    friend = provider_signup(NEW)
-    request = signed_out_request()
-    request.META["HTTP_X_REFERRAL_CODE"] = referrals.code_for(referrer)
+class TestOtherWaysToSignUp:
+    """Through the endpoints the storefront posts to, as it posts to them."""
 
-    user_signed_up.send(sender=UserAccount, request=request, user=friend)
+    @pytest.fixture
+    def google(self, settings, monkeypatch):
+        """Google vouches for a new visitor; the test says with what."""
+        settings.SOCIALACCOUNT_PROVIDERS = {
+            **settings.SOCIALACCOUNT_PROVIDERS,
+            "google": {
+                **settings.SOCIALACCOUNT_PROVIDERS["google"],
+                "APP": {"client_id": "test-client", "secret": "test-secret"},
+            },
+        }
 
-    assert _referrer_of(NEW) == referrer.pk
+        def token(code: str | None, **identity):
+            def verified(provider, request, token):
+                return provider.sociallogin_from_response(
+                    request, {"sub": "google-user-1", **identity}
+                )
+
+            monkeypatch.setattr(GoogleProvider, "verify_token", verified)
+            return _post(
+                "/auth/provider/token",
+                {
+                    "provider": "google",
+                    "process": "login",
+                    "token": {"client_id": "test-client", "id_token": "signed"},
+                },
+                code=code,
+            )
+
+        return token
+
+    def test_a_provider_that_gives_a_verified_address(self, referrer, google):
+        response = google(
+            referrals.code_for(referrer), email=NEW, email_verified=True
+        )
+
+        assert response.status_code == status.HTTP_200_OK, response.json()
+        assert _referrer_of(NEW) == referrer.pk
+
+    def test_a_provider_that_gives_no_address(self, referrer, google):
+        """The visitor types one, and that second request makes the
+        account."""
+        pending = google(None)
+        assert pending.status_code == status.HTTP_401_UNAUTHORIZED
+
+        response = _post(
+            "/auth/provider/signup",
+            {"email": NEW},
+            code=referrals.code_for(referrer),
+            token=pending.json()["meta"]["session_token"],
+        )
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert _referrer_of(NEW) == referrer.pk
+
+    def test_a_passkey(self, referrer):
+        response = _post(
+            "/auth/webauthn/signup",
+            {"email": NEW},
+            code=referrals.code_for(referrer),
+        )
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert _referrer_of(NEW) == referrer.pk
 
 
 def test_nothing_is_kept_while_rewards_are_off(referrer):
@@ -137,6 +214,60 @@ def test_a_taken_address_answers_the_same_with_a_code(referrer):
     assert taken.status_code == new.status_code
     assert taken.json()["data"] == new.json()["data"]
     assert _referrer_of("taken@example.com") is None
+
+
+class TestProvenInAnotherSession:
+    """An address proven by another session than the one that signed up
+    hands the account over (``user.services.mailbox_proof``), and the
+    referral of the signup with it."""
+
+    def _prove(self, code: str | None):
+        """Sign in with the code the mailbox gets, in a browser of its
+        own."""
+        mail.outbox.clear()
+        pending = _post("/auth/code/request", {"email": NEW})
+        [message] = mail.outbox
+        [emailed] = [
+            part
+            for part in message.body.split()
+            if part.isdigit() and len(part) == 6
+        ]
+        response = _post(
+            "/auth/code/confirm",
+            {"code": emailed},
+            code=code,
+            token=pending.json()["meta"]["session_token"],
+        )
+        assert response.status_code == status.HTTP_200_OK, response.json()
+
+    def test_the_friends_own_link_counts(self, referrer):
+        code = referrals.code_for(referrer)
+        _sign_up(code)
+
+        self._prove(code)
+
+        assert _referrer_of(NEW) == referrer.pk
+
+    def test_the_code_of_whoever_signed_up_does_not(self, referrer):
+        _sign_up(referrals.code_for(shopper("squatter@example.com")))
+
+        self._prove(referrals.code_for(referrer))
+
+        assert _referrer_of(NEW) == referrer.pk
+
+    def test_without_a_code_nobody_invited_them(self, referrer):
+        _sign_up(referrals.code_for(referrer))
+
+        self._prove(None)
+
+        assert not Referral.objects.exists()
+
+    def test_a_proven_account_takes_no_code_when_it_signs_in(self, referrer):
+        shopper(NEW)
+
+        self._prove(referrals.code_for(referrer))
+
+        assert not Referral.objects.exists()
 
 
 def test_an_owner_who_takes_the_account_over_was_invited_by_nobody(referrer):

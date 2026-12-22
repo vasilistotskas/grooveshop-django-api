@@ -923,16 +923,20 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
-        # The one limit on invented accounts: each still costs a delivered,
-        # kept order from a new address, but nothing else bounds their
-        # number.
+        # What bounds invented accounts, with the checks of
+        # ``loyalty.referrals._refusal``: a new email address costs nothing.
         "name": "LOYALTY_REFERRAL_MAX_FRIENDS",
         "type": "int",
         "value": 20,
         "description": (
             "How many friends one customer is rewarded for. After that the "
             "friends still earn their own points and the customer earns no "
-            "more. A reward taken back after a refund does not count."
+            "more. A friend whose order was refunded in full stops counting "
+            "only if all the points came back, the customer's and the "
+            "friend's. Nobody is paid when the order went to an address the "
+            "customer uses, or to one a rewarded friend's order already went "
+            "to: same country, postcode, street and number. Lockers and "
+            "pickup points are not compared."
         ),
     },
     {

@@ -29,7 +29,14 @@ class ReferralRefusal(models.TextChoices):
         "SAME_ADDRESS",
         _("The order went to an address the referrer uses"),
     )
-    ORDER_REFUNDED = "ORDER_REFUNDED", _("The order was refunded")
+    FRIENDS_ADDRESS = (
+        "FRIENDS_ADDRESS",
+        _("The order went to the address of another friend already rewarded"),
+    )
+    ORDER_REFUNDED = (
+        "ORDER_REFUNDED",
+        _("The order was refunded or charged back"),
+    )
     WHOLESALE_ORDER = (
         "WHOLESALE_ORDER",
         _("The order was wholesale and earns no points"),

@@ -28,7 +28,6 @@ import pytest
 from django.contrib.admin import helpers
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages.storage.fallback import FallbackStorage
-from django.db import IntegrityError, transaction
 from django.db.models.signals import post_save
 from django.test import RequestFactory
 from django.urls import reverse
@@ -225,18 +224,6 @@ def test_no_identifiers_form(
         assert form.errors["has_no_identifiers"] == [
             "Clear the GTIN and MPN before you tick this box."
         ]
-
-
-@pytest.mark.parametrize(
-    "identifier", [{"gtin": "4006381333931"}, {"mpn": "X"}]
-)
-def test_no_identifiers_constraint(identifier):
-    product = _make_product(**identifier)
-    with (
-        pytest.raises(IntegrityError, match="product_no_identifiers_empty"),
-        transaction.atomic(),
-    ):
-        Product.objects.filter(pk=product.pk).update(has_no_identifiers=True)
 
 
 def test_no_identifiers_action(product_admin, operator, request_factory):

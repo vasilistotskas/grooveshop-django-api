@@ -72,6 +72,8 @@ Only the feed returns `hasNoIdentifiers`. It defaults to false even when
 `gtin` and `mpn` are both empty. Staff can tick the box beside those fields
 when they know neither number exists, or mark several products from the
 product list. The action skips and counts products with either number.
-Clear the box before adding an identifier. Each variant has its own row
-and declaration. Use the store's SKU as an MPN only if the store makes
+Clear the box before adding an identifier. The form, the API and the
+action enforce that, the database does not yet, so the feed answers false
+for a row that holds either number whatever the box says. Each variant
+has its own row and declaration. Use the store's SKU as an MPN only if the store makes
 the product and uses that code as its manufacturer part number.

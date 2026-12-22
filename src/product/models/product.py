@@ -366,13 +366,6 @@ class Product(
         verbose_name = _("Product")
         verbose_name_plural = _("Products")
         ordering = ["-created_at"]
-        constraints = [
-            models.CheckConstraint(
-                condition=models.Q(has_no_identifiers=False)
-                | models.Q(gtin="", mpn=""),
-                name="product_no_identifiers_empty",
-            )
-        ]
         # Store OWNER only (``tenant.role_scopes.OWNER_ONLY_PERMISSIONS``).
         permissions = [
             ("manage_cost_price", _("Can view and edit the cost price"))

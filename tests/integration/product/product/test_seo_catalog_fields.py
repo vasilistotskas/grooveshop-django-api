@@ -150,6 +150,14 @@ def test_no_identifiers_only_in_feed():
 
 
 @pytest.mark.parametrize("identifier", [{"gtin": VALID_GTIN}, {"mpn": "X"}])
+def test_feed_never_declares_no_identifiers_beside_a_number(identifier):
+    product = ProductFactory(
+        has_no_identifiers=True, num_images=0, num_reviews=0, **identifier
+    )
+    assert ProductFeedSerializer(product).data["has_no_identifiers"] is False
+
+
+@pytest.mark.parametrize("identifier", [{"gtin": VALID_GTIN}, {"mpn": "X"}])
 def test_no_identifiers_write_refuses_conflict(identifier):
     product = ProductFactory(
         has_no_identifiers=True, num_images=0, num_reviews=0

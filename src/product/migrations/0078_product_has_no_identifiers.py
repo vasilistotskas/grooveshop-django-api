@@ -5,11 +5,6 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
 
-    # Older writers omit the flag, so the database supplies False.
-    contract_of = [
-        ("product", "0077_alter_productcategorytranslation_seo_description_and_more"),
-    ]
-
     dependencies = [
         ('product', '0077_alter_productcategorytranslation_seo_description_and_more'),
         ('vat', '0010_vat_value_unique'),
@@ -35,9 +30,5 @@ class Migration(migrations.Migration):
             model_name='product',
             name='mpn',
             field=models.CharField(blank=True, db_default='', default='', help_text="The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none.", max_length=70, verbose_name='MPN'),
-        ),
-        migrations.AddConstraint(
-            model_name='product',
-            constraint=models.CheckConstraint(condition=models.Q(('has_no_identifiers', False), models.Q(('gtin', ''), ('mpn', '')), _connector='OR'), name='product_no_identifiers_empty'),
         ),
     ]

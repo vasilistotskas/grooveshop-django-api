@@ -454,6 +454,35 @@ class SweepCursor(models.Model):
         return f"{self.schema_name}:{self.name} @ {self.position.isoformat()}"
 
 
+class UnreferencedFile(models.Model):
+    """An upload no row of any table names, and since when.
+
+    What the grace period of ``core.unreferenced_files`` counts from: a
+    file's own date says when it was uploaded, not when the last page
+    stopped showing it. A name that is referenced again loses its row.
+
+    ``core`` is a shared app, so the table is in ``public`` and names the
+    store whose file it is.
+    """
+
+    schema_name = models.CharField(_("Schema"), max_length=63)
+    name = models.TextField(_("File"))
+    first_seen_at = models.DateTimeField(_("Unreferenced since"))
+    last_seen_at = models.DateTimeField(_("Last found unreferenced"))
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Unreferenced file")
+        verbose_name_plural = _("Unreferenced files")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["schema_name", "name"], name="unreferenced_file_unique"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.schema_name}:{self.name}"
+
+
 class MetaDataModel(models.Model):
     """
     Abstract model that adds private_metadata and metadata JSON fields.

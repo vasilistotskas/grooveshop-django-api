@@ -251,6 +251,13 @@ CACHE_PURGE_LOG_RETENTION_DAYS = int(
     getenv("CACHE_PURGE_LOG_RETENTION_DAYS", "90")
 )
 
+# Days an uploaded file stays in storage after the last row that named it
+# went (``core.unreferenced_files``). A restored database dump names the
+# files of its own date, so this is longer than the oldest dump that can be
+# restored: ``DATABASE_DUMP_RETENTION_DAYS`` plus the four weekly off-site
+# copies of the dumps' volume. The store setting's description says 60.
+UNREFERENCED_FILE_GRACE_DAYS = 60
+
 # Tenant billing dunning (src/tenant/billing.py). WARN_DAYS before the
 # term end the owner gets an expiry warning; GRACE_DAYS after it the
 # store is suspended — but only once AUTO_SUSPEND is switched on

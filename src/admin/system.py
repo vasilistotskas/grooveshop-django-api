@@ -164,6 +164,7 @@ SETTING_CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
     ),
     (gettext_noop("Search"), ("SEARCH_",)),
     (gettext_noop("Admin History"), ("ADMIN_LOG_",)),
+    (gettext_noop("Uploaded files"), ("UNREFERENCED_FILES_",)),
 ]
 
 

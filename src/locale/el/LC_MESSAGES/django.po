@@ -8777,6 +8777,9 @@ msgstr "Τελευταίο σφάλμα"
 msgid "Last event at"
 msgstr "Τελευταίο συμβάν"
 
+msgid "Last found unreferenced"
+msgstr "Βρέθηκε αχρησιμοποίητο τελευταία φορά"
+
 msgid "Last lost answer at"
 msgstr "Τελευταία χαμένη απάντηση στις"
 
@@ -18195,6 +18198,15 @@ msgstr "Απόσυρση επιλεγμένων άρθρων"
 msgid "Unrecovered Amount"
 msgstr "Μη ανακτήσιμο ποσό"
 
+msgid "Unreferenced file"
+msgstr "Αχρησιμοποίητο αρχείο"
+
+msgid "Unreferenced files"
+msgstr "Αχρησιμοποίητα αρχεία"
+
+msgid "Unreferenced since"
+msgstr "Αχρησιμοποίητο από"
+
 msgid "Unseen"
 msgstr "Μη αναγνωσμένη"
 
@@ -18310,6 +18322,9 @@ msgstr "Ανέβασμα ενός αρχείου για επισύναψη σε 
 
 msgid "Uploaded by (staff)"
 msgstr "Ανέβηκε από (προσωπικό)"
+
+msgid "Uploaded files"
+msgstr "Ανεβασμένα αρχεία"
 
 msgid "Urgent"
 msgstr "Επείγον"

@@ -8202,9 +8202,6 @@ msgstr "Εάν δεν ζητήσατε αυτή την εγγραφή, μπορ�
 msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 msgstr "Αν δεν αναγνωρίζετε αυτή την αλλαγή, λάβετε αμέσως τα κατάλληλα μέτρα ασφαλείας. Η αλλαγή στον λογαριασμό σας προέρχεται από:"
 
-msgid "If you have an account and are subscribed to the store's newsletter: with the consent you gave for it (Article 6(1)(a) GDPR)."
-msgstr "Αν έχετε λογαριασμό και είστε εγγεγραμμένοι στα ενημερωτικά μηνύματα (newsletter) του καταστήματος: με τη συγκατάθεση που δώσατε για αυτά (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ)."
-
 msgid "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
 msgstr "Αν έχετε λογαριασμό και έχετε ήδη αγοράσει από το κατάστημα: χωρίς προηγούμενη συγκατάθεσή σας, όπως επιτρέπει το άρθρο 11 παρ. 3 του ν. 3471/2006 για παρόμοια προϊόντα του καταστήματος, υπό την προϋπόθεση ότι μπορείτε να αντιταχθείτε, με εύκολο τρόπο και δωρεάν, τόσο κατά τη συλλογή της διεύθυνσής σας όσο και σε κάθε μήνυμα."
 
@@ -14364,8 +14361,8 @@ msgstr "Αποστέλλεται μία φορά, λίγο πριν λήξει �
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Αποστέλλεται σε πελάτη που δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
 
-msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
-msgstr "Αποστέλλεται σε όποιον άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή είναι εγγεγραμμένος στο newsletter του, ή σε επισκέπτη που σημείωσε το πλαίσιο στην ολοκλήρωση αγοράς."
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
+msgstr "Αποστέλλεται σε όποιον άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή σε επισκέπτη που σημείωσε το πλαίσιο στην ολοκλήρωση αγοράς."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Αποστέλλεται για να επιβεβαιωθεί μια εγγραφή πριν ξεκινήσει (διπλή επιβεβαίωση)."

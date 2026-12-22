@@ -10,8 +10,8 @@ an order each reminder goes out, and
 Who may get one is law, not taste: the reminder is marketing, and Greek law
 3471/2006 art. 11(3) (ePrivacy art. 13(2)) allows it without consent only to
 a customer of the store. So an account gets it with a completed purchase
-here, or with recorded consent (an active newsletter subscription); a guest
-gets it only by ticking the checkout's marketing box
+here; a newsletter subscription is no ground for it, since its consent is to
+news and offers. A guest gets it only by ticking the checkout's marketing box
 (``POST /cart/checkout-reminder``), and nobody else does. ``EmailOptOut``
 wins over all of it, in ``send_email``.
 
@@ -62,8 +62,6 @@ from emails.status import NOT_SENT
 from order.inventory.reservations import StockReservations
 from order.models.order import Order
 from tenant import features
-from user.models.account import UserAccount
-from user.models.subscription import SubscriptionTopic, UserSubscription
 
 logger = logging.getLogger(__name__)
 
@@ -244,19 +242,6 @@ def forget_guest(address_hash: str) -> None:
     CheckoutVisit.objects.filter(address_hash=address_hash).forget_address()
 
 
-def _may_be_marketed_to(user: UserAccount) -> bool:
-    """Whether the law lets the store send *user* marketing email: a
-    customer who bought here, or one who asked for the newsletter."""
-    return (
-        Order.objects.purchased().filter(user=user).exists()
-        or UserSubscription.objects.filter(
-            user=user,
-            status=UserSubscription.SubscriptionStatus.ACTIVE,
-            topic__category=SubscriptionTopic.TopicCategory.NEWSLETTER,
-        ).exists()
-    )
-
-
 def reminder_recipient(cart: Cart) -> Recipient | None:
     """Who a reminder about *cart* may be sent to, ``None`` when nobody."""
     user = cart.user
@@ -270,7 +255,7 @@ def reminder_recipient(cart: Cart) -> Recipient | None:
     if (
         not user.email
         or not features.feature_on("customer_accounts")
-        or not _may_be_marketed_to(user)
+        or not Order.objects.purchased().filter(user=user).exists()
     ):
         return None
     return customer_of(user)

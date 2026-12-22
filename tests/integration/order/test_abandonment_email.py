@@ -17,9 +17,9 @@ from cart.factories.cart import CartFactory
 from emails import optout
 from order.tasks.periodic import send_checkout_abandonment_emails
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from user.factories.account import UserAccountFactory
 
@@ -33,7 +33,7 @@ from user.factories.account import UserAccountFactory
 class AbandonmentEmailUnsubscribeTestCase(TestCase):
     def test_unsubscribe_link_is_a_valid_signing_token(self):
         user = UserAccountFactory(email="shopper@example.com", num_addresses=0)
-        subscribed_to_newsletter(user)
+        bought_before(user)
         set_reminder_hours(2)
         left_checkout(CartFactory(user=user, num_cart_items=0))
 

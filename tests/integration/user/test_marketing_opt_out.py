@@ -28,9 +28,9 @@ from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailLog, EmailOptOut
 from order.tasks.periodic import send_checkout_abandonment_emails
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from tests.utils.emails import open_email_gates  # noqa: F401
 from user.factories.account import UserAccountFactory
@@ -88,7 +88,7 @@ def _inactive_user(**kwargs):
 
 
 def _abandoned_cart(user) -> CheckoutVisit:
-    subscribed_to_newsletter(user)
+    bought_before(user)
     set_reminder_hours(2)
     return left_checkout(CartFactory(user=user, num_cart_items=0))
 

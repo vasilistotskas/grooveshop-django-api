@@ -8194,9 +8194,6 @@ msgstr "If you didn't request this subscription, you can safely ignore this emai
 msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 msgstr "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 
-msgid "If you have an account and are subscribed to the store's newsletter: with the consent you gave for it (Article 6(1)(a) GDPR)."
-msgstr "If you have an account and are subscribed to the store's newsletter: with the consent you gave for it (Article 6(1)(a) GDPR)."
-
 msgid "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
 msgstr "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
 
@@ -14357,8 +14354,8 @@ msgstr "Sent once, shortly before an unused gift card expires."
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
 
-msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
-msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
+msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Sent to confirm a subscription before it starts (double opt-in)."

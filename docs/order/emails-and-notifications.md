@@ -452,7 +452,8 @@ recorded. `src/cart/reminder_switch.py` says whether the store sends any, and
   allows it without consent only to a customer who can object
   ([quoted below](#the-law-behind-it)), so an account needs a completed
   purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
-  neither canceled nor given back) or an active newsletter subscription.
+  neither canceled nor given back). A newsletter subscription is no ground: its
+  consent is to the store's news and offers, not to a message about a cart.
   A guest needs the checkout's marketing box, below. Everybody else gets none.
   An `EmailOptOut` wins over all of it.
 - **The guest's box.** `POST /api/v1/cart/checkout-reminder` (`email`,

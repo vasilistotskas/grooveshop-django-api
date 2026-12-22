@@ -59,9 +59,9 @@ from shipping_boxnow.factories import (
 )
 from shipping_boxnow.tasks import boxnow_send_arrival_notification
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.mydata import issuable, mydata_enabled, registered
@@ -119,7 +119,7 @@ class TestCartRecoveryEmail:
     def test_recovery_and_preferences_links(self, language, prefix):
         user = UserAccountFactory(num_addresses=0, language_code=language)
         cart = CartFactory(user=user, num_cart_items=0)
-        subscribed_to_newsletter(user)
+        bought_before(user)
         set_reminder_hours(2)
         left_checkout(cart)
 

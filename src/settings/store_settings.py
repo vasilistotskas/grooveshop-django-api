@@ -215,9 +215,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "default: a store chooses to send this mail, and no checkout is "
             "recorded for it until it does. The emails go out once an hour "
             "and stop when the shopper orders. Only an account with an "
-            "earlier purchase or an active newsletter subscription gets "
-            "them, or a guest who ticked the box at the checkout, and nobody "
-            "who opted out of marketing email."
+            "earlier purchase gets them, or a guest who ticked the box at "
+            "the checkout, and nobody who opted out of marketing email."
         ),
     },
     {

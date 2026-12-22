@@ -40,9 +40,6 @@ ACCOUNTS = {
             "allows for similar products of the store, on the condition that you "
             "can object, easily and free of charge, both when your address is "
             "collected and in every message.</li>"
-            "\n<li>If you have an account and are subscribed to the store's "
-            "newsletter: with the consent you gave for it (Article 6(1)(a) "
-            "GDPR).</li>"
         ),
         (
             " If you have an account, you can also switch them off in its email "
@@ -60,9 +57,6 @@ ACCOUNTS = {
             "του ν. 3471/2006 για παρόμοια προϊόντα του καταστήματος, υπό την "
             "προϋπόθεση ότι μπορείτε να αντιταχθείτε, με εύκολο τρόπο και δωρεάν, "
             "τόσο κατά τη συλλογή της διεύθυνσής σας όσο και σε κάθε μήνυμα.</li>"
-            "\n<li>Αν έχετε λογαριασμό και είστε εγγεγραμμένοι στα ενημερωτικά "
-            "μηνύματα (newsletter) του καταστήματος: με τη συγκατάθεση που δώσατε "
-            "για αυτά (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ).</li>"
         ),
         (
             " Αν έχετε λογαριασμό, μπορείτε επίσης να τις απενεργοποιήσετε "

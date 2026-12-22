@@ -18,7 +18,9 @@ from xml.etree.ElementTree import fromstring
 import pytest
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata.builder import build_receipt_xml
 from order.accounting.mydata.types import (
     VAT_CATEGORY_0,
@@ -75,7 +77,7 @@ def _documents(order):
     with (
         mydata_enabled(auto_submit=False),
         patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4 test",
         ),
     ):

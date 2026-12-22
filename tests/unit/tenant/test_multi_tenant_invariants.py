@@ -171,7 +171,7 @@ class TestEmailHelperCallSites:
     #: Modules whose mail goes through ``emails.send_email`` only.
     PIPELINE_CALLERS = (
         "src/order/tasks/email.py",
-        "src/order/tasks/fiscal.py",
+        "src/order/tasks/receipts.py",
         "src/order/tasks/periodic.py",
         "src/shipping/alerts.py",
         "src/shipping_acs/tasks/cod.py",

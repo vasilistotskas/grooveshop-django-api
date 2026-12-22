@@ -29,7 +29,12 @@ from order.accounting.chargebacks import (
     decide_chargebacks,
 )
 from order.accounting.credit_documents import create_pending_credits
-from order.accounting.invoicing import ReceiptNotIssuable, generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
+from order.accounting.receipt_rules import (
+    ReceiptNotIssuable,
+)
 from order.admin.order import OrderAdmin
 from order.admin.order_filters import ChargebackDecisionFilter
 from order.admin.order_inlines import PaymentTransactionInline
@@ -47,15 +52,17 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
-from order.tasks.fiscal import send_invoice_to_mydata
-from tests.integration.order.test_mydata_lifecycle import (
-    _credits,
-    _eur,
-    _mark_shipped,
-    _order,
-    _receipt,
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
 )
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import (
+    credits_of,
+    eur,
+    mark_shipped,
+    paid_receipt_order,
+    registered_receipt_of,
+)
 from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -69,7 +76,7 @@ def _render_and_site(settings):
     settings.STATIC_BASE_URL = "http://example.com"
     settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield
@@ -88,7 +95,7 @@ def _chargeback(order, amount: str = "100.00", reference: str = "dp_1"):
             kind=PaymentTransactionKind.CHARGE
         ),
         kind=PaymentTransactionKind.CHARGEBACK,
-        amount=_eur(amount),
+        amount=eur(amount),
         provider_reference=reference,
     )
 
@@ -96,13 +103,13 @@ def _chargeback(order, amount: str = "100.00", reference: str = "dp_1"):
 class TestGoodsReturnedCreditsTheReceipt:
     def test_one_credit_for_what_the_chargeback_took(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             chargeback = _chargeback(order, "100.00")
 
             decide_chargebacks(order.id, goods_returned=True, user=staff)
 
-        [credit] = _credits(order)
+        [credit] = credits_of(order)
         [sent] = aade.credits
         assert sent.invoice_type == "11.4"
         # AADE forbids correlatedInvoices on an 11.4 (error 205).
@@ -112,13 +119,13 @@ class TestGoodsReturnedCreditsTheReceipt:
         assert credit.chargeback == chargeback
         assert credit.refund is None
         assert credit.invoice == Invoice.objects.get(order=order)
-        assert credit.total == _eur("100.00")
+        assert credit.total == eur("100.00")
         assert credit.mydata_status == MyDataStatus.CONFIRMED
 
     def test_a_part_chargeback_credits_only_that_part(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order, "40.00")
 
             decide_chargebacks(order.id, goods_returned=True, user=staff)
@@ -128,8 +135,8 @@ class TestGoodsReturnedCreditsTheReceipt:
 
     def test_deciding_twice_credits_once(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order)
 
             first = decide_chargebacks(
@@ -143,19 +150,19 @@ class TestGoodsReturnedCreditsTheReceipt:
         assert len(first) == 1
         assert second == []
         assert len(aade.credits) == 1
-        assert _credits(order).count() == 1
+        assert credits_of(order).count() == 1
 
     def test_the_credit_is_capped_at_what_the_receipt_holds(self, staff):
         """The receipt already has 40 credited, so a chargeback of 80 can
         credit no more than the 60 left."""
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
             RefundService.book_refund(
-                order, charge=charge, amount=_eur("40.00"), reference="re_1"
+                order, charge=charge, amount=eur("40.00"), reference="re_1"
             )
             create_pending_credits(order.id)
             _chargeback(order, "80.00")
@@ -165,19 +172,21 @@ class TestGoodsReturnedCreditsTheReceipt:
         chargeback_credit = RetailCredit.objects.get(
             order=order, reason=CreditReason.CHARGEBACK
         )
-        assert chargeback_credit.total == _eur("60.00")
-        assert sum(c.total.amount for c in _credits(order)) == Decimal("100.00")
+        assert chargeback_credit.total == eur("60.00")
+        assert sum(c.total.amount for c in credits_of(order)) == Decimal(
+            "100.00"
+        )
         assert len(aade.credits) == 2
 
     def test_a_receipt_with_nothing_left_is_not_over_credited(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
             RefundService.book_refund(
-                order, charge=charge, amount=_eur("100.00"), reference="re_1"
+                order, charge=charge, amount=eur("100.00"), reference="re_1"
             )
             create_pending_credits(order.id)
             _chargeback(order, "50.00")
@@ -196,8 +205,8 @@ class TestGoodsReturnedCreditsTheReceipt:
         self, staff
     ):
         with mydata_enabled(auto_submit=False), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order)
 
             decide_chargebacks(order.id, goods_returned=True, user=staff)
@@ -205,14 +214,14 @@ class TestGoodsReturnedCreditsTheReceipt:
 
             create_pending_credits(order.id)
 
-        assert _credits(order).count() == 1
+        assert credits_of(order).count() == 1
 
 
 class TestCustomerKeptTheGoods:
     def test_no_credit_and_the_decision_is_audited(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             chargeback = _chargeback(order)
 
             decide_chargebacks(order.id, goods_returned=False, user=staff)
@@ -221,7 +230,7 @@ class TestCustomerKeptTheGoods:
             create_pending_credits(order.id)
 
         assert aade.credits == []
-        assert _credits(order).count() == 0
+        assert credits_of(order).count() == 0
         decision = ChargebackDecision.objects.get(chargeback=chargeback)
         assert decision.goods_returned is False
         assert decision.decided_by_id == staff.pk
@@ -232,8 +241,8 @@ class TestCustomerKeptTheGoods:
 
     def test_it_can_still_become_returned_after_the_receipt(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order)
             decide_chargebacks(order.id, goods_returned=False, user=staff)
 
@@ -245,8 +254,8 @@ class TestCustomerKeptTheGoods:
 class TestTheDecisionCannotBeTakenBack:
     def test_returned_cannot_become_kept_once_the_receipt_exists(self, staff):
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             chargeback = _chargeback(order)
             decide_chargebacks(order.id, goods_returned=True, user=staff)
 
@@ -260,7 +269,7 @@ class TestTheDecisionCannotBeTakenBack:
         assert len(aade.credits) == 1
 
     def test_an_order_without_a_chargeback_has_nothing_to_decide(self, staff):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
 
         with pytest.raises(ChargebackDecisionError, match="no chargeback"):
             decide_chargebacks(order.id, goods_returned=True, user=staff)
@@ -270,12 +279,12 @@ class TestNoReceiptYetNetsTheReceipt:
     def test_a_returned_chargeback_reduces_the_receipt_and_is_not_credited(
         self, staff
     ):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order, "30.00")
         decide_chargebacks(order.id, goods_returned=True, user=staff)
 
         with mydata_enabled(), FakeAade() as aade:
-            _mark_shipped(order)
+            mark_shipped(order)
             generate_invoice(order)
 
             send_invoice_to_mydata(order.id)
@@ -284,14 +293,14 @@ class TestNoReceiptYetNetsTheReceipt:
         [receipt] = aade.receipts
         assert receipt.gross == Decimal("70.00")
         assert aade.credits == []
-        assert _credits(order).count() == 0
+        assert credits_of(order).count() == 0
 
     def test_an_undecided_chargeback_leaves_the_receipt_whole(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order, "30.00")
 
         with mydata_enabled(), FakeAade() as aade:
-            _mark_shipped(order)
+            mark_shipped(order)
             generate_invoice(order)
 
             send_invoice_to_mydata(order.id)
@@ -300,12 +309,12 @@ class TestNoReceiptYetNetsTheReceipt:
         assert receipt.gross == Decimal("100.00")
 
     def test_a_kept_chargeback_leaves_the_receipt_whole(self, staff):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order, "30.00")
         decide_chargebacks(order.id, goods_returned=False, user=staff)
 
         with mydata_enabled(), FakeAade() as aade:
-            _mark_shipped(order)
+            mark_shipped(order)
             generate_invoice(order)
 
             send_invoice_to_mydata(order.id)
@@ -314,17 +323,17 @@ class TestNoReceiptYetNetsTheReceipt:
         assert receipt.gross == Decimal("100.00")
 
     def test_everything_charged_back_and_returned_means_no_receipt(self, staff):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order, "100.00")
         decide_chargebacks(order.id, goods_returned=True, user=staff)
-        _mark_shipped(order)
+        mark_shipped(order)
 
         with mydata_enabled(), FakeAade():
             with pytest.raises(ReceiptNotIssuable):
                 generate_invoice(order)
 
     def test_it_can_be_taken_back_until_the_receipt_exists(self, staff):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order, "30.00")
         decide_chargebacks(order.id, goods_returned=True, user=staff)
 
@@ -335,7 +344,7 @@ class TestNoReceiptYetNetsTheReceipt:
 
 class TestLedgerFigure:
     def test_only_returned_decisions_count_and_by_their_moment(self, staff):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         returned = _chargeback(order, "30.00", "dp_a")
         _chargeback(order, "20.00", "dp_b")
         ChargebackDecision.objects.create(
@@ -352,10 +361,10 @@ class TestLedgerFigure:
 
 class TestAwaitingADecision:
     def test_the_dashboard_counts_orders_until_each_is_decided(self, staff):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order)
         # Paid on delivery: no dispute to decide, so never counted.
-        _order(lines=(("24", "50.00"),), paid_online=False)
+        paid_receipt_order(lines=(("24", "50.00"),), paid_online=False)
 
         assert queries.attention_counts.compute()["chargebacks_to_settle"] == 1
         assert list(Order.objects.awaiting_chargeback_decision()) == [order]
@@ -366,16 +375,16 @@ class TestAwaitingADecision:
         assert not Order.objects.awaiting_chargeback_decision().exists()
 
     def test_an_order_with_two_chargebacks_is_counted_once(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order, "30.00", "dp_a")
         _chargeback(order, "20.00", "dp_b")
 
         assert queries.attention_counts.compute()["chargebacks_to_settle"] == 1
 
     def test_the_order_list_filter(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order)
-        _order(lines=(("24", "50.00"),), paid_online=False)
+        paid_receipt_order(lines=(("24", "50.00"),), paid_online=False)
         admin = OrderAdmin(Order, AdminSite())
         request = RequestFactory().get("/admin/order/order/")
         filter_ = ChargebackDecisionFilter(
@@ -400,8 +409,8 @@ class TestTheAdminAction:
     def test_returned_credits_the_receipt(self, staff):
         admin = OrderAdmin(Order, AdminSite())
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order)
 
             response, _request = self._post(admin, staff, order, "returned")
@@ -412,8 +421,8 @@ class TestTheAdminAction:
     def test_kept_credits_nothing(self, staff):
         admin = OrderAdmin(Order, AdminSite())
         with mydata_enabled(), FakeAade() as aade:
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order)
 
             self._post(admin, staff, order, "kept")
@@ -423,7 +432,7 @@ class TestTheAdminAction:
 
     def test_an_empty_choice_decides_nothing(self, staff):
         admin = OrderAdmin(Order, AdminSite())
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(order)
 
         self._post(admin, staff, order, "")
@@ -433,8 +442,8 @@ class TestTheAdminAction:
     def test_a_refused_change_is_reported_not_raised(self, staff):
         admin = OrderAdmin(Order, AdminSite())
         with mydata_enabled(), FakeAade():
-            order = _order(lines=(("24", "100.00"),))
-            _receipt(order)
+            order = paid_receipt_order(lines=(("24", "100.00"),))
+            registered_receipt_of(order)
             _chargeback(order)
             self._post(admin, staff, order, "returned")
 
@@ -448,8 +457,8 @@ class TestTheAdminAction:
         admin = OrderAdmin(Order, AdminSite())
         request = RequestFactory().get("/")
         request.user = staff
-        plain = _order(lines=(("24", "100.00"),), paid_online=False)
-        lost = _order(lines=(("24", "100.00"),))
+        plain = paid_receipt_order(lines=(("24", "100.00"),), paid_online=False)
+        lost = paid_receipt_order(lines=(("24", "100.00"),))
         _chargeback(lost, "10.00")
 
         assert not admin.has_decide_chargeback_permission(request, plain.pk)
@@ -459,7 +468,7 @@ class TestTheAdminAction:
         inline = PaymentTransactionInline(
             PaymentTransactionInline.model, AdminSite()
         )
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         chargeback = _chargeback(order)
 
         assert str(inline.decision_display(chargeback)) == (
@@ -486,9 +495,9 @@ def test_the_credit_reason_pairs_with_its_source():
     """A credit names exactly one source (a refund, a stored-value refund
     or a chargeback); the database refuses any other pairing."""
 
-    order = _order(lines=(("24", "100.00"),))
+    order = paid_receipt_order(lines=(("24", "100.00"),))
     with mydata_enabled(), FakeAade():
-        invoice = _receipt(order)
+        invoice = registered_receipt_of(order)
     chargeback = _chargeback(order)
 
     with pytest.raises(IntegrityError), transaction.atomic():
@@ -515,7 +524,7 @@ def test_the_credit_reason_pairs_with_its_source():
 
 
 def test_status_is_untouched_by_a_decision(staff):
-    order = _order(lines=(("24", "100.00"),))
+    order = paid_receipt_order(lines=(("24", "100.00"),))
     _chargeback(order)
     before = Order.objects.get(pk=order.pk)
 

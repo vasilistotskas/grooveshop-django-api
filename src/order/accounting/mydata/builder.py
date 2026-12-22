@@ -131,7 +131,7 @@ def _vat_category(rate: Decimal) -> int:
     """Map a numeric VAT rate to the AADE ``vatCategory`` integer.
 
     Raises ``ValueError`` on unknown rates so bad master data
-    surfaces loudly in :func:`order.accounting.mydata.service.submit_invoice`
+    surfaces loudly in :func:`order.accounting.mydata.service.submit_document`
     rather than getting silently rewritten and rejected by AADE
     with a misleading error code."""
     try:

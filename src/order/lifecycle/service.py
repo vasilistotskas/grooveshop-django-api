@@ -21,7 +21,7 @@ from django.utils.translation import gettext_lazy as _
 
 from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
-from order.accounting.invoicing import hold_receipt_for_cancel
+from order.accounting.receipt_rules import hold_receipt_for_cancel
 from order.checkout.attribution import (
     AttributionInput,
 )

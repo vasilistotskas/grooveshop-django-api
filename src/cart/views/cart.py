@@ -117,6 +117,7 @@ class CartViewSet(BaseModelViewSet):
             "apply_coupon",
             "remove_coupon",
             "withdraw_checkout_reminder",
+            "claim",
         }
     )
 
@@ -159,8 +160,8 @@ class CartViewSet(BaseModelViewSet):
             self.permission_classes = [IsPromotionsEnabled]
         else:
             # All other cart actions (retrieve, update, destroy, reserve_stock,
-            # release_reservations, quote, the checkout reminder) support guest users via the
-            # X-Cart-Id header — anonymous requests must be permitted.
+            # release_reservations, quote, claim, the checkout reminder)
+            # support guest users via the X-Cart-Id header — anonymous requests must be permitted.
             self.permission_classes = [AllowAny]
         # Every shopper-facing cart action answers 404 while the store
         # does not take orders; the gates fire before the rest.
@@ -434,6 +435,23 @@ class CartViewSet(BaseModelViewSet):
             return cart
         end_reminders(cart)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["post"])
+    def claim(self, request, *args, **kwargs):
+        """The shopper opened a link that names a guest cart."""
+        request_serializer = self.get_request_serializer()(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        claimed = self.cart_service.claim(
+            request_serializer.validated_data["uuid"]
+        )
+        if claimed is None:
+            return self._cart_not_found()
+        cart, merged = claimed
+        response_serializer = self.get_response_serializer()(
+            {"cart": CartService.load_for_detail(cart), "merged": merged},
+            context=self.get_serializer_context(),
+        )
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["post"], url_path="agent-token")
     def agent_token(self, request, *args, **kwargs):

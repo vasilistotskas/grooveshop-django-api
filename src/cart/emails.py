@@ -14,12 +14,9 @@ from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
-from cart.checkout_reminder import (
-    REMINDER_EMAIL,
-    offered_lines,
-    reminder_recipient,
-)
+from cart.checkout_reminder import offered_lines, reminder_recipient
 from cart.models import Cart, CartItem
+from cart.reminder_switch import REMINDER_EMAIL
 from core.utils.tenant_urls import get_tenant_frontend_url
 from emails import optout
 from emails.declare import marketing_email

@@ -209,10 +209,9 @@ def test_a_complaint_in_a_store_deletes_a_guests_address_there_only(
         )
 
     with schema_context(mt_tenant.schema_name):
-        assert not CheckoutVisit.objects.exists()
-        assert Cart.objects.exists()
+        assert CheckoutVisit.objects.get().email == ""
     with schema_context(mt_tenant_b.schema_name):
-        assert CheckoutVisit.objects.exists()
+        assert CheckoutVisit.objects.get().email == ADDRESS
     for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name):
         with schema_context(schema):
             Cart.objects.all().delete()

@@ -42,7 +42,7 @@ The gateway then sends `X-Cart-Token: <token>` on its calls.
 | `POST/DELETE /cart/coupon` | yes |
 | `GET /shipping/options`, `POST /shipping/boxnow/lockers/nearest` | yes (they read the cart only to tell whether it fits a carrier's parcels: `exceedsParcelSize`, the locker `requiredSize`) |
 | `POST /order/lookup` | yes (reads the token owner's own order by its number, without the email; see [Order lookup](order/overview.md#opening-an-order-by-its-number)) |
-| `PUT/PATCH/DELETE /cart`, `reserve-stock`, `release-reservations`, order create, every other route that reads the cart | **403** `cart_token_not_permitted` |
+| `PUT/PATCH/DELETE /cart`, `POST /cart/claim`, `reserve-stock`, `release-reservations`, order create, every other route that reads the cart | **403** `cart_token_not_permitted` |
 
 The allowlist is `CartViewSet._CART_TOKEN_ACTIONS`, every action of
 `CartItemViewSet` and the two shipping reads (through `cart_item_pairs`);

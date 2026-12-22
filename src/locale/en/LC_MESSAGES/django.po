@@ -625,6 +625,10 @@ msgid "%(schema)s (destroyed %(date)s)"
 msgstr "%(schema)s (destroyed %(date)s)"
 
 #, python-format
+msgid "%(scope)s, except: %(types)s"
+msgstr "%(scope)s, except: %(types)s"
+
+#, python-format
 msgid "%(seen)d seen, %(unseen)d unseen of %(total)d recipients (%(rate).1f%%)"
 msgstr "%(seen)d seen, %(unseen)d unseen of %(total)d recipients (%(rate).1f%%)"
 
@@ -5484,6 +5488,9 @@ msgstr "Exactly what the order costs."
 
 msgid "Examples must be a list of strings."
 msgstr "Examples must be a list of strings."
+
+msgid "Except"
+msgstr "Except"
 
 msgid "Exciting new features based on user feedback"
 msgstr "Exciting new features based on user feedback"
@@ -16312,6 +16319,9 @@ msgstr "The email the order was placed with. Required unless the order's signed-
 
 msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
 msgstr "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
+
+msgid "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
+msgstr "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
 
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."

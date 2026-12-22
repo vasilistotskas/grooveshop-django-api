@@ -216,7 +216,7 @@ def confirm_guest_alert(
     Valid only for a pending guest alert of this store, inside the
     token's week. A second click on an alert that is live already
     confirms again and changes nothing. Confirming lifts the address's
-    opt-out of THIS alert's type, and only that one (a ``*`` row is split,
+    opt-out of THIS alert's type, and only that one (a ``*`` row excepts it,
     the customer's other refusals stand).
     """
     outcome, alert_uuid = _read_token(token)

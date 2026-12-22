@@ -22,6 +22,7 @@ import enum
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+lazy from collections.abc import Iterable
 
 from allauth.account.models import EmailAddress
 from django.db import IntegrityError, models, transaction
@@ -128,9 +129,25 @@ def refuse_marketing_without_consent(
 
     Nobody proves the address is theirs: all a refusal can do is stop mail.
     Runs in the caller's transaction, so it stands only with the order or
-    the account it came with. Refusing again changes nothing.
+    the account it came with. Refusing again covers the types turned back on
+    since, and otherwise changes nothing.
     """
     optout.opt_out(address, MARKETING_WITHOUT_CONSENT, source=source)
+
+
+def _locked_opt_outs(hashed: str) -> list[EmailOptOut]:
+    """Every opt-out of the address, locked, in the one order every writer of
+    several of them takes."""
+    return list(
+        EmailOptOut.objects.select_for_update()
+        .filter(address_hash=hashed)
+        .order_by("pk")
+    )
+
+
+def _set_except_types(row: EmailOptOut, except_types: Iterable[str]) -> None:
+    row.except_types = sorted(except_types)
+    row.save(update_fields=["except_types", "updated_at"])
 
 
 def unsubscribe_from_all_marketing(
@@ -160,63 +177,61 @@ def unsubscribe_from_all_marketing(
 @dataclass(frozen=True)
 class MarketingPreference:
     email_type: EmailType
-    #: False while an opt-out row covers the type
-    #: (``emails.optout.covering_keys``).
+    #: False while an opt-out row stops the type (``emails.optout.stops``).
     enabled: bool
 
 
 def marketing_preferences(address: str) -> list[MarketingPreference]:
     """The marketing types the store offers, each with whether *address*
     still receives it."""
-    declined = set(
-        EmailOptOut.objects.filter(
-            address_hash=optout.address_hash(address)
-        ).values_list("type_key", flat=True)
+    rows = list(
+        EmailOptOut.objects.filter(address_hash=optout.address_hash(address))
     )
     return [
         MarketingPreference(
             email_type=email_type,
-            enabled=declined.isdisjoint(optout.covering_keys(email_type)),
+            enabled=not any(optout.stops(row, email_type) for row in rows),
         )
         for email_type in offered_types()
     ]
 
 
 def _allow_marketing_type(hashed: str, email_type: EmailType) -> None:
-    """Lift the opt-outs that cover *email_type*, and nothing else.
+    """Lift the opt-outs that stop *email_type*, and nothing else: its own row
+    goes, and a row for several types (``*``, or the mail sent without
+    consent) stays and lets this one through, so it still covers the others
+    and the types added later."""
+    for row in _locked_opt_outs(hashed):
+        if not optout.stops(row, email_type):
+            continue
+        if row.type_key == email_type.key:
+            row.delete()
+        else:
+            _set_except_types(row, {*row.except_types, email_type.key})
 
-    A row for several types (``*``, or the mail sent without consent) is
-    replaced by one row per OTHER type it covers, in the source it had, so
-    the customer's other choices stand; a type that has a row of its own
-    keeps it. Those rows are locked BEFORE the type's own row is deleted: a
-    concurrent split of the same row commits that type's row first, and only
-    a delete issued after the wait sees it. Only the rows locked here are
-    replaced: a refusal that commits meanwhile is the later choice.
-    """
-    scopes = list(
-        EmailOptOut.objects.select_for_update()
-        .filter(
-            address_hash=hashed,
-            type_key__in=optout.covering_keys(email_type) - {email_type.key},
+
+def _decline_marketing_type(hashed: str, email_type: EmailType) -> None:
+    """Stop *email_type*. A row for several types covers it again, and a row
+    of its own is written unless ``*`` says it all: under the refusal of the
+    mail sent without consent alone, turning the type off says more, that a
+    consent to it given elsewhere (a guest's tick) is withdrawn too."""
+    rows = _locked_opt_outs(hashed)
+    for row in rows:
+        if email_type.key in row.except_types:
+            _set_except_types(row, {*row.except_types} - {email_type.key})
+    if all(row.type_key != EVERY_MARKETING_TYPE for row in rows):
+        optout.opt_out_hashed(
+            hashed, email_type.key, source=EmailOptOut.Source.ACCOUNT
         )
-        .order_by("type_key")
+
+
+def _any_type_declined(hashed: str) -> bool:
+    rows = list(EmailOptOut.objects.filter(address_hash=hashed))
+    return any(
+        optout.stops(row, email_type)
+        for row in rows
+        for email_type in registry.all_types()
     )
-    EmailOptOut.objects.filter(
-        address_hash=hashed, type_key=email_type.key
-    ).delete()
-    for scope in scopes:
-        scope.delete()
-        EmailOptOut.objects.bulk_create(
-            (
-                EmailOptOut(
-                    address_hash=hashed, type_key=other.key, source=scope.source
-                )
-                for other in registry.all_types()
-                if other.key != email_type.key
-                and scope.type_key in optout.covering_keys(other)
-            ),
-            ignore_conflicts=True,
-        )
 
 
 def set_marketing_preferences(
@@ -229,10 +244,12 @@ def set_marketing_preferences(
     of a lifted opt-out.
 
     ``choices`` maps a marketing type key to whether the customer wants it.
-    Declining records a per-type row, accepting lifts the row that covers
-    the type (see :func:`_allow_marketing_type`). When no row is left the
-    account's ``marketing_opted_out_at`` is cleared as well, in the same
-    transaction, so the flag and the rows never disagree about "none".
+    See :func:`_decline_marketing_type` and :func:`_allow_marketing_type`.
+    When no marketing type is declined any more the account's
+    ``marketing_opted_out_at`` is cleared as well, in the same transaction, so
+    the flag and the rows never disagree about "none", and staff can record a
+    later objection. A row for several types may remain: it stops the types
+    added later.
     *account_pk* is None for an address no account holds: a guest who
     confirmed a product alert from its inbox (``product.alerts``).
     Staff never come through here: they record, only the owner of the
@@ -240,25 +257,17 @@ def set_marketing_preferences(
     """
     hashed = optout.address_hash(address)
     with transaction.atomic():
-        # One writer per account at a time: two requests splitting the
-        # same row would otherwise both recreate the others.
+        # One writer per account at a time, so the flag is judged on the
+        # rows this request leaves.
         if account_pk is not None:
             UserAccount.objects.select_for_update().get(pk=account_pk)
         for type_key, enabled in choices.items():
             email_type = registry.get(type_key)
             if enabled:
                 _allow_marketing_type(hashed, email_type)
-            elif not EmailOptOut.objects.filter(
-                address_hash=hashed,
-                type_key__in=optout.covering_keys(email_type),
-            ).exists():
-                optout.opt_out(
-                    address, type_key, source=EmailOptOut.Source.ACCOUNT
-                )
-        if (
-            account_pk is not None
-            and not EmailOptOut.objects.filter(address_hash=hashed).exists()
-        ):
+            else:
+                _decline_marketing_type(hashed, email_type)
+        if account_pk is not None and not _any_type_declined(hashed):
             UserAccount.objects.filter(
                 pk=account_pk, marketing_opted_out_at__isnull=False
             ).update(marketing_opted_out_at=None)

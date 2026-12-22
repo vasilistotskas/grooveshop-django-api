@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.contrib.postgres.fields import ArrayField
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -115,6 +116,17 @@ class EmailOptOut(TimeStampMixinModel):
             "recipient's consent."
         ),
     )
+    except_types = ArrayField(
+        models.CharField(max_length=KEY_MAX_LENGTH),
+        blank=True,
+        default=list,
+        db_default=[],
+        verbose_name=_("Except"),
+        help_text=_(
+            "The email types the person turned back on, which this row no "
+            "longer stops. Only a row for several types has any."
+        ),
+    )
     source = models.CharField(
         _("Source"), max_length=16, choices=Source.choices
     )
@@ -137,10 +149,17 @@ class EmailOptOut(TimeStampMixinModel):
     def covers(self) -> str:
         """What the row stops, for a person to read."""
         if self.type_key == EVERY_MARKETING_TYPE:
-            return str(_("Every marketing email"))
-        if self.type_key == MARKETING_WITHOUT_CONSENT:
-            return str(_("Marketing emails the customer did not ask for"))
-        return type_title(self.type_key)
+            scope = str(_("Every marketing email"))
+        elif self.type_key == MARKETING_WITHOUT_CONSENT:
+            scope = str(_("Marketing emails the customer did not ask for"))
+        else:
+            return type_title(self.type_key)
+        if not self.except_types:
+            return scope
+        return _("%(scope)s, except: %(types)s") % {
+            "scope": scope,
+            "types": ", ".join(type_title(key) for key in self.except_types),
+        }
 
 
 class EmailProvider(models.TextChoices):

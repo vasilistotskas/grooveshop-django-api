@@ -257,13 +257,19 @@ replaced by sample data.
 Only marketing types honour an opt-out; a receipt or a security mail is not
 something a person can decline.
 
-- `EmailOptOut(address_hash, type_key, source)` is unique per
+- `EmailOptOut(address_hash, type_key, except_types, source)` is unique per
   `(address_hash, type_key)`. `type_key` is a marketing type's key, `*`
   for every marketing type, or `*without_consent`
   (`MARKETING_WITHOUT_CONSENT`) for every one sent without the recipient's
   consent (`basis` `existing_customer`), types added later included.
-  `optout.covering_keys(email_type)` is the one place that says which rows
-  stop a type.
+  `optout.covering_keys(email_type)` says which keys cover a type.
+- `except_types` holds the types the person turned back on under a row for
+  several types. The row stays, so it still covers the others and the types
+  added later. `optout.stops(row, email_type)` is the one rule (the row covers
+  the type and does not except it); the send, the preferences and the cart's
+  receiver read it or the same column. Declining the whole scope again (an
+  unsubscribe from everything, a refusal at a later checkout) replaces a row
+  that has exceptions with a new one, dated and sourced as the new choice.
 - `is_declined_by(recipient, email_type)` is what `send_email` asks. A
   `Recipient` with `consented=True` asked for this very mail (a guest who ticked
   the checkout's reminder box), so `*without_consent` does not stop it; its own
@@ -289,6 +295,20 @@ something a person can decline.
   a token already in hand. A body link never points at the API URL: a link
   scanner would follow it.
 
+### While the release before `except_types` still serves
+
+The column is additive (`emails` `0012`, `db_default` an empty list), and the
+old pods do not know it. Until the last one exits:
+
+- they read a `*` row as covering every type, so a type turned back on is not
+  sent by an old pod, and the preferences page one answers shows it off;
+- one that lifts a type replaces the `*` row with a row per other type, the
+  excepted ones included. Such rows, like all the ones split that way before,
+  stay as they are and still work: each stops its own type, and a type added
+  later is not covered;
+- they do not know `*without_consent` either, and go on sending what it
+  refuses.
+
 ### Refusing where the address is collected
 
 Law 3471/2006 art. 11(3) allows marketing mail without consent only to a buyer
@@ -309,11 +329,15 @@ transaction: an order that is refused or rolled back records nothing.
   own place, so no topic subscription ends and `marketing_opted_out_at` (every
   marketing email) is not set.
 - `false`, or no value, changes nothing: it never lifts an earlier refusal.
+- An explicit "off" in the preferences for a type this refusal covers says more:
+  it writes the type's own row, which withdraws a consent given elsewhere too (a
+  guest's tick for the checkout reminder).
 - A repeated checkout that is answered with its unpaid order records the refusal
   it carries. A repeat of an agent checkout is answered before its body is read:
   the call that placed the order recorded what it said.
-- A sign-up with an address that has an account records nothing, and its answer
-  is the one of a new address.
+- A sign-up with an address that has an account records nothing, whether that
+  account was ever verified or not, and its answer is the one of a new address:
+  allauth never hands such a form to `signup`.
 - Anyone can type any address. A refusal only stops mail, so that is accepted,
   and no answer says whether an address refused before.
 - A provider's sign-up that needs no form (the usual one) asks nothing: such a

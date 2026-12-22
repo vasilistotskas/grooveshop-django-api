@@ -398,8 +398,8 @@ the gate.
 - Nothing lifts the opt-out by itself, and staff never do: only the
   customer can, through their own preferences
   (`PATCH /api/v1/user/email-preferences`, `set_marketing_preferences`: a
-  row for several types is split into rows for the others, and the flag clears when
-  no row is left; `docs/emails/types.md`). A restock or price-drop alert made by a
+  row for several types stays and excepts the type, and the flag clears when no
+  type is declined any more; `docs/emails/types.md`). A restock or price-drop alert made by a
   signed-in customer who opted out answers `409 email_opted_out`. A
   guest's is a double opt-in: every guest request answers the same `202`,
   and the alert starts only when the link emailed to the address is

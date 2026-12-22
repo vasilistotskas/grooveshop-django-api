@@ -27,7 +27,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
-from django.db import connection
+from django.db import connection, transaction
 
 from core.utils.tenant_urls import (
     get_tenant_api_base_url,
@@ -79,9 +79,10 @@ def sent_without_consent(email_type: EmailType) -> bool:
 
 
 def covering_keys(email_type: EmailType) -> frozenset[str]:
-    """The ``EmailOptOut.type_key`` values that stop *email_type*: its own,
+    """The ``EmailOptOut.type_key`` values that cover *email_type*: its own,
     ``*`` and, for a type sent without consent, the scope of those. Empty
-    for a type that takes no opt-out."""
+    for a type that takes no opt-out. Whether a row of such a key stops the
+    type is :func:`stops`'s to say."""
     if not email_type.opt_out_applies:
         return frozenset()
     keys = {email_type.key, EVERY_MARKETING_TYPE}
@@ -90,26 +91,40 @@ def covering_keys(email_type: EmailType) -> frozenset[str]:
     return frozenset(keys)
 
 
-def _declined(address: str, keys: frozenset[str]) -> bool:
+def stops(row: EmailOptOut, email_type: EmailType) -> bool:
+    """Whether *row* stops *email_type*: it covers the type and the person
+    did not turn the type back on since."""
     return (
-        bool(keys)
-        and EmailOptOut.objects.filter(
+        row.type_key in covering_keys(email_type)
+        and email_type.key not in row.except_types
+    )
+
+
+def _declined(
+    address: str, email_type: EmailType, keys: frozenset[str]
+) -> bool:
+    """Whether a row of *address* with one of *keys* stops the type."""
+    return bool(keys) and any(
+        stops(row, email_type)
+        for row in EmailOptOut.objects.filter(
             address_hash=address_hash(address), type_key__in=keys
-        ).exists()
+        )
     )
 
 
 def is_opted_out(address: str, email_type: EmailType) -> bool:
     """Whether *address* declined this type, by itself or with others. Never
     true for a type that takes no opt-out."""
-    return _declined(address, covering_keys(email_type))
+    return _declined(address, email_type, covering_keys(email_type))
 
 
 def is_consent_withdrawn(address: str, email_type: EmailType) -> bool:
     """:func:`is_opted_out` for an address that asked for this very mail:
     refusing the mail sent without consent says nothing about it."""
     return _declined(
-        address, covering_keys(email_type) - {MARKETING_WITHOUT_CONSENT}
+        address,
+        email_type,
+        covering_keys(email_type) - {MARKETING_WITHOUT_CONSENT},
     )
 
 
@@ -120,9 +135,22 @@ def is_declined_by(recipient: Recipient, email_type: EmailType) -> bool:
     return is_opted_out(recipient.address, email_type)
 
 
+@transaction.atomic
 def _record(
     hashed: str, type_key: str, source: EmailOptOut.Source
 ) -> EmailOptOut:
+    """The row that stops all of *type_key*. One that let some types through
+    is replaced: declining again is a new choice, with a date and a source of
+    its own, and it covers those types too."""
+    held = (
+        EmailOptOut.objects.select_for_update()
+        .filter(address_hash=hashed, type_key=type_key)
+        .first()
+    )
+    if held is not None:
+        if not held.except_types:
+            return held
+        held.delete()
     row, _created = EmailOptOut.objects.get_or_create(
         address_hash=hashed, type_key=type_key, defaults={"source": source}
     )
@@ -132,8 +160,8 @@ def _record(
 def opt_out(
     address: str, type_key: str, *, source: EmailOptOut.Source
 ) -> EmailOptOut:
-    """Record the opt-out (once). Raises ``UnknownEmailType`` for an
-    unknown type and ``ValueError`` for one that takes no opt-out."""
+    """Record the opt-out. Raises ``UnknownEmailType`` for an unknown type
+    and ``ValueError`` for one that takes no opt-out."""
     return opt_out_hashed(address_hash(address), type_key, source=source)
 
 

@@ -6,7 +6,9 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from django.db import connection, transaction
 from django.urls import reverse
+from django_tenants.utils import schema_context
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -18,12 +20,16 @@ from emails.models import (
     EmailOptOut,
     EmailSwitch,
 )
+from emails.recipients import Recipient
 from emails.registry import registry
-from tests.utils.emails import open_email_gates  # noqa: F401
+from emails.types import Kind
+from tests.utils.concurrency import in_thread
+from tests.utils.emails import open_email_gates, probe  # noqa: F401
 from user.factories.account import UserAccountFactory
 from user.services.subscription import (
     opt_out_of_marketing,
     refuse_marketing_without_consent,
+    set_marketing_preferences,
 )
 
 pytestmark = [
@@ -70,6 +76,15 @@ def _keys(address: str) -> set[str]:
         EmailOptOut.objects.filter(
             address_hash=optout.address_hash(address)
         ).values_list("type_key", flat=True)
+    )
+
+
+def _let_through(address: str) -> dict[str, list[str]]:
+    """Each row of the address and the types it lets through."""
+    return dict(
+        EmailOptOut.objects.filter(
+            address_hash=optout.address_hash(address)
+        ).values_list("type_key", "except_types")
     )
 
 
@@ -151,13 +166,102 @@ def test_enabling_under_the_every_type_row_keeps_the_others_off(client, user):
     state = _state(response)
     assert state[RESTOCK] is True
     assert not any(v for k, v in state.items() if k != RESTOCK)
-    assert _keys(user.email) == _marketing_keys() - {RESTOCK}
-    assert (
-        EmailOptOut.objects.filter(source=EmailOptOut.Source.ONE_CLICK).count()
-        == len(_marketing_keys()) - 1
-    ), "the split rows keep the source of the row they replace"
+    assert _let_through(user.email) == {EVERY_MARKETING_TYPE: [RESTOCK]}
+    assert EmailOptOut.objects.get().source == EmailOptOut.Source.ONE_CLICK
     user.refresh_from_db()
-    assert user.marketing_opted_out_at is not None, "other rows remain"
+    assert user.marketing_opted_out_at is not None, "the others are off"
+
+
+@pytest.mark.parametrize(
+    "scope", [EVERY_MARKETING_TYPE, MARKETING_WITHOUT_CONSENT]
+)
+def test_a_type_added_after_one_came_back_is_refused(
+    client, user, monkeypatch, scope
+):
+    optout.opt_out(user.email, scope, source=EmailOptOut.Source.LINK)
+    _patch(client, **{REVIEW: True})
+
+    later = probe("added.later", kind=Kind.MARKETING)
+    types = registry.all_types()
+    monkeypatch.setattr(registry, "all_types", lambda: (*types, later))
+
+    state = _state(client.get(_url()))
+    assert state[REVIEW] is True
+    assert state[later.key] is False
+    assert optout.is_opted_out(user.email, later) is True
+
+
+def test_a_type_that_came_back_can_be_turned_off_again(client, user):
+    optout.opt_out(
+        user.email, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
+    )
+    _patch(client, **{RESTOCK: True, REVIEW: True})
+
+    response = _patch(client, **{RESTOCK: False})
+
+    assert _state(response)[RESTOCK] is False
+    assert _state(response)[REVIEW] is True
+    assert _let_through(user.email) == {EVERY_MARKETING_TYPE: [REVIEW]}
+
+
+def test_rows_split_before_still_stop_their_types(client, user):
+    """Lifting one type of ``*`` used to write a row per other type."""
+    for key in _marketing_keys() - {RESTOCK}:
+        optout.opt_out(user.email, key, source=EmailOptOut.Source.ONE_CLICK)
+
+    before = _state(client.get(_url()))
+    after = _state(_patch(client, **{REVIEW: True}))
+
+    assert [k for k, on in before.items() if on] == [RESTOCK]
+    assert {k for k, on in after.items() if on} == {RESTOCK, REVIEW}
+    assert _keys(user.email) == _marketing_keys() - {RESTOCK, REVIEW}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refusal_waits_for_a_choice_being_saved_and_covers_it():
+    """The refusal comes while a type is being let through: it is the later
+    choice, so it is judged on the row that choice leaves."""
+    address = "maria@example.com"
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+    optout.opt_out(
+        address, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
+    )
+
+    def refuse_everything() -> None:
+        with schema_context(schema):
+            optout.opt_out(
+                address, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.STAFF
+            )
+
+    with transaction.atomic():
+        set_marketing_preferences(
+            address, account_pk=None, choices={RESTOCK: True}
+        )
+        refusal = in_thread(refuse_everything, failures)
+        waited = refusal.blocked_within(10)
+    refusal.finish(10)
+
+    assert failures == []
+    assert waited
+    assert _let_through(address) == {EVERY_MARKETING_TYPE: []}
+
+
+def test_unsubscribing_from_everything_again_is_a_new_choice(client, user):
+    optout.opt_out(
+        user.email, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.ACCOUNT
+    )
+    _patch(client, **{RESTOCK: True})
+    first = EmailOptOut.objects.get()
+
+    optout.opt_out(
+        user.email, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
+    )
+
+    row = EmailOptOut.objects.get()
+    assert not any(_state(client.get(_url())).values())
+    assert (row.source, row.except_types) == (EmailOptOut.Source.LINK, [])
+    assert row.created_at > first.created_at
 
 
 def test_enabling_every_type_in_one_request_clears_the_flag(client, user):
@@ -170,12 +274,14 @@ def test_enabling_every_type_in_one_request_clears_the_flag(client, user):
     response = _patch(client, **dict.fromkeys(_marketing_keys(), True))
 
     assert all(_state(response).values())
-    assert _keys(user.email) == set()
+    assert _let_through(user.email) == {
+        EVERY_MARKETING_TYPE: sorted(_marketing_keys())
+    }
     user.refresh_from_db()
     assert user.marketing_opted_out_at is None
 
 
-def test_enabling_the_last_row_clears_the_flag(client, user):
+def test_enabling_the_last_type_clears_the_flag(client, user):
     opt_out_of_marketing(
         optout.address_hash(user.email),
         account_pk=user.pk,
@@ -184,11 +290,9 @@ def test_enabling_the_last_row_clears_the_flag(client, user):
     _patch(client, **dict.fromkeys(_marketing_keys() - {RESTOCK}, True))
     user.refresh_from_db()
     assert user.marketing_opted_out_at is not None
-    assert _keys(user.email) == {RESTOCK}
 
     _patch(client, **{RESTOCK: True})
 
-    assert _keys(user.email) == set()
     user.refresh_from_db()
     assert user.marketing_opted_out_at is None
 
@@ -212,15 +316,33 @@ class TestAfterRefusingMailSentWithoutConsent:
         assert {k for k, enabled in state.items() if not enabled} == (
             UNASKED - {REVIEW}
         )
-        assert _keys(user.email) == UNASKED - {REVIEW}
-        assert set(EmailOptOut.objects.values_list("source", flat=True)) == {
-            EmailOptOut.Source.CHECKOUT
+        assert _let_through(user.email) == {MARKETING_WITHOUT_CONSENT: [REVIEW]}
+        assert EmailOptOut.objects.get().source == EmailOptOut.Source.CHECKOUT
+
+    def test_declining_one_of_them_withdraws_a_consent_to_it_too(
+        self, client, user
+    ):
+        """A guest's tick for the reminder outlives the refusal of what they
+        did not ask for, never an explicit "off"."""
+        guest = Recipient(user.email, "en", consented=True)
+        reminder = registry.get(REMINDER)
+        assert optout.is_declined_by(guest, reminder) is False
+
+        _patch(client, **{REMINDER: False})
+
+        assert optout.is_declined_by(guest, reminder) is True
+        assert _keys(user.email) == {MARKETING_WITHOUT_CONSENT, REMINDER}
+
+    def test_one_turned_off_again_leaves_the_exceptions(self, client, user):
+        _patch(client, **{REVIEW: True, REMINDER: True})
+
+        response = _patch(client, **{REMINDER: False})
+
+        assert _state(response)[REMINDER] is False
+        assert _let_through(user.email) == {
+            MARKETING_WITHOUT_CONSENT: [REVIEW],
+            REMINDER: [],
         }
-
-    def test_declining_one_of_them_adds_nothing(self, client, user):
-        _patch(client, **{REVIEW: False})
-
-        assert _keys(user.email) == {MARKETING_WITHOUT_CONSENT}
 
     def test_declining_mail_they_asked_for_is_recorded(self, client, user):
         _patch(client, **{RESTOCK: False})

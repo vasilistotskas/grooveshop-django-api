@@ -307,22 +307,24 @@ address (`request.user.email`; nothing in the body names an address).
 `emails.preferences.offered_types()` is the list: the store's marketing
 types for customers whose gates are open and that the store has not
 switched off. `GET` returns `{types: [{key, title, enabled}]}`; `enabled`
-is false when an `EmailOptOut` row for the address covers the type
-(`optout.covering_keys`: its key, `*` or, for a type sent without consent,
-`*without_consent`). `PATCH {types: [{key, enabled}]}` answers with the same list. A key
+is false when an `EmailOptOut` row for the address stops the type
+(`optout.stops`: its key, `*` or, for a type sent without consent,
+`*without_consent`, unless the row excepts the type). `PATCH {types: [{key, enabled}]}` answers with the same list. A key
 that is not an offered marketing type is a `400` (`unknown_email_type`), a
 repeated key a `400` (`duplicate_email_type`).
 
 `user.services.subscription.set_marketing_preferences` is the only writer
-that lifts. In one transaction, per choice: declining records a per-type row
-(source `account`; nothing is added under a row that covers the type already);
-accepting deletes the type's own row and replaces a row for several types that
-covers it (`*`, `*without_consent`) with one row for every OTHER type that row
-covered (its source is kept), so the customer's other choices stand. From then
-on a type added later is no longer covered: the customer chose type by type. When no row is left for the address,
-`marketing_opted_out_at` is cleared too; while any row remains it stays.
+that lifts. In one transaction, per choice: accepting deletes the type's own row
+and adds the type to `except_types` of a row for several types that covers it
+(`*`, `*without_consent`), which stays, so the customer's other choices stand
+and a type added later is still covered. Declining takes the type off those
+lists and records the type's own row (source `account`), except under `*`, which
+says it already. When no marketing type is declined any more,
+`marketing_opted_out_at` is cleared too, even where such a row remains for the
+types added later; while one is declined it stays.
 The admin still only writes (`opt_out_of_marketing`), and the customer's page
-lists what their address refused, where and when (`UserAdmin.refused_marketing`).
+lists what their address refused, what they turned back on, where and when
+(`UserAdmin.refused_marketing`).
 
 A product alert made by a signed-in customer whose account address opted
 out of its type is refused with a `409` (`email_opted_out`) instead of a
@@ -343,7 +345,7 @@ the store's schema and the alert's uuid, and lasts the newsletter's week
 token or an alert no longer pending). Confirming activates the alert and is
 fresh consent from the address's own inbox: it lifts the address's opt-out
 of THAT alert's type only, through `set_marketing_preferences` (a `*` row
-is split; with no account, `account_pk=None`). Pending alerts whose link
+excepts it; with no account, `account_pk=None`). Pending alerts whose link
 has expired are deleted daily (`purge-unconfirmed-guest-alerts`, every
 store including suspended ones).
 

@@ -16,12 +16,14 @@ from django.utils import timezone, translation
 from admin.displays import format_dt
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
+from emails.registry import registry
 from user.admin.user import UserAdmin
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
 from user.services.subscription import (
     opt_out_of_marketing,
     refuse_marketing_without_consent,
+    set_marketing_preferences,
 )
 
 pytestmark = pytest.mark.django_db
@@ -108,6 +110,24 @@ def test_the_page_says_what_the_customer_refused_and_where():
             "Email marketing που δεν ζήτησε ο πελάτης · "
             f"Ολοκλήρωση αγοράς · {format_dt(row.created_at)}"
         )
+
+
+@pytest.mark.assert_english
+def test_the_page_names_what_the_customer_turned_back_on():
+    user = UserAccountFactory(num_addresses=0)
+    refuse_marketing_without_consent(
+        user.email, source=EmailOptOut.Source.CHECKOUT
+    )
+    review = registry.get("order.review_request")
+    set_marketing_preferences(
+        user.email, account_pk=user.pk, choices={review.key: True}
+    )
+    row = EmailOptOut.objects.get()
+
+    assert model_admin().refused_marketing(user) == (
+        "Marketing emails the customer did not ask for, except: "
+        f"{review.title} · Checkout · {format_dt(row.created_at)}"
+    )
 
 
 class TestTheOneWriter:

@@ -24,6 +24,7 @@ from rest_framework.test import APIClient
 
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
+from emails.registry import registry
 from product.alerts import (
     CONFIRMATION_RESEND_COOLDOWN,
     TOKEN_SALT,
@@ -292,10 +293,9 @@ class TestConfirm:
 
         _confirm(make_confirmation_token(alert))
 
-        declined = _opted_out(GUEST)
-        assert RESTOCK not in declined
-        assert EVERY_MARKETING_TYPE not in declined
-        assert PRICE_DROP in declined
+        assert _opted_out(GUEST) == {EVERY_MARKETING_TYPE}
+        assert not optout.is_opted_out(GUEST, registry.get(RESTOCK))
+        assert optout.is_opted_out(GUEST, registry.get(PRICE_DROP))
 
     def test_confirming_lifts_only_that_types_own_opt_out(self, product):
         optout.opt_out(GUEST, RESTOCK, source=EmailOptOut.Source.LINK)

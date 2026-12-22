@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from functools import partial
 from unittest.mock import patch
 
 import pytest
@@ -56,6 +57,7 @@ from tests.utils.staff import (
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
+from user.services.subscription import set_marketing_preferences
 
 pytestmark = pytest.mark.django_db
 
@@ -477,6 +479,24 @@ class TestTheReminders:
             ADDRESS, "user.reengagement", source=EmailOptOut.Source.LINK
         )
         assert CheckoutVisit.objects.get().email == ADDRESS
+
+    def test_a_choice_that_keeps_the_reminders_leaves_the_address(
+        self, cart, store
+    ):
+        """The owner stopped everything but the reminders, ticked the box and
+        then lets another mail through as well."""
+        optout.opt_out(
+            ADDRESS, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
+        )
+        choose = partial(set_marketing_preferences, ADDRESS, account_pk=None)
+        choose(choices={REMINDER_EMAIL: True})
+        leave(cart)
+
+        choose(choices={"product.restock_alert": True})
+        assert CheckoutVisit.objects.get().email == ADDRESS
+
+        choose(choices={REMINDER_EMAIL: False})
+        assert_only_the_tick_is_kept(cart)
 
     def test_the_opt_out_and_the_deletion_are_one(self, cart, store):
         leave(cart)

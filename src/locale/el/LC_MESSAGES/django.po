@@ -630,6 +630,10 @@ msgid "%(schema)s (destroyed %(date)s)"
 msgstr "%(schema)s (διαγράφηκε οριστικά %(date)s)"
 
 #, python-format
+msgid "%(scope)s, except: %(types)s"
+msgstr "%(scope)s, εκτός από: %(types)s"
+
+#, python-format
 msgid "%(seen)d seen, %(unseen)d unseen of %(total)d recipients (%(rate).1f%%)"
 msgstr "%(seen)d ορατά, %(unseen)d μη ορατά από %(total)d παραλήπτες (%(rate).1f%%)"
 
@@ -5489,6 +5493,9 @@ msgstr "Ακριβώς όσο κοστίζει η παραγγελία."
 
 msgid "Examples must be a list of strings."
 msgstr "Τα παραδείγματα πρέπει να είναι λίστα κειμένων."
+
+msgid "Except"
+msgstr "Εκτός από"
 
 msgid "Exciting new features based on user feedback"
 msgstr "Συναρπαστικές νέες λειτουργίες βάσει των σχολίων σας"
@@ -16314,6 +16321,9 @@ msgstr "Το email με το οποίο έγινε η παραγγελία. Απ
 
 msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
 msgstr "Το email με το οποίο έγινε η παραγγελία. Απαιτείται, εκτός αν το αίτημα φέρει το X-Cart-Token του συνδεδεμένου αγοραστή."
+
+msgid "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
+msgstr "Οι τύποι email που το άτομο ενεργοποίησε ξανά και αυτή η εγγραφή δεν σταματά πλέον. Μόνο εγγραφή για πολλούς τύπους έχει τέτοιους."
 
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "Τα email που στέλνει η ίδια η πλατφόρμα: ειδοποιήσεις χρέωσης προς τους ιδιοκτήτες των καταστημάτων, επαναφορά κωδικού του προσωπικού και ειδοποιήσεις προς τους διαχειριστές της πλατφόρμας. Όλα είναι υποχρεωτικά, οπότε κανένα δεν μπορεί να απενεργοποιηθεί."

@@ -19,6 +19,7 @@ from order.enum.attribution import OrderSourceType
 from order.models.order import CART_LINES_TAKEN_KEY, Order
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import ordered_cart_quantities
+from order.payments.unpaid_orders import ReplaceableOrders
 from product.models.product import Product
 from promotion.coupons import CouponService
 from promotion.engine.benefits import gift_pairs
@@ -56,6 +57,18 @@ def cart_item_pairs(
     return [
         (item.product, item.quantity) for item in cart.get_items()
     ] + gift_pairs(promo_result)
+
+
+def replaceable_orders(request: Request | HttpRequest) -> ReplaceableOrders:
+    """The unpaid orders the next checkout of the cart the request
+    addresses would replace; none when it addresses none.
+
+    What a balance is shown without, as the quote prices without it: a
+    shopper back from the payment page can spend again what their own
+    unpaid order holds. The cart is found as :func:`cart_item_pairs` finds
+    it, so never one that is not the caller's.
+    """
+    return ReplaceableOrders(CartService(request, accepts_cart_token=True).cart)
 
 
 class CartAttributionService:

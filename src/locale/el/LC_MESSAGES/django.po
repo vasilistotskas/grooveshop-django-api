@@ -17011,6 +17011,9 @@ msgstr "Το αναγνωριστικό κλικ Google Ads και η συγκα
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία δεν αναφέρεται στο Google Analytics από τον διακομιστή."
 
+msgid "The shopper's points, level and tier. The points include the ones the unpaid orders of the shopper's own cart hold, because its next order replaces them."
+msgstr "Οι πόντοι, το επίπεδο και η βαθμίδα του πελάτη. Στους πόντους περιλαμβάνονται και όσοι κρατούν οι απλήρωτες παραγγελίες του καλαθιού του, επειδή η επόμενη παραγγελία του τις αντικαθιστά."
+
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
 
@@ -19074,6 +19077,9 @@ msgstr "Τι αναζητούν περισσότερο οι πελάτες."
 
 msgid "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
 msgstr "Αυτό που ζήτησε η εφαρμογή AI, διατηρείται όσο η πρόταση περιμένει απόφαση και σβήνεται όταν αποφασιστεί."
+
+msgid "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
+msgstr "Όσα μπορεί να πληρώσει η κάρτα στο ταμείο. Όταν το αίτημα ορίζει το καλάθι του, όπως το βρίσκει κάθε endpoint του καλαθιού (header X-Cart-Id ή συνδεδεμένος πελάτης), περιλαμβάνονται και όσα κρατούν από την κάρτα οι απλήρωτες παραγγελίες αυτού του καλαθιού, επειδή η επόμενη παραγγελία του τις αντικαθιστά. Χωρίς καλάθι, το υπόλοιπο της κάρτας."
 
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "Το ποσό που οφείλει ο πελάτης για την παραγγελία, καθορισμένο κατά τη δημιουργία: προϊόντα και έξτρα, μείον κάθε έκπτωση. Δεν είναι το ποσό που εισπράχθηκε· αυτό βρίσκεται στο καθολικό πληρωμών."

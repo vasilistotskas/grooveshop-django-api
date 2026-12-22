@@ -13,8 +13,10 @@ from contextlib import suppress
 from decimal import Decimal
 
 import pytest
+from django.db import connection
 from django.db.models import Sum
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from djmoney.money import Money
 from extra_settings.models import Setting
@@ -58,6 +60,7 @@ from promotion.models import (
 )
 from tests.utils.concurrency import in_thread
 from tests.utils.guest_checkout import STOCK, GuestCheckout
+from tests.utils.sql_locks import first_lock_position
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -387,9 +390,76 @@ class TestAGiftCard:
         card = GiftCardFactory(initial_value=Money("5.00", "EUR"))
         self._order(checkout, card)
 
-        checkout.order(street="Stadiou")
+        request = checkout.request(street="Stadiou")
+        with CaptureQueriesContext(connection) as queries:
+            CheckoutService.create_order_from_cart(**request)
 
         assert card.balance == Money("5.00", "EUR")
+        # With the quote's locks, as a card that is typed: before the orders.
+        cards, orders = (
+            first_lock_position(queries.captured_queries, table)
+            for table in ("giftcard", "order_order")
+        )
+        assert cards is not None and orders is not None
+        assert cards < orders
+
+    @staticmethod
+    def _checked(card, *, user=None, **headers) -> tuple[Decimal, bool]:
+        """What ``giftcard/check`` says the card can pay."""
+        client = APIClient()
+        if user is not None:
+            client.force_authenticate(user=user)
+        answer = client.post(
+            reverse("giftcard:giftcard-check"),
+            {"code": card.code},
+            format="json",
+            **headers,
+        )
+        assert answer.status_code == 200, answer.json()
+        body = answer.json()
+        return Decimal(str(body["balance"])), body["isRedeemable"]
+
+    def test_typed_again_reads_what_the_new_order_can_spend(self):
+        """Back from the payment page, on the guest's own cart alone."""
+        checkout = GuestCheckout()
+        card = GiftCardFactory(initial_value=Money("5.00", "EUR"))
+        self._order(checkout, card)
+        own = {"HTTP_X_CART_ID": str(checkout.cart.uuid)}
+        other = {"HTTP_X_CART_ID": str(GuestCheckout().cart.uuid)}
+
+        assert self._checked(card, **own) == (Decimal(5), True)
+        assert self._checked(card, **other) == (Decimal(0), False)
+        assert self._checked(card) == (Decimal(0), False)
+
+    def test_is_empty_beside_an_order_left_alone(self):
+        checkout = GuestCheckout()
+        card = GiftCardFactory(initial_value=Money("5.00", "EUR"))
+        order = self._order(checkout, card)
+        order.metadata[AMOUNT_MISMATCH_FLAG] = {"expected_amount": "1"}
+        order.save(update_fields=["metadata"])
+
+        assert self._checked(card, HTTP_X_CART_ID=str(checkout.cart.uuid)) == (
+            Decimal(0),
+            False,
+        )
+
+    def test_an_accounts_cart_is_named_by_its_session_alone(self):
+        """Its uuid sent by somebody else names no cart."""
+        checkout = GuestCheckout()
+        owner = UserAccountFactory(num_addresses=0)
+        Cart.objects.filter(pk=checkout.cart.pk).update(user=owner)
+        checkout.cart.refresh_from_db()
+        card = GiftCardFactory(initial_value=Money("5.00", "EUR"))
+        checkout.order(extra={"user": owner, "gift_card_codes": [card.code]})
+        uuid = {"HTTP_X_CART_ID": str(checkout.cart.uuid)}
+        stranger = UserAccountFactory(num_addresses=0)
+
+        assert self._checked(card, user=owner) == (Decimal(5), True)
+        assert self._checked(card, **uuid) == (Decimal(0), False)
+        assert self._checked(card, user=stranger, **uuid) == (
+            Decimal(0),
+            False,
+        )
 
     def test_another_cart_cannot_spend_what_the_order_holds(self):
         checkout = GuestCheckout()
@@ -441,6 +511,33 @@ class TestPoints:
         assert LoyaltyService.get_user_balance(shopper) == 0
         reverse_order_points(first.pk)
         assert LoyaltyService.get_user_balance(shopper) == 0
+
+    @staticmethod
+    def _shown(user) -> int:
+        """The balance ``loyalty/summary`` answers."""
+        client = APIClient()
+        client.force_authenticate(user=user)
+        answer = client.get(reverse("loyalty:loyalty-summary"))
+        assert answer.status_code == 200, answer.json()
+        return answer.json()["pointsBalance"]
+
+    def test_the_balance_is_what_the_new_order_can_spend(self, shopper):
+        checkout = self._checkout(shopper)
+        order = self._order(checkout, shopper)
+        assert LoyaltyService.get_user_balance(shopper) == 0
+
+        assert self._shown(shopper) == 200
+
+        order.metadata[AMOUNT_MISMATCH_FLAG] = {"expected_amount": "1"}
+        order.save(update_fields=["metadata"])
+        assert self._shown(shopper) == 0, "an order left alone keeps them"
+
+    def test_the_balance_without_a_cart_is_the_ledgers(self, shopper):
+        checkout = self._checkout(shopper)
+        self._order(checkout, shopper)
+        Cart.objects.filter(pk=checkout.cart.pk).delete()
+
+        assert self._shown(shopper) == 0
 
     def test_left_out_of_the_new_order_are_back(self, shopper):
         checkout = self._checkout(shopper)

@@ -795,10 +795,11 @@ class LoyaltyService:
         return LoyaltyTier.objects.get_for_level(level)
 
     @classmethod
-    def get_user_summary(cls, user) -> dict:
+    def get_user_summary(cls, user, *, without: Collection[int]) -> dict:
         """Balance/level/tier snapshot in ``LoyaltySummarySerializer``
         shape — shared by the storefront summary endpoint and the
-        agent-facing loyalty resource."""
+        agent-facing loyalty resource. The balance is the one to spend at
+        a checkout that replaces the unpaid orders ``without``."""
         tier = cls.get_user_tier(user)
         next_tier = LoyaltyTier.objects.get_next_tier(tier)
         points_to_next_tier = None
@@ -811,7 +812,9 @@ class LoyaltyService:
                 0, xp_needed_for_next_tier - user.total_xp
             )
         return {
-            "points_balance": cls.get_user_balance(user),
+            "points_balance": PointsTransaction.objects.get_balance(
+                user, without=without
+            ),
             "total_xp": user.total_xp,
             "level": cls.get_user_level(user),
             "tier": tier,

@@ -324,7 +324,9 @@ class AgentLoyaltyView(AgentAPIView):
     )
     def get(self, request: Request) -> Response:
         serializer = LoyaltySummarySerializer(
-            LoyaltyService.get_user_summary(request.user),
+            # An agent's order replaces none of the cart's unpaid orders (it
+            # is refused beside one), so what they hold is not to spend.
+            LoyaltyService.get_user_summary(request.user, without=()),
             context={"request": request},
         )
         return Response(serializer.data)

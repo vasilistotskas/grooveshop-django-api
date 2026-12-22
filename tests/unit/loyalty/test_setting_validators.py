@@ -1,5 +1,5 @@
-"""Validators for loyalty store settings (``LOYALTY_XP_PER_LEVEL`` and
-``LOYALTY_REDEMPTION_RATIO_*``)."""
+"""Validators for loyalty store settings (``LOYALTY_XP_PER_LEVEL``,
+``LOYALTY_REDEMPTION_RATIO_*`` and ``LOYALTY_REFERRAL_*``)."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from extra_settings.models import Setting
 from core.store_settings import store_setting
 from loyalty.setting_validators import (
     validate_redemption_ratio_setting,
+    validate_referral_setting,
     validate_xp_per_level_setting,
 )
 
@@ -51,6 +52,22 @@ def test_xp_per_level_validator_accepts_positive_ints(value):
 @pytest.mark.parametrize("value", [0, -1, -100, True, False, None, "100", 1.5])
 def test_xp_per_level_validator_refuses_non_positive_or_wrong_type(value):
     assert validate_xp_per_level_setting(value) is False
+
+
+@pytest.mark.parametrize(
+    ("value", "accepted"),
+    [
+        (0, True),
+        (50, True),
+        (-1, False),
+        (True, False),
+        (None, False),
+        ("50", False),
+        (1.5, False),
+    ],
+)
+def test_referral_validator_accepts_whole_numbers_from_zero(value, accepted):
+    assert validate_referral_setting(value) is accepted
 
 
 @pytest.mark.parametrize(

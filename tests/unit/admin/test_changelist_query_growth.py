@@ -34,6 +34,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from loyalty.models import Referral, ReferralReward
 from order.factories.order import OrderFactory
 from order.models import Invoice, OrderWithdrawal, RetailCredit
 from order.models.retail_credit import CreditReason
@@ -105,6 +106,13 @@ def _build_retail_credit():
         invoice=invoice,
         reason=CreditReason.SETTLEMENT,
         credit_number=f"CRD-{_uid()}",
+    )
+
+
+def _referral():
+    referral = Referral.objects.create(friend=_user(), referrer=_user())
+    ReferralReward.objects.create(
+        referral=referral, order=OrderFactory(num_order_items=0)
     )
 
 
@@ -180,6 +188,7 @@ BUILDERS: dict[str, Callable[[], object]] = {
     "user.UserAddress": lambda: __import__(
         "user.factories.address", fromlist=["UserAddressFactory"]
     ).UserAddressFactory(user=_user()),
+    "loyalty.Referral": _referral,
     "loyalty.LoyaltyTier": lambda: __import__(
         "loyalty.factories.tier", fromlist=["LoyaltyTierFactory"]
     ).LoyaltyTierFactory(required_level=1000 + next(_sequence)),

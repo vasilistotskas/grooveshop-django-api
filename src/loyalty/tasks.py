@@ -4,6 +4,7 @@ from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
 from core.utils.tenant_urls import storefront_path
+from loyalty import referrals
 from loyalty.models.tier import LoyaltyTier
 from loyalty.services import LoyaltyService
 from notification.enum import (
@@ -45,6 +46,11 @@ def process_order_points(self, order_id: int) -> dict:
             order.user, order
         )
 
+    # Whatever the order earned: an order worth no points is a first order
+    # too.
+    if order.user_id:
+        referrals.settle(order.user_id)
+
     return {
         "status": "success",
         "order_id": order_id,
@@ -70,6 +76,8 @@ def reverse_order_points(self, order_id: int) -> dict:
     # Tier is recalculated inside reverse_order_points (from the freshly
     # updated XP on the locked user row).
     total_reversed = LoyaltyService.reverse_order_points(order_id)
+    # After the reversal above (``referrals.take_back`` says why).
+    total_reversed += referrals.take_back(order_id)
 
     return {
         "status": "success",

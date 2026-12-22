@@ -138,7 +138,7 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
     ),
     "loyalty": Surfaces(
         setup=("loyalty.LoyaltyTier",),
-        records=("loyalty.PointsTransaction",),
+        records=("loyalty.PointsTransaction", "loyalty.Referral"),
     ),
     "promotions": Surfaces(
         setup=("promotion.Promotion", "promotion.PromotionCode"),

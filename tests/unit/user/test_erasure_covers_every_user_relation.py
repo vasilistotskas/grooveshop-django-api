@@ -35,6 +35,15 @@ User = get_user_model()
 # is the whole of the personal data on it.
 _NOT_SUBJECT_DATA = {
     "core.CachePurgeLog.actor": "staff FK — records who purged a cache",
+    "loyalty.Referral.friend": (
+        "the row holds two account links and nothing else: with this one "
+        "empty it says nothing about the subject, and it stays so a refund "
+        "can take back what the other account earned"
+    ),
+    "loyalty.Referral.referrer": (
+        "as loyalty.Referral.friend; the friend's own reward and its "
+        "once-only decision hang off the row"
+    ),
     "order.OrderItemHistory.user": (
         "carries only previous_value/new_value for an item change; no "
         "request metadata and no copy of the subject's details"

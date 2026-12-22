@@ -44,7 +44,12 @@ from blog.models.post import BlogPost
 from cart.models.cart import Cart
 from contact.models import Contact
 from giftcard.models import GiftCard, GiftCardPurchase
-from loyalty.models import PointsTransaction
+from loyalty.models import (
+    PointsTransaction,
+    Referral,
+    ReferralCode,
+    ReferralReward,
+)
 from meta_capi.models import MetaCapiEventLog
 from order.models.history import OrderHistory
 from order.models.order import Order
@@ -418,6 +423,23 @@ def compile_user_data(user) -> dict[str, Any]:
             for t in PointsTransaction.objects.filter(user=user)
         ],
         "points_balance": None,
+        # The subject's side of a referral alone: that they were invited
+        # and what inviting earned them, never the other person.
+        "referral_code": ReferralCode.objects.filter(user=user)
+        .values_list("code", flat=True)
+        .first(),
+        "invited_by_a_friend": Referral.objects.filter(friend=user).exists(),
+        "referral_rewards": [
+            {
+                "points": reward.referrer_points,
+                "points_taken_back": reward.referrer_points_taken_back,
+                "taken_back_at": _iso(reward.taken_back_at),
+                "created_at": _iso(reward.created_at),
+            }
+            for reward in ReferralReward.objects.filter(
+                referral__referrer=user, referrer_points__gt=0
+            )
+        ],
     }
 
     # Search history the user generated while authenticated — the query

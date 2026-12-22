@@ -10,7 +10,6 @@ it is payment, not discount.
 from __future__ import annotations
 
 import logging
-import secrets
 import zlib
 from dataclasses import dataclass
 from datetime import timedelta
@@ -26,6 +25,7 @@ from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
 from core.store_settings import store_setting
+from core.utils.codes import random_code
 from emails import send
 from giftcard.emails import GiftCardReversal
 from giftcard.enum import (
@@ -52,7 +52,6 @@ lazy from giftcard import tasks
 
 logger = logging.getLogger(__name__)
 
-CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I
 MAX_CARDS_PER_ORDER = 3
 
 # Stripe's minimum charge for EUR. When gift cards cover all but less
@@ -97,10 +96,7 @@ class GiftCardService:
     @classmethod
     def generate_code(cls) -> str:
         while True:
-            groups = [
-                "".join(secrets.choice(CODE_ALPHABET) for _ in range(4))
-                for _ in range(3)
-            ]
+            groups = [random_code(4) for _ in range(3)]
             code = f"GC-{groups[0]}-{groups[1]}-{groups[2]}"
             if not GiftCard.objects.filter(code=code).exists():
                 return code

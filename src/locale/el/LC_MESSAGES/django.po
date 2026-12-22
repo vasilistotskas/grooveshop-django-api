@@ -2998,6 +2998,9 @@ msgstr "Υπολογισμοί"
 msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
 msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και, για λογαριασμό, λήγουν οι ενεργές συνδρομές του. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
 
+msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
+msgstr "Καλείται από τον διακομιστή του καταστήματος όταν ανοίγει σελίδα προϊόντος ένας επισκέπτης που έχει επιτρέψει τη διαφήμιση. Βάζει στην ουρά το ViewContent της Meta για κατάστημα με pixel και token του Conversions API· διαφορετικά, ή χωρίς συγκατάθεση και αναγνωριστικό συμβάντος, δεν μπαίνει τίποτα στην ουρά. Η συγκατάθεση και το αναγνωριστικό συμβάντος είναι κεφαλίδες του αιτήματος."
+
 msgctxt "order source type"
 msgid "Campaign"
 msgstr "Καμπάνια"
@@ -13251,6 +13254,9 @@ msgstr "Αντικαθιστά την αλυσίδα, τα βάρη, την εκ
 msgid "Reply to this email to answer the customer."
 msgstr "Απαντήστε σε αυτό το email για να απαντήσετε στον πελάτη."
 
+msgid "Report a product view for Meta"
+msgstr "Αναφορά προβολής προϊόντος στη Meta"
+
 msgid "Request"
 msgstr "Αίτημα"
 
@@ -16457,6 +16463,9 @@ msgstr "Το προϊόν που βλέπει ο αγοραστής."
 
 msgid "The product was returned or not delivered"
 msgstr "Το προϊόν επιστράφηκε / δεν παραδόθηκε"
+
+msgid "The product whose page the visitor opened."
+msgstr "Το προϊόν του οποίου τη σελίδα άνοιξε ο επισκέπτης."
 
 msgid "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 msgstr "Ο κωδικός SKU του προϊόντος όταν δημιουργήθηκε η γραμμή. Τα παραστατικά χρησιμοποιούν αυτόν, ποτέ τον τρέχοντα SKU του προϊόντος."

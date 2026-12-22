@@ -326,6 +326,7 @@ _storefront_i18n_patterns = [
     path("api/v1/", include("recommendation.urls")),
     path("api/v1/", include("shipping.urls")),
     path("api/v1/", include("cart.urls")),
+    path("api/v1/", include("meta_capi.urls")),
     path("api/v1/", include("notification.urls")),
     path("api/v1/", include("contact.urls")),
     path("api/v1/", include("loyalty.urls")),

@@ -451,6 +451,21 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "BLOG_COVER_CROP_POSITION",
+        "type": "string",
+        "value": "attention",
+        "validator": (
+            "tenant.validators.validate_blog_cover_crop_position_setting"
+        ),
+        "description": (
+            "Crop position the media service uses for blog cover images: "
+            "'attention' (default — focuses on the most salient area), "
+            "'center' (crops from the middle), or 'entropy' (focuses on "
+            "the highest-detail area). Served in TenantConfig as "
+            "blogCoverCropPosition."
+        ),
+    },
+    {
         "name": "FAVOURITES_ENABLED",
         "type": "bool",
         "value": True,

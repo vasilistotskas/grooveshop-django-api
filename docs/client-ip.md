@@ -79,7 +79,7 @@ no cart.
 `edge_client_ip` itself never falls back to
 `REMOTE_ADDR`. An address handed on as the visitor's own, such as the
 `client_ip_address` of a Meta Conversions API event
-(`src/meta_capi/signals.py`, and the order's Meta context set by
+(`src/meta_capi/request_context.py`, and the order's Meta context set by
 `meta_context_from` in `src/order/views/order/create.py`, which drops the body's
 value), is `edge_client_ip` or nothing: the peer is
 a proxy, not the visitor. The function is named for where the proof comes

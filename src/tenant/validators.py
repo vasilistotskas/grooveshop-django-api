@@ -152,7 +152,7 @@ def validate_return_fees_setting(value: object) -> bool:
 
 #: Crop positions accepted by the media service (``PositionOptions`` in
 #: ``grooveshop-media-stream``) that a store may pick for blog cover images.
-BLOG_COVER_CROP_POSITIONS = ("attention", "centre", "entropy")
+BLOG_COVER_CROP_POSITIONS = ("attention", "center", "entropy")
 
 
 def validate_blog_cover_crop_position_setting(value: object) -> bool:

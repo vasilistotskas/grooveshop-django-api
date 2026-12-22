@@ -129,9 +129,6 @@ class _BlogCoverCropPositionField(serializers.ChoiceField):
     """``BLOG_COVER_CROP_POSITION`` store setting, read in the tenant's schema.
 
     Not a boolean, so it does not live in ``StorePreferencesSerializer``.
-    ``required=False`` (not ``read_only=True``) for the same
-    frontend-first-deploy reason as ``available_locales`` and
-    ``_ResendCooldownField``: drf-spectacular emits an optional enum field.
     The control plane (public schema) is not a store and answers the
     declared default.
     """
@@ -261,11 +258,10 @@ class TenantConfigSerializer(serializers.Serializer):
     preferences = StorePreferencesSerializer(source="*", read_only=True)
     # Crop position for blog cover images (``BLOG_COVER_CROP_POSITION``):
     # a non-boolean store presentation setting, so it sits beside
-    # ``preferences`` rather than inside it. ``required=False`` for the
-    # same frontend-first-deploy reason as ``available_locales``.
+    # ``preferences`` rather than inside it.
     blog_cover_crop_position = _BlogCoverCropPositionField(
         choices=[(pos, pos) for pos in BLOG_COVER_CROP_POSITIONS],
-        required=False,
+        read_only=True,
     )
     loyalty_enabled = serializers.BooleanField(read_only=True)
     blog_enabled = serializers.BooleanField(read_only=True)

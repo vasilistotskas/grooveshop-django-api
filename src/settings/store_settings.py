@@ -446,7 +446,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "description": (
             "Crop position the media service uses for blog cover images: "
             "'attention' (default — focuses on the most salient area), "
-            "'centre' (crops from the middle), or 'entropy' (focuses on "
+            "'center' (crops from the middle), or 'entropy' (focuses on "
             "the highest-detail area). Served in TenantConfig as "
             "blogCoverCropPosition."
         ),

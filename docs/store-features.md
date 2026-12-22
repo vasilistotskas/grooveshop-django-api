@@ -135,7 +135,7 @@ consumed by tasks and integrations.
 | `PRODUCT_ASSURANCES_ENABLED` | (b) `product_assurances` | the product page's delivery / payment / returns box; each row hides itself without data |
 | `DEMO_ACCOUNT_ENABLED` | (b) `demo_account` | demo credentials card on the sign-in page |
 | `EXTERNAL_LINKS_NEW_TAB_ENABLED` | (b) `external_links_new_tab` | off by default; rich-text links to another host open in a new tab, the store's own keep the editor's choice |
-| `BLOG_COVER_CROP_POSITION` | `TenantConfig.blogCoverCropPosition` | non-boolean presentation choice for blog cover crops (`attention` default, `centre`, `entropy`); validated by `tenant.validators.validate_blog_cover_crop_position_setting` |
+| `BLOG_COVER_CROP_POSITION` | `TenantConfig.blogCoverCropPosition` | non-boolean presentation choice for blog cover crops (`attention` default, `center`, `entropy`); validated by `tenant.validators.validate_blog_cover_crop_position_setting` |
 | `BLOG_FAQ_FIRST_OPEN_ENABLED` | (b) `blog_faq_first_open` | off by default. When on, the storefront opens only the first answer of the first FAQ block when a blog article loads. |
 | `AGENT_COMMERCE_ENABLED`, `AGENT_HOSTED_PAYMENT_ENABLED`, `PRODUCT_FEEDS_ENABLED` | agent surface | folded into `TenantConfig` as `agentCommerceEnabled` and friends, enforced by the gateway; `chat_widget` builds on the first |
 | `INDEXNOW_ENABLED` | (s) | the batched IndexNow notification (`docs/indexnow.md`); only its key is read by the storefront, from `TenantConfig.indexnowKey`, empty while off |

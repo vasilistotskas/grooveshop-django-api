@@ -776,13 +776,13 @@ def request_export(user) -> tuple[UserDataExport, bool]:
 
 def _delete_export_files(user) -> int:
     """Remove this user's GDPR export bundles from the private volume.
+    The caller holds the account's lock (:func:`_lock_account`).
 
     Raises on a removal failure so the caller's transaction rolls back
     and the task retries, rather than committing a deletion that leaves
     unreferenced personal data behind.
     """
     removed = 0
-    _lock_account(user.pk)
     # Locked until the erasure commits: a task compiling an export right now
     # then finds the row gone and writes nothing (``store_export``).
     for export in UserDataExport.objects.select_for_update().filter(user=user):
@@ -820,6 +820,15 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     placeholder_email = f"deleted-{uuid.uuid4().hex[:12]}@deleted.invalid"
     placeholder_name = PLACEHOLDER_NAME
 
+    # The cart, the account, then the orders: the order a checkout takes them
+    # in, which would otherwise wait for the account while the delete of its
+    # cart, last below, waits for the checkout.
+    list(
+        Cart.objects.select_for_update()
+        .filter(user=user)
+        .values_list("pk", flat=True)
+    )
+    _lock_account(user.pk)
     order_ids = list(_subject_orders(user).values_list("id", flat=True))
     # The orders are kept (tax law, payment reconciliation, finance
     # reports), cleared of the buyer's data and every copy of it: the

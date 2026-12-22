@@ -12,8 +12,10 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.urls import reverse
 from django.utils import timezone
 from extra_settings.models import Setting
+from rest_framework import status
 
 from cart.factories import CartFactory
 from cart.models import Cart
@@ -44,7 +46,10 @@ from tests.utils.checkout_reminders import (
 )
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.fake_stripe import fake_stripe
-from user.factories.subscription import SubscriptionTopicFactory
+from user.factories.subscription import (
+    SubscriptionTopicFactory,
+    UserSubscriptionFactory,
+)
 from user.models.account import UserAccount
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.tasks import send_inactive_user_notifications
@@ -71,7 +76,7 @@ REFUSED = [(MARKETING_WITHOUT_CONSENT, EmailOptOut.Source.CHECKOUT)]
 
 def place(checkout, **extra) -> Order:
     response = _post_order(checkout, **extra)
-    assert response.status_code == 201, response.content
+    assert response.status_code == status.HTTP_201_CREATED, response.content
     assert "marketingOptOut" not in response.json()
     return Order.objects.get(pk=response.json()["id"])
 
@@ -161,13 +166,12 @@ class TestWhatItStops:
 class TestWhatItLeaves:
     def test_a_confirmed_newsletter_and_the_account_flag(self):
         checkout = account_checkout()
-        subscription = UserSubscription.objects.create(
+        subscription = UserSubscriptionFactory(
             user=checkout.user,
             topic=SubscriptionTopicFactory(
                 category=SubscriptionTopic.TopicCategory.NEWSLETTER,
                 is_default=False,
             ),
-            status=UserSubscription.SubscriptionStatus.ACTIVE,
         )
 
         place(checkout, marketing_opt_out=True)
@@ -203,12 +207,12 @@ class TestWhatItLeaves:
         )
         cart = Cart.objects.create()
         response = client.post(
-            "/api/v1/cart/checkout-reminder",
+            reverse("cart-checkout-reminder"),
             {"email": ADDRESS, "consent": True, "consentText": "Remind me."},
             content_type="application/json",
             headers={"X-Cart-Id": str(cart.uuid)},
         )
-        assert response.status_code == 204
+        assert response.status_code == status.HTTP_204_NO_CONTENT
         left_checkout(cart)
         mail.outbox.clear()
 
@@ -277,7 +281,7 @@ class TestWhenItIsRecorded:
             marketing_opt_out=True,
         )
 
-        assert response.status_code == 409
+        assert response.status_code == status.HTTP_409_CONFLICT
         assert not Order.objects.exists()
         assert not EmailOptOut.objects.exists()
 
@@ -286,8 +290,8 @@ class TestWhenItIsRecorded:
         record = CheckoutService._refuse_marketing
         written = []
 
-        def record_then_fail(order):
-            record(order)
+        def record_then_fail(order, **kwargs):
+            record(order, **kwargs)
             written.extend(refusals())
             raise RuntimeError("the database went away")
 
@@ -298,7 +302,7 @@ class TestWhenItIsRecorded:
             response = _post_order(checkout, marketing_opt_out=True)
 
         assert written == REFUSED
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert not Order.objects.exists()
         assert not EmailOptOut.objects.exists()
 

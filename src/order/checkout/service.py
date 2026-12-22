@@ -75,7 +75,10 @@ from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
 from promotion.engine.redemptions import record_redemptions
 from shipping.services import ShippingService
-from user.services.subscription import refuse_marketing_without_consent
+from user.services.subscription import (
+    lock_account,
+    refuse_marketing_without_consent,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -203,16 +206,16 @@ class CheckoutService:
             )
 
     @staticmethod
-    def _refuse_marketing(order: Order) -> None:
+    def _refuse_marketing(order: Order, *, account_address: str) -> None:
         """The buyer refused, on this checkout, the marketing mail sent
         without consent: for the order's address and, signed in, for their
-        account's, which may be another. Recorded in the order's transaction,
-        so an order that is refused or rolled back records nothing."""
-        addresses = [order.email]
-        if order.user is not None:
-            addresses.append(order.user.email)
+        account's (*account_address*, empty for a guest), which may be
+        another. The caller's account, not the order's: a resumed order may
+        have been placed as a guest. Recorded in the order's transaction, so
+        an order that is refused or rolled back records nothing."""
         refuse_marketing_without_consent(
-            *addresses, source=EmailOptOut.Source.CHECKOUT
+            *filter(None, (order.email, account_address)),
+            source=EmailOptOut.Source.CHECKOUT,
         )
 
     @classmethod
@@ -267,7 +270,8 @@ class CheckoutService:
             pay_way: PayWay object for payment method
             user: Optional UserAccount (None for guest orders)
             marketing_opt_out: The buyer refuses the marketing email sent
-                without consent; recorded for the order's email
+                without consent; recorded for the order's email and, signed
+                in, for the account's
 
         Returns:
             Order: Created order in PENDING status
@@ -409,6 +413,15 @@ class CheckoutService:
 
             AgentCheckout._refuse_agent_order_on_unpaid_cart(cart, attribution)
 
+            # Right after the cart and before any order: an address being
+            # proven holds its account when it claims the guest orders, one
+            # of which may be resumed below. Nothing for an account deleted
+            # meanwhile.
+            account_address = ""
+            if marketing_opt_out and user is not None:
+                account = lock_account(user.pk)
+                account_address = account.email if account else ""
+
             # The same checkout made again returns the cart's unpaid order
             # and its payment link (#694), before the cart is validated:
             # that order holds the cart's stock, the last units included.
@@ -429,7 +442,9 @@ class CheckoutService:
             if resumed is not None:
                 end_reminders(cart)
                 if marketing_opt_out:
-                    cls._refuse_marketing(resumed)
+                    cls._refuse_marketing(
+                        resumed, account_address=account_address
+                    )
                 return resumed
 
             # Step 1: Validate cart for checkout
@@ -913,7 +928,7 @@ class CheckoutService:
             # Last: its unique index makes another order of the same address
             # wait, so nothing is locked after it.
             if marketing_opt_out:
-                cls._refuse_marketing(order)
+                cls._refuse_marketing(order, account_address=account_address)
 
             # Step 9: Return order in PENDING status
             logger.info(

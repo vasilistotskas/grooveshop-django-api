@@ -30,7 +30,7 @@ from tests.utils.admin_forms import submit_change_page
 from tests.utils.voucher_states import order_with_voucher
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
-from user.services.subscription import carry_opt_outs
+from user.services.subscription import carry_opt_outs, set_marketing_preferences
 
 pytestmark = pytest.mark.django_db
 
@@ -181,12 +181,41 @@ class TestTheAccountsAddressChanges:
             staff_client,
             reverse("admin:user_useraccount_change", args=[customer.pk]),
             email=RIGHT,
+            image="",  # as a browser posts a file field nobody touched
         )
 
         assert response.status_code == 302, response.status_code
         customer.refresh_from_db()
         assert customer.email == RIGHT
         assert rows(RIGHT) == [(REVIEW, Source.ACCOUNT, [])]
+
+    def test_by_way_of_no_address(self):
+        """allauth removes the old address before it writes the new one."""
+        account = UserAccountFactory(email=TYPED, num_addresses=0)
+        _refuse(TYPED, REVIEW, Source.ACCOUNT)
+
+        for address in ("", RIGHT):
+            account.email = address
+            account.save(update_fields=["email"])
+
+        assert rows(RIGHT) == [(REVIEW, Source.ACCOUNT, [])]
+
+    def test_what_was_lifted_since_stays_lifted(self):
+        """A copy of the account read before the change, refreshed after it
+        and saved, carries nothing a second time."""
+        account = UserAccountFactory(email=TYPED, num_addresses=0)
+        _refuse(TYPED, REVIEW, Source.ACCOUNT)
+        earlier = UserAccount.objects.get(pk=account.pk)
+        account.email = RIGHT
+        account.save()
+        set_marketing_preferences(
+            RIGHT, account_pk=account.pk, choices={REVIEW: True}
+        )
+
+        earlier.refresh_from_db()
+        earlier.save()
+
+        assert rows(RIGHT) == []
 
 
 class TestAnOrdersAddressIsCorrected:

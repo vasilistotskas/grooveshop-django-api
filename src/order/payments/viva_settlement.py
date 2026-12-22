@@ -34,6 +34,7 @@ from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold
 from order.payments.cart_clear import (
+    CartKeptMovingError,
     lock_cart_for_order_id,
 )
 from order.payments.payment_review import PaymentReviewService
@@ -628,8 +629,9 @@ def settle_landed_payment(order: Order) -> LandedPayment:
     finds nothing taken, and never answers ``UNSETTLED`` for a run to
     repeat.
 
-    Raises ``PaymentStatusUnavailableError`` when Viva could not be read:
-    a payment may have landed, so the caller must not act as if none did.
+    Raises ``PaymentStatusUnavailableError`` when Viva could not be read,
+    or the order's cart kept moving (``CartKeptMovingError``): a payment may
+    have landed, so the caller must not act as if none did.
     """
 
     landed = VivaWalletPaymentProvider().landed_charges(order)
@@ -653,7 +655,7 @@ def settle_landed_payment(order: Order) -> LandedPayment:
                 handle=handle_payment_created,
                 read=read_payment_created,
             )
-        except RuntimeError as e:
+        except (RuntimeError, CartKeptMovingError) as e:
             raise PaymentStatusUnavailableError(charge.transaction_id) from e
     if not landed:
         return LandedPayment.NONE

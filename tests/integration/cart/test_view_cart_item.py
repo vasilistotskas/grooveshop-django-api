@@ -238,6 +238,26 @@ class CartItemViewSetTest(TestURLFixerMixin, APITestCase):
         self.cart_item.refresh_from_db()
         self.assertEqual(self.cart_item.quantity, 10)
 
+    def test_a_new_line_without_a_quantity_holds_one_unit(self):
+        response = self.client.post(
+            self.list_url, {"product": self.product2.pk}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["quantity"], 1)
+        line = CartItem.objects.get(cart=self.cart, product=self.product2)
+        self.assertEqual(line.quantity, 1)
+
+    def test_an_add_without_a_quantity_stacks_one_unit(self):
+        response = self.client.post(
+            self.list_url, {"product": self.product1.pk}, format="json"
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["quantity"], 3)
+        self.cart_item.refresh_from_db()
+        self.assertEqual(self.cart_item.quantity, 3)
+
     def test_update_cart_item(self):
         update_data = {"quantity": 5}
 

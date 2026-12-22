@@ -16,6 +16,7 @@ nothing. A provider that cannot be read never lets the sweep cancel.
 from __future__ import annotations
 
 import json
+import uuid
 from contextlib import contextmanager
 from datetime import timedelta
 from unittest.mock import Mock, patch
@@ -33,7 +34,7 @@ from order.factories import OrderFactory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.viva_webhook_event import VivaWebhookEvent
-from order.payments import payment_hold, viva_settlement
+from order.payments import cart_clear, payment_hold, viva_settlement
 from order.tasks.email import send_order_confirmation_email
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
@@ -157,6 +158,61 @@ def _assert_settled_once(order: Order, reference: str) -> None:
     )
 
 
+@pytest.fixture
+def late_webhook(monkeypatch):
+    """Deliver Viva's webhook of the payment; returns the answer."""
+    tenant = Tenant(
+        schema_name="viva_late_webhook",
+        name="viva-late-webhook",
+        slug="viva-late-webhook",
+        owner_email="owner-viva-late-webhook@example.com",
+        is_active=True,
+        suspended_at=None,
+    )
+    tenant.auto_create_schema = False
+    tenant.save()
+
+    @contextmanager
+    def _here(_tenant):
+        yield
+
+    monkeypatch.setattr(
+        "order.webhooks.viva.tenants.tenant_utils.tenant_context", _here
+    )
+    return lambda: Client(raise_request_exception=False).post(
+        reverse("viva-wallet-webhook"),
+        data=json.dumps(
+            {
+                "EventTypeId": 1796,
+                "EventData": {
+                    "TransactionId": TXN,
+                    "OrderCode": CODE,
+                    "StatusId": "F",
+                },
+            }
+        ),
+        content_type="application/json",
+    )
+
+
+@pytest.fixture
+def cart_keeps_moving(monkeypatch, settings):
+    """The order's cart is merged into another each time a settlement
+    waited for it, and the time to follow it is over at once."""
+    settings.DB_STATEMENT_TIMEOUT_MS = 0
+
+    def merged_meanwhile(user_id, metadata):
+        Order.objects.update(
+            user=None,
+            metadata={
+                **metadata,
+                "cart_snapshot": {"cart_uuid": str(uuid.uuid4())},
+            },
+        )
+
+    monkeypatch.setattr(cart_clear, "_lock_cart_named_by", merged_meanwhile)
+
+
 class TestVivaLostWebhook:
     def test_the_sweep_settles_a_paid_order_instead_of_canceling_it(
         self, django_capture_on_commit_callbacks, confirmations
@@ -195,7 +251,7 @@ class TestVivaLostWebhook:
         assert confirmations.call_count == 1
 
     def test_the_webhook_after_the_settle_changes_nothing(
-        self, django_capture_on_commit_callbacks, confirmations, monkeypatch
+        self, django_capture_on_commit_callbacks, confirmations, late_webhook
     ):
         order = _viva_order()
         with (
@@ -204,42 +260,11 @@ class TestVivaLostWebhook:
         ):
             auto_cancel_stuck_pending_orders()
 
-        tenant = Tenant(
-            schema_name="viva_late_webhook",
-            name="viva-late-webhook",
-            slug="viva-late-webhook",
-            owner_email="owner-viva-late-webhook@example.com",
-            is_active=True,
-            suspended_at=None,
-        )
-        tenant.auto_create_schema = False
-        tenant.save()
-
-        @contextmanager
-        def _here(_tenant):
-            yield
-
-        monkeypatch.setattr(
-            "order.webhooks.viva.tenants.tenant_utils.tenant_context", _here
-        )
         with (
             _paid_at_viva(order),
             django_capture_on_commit_callbacks(execute=True),
         ):
-            response = Client().post(
-                reverse("viva-wallet-webhook"),
-                data=json.dumps(
-                    {
-                        "EventTypeId": 1796,
-                        "EventData": {
-                            "TransactionId": TXN,
-                            "OrderCode": CODE,
-                            "StatusId": "F",
-                        },
-                    }
-                ),
-                content_type="application/json",
-            )
+            response = late_webhook()
 
         assert response.status_code == 200
         _assert_settled_once(order, TXN)
@@ -262,6 +287,47 @@ class TestVivaLostWebhook:
         order.refresh_from_db()
         assert order.status == OrderStatus.PENDING
         assert order.payment_status == PaymentStatus.PENDING
+
+    def test_the_return_page_answers_while_the_orders_cart_keeps_moving(
+        self, cart_keeps_moving
+    ):
+        order = _viva_order()
+
+        with _paid_at_viva(order):
+            response = Client().get(
+                reverse("order-viva-return"), {"t": TXN, "s": CODE}
+            )
+
+        assert response.status_code == 200
+        assert response.json()["paymentStatus"] == PaymentStatus.PENDING
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+
+    def test_the_sweep_keeps_an_order_whose_cart_keeps_moving(
+        self, cart_keeps_moving
+    ):
+        order = _viva_order()
+
+        with _paid_at_viva(order):
+            result = auto_cancel_stuck_pending_orders()
+
+        assert result["canceled_pending"] == 0
+        assert result["skipped_open"] == 1
+        order.refresh_from_db()
+        assert order.status == OrderStatus.PENDING
+
+    def test_the_webhook_asks_for_another_delivery_while_the_cart_moves(
+        self, cart_keeps_moving, late_webhook
+    ):
+        order = _viva_order()
+
+        with _paid_at_viva(order):
+            response = late_webhook()
+
+        assert response.status_code == 500
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+        assert not VivaWebhookEvent.objects.exists()
 
     def test_a_payment_order_nobody_paid_is_still_canceled(self):
         order = _viva_order()

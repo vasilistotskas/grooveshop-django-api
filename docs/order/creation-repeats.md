@@ -139,7 +139,22 @@ and says which file holds each § number used here.
     payment move to the merged cart with the stock holds (their
     `cart_snapshot.cart_uuid`, under both cart locks, then the order locks),
     so the settlement clears the paid lines from the cart the shopper now has
-    and a repeat checkout is judged against them. A product both carts hold
+    and a repeat checkout is judged against them. The settlement follows an
+    order that moves while it waits, however often, for as long as one
+    statement may wait (`DB_STATEMENT_TIMEOUT_MS`); then it raises
+    `CartKeptMovingError` with nothing written, and the provider's next
+    delivery settles the order. An order awaiting payment on either cart whose
+    own cart no longer held all it ordered (the shopper took a line out after
+    ordering) records the units that cart still held
+    (`cart_snapshot.units_brought`), and its settlement takes no more: the
+    same product in the other cart, or units added beyond those later, are not
+    the order's (#1202). Lines are matched by product, as in a cart that was
+    never joined: a brought line taken out and added again counts as the one
+    it brought. A checkout that resumes the order drops that record under the
+    same locks (`SameCheckout._resume_same_checkout`), whatever its payment
+    state: the cart holds the order's lines again, and its settlement takes
+    them. Two unpaid orders of one cart each count its units as theirs.
+    A product both carts hold
     adds up, while it is in stock to at most the stock and the units of the kept
     cart's own unpaid orders (their units left the stock already); one only the
     other cart holds moves as it is. The merged cart
@@ -148,6 +163,17 @@ and says which file holds each § number used here.
     (`CouponService.merge`: `blocking_rejections` on the merged lines, for the
     kept cart's owner). An order whose lines already left its cart (a submitted
     slow payment) counts for neither (`CartService.orders_awaiting_on`).
+  - **Writes to the cart meanwhile.** Whatever writes a shopper's cart lines
+    takes the cart's row before any line (`Cart.lock_row`), as the merge does,
+    so it comes before the whole merge or after it: adding a line, changing
+    its quantity and emptying the cart through `CartService.lock_cart`,
+    removing a line through `Cart.remove_line`, and a delete of carts (the
+    sweeps' too) through `Cart.delete` and `CartQuerySet.delete`, which judges
+    its filters again once it holds the rows. When a merge deleted the cart
+    meanwhile, an add, a change or an emptying goes on with the account's cart
+    if the request names the account, and otherwise writes nothing and is
+    refused, 404 `cart_not_found`. A removed line the merge added to the other
+    cart's is answered `cart_item_forbidden`, never 204.
   - **The stock.** The storefront reserves before every order
     (`StockReservations.reserve_cart_stock`), and only the creation can tell a
     repeat from a changed checkout. Either way the units its replaceable orders

@@ -60,7 +60,7 @@ from tenant.permissions import (
 
 # Lazy: the payment providers and the cart import the order models, which
 # import this app's models, which import this module.
-lazy from cart import checkout_reminder, reminder_switch
+lazy from cart import reminder_switch
 lazy from order.payments import payment
 
 #: The setting that names the store's data protection officer.
@@ -502,10 +502,10 @@ def _checkout_reminders(tenant: object) -> str:
         {
             "accounts": features.feature_on("customer_accounts"),
             "kept_days": math.ceil(
-                checkout_reminder.reminded_for(reminder_switch.reminder_hours())
+                reminder_switch.reminded_for(reminder_switch.reminder_hours())
                 / timedelta(days=1)
             ),
-            "proof_days": checkout_reminder.GUEST_SEQUENCE_REST.days,
+            "proof_days": reminder_switch.GUEST_SEQUENCE_REST.days,
             "guest_cart_days": store_settings(("OLD_GUEST_CART_CLEANUP_DAYS",))[
                 "OLD_GUEST_CART_CLEANUP_DAYS"
             ],

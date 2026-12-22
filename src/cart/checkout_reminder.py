@@ -48,7 +48,9 @@ from cart.models import (
     ReminderConsent,
 )
 from cart.reminder_switch import (
+    GUEST_SEQUENCE_REST,
     REMINDER_EMAIL,
+    reminded_for,
     reminder_hours,
     reminders_are_sent,
 )
@@ -71,27 +73,12 @@ logger = logging.getLogger(__name__)
 #: reminded from the first step each time.
 SEQUENCE_REST = timedelta(days=1)
 
-#: How long an address a guest typed waits for another sequence, unless it
-#: ordered since; and how long the proof of its consent, which says so, is
-#: kept: as long as the newsletter keeps a sign-up nobody confirmed.
-GUEST_SEQUENCE_REST = timedelta(days=30)
-
 #: The checkout asks for a quote on every change: one visit is written this
 #: often at most, so a step can be this much early.
 VISIT_RESOLUTION = timedelta(minutes=5)
 
 #: The longest a quote may wait for the visit's row.
 VISIT_LOCK_TIMEOUT_MS = 100
-
-
-def reminded_for(hours: Sequence[int]) -> timedelta:
-    """How long after the checkout a reminder can still go out: the last
-    step's hours and its catch-up time. What is kept for the reminders is
-    kept no longer (``ended_visits``), and the privacy policy says so
-    (``page_config.legal_disclosures``)."""
-    return timedelta(
-        hours=hours[-1] + settings.CHECKOUT_REMINDER_CATCH_UP_HOURS
-    )
 
 
 def _still_reminded_after(hours: Sequence[int], now: datetime) -> datetime:

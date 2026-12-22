@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import replace
 from decimal import Decimal
 
@@ -40,10 +40,11 @@ from order.exceptions import (
     InvalidGiftCardError,
     LoyaltyRedemptionError,
 )
+from order.payments.unpaid_orders import ReplaceableOrders
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import CartDiscountResult
 lazy from pay_way.models import PayWay
-lazy from shipping.services import ShippingService
+lazy from shipping.rates import ShippingRates
 
 logger = logging.getLogger(__name__)
 
@@ -89,8 +90,16 @@ class OrderQuoteService:
         # One read of the lines: the promotions are evaluated over the
         # lines the quote prices, digests and returns.
         items = tuple(cart.get_items())
+        # The unpaid orders of the cart an order made of this quote would
+        # replace: what they used and hold is the cart's to use.
+        replaceable = ReplaceableOrders(cart)
         promotion = PromotionEngine.evaluate(
-            cart, user=user, email=email, lock=lock, items=items
+            cart,
+            user=user,
+            email=email,
+            lock=lock,
+            items=items,
+            replaceable=replaceable,
         )
         if lock:
             blocking = promotion.blocking_rejections
@@ -159,6 +168,7 @@ class OrderQuoteService:
                 loyalty_points,
                 currency,
                 max_discount=threshold_value.amount,
+                without=replaceable.ids if loyalty_points else (),
                 lock=lock,
             ),
             currency,
@@ -190,7 +200,14 @@ class OrderQuoteService:
                 max(grand_total.amount - loyalty_discount.amount, Decimal(0)),
                 currency,
             )
-            gift_cards = cls._gift_card_plan(gift_card_codes, due, lock=lock)
+            gift_cards = cls._gift_card_plan(
+                gift_card_codes,
+                due,
+                # Under lock with no code too: the cards of the orders
+                # replaced are locked with the ones asked for.
+                without=replaceable.ids if gift_card_codes or lock else (),
+                lock=lock,
+            )
             amount_due = Money(due.amount - gift_cards.amount.amount, currency)
 
         return CheckoutQuote(
@@ -212,6 +229,7 @@ class OrderQuoteService:
             amount_due=amount_due,
             cart_digest=cart_digest,
             shipping_choice=shipping,
+            replaceable=replaceable,
         )
 
     @staticmethod
@@ -353,7 +371,7 @@ class OrderQuoteService:
             weight_grams,
             shipping.region_id,
         )
-        ShippingService.resolve_live_price(
+        ShippingRates.resolve_live_price(
             provider_code=provider_code,
             kind=kind,
             country_code=shipping.country_id,
@@ -381,6 +399,7 @@ class OrderQuoteService:
         currency,
         *,
         max_discount: Decimal,
+        without: Collection[int],
         lock: bool,
     ) -> Decimal:
         """Price the redemption with the math ``redeem_points`` runs.
@@ -395,7 +414,12 @@ class OrderQuoteService:
 
         try:
             return LoyaltyService.preview_redemption(
-                user, loyalty_points, str(currency), max_discount, lock=lock
+                user,
+                loyalty_points,
+                str(currency),
+                max_discount,
+                without=without,
+                lock=lock,
             )
         except ValidationError as exc:
             raise LoyaltyRedemptionError(
@@ -406,15 +430,20 @@ class OrderQuoteService:
 
     @staticmethod
     def _gift_card_plan(
-        gift_card_codes: list[str] | None, amount_due: Money, *, lock: bool
+        gift_card_codes: list[str] | None,
+        amount_due: Money,
+        *,
+        without: Collection[int],
+        lock: bool,
     ) -> RedemptionPlan:
         """What the cards settle of ``amount_due``. Under ``lock`` the
-        card rows stay locked until commit, so the plan quoted is the
-        plan ``GiftCardService.record_plan`` writes."""
+        card rows, and those of the orders ``without``, stay locked until
+        commit, so the plan quoted is the plan
+        ``GiftCardService.record_plan`` writes."""
 
         try:
             return GiftCardService.plan_redemption(
-                gift_card_codes or [], amount_due, lock=lock
+                gift_card_codes or [], amount_due, without=without, lock=lock
             )
         except GiftCardError as exc:
             raise InvalidGiftCardError(

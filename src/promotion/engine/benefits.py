@@ -17,6 +17,7 @@ from promotion.engine.results import (
 from promotion.engine.scope import matching_items
 from promotion.enum import BenefitType
 from promotion.models import Promotion
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 lazy from product.models.product import Product
 
 logger = logging.getLogger(__name__)
@@ -60,7 +61,9 @@ def benefit_amount(
     return Money(quantize(amount), currency)
 
 
-def gift_entitlement(promotion: Promotion) -> GiftEntitlement | None:
+def gift_entitlement(
+    promotion: Promotion, *, replaceable: ReplaceableOrders
+) -> GiftEntitlement | None:
     """FREE_GIFT reward: the (single) configured gift product.
 
     Chosen in memory from the prefetched rows. ``collect_candidates``
@@ -76,7 +79,8 @@ def gift_entitlement(promotion: Promotion) -> GiftEntitlement | None:
     A gift without the stock to hand over is no entitlement: order
     creation would skip it (``CheckoutOrderFields._inject_promotion_gifts``), so the
     cart, the product page and the coupon picker must not promise
-    it either.
+    it either. The gift an unpaid order of the cart holds comes back when
+    the next order replaces it (*replaceable*), so it counts as in stock.
     """
     quantity = promotion.get_quantity or 1
     active = [p for p in promotion.get_products.all() if p.active]
@@ -91,7 +95,12 @@ def gift_entitlement(promotion: Promotion) -> GiftEntitlement | None:
     # simply pauses until the gift is restocked, so nothing is logged
     # (this runs on every cart read).
     gift_product = min(
-        (p for p in active if p.stock >= quantity),
+        (
+            p
+            for p in active
+            if p.stock >= quantity
+            or p.stock + replaceable.units.get(p.pk, 0) >= quantity
+        ),
         key=lambda p: p.pk,
         default=None,
     )

@@ -261,6 +261,7 @@ class TestCheckoutLocksProductsInPkOrder:
                 cart_items=paid,
                 reservations=[],
                 promo_result=SimpleNamespace(gift_items=[gift]),
+                replaced=[],
             )
 
         assert [

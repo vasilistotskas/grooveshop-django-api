@@ -15,12 +15,7 @@ from order.checkout.legal_acceptance import (
 from order.checkout.order_fields import CheckoutOrderFields
 from order.checkout.quote import OrderQuoteService
 from order.checkout.quote_types import ExpectedTotal
-from order.checkout.resume import (
-    checkout_fingerprint,
-    order_to_resume,
-    payment_undecided,
-    unpaid_orders_of_cart,
-)
+from order.checkout.resume import checkout_fingerprint, order_to_resume
 from order.exceptions import (
     OrderServiceError,
 )
@@ -29,6 +24,10 @@ from order.models.order import (
     Order,
 )
 from order.payments.cart_clear import UNITS_BROUGHT_KEY
+from order.payments.unpaid_orders import (
+    payment_undecided,
+    unpaid_orders_of_cart,
+)
 from pay_way.enum.settlement import PaySettlement
 
 logger = logging.getLogger(__name__)
@@ -105,6 +104,10 @@ class SameCheckout:
             ),
         )
         if order is None:
+            return None
+        if quote.replaceable.ids - {order.pk}:
+            # Another order of the cart can still be paid (two carts merged
+            # at sign-in): one new order takes the place of them all.
             return None
         StockReservations.reserve_cart_stock(cart, {})
         # The cart holds the order's lines, whatever it brought when it was

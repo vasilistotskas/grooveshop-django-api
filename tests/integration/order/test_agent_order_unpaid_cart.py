@@ -4,8 +4,9 @@ An order paid online keeps its cart until the payment lands
 (``Order.awaits_online_payment``), so the same lines can be ordered again.
 On the storefront a person does that on purpose ("Back, then order again"):
 the same checkout resumes the cart's order (#694,
-``test_checkout_resumes_unpaid_order.py``) and a changed one places another. Through the agent gateway it is a platform that lost
-its checkout or sent it twice: a second order for the same goods, with its
+``test_checkout_resumes_unpaid_order.py``) and a changed one replaces it
+(``test_checkout_replaces_unpaid_order.py``). Through the agent gateway it
+is a platform that lost its checkout or sent it twice: a second order for the same goods, with its
 own stock decrement, that the buyer never asked for (#692).
 
 What is pinned here:
@@ -13,7 +14,8 @@ What is pinned here:
 * an order the gateway places (a believed ``agentProtocol``) on such a cart
   is refused with ``cart_has_unpaid_order``, whatever its own pay way, and
   changes nothing;
-* the same call without a believed agent protocol places the second order;
+* the same call without a believed agent protocol places an order in the
+  earlier one's place;
 * the earlier order counts only while it is this cart's and still awaits
   its online payment;
 * the refusal names no order;
@@ -205,15 +207,16 @@ class TestAnAgentOrderIsRefused:
 
 class TestTheStorefrontIsUnchanged:
     @pytest.mark.parametrize("attribution", [None, STOREFRONT])
-    def test_a_second_order_from_the_cart_is_placed(self, attribution):
+    def test_a_changed_order_from_the_cart_replaces_it(self, attribution):
         checkout = _Cart()
         earlier = checkout.order()
 
         second = checkout.order(attribution=attribution)
 
         assert second.pk != earlier.pk
-        assert Order.objects.count() == 2
-        assert checkout.stock() == STOCK - 2
+        earlier.refresh_from_db()
+        assert earlier.status == OrderStatus.CANCELED
+        assert checkout.stock() == STOCK - 1
 
     def test_an_agent_protocol_django_does_not_know_is_not_an_agents(self):
         checkout = _Cart()

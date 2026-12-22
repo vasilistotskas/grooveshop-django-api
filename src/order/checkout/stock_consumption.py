@@ -108,7 +108,9 @@ class CheckoutStockConsumption:
         return converted_ids
 
     @classmethod
-    def _lock_order_products(cls, *, cart_items, reservations, promo_result):
+    def _lock_order_products(
+        cls, *, cart_items, reservations, promo_result, replaced
+    ):
         """Lock every product the order is about to touch, in pk order.
 
         Called once, right after the cart lines are read and BEFORE the
@@ -116,10 +118,12 @@ class CheckoutStockConsumption:
         why that position matters). The set is everything the stock
         steps below will lock: the cart's lines, the cart session's
         reservations (a hold on a product no longer in the cart is
-        released at checkout) and the free-gift products.
+        released at checkout), the free-gift products, and what the orders
+        this one replaces (*replaced*) put back.
         """
         StockManager.lock_products(
             {item.product_id for item in cart_items}
             | {reservation.product_id for reservation in reservations}
             | {gift.product.id for gift in promo_result.gift_items}
+            | set(StockManager.units_held_by(order.pk for order in replaced))
         )

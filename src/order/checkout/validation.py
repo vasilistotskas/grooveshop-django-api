@@ -16,12 +16,14 @@ from order.exceptions import (
     OrderTotalChangedError,
 )
 from order.inventory.reservations import StockReservations
+from order.payments.unpaid_orders import ReplaceableOrders
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
     ShippingProviderNotFoundError,
     ShippingRegionUnavailableError,
     ShippingUnavailableError,
 )
+from shipping.rates import ShippingRates
 from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
@@ -111,6 +113,9 @@ class CheckoutValidation:
                 "insufficient_stock": insufficient_stock,
             }
 
+        # What the order this checkout replaces gives back is the cart's.
+        coming_back = ReplaceableOrders(cart).units
+
         # Check 2: All products exist, are active, and are in stock
         for cart_item in cart_items:
             product = cart_item.product
@@ -138,7 +143,7 @@ class CheckoutValidation:
             available_stock = StockReservations.get_available_stock(
                 product.id,
                 exclude_session_id=str(cart.uuid),
-            )
+            ) + coming_back.get(product.id, 0)
             if available_stock < cart_item.quantity:
                 insufficient_stock = True
                 errors.append(
@@ -309,13 +314,13 @@ class CheckoutValidation:
             resolved_provider_code = provider_code
             if not resolved_provider_code and kind_value == "home_delivery":
                 resolved_provider_code = (
-                    ShippingService.resolve_home_delivery_provider(
+                    ShippingRates.resolve_home_delivery_provider(
                         address.get("country_id"), region_id=region_id
                     )
                 )
             if resolved_provider_code and kind_value:
                 try:
-                    ShippingService.active_rate(
+                    ShippingRates.active_rate(
                         provider_code=resolved_provider_code,
                         kind=kind_value,
                         country_code=address.get("country_id"),

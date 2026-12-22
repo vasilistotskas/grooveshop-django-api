@@ -16,7 +16,8 @@ from product.models.product import Product
 from promotion.engine.results import CartDiscountResult, CouponVerdict
 from shipping.enum import FreeShippingSource, ShippingKind
 from shipping.interfaces import get_provider, is_registered
-lazy from shipping.services import ShippingCharge
+lazy from order.payments.unpaid_orders import ReplaceableOrders
+lazy from shipping.rates import ShippingCharge
 
 logger = logging.getLogger(__name__)
 
@@ -215,6 +216,9 @@ class CheckoutQuote:
     #: delivery that named none, the carrier checkout resolved. Order
     #: creation assigns this carrier, never a second resolution.
     shipping_choice: ShippingChoice | None
+    #: The cart's unpaid orders the quote was priced without: an order made
+    #: of it replaces exactly these (``supersede.orders_to_replace``).
+    replaceable: ReplaceableOrders
 
     @property
     def currency(self) -> str:

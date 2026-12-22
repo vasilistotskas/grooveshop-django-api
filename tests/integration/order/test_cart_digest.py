@@ -171,9 +171,7 @@ class TestTheDigest:
 
     def test_the_carrier_a_home_delivery_is_routed_to_moves_it(self):
         checkout = _checkout()
-        resolve = (
-            "shipping.services.ShippingService.resolve_home_delivery_provider"
-        )
+        resolve = "shipping.rates.ShippingRates.resolve_home_delivery_provider"
 
         with patch(resolve, return_value="flat_rate"):
             flat = _quote(checkout, **_choices(checkout))

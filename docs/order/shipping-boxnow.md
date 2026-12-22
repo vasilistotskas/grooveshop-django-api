@@ -478,7 +478,7 @@ and says which file holds each § number used here.
   `BOXNOW_LOCKER_SYNC_MIN_FRACTION` of the active lockers is an error
   response: ERROR logged, no counter moved, nothing deactivated.
 - **A cart that fits no compartment is refused at checkout**, next to the
-  weight cap: `ShippingService.assert_available(items=...)` asks the
+  weight cap: `ShippingRates.assert_available(items=...)` asks the
   adapter (`ShippingCarrierInterface.assert_parcel_fits`, no limit by
   default) and a `ShippingParcelTooLargeError` becomes the 400
   `invalid_order_data` ("The cart is too large for the selected shipping

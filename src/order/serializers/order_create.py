@@ -37,6 +37,7 @@ from order.serializers.shown_legal_documents import (
     ShownLegalDocumentsSerializer,
 )
 from region.models import Region
+from shipping import pickup_points
 from shipping.api_errors import SHIPPING_PROVIDER_REQUIRED_MESSAGE
 from shipping.enum import ShippingKind
 from shipping.interfaces import (
@@ -48,7 +49,7 @@ from shipping.interfaces import (
     is_registered,
     providers_by_field_rank,
 )
-from shipping.services import ShippingService
+from shipping.rates import ShippingRates
 from shipping.zones import destination_errors
 
 
@@ -706,7 +707,7 @@ class OrderCreateFromCartSerializer(
         # guard only covered BoxNow, leaving ACS unchecked).
         if (
             provider_code
-            and ShippingService.active_provider(provider_code) is None
+            and ShippingRates.active_provider(provider_code) is None
         ):
             raise serializers.ValidationError(
                 {
@@ -791,7 +792,7 @@ class OrderCreateFromCartSerializer(
         locker or a station, so it is not kept either. The point is the
         chosen carrier's own ``location_keys`` (``ShippingChoice.of``),
         its address the carrier's catalogue now, resynced once when it
-        misses (``ShippingService.pickup_point_address``): a point neither
+        misses (``pickup_points.pickup_point_address``): a point neither
         holds is refused, as no address could be stored for it.
         """
         code = attrs["shipping_provider_code"]
@@ -818,7 +819,7 @@ class OrderCreateFromCartSerializer(
                 code="pickup_point_required",
             )
         try:
-            address = ShippingService.pickup_point_address(
+            address = pickup_points.pickup_point_address(
                 code, location, country_code=attrs["country_id"]
             )
         except PickupPointInAnotherCountry:
@@ -913,8 +914,10 @@ class OrderCreateErrorSerializer(serializers.Serializer):
     (the request's ``expectedTotal`` is not the amount due computed
     now) or ``cart_changed`` (its ``expectedCartDigest`` is not the
     cart digest computed now) or ``legal_document_changed`` (a
-    ``legalDocuments`` version is not the one in force). Tell the last
-    three by ``code`` and the status: their ``error.type`` is
+    ``legalDocuments`` version is not the one in force) or
+    ``payment_in_progress`` (the cart's earlier unpaid order was paid,
+    may still be, or could not be closed). Tell the last four by
+    ``code`` and the status: their ``error.type`` is
     ``invalid_order_data`` until every client lists the new values.
 
     A refusal the order service understands carries ``error.type``; a
@@ -927,8 +930,8 @@ class OrderCreateErrorSerializer(serializers.Serializer):
         required=False,
         help_text=_(
             "What refused the order: the same value as ``error.type``, "
-            "except ``total_changed``, ``cart_changed`` and "
-            "``legal_document_changed``, whose ``error.type`` is "
+            "except ``total_changed``, ``cart_changed``, "
+            "``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is "
             "``invalid_order_data``."
         ),
     )

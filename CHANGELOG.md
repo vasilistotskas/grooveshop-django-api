@@ -3,6 +3,31 @@
 
 
 
+## v3.326.0 (2026-12-22)
+
+### Features
+
+* feat(order): a changed checkout replaces the cart's unpaid order (#1206)
+
+Closes #694 ([`87ec849`](https://github.com/vasilistotskas/grooveshop-django-api/commit/87ec8491dc6bed6aa4a63760e2b3a2010f74a12f))
+
+## v3.325.0 (2026-12-22)
+
+### Features
+
+* feat(product): products without a barcode, and a store setting for the Google News sitemap (#1217)
+
+Refs #1203
+Refs #1208 ([`7cee356`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7cee3569fe630a17589da42525c1732319f258c0))
+
+## v3.324.1 (2026-12-22)
+
+### Refactoring
+
+* refactor(shipping): split services.py into rates, policy and pickup points (#1213)
+
+Part of the checkpoint 7 module splits: no behaviour change. ([`7b39b51`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7b39b518407419ea3c45335abef51d003c538a57))
+
 ## v3.324.0 (2026-12-22)
 
 ### Features

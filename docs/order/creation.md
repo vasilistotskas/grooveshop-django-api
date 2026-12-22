@@ -58,7 +58,7 @@ caller:
   card would wait behind it. So order creation resolves it BEFORE
   its transaction (`CheckoutService._resolve_live_shipping` ->
   `OrderQuoteService.resolve_live_shipping` ->
-  `ShippingService.resolve_live_price`), where the carrier's adapter
+  `ShippingRates.resolve_live_price`), where the carrier's adapter
   caches the answer, and the locked quote prices with `cached_only`: it
   reads that cache and never calls out. When the cache holds no answer
   for the parcel the locked quote weighs (the cart changed in between,
@@ -169,7 +169,7 @@ caller:
   change), so a client renders the
   checkout from the one answer its total came from (the agent gateway
   reads no cart beside it); and the priced lists: `shippingOptions` (every delivery the store
-  offers to the country, `ShippingService.available_options` priced with
+  offers to the country, `ShippingRates.available_options` priced with
   the region and a free-shipping promotion, each with `waivedBy`; null
   without a country) and `payWays` (every pay way a shopper is offered
   for the chosen delivery, `PayWayService.shopper_facing` and
@@ -285,14 +285,14 @@ caller:
   `_create_order_locked` is the one transaction.
 - **Lock order**: the cart row, then what the quote locks (§3.0:
   promotions, the customer's row when points are redeemed, the gift
-  cards), then the cart lines, then the products in pk order before any
-  `OrderItem` insert (below).
+  cards), then the unpaid orders it replaces ([§3.2](creation-repeats.md)), then the cart lines,
+  then the products in pk order before any `OrderItem` insert (below).
 - **Product locks are taken in ascending pk order, all in one statement, before
   the first row that references a product is inserted.** The cart-item query
   locks only the cart lines (`of=("self",)`, not the joined products), then
   `CheckoutStockConsumption._lock_order_products` → `StockManager.lock_products` locks
   every product the order touches (cart lines, the cart session's reservations,
-  free-gift products) once, `ORDER BY` pk, so two carts holding the same
+  free-gift products, what the orders it replaces put back) once, `ORDER BY` pk, so two carts holding the same
   products in different line orders never take them in opposite orders, which
   PostgreSQL would resolve by aborting one checkout. It must precede the
   `OrderItem` inserts because each takes `FOR KEY SHARE` on its product, which
@@ -356,200 +356,6 @@ caller:
   not
   look at reservations: the import's preview warns when the new stock is below
   what is reserved.
-
-### 3.2 Repeats: the storefront's, and one agent checkout, one order
-- **The storefront names no checkout.** A hosted-payment order (Viva, Stripe)
-  keeps the cart, so the same cart can be submitted again: the same checkout
-  resumes its order (below), a changed one places a new order that takes its
-  own stock until its payment hold ends ([§7.1.0](cancel.md)). The agent
-  gateway names its checkout instead, and is answered by it (next).
-- **One agent checkout, one order** (`Order.agent_checkout`, #637). The
-  agent gateway sends its checkout session's id as `agentCheckout` and,
-  when an order call goes unanswered, asks again with the same id. A
-  repeat is answered with the order that checkout placed, the same `201`
-  and body the first call got, and creates, refuses and sends nothing.
-  - **Only the gateway names one.** `agentCheckout` is believed beside the
-    gateway's secret in `X-Internal-Gateway` alone
-    (`OrderViewSet._named_agent_checkout`), as `agentProtocol` is
-    ([§3.4](creation-records.md)). From any other caller it is refused,
-    a malformed value included, before anything is looked up or created
-    (`OrderViewSet._refuse_agent_checkout`: 400 with `code`
-    `agent_checkout_not_allowed` under `fields.agentCheckout`). Refused,
-    not dropped: a gateway whose secret Django does not hold would
-    otherwise have its checkout ignored, and every repeat of an order
-    whose answer it lost would place another. The storefront never sends
-    the field.
-  - **First, before anything is judged, the body's validation included.**
-    `OrderViewSet.create` reads the bare id from the body (through the
-    request serializer's own `agent_checkout` field; a malformed value
-    names no checkout and the validation refuses it) and looks the
-    checkout up (`AgentCheckout.order_for_agent_checkout`) before the body
-    is validated. The first order took the stock and kept (online), emptied
-    or deleted (cash on delivery) the cart, and validation reads rows that
-    can change after it (an active carrier, a country, a region), so the
-    validation and the pay way, cart, stock and unpaid-cart checks could
-    each refuse the repeat of an order that exists.
-  - **No live stock hold is needed.** Creation reconciles the cart's holds
-    under the product locks (`CheckoutStockConsumption._consume_stock_for_order`): a missing or
-    expired hold is released and the cart's quantity is taken from the
-    stock that other carts' active holds leave. A call whose first attempt
-    never reached Django is an ordinary creation, refused only when that
-    stock no longer covers the cart.
-  - **Under the cart lock.** The locked half (`_create_order_locked`)
-    looks it up again right after the cart row lock and before `_refuse_agent_order_on_unpaid_cart`.
-    Two calls of one checkout on one cart serialise there and the second
-    returns the first's committed order.
-  - **The index.** `order_agent_checkout_unique` is a partial unique index
-    over the non-NULL ids (orders not placed through the gateway carry
-    NULL). Two calls on two different carts can both miss the lookup; the
-    second insert is then rejected, read off the error by its constraint
-    name and raised as `AgentCheckoutOrderedError`, so it rolls back
-    whatever it took.
-  - **A refusal after a racing commit.** When a call is refused after the
-    first lookup (the body's validation or the pay way, which read rows
-    that changed meanwhile, the cart the racing call deleted, its stock,
-    the index), the view looks again and answers the order if the checkout
-    has one now; otherwise the refusal stands.
-  - Deleted orders count: the checkout placed it, and deleting it does not
-    let the checkout place another. The response carries `agentCheckout`
-    (`OrderDetailSerializer`; null for any other order), and so does the
-    gateway's internal read of an order.
-- **An agent order is refused while its cart's earlier order awaits its
-  online payment** (`AgentCheckout._refuse_agent_order_on_unpaid_cart`, #692).
-  The repeat submit above is a person's own act on the storefront ("Back,
-  then order again"). Through the agent gateway it is a
-  platform that lost its checkout or sent it twice: a second order for the
-  same goods, with its own stock decrement, that the buyer never asked for.
-  - **Which new order.** One the gateway places: `AttributionInput.from_agent`,
-    an `agentProtocol` believed beside the gateway's secret
-    ([§3.4](creation-records.md)), the signal that books the order "AI
-    agent". Any other order is not looked at. Its own pay way does not
-    matter: cash on delivery is refused too.
-  - **Which earlier order.** Any order of this cart
-    (`metadata["cart_snapshot"]["cart_uuid"]`, a `@>` lookup that
-    `order_meta_ix` serves) in `OrderQuerySet.awaiting_online_payment()`: not
-    deleted, an ONLINE pay way, a payment that is not settled. A payment
-    that FAILED or is PROCESSING is still awaited: a failed attempt does not
-    end the payment ([§7.1.0](cancel.md)). The earlier order need not be an
-    agent's. It stops counting when it is paid, canceled (by its buyer, staff
-    or the sweep at the end of its hold) or deleted.
-  - **Where.** In `create_order_from_cart` alone, under the cart row
-    lock and before the cart is validated. The lock is what serialises two
-    agent orders racing for one cart: the second waits for it and then finds
-    the first one's committed order.
-  - **The answer.** `CartHasUnpaidOrderError`, which `OrderViewSet.create`
-    answers as it answers `cart_empty`: `400`, `code`
-    `cart_has_unpaid_order`, the message under `cart`. It names no order: an
-    order's uuid opens a guest order, and the caller may hold only the
-    cart's id.
-  - **Before the stock.** The cart is validated by the service alone, after
-    this refusal: when the earlier order took the last units, the agent is
-    still told `cart_has_unpaid_order`, not `insufficient_stock`.
-- **A repeated checkout resumes its cart's unpaid order** (#694,
-  `order.checkout.resume`). The storefront's "Back, then order again" with
-  nothing changed would otherwise place a second unpaid online order holding
-  the same stock, with its own payment link.
-  - **The same checkout.** `checkout_fingerprint`, an HMAC of what the
-    shopper chose: the quote's `cart_digest` (lines, promotions, delivery),
-    `amount_due`, the pay way, the loyalty points and gift cards redeemed, and
-    every field of the shipping address. An online order stores it as
-    `metadata["checkout_fingerprint"]`, with an HMAC of its own row's address
-    beside it (`address_fingerprint`), so an order edited since (its owner, or
-    staff) is not the same, and the cart lines it was placed for (`lines`,
-    read by the reserve below). The key is personal (`Order.PERSONAL_METADATA`).
-  - **The order resumed.** `order_to_resume`: the one this checkout made, the
-    latest if there are two, whichever was placed last, among
-    `unpaid_orders_of_cart` (they hold their stock for an online payment, and
-    are not an agent's: the gateway's are answered by their agent checkout or
-    refused, above), not canceled, and still payable (`_still_payable`): a
-    link already opened for it is reused until the expiry its provider applied
-    (`payment_hold_expires_at`), however little is left, and only an order
-    without one needs a window that still fits a new link of its provider
-    (`payment_hold.window_closed` with `min_hosted_session`). One whose
-    payment is being decided (processing, or flagged for another amount) is
-    returned whatever its window: asking for its link answers that a payment
-    is in progress (`payment_in_progress`), where a second order would ask
-    the shopper to pay twice. One paid while the repeat waited for its lock is
-    returned too, and asking for its link answers `order_not_payable`: it is
-    paid, nothing is left to wait for. Its row is locked.
-  - **When.** Under the cart row lock, before the cart is validated, since the
-    order holds the cart's stock. The quote is priced only when the cart has
-    such an order. A quote that refuses, another total or other contents are a
-    changed checkout, answered by the creation that follows. Two identical
-    checkouts racing end with one order. Every online payment settlement
-    (`order.payments.cart_clear`: Stripe webhooks and read-back, Viva 1796 and
-    read-back) locks the order's cart before the
-    order row — the same lock order as checkout — and removes the paid order's
-    lines inside the settlement transaction, so no checkout can land between a
-    payment's commit and its cart cleanup (#839). A checkout waiting on a cart
-    deleted by settlement is refused cleanly with `CartNotReadyError` (empty
-    cart). The settlement helpers take the locked cart as a required argument
-    (`stripe_settlement.settle_paid_checkout_session`,
-    `viva_settlement.handle_payment_created`), and
-    `PaymentSettlementService.handle_payment_succeeded` locks it itself, so no path can
-    lock the order first. A guest who signs in while a payment page is open
-    has the guest cart merged into their own and deleted
-    (`CartService.merge_carts`, as a link's cart is merged into the
-    shopper's own by `CartService.claim`); the guest's orders still awaiting an online
-    payment move to the merged cart with the stock holds (their
-    `cart_snapshot.cart_uuid`, under both cart locks, then the order locks),
-    so the settlement clears the paid lines from the cart the shopper now has
-    and a repeat checkout is judged against them. The settlement follows an
-    order that moves while it waits, however often, for as long as one
-    statement may wait (`DB_STATEMENT_TIMEOUT_MS`); then it raises
-    `CartKeptMovingError` with nothing written, and the provider's next
-    delivery settles the order. An order awaiting payment on either cart whose
-    own cart no longer held all it ordered (the shopper took a line out after
-    ordering) records the units that cart still held
-    (`cart_snapshot.units_brought`), and its settlement takes no more: the
-    same product in the other cart, or added anew later, is not the order's
-    (#1202). A checkout that resumes the order drops that record under the
-    same locks (`SameCheckout._resume_same_checkout`), whatever its payment
-    state: the cart holds the order's lines again, and its settlement takes
-    them. Two unpaid orders of one cart each count its units as theirs.
-    A product both carts hold
-    adds up, while it is in stock to at most the stock and the units of the kept
-    cart's own unpaid orders (their units left the stock already); one only the
-    other cart holds moves as it is. The merged cart
-    keeps its own coupon unless that one would block its order, and only then,
-    or with none, takes the other cart's if that one would not
-    (`CouponService.merge`: `blocking_rejections` on the merged lines, for the
-    kept cart's owner).
-  - **Writes to the cart meanwhile.** Whatever writes a shopper's cart lines
-    takes the cart's row before any line (`Cart.lock_row`), as the merge does,
-    so it comes before the whole merge or after it: adding a line, changing
-    its quantity and emptying the cart through `CartService.lock_cart`,
-    removing a line through `Cart.remove_line`, and a delete of carts (the
-    sweeps' too) through `Cart.delete` and `CartQuerySet.delete`, which judges
-    its filters again once it holds the rows. When a merge deleted the cart
-    meanwhile, an add, a change or an emptying goes on with the account's cart
-    if the request names the account, and otherwise writes nothing and is
-    refused, 404 `cart_not_found`. A removed line the merge added to the other
-    cart's is answered `cart_item_forbidden`, never 204.
-  - **The stock.** The storefront reserves before every order
-    (`StockReservations.reserve_cart_stock`), and only the creation can tell a
-    repeat from a new order, so every checkout is held against the stock as it
-    is: the earlier order keeps its units. A cart whose lines are exactly
-    those one of its unpaid orders was placed for (`lines` in the order's
-    `checkout_fingerprint` metadata, written at creation, so a promotion's
-    gift line is not one of them; `lines_of_an_unpaid_order`) is never
-    refused for the units that order took: it holds what is free, up to its
-    lines. So a repeat of the last units goes through, a changed address or
-    pay way of the same lines is still held as far as the stock allows, and a
-    resume releases the hold. The storefront still marks a line whose product has no stock left, so
-    that shopper's way back is the order's own "Pay now".
-  - **The answer.** The order, `201`, as for a repeat of an agent checkout.
-    While its payment is undecided the order takes the repeat's own ads
-    consent and browser data, language and newly accepted legal texts; one
-    being decided or paid keeps its own. The storefront then asks for its
-    payment link: a live one if the order has it, else a new one while its
-    window fits one ([§4](payments.md)).
-  - **A changed checkout** places a new order, as before. One that spent
-    something is not the same the second time: a drained gift card is refused
-    (`gift_card_not_redeemable`), a single-use coupon is gone from the cart,
-    and points are there only with a balance that covers them twice. Cancelling the
-    earlier order in the same step (supersede) waits for a verified way to
-    close its payment link first.
 - For **COD/offline**: dispatches courier task via
   `ShippingService.dispatch_create_shipment_task` immediately. The
   dispatch is wrapped in `transaction.on_commit` inside
@@ -557,3 +363,9 @@ caller:
   only sees the order after the create transaction commits.
 - For **online (Viva, Stripe)**: skips the immediate dispatch — the
   provider's webhook handler does it after the payment confirms.
+
+### 3.2 Repeats: the storefront's, and one agent checkout, one order
+
+In [`creation-repeats.md`](creation-repeats.md): the same cart or the same
+agent checkout submitted again, the order it resumes, the orders it
+replaces and the ones it is placed beside.

@@ -229,7 +229,7 @@ class PaymentMethodFeeTestCase(TestCase):
 @pytest.mark.django_db
 class TestOrderQuoteServiceShippingCost:
     """``ShippingQuote.shipping_cost`` — pricing now comes from a
-    ``ShippingRate`` row, not a global Setting pair; ``ShippingService``
+    ``ShippingRate`` row, not a global Setting pair; ``ShippingRates``
     itself (gate, quote order, weight cap) is covered by
     ``tests/unit/shipping/test_shipping_service_rates.py``. These tests pin what
     THIS wrapper adds: home-delivery auto-resolution, the ``free``

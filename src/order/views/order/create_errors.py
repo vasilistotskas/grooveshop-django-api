@@ -26,6 +26,7 @@ from order.checkout.legal_acceptance import (
 from order.enum.create_error import (
     CART_CHANGED_CODE,
     LEGAL_DOCUMENT_CHANGED_CODE,
+    PAYMENT_IN_PROGRESS_CODE,
     TOTAL_CHANGED_CODE,
     OrderCreateErrorType,
 )
@@ -38,6 +39,7 @@ from order.exceptions import (
     InvalidOrderDataError,
     OrderCartChangedError,
     OrderTotalChangedError,
+    PaymentInProgressError,
     PickupPointUnfitError,
     ProductNotFoundError,
     ShippingAddressRefusedError,
@@ -45,6 +47,7 @@ from order.exceptions import (
     UnpaidOrderLimitError,
 )
 from order.serializers.quote import CheckoutQuoteSerializer
+from order.views.order.payment import PAYMENT_IN_PROGRESS_RETRY_AFTER_SECONDS
 from page_config.models import LegalDocumentUnavailableError
 from shipping.api_errors import PickupPointCheckUnavailable
 from shipping.exceptions import PickupPointCheckUnavailableError
@@ -265,6 +268,27 @@ def checkout_error_response(error: Exception) -> Response | None:
             },
             status=status.HTTP_409_CONFLICT,
         )
+
+    if isinstance(error, PaymentInProgressError):
+        # Nothing was created, and the cart's earlier order is as it was.
+        # The sentence is the one the storefront shows: it must hold for a
+        # paid order and for one whose provider could not be read alike.
+        logger.warning("Order refused: %s", error)
+        response = Response(
+            {
+                "detail": _(
+                    "An earlier order from this cart may already be paid, "
+                    "so no new order was placed. If you paid, wait for its "
+                    "confirmation. If you did not, try again in a few "
+                    "minutes, or contact the store."
+                ),
+                "error": {"type": OrderCreateErrorType.INVALID_ORDER_DATA},
+                "code": PAYMENT_IN_PROGRESS_CODE,
+            },
+            status=status.HTTP_409_CONFLICT,
+        )
+        response["Retry-After"] = str(PAYMENT_IN_PROGRESS_RETRY_AFTER_SECONDS)
+        return response
 
     if isinstance(error, LegalDocumentUnavailableError):
         # A store fault, not the buyer's: the checkout linked a page

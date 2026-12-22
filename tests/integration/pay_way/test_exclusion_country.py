@@ -31,7 +31,7 @@ from pay_way.services import PayWayService
 from shipping.enum import ShippingKind
 from shipping.factories import ShippingRateFactory
 from shipping.models import ShippingProvider
-from shipping.services import ShippingService
+from shipping.rates import ShippingRates
 from user.factories.account import UserAccountFactory
 
 LOCKER = ShippingKind.PICKUP_POINT.value
@@ -195,10 +195,10 @@ class ExclusionCountryCallerTests(APITestCase):
         return {item["id"] for item in items}
 
     def test_pay_ways_for_drops_the_excluded_method_in_cyprus_only(self):
-        cy = ShippingService._pay_ways_for(
+        cy = ShippingRates._pay_ways_for(
             "boxnow", ShippingKind.PICKUP_POINT, "CY"
         )
-        gr = ShippingService._pay_ways_for(
+        gr = ShippingRates._pay_ways_for(
             "boxnow", ShippingKind.PICKUP_POINT, "GR"
         )
         self.assertNotIn(self.potg.id, {p["id"] for p in cy})
@@ -209,8 +209,8 @@ class ExclusionCountryCallerTests(APITestCase):
         ShippingRateFactory(provider=self.boxnow, country=self.cy, kind=LOCKER)
         ShippingRateFactory(provider=self.boxnow, country=self.gr, kind=LOCKER)
         with _carriers_configured():
-            cy = ShippingService.available_options(country_code="CY")
-            gr = ShippingService.available_options(country_code="GR")
+            cy = ShippingRates.available_options(country_code="CY")
+            gr = ShippingRates.available_options(country_code="GR")
 
         def locker_ids(options):
             opt = next(o for o in options if o["provider_code"] == "boxnow")

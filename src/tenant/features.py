@@ -143,6 +143,7 @@ STORE_PREFERENCES: dict[str, str] = {
     "demo_account": "DEMO_ACCOUNT_ENABLED",
     "external_links_new_tab": "EXTERNAL_LINKS_NEW_TAB_ENABLED",
     "blog_faq_first_open": "BLOG_FAQ_FIRST_OPEN_ENABLED",
+    "news_sitemap": "NEWS_SITEMAP_ENABLED",
 }
 
 #: The preference no one setting holds: whether the store reminds a shopper
@@ -206,6 +207,8 @@ def effective_preferences(tenant) -> dict[str, bool]:
     with schema_context(tenant.schema_name):
         values = store_settings.store_settings(STORE_PREFERENCES.values())
         reminders = reminder_switch.reminders_are_sent()
+    if not tenant.blog_enabled:
+        values["NEWS_SITEMAP_ENABLED"] = False
     return {
         **{name: bool(values[key]) for name, key in STORE_PREFERENCES.items()},
         CHECKOUT_REMINDERS: reminders,

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import zlib
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -18,7 +19,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
-from django.db.models import DurationField, F, Sum
+from django.db.models import DurationField, F, Q, Sum
 from django.db.models.expressions import RawSQL
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -260,10 +261,39 @@ class GiftCardService:
 
     # ── redemption ─────────────────────────────────────────────────
 
+    @staticmethod
+    def _normalized(codes) -> list[str]:
+        stripped = [(code or "").strip().upper() for code in codes or ()]
+        return [code for code in stripped if code]
+
     @classmethod
-    def _load_cards(cls, codes, *, lock: bool):
-        normalized = [(code or "").strip().upper() for code in codes if code]
-        normalized = [code for code in normalized if code]
+    def _lock_cards(cls, codes, *, without: Collection[int]) -> None:
+        """Lock the cards *codes* name and the ones the orders *without*
+        were paid with, in one statement, in primary-key order.
+
+        A creation spends the first and gives the second their money back
+        (``credit_refund``) in one transaction. Locked in two steps, two
+        carts whose cards cross (each order spends the card the other cart
+        types now) waited for each other.
+        """
+        list(
+            GiftCard.objects.select_for_update()
+            .filter(
+                Q(code__in=cls._normalized(codes))
+                | Q(
+                    pk__in=GiftCardTransaction.objects.filter(
+                        order_id__in=without,
+                        kind=GiftCardTransactionKind.REDEEM,
+                    ).values("gift_card_id")
+                )
+            )
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+
+    @classmethod
+    def _load_cards(cls, codes):
+        normalized = cls._normalized(codes)
         if not normalized:
             return []
         if len(normalized) > MAX_CARDS_PER_ORDER:
@@ -272,10 +302,10 @@ class GiftCardService:
                 _("At most %(max)d gift cards per order.")
                 % {"max": MAX_CARDS_PER_ORDER},
             )
-        queryset = GiftCard.objects.filter(code__in=normalized).order_by("pk")
-        if lock:
-            queryset = queryset.select_for_update()
-        cards = {card.code: card for card in queryset}
+        cards = {
+            card.code: card
+            for card in GiftCard.objects.filter(code__in=normalized)
+        }
         missing = [code for code in normalized if code not in cards]
         if missing:
             raise GiftCardError(
@@ -289,6 +319,7 @@ class GiftCardService:
         codes,
         amount_due: Money,
         *,
+        without: Collection[int],
         lock: bool = False,
     ) -> RedemptionPlan:
         """Compute how much the given cards can settle of ``amount_due``.
@@ -298,7 +329,15 @@ class GiftCardService:
         SAME math runs in the checkout quote and, locked, at order
         creation, which records this plan — so the order is created at
         the total the shopper was quoted.
+
+        ``without`` are the unpaid orders the one being priced replaces:
+        what they hold of a card is there to spend again. The creation
+        credits it back (``credit_refund``) before it records the plan, so
+        under ``lock`` their cards are locked too, with or without *codes*
+        (:meth:`_lock_cards`), before any card is read.
         """
+        if lock:
+            cls._lock_cards(codes, without=without)
         currency = amount_due.currency
         empty = RedemptionPlan(Money(0, currency), [])
         if not codes:
@@ -308,12 +347,14 @@ class GiftCardService:
                 "gift_card_invalid", _("Gift cards are not available.")
             )
 
-        cards = cls._load_cards(codes, lock=lock)
+        cards = cls._load_cards(codes)
         if not cards:
             return empty
 
+        balances = {card.pk: card.balance_without(without) for card in cards}
         for card in cards:
-            if not card.is_redeemable:
+            balance = balances[card.pk]
+            if not card.redeems(balance):
                 raise GiftCardError(
                     "gift_card_not_redeemable",
                     _(
@@ -329,7 +370,7 @@ class GiftCardService:
             # There is no FX rate anywhere in this codebase to convert
             # with, and inventing 1:1 silently is the worst of the
             # options — so refuse, and say which card.
-            if card.balance.currency != currency:
+            if balance.currency != currency:
                 raise GiftCardError(
                     "gift_card_currency_mismatch",
                     _(
@@ -338,7 +379,7 @@ class GiftCardService:
                     )
                     % {
                         "code": card.code,
-                        "card_currency": card.balance.currency,
+                        "card_currency": balance.currency,
                         "order_currency": currency,
                     },
                 )
@@ -347,13 +388,13 @@ class GiftCardService:
         if due <= 0:
             return empty
 
-        ordered = sorted(cards, key=lambda card: card.balance.amount)
+        ordered = sorted(cards, key=lambda card: balances[card.pk].amount)
         per_card: list[tuple[GiftCard, Decimal]] = []
         remaining = due
         for card in ordered:
             if remaining <= 0:
                 break
-            take = min(Decimal(card.balance.amount), remaining)
+            take = min(Decimal(balances[card.pk].amount), remaining)
             if take <= 0:
                 continue
             per_card.append((card, take))

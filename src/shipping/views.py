@@ -37,6 +37,8 @@ from core.api.serializers import ErrorResponseSerializer
 from core.utils.views import cache_methods
 from product.models.product import Product
 from shipping.models import ShippingProvider
+from shipping.policy import ProductShippingEstimate, ShippingPolicy
+from shipping.rates import ShippingRates
 from shipping.serializers import (
     CartShippingSerializer,
     FreeShippingInfoQuerySerializer,
@@ -47,7 +49,6 @@ from shipping.serializers import (
     ShippingPolicyEntrySerializer,
     ShippingProviderSerializer,
 )
-from shipping.services import ProductShippingEstimate, ShippingService
 
 
 class ShippingOptionsView(APIView):
@@ -137,7 +138,7 @@ class ShippingOptionsView(APIView):
         # (``X-Cart-Id`` / the signed-in user). None when it names none.
         items = cart_item_pairs(request)
 
-        options = ShippingService.available_options(
+        options = ShippingRates.available_options(
             country_code=country_code,
             order_value_amount=amount,
             currency=currency,
@@ -200,7 +201,7 @@ class FreeShippingInfoView(APIView):
         country_code = query.validated_data.get("country_code") or None
         currency = query.validated_data.get("currency") or None
 
-        info = ShippingService.free_shipping_info(
+        info = ShippingPolicy.free_shipping_info(
             currency=currency,
             country_code=country_code,
         )
@@ -213,7 +214,7 @@ class ShippingPolicyView(APIView):
     """The store's standing shipping policy.
 
     Read-only and public. Built from the same eligibility as the
-    checkout's options (``ShippingService.offered_rates``) but with no
+    checkout's options (``ShippingRates.offered_rates``) but with no
     cart, weight or order value, so every shopper gets the same answer
     and it is cached like the other public catalogue reads.
     """
@@ -235,7 +236,7 @@ class ShippingPolicyView(APIView):
     )
     def get(self, request: Request) -> Response:
         serializer = ShippingPolicyEntrySerializer(
-            ShippingService.shipping_policy(), many=True
+            ShippingPolicy.shipping_policy(), many=True
         )
         return Response(serializer.data)
 
@@ -306,7 +307,7 @@ class ProductShippingView(APIView):
             Product.objects.filter(active=True).select_related("vat"),
             pk=product_id,
         )
-        estimate = ShippingService.product_shipping_from(product)
+        estimate = ShippingPolicy.product_shipping_from(product)
         response = Response(
             ProductShippingSerializer({"estimate": estimate}).data
         )
@@ -354,7 +355,7 @@ class CartShippingView(APIView):
         cart = service.cart
         estimate = None
         if cart is not None:
-            estimate = ShippingService.cart_shipping_from(
+            estimate = ShippingPolicy.cart_shipping_from(
                 cart, user=service.owner
             )
         return Response(CartShippingSerializer({"estimate": estimate}).data)

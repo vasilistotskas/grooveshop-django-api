@@ -355,8 +355,12 @@ referral rewards `ReferralCode`, `Referral` and `ReferralReward`.
   delivers: a whole country or some regions, `src/shipping/models/zone.py`,
   resolved by `src/shipping/zones.py`) and its `ShippingRate` table
   (`src/shipping/models/rate.py`: the only source of a shipping price,
-  availability and weight cap), `ShippingService`
-  (`src/shipping/services.py`), the one lock order for an order and its
+  availability and weight cap), the carrier dispatcher `ShippingService`
+  (`src/shipping/services.py`), `ShippingRates` (`src/shipping/rates.py`:
+  the offers, the availability gate and the price), `ShippingPolicy`
+  (`src/shipping/policy.py`: where the store ships, free shipping and the
+  "shipping from" estimates), the pickup point address lookup
+  (`src/shipping/pickup_points.py`), the one lock order for an order and its
   shipment (`src/shipping/locks.py`), the HTTP session and retry rule
   both carrier clients send through (`src/shipping/carrier_http.py`),
   the purge a carrier credential change queues (`src/shipping/tasks.py`)

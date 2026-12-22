@@ -22,7 +22,7 @@ from country.factories import CountryFactory
 from order.checkout.shipping_quote import ShippingQuote
 from order.exceptions import InvalidOrderDataError
 from shipping.models import ShippingProvider
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
 from tests.utils.shipping import enable_rate
 
 pytestmark = pytest.mark.django_db
@@ -108,7 +108,7 @@ def test_free_shipping_info_min_matches_carrier_at_threshold():
         free_shipping_threshold=Decimal("30.00"),
     )
 
-    info = ShippingService.free_shipping_info(country_code=country.alpha_2)
+    info = ShippingPolicy.free_shipping_info(country_code=country.alpha_2)
     min_threshold = info["min_threshold"]
     assert min_threshold == Decimal("30.00")
 

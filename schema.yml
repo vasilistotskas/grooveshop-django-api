@@ -16425,7 +16425,11 @@ paths:
   /api/v1/giftcard/check:
     post:
       operationId: checkGiftCard
-      description: Έλεγχος υπολοίπου δωροκάρτας
+      description: Όσα μπορεί να πληρώσει η κάρτα στο ταμείο. Όταν το αίτημα ορίζει
+        το καλάθι του, όπως το βρίσκει κάθε endpoint του καλαθιού (header X-Cart-Id
+        ή συνδεδεμένος πελάτης), περιλαμβάνονται και όσα κρατούν από την κάρτα οι
+        απλήρωτες παραγγελίες αυτού του καλαθιού, επειδή η επόμενη παραγγελία του
+        τις αντικαθιστά. Χωρίς καλάθι, το υπόλοιπο της κάρτας.
       summary: Έλεγχος υπολοίπου δωροκάρτας
       tags:
       - Gift Cards
@@ -17033,7 +17037,9 @@ paths:
   /api/v1/loyalty/summary:
     get:
       operationId: getLoyaltySummary
-      description: Λήψη σύνοψης Loyalty
+      description: Οι πόντοι, το επίπεδο και η βαθμίδα του πελάτη. Στους πόντους περιλαμβάνονται
+        και όσοι κρατούν οι απλήρωτες παραγγελίες του καλαθιού του, επειδή η επόμενη
+        παραγγελία του τις αντικαθιστά.
       summary: Λήψη σύνοψης Loyalty
       tags:
       - Loyalty
@@ -46761,8 +46767,10 @@ components:
         (the request's ``expectedTotal`` is not the amount due computed
         now) or ``cart_changed`` (its ``expectedCartDigest`` is not the
         cart digest computed now) or ``legal_document_changed`` (a
-        ``legalDocuments`` version is not the one in force). Tell the last
-        three by ``code`` and the status: their ``error.type`` is
+        ``legalDocuments`` version is not the one in force) or
+        ``payment_in_progress`` (the cart's earlier unpaid order was paid,
+        may still be, or could not be closed). Tell the last four by
+        ``code`` and the status: their ``error.type`` is
         ``invalid_order_data`` until every client lists the new values.
 
         A refusal the order service understands carries ``error.type``; a
@@ -46774,8 +46782,8 @@ components:
         code:
           type: string
           description: 'Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``,
-            εκτός από τα ``total_changed``, ``cart_changed`` και ``legal_document_changed``,
-            των οποίων το ``error.type`` είναι ``invalid_order_data``.'
+            εκτός από τα ``total_changed``, ``cart_changed``, ``legal_document_changed``
+            και ``payment_in_progress``, των οποίων το ``error.type`` είναι ``invalid_order_data``.'
         error:
           $ref: '#/components/schemas/OrderCreateErrorDetail'
         cart:
@@ -50837,8 +50845,9 @@ components:
         mpn:
           type: string
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
           maxLength: 70
         category:
           type: integer
@@ -51873,8 +51882,9 @@ components:
           type: string
           readOnly: true
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
         category:
           type: integer
           readOnly: true
@@ -52889,8 +52899,9 @@ components:
           type: string
           readOnly: true
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
         category:
           type: integer
           readOnly: true
@@ -53162,8 +53173,9 @@ components:
           type: string
           readOnly: true
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
         category:
           type: integer
           readOnly: true
@@ -53506,7 +53518,8 @@ components:
       type: object
       description: |-
         A product as the catalogue feed (``/product/feed``) publishes it:
-        ``ProductSerializer`` plus the Google Merchant ``product_highlight``
+        ``ProductSerializer`` plus the identifier declaration and
+        Google Merchant ``product_highlight``
         list. Only the feed prefetches the highlights
         (``ProductQuerySet.for_feed``), so only the feed renders them.
       properties:
@@ -53561,8 +53574,9 @@ components:
           type: string
           readOnly: true
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
         category:
           type: integer
           readOnly: true
@@ -53739,6 +53753,9 @@ components:
           items:
             type: string
           readOnly: true
+        hasNoIdentifiers:
+          type: boolean
+          readOnly: true
       required:
       - active
       - announcedDiscountPercent
@@ -53750,6 +53767,7 @@ components:
       - effectivePrice
       - finalPrice
       - gtin
+      - hasNoIdentifiers
       - highlights
       - id
       - imagePaths
@@ -54460,8 +54478,9 @@ components:
           type: string
           readOnly: true
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
         category:
           type: integer
           readOnly: true
@@ -55149,8 +55168,9 @@ components:
         mpn:
           type: string
           description: Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει
-            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι
-            ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει.
+            ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός
+            σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς
+            το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει.
           maxLength: 70
         category:
           type: integer
@@ -58360,6 +58380,9 @@ components:
         blogFaqFirstOpen:
           type: boolean
           readOnly: true
+        newsSitemap:
+          type: boolean
+          readOnly: true
         checkoutReminders:
           type: boolean
           readOnly: true
@@ -58370,6 +58393,7 @@ components:
       - demoAccount
       - externalLinksNewTab
       - mobileBottomNav
+      - newsSitemap
       - productAssurances
       - recentlyViewed
       - stickyAddToCart

@@ -481,9 +481,9 @@ class ShippingCarrierInterface(ABC):
     def refresh_pickup_points(self, *, country_code: str) -> None:
         """Fetch the carrier's catalogue of pickup points again, now,
         through the path its scheduled sync takes, for checkout to find
-        a point the last sync did not hold (``ShippingService.
-        pickup_point_address``). A carrier with no pickup points has none
-        to fetch."""
+        a point the last sync did not hold
+        (``pickup_points.pickup_point_address``). A carrier with no pickup
+        points has none to fetch."""
         return
 
     @abstractmethod
@@ -573,7 +573,7 @@ class ShippingCarrierInterface(ABC):
         weight).
 
         Default ``None``: the carrier has no live pricing of its own,
-        so :meth:`shipping.services.ShippingService.quote` uses
+        so :meth:`shipping.rates.ShippingRates.quote` uses
         ``rate.price`` unchanged. Override only when the provider
         genuinely re-prices per call (e.g. ACS with
         ``ACS_DYNAMIC_PRICING_ENABLED``); a transient failure here MUST

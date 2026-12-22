@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from country.factories import CountryFactory
 from shipping.factories import ShippingRateFactory
 from shipping.models import ShippingProvider, ShippingRate
-from shipping.services import ShippingService
+from shipping.rates import ShippingRates
 from tenant.validators import validate_dispatch_cutoff_setting
 
 pytestmark = pytest.mark.django_db
@@ -69,7 +69,7 @@ def _boxnow_option():
     ShippingProvider.objects.filter(code="boxnow").update(is_active=True)
     (option,) = [
         o
-        for o in ShippingService.available_options(country_code="GR")
+        for o in ShippingRates.available_options(country_code="GR")
         if o["provider_code"] == "boxnow"
     ]
     return option

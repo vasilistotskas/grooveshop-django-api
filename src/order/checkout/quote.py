@@ -43,7 +43,7 @@ from order.exceptions import (
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import CartDiscountResult
 lazy from pay_way.models import PayWay
-lazy from shipping.services import ShippingService
+lazy from shipping.rates import ShippingRates
 
 logger = logging.getLogger(__name__)
 
@@ -353,7 +353,7 @@ class OrderQuoteService:
             weight_grams,
             shipping.region_id,
         )
-        ShippingService.resolve_live_price(
+        ShippingRates.resolve_live_price(
             provider_code=provider_code,
             kind=kind,
             country_code=shipping.country_id,

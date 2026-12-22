@@ -3,8 +3,8 @@ area: sales
 audience: staff
 feature: null
 el:
-  title: Μία απλήρωτη παραγγελία ανά καλάθι
-  body: Όταν ένας πελάτης γυρίσει πίσω, αλλάξει κάτι και παραγγείλει ξανά πριν πληρώσει online, η προηγούμενη παραγγελία ακυρώνεται μόνη της και το απόθεμά της επιστρέφει. Μια σημείωση στο ιστορικό της λέει ποια παραγγελία την αντικατέστησε.
+  title: Η αλλαγμένη παραγγελία αντικαθιστά την απλήρωτη
+  body: Αν ένας πελάτης αλλάξει κάτι και παραγγείλει ξανά πριν πληρώσει online, η προηγούμενη παραγγελία ακυρώνεται μόνη της και το απόθεμα, το κουπόνι, η δωροκάρτα και οι πόντοι της περνούν στη νέα. Όταν η πληρωμή της εκκρεμεί για μέρες, μένουν και οι δύο, με σημείωση.
 en:
-  title: One unpaid order per cart
-  body: When a customer goes back, changes something and orders again before paying online, the earlier order is now canceled automatically and its stock comes back. A note in its history says which order replaced it.
+  title: A changed order replaces the unpaid one
+  body: When a customer changes something and orders again before paying online, the earlier order is canceled automatically and its stock, coupon, gift card and points go to the new one. If its payment stays undecided for days, both orders stay, each with a note.

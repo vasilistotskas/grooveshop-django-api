@@ -53,12 +53,12 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   carts of one customer racing can overshoot by the number in flight.
   An order the agent gateway places has a second bound, per cart: none while
   an earlier order of that cart awaits its online payment
-  (`cart_has_unpaid_order`, [§3.2](creation.md)). The cart's own unpaid
-  orders are not counted: the new order replaces them (next).
+  (`cart_has_unpaid_order`, [§3.2](creation-repeats.md)). The cart's
+  orders that the new one replaces (next) are not counted.
 - **Replaced**: a changed checkout of the same cart cancels the cart's unpaid
   online orders (`supersede.replace`, `customer_initiated=False`,
   `refund_payment=False`), inside the transaction that creates the new order
-  and only once their payment was ended at the provider ([§3.2](creation.md)).
+  and only once their payment was ended at the provider ([§3.2](creation-repeats.md)).
 - **Carrier-driven (ACS only)**: `OrderLifecycleService.cancel_for_dead_shipment`
   (`customer_initiated=False`, `refund_payment=False`; the shipment is already
   canceled), called by the ACS status sync for a CANCELED shipment of an order

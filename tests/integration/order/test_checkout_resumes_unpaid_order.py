@@ -32,13 +32,12 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (
     CartNotReadyError,
     CartStockUnavailableError,
-    InvalidGiftCardError,
     OrderCartChangedError,
     OrderTotalChangedError,
 )
 from order.inventory.reservations import StockReservations
 from order.models.item import OrderItem
-from order.models.order import AMOUNT_MISMATCH_FLAG, Order
+from order.models.order import Order
 from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, stripe_settlement, viva_settlement
 from order.payments.service import PaymentSettlementService
@@ -78,6 +77,28 @@ class TestTheSameCheckoutResumes:
         assert set(recorded) == {"checkout", "address", "lines"}
         assert len(recorded["checkout"]) == len(recorded["address"]) == 64
         assert recorded["lines"] == {str(checkout.product.pk): 1}
+
+    def test_one_that_spent_a_gift_card_does_too(self, monkeypatch):
+        """The cart is priced as if its order did not exist, so the card
+        holds what that order spent, and is charged once."""
+        checkout = GuestCheckout()
+        real = Setting.get
+        enabled = {"GIFT_CARDS_ENABLED": True, "GIFT_CARD_VALIDITY_DAYS": 1825}
+        monkeypatch.setattr(
+            Setting,
+            "get",
+            lambda name, default=None: enabled.get(name, real(name, default)),
+        )
+        card = GiftCardFactory(initial_value=Money(Decimal("5.00"), "EUR"))
+        request = checkout.request(extra={"gift_card_codes": [card.code]})
+        earlier = CheckoutService.create_order_from_cart(**request)
+
+        again = CheckoutService.create_order_from_cart(**request)
+
+        assert again.pk == earlier.pk
+        assert Order.objects.count() == 1
+        assert card.balance == Money(0, "EUR")
+        assert card.transactions.filter(amount__lt=0).count() == 1
 
     def test_a_failed_attempt_still_resumes(self):
         """A failed payment does not end the order: its Viva payment
@@ -326,15 +347,11 @@ class TestAPaymentBeingDecided:
     answers that a payment is in progress, never a second one to pay."""
 
     @pytest.mark.parametrize("window_closed", [False, True])
-    @pytest.mark.parametrize("decided", ["processing", "amount mismatch"])
-    def test_the_order_is_returned(self, decided, window_closed):
+    def test_the_order_is_returned(self, window_closed):
         checkout = GuestCheckout()
         earlier = checkout.order()
-        if decided == "processing":
-            earlier.payment_status = PaymentStatus.PROCESSING
-        else:
-            earlier.metadata[AMOUNT_MISMATCH_FLAG] = {"expected": "1"}
-        earlier.save(update_fields=["payment_status", "metadata"])
+        earlier.payment_status = PaymentStatus.PROCESSING
+        earlier.save(update_fields=["payment_status"])
         if window_closed:
             Order.objects.filter(pk=earlier.pk).update(
                 created_at=earlier.created_at
@@ -388,27 +405,6 @@ class TestAChangedCheckoutPlacesAnotherOrder:
         Order.objects.filter(pk=earlier.pk).update(**edit)
 
         assert checkout.order().pk != earlier.pk
-
-    def test_one_that_spent_a_gift_card(self, monkeypatch):
-        """The card's balance went into the first order: the second quote
-        refuses it, so the checkout is not resumed, nor charged twice."""
-        checkout = GuestCheckout()
-        real = Setting.get
-        enabled = {"GIFT_CARDS_ENABLED": True, "GIFT_CARD_VALIDITY_DAYS": 1825}
-        monkeypatch.setattr(
-            Setting,
-            "get",
-            lambda name, default=None: enabled.get(name, real(name, default)),
-        )
-        card = GiftCardFactory(initial_value=Money(Decimal("5.00"), "EUR"))
-        # The same request twice, the total the client was first shown with it.
-        request = checkout.request(extra={"gift_card_codes": [card.code]})
-        CheckoutService.create_order_from_cart(**request)
-
-        with pytest.raises(InvalidGiftCardError):
-            CheckoutService.create_order_from_cart(**request)
-
-        assert Order.objects.count() == 1
 
     def test_another_quantity(self):
         checkout = GuestCheckout()

@@ -141,7 +141,7 @@ stable discriminator already existed, `code` now repeats it:
   order refused because its total changed (`code: total_changed`) or its
   cart changed (`code: cart_changed`), both in `docs/order/creation.md`
   §3.0, one whose cart has an earlier order that was paid or may still be
-  (`code: payment_in_progress`; the same file, §3.2), and one whose buyer was
+  (`code: payment_in_progress`, `docs/order/creation-repeats.md`), and one whose buyer was
   shown another version of a legal text
   (`code: legal_document_changed`, `error.documents`;
   `docs/order/creation-records.md` §3.6). The other legal refusal, a

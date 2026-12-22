@@ -140,7 +140,10 @@ class TestItIsLeftAlone:
 
         def order_at(now):
             with (
-                patch("django.utils.timezone.now", return_value=now),
+                patch(
+                    "order.payments.payment_hold.timezone.now",
+                    return_value=now,
+                ),
                 FakeVivaApi(by_order_code={LINK: (500, "error")}),
             ):
                 return checkout.order(street="Stadiou")

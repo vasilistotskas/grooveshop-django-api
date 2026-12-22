@@ -99,29 +99,10 @@ live session closes an open intent first, as minting does. Its own
 link reached nobody; a Stripe one is expired (`discard_checkout_session`),
 a Viva one is left to its own timeout.
 
-**Ending a payment.** `PaymentProvider.end_payment` makes an unpaid order's
-payment unpayable now and reads the provider back. Only a changed checkout
-calls it, before it cancels the order it replaces ([§3.2](creation.md)); the
-sweep and a new link keep `close_payment`, which waits for the link's own
-expiry. True means the provider confirmed that nothing can be paid.
-
-- **Viva.** Retrieve order must read no code as Paid, and the codes'
-  transactions (`GET /api/transactions/?ordercode=`) must hold none that did
-  not end in error (`StatusId` `E`, a declined card). Then every Pending code
-  is canceled with `DELETE /api/orders/{orderCode}` (Basic auth). The answer's
-  body decides: an unknown code answers HTTP 200 with `Success: false`,
-  `ErrorCode: 404`; a pending, an expired and an already canceled one all
-  succeed (measured in the demo environment on 2026-12-06). State and
-  transactions are then read again, and no code may be left Pending. Not
-  measured: what the cancel does to a code while it is being paid (a 3-D
-  Secure challenge) or just after, and whether `StateId` already reads 3
-  before the webhook. Nothing here assumes either: the transactions are read
-  beside the state, no code that took money is canceled, and a payment that
-  still lands is booked on the canceled order.
-- **Stripe.** The Checkout Session is expired; Stripe refuses that for one
-  that is not `open`, which is then read: `expired`, or `complete` with a
-  payment that can no longer land, is ended. An open intent the order holds is
-  canceled (`close_payment`).
+**Ending a payment** before its own expiry (`PaymentProvider.read_payment`,
+`end_payment`) is for a changed checkout alone:
+[`creation-repeats.md`](creation-repeats.md). The sweep and a new link keep
+`close_payment`, which waits.
 
 ### 4.1 Stripe online (`payment_intent.succeeded`)
 

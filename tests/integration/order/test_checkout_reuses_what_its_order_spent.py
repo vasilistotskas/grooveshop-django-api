@@ -20,18 +20,21 @@ from rest_framework.test import APIClient
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
+from giftcard import signals as giftcard_signals
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCard
 from giftcard.tasks import credit_refund_to_gift_cards
+from loyalty import signals as loyalty_signals
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
 from loyalty.services import LoyaltyService
 from loyalty.tasks import reverse_order_points
+from order.checkout import supersede
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InvalidCouponError, InvalidGiftCardError
 from order.lifecycle.service import OrderLifecycleService
-from order.models.order import Order
+from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments.service import PaymentSettlementService
 from pay_way.services import PayWayService
 from promotion.coupons import CouponError, CouponService
@@ -289,6 +292,14 @@ class TestTheUseOfAnOrderNeverPaid:
 
 
 class TestAGiftCard:
+    @pytest.fixture(autouse=True)
+    def _no_task_runs(self, monkeypatch):
+        """The card gets its money back by the creation itself, not by the task the
+        cancel queues for after the commit."""
+        monkeypatch.setattr(
+            giftcard_signals, "dispatch_on_commit", lambda *_a, **_k: None
+        )
+
     def _order(self, checkout, card, **choices):
         return checkout.order(extra={"gift_card_codes": [card.code]}, **choices)
 
@@ -330,6 +341,14 @@ class TestAGiftCard:
 
 
 class TestPoints:
+    @pytest.fixture(autouse=True)
+    def _no_task_runs(self, monkeypatch):
+        """The points come back by the creation itself, not by the task the
+        cancel queues for after the commit."""
+        monkeypatch.setattr(
+            loyalty_signals, "dispatch_on_commit", lambda *_a, **_k: None
+        )
+
     @pytest.fixture
     def shopper(self):
         user = UserAccountFactory(num_addresses=0)
@@ -403,6 +422,31 @@ class TestTheLastUseIsSpentOnce:
         assert kept.street == "Stadiou"
         assert kept.discount_amount == Money("1.00", "EUR")
         assert PromotionRedemption.objects.counted(without=()).count() == 1
+
+    def test_an_order_left_alone_while_the_new_one_is_priced(self, monkeypatch):
+        """Priced without the earlier order, which is then flagged before it
+        is locked: the creation runs again, and the coupon is that order's."""
+        checkout = GuestCheckout()
+        CouponService.apply(checkout.cart, _coupon(usage_limit_total=1).code)
+        earlier = checkout.order()
+        request = checkout.request(street="Stadiou")
+        judge, failures = supersede.orders_to_replace, []
+
+        def flag():
+            earlier.metadata[AMOUNT_MISMATCH_FLAG] = {"expected_amount": "1"}
+            earlier.save(update_fields=["metadata"])
+
+        def flagged_first(cart, **kwargs):
+            in_thread(flag, failures).finish(30)
+            return judge(cart, **kwargs)
+
+        monkeypatch.setattr(supersede, "orders_to_replace", flagged_first)
+
+        with pytest.raises(InvalidCouponError):
+            CheckoutService.create_order_from_cart(**request)
+
+        assert not failures, failures
+        assert Order.objects.count() == 1
 
     def test_two_changed_checkouts_and_one_gift_card(self):
         checkout = GuestCheckout()

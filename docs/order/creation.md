@@ -489,11 +489,11 @@ caller:
     payment move to the merged cart with the stock holds (their
     `cart_snapshot.cart_uuid`, under both cart locks, then the order locks),
     so the settlement clears the paid lines from the cart the shopper now has
-    and a repeat checkout is judged against them. One coupon is left
-    (`CouponService.merge`), judged on the merged lines for the kept cart's
-    owner: that cart's own, unless it is one of the `blocking_rejections` that
-    refuse an order; then, or when there is none, the other cart's, if that one
-    would not refuse the order. With neither, the kept cart stays as it was.
+    and a repeat checkout is judged against them. The merged cart
+    keeps its own coupon unless that one would block its order, and only then,
+    or with none, takes the other cart's if that one would not
+    (`CouponService.merge`: `blocking_rejections` on the merged lines, for the
+    kept cart's owner).
   - **The stock.** The storefront reserves before every order
     (`StockReservations.reserve_cart_stock`), and only the creation can tell a
     repeat from a new order, so every checkout is held against the stock as it

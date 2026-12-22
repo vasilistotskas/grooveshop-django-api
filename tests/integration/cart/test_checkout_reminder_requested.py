@@ -24,7 +24,11 @@ from emails import optout
 from emails.models import EmailOptOut
 from order.factories.order import OrderFactory
 from order.tasks.periodic import send_checkout_abandonment_emails
-from tests.utils.checkout_reminders import left_checkout, set_reminder_hours
+from tests.utils.checkout_reminders import (
+    assert_only_the_tick_is_kept,
+    left_checkout,
+    set_reminder_hours,
+)
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
@@ -52,10 +56,10 @@ def _client(cart: Cart, user=None) -> APIClient:
     return client
 
 
-def _tick(client: APIClient) -> None:
+def _tick(client: APIClient, email: str = ADDRESS) -> None:
     response = client.post(
         BOX,
-        {"email": ADDRESS, "consent": True, "consentText": "Remind me."},
+        {"email": email, "consent": True, "consentText": "Remind me."},
         format="json",
     )
     assert response.status_code == status.HTTP_204_NO_CONTENT
@@ -153,6 +157,17 @@ def test_a_tick_says_nothing_of_the_address(cart, known):
     assert _requested(client) is True
     client.delete(BOX)
     assert _requested(client) is False
+
+
+def test_changing_to_an_address_that_gets_none_keeps_the_box_ticked(cart):
+    _opted_out()
+    client = _client(cart)
+    _tick(client, "first@example.com")
+
+    _tick(client)
+
+    assert_only_the_tick_is_kept(cart)
+    assert _requested(client) is True
 
 
 def _opts_out() -> None:

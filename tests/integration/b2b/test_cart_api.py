@@ -21,6 +21,7 @@ from rest_framework.test import APIClient
 
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
 from cart.factories import CartFactory, CartItemFactory
+from cart.models import Cart
 from country.models import Country
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -189,6 +190,32 @@ class TestCouponGateOnWire:
         assert response.status_code == status.HTTP_200_OK
         assert len(response.data["items"]) == 2
         assert [row.code for row in cart.applied_codes.all()] == [over]
+
+    def test_no_code_joins_a_wholesale_cart_left_without_products(
+        self, b2b_tenant, enable_wholesale
+    ):
+        user, _group = _wholesale_buyer()
+        cart, guest = Cart.objects.create(user=user), Cart.objects.create()
+        b2b_tenant.promotions_enabled = True
+        b2b_tenant.save(update_fields=["promotions_enabled"])
+        CartPromotionCode.objects.create(
+            cart=guest, code=PromotionCodeFactory()
+        )
+
+        def _get(key, default=None):
+            return {
+                "B2B_WHOLESALE_ENABLED": True,
+                "PROMOTIONS_ENABLED": True,
+            }.get(key, default)
+
+        with patch("extra_settings.models.Setting.get", side_effect=_get):
+            response = _client(user).get(
+                reverse("cart-detail"), headers={"X-Cart-Id": str(guest.uuid)}
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not Cart.objects.filter(pk=guest.pk).exists()
+        assert not cart.applied_codes.exists()
 
 
 class TestQuoteBinding:

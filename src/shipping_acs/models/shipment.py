@@ -24,6 +24,16 @@ from tenant.staff_actors import (
     history_user_setter,
 )
 
+#: A returned parcel ACS delivered back to the store. ACS answers
+#: ``shipment_status`` 6 ("to be returned") when the parcel turns around, and 7
+#: with both flags once the sender has it (its REST manual, April 2026,
+#: ``ACS_TrackingSummary``). ``returned_flag`` is 1 from the start.
+BACK_IN_STORE = {
+    "shipment_state": AcsShipmentState.RETURNED,
+    "returned_flag": "1",
+    "delivery_flag": "1",
+}
+
 
 class AcsShipment(UUIDModel, TimeStampMixinModel):
     """One-to-one record linking an Order to an ACS voucher.
@@ -409,6 +419,14 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
             "voucher": self.voucher_no,
             "order": self.order_id,
         }
+
+    @property
+    def is_back_in_store(self) -> bool:
+        """Whether ACS says that the store has the returned parcel."""
+        return all(
+            getattr(self, field) == value
+            for field, value in BACK_IN_STORE.items()
+        )
 
     @property
     def is_active(self) -> bool:

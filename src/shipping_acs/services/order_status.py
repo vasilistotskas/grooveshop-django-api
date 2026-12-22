@@ -137,10 +137,8 @@ class AcsOrderStatus:
         # and 2026-07-24: returned_flag=1 arrived while the order still
         # sat at PROCESSING, PROCESSING → RETURNED was rejected every
         # poll, and the return was never recorded). A returned parcel
-        # was necessarily picked up and transported first — the ACS
-        # tracking summary marks shipment_status 7 with returned_flag=1
-        # AND delivery_flag=1 (the delivery back to the sender) — so
-        # bridging through SHIPPED is truthful. The SHIPPED hop is
+        # was necessarily picked up and transported first, so bridging
+        # through SHIPPED is truthful. The SHIPPED hop is
         # silent on this path: "your order is on the way" moments
         # before "your order was returned" would mislead; the RETURNED
         # transition sends its own status-update email.

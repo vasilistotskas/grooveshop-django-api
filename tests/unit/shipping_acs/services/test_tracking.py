@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -425,44 +424,6 @@ class TestPollShippedInference:
         assert shipment.shipment_state == AcsShipmentState.IN_TRANSIT
         assert order.status == OrderStatus.SHIPPED
 
-    def test_a_parcel_turned_around_ships_the_order_without_a_word(
-        self, monkeypatch
-    ):
-        """Seen first on its way back (``returned_flag`` alone): the order
-        catches up to SHIPPED, and the customer is not told that a parcel
-        coming back is on its way to them."""
-        _acs_client_with_tracking(
-            monkeypatch,
-            summary=_AMBIGUOUS_SUMMARY | {"returned_flag": 1},
-            details=[
-                {
-                    "checkpoint_date_time": "2026-09-14T13:31:00",
-                    "checkpoint_action": "ΠΑΡΑΛΑΒΗ ΑΠΟ ΑΠΟΣΤΟΛΕΑ",
-                    "checkpoint_location": "ΜΑΡΟΥΣΙ",
-                    "checkpoint_notes": "",
-                },
-            ],
-        )
-        order = courier_cash_order(
-            status=OrderStatus.PROCESSING,
-            payment_status=PaymentStatus.PENDING,
-        )
-        shipment = AcsShipmentFactory(
-            order=order,
-            voucher_no="9806718074",
-            shipment_state=AcsShipmentState.NEW,
-        )
-
-        with patch(
-            "shipping_acs.services.order_status.OrderLifecycleService."
-            "update_order_status"
-        ) as update:
-            AcsTracking.poll_shipment_tracking(shipment)
-
-        update.assert_called_once_with(
-            shipment.order, "SHIPPED", silent_for_customer=True
-        )
-
     def test_print_checkpoints_alone_keep_the_parcel_new(self, monkeypatch):
         """Prod order 83: label and pickup-list printed, never handed
         over, 121 days later still exactly these two checkpoints."""
@@ -525,10 +486,8 @@ class TestPollShippedInference:
 def acs_client_mock_returned(monkeypatch):
     """Variant of ``acs_client_mock`` that drives summaries to RETURNED.
 
-    Mirrors the production payload for a returned-to-sender parcel:
-    per the ACS web-services doc, ``shipment_status`` 7 pairs
-    ``returned_flag=1`` with ``delivery_flag=1`` (the delivery back to
-    the sender) — ``from_tracking_summary`` must classify that as
+    A parcel delivered back to the sender (``returned_flag=1`` with
+    ``delivery_flag=1``): ``from_tracking_summary`` must classify that as
     RETURNED, not DELIVERED.
     """
 

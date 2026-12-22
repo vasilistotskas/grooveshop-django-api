@@ -233,9 +233,9 @@ and says which file holds each § number used here.
   `next_poll_at`, and `poll-acs-tracking` (every
   `ACS_TRACKING_POLL_EVERY_MINUTES`, 15) polls the non-terminal shipments
   due before its next run, never polled first. Those of finished orders are
-  left alone, except a canceled order's whose receipt still stands in myDATA
-  with its movement: that parcel is on the road
-  ([§7.4](fiscal-return-receipts.md)). A voucher ACS knows is
+  left alone, except where the receipt still stands in myDATA with its
+  movement and the parcel is on its way back, or its order was canceled
+  after it left ([§7.4](fiscal-return-receipts.md)). A voucher ACS knows is
   polled every run. ACS knows a voucher only from the parcel's first scan
   and answers "no such shipment" until then (an empty summary and
   history): production, every shipment to 2026-12-03, the first event
@@ -412,14 +412,12 @@ and says which file holds each § number used here.
     8 (2026-11-26 to 12-03). Its slot lease follows that timeout.
 - A refused or uncollected COD parcel: ACS records `attempted` (order →
   SHIPPED), texts the customer and holds the parcel about ten days, then
-  reports `returned_flag=1` with `delivery_flag=1` → shipment RETURNED →
-  order RETURNED, and the save settles the uncollected payment to CANCELED.
-  `returned_flag=1` alone is a parcel on its way back (our reading; ACS does
-  not document the pair): the shipment keeps its state and is polled on.
-  Stock is not touched by that transition: the goods may be damaged, so
-  restocking is a staff decision on the physical parcel. A receipt with
-  movement indication gets its return receipt then
-  ([§7.4](fiscal-return-receipts.md)).
+  reports `returned_flag=1` → shipment RETURNED → order RETURNED, and the
+  save settles the uncollected payment to CANCELED. Stock is not touched
+  by that transition — the goods arrive back days later and may be
+  damaged, so restocking is a staff decision on the physical parcel. A
+  receipt with movement indication gets its return receipt when they have
+  arrived ([§7.4](fiscal-return-receipts.md)).
 - Staleness watch: `check_stale_acs_shipments` (daily 09:00 Athens)
   emails the store's operators about non-terminal shipments with no tracking
   event for `ACS_STALE_SHIPMENT_DAYS` (default 3) days. Dedup via the

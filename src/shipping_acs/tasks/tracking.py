@@ -37,6 +37,7 @@ from shipping_acs.exceptions import (
     AcsRetryableError,
 )
 from shipping_acs.models import AcsShipment
+from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.services.common import TERMINAL_ORDER_STATUSES
 from shipping_acs.services.tracking import AcsTracking
 from shipping_acs.tasks import common
@@ -55,12 +56,15 @@ _POLL_BATCH_LOCK_TTL = 13 * 60  # 13 minutes
 
 
 def watched_return_q() -> Q:
-    """Shipments of canceled orders to keep following, as a ``Q`` on
+    """Shipments of finished orders to keep following, as a ``Q`` on
     ``AcsShipment``: the order's receipt still stands in myDATA with its
-    movement, so its parcel left, and how it ends decides whether it owes a
-    return receipt. For ``RETURNED_PARCEL_WATCH_DAYS`` after the cancel."""
+    movement, and where the parcel ends decides whether it owes a return
+    receipt. One on its way back to the store, or the parcel of a canceled
+    order that could not be stopped, for ``RETURNED_PARCEL_WATCH_DAYS`` after
+    the order's last status."""
     return Q(
-        order__status=OrderStatus.CANCELED,
+        Q(shipment_state=AcsShipmentState.RETURNED)
+        | Q(order__status=OrderStatus.CANCELED),
         order__status_updated_at__gte=timezone.now()
         - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
         order__in=Invoice.objects.declaring_a_movement().values("order"),
@@ -125,18 +129,20 @@ def poll_acs_tracking_batch(self) -> dict[str, int]:
                     shipment_state__in=[
                         AcsShipmentState.PENDING_CREATION,
                         AcsShipmentState.DELIVERED,
-                        AcsShipmentState.RETURNED,
                         AcsShipmentState.CANCELED,
                         AcsShipmentState.LOST,
                     ]
                 )
+                | Q(**BACK_IN_STORE)
                 # A finished order has nothing left to track; a shipment
                 # that never progressed past NEW would otherwise be
-                # polled forever (prod order 56, COMPLETED since May). A
-                # canceled order whose parcel could not be stopped is not
-                # finished: that parcel comes back, or is delivered.
+                # polled forever (prod order 56, COMPLETED since May).
+                # Some are still followed (``watched_return_q``).
                 | (
-                    Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                    (
+                        Q(shipment_state=AcsShipmentState.RETURNED)
+                        | Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                    )
                     & ~watched_return_q()
                 )
             )

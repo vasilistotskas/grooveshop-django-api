@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -44,6 +44,7 @@ from shipping_acs.models import (
     AcsShipment,
     AcsStation,
 )
+from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.minting import AcsVoucherMinting
@@ -55,11 +56,13 @@ lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
-# How each final state left the goods. A canceled voucher does not say: it can
-# be retired before the pickup or while the parcel travels.
+# How each final state left the goods. RETURNED is a parcel that turned around:
+# the store has it once ACS delivered it back (``BACK_IN_STORE``). A canceled
+# voucher does not say: it can be retired before the pickup or while the parcel
+# travels.
 PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
     AcsShipmentState.DELIVERED: ParcelOutcome.DELIVERED,
-    AcsShipmentState.RETURNED: ParcelOutcome.RETURNED,
+    AcsShipmentState.RETURNED: ParcelOutcome.NOT_BACK,
     AcsShipmentState.LOST: ParcelOutcome.NOT_BACK,
     AcsShipmentState.CANCELED: ParcelOutcome.UNCLEAR,
 }
@@ -146,6 +149,8 @@ class AcsCarrier(ShippingCarrierInterface):
         return shipment.last_event_at
 
     def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
+        if shipment.is_back_in_store:
+            return ParcelOutcome.RETURNED
         return PARCEL_OUTCOME.get(shipment.shipment_state)
 
     def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q:
@@ -154,7 +159,19 @@ class AcsCarrier(ShippingCarrierInterface):
             for state, outcome in PARCEL_OUTCOME.items()
             if outcome in outcomes
         ]
-        return Q(acs_shipment__shipment_state__in=states)
+        # Never a condition across the join: an order without a shipment of
+        # ours would read NULL, and drop out of a negation.
+        shipments = AcsShipment.objects.filter(order=OuterRef("pk"))
+        rule = Q(
+            Exists(
+                shipments.filter(shipment_state__in=states).exclude(
+                    **BACK_IN_STORE
+                )
+            )
+        )
+        if ParcelOutcome.RETURNED not in outcomes:
+            return rule
+        return rule | Q(Exists(shipments.filter(**BACK_IN_STORE)))
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """ACS minted (or staff adopted) the voucher."""

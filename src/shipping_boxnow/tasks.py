@@ -611,7 +611,7 @@ def poll_boxnow_tracking_batch(
             Q(last_polled_at__isnull=True)
             | Q(
                 last_polled_at__lt=now
-                - timedelta(hours=settings.BOXNOW_EXPIRED_POLL_HOURS)
+                - timedelta(hours=settings.RETURNING_PARCEL_POLL_HOURS)
             )
         )
         candidates = list(

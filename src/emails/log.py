@@ -108,7 +108,8 @@ def delivering(
     """The row of a message about to be sent, held until the block ends.
     Its uuid is *ref* when given: the caller reads its own row after the send
     (``emails.inbox_check``), or attempts the same mail again from another
-    task (``cart.checkout_reminder``). Else it is the task's
+    task (``cart.checkout_reminder``). It names one recipient's mail, so a
+    caller whose recipient can change makes it of the address too. Else it is the task's
     (``delivery_id``), or a fresh one outside a task.
 
     Another copy of the task (``delivery_id``) finds the row the earlier one

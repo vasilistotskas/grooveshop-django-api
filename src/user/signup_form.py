@@ -4,8 +4,9 @@
 email and a password, a passkey, a provider whose sign-up is finished by
 form; headless or on its own pages) on this one, and calls ``signup`` as it
 saves the account, in the request's transaction (``urls._atomic``). A
-provider's sign-up that needs no form asks nothing. allauth never saves a
-sign-up for an address that has an account
+provider's sign-up that needs no form answers in a header instead
+(``MARKETING_OPT_OUT_HEADER``), which ``user.adapter`` reads as it saves the
+account. allauth never saves a sign-up for an address that has an account
 (``BaseSignupForm.try_save``), so what is asked here is then dropped and the
 answer is the same.
 """
@@ -20,6 +21,24 @@ from emails.models import EmailOptOut
 from user.services.subscription import refuse_marketing_without_consent
 lazy from user.models.account import UserAccount
 
+#: The header the storefront sends with a request that can create an account
+#: when the shopper refused marketing email before they chose a provider.
+#: Only :data:`REFUSED` is a refusal.
+MARKETING_OPT_OUT_HEADER = "X-Marketing-Opt-Out"
+REFUSED = "1"
+
+
+def record_marketing_refusal(
+    request: HttpRequest, user: UserAccount, *, ticked: bool = False
+) -> None:
+    """Keep that *user*, whose account *request* creates, refused the
+    marketing email sent without consent: on the sign-up form (*ticked*) or
+    in the header. Runs in the transaction that saves the account."""
+    if ticked or request.headers.get(MARKETING_OPT_OUT_HEADER) == REFUSED:
+        refuse_marketing_without_consent(
+            user.email, source=EmailOptOut.Source.SIGNUP
+        )
+
 
 class StoreSignupForm(forms.Form):
     #: Law 3471/2006 art. 11(3): a store may write to a customer about
@@ -31,7 +50,6 @@ class StoreSignupForm(forms.Form):
     )
 
     def signup(self, request: HttpRequest, user: UserAccount) -> None:
-        if self.cleaned_data["marketing_opt_out"]:
-            refuse_marketing_without_consent(
-                user.email, source=EmailOptOut.Source.SIGNUP
-            )
+        record_marketing_refusal(
+            request, user, ticked=self.cleaned_data["marketing_opt_out"]
+        )

@@ -385,7 +385,8 @@ the gate.
   (`CheckoutService._refuse_marketing`), also when the same checkout made again
   resumes its unpaid order. The review request, the re-engagement email and an
   account's checkout reminder stop; a newsletter, a product alert and a guest's
-  ticked reminder go on. Sign-up takes the same refusal. The rules are in Opt-out
+  ticked reminder go on. Sign-up takes the same refusal, from its form or, through a
+  provider, from the header `X-Marketing-Opt-Out`. The rules are in Opt-out
   in [`sending.md`](../emails/sending.md). A signed-in buyer's refusal holds for
   the order's address and the account's, and correcting the order's email takes
   the refusals of the old address along.

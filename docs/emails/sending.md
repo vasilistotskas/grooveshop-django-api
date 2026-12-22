@@ -332,14 +332,15 @@ through the order API.
 
 Law 3471/2006 art. 11(3) allows marketing mail without consent only to a buyer
 who could refuse it, free of charge, when their address was collected as well as
-in every message. Order creation and every sign-up form take that refusal:
+in every message. Order creation and every sign-up take that refusal:
 
 | Where | Field | Written by | `source` |
 |---|---|---|---|
 | `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email and, signed in, the account's too | `checkout` |
 | `POST /_allauth/app/v1/auth/signup`, `.../auth/webauthn/signup`, `.../auth/provider/signup`, and allauth's own pages | `marketing_opt_out` (optional boolean) | `user.signup_form.StoreSignupForm.signup`, for the account's email | `signup` |
+| any request that creates an account, `POST /_allauth/app/v1/auth/provider/token` included | the header `X-Marketing-Opt-Out: 1` | the same form, or `user.adapter.SocialAccountAdapter.save_user` when the sign-up needs no form | `signup` |
 
-Both go through `user.services.subscription.refuse_marketing_without_consent`,
+All go through `user.services.subscription.refuse_marketing_without_consent`,
 the one writer of `*without_consent`, in the order's or the account's own
 transaction: an order that is refused or rolled back records nothing.
 
@@ -359,8 +360,23 @@ transaction: an order that is refused or rolled back records nothing.
   allauth never hands such a form to `signup`.
 - Anyone can type any address. A refusal only stops mail, so that is accepted,
   and no answer says whether an address refused before.
-- A provider's sign-up that needs no form (the usual one) asks nothing: such a
-  customer refuses in their email preferences or at the checkout.
+- **The header** is for a sign-up through a provider, which usually needs no form:
+  the shopper ticks the box on the sign-up page, goes to Google, and allauth
+  makes the account from the token alone. It works like `X-Referral-Code`
+  ([`loyalty-referrals.md`](../loyalty-referrals.md)): the storefront keeps the
+  choice and sends it with every request that can create an account. Only `1`
+  refuses. With the form's field, either one refuses and there is one row. A
+  request that signs in to an account that exists creates none, so it records
+  nothing.
+- The header is written with the account, unlike the referral, which is read on
+  `user_signed_up`: the provider's token view and callback run in no transaction
+  of the request (`urls._atomic`), so by that signal the account is committed.
+- Like `X-Referral-Code`, the header is sent by the storefront's server, never by
+  a browser: it is not in `CORS_ALLOW_HEADERS`, so a cross-origin page cannot send
+  it, and it needs no proof of the edge (`X-Origin-Verify`), because it says
+  nothing about who calls and can only stop mail. In allauth's own redirect flow
+  the request that creates the account is the provider's callback, a navigation
+  of the browser that carries no such header; the storefront does not use it.
 
 ### The unsubscribe endpoint
 

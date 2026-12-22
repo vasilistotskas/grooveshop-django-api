@@ -70,7 +70,9 @@ fails on any key an endpoint serves that the document does not declare.
 into the document itself: the new customer refuses the marketing email sent
 without consent (see Opt-out in [`docs/emails/sending.md`](emails/sending.md)).
 The sign-up, passkey sign-up and provider sign-up bodies all take it, in snake
-case like every field of this API.
+case like every field of this API. A provider's token has no such body: its
+request says the same in the header `X-Marketing-Opt-Out`, which, like
+`X-Referral-Code`, is not in the document.
 
 A new correction is a hook on the adapter where allauth offers one, otherwise
 an entry in `CORRECTIONS`, and in both cases a case in the contract test that

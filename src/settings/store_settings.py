@@ -570,6 +570,19 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "UNREFERENCED_FILES_DELETE_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "When True, an uploaded image that nothing in the store has "
+            "used for 60 days (it was replaced, or the product, post or "
+            "page that showed it was deleted) is DELETED by a weekly "
+            "check. An image still in the media library, in a text, in a "
+            "page or in an older version of one counts as used. Off, the "
+            "check only counts such files."
+        ),
+    },
+    {
         "name": "EMAIL_LOG_RETENTION_DAYS",
         "type": "int",
         "value": 90,

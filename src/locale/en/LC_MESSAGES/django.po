@@ -8737,6 +8737,9 @@ msgstr "Last error"
 msgid "Last event at"
 msgstr "Last event at"
 
+msgid "Last found unreferenced"
+msgstr "Last found unreferenced"
+
 msgid "Last lost answer at"
 msgstr "Last lost answer at"
 
@@ -18134,6 +18137,15 @@ msgstr "Unpublish selected posts"
 msgid "Unrecovered Amount"
 msgstr "Unrecovered Amount"
 
+msgid "Unreferenced file"
+msgstr "Unreferenced file"
+
+msgid "Unreferenced files"
+msgstr "Unreferenced files"
+
+msgid "Unreferenced since"
+msgstr "Unreferenced since"
+
 msgid "Unseen"
 msgstr "Unseen"
 
@@ -18249,6 +18261,9 @@ msgstr "Upload one file to attach to a contact enquiry. Returns the id to send b
 
 msgid "Uploaded by (staff)"
 msgstr "Uploaded by (staff)"
+
+msgid "Uploaded files"
+msgstr "Uploaded files"
 
 msgid "Urgent"
 msgstr "Urgent"

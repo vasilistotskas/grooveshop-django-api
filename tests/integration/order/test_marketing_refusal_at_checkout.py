@@ -37,14 +37,15 @@ from pay_way.factories import PayWayFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from tests.utils.checkout_quote import _checkout, _post_order
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.fake_stripe import fake_stripe
+from user.factories.subscription import SubscriptionTopicFactory
 from user.models.account import UserAccount
-from user.models.subscription import UserSubscription
+from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.tasks import send_inactive_user_notifications
 
 pytestmark = [
@@ -143,7 +144,7 @@ class TestWhatItStops:
     def test_an_accounts_checkout_reminder(self, refuses, sent):
         set_reminder_hours(1)
         checkout = account_checkout()
-        subscribed_to_newsletter(checkout.user)
+        bought_before(checkout.user)
         order = place(checkout, marketing_opt_out=refuses)
         Order.objects.filter(pk=order.pk).update(
             created_at=timezone.now() - timedelta(days=30)
@@ -158,7 +159,14 @@ class TestWhatItStops:
 class TestWhatItLeaves:
     def test_a_confirmed_newsletter_and_the_account_flag(self):
         checkout = account_checkout()
-        subscription = subscribed_to_newsletter(checkout.user)
+        subscription = UserSubscription.objects.create(
+            user=checkout.user,
+            topic=SubscriptionTopicFactory(
+                category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+                is_default=False,
+            ),
+            status=UserSubscription.SubscriptionStatus.ACTIVE,
+        )
 
         place(checkout, marketing_opt_out=True)
 

@@ -4,7 +4,7 @@
 old ``calculate_shipping_cost``): it either returns a live-quoted
 ``Decimal`` amount, or ``None`` when the toggle is off, the API call
 fails, or the station origin is unresolvable — in every ``None`` case
-``ShippingService._priced`` falls back to the resolved
+``ShippingRates._priced`` falls back to the resolved
 ``ShippingRate.price`` unchanged, so a transient outage never blocks
 checkout. The free-shipping-threshold short-circuit that used to live
 here is a ``ShippingRate`` concern now — see
@@ -111,7 +111,7 @@ def test_falls_back_to_none_on_api_error(
     dynamic_pricing_on, pin_station_origin
 ):
     """Transient ACS API failure must never block checkout — ``None``
-    tells ``ShippingService`` to use the resolved rate's own price."""
+    tells ``ShippingRates`` to use the resolved rate's own price."""
 
     adapter = get_provider("acs")
 

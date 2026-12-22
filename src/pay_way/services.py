@@ -176,7 +176,7 @@ class PayWayService:
         settlement that one candidate cannot perform — the same class
         of bug this exists to close, just narrower.
 
-        Candidates mirror ``ShippingService.available_options``: active
+        Candidates mirror ``ShippingRates.available_options``: active
         providers with a registered adapter that advertise the kind and
         do not gate it behind their own per-kind flag. When nothing
         serves the kind there is no shipping option to pair a payment

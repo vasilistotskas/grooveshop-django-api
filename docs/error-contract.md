@@ -189,7 +189,7 @@ choice for it:
   point its carrier's catalogue does not hold, and Redis failed after the
   order throttles counted the request but before the resync guard was
   taken, so the point could not be looked for again
-  (`ShippingService.pickup_point_address`). `Retry-After` is
+  (`pickup_points.pickup_point_address`). `Retry-After` is
   `PICKUP_POINT_CHECK_RETRY_AFTER_SECONDS` (30 s). No order is created and
   no resync runs. A Redis outage that lasts the whole request never gets
   this far: the fail-closed order-create throttles refuse it first with

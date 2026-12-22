@@ -2,7 +2,7 @@
 
 The cart's "shipping from X" line: what the cheapest delivery of the
 cart as it is costs, priced as checkout would price it
-(``ShippingService.cart_shipping_from``).
+(``ShippingPolicy.cart_shipping_from``).
 """
 
 from __future__ import annotations

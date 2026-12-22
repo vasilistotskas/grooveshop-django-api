@@ -92,7 +92,7 @@ BOXNOW_HTTP_TIMEOUT = int(getenv("BOXNOW_HTTP_TIMEOUT", "10"))
 
 # The longest checkout waits for a carrier's catalogue to be resynced when
 # an order names a pickup point the catalogue does not hold yet
-# (``ShippingService.pickup_point_address``). A full sync can take minutes
+# (``pickup_points.pickup_point_address``). A full sync can take minutes
 # (a carrier client's own retries and timeouts), and the agent gateway
 # waits 10 s (its UPSTREAM_TIMEOUT) for the whole order call, so the order
 # is refused with ``pickup_point_unknown`` well inside that; the sync goes

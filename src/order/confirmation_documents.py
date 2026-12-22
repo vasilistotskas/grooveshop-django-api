@@ -6,7 +6,7 @@ information of art. 6(1), the model withdrawal form included. An email is
 a durable medium; a link to a web page is not (CJEU C-49/11, Content
 Services). So the confirmation (``order.received`` or
 ``order.payment_confirmed``) states the withdrawal terms in its body
-(``order.emails._contract_terms_context``) and travels with two PDFs:
+(``order.emails.customer._contract_terms_context``) and travels with two PDFs:
 
 - the model withdrawal form of Annex I(B), the Directive's own words in the
   email's language (``order.withdrawals.model_form``), with the store's
@@ -24,7 +24,7 @@ WeasyPrint, as the retail receipts are (``order.accounting.invoicing``).
 The confirmation is never held back by a document: each PDF is rendered
 on its own, one that fails is logged and left out, and the email goes
 with the others. Its body names only the documents that travel with it
-(``order.emails._contract_terms_context`` reads the attachments).
+(``order.emails.customer._contract_terms_context`` reads the attachments).
 """
 
 from __future__ import annotations

@@ -6,7 +6,7 @@ and says which file holds each § number used here.
 This is part of §7.4, [`fiscal-mydata.md`](fiscal-mydata.md), between its
 "Credit documents" and "CancelInvoice" paragraphs.
 
-**VAT split: fixed when the money is claimed (`src/order/accounting/credit_allocation.py`,
+**VAT split: fixed when the money is claimed (`src/order/accounting/credit_allocation/`,
 `CreditAllocation`).** The receipt froze its gross and net per rate
 (`Invoice.vat_breakdown`, shipping and fees included). Where a credit sits on
 those rates is NOT worked out when the credit is issued: every source of a
@@ -29,7 +29,7 @@ headroom then, capped, the one rule for money nobody claimed); a
 decision, capped to the headroom, so the credit is for what the receipt can
 hold).
 
-**The headroom is a plain sum** (`credit_allocation.headroom`): the receipt's
+**The headroom is a plain sum** (`credit_allocation.room.headroom`): the receipt's
 gross per rate (the order's VAT lines while there is no receipt), less the
 allocations of every source that was not declined and whose money moves at or
 after the receipt row (`moved_at`; an in-flight claim counts), less the credit
@@ -47,7 +47,7 @@ and points the same way at claim and at execution) and
 payment the receipt holds and stays in.
 
 **Decided, undecided, and who decides.**
-`credit_allocation.allocate_order(order)` decides every source of the order
+`credit_allocation.allocation.allocate_order(order)` decides every source of the order
 that has no allocation, oldest first, each over what the ones before it left,
 reading the sources INSIDE the order's row lock. A source is **decided** when
 it has rows: a row of amount zero says it owes nothing (the duplicate-payment
@@ -70,7 +70,7 @@ too).
 `create_pending_credits`, a NEW refund claim (`_claim_refund`),
 `RefundService.book_refund` (a refund nobody claimed is decided there, over
 the headroom of that moment) and `decide_chargebacks` (once, after it changed
-its decisions; `credit_allocation.drop(decision__in=...)` clears the changed
+its decisions; `credit_allocation.records.drop(decision__in=...)` clears the changed
 ones first). A read path (a specimen render) never calls it; the admin
 "Issue receipt" calls it through ``receipt_rules.receipt_blockers``, under the
 order lock. The
@@ -110,7 +110,7 @@ same with them released, counting only what the new refund itself would take,
 never makes it wait; the same comparison, per source, decides whether
 `allocate_source` leaves a source undecided); resuming an existing claim is not
 refused. The refusal names only the claims that block
-(`credit_allocation.blocking_claims`, `excess_holders`: those whose release
+(`credit_allocation.blockers.blocking_claims`, `excess_holders`: those whose release
 alone would change the outcome), never every live claim.
 
 **Before any receipt** a source whose money moved is netted from the
@@ -124,7 +124,7 @@ staff and the accountant.
 first row and recomputed when a reversal shrinks what stands: at most what
 stands less what the rows hold) has no credit document: the order's history
 says so and the store dashboard lists the newest orders
-(`credit_allocation.uncovered_orders`, "Refunded money beyond the receipt",
+(`credit_allocation.blockers.uncovered_orders`, "Refunded money beyond the receipt",
 linking to the order list filtered by `books=beyond_receipt`). Staff clear an
 entry with the order action "Acknowledge receipt differences"
 (`acknowledge_uncovered`: sets `uncovered_acknowledged_at`, or
@@ -219,7 +219,7 @@ scales its allocation down by everything reversed (`free_reversed`) and is
 credited for what stands (`refund.amount` less `reversed_of(refund)`); a refund
 reversed in full gets no credit and a zero row. A credit already issued stands
 as the record of what was sent to AADE: the order gets a history note and the
-store dashboard an alert (`credit_allocation.reversed_credits`) until an
+store dashboard an alert (`credit_allocation.reversals.reversed_credits`) until an
 accountant cancels the document (its allocation is scaled all the same, because
 the goods that came back are what the provider really paid). A refund the
 RECEIPT was issued net of (its money moved before the receipt) and that the
@@ -234,7 +234,7 @@ with the same "Acknowledge receipt differences" action.
 MADE: a claim made before a duplicate payment existed owes goods credit
 whatever arrives while it is in flight; a refund nobody claimed is decided at
 its own ledger row. The randomized invariant test
-`tests/integration/order/test_credit_invariants.py` replays random sequences of
+`tests/integration/order/credit_allocation/test_invariants.py` replays random sequences of
 every event (payments, receipts, claims that succeed, time out or lose their
 answer, settlements by reconciliation, webhook or staff, declines, dashboard
 refunds, reversals, chargebacks and their decisions, gift card and points
@@ -253,7 +253,7 @@ the credit documents again), and what a chargeback took whose goods the
 customer kept is left out of it, so "goods kept" means no credit for that part,
 ever. A booked refund that a `RefundAttempt` later claims
 (`RefundService.book_refund`) drops its own allocation and the attempt's is
-scaled to what really moved (`credit_allocation.link_attempt`). The settlement
+scaled to what really moved (`credit_allocation.records.link_attempt`). The settlement
 of a closed order is the one credit without an allocation: it takes what the
 receipt still holds at every rate.
 

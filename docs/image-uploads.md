@@ -85,6 +85,9 @@ cap or pixel limit, or not an image). It is read only: it deletes, moves and
 re-encodes nothing. What to do with a store's file is the store owner's call.
 Stored files are never rewritten.
 
+A file no row uses any more is a different matter:
+[`docs/unreferenced-files.md`](unreferenced-files.md).
+
 ## The displayed size is stored
 
 The storefront states the size of the rendition the media service serves

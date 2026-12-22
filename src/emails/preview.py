@@ -27,7 +27,8 @@ from emails.recipients import Recipient
 from emails.registry import registry
 from emails.render import render
 from emails.types import EmailType, Owner, RenderEnv
-from order.emails import ORDER_EMAIL_KEYS, NothingToPreview, preview_object
+from order.emails.context import NothingToPreview
+from order.emails.previews import ORDER_EMAIL_KEYS, preview_object
 from order.models import Order
 
 logger = logging.getLogger(__name__)

@@ -1952,6 +1952,9 @@ msgstr "An AI app's save is credited to the app; only a person keeps a change fr
 msgid "An IP address is not a store domain; use a host name."
 msgstr "An IP address is not a store domain; use a host name."
 
+msgid "An account's cart is kept until you place your order, empty it or delete the account."
+msgstr "An account's cart is kept until you place your order, empty it or delete the account."
+
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 
@@ -5454,6 +5457,9 @@ msgstr "Every pay way offered for the chosen delivery (all of them while none is
 msgid "Every period the product's consumer price (VAT included, promotions that need nothing from the basket applied) was constant, oldest first. The period in force has no end date."
 msgstr "Every period the product's consumer price (VAT included, promotions that need nothing from the basket applied) was constant, oldest first. The period in force has no end date."
 
+msgid "Every reminder has a link for stopping them. If you shop without an account, you can also untick the box at the checkout."
+msgstr "Every reminder has a link for stopping them. If you shop without an account, you can also untick the box at the checkout."
+
 msgid "Every row is stored (it is real money), it is just not attributed. Open the admin list “ACS COD Payouts” and set the “Shipment” filter to “Matches no shipment, not reconciled”: each row there shows its voucher, amount, receiver and delivery date. Reconcile it against the ACS COD beneficiary report, then use “Mark as reconciled” to clear it from the dashboard."
 msgstr "Every row is stored (it is real money), it is just not attributed. Open the admin list “ACS COD Payouts” and set the “Shipment” filter to “Matches no shipment, not reconciled”: each row there shows its voucher, amount, receiver and delivery date. Reconcile it against the ACS COD beneficiary report, then use “Mark as reconciled” to clear it from the dashboard."
 
@@ -7965,6 +7971,9 @@ msgstr "How it was paid back"
 msgid "How it works"
 msgstr "How it works"
 
+msgid "How long it is kept."
+msgstr "How long it is kept."
+
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
@@ -7997,6 +8006,9 @@ msgstr "How the payout was accounted for (the off-system sale, the invoice, the 
 
 msgid "How to complete your payment"
 msgstr "How to complete your payment"
+
+msgid "How to stop the reminders."
+msgstr "How to stop the reminders."
 
 msgid "How you checked"
 msgstr "How you checked"
@@ -8185,6 +8197,12 @@ msgstr "If you didn't request this subscription, you can safely ignore this emai
 msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 msgstr "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 
+msgid "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
+msgstr "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
+
+msgid "If you have an account, you can also switch them off in its email preferences at any time."
+msgstr "If you have an account, you can also switch them off in its email preferences at any time."
+
 msgid "If you have any questions about your order, please contact our customer service team."
 msgstr "If you have any questions about your order, please contact our customer service team."
 
@@ -8202,6 +8220,16 @@ msgstr "If you have any questions, please contact our customer service team."
 
 msgid "If you have any questions, please contact our customer service."
 msgstr "If you have any questions, please contact our customer service."
+
+msgid "If you leave the checkout without completing your order, the store can remind you by email of the products in your cart. The reminder is a promotional message."
+msgstr "If you leave the checkout without completing your order, the store can remind you by email of the products in your cart. The reminder is a promotional message."
+
+#, python-format
+msgid "If you shop without an account and a reminder was sent to you, the proof of your consent is kept, with your address in a hashed form, for %(proof_days)s days after the last reminder, so that the store can demonstrate your consent (Article 7(1) GDPR) and limit how often it reminds the same address."
+msgstr "If you shop without an account and a reminder was sent to you, the proof of your consent is kept, with your address in a hashed form, for %(proof_days)s days after the last reminder, so that the store can demonstrate your consent (Article 7(1) GDPR) and limit how often it reminds the same address."
+
+msgid "If you shop without an account: only if you tick the box for these reminders at the checkout, that is only with your consent (Article 6(1)(a) GDPR and Article 11(1) of Greek Law 3471/2006). The box is optional, you find it unticked, and your order does not depend on it."
+msgstr "If you shop without an account: only if you tick the box for these reminders at the checkout, that is only with your consent (Article 6(1)(a) GDPR and Article 11(1) of Greek Law 3471/2006). The box is optional, you find it unticked, and your order does not depend on it."
 
 msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 msgstr "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
@@ -8742,6 +8770,9 @@ msgstr "Last error"
 
 msgid "Last event at"
 msgstr "Last event at"
+
+msgid "Last found unreferenced"
+msgstr "Last found unreferenced"
 
 msgid "Last lost answer at"
 msgstr "Last lost answer at"
@@ -13322,6 +13353,9 @@ msgstr "Remaining payment on this order"
 msgid "Remind a guest of the checkout they leave"
 msgstr "Remind a guest of the checkout they leave"
 
+msgid "Reminders about your cart"
+msgstr "Reminders about your cart"
+
 #, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Remove %(locale)s: the default locale's line is Store Description."
@@ -14326,8 +14360,8 @@ msgstr "Sent once, shortly before an unused gift card expires."
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
 
-msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
-msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
+msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Sent to confirm a subscription before it starts (double opt-in)."
@@ -16080,6 +16114,12 @@ msgstr "The cart is too large for the selected shipping method."
 msgid "The cart item the line is."
 msgstr "The cart item the line is."
 
+#, python-format
+msgid "The cart itself: if you shop without an account, it is deleted once it has not been used for %(days)s day."
+msgid_plural "The cart itself: if you shop without an account, it is deleted once it has not been used for %(days)s days."
+msgstr[0] "The cart itself: if you shop without an account, it is deleted once it has not been used for %(days)s day."
+msgstr[1] "The cart itself: if you shop without an account, it is deleted once it has not been used for %(days)s days."
+
 msgid "The cart ships free as it is: ``price`` is 0."
 msgstr "The cart ships free as it is: ``price`` is 0."
 
@@ -16763,6 +16803,9 @@ msgstr "The product's name when the line was created, in the order's language. I
 
 msgid "The products after promotions, plus shipping and the pay-way fee."
 msgstr "The products after promotions, plus shipping and the pay-way fee."
+
+msgid "The products and quantities in your cart, when you were last at the checkout and which reminder was last sent to you. If you shop without an account, also your email address, the language of the page and the proof of your consent: the sentence you agreed to, the date and time, your IP address and the identification of your browser (user agent)."
+msgstr "The products and quantities in your cart, when you were last at the checkout and which reminder was last sent to you. If you shop without an account, also your email address, the language of the page and the proof of your consent: the sentence you agreed to, the date and time, your IP address and the identification of your browser (user agent)."
 
 msgid "The promotion has ended"
 msgstr "The promotion has ended"
@@ -18153,6 +18196,15 @@ msgstr "Unpublish selected posts"
 msgid "Unrecovered Amount"
 msgstr "Unrecovered Amount"
 
+msgid "Unreferenced file"
+msgstr "Unreferenced file"
+
+msgid "Unreferenced files"
+msgstr "Unreferenced files"
+
+msgid "Unreferenced since"
+msgstr "Unreferenced since"
+
 msgid "Unseen"
 msgstr "Unseen"
 
@@ -18268,6 +18320,9 @@ msgstr "Upload one file to attach to a contact enquiry. Returns the id to send b
 
 msgid "Uploaded by (staff)"
 msgstr "Uploaded by (staff)"
+
+msgid "Uploaded files"
+msgstr "Uploaded files"
 
 msgid "Urgent"
 msgstr "Urgent"
@@ -18983,6 +19038,15 @@ msgstr "What happened"
 msgid "What is enforced"
 msgstr "What is enforced"
 
+#, python-format
+msgid "What is kept for the reminders is deleted when you place your order and, in any case, about %(days)s day after you were last at the checkout. If you shop without an account, your email address is deleted sooner, once the last reminder has been sent or you stop them."
+msgid_plural "What is kept for the reminders is deleted when you place your order and, in any case, about %(days)s days after you were last at the checkout. If you shop without an account, your email address is deleted sooner, once the last reminder has been sent or you stop them."
+msgstr[0] "What is kept for the reminders is deleted when you place your order and, in any case, about %(days)s day after you were last at the checkout. If you shop without an account, your email address is deleted sooner, once the last reminder has been sent or you stop them."
+msgstr[1] "What is kept for the reminders is deleted when you place your order and, in any case, about %(days)s days after you were last at the checkout. If you shop without an account, your email address is deleted sooner, once the last reminder has been sent or you stop them."
+
+msgid "What is kept."
+msgstr "What is kept."
+
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 
@@ -19316,6 +19380,9 @@ msgstr "Which standard product property this attribute is (for example Colour or
 msgid "Who moved the money: the payment provider's code, or the courier's cash-on-delivery code."
 msgstr "Who moved the money: the payment provider's code, or the courier's cash-on-delivery code."
 
+msgid "Who receives it and on which legal basis."
+msgstr "Who receives it and on which legal basis."
+
 msgid "Who receives the email"
 msgstr "Who receives the email"
 
@@ -19431,6 +19498,9 @@ msgstr "Withdrawal statement - Order #{order_id}"
 
 msgid "Withdrawals"
 msgstr "Withdrawals"
+
+msgid "Withdrawing your consent does not affect the lawfulness of what was sent before it. When you unsubscribe, the store keeps your choice, with your address in a hashed form, so that it does not send you another."
+msgstr "Withdrawing your consent does not affect the lawfulness of what was sent before it. When you unsubscribe, the store keeps your choice, with your address in a hashed form, so that it does not send you another."
 
 msgid "Withdrawn At"
 msgstr "Withdrawn At"

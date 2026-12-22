@@ -36,7 +36,7 @@ import logging
 
 from django.db import transaction
 
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_documents import request_credit_documents
 from order.models import Invoice, Order
 

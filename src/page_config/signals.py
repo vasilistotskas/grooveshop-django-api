@@ -44,8 +44,9 @@ _DISCLOSURE_SETTINGS = frozenset(SETTING_KEYS)
 )
 def purge_legal_disclosures_on_setting(sender, instance, **kwargs):
     """A setting a legal page states (the seller, the data protection
-    officer, myDATA, the agent-commerce switch) was saved: purge the
-    content pages after the commit.
+    officer, myDATA, the agent-commerce switch, the checkout reminders and
+    what they depend on) was saved: purge the content pages after the
+    commit.
 
     Only a store's own row: ``Setting`` is both shared and per store, and
     a row in the public schema is the platform's (one ``migrate`` writes

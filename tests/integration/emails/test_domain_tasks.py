@@ -37,9 +37,9 @@ from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import check_low_stock_products, send_product_alert_restock
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from tests.utils.staff import store_staff
 from user.factories.account import UserAccountFactory
@@ -224,7 +224,7 @@ class TestAbandonedCheckout:
     def test_a_switched_off_reminder_spends_its_step(self, tenant):
         """So the day it is switched on again sends no old reminder."""
         user = UserAccountFactory(num_addresses=0)
-        subscribed_to_newsletter(user)
+        bought_before(user)
         set_reminder_hours(2)
         visit = left_checkout(CartFactory(user=user, num_cart_items=0))
         switch_off(tenant, "cart.checkout_abandoned")

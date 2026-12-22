@@ -25,9 +25,9 @@ from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import send_product_alert_restock
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
@@ -120,7 +120,7 @@ class TestAfterTheImportOnlyTheRowDecides:
 
     def test_no_abandoned_checkout_mail(self, leaver):
         cart = CartFactory(user=leaver, num_cart_items=0)
-        subscribed_to_newsletter(leaver)
+        bought_before(leaver)
         set_reminder_hours(2)
         left_checkout(cart)
         run_migration()

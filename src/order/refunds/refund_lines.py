@@ -33,7 +33,7 @@ Shipping is split over the rates the way the receipt splits it
 (``order.accounting.taxation.order_vat_lines``: value apportionment, largest
 remainder), one piece per rate.
 
-:func:`plan_pieces` returns the *pieces* (``credit_allocation.Piece``: one
+:func:`plan_pieces` returns the *pieces* (``credit_allocation.pieces.Piece``: one
 per goods line or per shipping rate); ``RefundService`` lays them over the
 shares a refund is paid in and stores them as the shares' allocation.
 """
@@ -48,7 +48,7 @@ from uuid import UUID
 
 from django.utils.translation import gettext_lazy as _
 
-from order.accounting.credit_allocation import Piece
+from order.accounting.credit_allocation.pieces import Piece
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.checkout.discounts import CENT, discounted_line_gross
 from order.exceptions import PaymentError

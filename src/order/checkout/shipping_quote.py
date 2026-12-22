@@ -39,7 +39,8 @@ from shipping.exceptions import (
 )
 from shipping.interfaces import PickupPointUnfit, get_provider
 from shipping.utils import compute_total_weight_grams
-lazy from shipping.services import ShippingCharge, ShippingService
+lazy from shipping.policy import ShippingPolicy
+lazy from shipping.rates import ShippingCharge, ShippingRates
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +111,7 @@ class ShippingQuote:
             and shipping_kind == ShippingKind.HOME_DELIVERY.value
         ):
             shipping_provider_code = (
-                ShippingService.resolve_home_delivery_provider(
+                ShippingRates.resolve_home_delivery_provider(
                     country_id, weight_grams, region_id
                 )
             )
@@ -130,7 +131,7 @@ class ShippingQuote:
         ):
             return
         try:
-            ShippingService.assert_pickup_point_fits(
+            ShippingRates.assert_pickup_point_fits(
                 shipping.provider_code,
                 dict(shipping.location),
                 items=parcel_items,
@@ -165,7 +166,7 @@ class ShippingQuote:
         * a rate's ``free_shipping_threshold`` zeroes that carrier and
           kind once :func:`threshold_value` reaches it. Only rates that
           could take this cart count
-          (``ShippingService.free_threshold_rates``: the checkout gate,
+          (``ShippingPolicy.free_threshold_rates``: the checkout gate,
           the weight cap, the parcel size).
 
         The rates are judged for ``country_code``, or for the store's
@@ -186,7 +187,7 @@ class ShippingQuote:
         """
 
         country = (country_code or "").upper() or (
-            ShippingService.initial_country_code()
+            ShippingPolicy.initial_country_code()
         )
         if promotion_result.free_shipping:
             return FreeShippingProgress(
@@ -207,7 +208,7 @@ class ShippingQuote:
         # (cost to the shopper, promotion first on a tie, the route)
         routes: list[tuple[Decimal, int, FreeShippingProgress]] = []
         if country is not None:
-            rates = ShippingService.free_threshold_rates(
+            rates = ShippingPolicy.free_threshold_rates(
                 country,
                 weight_grams=compute_total_weight_grams(pairs),
                 items=pairs,
@@ -342,7 +343,7 @@ class ShippingQuote:
         )
 
         try:
-            return ShippingService.quote(
+            return ShippingRates.quote(
                 provider_code=shipping_provider_code,
                 kind=shipping_kind,
                 country_code=country_id,
@@ -402,13 +403,13 @@ class ShippingQuote:
         """Every delivery the store offers to ``country_id``, each at the
         price ``quote``'s cart would be charged for choosing it.
 
-        The rows are ``ShippingService.available_options``, priced with
+        The rows are ``ShippingRates.available_options``, priced with
         what :meth:`shipping_cost` prices an order with: the cart's
         :func:`threshold_value`, its parcel (gifts included), the region
         and a free-shipping promotion.
         """
 
-        return ShippingService.available_options(
+        return ShippingRates.available_options(
             country_code=country_id,
             order_value_amount=quote.free_threshold_value.amount,
             currency=quote.currency,

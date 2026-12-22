@@ -122,7 +122,7 @@ same and had nothing to say about whether a store shipped there at
 all — the gap that blocked offering BoxNow-to-Cyprus without also
 accepting Cyprus orders at the Greek flat rate.
 
-- **`ShippingService.active_rate(provider_code, kind, country_code,
+- **`ShippingRates.active_rate(provider_code, kind, country_code,
   region_id)`** is the single gate: an active provider, a registered
   adapter, the provider supporting `kind`, `is_kind_enabled(kind,
   country_code=...)` (ACS lockers: active stations synced for that
@@ -152,7 +152,7 @@ accepting Cyprus orders at the Greek flat rate.
   never from `totalPrice`. (Before, the fee compared items + shipping and
   free shipping the gross total, so a EUR 39.98 cart with both thresholds at
   EUR 40 paid shipping but not the fee.)
-- **`ShippingService.quote(...)`** is `assert_available` + pricing, and
+- **`ShippingRates.quote(...)`** is `assert_available` + pricing, and
   returns a `ShippingCharge`: the price, and `waived_by` when a rule took
   a real price to 0 (`promotion` for `free=True`, a free-shipping
   promotion, which still runs the gate; `threshold` for the rate's own).
@@ -217,7 +217,7 @@ accepting Cyprus orders at the Greek flat rate.
 - **`/shipping/free-shipping-info`** is the store's standing "free from
   X" promise, for a page with no cart to judge (a product page, a
   visitor who has added nothing). It defaults to
-  `ShippingService.initial_country_code()` (the first
+  `ShippingPolicy.initial_country_code()` (the first
   `shippable_country_codes()` entry) when no `country_code` is given,
   echoing whichever it used, and lists `free_threshold_rates(country)`.
 - **One distance to free shipping: the cart's `freeShippingProgress`.**
@@ -232,7 +232,7 @@ accepting Cyprus orders at the Greek flat rate.
     the engine judges a minimum;
   - a carrier's `free_shipping_threshold` zeroes that carrier once
     `threshold_value` reaches it; only
-    `ShippingService.free_threshold_rates(country, weight_grams, items)`
+    `ShippingPolicy.free_threshold_rates(country, weight_grams, items)`
     count: the `active_rate` gate, the weight cap and the parcel size,
     so a carrier that cannot take the parcel is no route.
 
@@ -255,7 +255,7 @@ accepting Cyprus orders at the Greek flat rate.
   limit: a threshold's distance is the shortfall in `threshold_value`;
   with a percentage promotion running, adding exactly that much in goods
   falls a little short, since the promotion grows with the cart.
-- **`ShippingService.offered_rates(country_code)`** is the one definition
+- **`ShippingRates.offered_rates(country_code)`** is the one definition
   of "the store ships this (provider, kind) to this country": an active
   provider that supports the kind, a registered adapter, the adapter's
   `is_kind_enabled` gate, and an active `ShippingRate`. `available_options`
@@ -275,7 +275,7 @@ accepting Cyprus orders at the Greek flat rate.
   so connecting or removing one shows after the TTL or a manual purge of
   the `shipping` surface.
 - **`GET /shipping/product/<product_id>`** is the product page's
-  "shipping from X": `ShippingService.product_shipping_from(product)`
+  "shipping from X": `ShippingPolicy.product_shipping_from(product)`
   prices a cart holding that one product and nothing else, as checkout
   would, for a shopper not known yet:
   - to `initial_country_code()`, the country checkout preselects;
@@ -324,7 +324,7 @@ accepting Cyprus orders at the Greek flat rate.
   the TTL.
 - **`GET /shipping/cart`** is the cart's "shipping from X", shown in the
   cart and its drawer while free shipping does not apply:
-  `ShippingService.cart_shipping_from(cart, user=...)` prices the cart as
+  `ShippingPolicy.cart_shipping_from(cart, user=...)` prices the cart as
   it is through the same `cheapest_delivery`, to `initial_country_code()`.
   Like checkout's quote it reads the lines once and evaluates the
   promotions (codes included) over those lines, so the value judged by
@@ -338,7 +338,7 @@ accepting Cyprus orders at the Greek flat rate.
 - **`?shippable=true` on `/country`** filters to
   `shippable_country_codes()`; always empty on the platform host,
   which has no tenant schema of its own to hold a rate.
-- **`ShippingService.resolve_home_delivery_provider(country_code)`**
+- **`ShippingRates.resolve_home_delivery_provider(country_code)`**
   picks the lowest-priority active home-delivery provider that has a
   rate for the country (or, with no country yet, the lowest-priority
   active one regardless), among the carriers checkout's gate takes
@@ -414,7 +414,7 @@ accepting Cyprus orders at the Greek flat rate.
      return the courier's message from `text`: the order's cancel view
      answers a refusal with it.
    - An email to the customer about its shipment is declared in its own
-     `emails.py` through `order.emails.shipment_email` (templates stay in
+     `emails.py` through `order.emails.customer.shipment_email` (templates stay in
      `emails/order/`; `shipping_acs.emails`, `shipping_boxnow.emails`).
    - The routing and scheduling hooks, so no `core` or `tenant` module names
      the carrier. `api_urlconf` is its storefront API's URL conf, mounted
@@ -459,7 +459,7 @@ accepting Cyprus orders at the Greek flat rate.
 ### 5.4 Operational alert emails (`src/shipping/alerts.py`)
 
 Merchant-operations mail is a set of email types (`ops.<kind>`, declared in
-`src/shipping/emails.py`, `src/shipping_acs/emails.py`, `src/order/emails.py`,
+`src/shipping/emails.py`, `src/shipping_acs/emails.py`, `src/order/emails/ops.py`,
 `src/giftcard/emails.py` and `src/product/emails.py`; see `docs/emails/types.md`,
 Operational alerts). They go through `send_email` to `store_operators()` (the
 store's contact and owner addresses; no `ADMINS` fallback, a store with

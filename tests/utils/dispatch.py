@@ -50,7 +50,12 @@ def apply_in(
 
 
 def trace_attempt(
-    store: Any, task: Any, args: Sequence[Any], *, retries: int
+    store: Any,
+    task: Any,
+    args: Sequence[Any],
+    kwargs: Mapping[str, Any] | None = None,
+    *,
+    retries: int,
 ) -> Any:
     """Run attempt number *retries* of *task* in *store* as a worker traces
     it: not eagerly, so a retry is published rather than run in place. Patch
@@ -61,7 +66,7 @@ def trace_attempt(
     return tracer(
         "attempt-id",
         args,
-        {},
+        kwargs or {},
         {
             "id": "attempt-id",
             "retries": retries,

@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+import time
+
 from django import db
 from django.db import transaction
 from django.http import HttpRequest
@@ -44,6 +46,8 @@ def report_browse_event(
         "quantity": quantity,
         "language": resolve_request_language(request),
         "event_id": visitor.event_id,
+        # When the visitor did it, not when the task runs.
+        "event_time": int(time.time()),
         "fbp": visitor.fbp,
         "fbc": visitor.fbc,
         "client_ip_address": visitor.client_ip_address,

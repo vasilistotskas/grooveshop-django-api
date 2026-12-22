@@ -17,7 +17,7 @@ from kombu.exceptions import OperationalError
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from core.monitored_task import safe_task_arguments
+from meta_capi import browse
 from meta_capi.models import MetaCapiEventLog
 from meta_capi.tasks import dispatch_browse_event
 from meta_capi.throttles import ViewContentThrottle
@@ -137,6 +137,19 @@ class TestViewContent:
                 {"id": str(product.pk), "quantity": 1, "item_price": 7.5}
             ],
         }
+
+    def test_it_is_dated_when_the_visitor_did_it(
+        self, store, product, meta_send, django_capture_on_commit_callbacks
+    ):
+        with (
+            mock.patch.object(browse, "time") as clock,
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            clock.time.return_value = 1_700_000_000.9
+            view(APIClient(), product.pk, storefront_headers())
+
+        [event] = sent_events(meta_send)
+        assert event.event_time == 1_700_000_000
 
     def test_the_final_price_is_used_without_an_effective_one(
         self, store, product, meta_send, django_capture_on_commit_callbacks
@@ -318,31 +331,6 @@ class TestViewContent:
         assert response.status_code == status.HTTP_202_ACCEPTED
         publish.assert_called_once()
         assert not DeferredDispatch.objects.exists()
-
-
-class TestTheTaskKeepsNoVisitorData:
-    def test_a_failure_stores_no_row_and_logs_masked_arguments(self):
-        # A stored result row keeps the arguments as sent, and the failure
-        # log shows them: neither may hold these.
-        assert dispatch_browse_event.store_errors_even_if_ignored is False
-        _, shown = safe_task_arguments(
-            dispatch_browse_event,
-            (),
-            {
-                "fbp": "fb.1.1.2",
-                "fbc": "fb.1.1.a",
-                "client_ip_address": "203.0.113.7",
-                "client_user_agent": "TestBrowser/1.0",
-                "product_id": 3,
-            },
-        )
-        assert shown == {
-            "fbp": "***",
-            "fbc": "***",
-            "client_ip_address": "***",
-            "client_user_agent": "***",
-            "product_id": "3",
-        }
 
 
 class TestAddToCart:

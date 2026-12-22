@@ -63,7 +63,9 @@ def test_server_error_and_rate_limit_are_transient(status):
     assert str(caught.value) == (
         f"Meta CAPI {status}: Service temporarily unavailable (fbtrace=AbC)"
     )
-    assert caught.value.__cause__ is exc
+    # The SDK's text quotes the request: nothing chains to it.
+    assert caught.value.__suppress_context__
+    assert caught.value.__cause__ is None
 
 
 def test_client_error_is_permanent_with_trace_and_user_message():
@@ -109,7 +111,8 @@ def test_a_payload_the_sdk_cannot_normalise_is_permanent_and_unsent():
     assert str(caught.value) == (
         "Meta CAPI payload rejected by the SDK normaliser (ValueError)"
     )
-    assert isinstance(caught.value.__cause__, ValueError)
+    assert caught.value.__suppress_context__
+    assert caught.value.__cause__ is None
     create_event.assert_not_called()
 
 

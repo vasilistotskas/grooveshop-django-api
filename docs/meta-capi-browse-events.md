@@ -66,14 +66,37 @@ account field, signed in or not.
 Per event: one message on the `celery` queue, one task, a few queries, one call
 to Meta and one `MetaCapiEventLog` row, kept
 `META_CAPI_EVENT_LOG_RETENTION_DAYS` days and swept with the other events'. The
-event id is unique in that table, so a repeat is not sent again.
+event id is unique in that table, so a repeat is not sent again. The event is
+dated when the request arrived, not when the task runs.
 
-The visitor's address, user agent and click ids are in the queued message and
-nowhere else:
+Each task also opens a database session of its own for the store's task lock
+(`tenant.celery.holding_store`), and a call to Meta may take
+`META_CAPI_TIMEOUT_SECONDS` on each of its three attempts. These tasks share
+the `celery` queue, and its worker slots, with the order emails: a slow Meta
+delays them when views are many. A queue of their own, with a worker to consume
+it, is the answer if that shows; it is a deployment change, not a setting.
+
+## When Meta fails
+
+A timeout, a `5xx` or a `429` is retried twice. A view raises one event, so a
+revoked token or a Meta outage would otherwise page once per view: neither a
+refusal nor the last failed attempt fails the task or logs an `ERROR`. Each
+writes its error on the event log row, and one `WARNING` a minute per worker
+process says events are not being sent.
+
+The visitor's address, user agent and click ids are in the queued message's body
+and nowhere else:
 
 - the log row's payload has them stripped, and names no user or order;
 - a broker outage drops the event (`tenant.celery.publish_or_drop`) instead of
   keeping it as a `DeferredDispatch`;
-- the task stores no failure row (`store_errors_even_if_ignored=False`) and its
-  failure log masks those arguments (`sensitive_kwargs`). The event log row
-  holds the error.
+- the task stores no failure row (`store_errors_even_if_ignored=False`);
+- those arguments are masked (`sensitive_kwargs`) in a failure log and in the
+  message's `kwargsrepr`, which Celery's task events carry to Flower;
+- no text of an SDK or connection error is logged or stored: it quotes the
+  whole request, and its URL holds the access token
+  (`src/meta_capi/client.py`).
+
+The signup event's task masks the same four values and stores no failure row.
+Unlike a view, a signup is kept as a `DeferredDispatch` when the broker is
+down, and its log row names the account.

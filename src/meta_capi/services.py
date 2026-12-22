@@ -334,10 +334,11 @@ def _new_event(
     user_data: Any,
     custom_data: Any | None,
     event_source_url: str,
+    event_time: int,
 ) -> Event:
     return Event(
         event_name=str(name),
-        event_time=int(time.time()),
+        event_time=event_time,
         event_id=event_id,
         event_source_url=event_source_url or None,
         action_source=_action_source_website(),
@@ -364,6 +365,7 @@ def build_purchase_event(order: Order) -> tuple[Event, str]:
     event = _new_event(
         name=StandardEvent.PURCHASE,
         event_id=event_id,
+        event_time=int(time.time()),
         user_data=_build_user_data(order),
         custom_data=_build_purchase_custom_data(order),
         event_source_url=_success_url_for_order(order),
@@ -381,6 +383,7 @@ def build_initiate_checkout_event(order: Order) -> tuple[Event, str]:
     event = _new_event(
         name=StandardEvent.INITIATE_CHECKOUT,
         event_id=event_id,
+        event_time=int(time.time()),
         user_data=_build_user_data(order),
         custom_data=_build_initiate_checkout_custom_data(order),
         event_source_url=_success_url_for_order(order),
@@ -406,6 +409,7 @@ def build_refund_event(
     event = _new_event(
         name="Refund",
         event_id=event_id,
+        event_time=int(time.time()),
         user_data=_build_user_data(order),
         custom_data=_build_refund_custom_data(order, amount),
         event_source_url=_success_url_for_order(order),
@@ -420,6 +424,7 @@ def build_browse_event(
     quantity: int,
     language: str,
     event_id: str,
+    event_time: int,
     fbp: str | None,
     fbc: str | None,
     client_ip_address: str | None,
@@ -440,6 +445,7 @@ def build_browse_event(
     return _new_event(
         name=name,
         event_id=event_id,
+        event_time=event_time,
         event_source_url=get_tenant_frontend_url(
             product.storefront_path, language=language
         ),
@@ -511,6 +517,7 @@ def build_complete_registration_event(
     event = _new_event(
         name=StandardEvent.COMPLETE_REGISTRATION,
         event_id=eid,
+        event_time=int(time.time()),
         user_data=user_data,
         custom_data=None,
         event_source_url=event_source_url or "",

@@ -1,5 +1,6 @@
-"""A profile photo leaves storage and the caches with its account, and with
-its replacement (``user.services.photo_removal``).
+"""A profile photo leaves storage and the caches with its account, and, on
+the next daily run, once the account replaced it
+(``user.services.photo_removal``).
 
 Django deletes rows, never files, so an erased customer's photo stayed in
 public storage, and so did every photo an account had replaced.
@@ -8,6 +9,7 @@ public storage, and so did every photo an account had replaced.
 from __future__ import annotations
 
 import io
+import logging
 import os
 from datetime import timedelta
 from functools import partial
@@ -18,13 +20,16 @@ import requests
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 from PIL import Image
 
 from core.cache import edge
 from core.net.safe_fetch import FetchedResponse
+from core.unreferenced_files import survey
+from tenant.models import Tenant, TenantDomain
 from tenant.storage import TenantFileSystemStorage
+from tests.utils.concurrency import in_thread
 from tests.utils.staff import store_tenant
 from user import tasks
 from user.factories.account import UserAccountFactory
@@ -103,6 +108,22 @@ def _purged(*names: str) -> tuple[str, dict]:
     return PURGE, {"prefixes": [f"{IMAGES}{name}" for name in names]}
 
 
+def _recorded() -> set[str]:
+    return set(PhotoRemoval.objects.values_list("name", flat=True))
+
+
+def _upload(user, width: int, height: int) -> None:
+    """Give *user* a photo of this size, as the API and the admin do."""
+    png = io.BytesIO()
+    Image.new("RGB", (width, height), "red").save(png, "PNG")
+    user.image = ContentFile(png.getvalue(), name="photo.png")
+    user.save()
+
+
+def _daily_run() -> dict:
+    return tasks.remove_profile_photos.apply().get()
+
+
 def _removed(*names: str) -> list[tuple[str, dict]]:
     """What the services are told, in this order."""
     return [(FLUSH, {"tenantSchema": "public"}), _purged(*names)]
@@ -151,17 +172,17 @@ def test_a_photo_uploaded_after_the_account_was_loaded_goes_too(
     services, storage, committed
 ):
     stale = _account()
+    first = stale.image.name
     current = User.objects.get(pk=stale.pk)
     with committed():
         current.image.save("new.jpg", ContentFile(b"new"))
     newest = current.image.name
-    services.calls.clear()
 
     with committed():
         anonymise_and_delete_user(stale)
 
     assert not storage.exists(newest)
-    assert services.calls == _removed(newest)
+    assert services.calls == _removed(first, newest)
 
 
 def test_a_file_that_cannot_be_removed_stays_recorded_until_it_can(
@@ -184,8 +205,7 @@ def test_a_file_that_cannot_be_removed_stays_recorded_until_it_can(
     assert [r.name for r in PhotoRemoval.objects.all()] == [name]
     assert services.calls == []
 
-    # What the daily sweep runs.
-    tasks.remove_profile_photos.apply().get()
+    _daily_run()
 
     assert not storage.exists(name)
     assert services.calls == _removed(name)
@@ -219,30 +239,192 @@ def test_the_record_stays_until_the_cached_copies_are_dropped(
     assert not PhotoRemoval.objects.exists()
 
 
-def test_a_replaced_photo_is_removed_and_the_new_one_kept(
+def test_replaced_and_cleared_photos_wait_for_the_daily_run(
+    services, storage, committed
+):
+    """A customer can change a photo at will, and removing one drops every
+    image the store has cached: one flush a day, however many changed."""
+    first, second = _account(), _account()
+    replaced, cleared = first.image.name, second.image.name
+
+    with committed():
+        first.image.save("second.png", ContentFile(b"second"))
+        second.image = None
+        second.save(update_fields=["image"])
+
+    assert services.calls == []
+    assert storage.exists(replaced)
+    assert _recorded() == {replaced, cleared}
+
+    _daily_run()
+
+    assert not storage.exists(replaced)
+    assert not storage.exists(cleared)
+    assert storage.exists(first.image.name)
+    assert services.calls == _removed(replaced, cleared)
+    assert _recorded() == set()
+
+
+def test_erasure_takes_the_photos_the_account_had_replaced_too(
     services, storage, committed
 ):
     user = _account()
     old = user.image.name
-
     with committed():
         user.image.save("second.png", ContentFile(b"second"))
-
-    assert not storage.exists(old)
-    assert storage.exists(user.image.name)
-    assert services.calls == _removed(old)
-
-
-def test_a_cleared_photo_is_removed(services, storage, committed):
-    user = _account()
-    old = user.image.name
+    newest = user.image.name
 
     with committed():
-        user.image = None
-        user.save(update_fields=["image"])
+        anonymise_and_delete_user(user)
 
     assert not storage.exists(old)
-    assert services.calls == _removed(old)
+    assert not storage.exists(newest)
+    assert services.calls == _removed(old, newest)
+
+
+@pytest.mark.parametrize("update_fields", [None, ["image", "first_name"]])
+def test_a_stale_save_keeps_the_photo_uploaded_meanwhile(
+    services, storage, committed, update_fields
+):
+    user = _account()
+    old = user.image.name
+    stale = User.objects.get(pk=user.pk)
+    with committed():
+        _upload(user, 30, 20)
+    newest = user.image.name
+
+    with committed():
+        stale.first_name = "Eleni"
+        stale.save(update_fields=update_fields)
+    _daily_run()
+
+    stored = User.objects.get(pk=user.pk)
+    assert (stored.first_name, stored.image.name) == ("Eleni", newest)
+    assert (stored.image_width, stored.image_height) == (30, 20)
+    assert storage.exists(newest)
+    assert not storage.exists(old)
+
+
+def test_a_photo_changed_on_a_stale_account_removes_the_one_it_replaced(
+    services, committed
+):
+    user = _account()
+    first = user.image.name
+    stale = User.objects.get(pk=user.pk)
+    with committed():
+        _upload(user, 3, 2)
+        _upload(stale, 5, 4)
+
+    stored = User.objects.get(pk=user.pk)
+    assert stored.image.name == stale.image.name
+    assert (stored.image_width, stored.image_height) == (5, 4)
+    assert _recorded() == {first, user.image.name}
+
+
+def test_a_photo_set_on_an_account_loaded_without_it_removes_the_old_one(
+    services, committed
+):
+    user = _account()
+    partial_row = User.objects.only("email").get(pk=user.pk)
+    with committed():
+        partial_row.image = None
+        partial_row.save()
+
+    assert not User.objects.get(pk=user.pk).image
+    assert _recorded() == {user.image.name}
+
+
+def test_refreshing_an_account_takes_its_stored_photo_as_its_own(
+    services, committed
+):
+    user = _account()
+    stale = User.objects.get(pk=user.pk)
+    with committed():
+        user.image.save("second.png", ContentFile(b"second"))
+        stale.refresh_from_db()
+        user.image.save("third.png", ContentFile(b"third"))
+        stale.save()
+
+    assert User.objects.get(pk=user.pk).image.name == user.image.name
+
+
+def test_a_photo_whose_save_was_rolled_back_is_written_by_the_next(
+    services, committed
+):
+    user = _account()
+    old = user.image.name
+    with committed(), pytest.raises(RuntimeError), transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        raise RuntimeError("later step failed")
+    assert User.objects.get(pk=user.pk).image.name == old
+
+    with committed():
+        user.save()
+
+    assert User.objects.get(pk=user.pk).image.name == user.image.name != old
+    assert _recorded() == {old}
+
+
+def test_a_photo_is_not_replaced_when_its_removal_cannot_be_recorded(
+    services, storage
+):
+    user = _account()
+    old = user.image.name
+    new = storage.save("uploads/users/new.jpg", ContentFile(b"new"))
+
+    user.image = new
+    with (
+        patch.object(
+            photo_removal,
+            "record_photo_removal",
+            side_effect=DatabaseError("lock timeout"),
+        ),
+        pytest.raises(DatabaseError, match="lock timeout"),
+    ):
+        user.save()
+
+    assert User.objects.get(pk=user.pk).image.name == old
+
+
+@pytest.mark.parametrize("with_a_photo", [False, True])
+def test_saving_an_account_erased_meanwhile_does_not_bring_it_back(
+    services, committed, with_a_photo
+):
+    user = _account()
+    stale = User.objects.get(pk=user.pk)
+    with committed():
+        anonymise_and_delete_user(user)
+
+    if with_a_photo:
+        stale.image = None
+    with pytest.raises(User.NotUpdated), transaction.atomic():
+        stale.save()
+
+    assert not User.objects.filter(pk=stale.pk).exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_photo_a_concurrent_upload_stored_is_the_one_recorded(services):
+    """The other upload commits while this save waits for the row: what this
+    save replaces is that photo, not the one it could read before."""
+    user = _account()
+    first = user.image.name
+    stale = User.objects.get(pk=user.pk)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        other = in_thread(
+            lambda: stale.image.save("third.png", ContentFile(b"third")),
+            failures,
+        )
+        waited = other.blocked_within(10)
+    other.finish(30)
+
+    assert failures == []
+    assert waited
+    assert User.objects.get(pk=user.pk).image.name == stale.image.name
+    assert _recorded() == {first, user.image.name}
 
 
 def test_saving_something_else_keeps_the_photo(services, storage, committed):
@@ -268,6 +450,150 @@ def test_a_photo_another_account_shows_is_kept(services, storage, committed):
     assert storage.exists(first.image.name)
     assert services.calls == []
     assert not PhotoRemoval.objects.exists()
+
+
+def test_a_shared_photo_whose_last_account_goes_during_the_run_is_removed(
+    services, storage, committed
+):
+    """The run set the photo aside for the account that showed it; that
+    account's erasure records it again, and the run must not drop that."""
+    first, last, other = _account(), _account(image=None), _account()
+    shared = first.image.name
+    User.objects.filter(pk=last.pk).update(image=shared)
+    anonymise_and_delete_user(first)
+    anonymise_and_delete_user(other)
+
+    def last_account_goes(schema_name):
+        anonymise_and_delete_user(User.objects.get(pk=last.pk))
+        return True
+
+    with patch(
+        "tenant.media_flush.flush_tenant_media", side_effect=last_account_goes
+    ):
+        photo_removal.remove_recorded_photos()
+
+    assert storage.exists(shared)
+    assert _recorded() == {shared}
+
+    _daily_run()
+
+    assert not storage.exists(shared)
+    assert _recorded() == set()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_run_waits_for_a_photo_being_recorded_again(services, storage):
+    first, last = _account(), _account(image=None)
+    shared = first.image.name
+    User.objects.filter(pk=last.pk).update(image=shared)
+    photo_removal.record_photo_removal(shared)
+    failures: list[BaseException] = []
+
+    # The erasure's own run is not what is tested.
+    with (
+        patch.object(tasks.remove_profile_photos, "apply_async"),
+        transaction.atomic(),
+    ):
+        User.objects.filter(pk=first.pk).delete()
+        run = in_thread(photo_removal.remove_recorded_photos, failures)
+        waited = run.blocked_within(10)
+    run.finish(30)
+
+    assert failures == []
+    assert waited
+    assert storage.exists(shared)
+    assert _recorded() == {shared}
+
+
+def _unset(settings, *names: str) -> None:
+    for name in names:
+        setattr(settings, name, "")
+
+
+_CLOUDFLARE = (
+    "CLOUDFLARE_PLATFORM_ZONE_ID",
+    "CLOUDFLARE_PLATFORM_API_TOKEN",
+    "CLOUDFLARE_PLATFORM_ZONE_NAME",
+)
+
+
+@pytest.mark.parametrize(
+    ("unset", "missed"),
+    [
+        ("MEDIA_STREAM_INTERNAL_SECRET", "the media service"),
+        ("CLOUDFLARE_PLATFORM_API_TOKEN", "assets.example.shop"),
+        ("own assets host", "assets.own.example"),
+    ],
+)
+def test_the_record_stays_while_a_copy_could_not_be_purged(
+    services, storage, committed, settings, caplog, unset, missed
+):
+    if unset == "own assets host":
+        TenantDomain.objects.create(
+            tenant=Tenant.objects.get(schema_name="public"),
+            domain=missed,
+            is_primary=False,
+        )
+    else:
+        _unset(settings, unset)
+    user = _account()
+    name = user.image.name
+
+    with (
+        caplog.at_level(logging.ERROR, "user.services.photo_removal"),
+        committed(),
+    ):
+        anonymise_and_delete_user(user)
+
+    assert not storage.exists(name)
+    record = PhotoRemoval.objects.get()
+    assert record.name == name
+    [error] = [
+        entry.getMessage()
+        for entry in caplog.records
+        if entry.levelno == logging.ERROR
+    ]
+    assert f"removals {record.pk} " in error
+    assert missed in error
+    assert name not in error
+
+
+@pytest.mark.parametrize(
+    "unset",
+    [_CLOUDFLARE, (*_CLOUDFLARE, "MEDIA_STREAM_INTERNAL_SECRET")],
+    ids=["no Cloudflare", "no Cloudflare and no media service"],
+)
+def test_no_record_stays_where_there_is_no_cloudflare(
+    services, storage, committed, settings, unset
+):
+    _unset(settings, *unset)
+    user = _account()
+
+    with committed():
+        anonymise_and_delete_user(user)
+
+    assert not storage.exists(user.image.name)
+    assert _recorded() == set()
+
+
+def test_a_missing_media_folder_is_a_failure_not_an_empty_one(
+    services, settings, tmp_path
+):
+    photo_removal.record_photo_removal("uploads/users/a.jpg")
+    settings.MEDIA_ROOT = str(tmp_path / "not-mounted")
+
+    with pytest.raises(FileNotFoundError):
+        _daily_run()
+    with pytest.raises(CommandError, match="public"):
+        call_command(
+            "remove_orphaned_profile_photos",
+            tenant="public",
+            stdout=io.StringIO(),
+            stderr=io.StringIO(),
+        )
+
+    assert _recorded() == {"uploads/users/a.jpg"}
+    assert services.calls == []
 
 
 def test_a_file_the_store_carries_is_not_the_accounts_to_remove(
@@ -344,6 +670,27 @@ def test_the_command_lists_and_only_removes_when_told(services, storage):
     assert storage.exists(shown)
     assert storage.exists(fresh)
     assert services.calls == _removed(left)
+
+
+def test_a_rolled_back_upload_is_found_and_a_recorded_photo_has_one_owner(
+    storage, settings, tmp_path
+):
+    """The weekly sweep of unused uploads (``core.unreferenced_files``) and
+    the command both see a file whose upload was rolled back. A recorded
+    photo is named by its record, so the sweep leaves it to its removal."""
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    user = _account(image=None)
+    with pytest.raises(RuntimeError), transaction.atomic():
+        user.image.save("me.jpg", ContentFile(b"photo"))
+        raise RuntimeError("later step failed")
+    rolled_back = user.image.name
+    recorded = storage.save("uploads/users/recorded.jpg", ContentFile(b"old"))
+    photo_removal.record_photo_removal(recorded)
+    then = (timezone.now() - timedelta(days=2)).timestamp()
+    os.utime(storage.path(rolled_back), (then, then))
+
+    assert [file.name for file in survey().unreferenced] == [rolled_back]
+    assert photo_removal.orphaned_photos() == [rolled_back]
 
 
 def test_the_command_goes_on_past_a_store_it_cannot_read_and_fails(services):

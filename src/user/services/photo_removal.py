@@ -2,22 +2,30 @@
 
 Django deletes rows, never their files, so a photo would outlive the account
 it belonged to (GDPR erasure), and every photo an account replaced would stay
-with nothing naming it, out of that erasure's reach. ``user.signals`` records
-each one (:func:`record_photo_removal`) and queues
-``user.tasks.remove_profile_photos``; the record goes only once the file is
-gone and media-stream and Cloudflare were told to drop their copies, so
-whatever fails is tried again, the daily sweep included.
+with nothing naming it, out of that erasure's reach. Each one is recorded
+(:func:`record_photo_removal`) in the transaction that drops the reference:
+by ``UserAccount.save`` when it is replaced, by ``user.signals`` when the
+account goes. ``user.tasks.remove_profile_photos`` removes what is recorded,
+at once after an erasure and daily otherwise: each run drops every image the
+store has cached, and any customer can change a photo at will.
+
+A record goes only once its file is gone and media-stream and Cloudflare
+dropped their copies, so whatever fails is tried again by the next run.
 """
 
 from __future__ import annotations
 
+import errno
 import logging
+import os
 from collections.abc import Sequence
 from datetime import timedelta
+from pathlib import Path
 
 from django import db
 from django.utils import timezone
 
+from core import retention
 from core.cache import edge
 from tenant import media_flush
 from tenant.models import Tenant
@@ -32,7 +40,17 @@ _UPLOAD_GRACE = timedelta(hours=1)
 
 
 def _storage():
-    return UserAccount._meta.get_field("image").storage
+    """Where the active store keeps its photos.
+
+    Raises without its media folder: a volume that is not mounted would
+    otherwise read as a store whose files are all gone.
+    """
+    storage = UserAccount._meta.get_field("image").storage
+    if not Path(storage.location).is_dir():
+        raise FileNotFoundError(
+            errno.ENOENT, os.strerror(errno.ENOENT), storage.location
+        )
+    return storage
 
 
 def record_photo_removal(name: str) -> bool:
@@ -43,31 +61,59 @@ def record_photo_removal(name: str) -> bool:
     """
     if not name.startswith(f"{USER_PHOTO_FOLDER}/"):
         return False
-    PhotoRemoval.objects.get_or_create(name=name)
+    # A photo recorded again moves ``updated_at``, which tells a run that read
+    # the record before that it is not the one to delete.
+    PhotoRemoval.objects.update_or_create(name=name)
     return True
 
 
-def _drop_cached_copies(names: Sequence[str]) -> None:
+def _drop_cached_copies(names: Sequence[str]) -> list[str]:
+    """Drop the copies the caches made of *names*; what could not be told to,
+    and may still serve them.
+
+    A cache nobody configured is one the environment does not have
+    (``edge.is_configured``). Where Cloudflare is, the media service behind
+    it has to be too.
+    """
     schema_name = db.connection.schema_name
-    media_flush.flush_tenant_media(schema_name)
-    # After the flush, never before: see edge.purge_media.
     tenant = Tenant.objects.filter(schema_name=schema_name).first()
-    if tenant is not None:
-        edge.purge_media(schema_name, edge.file_media_purges(tenant, names))
+    flushed = media_flush.flush_tenant_media(schema_name)
+    if not edge.is_configured(tenant):
+        return []
+    if tenant is None:
+        raise edge.EdgePurgeError(f"No tenant row for {schema_name}")
+    # After the flush, never before: see edge.purge_media.
+    missed = edge.purge_media_files(tenant, names)
+    return missed if flushed else ["the media service", *missed]
+
+
+def _forget(removals: Sequence[PhotoRemoval]) -> None:
+    """Delete the records as this run read them: one written again since (the
+    last account showing the photo went meanwhile) is still to be done."""
+    for removal in removals:
+        retention.delete_in_batches(
+            PhotoRemoval.objects.filter(
+                pk=removal.pk, updated_at=removal.updated_at
+            )
+        )
 
 
 def remove_recorded_photos() -> dict[str, int]:
     """Remove the recorded photos of the active schema.
 
-    ``stranded`` counts the files that could not be removed: their records
-    stay. Raises what the media service or Cloudflare answered when their
-    copies could not be dropped; every record then stays.
+    ``kept`` counts the records that stay for the next run: their file could
+    not be removed, or a host may still serve its copies. Raises what the
+    media service or Cloudflare answered when it failed, and when the store's
+    media folder is missing: the record of every photo to remove then stays.
     """
+    recorded = list(PhotoRemoval.objects.order_by("pk"))
+    if not recorded:
+        return {"removed": 0, "kept": 0}
     storage = _storage()
     removed: list[PhotoRemoval] = []
     shared: list[PhotoRemoval] = []
-    stranded = 0
-    for removal in PhotoRemoval.objects.order_by("pk"):
+    kept = 0
+    for removal in recorded:
         if UserAccount.objects.filter(image=removal.name).exists():
             shared.append(removal)
             continue
@@ -81,21 +127,29 @@ def remove_recorded_photos() -> dict[str, int]:
                 removal.pk,
                 exc.strerror,
             )
-            stranded += 1
+            kept += 1
             continue
         removed.append(removal)
-    if removed:
-        _drop_cached_copies([removal.name for removal in removed])
-    PhotoRemoval.objects.filter(
-        pk__in=[removal.pk for removal in (*removed, *shared)]
-    ).delete()
-    return {"removed": len(removed), "stranded": stranded}
+    _forget(shared)
+    if removed and (
+        missed := _drop_cached_copies([removal.name for removal in removed])
+    ):
+        logger.error(
+            "Profile photo removals %s are kept for the next run: the files "
+            "are gone, but their images could not be purged from %s",
+            ", ".join(str(removal.pk) for removal in removed),
+            ", ".join(missed),
+        )
+        return {"removed": 0, "kept": kept + len(removed)}
+    _forget(removed)
+    return {"removed": len(removed), "kept": kept}
 
 
 def orphaned_photos() -> list[str]:
     """The files of the active schema's photo folder that no account shows:
     left by erasures and replacements made before each was recorded. A folder
-    that cannot be read raises."""
+    that cannot be read raises, and so does a store without its media
+    folder."""
     storage = _storage()
     try:
         _folders, files = storage.listdir(USER_PHOTO_FOLDER)

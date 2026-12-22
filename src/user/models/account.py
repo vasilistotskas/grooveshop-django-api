@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import uuid
+from collections.abc import Iterable
+from functools import partial
 from pathlib import PurePosixPath
+from typing import Any
 
 from django.conf import settings
 from django.contrib.auth.models import (
@@ -9,7 +12,7 @@ from django.contrib.auth.models import (
     PermissionsMixin,
 )
 from django.contrib.postgres.indexes import BTreeIndex, GinIndex
-from django.db import models
+from django.db import models, router, transaction
 from django.db.models.functions import Now
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -26,11 +29,15 @@ from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
+lazy from user.services import photo_removal
 
 #: Where a store keeps the photos uploaded for its accounts. A file here
 #: belongs to the account that shows it and to nothing else, so it is removed
 #: with it (``user.services.photo_removal``).
 USER_PHOTO_FOLDER = "uploads/users"
+
+#: The photo and its size, which a save writes only when it changes the photo.
+_PHOTO_FIELDS = frozenset({"image", "image_width", "image_height"})
 
 
 def user_photo_upload_to(instance: UserAccount, filename: str) -> str:
@@ -248,6 +255,97 @@ class UserAccount(
             ),
             BTreeIndex(fields=["total_xp"], name="user_account_total_xp_ix"),
         ]
+
+    @classmethod
+    def from_db(cls, *args: Any, **kwargs: Any) -> UserAccount:
+        account = super().from_db(*args, **kwargs)
+        account._note_stored_photo()
+        return account
+
+    def refresh_from_db(
+        self,
+        using: str | None = None,
+        fields: Iterable[str] | None = None,
+        from_queryset: Any = None,
+    ) -> None:
+        if fields is not None:
+            fields = frozenset(fields)
+        super().refresh_from_db(
+            using=using, fields=fields, from_queryset=from_queryset
+        )
+        if fields is None or "image" in fields:
+            self._note_stored_photo()
+
+    def _note_stored_photo(self) -> None:
+        """Remember the photo this instance was loaded with. A deferred one
+        is noted when it loads (``refresh_from_db``)."""
+        if "image" in self.__dict__:
+            self._stored_photo = self.image.name or ""
+
+    def _photo_changed(self) -> bool:
+        """Whether this instance was given another photo since it was loaded,
+        or last saved one."""
+        if "image" not in self.__dict__:
+            return False
+        return not self.image._committed or (
+            (self.image.name or "") != self.__dict__.get("_stored_photo")
+        )
+
+    def save(
+        self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
+    ) -> None:
+        """Save, writing the photo only when this instance changed it.
+
+        An instance loaded before another request's upload still names the
+        photo that upload replaced. Written back, it would put a removed file
+        on the account and have the one in use removed. So an update names
+        its fields, and it raises ``NotUpdated`` for an account erased
+        meanwhile instead of inserting it again.
+
+        The photo an update replaces is recorded for removal in the same
+        transaction, read under the row's lock: it is the one the update
+        really replaces, not the one this instance was loaded with.
+        """
+        using = kwargs.get("using") or router.db_for_write(
+            type(self), instance=self
+        )
+        changed = self._photo_changed()
+        updates = not (
+            self._state.adding or self.pk is None or kwargs.get("force_insert")
+        )
+        if updates:
+            if update_fields is None:
+                deferred = self.get_deferred_fields()
+                update_fields = {
+                    field.name
+                    for field in self._meta.concrete_fields
+                    if not field.primary_key and field.attname not in deferred
+                }
+            if not changed:
+                update_fields = set(update_fields) - _PHOTO_FIELDS
+        if not changed or (
+            update_fields is not None and "image" not in update_fields
+        ):
+            super().save(update_fields=update_fields, **kwargs)
+            return
+        with transaction.atomic(using=using):
+            replaced = updates and (
+                type(self)
+                ._base_manager.using(using)
+                .select_for_update(no_key=True)
+                .filter(pk=self.pk)
+                .values_list("image", flat=True)
+                .first()
+            )
+            super().save(update_fields=update_fields, **kwargs)
+            stored = self.image.name or ""
+            if replaced and replaced != stored:
+                photo_removal.record_photo_removal(replaced)
+            # Once it commits: a photo whose save is rolled back is still a
+            # change the next save has to write.
+            transaction.on_commit(
+                partial(setattr, self, "_stored_photo", stored), using=using
+            )
 
     def __str__(self):
         """The person's name, because this is what STAFF read.

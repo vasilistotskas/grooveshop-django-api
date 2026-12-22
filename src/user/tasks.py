@@ -497,8 +497,9 @@ def purge_unconfirmed_guest_subscriptions(self) -> dict:
 )
 def remove_profile_photos() -> dict:
     """Remove the recorded profile photos of the active schema
-    (``user.services.photo_removal``). Queued when one is recorded, and a
-    periodic beat task for what that run could not finish."""
+    (``user.services.photo_removal``). Queued when an account is deleted,
+    and a daily beat task for the replaced ones and for what an earlier run
+    could not finish."""
     counts = photo_removal.remove_recorded_photos()
     logger.info("remove_profile_photos: %s", counts)
     return {"status": "success", **counts}

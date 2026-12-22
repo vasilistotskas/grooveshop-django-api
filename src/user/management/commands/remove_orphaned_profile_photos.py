@@ -56,4 +56,4 @@ class Command(TenantCommandMixin, BaseCommand):
             photo_removal.record_photo_removal(name)
         counts = photo_removal.remove_recorded_photos()
         self.stdout.write(f"    {counts['removed']} removed")
-        return not counts["stranded"]
+        return not counts["kept"]

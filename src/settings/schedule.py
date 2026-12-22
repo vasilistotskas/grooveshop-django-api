@@ -224,8 +224,8 @@ def get_celery_beat_schedule():
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
         "remove-profile-photos": {
-            # Fanout: profile photos of deleted accounts, and replaced ones,
-            # that the run queued with them could not finish removing.
+            # Fanout: the profile photos accounts replaced since yesterday,
+            # and what the run queued with a deleted account could not finish.
             "task": "tenant.tasks.fanout_remove_profile_photos",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },

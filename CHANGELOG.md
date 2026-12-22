@@ -3,6 +3,14 @@
 
 
 
+## v3.318.0 (2026-12-22)
+
+### Features
+
+* feat(meta-capi): report ViewContent and AddToCart from the server (#1188) ([`115e601`](https://github.com/vasilistotskas/grooveshop-django-api/commit/115e6016483675e8fa2e6c8d20474f13388a9ffc))
+
+* feat(blog): the blog cover crop is a store setting (#1187) ([`29668c3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/29668c3e15baefd3703807b56886377d5d36d3c2))
+
 ## v3.317.1 (2026-12-22)
 
 ### Documentation

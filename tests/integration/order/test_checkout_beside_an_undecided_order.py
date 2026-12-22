@@ -22,6 +22,7 @@ from extra_settings.models import Setting
 from cart.models.item import CartItem
 from cart.services import CartService
 from order.checkout.service import CheckoutService
+from order.enum.landed_payment import LandedPayment
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (
     CartNotReadyError,
@@ -36,6 +37,7 @@ from order.models.order import (
 )
 from order.payments import payment_hold
 from order.payments.service import PaymentSettlementService
+from order.payments.stripe_settlement import settle_landed_payment
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
 from pay_way.factories import PayWayFactory
@@ -239,8 +241,14 @@ class TestASlowPayment:
         return order
 
     @staticmethod
-    def _submitted(order: Order, event_id="evt_1") -> None:
-        """``checkout.session.completed`` with its payment "unpaid"."""
+    def _completed(
+        order: Order,
+        *,
+        event_id="evt_1",
+        payment_status="unpaid",
+        amount=0,
+    ) -> None:
+        """``checkout.session.completed`` of the session ``cs_1``."""
         handle_stripe_checkout_completed(
             sender=None,
             event=SimpleNamespace(
@@ -248,8 +256,10 @@ class TestASlowPayment:
                 data={
                     "object": {
                         "id": "cs_1",
-                        "payment_status": "unpaid",
+                        "payment_status": payment_status,
                         "payment_intent": "pi_1",
+                        "amount_total": amount,
+                        "currency": "eur",
                         "metadata": {"order_id": str(order.pk)},
                     }
                 },
@@ -271,7 +281,7 @@ class TestASlowPayment:
         earlier = self._order(checkout)
         extra = self._add_a_line(checkout)
 
-        self._submitted(earlier)
+        self._completed(earlier)
 
         assert list(checkout.cart.items.all()) == [extra]
         assert CartService.orders_awaiting_on(checkout.cart) == []
@@ -289,7 +299,7 @@ class TestASlowPayment:
         checkout = GuestCheckout()
         earlier = self._order(checkout)
         extra = self._add_a_line(checkout)
-        self._submitted(earlier)
+        self._completed(earlier)
         CartItem.objects.create(
             cart=checkout.cart, product=checkout.product, quantity=1
         )
@@ -346,7 +356,7 @@ class TestASlowPayment:
         """Kept while it is in flight, canceled once it failed."""
         checkout = GuestCheckout()
         earlier = self._order(checkout)
-        self._submitted(earlier)
+        self._completed(earlier)
         _overdue(earlier)
 
         with patch.object(
@@ -368,10 +378,110 @@ class TestASlowPayment:
         checkout = GuestCheckout()
         earlier = self._order(checkout)
 
-        self._submitted(earlier)
-        self._submitted(earlier, event_id="evt_2")
+        self._completed(earlier)
+        self._completed(earlier, event_id="evt_2")
 
         assert sum("takes days" in note for note in _notes(earlier)) == 1
+        earlier.refresh_from_db()
+        assert earlier.metadata[PAYMENT_SUBMITTED_KEY]["session_id"] == "cs_1"
+
+    # The debit of ``cs_1`` failed and the buyer opened ``cs_2``, which can
+    # still be paid: a late answer about ``cs_1`` says nothing of it.
+
+    @staticmethod
+    def _reopen(order: Order) -> None:
+        order.refresh_from_db()
+        order.metadata["stripe_checkout_session_id"] = "cs_2"
+        order.payment_status = PaymentStatus.FAILED
+        order.save(update_fields=["metadata", "payment_status"])
+
+    @staticmethod
+    def _session(status, payment_status, intent):
+        return SimpleNamespace(
+            id="cs_1",
+            status=status,
+            payment_status=payment_status,
+            payment_intent=SimpleNamespace(id="pi_1", status=intent),
+        )
+
+    def _assert_not_marked(self, checkout, order) -> None:
+        order.refresh_from_db()
+        assert PAYMENT_SUBMITTED_KEY not in order.metadata
+        assert order.payment_status == PaymentStatus.FAILED
+        assert [item.pk for item in checkout.cart.items.all()] == [
+            checkout.item.pk
+        ]
+        assert not any("takes days" in note for note in _notes(order))
+
+    def test_the_webhook_of_an_older_session_marks_nothing(self):
+        checkout = GuestCheckout()
+        earlier = self._order(checkout)
+        self._reopen(earlier)
+
+        self._completed(earlier)
+
+        self._assert_not_marked(checkout, earlier)
+        assert "evt_1" in str(earlier.metadata), "the event is processed"
+
+    def test_an_older_session_paid_late_still_settles_the_order(self):
+        checkout = GuestCheckout()
+        earlier = self._order(checkout)
+        self._reopen(earlier)
+        total = earlier.calculate_order_total_amount()
+
+        self._completed(
+            earlier, payment_status="paid", amount=int(total.amount * 100)
+        )
+
+        earlier.refresh_from_db()
+        assert earlier.is_paid
+        assert earlier.payment_id == "pi_1"
+
+    def test_the_sweep_reading_while_a_link_is_opened_marks_nothing(self):
+        checkout = GuestCheckout()
+        earlier = self._order(checkout)
+
+        def retrieve(*_args, **_kwargs):
+            self._reopen(Order.objects.get(pk=earlier.pk))
+            return self._session("complete", "unpaid", "processing")
+
+        with patch.object(stripe.checkout.Session, "retrieve", retrieve):
+            landed = settle_landed_payment(earlier)
+
+        assert landed == LandedPayment.UNSETTLED
+        self._assert_not_marked(checkout, earlier)
+
+    def test_a_checkout_reading_while_a_link_is_opened_ends_that_link(self):
+        """The reading was of ``cs_1``: the next round reads ``cs_2``."""
+        checkout = GuestCheckout()
+        earlier = self._order(checkout)
+        sessions = {"cs_1": self._session("complete", "unpaid", "processing")}
+
+        def retrieve(reference, params):
+            if reference == "cs_1" and "cs_2" not in sessions:
+                self._reopen(Order.objects.get(pk=earlier.pk))
+                sessions["cs_2"] = self._session("open", "unpaid", "")
+            return sessions[reference]
+
+        def expire(reference):
+            sessions[reference].status = "expired"
+
+        client = SimpleNamespace(
+            v1=SimpleNamespace(
+                checkout=SimpleNamespace(
+                    sessions=SimpleNamespace(retrieve=retrieve, expire=expire)
+                )
+            )
+        )
+
+        with patch.object(stripe, "StripeClient", return_value=client):
+            new = checkout.order(pay_way=self.stripe, street="Stadiou")
+
+        assert sessions["cs_2"].status == "expired"
+        assert _unpaid() == [new.pk]
+        earlier.refresh_from_db()
+        assert earlier.status == OrderStatus.CANCELED
+        assert PAYMENT_SUBMITTED_KEY not in earlier.metadata
 
 
 def test_the_charge_flagged_is_never_canceled_later_either():

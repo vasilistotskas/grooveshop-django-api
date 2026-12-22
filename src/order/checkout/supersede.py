@@ -196,13 +196,13 @@ def end_payments(
     )
     seen = {order.pk: _open_payment(order) for order in orders}
     readings = {order.pk: _read(order, budget) for order in orders}
-    if _slow_payment_recorded(readings):
+    if _slow_payment_recorded(readings, seen):
         return {}
     for order in orders:
         reading = readings[order.pk]
         if reading.standing == PaymentStanding.PAYABLE:
             reading = _end(order, reading, budget)
-            if _slow_payment_recorded({order.pk: reading}):
+            if _slow_payment_recorded({order.pk: reading}, seen):
                 return {}
             if reading.standing != PaymentStanding.ENDED:
                 raise PaymentInProgressError(
@@ -212,16 +212,20 @@ def end_payments(
     return seen
 
 
-def _slow_payment_recorded(readings: Mapping[int, PaymentReading]) -> bool:
-    """Record each payment submitted to a slow method; True when there was
-    one."""
+def _slow_payment_recorded(
+    readings: Mapping[int, PaymentReading], seen: Mapping[int, OpenPayment]
+) -> bool:
+    """Record each payment submitted to a slow method, for the session that
+    was read (*seen*); True when there was one."""
     submitted = [
         order_id
         for order_id, reading in readings.items()
         if reading.standing == PaymentStanding.SUBMITTED
     ]
     for order_id in submitted:
-        PaymentSettlementService.note_payment_submitted(order_id)
+        PaymentSettlementService.note_payment_submitted(
+            order_id, session_id=seen[order_id].checkout_session
+        )
     return bool(submitted)
 
 

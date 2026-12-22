@@ -129,9 +129,16 @@ def handle_stripe_checkout_completed(sender, **kwargs):
                 order.save(update_fields=["metadata"])
                 return
 
+            if not PaymentSettlementService.record_payment_submitted(
+                order, cart, session_id=session_id
+            ):
+                # An older session's: the order's payment is the link
+                # opened since, and its state is not this event's to write.
+                order.save(update_fields=["metadata"])
+                return
+
             order.payment_status = PaymentStatus.PENDING
             order.save(update_fields=["payment_status", "metadata"])
-            PaymentSettlementService.record_payment_submitted(order, cart)
 
             logger.warning(
                 "Checkout session completed but payment is unpaid: %s",

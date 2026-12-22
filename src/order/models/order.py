@@ -90,9 +90,10 @@ PAYMENTS_AFTER_CANCEL_KEY = "payments_after_cancel"
 
 # ``Order.metadata`` key set when the buyer submitted a payment that takes
 # days to land or fail (a bank debit, ``PaymentSettlementService.
-# record_payment_submitted``), with its time; taken off when a new payment
-# link is opened. The order stays PENDING, so the sweep keeps reading it.
-PAYMENT_SUBMITTED_KEY = "payment_submitted_at"
+# record_payment_submitted``): the Checkout Session it was submitted in, which
+# is the one the order holds, and when. Taken off when a new payment link is
+# opened. The order stays PENDING, so the sweep keeps reading it.
+PAYMENT_SUBMITTED_KEY = "payment_submitted"
 
 # ``Order.metadata`` key set once the order's lines were taken out of its
 # cart before it was paid, so its settlement does not take them again from

@@ -6,13 +6,21 @@ already has, which is the one kept.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
+from decimal import Decimal
 
 import pytest
+from django.db import transaction
+from django.test import RequestFactory
+from django.urls import reverse
+from django.utils import timezone
+from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
 
 from cart.factories import CartItemFactory
 from cart.models import Cart, CheckoutVisit
+from cart.services import CartService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.inventory.reservations import StockReservations
@@ -21,22 +29,25 @@ from order.models.stock_reservation import StockReservation
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
-from promotion.enum import PromotionTrigger
+from promotion.enum import TargetScope
 from promotion.factories.promotion import PromotionFactory
 from promotion.models import CartPromotionCode, PromotionCode
 from tests.utils.checkout_reminders import left_checkout, set_reminder_hours
-from tests.utils.concurrency import race
+from tests.utils.concurrency import in_thread, race, wait_for_a_blocked_backend
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
-URL = "/api/v1/cart/claim"
+URL = reverse("cart-claim")
+DAY = timedelta(days=1)
 
 
 @pytest.fixture(autouse=True)
 def _cart_on(db):
-    switch_store_settings(CART_ENABLED=True, CATALOGUE_ENABLED=True)
+    switch_store_settings(
+        CART_ENABLED=True, CATALOGUE_ENABLED=True, PROMOTIONS_ENABLED=True
+    )
 
 
 def _product(stock: int = 50):
@@ -74,13 +85,28 @@ def _lines(cart: Cart) -> dict[int, int]:
     return dict(cart.items.values_list("product_id", "quantity"))
 
 
-def _coupon(cart: Cart, code: str) -> None:
+def _coupon(cart: Cart, code: str, *, assigned_to=None, **promotion) -> None:
     CartPromotionCode.objects.create(
         cart=cart,
         code=PromotionCode.objects.create(
-            promotion=PromotionFactory(trigger=PromotionTrigger.CODE), code=code
+            promotion=PromotionFactory(**promotion),
+            code=code,
+            assigned_to=assigned_to,
         ),
     )
+
+
+def _sign_in(guest: Cart, user) -> None:
+    client = APIClient()
+    client.force_authenticate(user)
+    response = client.get(
+        reverse("cart-detail"), headers={"X-Cart-Id": str(guest.uuid)}
+    )
+    assert response.status_code == status.HTTP_200_OK
+
+
+def _claim_signed_in(link: Cart, user) -> None:
+    assert _claim(link.uuid, user=user).status_code == status.HTTP_200_OK
 
 
 def _codes(cart: Cart) -> list[str]:
@@ -179,23 +205,26 @@ class TestAGuestWithProducts:
         assert not CheckoutVisit.objects.exists()
 
     @pytest.mark.parametrize(
-        ("mine", "links", "kept"),
-        [
-            ("MINE", "LINKS", ["MINE"]),
-            (None, "LINKS", ["LINKS"]),
-            ("MINE", None, ["MINE"]),
-        ],
+        ("held", "linked", "left", "merged"),
+        [(5, 1, 5, False), (4, 3, 5, True), (6, 1, 5, False)],
     )
-    def test_one_code_is_left(self, mine, links, kept):
-        own, link = _cart((_product(), 1)), _cart((_product(), 1))
-        if mine:
-            _coupon(own, mine)
-        if links:
-            _coupon(link, links)
+    def test_merged_says_whether_the_stock_left_room(
+        self, held, linked, left, merged
+    ):
+        product = _product(stock=5)
+        link, own = _cart((product, linked)), _cart((product, held))
 
-        _claim(link.uuid, own=own)
+        response = _claim(link.uuid, own=own)
 
-        assert _codes(own) == kept
+        assert response.json()["merged"] is merged
+        assert _lines(own) == {product.id: left}
+
+    def test_merged_counts_a_new_product_beside_a_full_one(self):
+        full, new = _product(stock=5), _product()
+        link, own = _cart((full, 1), (new, 1)), _cart((full, 5))
+
+        assert _claim(link.uuid, own=own).json()["merged"] is True
+        assert _lines(own) == {full.id: 5, new.id: 1}
 
     def test_a_link_whose_cart_was_emptied_adds_nothing(self):
         product = _product()
@@ -331,6 +360,46 @@ class TestASignedInShopper:
         assert response.json()["cart"]["uuid"] == str(account.uuid)
         assert _lines(account) == {product.id: 1}
 
+    @pytest.mark.parametrize("empty", [False, True])
+    def test_a_link_in_the_header_too_says_what_the_request_did(
+        self, user, empty
+    ):
+        """The cart in X-Cart-Id joins the account's before the claim runs."""
+        one, two = _product(), _product()
+        link = _cart((one, 1))
+        own = _cart(*([] if empty else [(two, 2)]), user=user)
+
+        first = _claim(link.uuid, own=link, user=user).json()
+        again = _claim(link.uuid, own=link, user=user).json()
+
+        assert (first["merged"], again["merged"]) == (not empty, False)
+        assert first["cart"]["uuid"] == again["cart"]["uuid"] == str(own.uuid)
+        assert _lines(own) == ({one.id: 1} if empty else {one.id: 1, two.id: 2})
+
+    def test_another_cart_in_the_header_is_not_the_links(self, user):
+        """It joins the account's too, but the link was gone before."""
+        header = _cart((_product(), 1))
+        _cart((_product(), 1), user=user)
+
+        response = _claim(uuid.uuid4(), own=header, user=user)
+
+        assert response.json()["merged"] is False
+
+    def test_a_cart_another_request_made_meanwhile_is_theirs(self, user):
+        """The same click sent twice, by an account with no cart yet: the
+        second request looked for one before the first had made it."""
+        product = _product()
+        link = _cart((product, 1))
+        request = RequestFactory().post(URL)
+        request.user = user
+        second = CartService(request)
+        assert second.cart is None
+        _claim(link.uuid, user=user)
+
+        claimed = second.claim(link.uuid)
+
+        assert claimed == (Cart.objects.get(user=user), False)
+
     def test_a_dead_link_makes_no_cart_for_an_account_without_one(self, user):
         response = _claim(uuid.uuid4(), user=user)
 
@@ -338,32 +407,127 @@ class TestASignedInShopper:
         assert not Cart.objects.filter(user=user).exists()
 
 
-class TestTheSignInMerge:
-    """What the claim shares with it (``CartService.merge_carts``)."""
+#: What makes a code what the tests below call it. The carts hold a few cheap
+#: products of no category.
+CODES = {
+    "works": {},
+    "is over": {"starts_at": -60, "ends_at": -30},
+    "needs more": {"min_subtotal": Money(Decimal(100_000), "EUR")},
+    "is another's": {},
+    "is for other products": {"target_scope": TargetScope.PRODUCTS},
+}
 
-    def _sign_in(self, guest: Cart, user) -> None:
-        client = APIClient()
-        client.force_authenticate(user)
-        response = client.get(
-            "/api/v1/cart", headers={"X-Cart-Id": str(guest.uuid)}
-        )
-        assert response.status_code == status.HTTP_200_OK
+
+@pytest.mark.parametrize("merge", [_sign_in, _claim_signed_in])
+class TestTheCodeOfAMergedCart:
+    """``CouponService.merge``: one code is left, never the merged cart's when
+    an order would be refused for it."""
+
+    def _attach(self, cart: Cart, code: str, kind: str | None) -> None:
+        if kind is None:
+            return
+        terms = {
+            name: timezone.now() + value * DAY
+            if name.endswith("_at")
+            else value
+            for name, value in CODES[kind].items()
+        }
+        if kind == "is another's":
+            terms["assigned_to"] = UserAccountFactory(num_addresses=0)
+        _coupon(cart, code, **terms)
 
     @pytest.mark.parametrize(
-        ("account", "kept"), [(None, ["GUESTS"]), ("ACCOUNT", ["ACCOUNT"])]
+        ("own", "guests", "left"),
+        [
+            (None, "works", "GUESTS"),
+            (None, "is for other products", "GUESTS"),
+            (None, "is another's", None),
+            (None, "is over", None),
+            (None, "needs more", None),
+            ("works", None, "OWN"),
+            ("works", "works", "OWN"),
+            ("is for other products", "works", "OWN"),
+            ("is over", "works", "GUESTS"),
+            ("is another's", "works", "GUESTS"),
+            ("needs more", "works", "GUESTS"),
+            ("needs more", "is over", "OWN"),
+            ("is over", "is another's", "OWN"),
+            ("is over", None, "OWN"),
+        ],
     )
-    def test_a_guests_code_follows_unless_the_account_has_one(
-        self, account, kept
-    ):
+    def test_which_code_is_left(self, merge, own, guests, left):
         user = UserAccountFactory(num_addresses=0)
-        guest, own = _cart((_product(), 1)), _cart(user=user)
+        one, two = _product(), _product()
+        guest, account = _cart((one, 1)), _cart((two, 1), user=user)
+        self._attach(account, "OWN", own)
+        self._attach(guest, "GUESTS", guests)
+        before = list(account.applied_codes.values_list("pk", flat=True))
+
+        merge(guest, user)
+
+        assert _codes(account) == ([left] if left else [])
+        if left == "OWN":
+            kept = list(account.applied_codes.values_list("pk", flat=True))
+            assert kept == before
+        # Whatever became of the codes, the products were merged.
+        assert _lines(account) == {one.id: 1, two.id: 1}
+        assert not Cart.objects.filter(pk=guest.pk).exists()
+
+    def test_a_minimum_is_judged_on_the_merged_products(self, merge):
+        """Neither cart reaches it alone."""
+        user = UserAccountFactory(num_addresses=0)
+        product = _product()
+        guest, account = _cart((product, 1)), _cart((product, 1), user=user)
+        price = product.final_price.amount
+        _coupon(account, "OWN", min_subtotal=Money(price * 2, "EUR"))
         _coupon(guest, "GUESTS")
-        if account:
-            _coupon(own, account)
 
-        self._sign_in(guest, user)
+        merge(guest, user)
 
-        assert _codes(own) == kept
+        assert _codes(account) == ["OWN"]
+
+    def test_a_code_that_cannot_be_judged_is_left_behind(self, merge):
+        switch_store_settings(PROMOTIONS_ENABLED=False)
+        user = UserAccountFactory(num_addresses=0)
+        guest, account = _cart((_product(), 1)), _cart(user=user)
+        _coupon(guest, "GUESTS")
+
+        merge(guest, user)
+
+        assert _codes(account) == []
+
+    def test_no_code_joins_a_cart_left_without_products(self, merge):
+        user = UserAccountFactory(num_addresses=0)
+        guest, account = _cart(), _cart(user=user)
+        _coupon(guest, "GUESTS")
+
+        merge(guest, user)
+
+        assert _codes(account) == []
+
+
+class TestTheCodeOfAGuestsMergedCart:
+    def test_it_is_judged_as_when_a_guest_types_it(self):
+        """Nobody knows who they are yet: the checkout does."""
+        own, link = _cart((_product(), 1)), _cart((_product(), 1))
+        _coupon(link, "LINKS", assigned_to=UserAccountFactory(num_addresses=0))
+
+        _claim(link.uuid, own=own)
+
+        assert _codes(own) == ["LINKS"]
+
+    def test_one_that_is_over_gives_way(self):
+        own, link = _cart((_product(), 1)), _cart((_product(), 1))
+        _coupon(own, "MINE", ends_at=timezone.now() - DAY)
+        _coupon(link, "LINKS")
+
+        _claim(link.uuid, own=own)
+
+        assert _codes(own) == ["LINKS"]
+
+
+class TestTheSignInMerge:
+    """What the claim shares with it (``CartService.merge_carts``)."""
 
     def test_an_order_that_moves_lifts_the_stock_cap_once(self):
         """2 left, and 2 more out of the stock for the guest's unpaid
@@ -373,7 +537,7 @@ class TestTheSignInMerge:
         guest, own = _cart((product, 5)), _cart((product, 5), user=user)
         _waiting_order(guest, product, 2)
 
-        self._sign_in(guest, user)
+        _sign_in(guest, user)
 
         assert _lines(own) == {product.id: 4}
 
@@ -408,3 +572,53 @@ def test_two_carts_claiming_each_other_lose_no_line():
     assert results == [status.HTTP_200_OK] * 2
     [kept] = Cart.objects.all()
     assert _lines(kept) == {one.id: 1, two.id: 2}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_account_without_a_cart_opens_the_link_twice_at_once():
+    """Both requests make the account's cart: the second waits for the first
+    and finds it, the link's products in it."""
+    user, product = UserAccountFactory(num_addresses=0), _product()
+    link = _cart((product, 1))
+    answers: list[int] = []
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        assert _claim(link.uuid, user=user).status_code == status.HTTP_200_OK
+        second = in_thread(
+            lambda: answers.append(_claim(link.uuid, user=user).status_code),
+            failures,
+        )
+        wait_for_a_blocked_backend(timeout=10)
+    second.finish(timeout=30)
+
+    assert not failures, failures
+    assert answers == [status.HTTP_200_OK]
+    assert _lines(Cart.objects.get(user=user)) == {product.id: 1}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_account_whose_cart_is_ordered_meanwhile_gets_the_links_products():
+    user, product = UserAccountFactory(num_addresses=0), _product()
+    link, own = _cart((product, 1)), _cart((_product(), 1), user=user)
+    answers: list[dict] = []
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        Cart.objects.select_for_update().get(pk=own.pk)
+        claiming = in_thread(
+            lambda: answers.append(_claim(link.uuid, user=user).json()),
+            failures,
+        )
+        # It waits for the row, and the order takes the cart with it.
+        wait_for_a_blocked_backend(timeout=10)
+        own.delete()
+    claiming.finish(timeout=30)
+
+    assert not failures, failures
+    account = Cart.objects.get(user=user)
+    assert account.pk != own.pk
+    [answer] = answers
+    assert answer["merged"] is False
+    assert answer["cart"]["uuid"] == str(account.uuid)
+    assert _lines(account) == {product.id: 1}

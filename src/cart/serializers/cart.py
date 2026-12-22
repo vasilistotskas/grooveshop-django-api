@@ -139,9 +139,8 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         read_only=True,
         help_text=_(
             "Whether a guest asked, for this cart, to be reminded of the "
-            "checkout and has not taken it back: the store holds an address "
-            "for it, which is never served. Always false for an account's "
-            "cart."
+            "checkout and has not taken it back. It says nothing of whether "
+            "a reminder will be sent. Always false for an account's cart."
         ),
     )
     b2b_pricing = serializers.SerializerMethodField(
@@ -844,8 +843,9 @@ class CartClaimSerializer(serializers.Serializer):
     )
     merged = serializers.BooleanField(
         help_text=_(
-            "Whether the link's products were added to a cart of the "
-            "shopper's that held some already."
+            "Whether this request added products of the link to a cart of "
+            "the shopper's that held some already: a product of its own, or "
+            "more of one. False when the stock left no room for more."
         ),
     )
 

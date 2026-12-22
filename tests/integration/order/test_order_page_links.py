@@ -22,7 +22,9 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from order.accounting.invoicing import _verification_url
+from order.accounting.receipt_render import (
+    _verification_url,
+)
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice

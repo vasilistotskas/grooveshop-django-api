@@ -138,7 +138,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   own number first), as does any other change of the order's tracking (its
   first number, or a voucher recorded over a number staff typed), whose receiver
   (`issue_receipt_when_the_shipment_is_live`) calls
-  `order.tasks.fiscal.issue_receipt_for_pickup`: `generate_order_invoice` is queued
+  `order.tasks.receipts.issue_receipt_for_pickup`: `generate_order_invoice` is queued
   while `issues_automatically()`. A store that issues by hand issues it from
   the order ("Issue receipt (myDATA)") before handing the parcel over.
   **Shipping never waits for myDATA**: the voucher, the pickup list and the
@@ -202,7 +202,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   moved on to another send before it claimed reads the row and looks it
   up again.
   Before any document that may be registered is sent again (SUBMITTED, or
-  undecided) its MARK is looked up (`service.look_up_mark`:
+  undecided) its MARK is looked up (`lookup.look_up_mark`:
   `RequestTransmittedDocs` by its uid, the 228 recovery), asked with the
   AADE configuration and seller VAT the resend goes with; what the lookup
   concludes of the send the row records is written with the claim of the
@@ -234,7 +234,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   `movement.stamp_if_left_unregistered`, on the receipt's row held under
   its lock: by `movement.parcel_left_unregistered` (in
   `handle_order_shipped`, which then sends it at once), where a send's
-  answer is missed after the parcel left (`service._persist_send_error`),
+  answer is missed after the parcel left (`persistence.persist_send_error`),
   and by every claim of a send, so whichever comes second stamps it and no
   send claimed meanwhile is ever stamped. A sender that built the document
   before the stamp landed (it was looking the MARK up) finds it when it
@@ -307,7 +307,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   - **Set aside.** The one path that cancels an order
     (`OrderLifecycleService._cancel_order_locked`) sets the receipt aside under its
     lock on the order row, before the save that asks for the credits
-    (`invoicing.hold_receipt_for_cancel`: `Invoice.cancel_requested_at`, for
+    (`receipt_rules.hold_receipt_for_cancel`: `Invoice.cancel_requested_at`, for
     a carrier order that has not shipped, only while the platform issues
     the store's receipts). Credits are created under the same lock and wait
     while it is set (`create_pending_credits`), and the email task reads it
@@ -354,7 +354,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     network set, which `MyDataTransportError`, a `ConnectionError`, is in),
     then by the sweep. Before any receipt goes the credit path, AADE is
     asked whether it already holds a cancellation of it
-    (`service.find_cancellation_mark`: `RequestTransmittedDocs` from its
+    (`lookup.find_cancellation_mark`: `RequestTransmittedDocs` from its
     MARK within a day either side of its issue date, every page of that
     window read, never a page count: the document's `cancelledByMark` or
     `cancelledInvoicesDoc`; a document AADE does not list concludes

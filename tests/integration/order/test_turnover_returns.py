@@ -20,7 +20,10 @@ from order.models import PaymentTransaction
 from order.payments.ledger_entries import LedgerEntries
 from order.refunds.service import RefundService
 from order.reporting.turnover import Bucket, figures
-from tests.integration.order.test_mydata_lifecycle import _eur, _order
+from tests.utils.mydata_lifecycle import (
+    eur,
+    paid_receipt_order,
+)
 from tests.utils.turnover import snapshot_sale
 
 pytestmark = pytest.mark.django_db
@@ -35,7 +38,7 @@ def _at(month: int, day: int = 15) -> datetime:
 
 def _shipped_order(gross="124.00"):
     """A 24% order of *gross*, paid online, that shipped in March."""
-    order = _order(lines=(("24", gross),))
+    order = paid_receipt_order(lines=(("24", gross),))
     return snapshot_sale(order, _at(3))
 
 
@@ -49,7 +52,7 @@ def _move(reference: str, kind: str, when: datetime) -> None:
 def _refund(order, charge, amount: str, reference: str, when: datetime):
     """Book a refund of *amount* on *charge*, dated *when*."""
     RefundService.book_refund(
-        order, charge=charge, amount=_eur(amount), reference=reference
+        order, charge=charge, amount=eur(amount), reference=reference
     )
     _move(reference, PaymentTransactionKind.REFUND, when)
 
@@ -57,7 +60,7 @@ def _refund(order, charge, amount: str, reference: str, when: datetime):
 def _reverse(order, charge, amount: str, reference: str, when: datetime):
     """Book the provider's reversal of a refund, dated *when*."""
     RefundService.book_refund_reversal(
-        order, charge=charge, amount=_eur(amount), reference=reference
+        order, charge=charge, amount=eur(amount), reference=reference
     )
     _move(reference, PaymentTransactionKind.REFUND_REVERSAL, when)
 
@@ -70,7 +73,7 @@ def _months() -> list:
 def _duplicate(order, amount):
     """A second payment of *amount* for *order*: a duplicate."""
     charge, _ = LedgerEntries.record_charge(
-        order, amount=_eur(amount), provider="stripe", reference="pi_dup"
+        order, amount=eur(amount), provider="stripe", reference="pi_dup"
     )
     return charge
 

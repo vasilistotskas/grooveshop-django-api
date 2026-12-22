@@ -33,7 +33,9 @@ from giftcard.factories import GiftCardFactory
 from giftcard.tasks import deliver_gift_card_email
 from loyalty.tasks import notify_loyalty_tier_up_live
 from notification.models.notification import Notification
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.communications.notifications import notify_order_created_live
 from order.factories import RefundTransactionFactory
 from order.factories.item import OrderItemFactory
@@ -42,8 +44,10 @@ from order.tasks.email import (
     send_order_status_update_email,
     send_refund_confirmation_email,
 )
-from order.tasks.fiscal import send_invoice_email
 from order.tasks.periodic import send_checkout_abandonment_emails
+from order.tasks.receipts import (
+    send_invoice_email,
+)
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import (
@@ -357,7 +361,7 @@ class TestMoreOrderEmails:
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4",
             ),
         ):

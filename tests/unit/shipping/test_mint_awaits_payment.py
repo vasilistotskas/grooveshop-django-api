@@ -26,7 +26,9 @@ from django.core import mail
 from django.test import RequestFactory
 from django.utils import timezone
 
-from order.accounting.invoicing import receipt_issuable
+from order.accounting.receipt_rules import (
+    receipt_issuable,
+)
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
@@ -428,7 +430,7 @@ class TestAnOrderThatShipsNothingGetsNoShipment:
 
         with (
             patch(
-                "order.accounting.invoicing.movement_receipts_on",
+                "order.accounting.receipt_rules.movement_receipts_on",
                 return_value=True,
             ),
             patch(

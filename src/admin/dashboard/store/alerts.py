@@ -387,7 +387,7 @@ class StoreAlerts(DashboardWidget):
 
     def _deferred_receipts(self) -> list[dict[str, Any]]:
         """Receipts waiting for a refund claim to resolve
-        (``order.accounting.invoicing.ReceiptDeferred``). A receipt is due when the
+        (``order.accounting.receipt_rules.ReceiptDeferred``). A receipt is due when the
         goods are dispatched, so each order is listed with what it waits
         for."""
         waiting = list(Order.objects.receipt_deferred().order_by("-pk")[:5])

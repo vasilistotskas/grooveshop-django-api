@@ -129,7 +129,7 @@ created and handed to the customer only when the parcel leaves. So every
 cancel path above (customer, staff, the auto-cancel sweep, ACS's dead
 shipment) goes through `_cancel_order_locked`, which sets that receipt aside
 under its lock on the order row, before the save that asks for the credits
-(`invoicing.hold_receipt_for_cancel`, `Invoice.cancel_requested_at`): no
+(`receipt_rules.hold_receipt_for_cancel`, `Invoice.cancel_requested_at`): no
 credit can be created for it and no email sent between the cancel and the
 hold; a receipt that already has a credit document (money went back before
 the pickup) is not set aside and is credited for the rest. `order_canceled`,

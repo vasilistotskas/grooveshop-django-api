@@ -14,7 +14,7 @@ verify the four key scenarios:
 HTTP layer is mocked at ``MyDataClient`` — no real AADE calls.
 
 Design note: ``submit_document`` writes the invoice's uid via
-``_persist_submission_intent`` (a deterministic SHA-1) BEFORE calling
+``persist_submission_intent`` (a deterministic SHA-1) BEFORE calling
 ``send_invoices``. The ``request_transmitted_docs`` mock therefore
 receives a call referencing ``invoice.mydata_uid`` — we capture that
 uid by inspecting the invoice after the call to build a matching
@@ -31,7 +31,9 @@ from unittest.mock import MagicMock, patch
 from django.test import TestCase, override_settings
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata.exceptions import MyDataTransportError
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
@@ -39,7 +41,9 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice as _Invoice
 from order.models.invoice import MyDataStatus
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from product.factories.product import ProductFactory
 from tests.utils.dispatch import assert_published_once
 from tests.utils.mydata import issuable, mydata_enabled
@@ -120,7 +124,7 @@ def _make_invoice():
         quantity=1,
     )
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         invoice = generate_invoice(issuable(order))
@@ -142,11 +146,11 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_success_confirms_invoice(
         self, mock_email, mock_send, _mock_render
     ):
@@ -159,7 +163,7 @@ class MarkRecoveryTestCase(TestCase):
 
         # The request_transmitted_docs mock is a side_effect function:
         # by the time it is called, submit_document has already run
-        # _persist_submission_intent and written invoice.mydata_uid.
+        # persist_submission_intent and written invoice.mydata_uid.
         # We read the uid from the DB here and return matching XML so
         # recover_mark_for_document can find the match.
         query_mock = MagicMock()
@@ -200,7 +204,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch(
@@ -208,7 +212,7 @@ class MarkRecoveryTestCase(TestCase):
         return_value=_TRANSMITTED_EMPTY,
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_zero_matches_stays_rejected(
         self, mock_email, mock_send, _mock_query, _mock_render
     ):
@@ -236,11 +240,11 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_multiple_matches_safety_guard(
         self, mock_email, mock_send, _mock_render
     ):
@@ -288,7 +292,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch(
@@ -296,7 +300,7 @@ class MarkRecoveryTestCase(TestCase):
         side_effect=MyDataTransportError("network timeout"),
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_transport_error_no_crash(
         self, mock_email, mock_send, mock_query, _mock_render
     ):
@@ -329,11 +333,11 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_follows_continuation_token_pagination(
         self, mock_email, mock_send, _mock_render
     ):

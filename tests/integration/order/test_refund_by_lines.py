@@ -38,7 +38,9 @@ from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
     credit_breakdown,
 )
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.taxation import ChargeKind
 from order.admin.forms import ReturnOrderForm
 from order.admin.order import OrderAdmin
@@ -66,7 +68,9 @@ from order.payments.payment_ledger import PaymentLedger
 from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import held_shipping, paid_units, plan_pieces
 from order.refunds.service import RefundService
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.mydata import FakeAade, mydata_enabled
@@ -90,7 +94,7 @@ def _render_and_site(settings):
     settings.STATIC_BASE_URL = "http://example.com"
     settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield

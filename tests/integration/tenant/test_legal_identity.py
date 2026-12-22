@@ -26,7 +26,9 @@ import pytest
 from django.urls import reverse
 from extra_settings.models import Setting
 
-from order.accounting.invoicing import INVOICE_SELLER_SETTING_KEYS
+from order.accounting.invoicing import (
+    INVOICE_SELLER_SETTING_KEYS,
+)
 from tenant import views
 from tenant.legal_identity import (
     IN_LIQUIDATION_KEY,

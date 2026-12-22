@@ -17,7 +17,9 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
@@ -82,7 +84,7 @@ def _rendered_receipt(
     with (
         mydata_enabled(auto_submit=False),
         patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4\n%FAKE\n%EOF",
         ),
     ):

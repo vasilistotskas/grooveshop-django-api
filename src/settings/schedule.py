@@ -224,6 +224,18 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_boxnow_parcel_events",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "remove-profile-photos": {
+            # Fanout: the profile photos accounts replaced since yesterday,
+            # and what the run queued with a deleted account could not finish.
+            "task": "tenant.tasks.fanout_remove_profile_photos",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
+        # Runs in PUBLIC, which the fan-out does not reach: the platform's own
+        # accounts.
+        "remove-platform-profile-photos": {
+            "task": "user.tasks.remove_profile_photos",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         "erase-late-carrier-data": {
             # Fanout: clears the carrier data that reached an order after
             # its buyer's GDPR erasure (ERASURE_CARRIER_SWEEP_LOOKBACK_DAYS).

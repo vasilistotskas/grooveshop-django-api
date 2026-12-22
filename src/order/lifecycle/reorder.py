@@ -39,7 +39,7 @@ class OrderReorder:
         # Serialise reorders into one cart: each would otherwise read "no
         # line yet" for a product and the second insert would break the
         # one-line-per-product constraint. Lines stay locked below too,
-        # because add-to-cart writes them without this lock.
+        # because the admin's line actions write them without this lock.
         cart = Cart.objects.select_for_update().get(pk=cart.pk)
 
         added: list[dict[str, Any]] = []

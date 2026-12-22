@@ -2,7 +2,8 @@
 
 Django never deletes a `FileField`'s file when the field is given another file
 or its row is deleted. One weekly sweep removes such files, in every store that
-switches it on, by one rule for every public upload.
+switches it on, by one rule for every public upload. Profile photos are the one
+exception: erasure owes their removal, so they do not wait for it (below).
 
 Source: `src/core/unreferenced_files.py` (`survey`, `sweep`),
 `src/core/models.py` (`UnreferencedFile`), `src/core/tasks.py`
@@ -73,6 +74,19 @@ file named again and released between two sweeps keeps its first date.
 After the grace, an email sent long ago that links the image shows a broken
 picture. The media service and the CDN may go on serving renditions they made
 from the file until those expire.
+
+## Profile photos
+
+The photo of a deleted account, and one an account replaced, is recorded as a
+`user.PhotoRemoval` and removed within a day, its cached copies with it, whether
+the store's setting is on or off ([`docs/gdpr-erasure.md`](gdpr-erasure.md)).
+Only other accounts are asked whether they show the file, never the texts of the
+store: a person's photo goes even when a text still links it. While a photo is
+recorded, its record names the file, so this sweep leaves it alone.
+
+What stays for the sweep in `uploads/users/` is what no record names: an upload
+whose save was rolled back, or a photo left behind before the removals were
+recorded. `manage.py remove_orphaned_profile_photos` removes those at once.
 
 ## What it never touches
 

@@ -302,6 +302,11 @@ caller:
   `cancel_order` (a restore takes one lock per product), the bulk discount
   admin actions and the guest→user cart merge follow the same rule;
   `reserve_cart_stock` takes the same locks itself, through the same helper.
+  The merge locks only the products the source cart has holds on, then those
+  holds in pk order, before it moves them
+  (`StockReservations.rehome_cart_holds`): one `UPDATE` over the holds locked
+  them in the order they were stored, and deadlocked with a reservation of the
+  same products (#1202).
   Not covered: an admin edit that changes the quantity of several
   `OrderItem` rows in one request (`handle_order_item_post_save` →
   `StockManager.adjust_stock`) locks their products in form order.

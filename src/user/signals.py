@@ -19,14 +19,15 @@ from django.contrib.auth.signals import (
     user_logged_out,
     user_login_failed,
 )
-from django.db.models.signals import post_save
+from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from knox.models import get_token_model
 
 from tenant.celery import dispatch_on_commit
 from user import tasks
+from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services import mailbox_proof
+from user.services import mailbox_proof, photo_removal
 from user.services.subscription import subscribe_account
 from user.signup import mark_signed_up
 
@@ -248,6 +249,33 @@ def create_default_subscriptions(sender, instance, created, **kwargs):
                 source=UserSubscription.Source.SIGNUP,
                 language=instance.language_code or "",
             )
+
+
+# ---------------------------------------------------------------------------
+# A profile photo goes with the account: Django deletes rows, never files
+# (``user.services.photo_removal``). A replaced one is recorded by
+# ``UserAccount.save``.
+# ---------------------------------------------------------------------------
+
+
+@receiver(
+    pre_delete, sender=User, dispatch_uid="user.remove_deleted_account_photo"
+)
+def remove_deleted_account_photo(sender, instance, **kwargs):
+    # The stored name, read under the row's lock, not the instance's: a photo
+    # uploaded since the instance was loaded goes too.
+    name = (
+        User.objects.select_for_update(no_key=True)
+        .filter(pk=instance.pk)
+        .values_list("image", flat=True)
+        .first()
+    )
+    if name:
+        photo_removal.record_photo_removal(name)
+    # Whatever is recorded, not this photo alone: one the account replaced
+    # earlier may still wait for the daily run.
+    if PhotoRemoval.objects.exists():
+        dispatch_on_commit(tasks.remove_profile_photos)
 
 
 # ---------------------------------------------------------------------------

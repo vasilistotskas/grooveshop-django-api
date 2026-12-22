@@ -130,7 +130,9 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
 
     def validate(self, attrs: dict) -> dict:
         product = attrs.get("product")
-        quantity = attrs.get("quantity", 1)
+        # Kept in the validated data: the stock check, the write and the
+        # view's add-to-cart report all read this one number.
+        quantity = attrs.setdefault("quantity", 1)
 
         if product:
             if not product.is_purchasable:
@@ -179,7 +181,7 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
     def create(self, validated_data: dict) -> CartItem:
         cart = self.context.get("cart") or validated_data.get("cart")
         product = validated_data.get("product")
-        quantity = validated_data.get("quantity")
+        quantity = validated_data["quantity"]
 
         if not cart:
             raise serializers.ValidationError(

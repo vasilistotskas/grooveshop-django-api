@@ -3,8 +3,8 @@ area: sales
 audience: admin
 feature: cart
 el:
-  title: Υπενθυμίσεις καλαθιού στις ώρες που ορίζετε
-  body: Οι υπενθυμίσεις καλαθιού είναι πλέον ανενεργές μέχρι να ορίσετε τις ώρες τους στις Ρυθμίσεις, π.χ. 1 και 24 μετά την ολοκλήρωση αγοράς. Η παλιά ώρα δεν μεταφέρθηκε. Τις λαμβάνουν όσοι πελάτες με λογαριασμό έχουν ήδη αγοράσει, μέχρι να παραγγείλουν.
+  title: Υπενθυμίσεις καλαθιού, προς το παρόν κλειστές
+  body: Οι υπενθυμίσεις καλαθιού είναι κλειστές σε κάθε κατάστημα και η παλιά ώρα δεν μεταφέρθηκε. Μην ορίσετε ακόμα ώρες στις Ρυθμίσεις. Πρώτα θα μπορεί ο πελάτης να αρνηθεί αυτά τα email όταν δίνει τη διεύθυνσή του, όπως ζητά ο νόμος. Θα σας ενημερώσουμε εδώ όταν είναι έτοιμες.
 en:
-  title: Cart reminders at the hours you choose
-  body: Cart reminders are now off until you enter their hours in Settings, such as 1 and 24 after a shopper leaves the checkout. Your old number of hours was not carried over. They go to customers with an account who already bought from you, until they order.
+  title: Cart reminders, off for now
+  body: Cart reminders are off in every store, and your old number of hours was not carried over. Do not enter hours in Settings yet. First, shoppers will be able to refuse these emails when they give their address, as the law asks. We will tell you here when they are ready.

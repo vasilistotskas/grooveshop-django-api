@@ -35,8 +35,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django import db
 from django.conf import settings
-from django.db import Error, connection, transaction
+from django.db import Error, transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
@@ -128,7 +129,7 @@ def note_checkout_visit(cart: Cart) -> None:
         if seen_at is not None and seen_at > now - VISIT_RESOLUTION:
             return
         with transaction.atomic():
-            with connection.cursor() as cursor:
+            with db.connection.cursor() as cursor:
                 cursor.execute(
                     f"SET LOCAL lock_timeout = {VISIT_LOCK_TIMEOUT_MS}"
                 )
@@ -484,7 +485,7 @@ def _spend_guest_sequence(visit: CheckoutVisit, now: datetime) -> bool:
     the address had its sequence. One address at a time: two carts can hold
     it, and two workers can reach them together."""
     with held_across_calls(
-        f"cart.guest_reminder:{connection.schema_name}:{visit.address_hash}"
+        f"cart.guest_reminder:{db.connection.schema_name}:{visit.address_hash}"
     ):
         if _had_its_sequence(visit.email, visit.sequence, now):
             return False

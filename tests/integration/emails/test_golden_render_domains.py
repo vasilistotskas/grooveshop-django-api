@@ -498,6 +498,7 @@ class TestMarketingEmails:
         product = named_product(
             id=700_001,
             slug="wireless-earbuds",
+            active=True,
             stock=5,
             price=Money(Decimal("20.00"), "EUR"),
         )

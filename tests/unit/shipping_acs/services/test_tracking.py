@@ -107,6 +107,38 @@ class TestPollShipmentTracking:
             == later.last_polled_at + (later.last_polled_at - since) / 12
         )
 
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            {},
+            {"delivery_flag": "", "returned_flag": "", "shipment_status": ""},
+        ],
+    )
+    def test_an_empty_answer_takes_back_nothing(self, monkeypatch, answer):
+        """A returned parcel ACS stops answering about is still back."""
+
+        class _EmptyClient:
+            def tracking_summary(self, voucher_no):
+                return answer
+
+            def tracking_details(self, voucher_no):
+                return []
+
+        monkeypatch.setattr(acs_client, "AcsClient", _EmptyClient)
+        shipment = AcsShipmentFactory(
+            with_voucher=True,
+            shipment_state=AcsShipmentState.RETURNED,
+            returned_flag="1",
+            delivery_flag="1",
+            raw_shipment_status="7",
+        )
+
+        AcsTracking.poll_shipment_tracking(shipment)
+
+        shipment.refresh_from_db()
+        assert shipment.is_back_in_store
+        assert shipment.raw_shipment_status == "7"
+
 
 @pytest.fixture
 def acs_client_mock_delivered(monkeypatch):

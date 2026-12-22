@@ -53,7 +53,7 @@ canceled one in myDATA, nothing issues another by itself: they do.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from enum import Enum
 
 from django.conf import settings
@@ -173,6 +173,11 @@ def return_receipt_refusal(
             "The parcel of order #%(order_id)s has not come back. Mark the "
             "order as returned once the parcel is in the store."
         ) % {"order_id": order.pk}
+    if not by_staff and not _came_back_under_the_duty(order):
+        return _(
+            "The parcel of order #%(order_id)s came back before %(date)s, "
+            "when myDATA started to take its receipt."
+        ) % {"order_id": order.pk, "date": date_format(starts)}
     return None
 
 
@@ -281,7 +286,7 @@ def carrier_returned_parcel(order: Order) -> None:
 def _ask_staff_to_issue(order: Order) -> None:
     """Note a return receipt that is owed and that nothing issues by itself."""
     receipts = ReturnReceipt.objects.filter(order=order)
-    if receipts.live().exists():
+    if receipts.live().exists() or not _came_back_under_the_duty(order):
         return
     if receipts.exists():
         _note_once(
@@ -320,17 +325,17 @@ def _owes_an_explanation(order: Order) -> bool:
     )
 
 
-def orders_owing_return_receipt() -> QuerySet[Order]:
-    """Orders whose return receipt is owed and has no row: the rule of
-    :func:`return_receipt_refusal` as a query, for the dashboard and the
-    order list. In a store that issues by hand it is how they are found; in
-    any other, one means that something was missed. One that staff canceled
-    in myDATA is not owed. The parcel came back since the duty started: by its
-    carrier's last event, or by when the order became RETURNED."""
-    starts = settings.MYDATA_RETURN_RECEIPTS_FROM
-    if timezone.localdate() < starts:
-        return Order.objects.none()
-    since = timezone.make_aware(datetime.combine(starts, time.min))
+def _duty_started_at() -> datetime:
+    return timezone.make_aware(
+        datetime.combine(settings.MYDATA_RETURN_RECEIPTS_FROM, time.min)
+    )
+
+
+def _came_back_under_the_duty_q() -> Q:
+    """Orders whose parcel came back since the duty started: by its carrier's
+    last event, or by when the order became RETURNED, unless its carrier says
+    that the parcel ended elsewhere."""
+    since = _duty_started_at()
     marked_returned = Q(status__in=_RETURNED_STATUSES) & Exists(
         OrderHistory.objects.status_changes().filter(
             order=OuterRef("pk"),
@@ -338,16 +343,44 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
             created_at__gte=since,
         )
     )
+    return ShippingService.parcel_returned_q(since) | (
+        marked_returned
+        & ~ShippingService.parcel_outcome_q(
+            ParcelOutcome.NOT_BACK,
+            ParcelOutcome.NEVER_LEFT,
+            ParcelOutcome.UNCLEAR,
+        )
+    )
+
+
+def _came_back_under_the_duty(order: Order) -> bool:
     return Order.objects.filter(
-        ShippingService.parcel_returned_q(since)
-        | (
-            marked_returned
-            & ~ShippingService.parcel_outcome_q(
-                ParcelOutcome.NOT_BACK,
-                ParcelOutcome.NEVER_LEFT,
-                ParcelOutcome.UNCLEAR,
-            )
-        ),
+        _came_back_under_the_duty_q(), pk=order.pk
+    ).exists()
+
+
+def _overdue_on_the_way_back_q() -> Q:
+    """Orders whose parcel turned around and that its carrier does not report
+    back ``RETURNING_PARCEL_OVERDUE_DAYS`` after its last event: staff look
+    whether the store has it. One whose last event is older than that many
+    days before the duty started was back before it."""
+    overdue = timedelta(days=settings.RETURNING_PARCEL_OVERDUE_DAYS)
+    return ShippingService.parcel_coming_back_q(
+        _duty_started_at() - overdue, timezone.now() - overdue
+    )
+
+
+def orders_owing_return_receipt() -> QuerySet[Order]:
+    """Orders whose return receipt is owed and has no row, for the dashboard
+    and the order list: :func:`return_receipt_refusal` as a query, and the
+    parcels that should be back by now
+    (:func:`_overdue_on_the_way_back_q`). In a store that issues by hand it
+    is how they are found; in any other, one means that something was missed.
+    One that staff canceled in myDATA is not owed."""
+    if timezone.localdate() < settings.MYDATA_RETURN_RECEIPTS_FROM:
+        return Order.objects.none()
+    return Order.objects.filter(
+        _came_back_under_the_duty_q() | _overdue_on_the_way_back_q(),
         ~ShippingService.parcel_outcome_q(ParcelOutcome.DELIVERED),
         ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk"))),
         ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),

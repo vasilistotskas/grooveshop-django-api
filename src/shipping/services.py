@@ -12,7 +12,7 @@ from __future__ import annotations
 import logging
 import operator
 import threading
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
@@ -568,22 +568,31 @@ class ShippingService:
         ``Order`` (every carrier's
         :meth:`ShippingCarrierInterface.parcel_outcome_q` OR-ed); matches
         none when no carrier reports any."""
-        rules = [
-            rule
-            for adapter in registered_providers()
-            if (rule := adapter.parcel_outcome_q(outcomes)) is not None
-        ]
-        return reduce(operator.or_, rules, Q(pk__in=[]))
+        return cls._any_carrier(lambda a: a.parcel_outcome_q(outcomes))
 
     @classmethod
     def parcel_returned_q(cls, since: datetime) -> Q:
         """Orders whose parcel a carrier reports back at the store, its last
         event at *since* or later, as a ``Q`` on ``Order`` (every carrier's
         :meth:`ShippingCarrierInterface.parcel_returned_q` OR-ed)."""
+        return cls._any_carrier(lambda a: a.parcel_returned_q(since))
+
+    @classmethod
+    def parcel_coming_back_q(cls, first: datetime, last: datetime) -> Q:
+        """Orders whose parcel a carrier turned around and does not report
+        back yet, its last event between *first* and *last*, as a ``Q`` on
+        ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.parcel_coming_back_q` OR-ed)."""
+        return cls._any_carrier(lambda a: a.parcel_coming_back_q(first, last))
+
+    @staticmethod
+    def _any_carrier(
+        rule_of: Callable[[ShippingCarrierInterface], Q | None],
+    ) -> Q:
         rules = [
             rule
             for adapter in registered_providers()
-            if (rule := adapter.parcel_returned_q(since)) is not None
+            if (rule := rule_of(adapter)) is not None
         ]
         return reduce(operator.or_, rules, Q(pk__in=[]))
 

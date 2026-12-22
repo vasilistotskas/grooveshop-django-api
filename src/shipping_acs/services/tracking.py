@@ -223,20 +223,19 @@ class AcsTracking:
             if delivery_date and shipment.delivery_date != delivery_date:
                 shipment.delivery_date = delivery_date
                 update_fields.append("delivery_date")
-            if str(summary.get("delivery_flag", "")) != shipment.delivery_flag:
-                shipment.delivery_flag = str(summary.get("delivery_flag", ""))[
-                    :4
-                ]
-                update_fields.append("delivery_flag")
-            if str(summary.get("returned_flag", "")) != shipment.returned_flag:
-                shipment.returned_flag = str(summary.get("returned_flag", ""))[
-                    :4
-                ]
-                update_fields.append("returned_flag")
-            raw_status = str(summary.get("shipment_status", ""))[:8]
-            if raw_status != shipment.raw_shipment_status:
-                shipment.raw_shipment_status = raw_status
-                update_fields.append("raw_shipment_status")
+            for field, key, size in (
+                ("delivery_flag", "delivery_flag", 4),
+                ("returned_flag", "returned_flag", 4),
+                ("raw_shipment_status", "shipment_status", 8),
+            ):
+                answered = summary.get(key)
+                # An empty answer takes back nothing ACS said before.
+                if answered is None or answered == "":
+                    continue
+                value = str(answered)[:size]
+                if value != getattr(shipment, field):
+                    setattr(shipment, field, value)
+                    update_fields.append(field)
 
             if new_state != old_state:
                 shipment.shipment_state = new_state

@@ -82,7 +82,13 @@ def _acs_client(*, returned: bool, delivered: bool = True) -> MagicMock:
         "delivery_flag": "1" if delivered else "0",
         "returned_flag": "1" if returned else "0",
     }
-    client.return_value.tracking_details.return_value = []
+    client.return_value.tracking_details.return_value = [
+        {
+            "checkpoint_date_time": timezone.localtime().isoformat(),
+            "checkpoint_action": "ΕΠΙΣΤΡΟΦΗ" if returned else "ΑΦΙΞΗ",
+            "checkpoint_location": "ΑΘΗΝΑ",
+        }
+    ]
     return client
 
 
@@ -602,7 +608,9 @@ class TestOncePerParcel:
                 mydata_status=MyDataStatus.CONFIRMED,
                 mydata_mark=400000000001103,
             )
-            AcsShipment.objects.filter(order=order).update(**BACK_IN_STORE)
+            AcsShipment.objects.filter(order=order).update(
+                last_event_at=timezone.now(), **BACK_IN_STORE
+            )
 
             results, failures = race(
                 lambda: create_return_receipt(order.pk).pk, workers=4
@@ -730,7 +738,7 @@ class TestWhenAadeRefusesOrDoesNotAnswer:
         """Its worker stopped between the row and the send."""
         order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
         Order.objects.filter(pk=order.pk).update(status=OrderStatus.RETURNED)
-        receipt = create_return_receipt(order.pk)
+        receipt = create_return_receipt(order.pk, by_staff=True)
         assert receipt.mydata_status == MyDataStatus.NOT_SENT
         _a_while_ago(receipt)
 

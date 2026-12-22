@@ -111,13 +111,22 @@ they record a parcel back; RETURNED itself is read from `order_status_changed`.
 With `MYDATA_AUTO_SUBMIT` off nothing is issued by itself: an order note asks
 staff to press "Record returned parcel (myDATA)" on the order.
 
-**Owed and never created.** `orders_owing_return_receipt` is the rule above as
-a query. The dashboard's "Returned parcels not recorded in myDATA" counts it, and
-the order list filters by it ("Return receipt: Owed to myDATA"). It counts only a
-parcel that came back since `MYDATA_RETURN_RECEIPTS_FROM`: by its carrier's last
-event, or by when the order became RETURNED. In a store that
-issues by hand these are the ones to do; in any other, one means that something
-was missed.
+**Owed and never created.** `orders_owing_return_receipt` finds them. The
+dashboard's "Returned parcels not recorded in myDATA" counts them, and the order
+list filters by them ("Return receipt: Owed to myDATA"):
+
+- a parcel that came back since `MYDATA_RETURN_RECEIPTS_FROM`: by its carrier's
+  last event, or by when the order became RETURNED. In a store that issues by
+  hand these are the ones to do; in any other, one means that something was missed;
+- a parcel that turned around and that its carrier does not report back
+  `RETURNING_PARCEL_OVERDUE_DAYS` (10) after its last event. Staff look whether
+  the store has it, and record it from the order. One whose last event is more
+  than that many days before the duty started is taken as back before it. One
+  reported lost or missing is not counted.
+
+A parcel that came back before the duty started gets no return receipt by itself,
+whatever asks for one later (the late registration of its receipt). Staff can
+still issue it.
 
 ## Canceling
 
@@ -209,6 +218,7 @@ open question ends in one of the answers above, never in silence:
   ([`fiscal-movement-receipts.md`](fiscal-movement-receipts.md)).
 - **ACS's second step, status 7 with both flags**, is documented but not seen
   yet: the poll used to end at the first. If it does not come, the order keeps
-  its note and staff record the parcel from the order.
+  its note, the dashboard counts the parcel after
+  `RETURNING_PARCEL_OVERDUE_DAYS`, and staff record it from the order.
 - **What canceling a receipt answers once the courier scanned the parcel.**
   A refusal sends the receipt the credit path, as today.

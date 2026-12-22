@@ -128,10 +128,11 @@ MYDATA_RETRY_SWEEP_BATCH = int(getenv("MYDATA_RETRY_SWEEP_BATCH", "100"))
 MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES = int(
     getenv("MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES", "10")
 )
-# How long one settle of a canceled order's receipt holds its claim
-# (``order.tasks.settle_canceled_receipt``): its AADE calls, a cancel and a
-# lookup of the cancellations, each bounded by the store's
-# MYDATA_REQUEST_TIMEOUT_SECONDS. A worker that dies holding it frees it
+# How long a claim that keeps two AADE calls about one document apart is
+# held: the settle of a canceled order's receipt, the staff cancel of any
+# document, the send of a return receipt and closing its movement. Each makes
+# a call and its lookups, each bounded by the store's
+# MYDATA_REQUEST_TIMEOUT_SECONDS. A worker that dies holding one frees it
 # after this long.
 MYDATA_SETTLE_CLAIM_SECONDS = int(getenv("MYDATA_SETTLE_CLAIM_SECONDS", "300"))
 # The first day a parcel that comes back undelivered owes AADE a quantity
@@ -157,6 +158,11 @@ MYDATA_RETURN_CLOSE_OVERDUE_HOURS = int(
 RETURNED_PARCEL_WATCH_DAYS = int(getenv("RETURNED_PARCEL_WATCH_DAYS", "60"))
 # How often the carrier is asked about a parcel on its way back to the store.
 RETURNING_PARCEL_POLL_HOURS = int(getenv("RETURNING_PARCEL_POLL_HOURS", "6"))
+# A parcel on its way back should be in the store this many days after its
+# carrier's last event. One that is not reported back by then is shown to staff.
+RETURNING_PARCEL_OVERDUE_DAYS = int(
+    getenv("RETURNING_PARCEL_OVERDUE_DAYS", "10")
+)
 # The review reminder (``order.tasks.send_review_request_emails``) runs
 # daily: an order delivered up to this many days earlier than its due day
 # is still reminded, so a run that did not happen costs nothing.

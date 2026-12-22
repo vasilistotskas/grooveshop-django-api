@@ -296,8 +296,8 @@ class ExportActionMixin:
             return
         try:
             opts = self.model._meta
-            model_verbose_name_str = str(opts.verbose_name)
-            root_tag_name = model_verbose_name_str + "s"
+            # Never the display name: an element name holds no space.
+            element_name = opts.model_name
 
             base_fields = self._get_exportable_fields(opts)
             queryset = self._export_queryset(queryset, base_fields)
@@ -317,17 +317,17 @@ class ExportActionMixin:
                 messages.warning(request, _("No items selected for export."))
                 return HttpResponse(status=400)
 
-            root = ET.Element(root_tag_name)
+            root = ET.Element(f"{element_name}s")
 
             for obj in queryset:
-                obj_element = ET.SubElement(root, model_verbose_name_str)
+                obj_element = ET.SubElement(root, element_name)
                 self._add_base_fields_to_xml(obj, obj_element, base_fields)
                 if is_translatable and translated_field_names:
                     self._add_translated_fields_to_xml(
                         obj, obj_element, translated_field_names
                     )
 
-            response = self._generate_xml_response(root, model_verbose_name_str)
+            response = self._generate_xml_response(root, str(opts.verbose_name))
 
             messages.success(request, _("XML export successful."))
             return response

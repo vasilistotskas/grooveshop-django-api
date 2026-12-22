@@ -352,6 +352,7 @@ class ExportActionMixinTest(TestCase):
     def test_export_xml_standard_model(self):
         self.mixin.model._meta = MagicMock()
         self.mixin.model._meta.verbose_name = "test_model"
+        self.mixin.model._meta.model_name = "test_model"
 
         name_field = MagicMock()
         name_field.name = "name"
@@ -391,6 +392,7 @@ class ExportActionMixinTest(TestCase):
         self.mixin.model = MockTranslatableModel
         self.mixin.model._meta = MagicMock()
         self.mixin.model._meta.verbose_name = "test_translatable_model"
+        self.mixin.model._meta.model_name = "test_translatable_model"
 
         code_field = MagicMock()
         code_field.name = "code"
@@ -434,6 +436,7 @@ class ExportActionMixinTest(TestCase):
     def test_export_xml_error_handling(self):
         self.mixin.model._meta = MagicMock()
         self.mixin.model._meta.verbose_name = "test_model"
+        self.mixin.model._meta.model_name = "test_model"
         self.mixin.model._meta.get_fields.return_value = []
 
         self.queryset.__iter__.return_value = []

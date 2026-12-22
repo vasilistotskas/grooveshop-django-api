@@ -13,6 +13,7 @@ from decimal import Decimal
 
 import pytest
 from django.db.models import Sum
+from django.test import RequestFactory
 from django.urls import reverse
 from djmoney.money import Money
 from extra_settings.models import Setting
@@ -20,6 +21,7 @@ from rest_framework.test import APIClient
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
+from cart.services import CartService
 from giftcard import signals as giftcard_signals
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCard
@@ -133,6 +135,24 @@ class TestACoupon:
 
         assert checkout.order().pk == first.pk
         assert PromotionRedemption.objects.count() == 1
+
+    def test_follows_its_order_into_the_cart_of_a_guest_who_signs_in(self):
+        checkout = GuestCheckout()
+        CouponService.apply(
+            checkout.cart, _coupon(usage_limit_per_customer=1).code
+        )
+        checkout.order()
+        user = UserAccountFactory(num_addresses=0)
+        own = Cart.objects.create(user=user)
+        request = RequestFactory().get("/")
+        request.user = user
+
+        CartService(request=request).merge_carts(checkout.cart, own)
+
+        checkout.cart = own
+        new = checkout.order(extra={"user": user}, street="Stadiou")
+        assert new.discount_amount == Money("1.00", "EUR")
+        assert _unpaid() == [new.pk]
 
     def test_leaves_the_cart_once_its_order_is_paid(self):
         checkout = GuestCheckout()

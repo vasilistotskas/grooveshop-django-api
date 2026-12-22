@@ -6964,6 +6964,9 @@ msgstr "Υποσέλιδο"
 msgid "Footer text"
 msgstr "Κείμενο υποσέλιδου"
 
+msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
+msgstr "Για σύνδεσμο που ανοίγει το καλάθι ενός επισκέπτη: της υπενθύμισης αγοράς ή αυτόν που δίνει ο βοηθός αγορών. Στείλτε το καλάθι του συνδέσμου στο σώμα και το καλάθι του πελάτη, όταν έχει, στο X-Cart-Id όπως πάντα. Ο πελάτης που έχει προϊόντα κρατά το δικό του καλάθι: τα προϊόντα του συνδέσμου προστίθενται σε αυτό, όπως στη σύνδεση, και το καλάθι του συνδέσμου παύει να υπάρχει. Ένα προϊόν που έχουν και τα δύο καλάθια αθροίζεται και, όσο υπάρχει απόθεμα, φτάνει το πολύ το απόθεμα και τα τεμάχια των απλήρωτων παραγγελιών του πελάτη από αυτό το καλάθι· ένα που έχει μόνο το καλάθι του συνδέσμου μεταφέρεται ως έχει. Το κουπόνι του συνδέσμου μεταφέρεται όταν το καλάθι του πελάτη δεν έχει κάποιο που μπορεί να χρησιμοποιηθεί, και μόνο αν μπορεί αυτό. Ο επισκέπτης χωρίς προϊόντα συνεχίζει με το καλάθι του συνδέσμου. Ένας σύνδεσμος που το καλάθι του δεν υπάρχει πια (έγινε παραγγελία ή έχει ήδη προστεθεί) δεν προσθέτει τίποτα και επιστρέφει το καλάθι του πελάτη όσο έχει προϊόντα, αλλιώς 404 (``cart_not_found``)."
+
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "Για επιστροφή που δεν αφορά γραμμή της παραγγελίας. Μπορούν να επιστραφούν ακόμη έως %(refundable)s."
@@ -15633,6 +15636,9 @@ msgstr "Ετικέτες"
 msgid "Take back a guest's consent to checkout reminders"
 msgstr "Ανάκληση της συγκατάθεσης επισκέπτη για υπενθυμίσεις ολοκλήρωσης αγοράς"
 
+msgid "Take over the guest cart a link names"
+msgstr "Ανάληψη του καλαθιού επισκέπτη που ορίζει ένας σύνδεσμος"
+
 msgid "Taken back after a refund"
 msgstr "Ανακλήθηκε μετά από επιστροφή χρημάτων"
 
@@ -16079,6 +16085,12 @@ msgstr "Το στοιχείο του καλαθιού που είναι η γρ�
 msgid "The cart ships free as it is: ``price`` is 0."
 msgstr "Το καλάθι αποστέλλεται δωρεάν όπως είναι: το ``price`` είναι 0."
 
+msgid "The cart the link names."
+msgstr "Το καλάθι που ορίζει ο σύνδεσμος."
+
+msgid "The cart the shopper goes on with, their own or the link's, as returned by the cart detail endpoint. Keep its uuid for X-Cart-Id."
+msgstr "Το καλάθι με το οποίο συνεχίζει ο πελάτης, το δικό του ή του συνδέσμου, όπως το επιστρέφει η λήψη καλαθιού. Κρατήστε το uuid του για το X-Cart-Id."
+
 msgid "The cart token is invalid or has expired."
 msgstr "Το διακριτικό καλαθιού δεν είναι έγκυρο ή έχει λήξει."
 
@@ -16334,8 +16346,8 @@ msgstr "Το δώρο αυτού του κωδικού δεν είναι δια�
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρωσε ο καταναλωτής: τιμή συν ΦΠΑ, μείον την έκπτωση προϊόντος και κάθε άνευ όρων αυτόματη προσφορά."
 
-msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
-msgstr "Ο επισκέπτης σημείωσε το πλαίσιο marketing στην ολοκλήρωση αγοράς: αποθηκεύονται η διεύθυνση email και η συγκατάθεση, και αν δεν ακολουθήσει παραγγελία στέλνονται εκεί οι υπενθυμίσεις του καταστήματος. Στείλτε το όταν σημειωθεί το πλαίσιο με έγκυρη διεύθυνση, και ξανά όταν αλλάξει η διεύθυνση. Το ``consentText`` είναι η φράση που είδε ο επισκέπτης: τη συνθέτει ο διακομιστής του storefront, ποτέ ο browser. Η διεύθυνση διαγράφεται με την παραγγελία, μετά την τελευταία υπενθύμιση ή όταν λήξει ο χρόνος των υπενθυμίσεων. Απαντά 204 για κάθε διεύθυνση, και όταν δεν αποθηκεύεται τίποτα επειδή ο κάτοχός της έχει ζητήσει να μη λαμβάνει email, έλαβε υπενθύμιση τις τελευταίες 30 ημέρες ή το κατάστημα δεν στέλνει υπενθυμίσεις. Συνδεδεμένος πελάτης απορρίπτεται (``guest_cart_required``)."
+msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when it is not kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgstr "Ο επισκέπτης σημείωσε το πλαίσιο marketing στην ολοκλήρωση αγοράς: αποθηκεύονται η διεύθυνση email και η συγκατάθεση, και αν δεν ακολουθήσει παραγγελία στέλνονται εκεί οι υπενθυμίσεις του καταστήματος. Στείλτε το όταν σημειωθεί το πλαίσιο με έγκυρη διεύθυνση, και ξανά όταν αλλάξει η διεύθυνση. Το ``consentText`` είναι η φράση που είδε ο επισκέπτης: τη συνθέτει ο διακομιστής του storefront, ποτέ ο browser. Η διεύθυνση διαγράφεται με την παραγγελία, μετά την τελευταία υπενθύμιση ή όταν λήξει ο χρόνος των υπενθυμίσεων. Απαντά 204 για κάθε διεύθυνση, και όταν δεν αποθηκεύεται επειδή ο κάτοχός της έχει ζητήσει να μη λαμβάνει email, έλαβε υπενθύμιση τις τελευταίες 30 ημέρες ή το κατάστημα δεν στέλνει υπενθυμίσεις. Συνδεδεμένος πελάτης απορρίπτεται (``guest_cart_required``)."
 
 msgid "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
 msgstr "Ο επισκέπτης αφαίρεσε τη σημείωση από το πλαίσιο marketing: η διεύθυνση και η συγκατάθεση διαγράφονται. Απαντά 204 και όταν δεν υπήρχε καμία."
@@ -16960,8 +16972,8 @@ msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, �
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
 
-msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
-msgstr "Ο κωδικός του συνδεδεμένου πελάτη, ο σύνδεσμος για κοινοποίηση και όσα έχει κερδίσει. 404 με κωδικό referral_off όσο το κατάστημα δεν επιβραβεύει τις συστάσεις."
+msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store gives the invited friend no points."
+msgstr "Ο κωδικός του συνδεδεμένου πελάτη, ο σύνδεσμος για κοινοποίηση και όσα έχει κερδίσει. 404 με κωδικό referral_off όσο το κατάστημα δεν δίνει πόντους στον φίλο που προσκλήθηκε."
 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "Το μυστικό υπογραφής του webhook endpoint της δικής σας ομάδας Resend, για την επαλήθευση των συμβάντων παράδοσης που στέλνει. Μυστικό. Κενό για κατάστημα στην ομάδα της πλατφόρμας."
@@ -19219,6 +19231,9 @@ msgstr "Πού αναζητήσατε voucher αυτής της παραγγελ
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Αν τα ελληνικά κείμενα απευθύνονται στους πελάτες στον πληθυντικό ευγενείας (εσείς) ή στον ενικό (εσύ)."
 
+msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
+msgstr "Αν ένας επισκέπτης ζήτησε, για αυτό το καλάθι, να λάβει υπενθύμιση της αγοράς και δεν το ανακάλεσε. Δεν λέει αν θα σταλεί υπενθύμιση. Πάντα false για το καλάθι ενός λογαριασμού."
+
 msgid "Whether a live promotion waives the shipping cost"
 msgstr "Αν μια ενεργή προσφορά μηδενίζει το κόστος αποστολής"
 
@@ -19281,6 +19296,9 @@ msgstr "Αν αυτό το σχόλιο είναι απάντηση σε άλλ�
 
 msgid "Whether this country has any Region rows. Most of the full ISO 3166-1 seed doesn't — the storefront uses this to decide whether the address form's region field is shown at all for the selected country, rather than unconditionally requiring one."
 msgstr "Αν η χώρα έχει καταχωρισμένες περιοχές. Οι περισσότερες χώρες της πλήρους λίστας ISO 3166-1 δεν έχουν — το κατάστημα το χρησιμοποιεί για να αποφασίσει αν θα εμφανίσει καθόλου το πεδίο περιοχής στη φόρμα διεύθυνσης, αντί να το ζητά πάντα."
+
+msgid "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when the stock left no room for more."
+msgstr "Αν αυτό το αίτημα πρόσθεσε προϊόντα του συνδέσμου σε καλάθι του πελάτη που είχε ήδη προϊόντα: ένα νέο προϊόν ή περισσότερα τεμάχια κάποιου. False όταν το απόθεμα δεν άφηνε χώρο για περισσότερα."
 
 msgid "Whether this tenant's Viva credentials are live (demo otherwise). There is NO settings fallback: unset is read as demo, so a live merchant MUST set this explicitly or real payments are sent to the Viva demo environment."
 msgstr "Αν τα διαπιστευτήρια Viva αυτού του καταστήματος είναι live (διαφορετικά demo). ΔΕΝ υπάρχει εναλλακτική τιμή στα settings: αν δεν έχει οριστεί, θεωρείται demo — επομένως ένας έμπορος σε λειτουργία live ΠΡΕΠΕΙ να το ορίσει ρητά, αλλιώς οι πραγματικές πληρωμές θα στέλνονται στο demo περιβάλλον του Viva."

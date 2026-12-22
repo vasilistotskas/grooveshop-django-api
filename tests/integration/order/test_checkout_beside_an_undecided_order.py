@@ -20,6 +20,7 @@ from djmoney.money import Money
 from extra_settings.models import Setting
 
 from cart.models.item import CartItem
+from cart.services import CartService
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (
@@ -252,6 +253,7 @@ class TestASlowPayment:
         self._submitted(earlier)
 
         assert list(checkout.cart.items.all()) == [extra]
+        assert CartService.orders_awaiting_on(checkout.cart) == []
         earlier.refresh_from_db()
         assert PAYMENT_SUBMITTED_KEY in earlier.metadata
         assert earlier.payment_status == PaymentStatus.PENDING

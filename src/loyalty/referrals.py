@@ -14,8 +14,8 @@
 A referrer never learns who their friends are: the points they earn name no
 order and no person, and :func:`summary` gives counts alone.
 
-Off (both amounts 0, the default) nothing is recorded, paid or shown. The
-whole rule: ``docs/loyalty-referrals.md``.
+Off (the friend's points are 0, the default) nothing is recorded, paid or
+shown (:func:`current_terms`). The whole rule: ``docs/loyalty-referrals.md``.
 """
 
 from __future__ import annotations
@@ -83,7 +83,12 @@ class ReferralTerms:
 
 def current_terms() -> ReferralTerms | None:
     """The store's terms, or ``None`` while referral rewards are off: the
-    loyalty programme is off, or both amounts are 0.
+    loyalty programme is off, or the invited friend earns nothing. The one
+    rule: the code and its page, the signup and the payment all ask it.
+
+    The friend's points decide because the storefront keeps the code of the
+    link before the visitor chose any cookies. That is allowed for a reward
+    the visitor asked for, not for one that only the referrer would get.
 
     A negative amount cannot be paid, so it reads as off too.
     """
@@ -95,8 +100,7 @@ def current_terms() -> ReferralTerms | None:
         friend_points=values["LOYALTY_REFERRAL_FRIEND_POINTS"],
         max_friends=values["LOYALTY_REFERRAL_MAX_FRIENDS"],
     )
-    amounts = (terms.referrer_points, terms.friend_points)
-    if min(amounts) < 0 or not any(amounts):
+    if terms.friend_points <= 0 or terms.referrer_points < 0:
         return None
     return terms
 

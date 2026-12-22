@@ -1,8 +1,8 @@
 """What a storefront request says about its visitor, for the Conversions API.
 
 The storefront's server sets these headers, and only for a visitor whose
-saved cookie decision grants ``ad_storage`` (its ``signupConsentHeaders``,
-django #1052). The signup receiver, the product view endpoint and the cart
+saved cookie decision grants ``ad_storage`` (``adConsentHeaders`` in its
+``server/utils/metaCapi.ts``, django #1052). The signup receiver, the product view endpoint and the cart
 writes all read them here, so consent has one rule: anything but
 ``X-Consent-Ads: granted`` sends nothing.
 """

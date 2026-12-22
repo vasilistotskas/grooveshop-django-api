@@ -35,7 +35,8 @@ logger = logging.getLogger(__name__)
 #: In an order's ``metadata["cart_snapshot"]``: the units (product id ->
 #: units) of its lines that its own cart still held when it was joined with
 #: another, written only when they are fewer than it ordered
-#: (``CartService.merge_carts``).
+#: (``CartService.merge_carts``), and dropped when a checkout resumes the
+#: order, whose lines the cart then holds (``SameCheckout``).
 UNITS_BROUGHT_KEY = "units_brought"
 
 

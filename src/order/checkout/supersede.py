@@ -57,9 +57,11 @@ from order.enum.status import (
     PaymentStatus,
 )
 from order.exceptions import (
+    OrderCancellationError,
     PaymentInProgressError,
     PaymentStatusUnavailableError,
 )
+from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
@@ -313,6 +315,12 @@ def replace(orders: Collection[Order]) -> None:
     Inside the creation's transaction, with every product of theirs and of
     the cart locked. Silent to the customer, who was never told of an
     unpaid order.
+
+    Raises ``OrderCancellationError`` when some of their stock did not come
+    back. ``cancel_order`` logs that and cancels all the same, which is
+    right for a cancel of its own; here the shopper would be sold the cart
+    with the earlier units still gone, so the creation rolls back and the
+    earlier orders stay as they were.
     """
     for order in orders:
         canceled, _refund = OrderLifecycleService.cancel_order(
@@ -323,6 +331,10 @@ def replace(orders: Collection[Order]) -> None:
         )
         GiftCardService.credit_refund(canceled)
         LoyaltyService.reverse_order_points(canceled.pk)
+        if any(StockManager.units_held_by([canceled.pk]).values()):
+            raise OrderCancellationError(
+                canceled.pk, "its stock could not be restored"
+            )
 
 
 def note_earlier_orders(earlier: EarlierOrders, new_order: Order) -> None:

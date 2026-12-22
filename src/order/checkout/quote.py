@@ -203,7 +203,9 @@ class OrderQuoteService:
             gift_cards = cls._gift_card_plan(
                 gift_card_codes,
                 due,
-                without=replaceable.ids if gift_card_codes else (),
+                # Under lock with no code too: the cards of the orders
+                # replaced are locked with the ones asked for.
+                without=replaceable.ids if gift_card_codes or lock else (),
                 lock=lock,
             )
             amount_due = Money(due.amount - gift_cards.amount.amount, currency)
@@ -435,8 +437,9 @@ class OrderQuoteService:
         lock: bool,
     ) -> RedemptionPlan:
         """What the cards settle of ``amount_due``. Under ``lock`` the
-        card rows stay locked until commit, so the plan quoted is the
-        plan ``GiftCardService.record_plan`` writes."""
+        card rows, and those of the orders ``without``, stay locked until
+        commit, so the plan quoted is the plan
+        ``GiftCardService.record_plan`` writes."""
 
         try:
             return GiftCardService.plan_redemption(

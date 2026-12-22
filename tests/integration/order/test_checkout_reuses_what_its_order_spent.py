@@ -9,6 +9,7 @@ canceled before it was paid used no coupon, for anybody.
 from __future__ import annotations
 
 import threading
+from contextlib import suppress
 from decimal import Decimal
 
 import pytest
@@ -23,8 +24,9 @@ from cart.models.cart import Cart
 from cart.models.item import CartItem
 from cart.services import CartService
 from giftcard import signals as giftcard_signals
+from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
-from giftcard.models import GiftCard
+from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.tasks import credit_refund_to_gift_cards
 from loyalty import signals as loyalty_signals
 from loyalty.enum import TransactionType
@@ -498,3 +500,56 @@ class TestTheLastUseIsSpentOnce:
         ledger = GiftCard.objects.get(pk=card.pk).transactions
         assert ledger.aggregate(total=Sum("amount"))["total"] == 0
         assert checkout.stock() == STOCK - 1
+
+    def test_two_carts_whose_gift_cards_cross(self, monkeypatch):
+        """Each cart types the card the other one's unpaid order holds, so
+        each creation spends one card and gives money back to the other.
+        Either card covers a whole order, whatever comes back to it."""
+        carts = [GuestCheckout(), GuestCheckout()]
+        cards = [
+            GiftCardFactory(initial_value=Money("5.00", "EUR")) for _ in carts
+        ]
+        for checkout, card in zip(carts, cards, strict=True):
+            checkout.order(extra={"gift_card_codes": [card.code]})
+            GiftCardTransaction.objects.create(
+                gift_card=card,
+                kind=GiftCardTransactionKind.ADJUST,
+                amount=Decimal(100),
+            )
+        requests_ = [
+            checkout.request(
+                extra={"gift_card_codes": [card.code]}, street="Stadiou"
+            )
+            for checkout, card in zip(carts, reversed(cards), strict=True)
+        ]
+        # Both hold the cards they price before either gives one back. A
+        # creation that waits for the other's cards never arrives here, and
+        # the one that did goes on alone.
+        both_priced = threading.Barrier(2)
+        give_back = supersede.replace
+
+        def replace_together(orders):
+            with suppress(threading.BrokenBarrierError):
+                both_priced.wait(timeout=3)
+            give_back(orders)
+
+        monkeypatch.setattr(supersede, "replace", replace_together)
+        failures: list[BaseException] = []
+        workers = [
+            in_thread(
+                lambda r=request: CheckoutService.create_order_from_cart(**r),
+                failures,
+            )
+            for request in requests_
+        ]
+        for worker in workers:
+            worker.finish(60)
+
+        assert not failures, failures
+        assert _unpaid() == []
+        placed = Order.objects.exclude(status=OrderStatus.CANCELED)
+        assert len(placed) == 2
+        assert all(order.is_paid for order in placed)
+        assert sorted(card.balance.amount for card in cards) == sorted(
+            105 - order.gift_card_amount.amount for order in placed
+        )

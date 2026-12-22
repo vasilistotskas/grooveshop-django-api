@@ -923,6 +923,8 @@ class CheckoutService:
             logger.exception(
                 "Unexpected error creating order from cart",
             )
+            # Logged above, never quoted: *e* can be a database error, whose
+            # text is not the shopper's to read.
             raise InvalidOrderDataError(
-                _("Failed to create order: {error}").format(error=str(e))
+                str(_("The order could not be created."))
             ) from e

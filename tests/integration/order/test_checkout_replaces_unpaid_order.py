@@ -22,7 +22,7 @@ import pytest
 import requests
 import stripe
 from django.core import mail
-from django.db import transaction
+from django.db import OperationalError, transaction
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
@@ -37,6 +37,7 @@ from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import (
     CartNotReadyError,
+    InvalidOrderDataError,
     OrderTotalChangedError,
     PaymentInProgressError,
 )
@@ -881,11 +882,10 @@ class TestOnRealConnections:
         assert checkout.stock() == STOCK - 1
 
 
-@pytest.mark.usefixtures("checkout_legal_documents")
-def test_the_endpoint_answers_409_payment_in_progress(documented):
-    checkout = GuestCheckout()
-    earlier = _with_link(checkout.order(), LINK)
-    address = checkout.address(street="Stadiou")
+def _post_order(checkout: GuestCheckout, **changes):
+    """``POST /order`` for the cart, at the total and contents its quote
+    shows."""
+    address = checkout.address(**changes)
     client = APIClient()
     headers = {
         "HTTP_X_CART_ID": str(checkout.cart.uuid),
@@ -906,14 +906,21 @@ def test_the_endpoint_answers_409_payment_in_progress(documented):
         "regionId": RegionFactory(country=checkout.country).alpha,
         "phone": address["phone"],
     }
+    return client.post(
+        reverse("order-list"),
+        quoted_body(client, body, **headers),
+        format="json",
+        **headers,
+    )
+
+
+@pytest.mark.usefixtures("checkout_legal_documents")
+def test_the_endpoint_answers_409_payment_in_progress(documented):
+    checkout = GuestCheckout()
+    earlier = _with_link(checkout.order(), LINK)
 
     with FakeVivaApi(payment_orders={LINK: PAID}):
-        response = client.post(
-            reverse("order-list"),
-            quoted_body(client, body, **headers),
-            format="json",
-            **headers,
-        )
+        response = _post_order(checkout, street="Stadiou")
 
     assert response.status_code == 409, response.json()
     documented(response, "/api/v1/order", "post")
@@ -927,4 +934,30 @@ def test_the_endpoint_answers_409_payment_in_progress(documented):
         "code": "payment_in_progress",
     }
     assert response["Retry-After"] == "10"
+    assert _unpaid() == [earlier.pk]
+
+
+@pytest.mark.usefixtures("checkout_legal_documents")
+def test_a_database_error_is_answered_without_its_text(documented, monkeypatch):
+    checkout = GuestCheckout()
+    earlier = checkout.order()
+
+    def deadlock(_orders):
+        raise OperationalError("deadlock detected\nDETAIL: Process 1 waits")
+
+    monkeypatch.setattr(supersede, "replace", deadlock)
+
+    with FakeVivaApi():
+        response = _post_order(checkout, street="Stadiou")
+
+    assert response.status_code == 400
+    documented(response, "/api/v1/order", "post")
+    assert response.json() == {
+        "detail": "Invalid order data",
+        "error": {"type": "invalid_order_data"},
+        "code": "invalid_order_data",
+    }
+    with pytest.raises(InvalidOrderDataError) as refused:
+        checkout.order(street="Stadiou")
+    assert str(refused.value) == "The order could not be created."
     assert _unpaid() == [earlier.pk]

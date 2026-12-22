@@ -5615,10 +5615,6 @@ msgstr "Failed to cancel parcel %(parcel_id)s: %(err)s"
 msgid "Failed to create checkout session."
 msgstr "Failed to create checkout session."
 
-#, python-brace-format
-msgid "Failed to create order: {error}"
-msgstr "Failed to create order: {error}"
-
 #, python-format
 msgid "Failed to fetch %(carrier)s voucher for order #%(order_id)s. The carrier API responded with an error — see backend logs for the full traceback."
 msgstr "Failed to fetch %(carrier)s voucher for order #%(order_id)s. The carrier API responded with an error — see backend logs for the full traceback."
@@ -16596,6 +16592,9 @@ msgstr "The order carries no Google Ads context"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
 
+msgid "The order could not be created."
+msgstr "The order could not be created."
+
 msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 msgstr "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 
@@ -20907,6 +20906,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Failed to charge the shared payment token."
 #~ msgstr "Failed to charge the shared payment token."
+
+#, python-brace-format
+#~ msgid "Failed to create order: {error}"
+#~ msgstr "Failed to create order: {error}"
 
 #~ msgid "Failed to create payment intent."
 #~ msgstr "Failed to create payment intent."

@@ -5620,10 +5620,6 @@ msgstr "Αποτυχία ακύρωσης δέματος %(parcel_id)s: %(err)s"
 msgid "Failed to create checkout session."
 msgstr "Αποτυχία δημιουργίας συνεδρίας ολοκλήρωσης αγοράς."
 
-#, python-brace-format
-msgid "Failed to create order: {error}"
-msgstr "Αποτυχία δημιουργίας παραγγελίας: {error}"
-
 #, python-format
 msgid "Failed to fetch %(carrier)s voucher for order #%(order_id)s. The carrier API responded with an error — see backend logs for the full traceback."
 msgstr "Αποτυχία λήψης voucher %(carrier)s για την παραγγελία #%(order_id)s. Το API του μεταφορέα απάντησε με σφάλμα — δείτε τα logs του backend για το πλήρες traceback."
@@ -16598,6 +16594,9 @@ msgstr "Η παραγγελία δεν έχει στοιχεία Google Ads"
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
 
+msgid "The order could not be created."
+msgstr "Δεν ήταν δυνατή η δημιουργία της παραγγελίας."
+
 msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 msgstr "Η παραγγελία έχει voucher courier, οπότε η παράδοσή της δεν μπορεί να αλλάξει: η διεύθυνση, ο μεταφορέας και ο τρόπος παράδοσης. Ακυρώστε πρώτα το voucher (ή επικοινωνήστε με το courier) και μετά αλλάξτε την."
 
@@ -21138,6 +21137,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Failed to charge the shared payment token."
 #~ msgstr "Αποτυχία χρέωσης του κοινόχρηστου token πληρωμής."
+
+#, python-brace-format
+#~ msgid "Failed to create order: {error}"
+#~ msgstr "Αποτυχία δημιουργίας παραγγελίας: {error}"
 
 #~ msgid "Failed to create payment intent."
 #~ msgstr "Αποτυχία δημιουργίας payment intent."

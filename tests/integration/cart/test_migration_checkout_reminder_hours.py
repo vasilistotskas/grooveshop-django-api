@@ -11,7 +11,7 @@ from django.db import connection
 from django.utils import timezone
 from extra_settings.models import Setting
 
-from cart.checkout_reminder import HOURS_SETTING
+from cart.reminder_switch import HOURS_SETTING
 from order.models import StockReservation
 from product.factories import ProductFactory
 from tests.utils.migrations import migrate

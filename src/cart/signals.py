@@ -9,7 +9,8 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 from django_tenants.utils import get_public_schema_name
 
-from cart.checkout_reminder import REMINDER_EMAIL, forget_guest
+from cart.checkout_reminder import forget_guest
+from cart.reminder_switch import REMINDER_EMAIL
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 
 

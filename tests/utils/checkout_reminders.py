@@ -7,9 +7,9 @@ from datetime import datetime, timedelta
 from django.utils import timezone
 from extra_settings.models import Setting
 
-from cart.checkout_reminder import HOURS_SETTING
 from cart.factories.item import CartItemFactory
-from cart.models import Cart, CheckoutVisit
+from cart.models import Cart, CheckoutVisit, ReminderConsent
+from cart.reminder_switch import HOURS_SETTING
 from product.factories.product import ProductFactory
 from user.factories.subscription import SubscriptionTopicFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
@@ -60,3 +60,35 @@ def left_checkout(
         },
     )
     return visit
+
+
+def assert_only_the_tick_is_kept(cart: Cart) -> None:
+    """The visit of *cart* says that the box was ticked, and nothing about
+    the address or whoever typed it."""
+    kept = CheckoutVisit.objects.filter(cart=cart).values().get()
+    assert kept["consented_at"] is not None
+    assert {
+        name: kept[name]
+        for name in (
+            "email",
+            "address_hash",
+            "language",
+            "consent_text",
+            "consent_ip",
+            "consent_user_agent",
+            "last_step_hours",
+            "last_sent_at",
+        )
+    } == {
+        "email": "",
+        "address_hash": "",
+        "language": "",
+        "consent_text": "",
+        "consent_ip": None,
+        "consent_user_agent": "",
+        "last_step_hours": 0,
+        "last_sent_at": None,
+    }
+    assert not ReminderConsent.objects.filter(
+        sequence=kept["sequence"]
+    ).exists()

@@ -76,6 +76,16 @@ def switched_off_keys() -> frozenset[str]:
     return keys
 
 
+def is_type_on(type_key: str) -> bool:
+    """Whether the bound store sends the mails of *type_key* at all: every
+    gate of the type is open and the store did not switch it off."""
+    email_type = registry.get(type_key)
+    return (
+        all(gate.is_open() for gate in email_type.gates)
+        and type_key not in switched_off_keys()
+    )
+
+
 def send_email(
     type_key: str,
     obj: Any,

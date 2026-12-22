@@ -7,11 +7,13 @@ These tests pin the WIRE behavior, not the service layer.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from djmoney.money import Money
 from knox.models import get_token_model
 from rest_framework import status
@@ -19,6 +21,7 @@ from rest_framework.test import APIClient
 
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
 from cart.factories import CartFactory, CartItemFactory
+from cart.models import Cart
 from country.models import Country
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -152,6 +155,67 @@ class TestCouponGateOnWire:
         assert response.data["reason"] == "discount_code_combination_disallowed"
         # The dead code must not stay attached.
         assert not CartPromotionCode.objects.filter(cart__user=user).exists()
+
+    def test_a_merge_judges_the_codes_at_the_wholesale_prices(
+        self, b2b_tenant, enable_wholesale
+    ):
+        """No code applies to a wholesale cart, and none blocks its order:
+        the one it has stays, though it is over."""
+        user, _group = _wholesale_buyer()
+        cart, _product = _cart_with_line(user, "100.00")
+        guest, _product = _cart_with_line(None, "50.00")
+        b2b_tenant.promotions_enabled = True
+        b2b_tenant.save(update_fields=["promotions_enabled"])
+        over = PromotionCodeFactory(
+            promotion=PromotionFactory(
+                ends_at=timezone.now() - timedelta(days=1)
+            )
+        )
+        CartPromotionCode.objects.create(cart=cart, code=over)
+        CartPromotionCode.objects.create(
+            cart=guest, code=PromotionCodeFactory()
+        )
+
+        def _get(key, default=None):
+            return {
+                "B2B_WHOLESALE_ENABLED": True,
+                "PROMOTIONS_ENABLED": True,
+            }.get(key, default)
+
+        with patch("extra_settings.models.Setting.get", side_effect=_get):
+            response = _client(user).get(
+                reverse("cart-detail"), headers={"X-Cart-Id": str(guest.uuid)}
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert len(response.data["items"]) == 2
+        assert [row.code for row in cart.applied_codes.all()] == [over]
+
+    def test_no_code_joins_a_wholesale_cart_left_without_products(
+        self, b2b_tenant, enable_wholesale
+    ):
+        user, _group = _wholesale_buyer()
+        cart, guest = Cart.objects.create(user=user), Cart.objects.create()
+        b2b_tenant.promotions_enabled = True
+        b2b_tenant.save(update_fields=["promotions_enabled"])
+        CartPromotionCode.objects.create(
+            cart=guest, code=PromotionCodeFactory()
+        )
+
+        def _get(key, default=None):
+            return {
+                "B2B_WHOLESALE_ENABLED": True,
+                "PROMOTIONS_ENABLED": True,
+            }.get(key, default)
+
+        with patch("extra_settings.models.Setting.get", side_effect=_get):
+            response = _client(user).get(
+                reverse("cart-detail"), headers={"X-Cart-Id": str(guest.uuid)}
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert not Cart.objects.filter(pk=guest.pk).exists()
+        assert not cart.applied_codes.exists()
 
 
 class TestQuoteBinding:

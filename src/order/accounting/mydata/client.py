@@ -52,6 +52,13 @@ class MyDataClient:
         """
         return self._post("/SendInvoices", xml_bytes)
 
+    def confirm_delivery_return(self, xml_bytes: bytes) -> bytes:
+        """POST a ``ConfirmDeliveryReturnRequest`` to
+        ``/ConfirmDeliveryReturn`` (DeliveryNote API v2.0.2, §3.2.7): the
+        issuer declares that a movement ended with the goods back. Answers a
+        ``ResponseDoc``, like ``SendInvoices``."""
+        return self._post("/ConfirmDeliveryReturn", xml_bytes)
+
     def cancel_invoice(
         self, mark: int, entity_vat_number: str | None = None
     ) -> bytes:

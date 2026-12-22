@@ -45,7 +45,11 @@ from order.accounting.movement import (
     send_in_flight,
     stamp_if_left_unregistered,
 )
-from order.accounting.mydata.builder import build_credit_xml, build_receipt_xml
+from order.accounting.mydata.builder import (
+    build_credit_xml,
+    build_receipt_xml,
+    build_return_xml,
+)
 from order.accounting.mydata.client import MyDataClient
 from order.accounting.mydata.config import MyDataConfig, load_config
 from order.accounting.mydata.exceptions import (
@@ -70,8 +74,9 @@ from order.accounting.mydata.types import (
     ERROR_PICKUP_POINT_UNKNOWN,
 )
 from order.accounting.mydata.validator import validate_invoice_doc
-from order.models.invoice import MyDataStatus
+from order.models.invoice import Invoice, MyDataStatus
 from order.models.retail_credit import RetailCredit
+from order.models.return_receipt import ReturnReceipt
 from shipping.interfaces import PickupPointUnknown
 
 logger = logging.getLogger(__name__)
@@ -180,11 +185,11 @@ def submit_document(invoice: Any) -> ResponseRow | None:
         # The movement block this send carries, stored with it: ``{}`` for
         # a receipt sent plain (its dispatch point cleared since a block
         # was stored), so the row never keeps a block AADE was not sent.
-        # A credit has none.
+        # Only a receipt stores one.
         movement = (
-            None
-            if isinstance(invoice, RetailCredit)
-            else (built.movement.as_json() if built.movement else {})
+            (built.movement.as_json() if built.movement else {})
+            if isinstance(invoice, Invoice)
+            else None
         )
         # Persist UID + request-scope identity BEFORE the HTTP call so a
         # transport failure leaves enough state to recover on retry.
@@ -803,7 +808,8 @@ def _build_document(
     invoice: Any, *, config: Any, issuer_vat: str, nothing_registered: bool
 ):
     """Build the payload for the document: a credit (11.4) for a
-    :class:`RetailCredit`, otherwise the order's receipt (11.1), with its
+    :class:`RetailCredit`, the receipt of a returned parcel (10.2) for a
+    :class:`ReturnReceipt`, otherwise the order's receipt (11.1), with its
     movement indication when the order moves through a carrier
     (``order.accounting.movement``; a ``ValueError`` there is a terminal
     BUILD failure like any other)."""
@@ -814,6 +820,14 @@ def _build_document(
             issuer_country="GR",
             branch=config.issuer_branch,
             series_prefix=config.credit_series_prefix,
+        )
+    if isinstance(invoice, ReturnReceipt):
+        return build_return_xml(
+            invoice,
+            issuer_vat=issuer_vat,
+            issuer_country="GR",
+            branch=config.issuer_branch,
+            series_prefix=config.return_series_prefix,
         )
     return build_receipt_xml(
         invoice,
@@ -1031,7 +1045,8 @@ def _persist_success(
     invoice.mydata_status = locked.mydata_status
     invoice.mydata_mark = row.invoice_mark
     invoice.mydata_qr_url = row.qr_url or ""
-    invoice.document_file = locked.document_file.name or ""
+    if locked.keeps_pdf:
+        invoice.document_file = locked.document_file.name or ""
     if movement is not None:
         invoice.movement = movement
 
@@ -1046,8 +1061,9 @@ def _drop_the_unregistered_pdf(locked: Any, fields: list[str]) -> None:
     a render that fails leaves a row with no PDF, which that task renders
     first when it runs again, with no second submission
     (``submit_document`` returns the MARK it holds). The file goes once
-    the MARK is committed."""
-    if not locked.document_file:
+    the MARK is committed. A document that keeps no PDF
+    (``MyDataRegistration.keeps_pdf``) has none to clear."""
+    if not locked.keeps_pdf or not locked.document_file:
         return
     storage = locked.document_file.storage
     name = locked.document_file.name
@@ -1229,6 +1245,7 @@ def _persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:
     invoice.mydata_status = MyDataStatus.CONFIRMED
     invoice.mydata_mark = registered.invoice_mark
     invoice.mydata_qr_url = locked.mydata_qr_url
-    invoice.document_file = locked.document_file.name or ""
+    if locked.keeps_pdf:
+        invoice.document_file = locked.document_file.name or ""
     if stored:
         invoice.movement = locked.movement

@@ -1,5 +1,6 @@
 """The domain apps' own limits, windows and retention periods."""
 
+from datetime import date
 from os import getenv
 
 from django.core.exceptions import ImproperlyConfigured
@@ -133,6 +134,23 @@ MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES = int(
 # MYDATA_REQUEST_TIMEOUT_SECONDS. A worker that dies holding it frees it
 # after this long.
 MYDATA_SETTLE_CLAIM_SECONDS = int(getenv("MYDATA_SETTLE_CLAIM_SECONDS", "300"))
+# The first day a parcel that comes back undelivered owes AADE a quantity
+# receipt (10.2): phase B1 of the digital movement (Α.1122/2024 art. 4 par.
+# 5, as replaced by Α.1198/2026). Α.1123/2024 Annex Ι has the type off before
+# it. An earlier date is for a deployment that tests against the sandbox.
+MYDATA_RETURN_RECEIPTS_FROM = date.fromisoformat(
+    getenv("MYDATA_RETURN_RECEIPTS_FROM", "2027-01-01")
+)
+# AADE closes the movement of a returned parcel only once its courier
+# declared the failed delivery. Until then it is asked again this often, and
+# a movement still open this long after its return receipt was registered
+# shows on the dashboard.
+MYDATA_RETURN_CLOSE_RETRY_HOURS = int(
+    getenv("MYDATA_RETURN_CLOSE_RETRY_HOURS", "6")
+)
+MYDATA_RETURN_CLOSE_OVERDUE_HOURS = int(
+    getenv("MYDATA_RETURN_CLOSE_OVERDUE_HOURS", "24")
+)
 # The review reminder (``order.tasks.send_review_request_emails``) runs
 # daily: an order delivered up to this many days earlier than its due day
 # is still reminded, so a run that did not happen costs nothing.

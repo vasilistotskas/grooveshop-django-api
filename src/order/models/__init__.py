@@ -12,6 +12,7 @@ from .pending_payment_fee import PendingPaymentFee
 from .refund_attempt import RefundAttempt
 from .refund_notification import RefundNotification
 from .retail_credit import CreditCounter, RetailCredit
+from .return_receipt import ReturnCounter, ReturnReceipt
 from .stock_log import StockLog
 from .stock_reservation import StockReservation
 from .vat_line import OrderVatLine
@@ -39,6 +40,8 @@ __all__ = [
     "RefundAttempt",
     "RefundNotification",
     "RetailCredit",
+    "ReturnCounter",
+    "ReturnReceipt",
     "StockLog",
     "StockReservation",
     "VivaWebhookEvent",

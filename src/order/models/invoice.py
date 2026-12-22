@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
-from typing import Any
+from typing import Any, ClassVar
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
@@ -141,12 +141,16 @@ class InvoiceCounter(models.Model):
 class MyDataRegistration(models.Model):
     """The AADE registration of a document the platform issues over the ERP
     channel: the fields every myDATA document carries, shared by the retail
-    receipt (:class:`Invoice`, 11.1) and the retail credit document
-    (:class:`RetailCredit`, 11.4).
+    receipt (:class:`Invoice`, 11.1), the retail credit document
+    (:class:`RetailCredit`, 11.4) and the receipt of a parcel that came back
+    (:class:`~order.models.return_receipt.ReturnReceipt`, 10.2).
 
     Populated after transmission to AADE. All fields are read-only; the
     write paths live exclusively in ``order.accounting.mydata`` (submit / cancel).
     """
+
+    #: Whether the document has a PDF (``document_file``) for the customer.
+    keeps_pdf: ClassVar[bool] = True
 
     mydata_status = models.CharField(
         _("myDATA Status"),
@@ -164,8 +168,8 @@ class MyDataRegistration(models.Model):
         blank=True,
         default="",
         help_text=_(
-            "AADE invoiceType code: 11.1 (retail receipt) or 11.4 (retail "
-            "credit document)."
+            "AADE invoiceType code: 11.1 (retail receipt), 11.4 (retail "
+            "credit document) or 10.2 (return receipt)."
         ),
     )
     mydata_series = models.CharField(

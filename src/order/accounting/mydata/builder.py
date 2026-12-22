@@ -1,6 +1,6 @@
 """Build the ``InvoicesDoc`` XML payload for a retail document.
 
-Two documents are issued, both over the ERP ``SendInvoices`` channel:
+Three documents are issued, all over the ERP ``SendInvoices`` channel:
 
 * ``invoiceType=11.1`` (Α.Λ.Π. — retail receipt), from an
   :class:`~order.models.invoice.Invoice`, one line per order item plus
@@ -10,7 +10,11 @@ Two documents are issued, both over the ERP ``SendInvoices`` channel:
   of what is credited. AADE forbids ``correlatedInvoices`` on this type
   (error 205, live-confirmed), so the payload carries no link to the
   receipt; ``specialInvoiceCategory`` 13 ("Δυσχέρεια Συσχέτισης", valid
-  for 11.4) is optional in the schema and is not sent.
+  for 11.4) is optional in the schema and is not sent;
+* ``invoiceType=10.2`` (quantity receipt), from a
+  :class:`~order.models.return_receipt.ReturnReceipt`, one line per good of
+  a parcel that came back undelivered, with no value
+  (:func:`build_return_xml`).
 
 Invoices (1.1) and credit invoices (5.1) are not built here: AADE decision
 Α.1128/2025 art. 1(2) takes them off the ERP channel (see
@@ -44,7 +48,7 @@ encoding triggers schema rejection).
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -60,16 +64,21 @@ from order.accounting.movement import (
 )
 from order.accounting.mydata.types import (
     CLASSIFICATION_CATEGORY_GOODS_SALES,
+    CLASSIFICATION_CATEGORY_MOVEMENT,
     CLASSIFICATION_TYPE_RETAIL_GOODS,
     COUNTERPART_WITHOUT_VAT_NUMBER,
     INVOICE_TYPE_RETAIL_CREDIT,
     INVOICE_TYPE_RETAIL_RECEIPT,
+    INVOICE_TYPE_RETURN_RECEIPT,
+    ITEM_CODE_MAX_LENGTH,
     ITEM_DESCRIPTION_MAX_LENGTH,
     MEASUREMENT_UNIT_PIECES,
+    MOVE_PURPOSE_RETURN,
     MOVE_PURPOSE_SALE,
     PAYMENT_METHOD_CASH,
     PAYMENT_METHOD_POS_CARD,
     PAYMENT_METHOD_WEB_BANKING,
+    RECEIVING_NOTE_PURPOSE_NOT_DELIVERED,
     TRANSMISSION_FAILURE_ERP_CONNECTION_LOST,
     VAT_CATEGORY_0,
     VAT_CATEGORY_3,
@@ -79,6 +88,7 @@ from order.accounting.mydata.types import (
     VAT_CATEGORY_13,
     VAT_CATEGORY_17,
     VAT_CATEGORY_24,
+    VAT_CATEGORY_NONE,
     VAT_EXEMPTION_NO_VAT_ARTICLES,
 )
 from order.accounting.mydata.uid import build_uid
@@ -191,20 +201,22 @@ def _emit_income_classification(
     parent: Element,
     *,
     amount: Decimal,
-    classification_type: str,
     classification_category: str,
+    classification_type: str | None = None,
 ) -> None:
     """Append a ``<incomeClassification>`` block. Its inner elements
     live under ``_INCLS_NS`` per AADE's schema — the outer element
     itself stays in the invoice namespace.
 
     The ``type`` / ``category`` pair is invoiceType-specific; pass
-    the correct values from :func:`_classification_pair_for`.
+    the correct values from :func:`_classification_pair_for`. A document
+    without value has a category only.
     """
     cls = SubElement(parent, "incomeClassification")
-    SubElement(
-        cls, f"{{{_INCLS_NS}}}classificationType"
-    ).text = classification_type
+    if classification_type is not None:
+        SubElement(
+            cls, f"{{{_INCLS_NS}}}classificationType"
+        ).text = classification_type
     SubElement(
         cls, f"{{{_INCLS_NS}}}classificationCategory"
     ).text = classification_category
@@ -495,6 +507,210 @@ def build_credit_xml(
     )
 
 
+def build_return_xml(
+    receipt: Any,
+    *,
+    issuer_vat: str,
+    issuer_country: str,
+    branch: int,
+    series_prefix: str,
+) -> BuiltInvoice:
+    """The ``InvoicesDoc`` for the return receipt (10.2) of a parcel that
+    came back undelivered: the movement its retail receipt declared, turned
+    round, with quantities and no value.
+
+    What the type takes is Table 6 of Α.1123/2024 Annex ΙΙ §14.1 (as replaced
+    by Α.1233/2026) and the myDATA REST API v2.0.2:
+
+    * the receipt is named in ``multipleConnectedMarks`` (column 47). A 10.2
+      takes no ``correlatedInvoices`` (column 43 is "-" for it; the
+      one-to-one link is the 10.1's, §15.1.1);
+    * ``receivingNotePurpose`` 6 is mandatory (§5.3, note 20), and so is a
+      ``movePurpose`` (column 18), here «Επιστροφή»;
+    * the goods went from the receipt's delivery address back to its
+      dispatch point (columns 17 and 27);
+    * no dispatch date or time, ``isDeliveryNote`` or
+      ``nonObligatedRecipient`` (all "-"), and none of the value columns,
+      so no currency and no payment method;
+    * every line is worth nothing, in VAT category 8 and classification
+      category 3 with no E3 type (§11.2).
+
+    The goods, parties and addresses are the receipt's as AADE holds them
+    (``Invoice.movement``). The quantities are the ones the receipt declared,
+    whatever was refunded since: the whole parcel came back.
+    """
+    invoice = receipt.invoice
+    movement = ReceiptMovement.from_json(invoice.movement)
+    identity = _identity(
+        receipt,
+        invoice_type=INVOICE_TYPE_RETURN_RECEIPT,
+        issuer_vat=issuer_vat,
+        branch=branch,
+        series_prefix=series_prefix,
+    )
+    root, invoice_el = _document()
+    _emit_parties(
+        invoice_el,
+        movement,
+        issuer_vat=issuer_vat,
+        issuer_country=issuer_country,
+        branch=branch,
+    )
+    header = _emit_header(invoice_el, receipt, identity)
+    SubElement(header, "movePurpose").text = str(MOVE_PURPOSE_RETURN)
+    _emit_places(header, loading=movement.delivery, delivery=movement.loading)
+    SubElement(header, "multipleConnectedMarks").text = str(invoice.mydata_mark)
+    SubElement(header, "receivingNotePurpose").text = str(
+        RECEIVING_NOTE_PURPOSE_NOT_DELIVERED
+    )
+
+    goods = {
+        item.pk: item
+        for item in invoice.order.items.filter(
+            pk__in=[good.item for good in movement.goods]
+        )
+    }
+    nothing = Decimal(0)
+    for line_number, good in enumerate(movement.goods, start=1):
+        item = goods[good.item]
+        row = SubElement(invoice_el, "invoiceDetails")
+        SubElement(row, "lineNumber").text = str(line_number)
+        if item.sku:
+            SubElement(row, "itemCode").text = item.sku[:ITEM_CODE_MAX_LENGTH]
+        SubElement(row, "itemDescr").text = item.product_name[
+            :ITEM_DESCRIPTION_MAX_LENGTH
+        ]
+        SubElement(row, "quantity").text = str(good.quantity)
+        SubElement(row, "measurementUnit").text = str(MEASUREMENT_UNIT_PIECES)
+        SubElement(row, "netValue").text = _money(nothing)
+        SubElement(row, "vatCategory").text = str(VAT_CATEGORY_NONE)
+        SubElement(row, "vatAmount").text = _money(nothing)
+        _emit_income_classification(
+            row,
+            amount=nothing,
+            classification_category=CLASSIFICATION_CATEGORY_MOVEMENT,
+        )
+
+    summary = _emit_summary(invoice_el, net=nothing, vat=nothing, gross=nothing)
+    _emit_income_classification(
+        summary,
+        amount=nothing,
+        classification_category=CLASSIFICATION_CATEGORY_MOVEMENT,
+    )
+    return BuiltInvoice(xml_bytes=_serialise(root), **asdict(identity))
+
+
+@dataclass(frozen=True)
+class _Identity:
+    """What AADE identifies a document by, and the uid it gives."""
+
+    uid: str
+    invoice_type: str
+    series: str
+    aa: int
+
+
+def _identity(
+    document: Any,
+    *,
+    invoice_type: str,
+    issuer_vat: str,
+    branch: int,
+    series_prefix: str,
+) -> _Identity:
+    # Reuse the persisted ``mydata_series`` on a resubmission (mirrors the
+    # ``mydata_aa`` reuse below). Recomputing it from the live
+    # ``series_prefix`` would change the ``uid`` if the prefix config was
+    # edited between the first submission and a retry, defeating AADE's 228
+    # duplicate-uid dedup. NOTE: ``branch`` also feeds the uid and is not
+    # persisted, so it must not change between submit and resubmit.
+    issue_date: date = document.issue_date
+    series = document.mydata_series or f"{series_prefix}-{issue_date.year}"
+    # ``aa`` is the per-year sequential integer its counter owns, baked into
+    # the document number; reuse ``mydata_aa`` once pre-allocated.
+    aa = document.mydata_aa or _derive_aa_from_document_number(
+        document.document_number
+    )
+    return _Identity(
+        uid=build_uid(
+            issuer_vat=issuer_vat,
+            issue_date=issue_date,
+            branch=branch,
+            invoice_type=invoice_type,
+            series=series,
+            aa=aa,
+        ),
+        invoice_type=invoice_type,
+        series=series,
+        aa=aa,
+    )
+
+
+def _document() -> tuple[Element, Element]:
+    """An empty ``InvoicesDoc`` and its one ``invoice``."""
+    # The official AADE namespace is MANDATORY — without it the
+    # server can't match any element against the XSD and returns
+    # error 101 for every tag.
+    root = Element(
+        "InvoicesDoc",
+        {"xmlns": "http://www.aade.gr/myDATA/invoice/v1.0"},
+    )
+    return root, SubElement(root, "invoice")
+
+
+def _emit_parties(
+    invoice_el: Element,
+    movement: ReceiptMovement | None,
+    *,
+    issuer_vat: str,
+    issuer_country: str,
+    branch: int,
+) -> None:
+    """The issuer, and on a movement document its name and address and the
+    buyer as the counterpart."""
+    issuer = SubElement(invoice_el, "issuer")
+    SubElement(issuer, "vatNumber").text = issuer_vat
+    SubElement(issuer, "country").text = issuer_country
+    SubElement(issuer, "branch").text = str(branch)
+    if movement is None:
+        return
+    _emit_party_details(issuer, movement.issuer)
+    counterpart = SubElement(invoice_el, "counterpart")
+    SubElement(counterpart, "vatNumber").text = COUNTERPART_WITHOUT_VAT_NUMBER
+    SubElement(counterpart, "country").text = movement.recipient.country
+    SubElement(counterpart, "branch").text = "0"
+    _emit_party_details(counterpart, movement.recipient)
+
+
+def _emit_header(
+    invoice_el: Element, document: Any, identity: _Identity
+) -> Element:
+    """The ``invoiceHeader`` up to its type; the caller appends the rest."""
+    header = SubElement(invoice_el, "invoiceHeader")
+    SubElement(header, "series").text = identity.series
+    SubElement(header, "aa").text = str(identity.aa)
+    SubElement(header, "issueDate").text = document.issue_date.isoformat()
+    SubElement(header, "invoiceType").text = identity.invoice_type
+    return header
+
+
+def _emit_summary(
+    invoice_el: Element, *, net: Decimal, vat: Decimal, gross: Decimal
+) -> Element:
+    """The ``invoiceSummary`` totals; the caller appends the
+    classifications."""
+    summary = SubElement(invoice_el, "invoiceSummary")
+    SubElement(summary, "totalNetValue").text = _money(net)
+    SubElement(summary, "totalVatAmount").text = _money(vat)
+    SubElement(summary, "totalWithheldAmount").text = "0.00"
+    SubElement(summary, "totalFeesAmount").text = "0.00"
+    SubElement(summary, "totalStampDutyAmount").text = "0.00"
+    SubElement(summary, "totalOtherTaxesAmount").text = "0.00"
+    SubElement(summary, "totalDeductionsAmount").text = "0.00"
+    SubElement(summary, "totalGrossValue").text = _money(gross)
+    return summary
+
+
 def _build(
     document: Any,
     *,
@@ -507,37 +723,14 @@ def _build(
     series_prefix: str,
     movement: ReceiptMovement | None = None,
 ) -> BuiltInvoice:
-    issue_date: date = document.issue_date
-    year = issue_date.year
-    # Reuse the persisted ``mydata_series`` on a resubmission (mirrors the
-    # ``mydata_aa`` reuse below). Recomputing it from the live
-    # ``series_prefix`` would change the ``uid`` if the prefix config was
-    # edited between the first submission and a retry, defeating AADE's 228
-    # duplicate-uid dedup. NOTE: ``branch`` also feeds the uid and is not
-    # persisted, so it must not change between submit and resubmit.
-    series = document.mydata_series or f"{series_prefix}-{year}"
-    # ``aa`` is the per-year sequential integer its counter owns, baked into
-    # the document number; reuse ``mydata_aa`` once pre-allocated.
-    aa = document.mydata_aa or _derive_aa_from_document_number(
-        document.document_number
-    )
-    uid = build_uid(
-        issuer_vat=issuer_vat,
-        issue_date=issue_date,
-        branch=branch,
+    identity = _identity(
+        document,
         invoice_type=invoice_type,
-        series=series,
-        aa=aa,
+        issuer_vat=issuer_vat,
+        branch=branch,
+        series_prefix=series_prefix,
     )
-
-    # The official AADE namespace is MANDATORY — without it the
-    # server can't match any element against the XSD and returns
-    # error 101 for every tag.
-    root = Element(
-        "InvoicesDoc",
-        {"xmlns": "http://www.aade.gr/myDATA/invoice/v1.0"},
-    )
-    invoice_el = SubElement(root, "invoice")
+    root, invoice_el = _document()
 
     # A receipt issued while myDATA could not be reached carries AADE's
     # loss-of-connection indication; it precedes ``issuer`` in the schema.
@@ -546,29 +739,19 @@ def _build(
             TRANSMISSION_FAILURE_ERP_CONNECTION_LOST
         )
 
-    issuer = SubElement(invoice_el, "issuer")
-    SubElement(issuer, "vatNumber").text = issuer_vat
-    SubElement(issuer, "country").text = issuer_country
-    SubElement(issuer, "branch").text = str(branch)
-    if movement is not None:
-        _emit_party_details(issuer, movement.issuer)
-        counterpart = SubElement(invoice_el, "counterpart")
-        SubElement(
-            counterpart, "vatNumber"
-        ).text = COUNTERPART_WITHOUT_VAT_NUMBER
-        SubElement(counterpart, "country").text = movement.recipient.country
-        SubElement(counterpart, "branch").text = "0"
-        _emit_party_details(counterpart, movement.recipient)
+    _emit_parties(
+        invoice_el,
+        movement,
+        issuer_vat=issuer_vat,
+        issuer_country=issuer_country,
+        branch=branch,
+    )
 
     # Actual XSD sequence (verified via live AADE dev response): the
     # PDF field-list table orders things differently to the XSD, so
     # don't be fooled by docs — ``invoiceHeader`` must come BEFORE
     # ``paymentMethods`` (error 101 otherwise).
-    header = SubElement(invoice_el, "invoiceHeader")
-    SubElement(header, "series").text = series
-    SubElement(header, "aa").text = str(aa)
-    SubElement(header, "issueDate").text = issue_date.isoformat()
-    SubElement(header, "invoiceType").text = invoice_type
+    header = _emit_header(invoice_el, document, identity)
     SubElement(header, "currency").text = document.currency or "EUR"
     if movement is not None:
         _emit_movement(header, movement)
@@ -612,15 +795,9 @@ def _build(
     # (taxesTotals is omitted: only non-VAT document-level taxes populate
     # it. Leaving it out means AADE derives document-level tax totals from
     # the per-line columns.)
-    summary = SubElement(invoice_el, "invoiceSummary")
-    SubElement(summary, "totalNetValue").text = _money(summed_net)
-    SubElement(summary, "totalVatAmount").text = _money(summed_vat)
-    SubElement(summary, "totalWithheldAmount").text = "0.00"
-    SubElement(summary, "totalFeesAmount").text = "0.00"
-    SubElement(summary, "totalStampDutyAmount").text = "0.00"
-    SubElement(summary, "totalOtherTaxesAmount").text = "0.00"
-    SubElement(summary, "totalDeductionsAmount").text = "0.00"
-    SubElement(summary, "totalGrossValue").text = _money(summed_gross)
+    summary = _emit_summary(
+        invoice_el, net=summed_net, vat=summed_vat, gross=summed_gross
+    )
     # The aggregate classification block mirrors the sums of the per-line
     # entries by (classificationType, classificationCategory).
     for (type_code, category_code), amount in classification_totals.items():
@@ -631,14 +808,8 @@ def _build(
             classification_category=category_code,
         )
 
-    xml_bytes = _serialise(root)
     return BuiltInvoice(
-        xml_bytes=xml_bytes,
-        uid=uid,
-        invoice_type=invoice_type,
-        series=series,
-        aa=aa,
-        movement=movement,
+        xml_bytes=_serialise(root), movement=movement, **asdict(identity)
     )
 
 
@@ -651,12 +822,20 @@ def _emit_movement(header: Element, movement: ReceiptMovement) -> None:
     not known when the receipt is issued."""
     SubElement(header, "dispatchDate").text = movement.dispatch_date.isoformat()
     SubElement(header, "movePurpose").text = str(MOVE_PURPOSE_SALE)
-    other = SubElement(header, "otherDeliveryNoteHeader")
-    _emit_address(other, "loadingAddress", movement.loading)
-    _emit_address(other, "deliveryAddress", movement.delivery)
+    _emit_places(header, loading=movement.loading, delivery=movement.delivery)
     SubElement(header, "isDeliveryNote").text = "true"
     # A consumer takes no part in the digital movement process.
     SubElement(header, "nonObligatedRecipient").text = "true"
+
+
+def _emit_places(
+    header: Element, *, loading: PostalAddress, delivery: PostalAddress
+) -> None:
+    """The ``otherDeliveryNoteHeader``: where the goods left from and where
+    they went."""
+    other = SubElement(header, "otherDeliveryNoteHeader")
+    _emit_address(other, "loadingAddress", loading)
+    _emit_address(other, "deliveryAddress", delivery)
 
 
 def _emit_party_details(party_el: Element, party: MovementParty) -> None:
@@ -701,7 +880,7 @@ def _serialise(root: Element) -> bytes:
 
 def _derive_aa_from_document_number(number: str) -> int:
     """Extract the integer ``aa`` from ``INV-YYYY-NNNNNN`` (or the credit
-    ``CRD-YYYY-NNNNNN``).
+    ``CRD-YYYY-NNNNNN``, the return receipt ``RET-YYYY-NNNNNN``).
 
     The counter stores it as a plain int; the document number is the
     display form. Raises ``ValueError`` on malformed input: a bug, not a

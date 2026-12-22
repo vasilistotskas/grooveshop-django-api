@@ -16,7 +16,7 @@ from core.retry import (
 )
 from emails.send import send_email, was_sent
 from emails.transport import Attachment
-from order.accounting import credit_documents, mydata
+from order.accounting import credit_documents, mydata, return_documents
 from order.accounting.invoicing import (
     ReceiptDeferred,
     ReceiptNotIssuable,
@@ -49,6 +49,7 @@ from order.models import (
     RetailCredit,
 )
 from order.models.invoice import Invoice, MyDataStatus
+from order.tasks.returns import queue_unfinished_returns
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -337,9 +338,10 @@ def send_invoice_email(self, order_id: int) -> bool:
         return False
 
 
-def _submit_document_to_mydata(task, order: Order, document):
-    """Send ``document`` (a receipt or a credit) to AADE and say what became
-    of it: the parsed row once it is registered, ``None`` otherwise.
+def submit_document_to_mydata(task, order: Order, document):
+    """Send ``document`` (a receipt, a credit or a return receipt) to AADE
+    and say what became of it: the parsed row once it is registered,
+    ``None`` otherwise.
 
     A transport failure retries with the SAME uid (AADE dedupes through
     error 228, whose MARK recovery ``submit_document`` already attempted),
@@ -475,7 +477,7 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         )
         return False
 
-    response = _submit_document_to_mydata(self, order, invoice)
+    response = submit_document_to_mydata(self, order, invoice)
     if response is None:
         return False
 
@@ -511,6 +513,8 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         # canceled now.
         dispatch_on_commit(settle_canceled_receipt, [order_id])
     dispatch_on_commit(issue_pending_credits, [order_id])
+    # Its parcel may be back already: the return waited for this MARK.
+    return_documents.request_return_receipt(order_id)
     return True
 
 
@@ -558,6 +562,9 @@ def retry_receipts_with_mydata() -> int:
       left (``Invoice.cancel_requested_at``) is settled
       (``settle_canceled_receipt``): its courier may have answered since, or
       myDATA may answer again.
+    - The return receipt of a parcel that came back (``ReturnReceipt``) is
+      sent again by the same rule, and its movement, still open in myDATA,
+      is asked about again (``returns.queue_unfinished_returns``).
 
     The state is the guarantee: rows are found by it once
     ``MYDATA_RETRY_AFTER_MINUTES`` passed since they were last touched. A
@@ -637,15 +644,18 @@ def retry_receipts_with_mydata() -> int:
     )
     for credit_id in credits_to_send:
         dispatch_on_commit(send_credit_to_mydata, [credit_id])
-    if to_send or to_cancel or credits_to_send:
+    returns = queue_unfinished_returns(untouched_since=cutoff, batch=batch)
+    if to_send or to_cancel or credits_to_send or returns:
         logger.warning(
             "Queued %s receipt(s) and %s credit document(s) myDATA did not "
-            "answer for, and %s receipt(s) of canceled orders",
+            "answer for, %s receipt(s) of canceled orders and %s unfinished "
+            "return(s)",
             len(to_send),
             len(credits_to_send),
             len(to_cancel),
+            returns,
         )
-    return len(to_send) + len(to_cancel) + len(credits_to_send)
+    return len(to_send) + len(to_cancel) + len(credits_to_send) + returns
 
 
 def _settle_claim_key(order_id: int) -> str:
@@ -869,6 +879,8 @@ def _release_to_credit(order: Order, invoice, reason: str) -> str:
             ),
         )
         dispatch_on_commit(issue_pending_credits, [order.id])
+        # The parcel the courier did not stop may be back already.
+        return_documents.request_return_receipt(order.id)
         if current.mydata_mark:
             # It stands, so it reaches the customer (``awaits_the_parcel``).
             dispatch_on_commit(send_invoice_email, [order.id])
@@ -1020,7 +1032,7 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
         return False
 
     order = credit.order
-    response = _submit_document_to_mydata(self, order, credit)
+    response = submit_document_to_mydata(self, order, credit)
     if response is None:
         return False
 

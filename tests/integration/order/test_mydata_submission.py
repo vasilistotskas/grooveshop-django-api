@@ -611,7 +611,7 @@ class BrokerFailureInTheMydataChainTestCase(TestCase):
 
         with (
             patch(
-                "order.tasks.fiscal._submit_document_to_mydata",
+                "order.tasks.fiscal.submit_document_to_mydata",
                 return_value=registered,
             ),
             patch.object(

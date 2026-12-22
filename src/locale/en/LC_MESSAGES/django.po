@@ -10149,6 +10149,9 @@ msgstr "No orders in this period"
 msgid "No orders yet"
 msgstr "No orders yet"
 
+msgid "No page was marked as reviewed: the platform has been updated since you opened this list. Open the page, check whether there is a new text to review, then mark it again."
+msgstr "No page was marked as reviewed: the platform has been updated since you opened this list. Open the page, check whether there is a new text to review, then mark it again."
+
 msgid "No paid orders in this period"
 msgstr "No paid orders in this period"
 
@@ -19858,6 +19861,9 @@ msgstr "Your business's legal details are missing"
 
 msgid "Your cart has changed since its total was shown. Review your order and place it again."
 msgstr "Your cart has changed since its total was shown. Review your order and place it again."
+
+msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
+msgstr "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
 
 msgid "Your confirmation code"
 msgstr "Your confirmation code"

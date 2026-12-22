@@ -427,7 +427,12 @@ recipients, the checkout reminders, the email log; `src/page_config/legal_disclo
 filled in when a page is read and when an order records it, through one
 reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a
-checkout legal page is served with (`contentHashes`). Pages and menus are the page builder's. Read
+checkout legal page is served with (`contentHashes`). The admin saves a page
+only over the version its form showed (`src/page_config/forms.py`): when a
+platform update or a colleague changed the page's own fields or that
+language's text since, the save is refused, what was typed stays in the
+form, and marking an update reviewed from a list opened before the release
+that brought a newer one is refused too. Pages and menus are the page builder's. Read
 `docs/order/creation-records.md` (section 3.6) for the acceptance an order
 records; the content pages have no doc of their own.
 

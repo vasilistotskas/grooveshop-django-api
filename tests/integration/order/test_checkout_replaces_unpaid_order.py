@@ -351,6 +351,8 @@ class TestAnOrderThatMayBePaidIsKept:
             checkout.order(street="Stadiou")
 
         assert api.canceled_payment_orders == [LINK]
+        if after_the_cancel == "refused":
+            assert api.sent[-1].method == "DELETE", "its body was not read"
         assert _state(earlier) == before
         assert Order.objects.count() == 1
 

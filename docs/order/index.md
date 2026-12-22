@@ -42,7 +42,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-22 (a parcel that comes back undelivered gets a return
+Last refresh: 2026-12-22 (a changed checkout replaces its cart's unpaid
+order, [§3.2](creation.md); a parcel that comes back undelivered gets a return
 receipt in myDATA, [§7.4](fiscal-return-receipts.md)). Before that,
 2026-12-18 (a placed order's delivery address is locked once it has a live
 courier voucher, and the admin answers to the same edit rules as the API,

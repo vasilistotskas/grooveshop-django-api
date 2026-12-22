@@ -285,14 +285,14 @@ caller:
   `_create_order_locked` is the one transaction.
 - **Lock order**: the cart row, then what the quote locks (§3.0:
   promotions, the customer's row when points are redeemed, the gift
-  cards), then the cart lines, then the products in pk order before any
-  `OrderItem` insert (below).
+  cards), then the unpaid orders it replaces (§3.2), then the cart lines,
+  then the products in pk order before any `OrderItem` insert (below).
 - **Product locks are taken in ascending pk order, all in one statement, before
   the first row that references a product is inserted.** The cart-item query
   locks only the cart lines (`of=("self",)`, not the joined products), then
   `CheckoutStockConsumption._lock_order_products` → `StockManager.lock_products` locks
   every product the order touches (cart lines, the cart session's reservations,
-  free-gift products) once, `ORDER BY` pk, so two carts holding the same
+  free-gift products, what the orders it replaces put back) once, `ORDER BY` pk, so two carts holding the same
   products in different line orders never take them in opposite orders, which
   PostgreSQL would resolve by aborting one checkout. It must precede the
   `OrderItem` inserts because each takes `FOR KEY SHARE` on its product, which
@@ -355,8 +355,8 @@ caller:
 ### 3.2 Repeats: the storefront's, and one agent checkout, one order
 - **The storefront names no checkout.** A hosted-payment order (Viva, Stripe)
   keeps the cart, so the same cart can be submitted again: the same checkout
-  resumes its order (below), a changed one places a new order that takes its
-  own stock until its payment hold ends ([§7.1.0](cancel.md)). The agent
+  resumes its order, a changed one replaces it (both below), so the cart has
+  at most one unpaid online order. The agent
   gateway names its checkout instead, and is answered by it (next).
 - **One agent checkout, one order** (`Order.agent_checkout`, #637). The
   agent gateway sends its checkout session's id as `agentCheckout` and,
@@ -451,7 +451,7 @@ caller:
     `metadata["checkout_fingerprint"]`, with an HMAC of its own row's address
     beside it (`address_fingerprint`), so an order edited since (its owner, or
     staff) is not the same, and the cart lines it was placed for (`lines`,
-    read by the reserve below). The key is personal (`Order.PERSONAL_METADATA`).
+    read when the payment settles, to clear them from the cart). The key is personal (`Order.PERSONAL_METADATA`).
   - **The order resumed.** `order_to_resume`: the one this checkout made, the
     latest if there are two, whichever was placed last, among
     `unpaid_orders_of_cart` (they hold their stock for an online payment, and
@@ -491,28 +491,73 @@ caller:
     and a repeat checkout is judged against them.
   - **The stock.** The storefront reserves before every order
     (`StockReservations.reserve_cart_stock`), and only the creation can tell a
-    repeat from a new order, so every checkout is held against the stock as it
-    is: the earlier order keeps its units. A cart whose lines are exactly
-    those one of its unpaid orders was placed for (`lines` in the order's
-    `checkout_fingerprint` metadata, written at creation, so a promotion's
-    gift line is not one of them; `lines_of_an_unpaid_order`) is never
-    refused for the units that order took: it holds what is free, up to its
-    lines. So a repeat of the last units goes through, a changed address or
-    pay way of the same lines is still held as far as the stock allows, and a
-    resume releases the hold. The storefront still marks a line whose product has no stock left, so
-    that shopper's way back is the order's own "Pay now".
+    repeat from a changed checkout. Either way the units the cart's unpaid
+    orders took are the cart's: the order is resumed, or replaced and its
+    units come back. So the reserve and the cart check
+    (`validate_cart_for_checkout`) count them as available
+    (`StockReservations.units_of_unpaid_orders`, read from the orders' own
+    stock movements by `StockManager.units_held_by`, which the cancel uses
+    too), and the reserve holds what is free, up to the line's quantity. A
+    resume releases the hold. The storefront and the cart's own quantity
+    check still judge a line by the product's stock alone, so a shopper whose
+    order took the last units sees the line as sold out; their way back is
+    the order's own "Pay now".
   - **The answer.** The order, `201`, as for a repeat of an agent checkout.
     While its payment is undecided the order takes the repeat's own ads
     consent and browser data, language and newly accepted legal texts; one
     being decided or paid keeps its own. The storefront then asks for its
     payment link: a live one if the order has it, else a new one while its
     window fits one ([§4](payments.md)).
-  - **A changed checkout** places a new order, as before. One that spent
-    something is not the same the second time: a drained gift card is refused
-    (`gift_card_not_redeemable`), a single-use coupon is gone from the cart,
-    and points are there only with a balance that covers them twice. Cancelling the
-    earlier order in the same step (supersede) waits for a verified way to
-    close its payment link first.
+  - **One that spent something** is not the same the second time: a drained
+    gift card is refused (`gift_card_not_redeemable`), a single-use coupon is
+    gone from the cart, and points are there only with a balance that covers
+    them twice. The card's money and the points come back when the earlier
+    order is canceled, after the new one was priced.
+- **A changed checkout replaces the cart's unpaid orders** (#694,
+  `order.checkout.supersede`), whatever its own pay way: they are canceled in
+  the transaction that creates it (`OrderLifecycleService.cancel_order`,
+  reason `REPLACED_REASON`, silent to the customer, a staff note naming the
+  new order), and their stock is what it takes first.
+  - **Which orders.** `unpaid_orders_of_cart`, as for the resume, so an
+    agent's is left alone. An agent's own order never gets here: it is refused
+    above (`cart_has_unpaid_order`).
+  - **Only once nobody can pay them.** The provider is asked with nothing
+    locked, so a creation that finds an open payment runs in three steps:
+    1. The locked half runs every refusal, then `orders_to_replace` finds a
+       payment that was not ended and everything rolls back
+       (`EarlierPaymentOpenError`, never seen outside).
+    2. `end_payment` ends it at the provider and reads it back
+       ([§4](payments.md), *Ending a payment*), and moves the order's
+       `payment_hold_expires_at` to now.
+    3. The locked half runs again. It cancels the order only if it still
+       records the payment step 2 ended (`OpenPayment`); one opened meanwhile
+       goes back to step 2, `MAX_ROUNDS` times at most. An order no link was
+       ever opened for needs no provider and is canceled in the first run.
+  - **Refused otherwise.** An earlier order that was paid, is being paid
+    (processing, or flagged for another amount), whose provider could not be
+    read or did not confirm the end is left alone, and the new one answers
+    **409** `{detail, error: {type}, code: "payment_in_progress"}` with
+    `Retry-After: 10`. Nothing was created. `error.type` is
+    `invalid_order_data`, as for `total_changed`. A store that no longer
+    holds the provider's credentials cannot ask: its orders are replaced once
+    their hold and the grace have ended.
+  - **The quote comes before the cancel.** The new order is priced while the
+    earlier one still stands, as the shopper's own quote was. A gift that only
+    the canceled order made available again would otherwise change the digest,
+    and every attempt would answer `cart_changed`.
+  - **Two at once.** Two different checkouts of one cart both end the earlier
+    link (the provider's cancel can be repeated); the cart lock orders them,
+    and the second replaces the first one's order too. The same changed
+    checkout sent twice resumes the order the first one made.
+  - **A crash between the provider and the commit** leaves the earlier order
+    unpaid, with its stock, no payable link and its hold ended. The same
+    checkout resumes it and gets a new link, a changed one replaces it, and
+    the sweep cancels it after the grace.
+  - **A payment that lands after the cancel**, one the bank was still
+    deciding, is booked on the canceled order: its webhook finds the order by
+    its code or intent and `record_payment_after_cancel` keeps the order
+    canceled, writes the note and has `ops.payment_after_cancel` mailed
+    ([§7.1.0](cancel.md)). Staff refund it; the new order is not touched.
 - For **COD/offline**: dispatches courier task via
   `ShippingService.dispatch_create_shipment_task` immediately. The
   dispatch is wrapped in `transaction.on_commit` inside

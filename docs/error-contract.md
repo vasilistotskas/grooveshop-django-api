@@ -136,11 +136,13 @@ stable discriminator already existed, `code` now repeats it:
   with the message under
   `fieldErrors.shippingProviderCode` for the same three.
 - `{"detail", "error": {"type"}}` (order create and cancel): `code` equals
-  `error.type`. Three exceptions, for now, each a 409 with `error.type`
+  `error.type`. Four exceptions, for now, each a 409 with `error.type`
   `invalid_order_data` until the clients in production list the code: an
   order refused because its total changed (`code: total_changed`) or its
   cart changed (`code: cart_changed`), both in `docs/order/creation.md`
-  §3.0, and one whose buyer was shown another version of a legal text
+  §3.0, one whose cart has an earlier order that was paid or may still be
+  (`code: payment_in_progress`; the same file, §3.2), and one whose buyer was
+  shown another version of a legal text
   (`code: legal_document_changed`, `error.documents`;
   `docs/order/creation-records.md` §3.6). The other legal refusal, a
   checkout legal text the store has no text of in the order's language, is

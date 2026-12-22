@@ -1,0 +1,323 @@
+"""Deciding the sources that owe a credit and have no claim of their own
+(``allocate_order``).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+from django.db.models import F, Q
+from django.utils.translation import gettext
+
+from order.accounting.credit_allocation import records, reversals, room
+from order.accounting.credit_allocation.pieces import Piece, pieces_of
+from order.enum.payment_transaction import PaymentTransactionKind
+from order.models import (
+    ChargebackDecision,
+    Invoice,
+    Order,
+    OrderHistory,
+    PaymentTransaction,
+)
+from order.models.refund_attempt import (
+    RefundAttempt,
+    RefundAttemptKind,
+    RefundAttemptStatus,
+)
+from order.payments.ledger_sums import ZERO
+from order.payments.overcharge import Overcharge
+from order.payments.stored_value import StoredValues
+
+
+def allocate_source(
+    order: Order,
+    amount: Decimal,
+    *,
+    moved_at: datetime | None,
+    excess: Decimal = ZERO,
+    excess_if_claims_fail: Decimal | None = None,
+    reversed_: Decimal = ZERO,
+    **source,
+) -> bool:
+    """Allocate a source that was booked without a claim (a provider's
+    webhook refund, a returned chargeback), pro rata over the headroom now.
+    The one writer for money nobody claimed; :func:`allocate_order` is its
+    one caller.
+
+    *excess* of *amount* gives back a duplicate payment
+    (``Overcharge.refundable_excess``) and owes nothing. *amount* is what
+    was booked; *reversed_* is what the provider reported failed of it. A
+    reversal comes off the duplicate part first, exactly as
+    :func:`records.scale` does for a source decided before it was reversed, so the
+    source owes the same whenever it is decided: its goods part, at most
+    what stands.
+
+    What a source owes depends on two things a claim still PENDING holds
+    back: the room on the receipt and the duplicate-payment excess. Both
+    follow ONE rule. What settled sources and issued credits took is final:
+    the source is cut to what fits (a source that owes nothing, or whose
+    receipt has no taxable room, gets one row of amount zero), the part no
+    credit can cover is kept on the row (``uncovered``) and the order's
+    history says so ONCE, here. But when the PENDING claims decide the
+    outcome (more room, or more excess, if they were all released) the
+    source gets NO row, which says "not decided yet", and the call returns
+    ``False``; it is decided once those claims resolve. *excess_if_claims_fail*
+    is the excess with no claim holding any; only the part of it this
+    source can take counts, so a claim that holds excess the source would
+    not take anyway never makes it wait. Returns whether the source was
+    decided.
+    """
+    if excess_if_claims_fail is not None and min(
+        excess_if_claims_fail, amount
+    ) > min(excess, amount):
+        return False
+    goods = amount - min(excess, amount)
+    owed = min(goods, amount - reversed_)
+    taxable = room.has_rates(order)
+    pieces: list[Piece] = []
+    if owed > 0 and taxable:
+        fit = room.allocate_pro_rata(order, owed)
+        held = sum(fit.values(), ZERO)
+        if held < owed and (
+            sum(room.allocate_pro_rata(order, owed, settled_only=True).values())
+            > held
+        ):
+            return False
+        pieces = pieces_of(fit)
+    held = sum((p.amount for p in pieces), ZERO)
+    uncovered = owed - held if taxable and held < owed else ZERO
+    records.store(
+        order,
+        pieces,
+        moved_at=moved_at,
+        nothing_owed=not pieces,
+        uncovered=uncovered,
+        goods=goods if taxable else ZERO,
+        **source,
+    )
+    if uncovered > 0:
+        OrderHistory.log_note(
+            order=order,
+            note=gettext(
+                "The receipt holds %(held)s of the %(owed)s this refund or "
+                "chargeback would credit: no credit document can be issued "
+                "for the rest."
+            )
+            % {"held": held, "owed": owed},
+        )
+    return True
+
+
+@dataclass(frozen=True)
+class Owing:
+    """A source of credit with no allocation. *before* is the ledger row the
+    duplicate-payment excess is read before (``None``: now), *exclude* the
+    attempts whose own claim is not held against it."""
+
+    order_id: int
+    moment: datetime | None
+    rank: str
+    source: dict
+    amount: Decimal
+    before: PaymentTransaction | None = None
+    exclude: tuple[int, ...] = ()
+    has_excess: bool = True
+    reversed_: Decimal = ZERO
+
+
+def owing_sources(order: Order | None = None) -> list[Owing]:
+    """Every source that owes a credit and has no allocation (of one
+    *order*, or of all), as the live models say. A source whose money moved
+    before its order's receipt is netted by the receipt and owes none."""
+    scope = {"order": order} if order is not None else {}
+    out: list[Owing] = []
+    for refund in PaymentTransaction.objects.filter(
+        Q(order__invoice__isnull=True)
+        | Q(created_at__gte=F("order__invoice__created_at")),
+        kind=PaymentTransactionKind.REFUND,
+        attempt__isnull=True,
+        credit_document__isnull=True,
+        allocations__isnull=True,
+        **scope,
+    ):
+        failed = reversals.reversed_of(refund)
+        if Decimal(refund.amount.amount) - failed > 0:
+            out.append(
+                Owing(
+                    refund.order_id,
+                    refund.created_at,
+                    "r",
+                    {"refund": refund},
+                    Decimal(refund.amount.amount),
+                    before=refund,
+                    reversed_=failed,
+                )
+            )
+    attempts = (
+        RefundAttempt.objects.filter(
+            # No refund yet: only a claim still in flight holds room. A
+            # SETTLED attempt without one answered a refund another attempt
+            # owns and holds nothing.
+            Q(refund__isnull=True, status=RefundAttemptStatus.PENDING)
+            | Q(
+                refund__isnull=False,
+                refund__credit_document__isnull=True,
+            )
+            & (
+                Q(order__invoice__isnull=True)
+                | Q(refund__created_at__gte=F("order__invoice__created_at"))
+            ),
+            kind=RefundAttemptKind.PROVIDER,
+            credit_document__isnull=True,
+            allocations__isnull=True,
+            **scope,
+        )
+        .exclude(status=RefundAttemptStatus.DECLINED)
+        .select_related("refund")
+    )
+    for attempt in attempts:
+        refund = attempt.refund
+        amount = Decimal((refund or attempt).amount.amount)
+        failed = reversals.reversed_of(refund) if refund else ZERO
+        if amount - failed > 0:
+            out.append(
+                Owing(
+                    attempt.order_id,
+                    refund.created_at if refund else None,
+                    "a",
+                    {"refund_attempt": attempt},
+                    amount,
+                    before=refund,
+                    exclude=(attempt.pk,),
+                    reversed_=failed,
+                )
+            )
+    # A gift card return booked without an allocation (the previous
+    # release serving after the migration): what it put back onto cards is
+    # payment the receipt holds. One that moved before an existing receipt
+    # is netted by it and owes none, like every other source.
+    receipts = dict(
+        Invoice.objects.filter(**scope).values_list("order_id", "created_at")
+    )
+    for attempt in RefundAttempt.objects.filter(
+        kind=RefundAttemptKind.STORED_VALUE,
+        status=RefundAttemptStatus.SETTLED,
+        credit_document__isnull=True,
+        allocations__isnull=True,
+        **scope,
+    ):
+        amount = StoredValues.stored_gift_card_returned_by(attempt)
+        moment = StoredValues.stored_returned_at(attempt)
+        receipt_at = receipts.get(attempt.order_id)
+        if amount <= 0 or (
+            receipt_at is not None and (moment is None or moment < receipt_at)
+        ):
+            continue
+        out.append(
+            Owing(
+                attempt.order_id,
+                moment,
+                "a",
+                {"refund_attempt": attempt},
+                amount,
+                has_excess=False,
+            )
+        )
+    decisions = ChargebackDecision.objects.filter(
+        Q(chargeback__order__invoice__isnull=True)
+        | Q(decided_at__gte=F("chargeback__order__invoice__created_at")),
+        goods_returned=True,
+        chargeback__chargeback_credit__isnull=True,
+        allocations__isnull=True,
+        **{f"chargeback__{key}": value for key, value in scope.items()},
+    ).select_related("chargeback")
+    for decision in decisions:
+        out.append(
+            Owing(
+                decision.chargeback.order_id,
+                decision.decided_at,
+                "d",
+                {"decision": decision},
+                Decimal(decision.chargeback.amount.amount),
+                has_excess=False,
+            )
+        )
+    return out
+
+
+def allocate_order(order: Order) -> int:
+    """Decide every source of *order* that has no allocation yet, oldest
+    first, each over what the ones before it left. The caller holds the
+    order's row lock, and the sources are read inside it.
+
+    The write paths that read allocations call this first (the receipt, a
+    new claim, the credit documents, a booked refund; a chargeback decision
+    calls it once it has changed its decisions), so the allocation never
+    depends on which of them ran first: what a release that did not know
+    about allocations booked, or what a failure left, is allocated before
+    anything else reads or takes the room. A read path (a specimen render)
+    never calls it; the admin "Issue receipt" calls it through
+    ``receipt_rules.receipt_blockers``, under the order lock. Returns how many
+    sources were decided. A
+    write path issues the credits itself (or its caller does, once the money
+    is booked); the periodic task asks for them
+    (``order.accounting.credit_allocation_backfill``), so a source decided on an order
+    that already has a receipt is credited then.
+
+    Sources are decided strictly oldest first, and the first one that
+    cannot be decided yet (:func:`allocate_source`: a claim still PENDING
+    holds the room or the excess it needs) stops the run: a younger source
+    never takes room an older one waits for, and the order of decisions is
+    the order of the money, whatever the order the claims resolve in. The
+    cost is that a younger source waits too, until the claim resolves and
+    the next run decides both.
+    """
+    done = 0
+    pending = sorted(
+        owing_sources(order),
+        key=lambda o: (o.moment is None, o.moment, o.rank),
+    )
+    for owing in pending:
+        excess = max_excess = ZERO
+        if owing.has_excess:
+            excess = Overcharge.refundable_excess(
+                order, before=owing.before, exclude=owing.exclude
+            )
+            max_excess = Overcharge.refundable_excess(
+                order,
+                before=owing.before,
+                exclude=owing.exclude,
+                claims_hold=False,
+            )
+        if not allocate_source(
+            order,
+            owing.amount,
+            moved_at=owing.moment,
+            excess=excess,
+            excess_if_claims_fail=max_excess,
+            reversed_=owing.reversed_,
+            **owing.source,
+        ):
+            break
+        done += 1
+    if done:
+        # What the order is still for moved with the goods just decided.
+        newest = (
+            PaymentTransaction.objects.filter(order=order)
+            .order_by("created_at", "pk")
+            .last()
+        )
+        if newest is not None:
+            Overcharge.sync_overcharge(order, newest)
+    return done
+
+
+def undecided(order: Order) -> bool:
+    """Whether *order* still has a source that owes a credit and has no
+    allocation. After :func:`allocate_order` ran, that is exactly a source
+    waiting for a claim still PENDING: nothing may rely on the order's
+    books being complete (a receipt, the settlement credit, a new claim)
+    until it resolves."""
+    return bool(owing_sources(order))

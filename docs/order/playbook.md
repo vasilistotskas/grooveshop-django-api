@@ -9,10 +9,11 @@ and says which file holds each § number used here.
 
 1. Create the `.html` + `.txt` pair under `src/core/templates/emails/order/`.
    `Registry.freeze` refuses a template in that directory no type names.
-2. In `src/order/emails.py` add its `build_context(obj, env)` (runs under
-   `_email_language`, returns only the keys the templates read plus the
+2. In `src/order/emails/customer.py` (a staff payment or refund alert goes in
+   `ops.py`) add its `build_context(obj, env)` (runs under
+   `context.email_language`, returns only the keys the templates read plus the
    subject's named fields, never calls `build_email_context`), its
-   `sample(env)` and a `_customer_email(...)` / `_staff_email(...)`
+   `sample(env)` (in `previews.py`) and a `_customer_email(...)` / `_staff_email(...)`
    declaration with the subject msgid, the kind of requirement
    (`required`), the gates and the `list_id`. Run `makemessages` and
    translate the new msgids (title, description, subject).

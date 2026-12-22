@@ -19,7 +19,7 @@ import stripe
 from djmoney.money import Money
 from djstripe.models import Event
 
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import reversals as credit_reversals
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
@@ -492,4 +492,4 @@ class TestAWebhookRefundIsKeyedLikeEveryOtherPath:
         with patch("order.webhooks.stripe.refunds.send"):
             handle_stripe_refund_failed(sender=None, event=failed)
 
-        assert credit_allocation.reversed_of(refund) == Decimal("20.00")
+        assert credit_reversals.reversed_of(refund) == Decimal("20.00")

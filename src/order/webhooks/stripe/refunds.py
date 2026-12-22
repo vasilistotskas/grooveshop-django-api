@@ -8,7 +8,7 @@ from djstripe.models import Event
 
 from emails import send
 from giftcard.services import GiftCardService
-from order.emails import RefundFailed
+from order.emails.ops import RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
     PaymentStatus,

@@ -26,7 +26,7 @@ from core.retry import (
 from core.store_settings import store_setting
 from emails.log import describe_failure
 from emails.send import send_email, was_sent
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )
@@ -34,9 +34,7 @@ from order.communications.review_request import (
     awaiting_review_request,
     delivery_window,
 )
-from order.emails import (
-    unreviewed_products,
-)
+from order.emails.customer import unreviewed_products
 from order.enum.landed_payment import LandedPayment
 from order.enum.status import (
     OrderStatus,

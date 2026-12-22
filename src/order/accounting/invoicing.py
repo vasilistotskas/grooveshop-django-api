@@ -48,7 +48,8 @@ from django.utils.translation import override as translation_override
 
 from core.store_settings import store_settings
 from core.utils.i18n import get_order_language
-from order.accounting import credit_allocation, receipt_render
+from order.accounting import receipt_render
+from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_documents import credit_breakdown
 from order.accounting.receipt_rules import (
     ReceiptDeferred,

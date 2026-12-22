@@ -1,7 +1,7 @@
 """The ACS emails: their types, builders and samples.
 
 The customer's mail when ACS has the parcel out for delivery, an order
-email declared through ``order.emails.shipment_email``, and the
+email declared through ``order.emails.customer.shipment_email``, and the
 operational alerts.
 
 Five mails to the store's own staff about a parcel, a voucher or COD money
@@ -28,7 +28,7 @@ from django.utils.translation import gettext_noop
 from emails.declare import staff_email
 from emails.gates import CarrierGate
 from emails.types import RenderEnv
-from order.emails import shipment_email
+from order.emails.customer import shipment_email
 from order.models import Order
 from order.storefront_links import order_page_url
 from shipping_acs.enum.shipment_state import AcsShipmentState

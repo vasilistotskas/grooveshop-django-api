@@ -58,7 +58,7 @@ def _rendered(*, settlement, is_paid=False) -> str:
         "payment_instructions": "",
         "payment_instructions_text": "",
         # The withdrawal terms every confirmation states
-        # (``order.emails._contract_terms_context``).
+        # (``order.emails.customer._contract_terms_context``).
         "withdrawal_days": order.withdrawal_period_days,
         "withdrawal_url": "https://shop.example/withdrawal",
         "withdrawal_link": "https://shop.example/withdrawal",

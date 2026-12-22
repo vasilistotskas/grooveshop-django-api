@@ -247,7 +247,7 @@ enough.
 `build_preview` calls `emails.render.render`, the function `send_email`
 calls, so the preview is the mail that is sent (`test_preview_matches_send`
 sends each order email and compares): from a chosen order for the order types
-(`order.emails.ORDER_EMAIL_KEYS`, found through `preview_object`), else from
+(`order.emails.previews.ORDER_EMAIL_KEYS`, found through `preview_object`), else from
 the type's own `sample`. An order that does not exist, or that has no record
 the email is about (no refund, no receipt, no shipment), is reported and never
 replaced by sample data.

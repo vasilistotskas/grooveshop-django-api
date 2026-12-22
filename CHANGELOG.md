@@ -3,6 +3,15 @@
 
 
 
+## v3.325.0 (2026-12-22)
+
+### Features
+
+* feat(product): products without a barcode, and a store setting for the Google News sitemap (#1217)
+
+Refs #1203
+Refs #1208 ([`7cee356`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7cee3569fe630a17589da42525c1732319f258c0))
+
 ## v3.324.1 (2026-12-22)
 
 ### Refactoring

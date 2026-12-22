@@ -12,6 +12,7 @@ from cart.serializers.cart import (
     CartQuoteRequestSerializer,
     CartSerializer,
     CartWriteSerializer,
+    CheckoutReminderRequestSerializer,
     CouponApplyRequestSerializer,
     CouponErrorResponseSerializer,
     ReleaseReservationsRequestSerializer,
@@ -161,6 +162,36 @@ serializers_config: SerializersConfig = {
         ),
         tags=["Cart"],
         parameters=CART_TOKEN_HEADERS,
+    ),
+    "request_checkout_reminder": ActionConfig(
+        request=CheckoutReminderRequestSerializer,
+        responses={204: None},
+        operation_id="requestCheckoutReminder",
+        summary=_("Remind a guest of the checkout they leave"),
+        description=_(
+            "The guest at the checkout ticked the marketing box: keep the "
+            "email address and the consent, and send the store's checkout "
+            "reminders to it if no order follows. Send it when the box is "
+            "ticked with a valid address, and again when the address "
+            "changes. The address is deleted with the order, after the last "
+            "reminder, or when the reminders' time is over. Answers 204 "
+            "whatever the address, also when nothing is kept because its "
+            "owner opted out or the store sends no reminders. A signed-in "
+            "shopper is refused (``guest_cart_required``)."
+        ),
+        tags=["Cart"],
+        parameters=GUEST_CART_HEADERS,
+    ),
+    "withdraw_checkout_reminder": ActionConfig(
+        responses={204: None},
+        operation_id="withdrawCheckoutReminder",
+        summary=_("Take back a guest's consent to checkout reminders"),
+        description=_(
+            "The guest unticked the marketing box: the address and the "
+            "consent are deleted. Answers 204 also when there was none."
+        ),
+        tags=["Cart"],
+        parameters=GUEST_CART_HEADERS,
     ),
     "remove_coupon": ActionConfig(
         response=CartSerializer,

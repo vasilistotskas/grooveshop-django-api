@@ -21,9 +21,11 @@ from cart.checkout_reminder import (
 )
 from cart.models import Cart, CartItem
 from core.utils.tenant_urls import get_tenant_frontend_url
+from emails import optout
 from emails.declare import marketing_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
+from emails.registry import registry
 from emails.types import RenderEnv
 from product.models import Product
 from tenant.credentials import tenant_site_name
@@ -45,15 +47,41 @@ def _checkout_abandoned(cart: Cart, env: RenderEnv) -> dict[str, Any]:
         "site_name": tenant_site_name(),
         "cart": cart,
         "items": _lines(cart),
-        # The CTA points at the recovery route: the storefront page there
-        # re-attaches the cart to the session (including the logged-out ->
-        # login -> back round-trip) and forwards to /cart with a
-        # ``recovered=1`` flag so the shopper sees a welcome banner.
+        **(
+            _account_links(cart, env)
+            if cart.user_id is not None
+            else _guest_links(cart, env)
+        ),
+    }
+
+
+def _account_links(cart: Cart, env: RenderEnv) -> dict[str, str]:
+    """The recovery page asks an account holder to sign in and forwards to
+    /cart, which shows the cart of whoever signed in: the uuid in the link
+    opens nothing."""
+    return {
         "cart_url": get_tenant_frontend_url(
             f"/cart/recover/{cart.uuid}", language=env.language
         ),
         "preferences_url": get_tenant_frontend_url(
             "/account/subscriptions/", language=env.language
+        ),
+    }
+
+
+def _guest_links(cart: Cart, env: RenderEnv) -> dict[str, str]:
+    """A guest has no account to sign in to: the page takes the cart back by
+    its uuid, which names a guest's cart only (``X-Cart-Id``,
+    ``CartService.get_existing_cart``), and the way out of the reminders is
+    the unsubscribe page."""
+    return {
+        "cart_url": get_tenant_frontend_url(
+            f"/cart/restore/{cart.uuid}", language=env.language
+        ),
+        "unsubscribe_url": optout.confirm_url(
+            env.recipient.address,
+            registry.get(REMINDER_EMAIL),
+            language=env.language,
         ),
     }
 
@@ -89,9 +117,10 @@ marketing_email(
     REMINDER_EMAIL,
     title=_("Abandoned checkout reminder"),
     description=_(
-        "Sent to a signed-in customer who left the checkout without ordering, "
-        "at the hours the store set. Only to a customer who has bought from "
-        "the store or is subscribed to its newsletter."
+        "Sent to a shopper who left the checkout without ordering, at the "
+        "hours the store set. Only to a customer who has bought from the "
+        "store or is subscribed to its newsletter, or to a guest who ticked "
+        "the box at the checkout."
     ),
     area="orders",
     templates="emails/cart/checkout_abandoned",
@@ -100,11 +129,7 @@ marketing_email(
     sample=_sample_cart,
     recipients=_recipients,
     list_id="abandoned-cart",
-    # Its link opens the cart in the shopper's account.
-    gates=(
-        FeatureGate(feature="cart", label=_("Cart feature")),
-        FeatureGate(
-            feature="customer_accounts", label=_("Customer accounts feature")
-        ),
-    ),
+    # A store without customer accounts reminds its guests:
+    # ``reminder_recipient`` leaves its accounts out.
+    gates=(FeatureGate(feature="cart", label=_("Cart feature")),),
 )

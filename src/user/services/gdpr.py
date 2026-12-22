@@ -42,6 +42,7 @@ from blog.models.author import BlogAuthor
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
 from cart.models.cart import Cart
+from cart.models.checkout_visit import CheckoutVisit
 from contact.models import Contact
 from giftcard.models import GiftCard, GiftCardPurchase
 from loyalty.models import PointsTransaction
@@ -178,6 +179,17 @@ def _subject_product_alerts(user):
     if match is None:
         return ProductAlert.objects.filter(own)
     return ProductAlert.objects.filter(own | (Q(user__isnull=True) & match))
+
+
+def _subject_checkout_visits(user):
+    """The checkouts the store may still remind ``user`` of: their cart's,
+    and those of guest carts where one of their verified addresses agreed to
+    be reminded."""
+    own = Q(cart__user=user)
+    match = _verified_email_match(user)
+    if match is None:
+        return CheckoutVisit.objects.filter(own)
+    return CheckoutVisit.objects.filter(own | match)
 
 
 def _subject_contact_messages(user):
@@ -437,6 +449,19 @@ def compile_user_data(user) -> dict[str, Any]:
         for sq in SearchQuery.objects.filter(user=user)
     ]
 
+    checkout_visits = [
+        {
+            "checkout_at": _iso(visit.checkout_at),
+            "reminders_sent": visit.steps_sent,
+            "last_reminder_at": _iso(visit.last_sent_at),
+            "email": visit.email,
+            "language": visit.language,
+            "consent_text": visit.consent_text,
+            "consented_at": _iso(visit.consented_at),
+        }
+        for visit in _subject_checkout_visits(user)
+    ]
+
     # Current (unconverted) cart — one per user via the unique constraint.
     cart_row = Cart.objects.filter(user=user).prefetch_related("items").first()
     cart: dict[str, Any] | None = None
@@ -477,6 +502,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "loyalty": loyalty,
         "search_history": search_history,
         "cart": cart,
+        "checkout_visits": checkout_visits,
     }
 
 
@@ -763,6 +789,10 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # do not cascade with the account. Read before the EmailAddress rows
     # go below.
     counts["product_alerts"] = _subject_product_alerts(user).delete()[0]
+
+    # The account's own goes with its cart; a guest cart that holds a
+    # verified address and its consent does not.
+    counts["checkout_visits"] = _subject_checkout_visits(user).delete()[0]
 
     # Contact-form messages carry no account link, only the address the
     # sender typed, and the export includes the ones from a verified

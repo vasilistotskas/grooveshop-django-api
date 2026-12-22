@@ -70,10 +70,10 @@ def cleanup_old_guest_carts():
         # guest carts; without dropping the ``items__isnull`` filter here
         # a guest cart that still held items after a tab-close / cookie
         # clear was never deleted by anything and lingered forever. Safe
-        # to remove non-empty ones at 30 days: guests get no abandoned-
-        # cart email (that flow is authenticated-only), the recovery page
-        # is auth-gated, and any StockReservations are long past their
-        # 15-minute TTL by then.
+        # to remove non-empty ones at 30 days: a guest's last checkout
+        # reminder, whose link opens the cart, goes out within eight days
+        # of the visit (``cart.checkout_reminder``), and any
+        # StockReservations are long past their TTL by then.
         count, _ = Cart.objects.filter(
             user__isnull=True,
             last_activity__lt=cutoff_date,

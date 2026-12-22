@@ -15,7 +15,11 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from cart.agent_token import mint_cart_token
-from cart.checkout_reminder import note_checkout_visit
+from cart.checkout_reminder import (
+    end_reminders,
+    note_checkout_visit,
+    remind_guest,
+)
 from cart.filters.cart import CartFilter
 from cart.models import Cart
 from cart.serializers.cart import (
@@ -39,6 +43,7 @@ from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
+from core.utils.i18n import resolve_request_language
 from giftcard.throttles import gift_card_code_throttles
 from order.checkout.pay_way_quote import PayWayQuote
 from order.checkout.quote import OrderQuoteService
@@ -108,6 +113,8 @@ class CartViewSet(BaseModelViewSet):
             "release_reservations",
             "apply_coupon",
             "remove_coupon",
+            "request_checkout_reminder",
+            "withdraw_checkout_reminder",
         }
     )
 
@@ -150,7 +157,7 @@ class CartViewSet(BaseModelViewSet):
             self.permission_classes = [IsPromotionsEnabled]
         else:
             # All other cart actions (retrieve, update, destroy, reserve_stock,
-            # release_reservations, quote) support guest users via the
+            # release_reservations, quote, the checkout reminder) support guest users via the
             # X-Cart-Id header — anonymous requests must be permitted.
             self.permission_classes = [AllowAny]
         # Every shopper-facing cart action answers 404 while the store
@@ -374,6 +381,46 @@ class CartViewSet(BaseModelViewSet):
         )
         serializer = CartCouponSerializer(options, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+    def _guest_cart(self) -> Cart | Response:
+        """The guest cart the request names, or the refusal: an account is
+        reminded by its own purchases and subscriptions, never by a tick
+        that would name another address."""
+        if self.request.user.is_authenticated:
+            return Response(
+                {
+                    "detail": _("Only a guest's cart can be reminded of."),
+                    "code": "guest_cart_required",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return self.cart_service.get_existing_cart() or self._cart_not_found()
+
+    @action(detail=False, methods=["post"], url_path="checkout-reminder")
+    def request_checkout_reminder(self, request, *args, **kwargs):
+        """The guest at the checkout ticked the marketing box."""
+        cart = self._guest_cart()
+        if isinstance(cart, Response):
+            return cart
+        request_serializer = self.get_request_serializer()(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        if not remind_guest(
+            cart,
+            email=request_serializer.validated_data["email"],
+            consent_text=request_serializer.validated_data["consent_text"],
+            language=resolve_request_language(request),
+        ):
+            return self._cart_not_found()
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(detail=False, methods=["delete"], url_path="checkout-reminder")
+    def withdraw_checkout_reminder(self, request, *args, **kwargs):
+        """The guest unticked it."""
+        cart = self._guest_cart()
+        if isinstance(cart, Response):
+            return cart
+        end_reminders(cart)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=False, methods=["post"], url_path="agent-token")
     def agent_token(self, request, *args, **kwargs):
@@ -808,10 +855,10 @@ class CartViewSet(BaseModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        # Only the checkout page asks for a signed-in shopper's quote. The
-        # shopping assistant asks with a cart token: a question about the
-        # total, not a visit to the checkout.
-        if request.user.is_authenticated:
+        # Only the checkout page asks for a shopper's quote. The shopping
+        # assistant asks for an account's with a cart token: a question
+        # about the total, not a visit to the checkout.
+        if self.cart_service.token_cart is None:
             note_checkout_visit(cart)
 
         request_serializer = self.get_request_serializer()(data=request.data)

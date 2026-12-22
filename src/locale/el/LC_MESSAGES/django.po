@@ -10485,6 +10485,9 @@ msgstr "Μόνο μια παραδομένη αποστολή μπορεί να 
 msgid "Only a failed schedule needs acknowledging."
 msgstr "Επιβεβαίωση χρειάζεται μόνο ένας προγραμματισμός που απέτυχε."
 
+msgid "Only a guest's cart can be reminded of."
+msgstr "Υπενθύμιση μπορεί να ζητηθεί μόνο για το καλάθι επισκέπτη."
+
 msgid "Only a page can be deleted."
 msgstr "Μόνο μια σελίδα μπορεί να διαγραφεί."
 
@@ -13175,6 +13178,9 @@ msgstr "Υπόλοιπο"
 msgid "Remaining payment on this order"
 msgstr "Υπόλοιπο πληρωμής της παραγγελίας"
 
+msgid "Remind a guest of the checkout they leave"
+msgstr "Υπενθύμιση σε επισκέπτη για την ολοκλήρωση αγοράς που αφήνει"
+
 msgid "Reminders sent"
 msgstr "Υπενθυμίσεις που στάλθηκαν"
 
@@ -14123,8 +14129,8 @@ msgstr "Αποστέλλεται μία φορά, λίγο πριν λήξει �
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Αποστέλλεται σε πελάτη που δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
 
-msgid "Sent to a signed-in customer who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter."
-msgstr "Αποστέλλεται σε συνδεδεμένο πελάτη που άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή είναι εγγεγραμμένος στο newsletter του."
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
+msgstr "Αποστέλλεται σε όποιον άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή είναι εγγεγραμμένος στο newsletter του, ή σε επισκέπτη που σημείωσε το πλαίσιο στην ολοκλήρωση αγοράς."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Αποστέλλεται για να επιβεβαιωθεί μια εγγραφή πριν ξεκινήσει (διπλή επιβεβαίωση)."
@@ -15416,6 +15422,9 @@ msgstr "Αντικείμενα με ετικέτες"
 msgid "Tags"
 msgstr "Ετικέτες"
 
+msgid "Take back a guest's consent to checkout reminders"
+msgstr "Ανάκληση της συγκατάθεσης επισκέπτη για υπενθυμίσεις ολοκλήρωσης αγοράς"
+
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Εκτελεί την πληρωμή σας με κάρτα: λαμβάνει τα στοιχεία της κάρτας που καταχωρίζετε στη φόρμα του (το κατάστημα δεν τα βλέπει ποτέ), το ποσό και τα στοιχεία της παραγγελίας."
 
@@ -15793,6 +15802,9 @@ msgstr "Το aade-user-id του λογαριασμού προγραμματισ
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "Η επιβεβαίωση της υπαναχώρησης που απαιτεί ο νόμος: από τι υπαναχώρησε ο πελάτης και πότε."
 
+msgid "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
+msgstr "Η διεύθυνση στην οποία ο επισκέπτης συμφώνησε να λάβει υπενθύμιση. Κενή για λογαριασμό, που λαμβάνει το email στη δική του διεύθυνση."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "Η διεύθυνση που δόθηκε στη φόρμα newsletter. Είναι ο παραλήπτης μιας εγγραφής επισκέπτη· η εγγραφή ενός λογαριασμού αποστέλλεται στη διεύθυνση του λογαριασμού."
 
@@ -16016,6 +16028,9 @@ msgstr "Το endpoint επιβεβαίωσε ήδη το webhook (200), οπότ
 msgid "The erasure is queued"
 msgstr "Η διαγραφή έχει μπει στην ουρά"
 
+msgid "The exact consent sentence shown to the guest."
+msgstr "Η ακριβής φράση συγκατάθεσης που είδε ο επισκέπτης."
+
 msgid "The exact consent sentence shown to the subscriber."
 msgstr "Η ακριβής φράση συγκατάθεσης που είδε ο συνδρομητής."
 
@@ -16074,6 +16089,12 @@ msgstr "Το δώρο αυτού του κωδικού δεν είναι δια�
 
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρωσε ο καταναλωτής: τιμή συν ΦΠΑ, μείον την έκπτωση προϊόντος και κάθε άνευ όρων αυτόματη προσφορά."
+
+msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgstr "Ο επισκέπτης σημείωσε το πλαίσιο marketing στην ολοκλήρωση αγοράς: αποθηκεύονται η διεύθυνση email και η συγκατάθεση, και αν δεν ακολουθήσει παραγγελία στέλνονται εκεί οι υπενθυμίσεις του καταστήματος. Στείλτε το όταν σημειωθεί το πλαίσιο με έγκυρη διεύθυνση, και ξανά όταν αλλάξει η διεύθυνση. Η διεύθυνση διαγράφεται με την παραγγελία, μετά την τελευταία υπενθύμιση ή όταν λήξει ο χρόνος των υπενθυμίσεων. Απαντά 204 για κάθε διεύθυνση, και όταν δεν αποθηκεύεται τίποτα επειδή ο κάτοχός της έχει ζητήσει να μη λαμβάνει email ή το κατάστημα δεν στέλνει υπενθυμίσεις. Συνδεδεμένος πελάτης απορρίπτεται (``guest_cart_required``)."
+
+msgid "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
+msgstr "Ο επισκέπτης αφαίρεσε τη σημείωση από το πλαίσιο marketing: η διεύθυνση και η συγκατάθεση διαγράφονται. Απαντά 204 και όταν δεν υπήρχε καμία."
 
 msgid "The hold in the store's admin"
 msgstr "Ο αποκλεισμός στο admin του καταστήματος"
@@ -16140,6 +16161,9 @@ msgstr "Ο τύπος εγγράφου δεν είναι έγκυρος."
 
 msgid "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
 msgstr "Το ``document.referrer`` της σελίδας προσγείωσης. Κρατείται μόνο ο ιστότοπος, και καθόλου όταν είναι ένα από τα domain του ίδιου του καταστήματος."
+
+msgid "The language the guest agreed in; the email uses it."
+msgstr "Η γλώσσα στην οποία συμφώνησε ο επισκέπτης· σε αυτή γράφεται το email."
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "Η γλώσσα στην οποία έκανε εγγραφή ο επισκέπτης, και στην οποία γράφεται το email ειδοποίησής του. Κενό σημαίνει η γλώσσα του καταστήματος."
@@ -18785,6 +18809,9 @@ msgstr "Πότε ξεκίνησε η παλαιότερη αποστολή γι�
 
 msgid "When the export can no longer be downloaded."
 msgstr "Πότε η εξαγωγή παύει να είναι διαθέσιμη για λήψη."
+
+msgid "When the guest ticked the box."
+msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "Πότε ξεκίνησε η τελευταία αποστολή στην ΑΑΔΕ. Μια αποστολή χωρίς καταγεγραμμένη απάντηση θεωρείται σε εξέλιξη μέχρι να περάσει η καθυστέρηση επανάληψης από τότε, ό,τι άλλο κι αν άλλαξε στο παραστατικό στο μεταξύ."

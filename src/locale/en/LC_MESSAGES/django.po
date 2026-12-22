@@ -10478,6 +10478,9 @@ msgstr "Only a delivered shipment can be settled (this one is %(state)s)."
 msgid "Only a failed schedule needs acknowledging."
 msgstr "Only a failed schedule needs acknowledging."
 
+msgid "Only a guest's cart can be reminded of."
+msgstr "Only a guest's cart can be reminded of."
+
 msgid "Only a page can be deleted."
 msgstr "Only a page can be deleted."
 
@@ -13167,6 +13170,9 @@ msgstr "Remaining balance"
 msgid "Remaining payment on this order"
 msgstr "Remaining payment on this order"
 
+msgid "Remind a guest of the checkout they leave"
+msgstr "Remind a guest of the checkout they leave"
+
 msgid "Reminders sent"
 msgstr "Reminders sent"
 
@@ -14116,8 +14122,8 @@ msgstr "Sent once, shortly before an unused gift card expires."
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
 
-msgid "Sent to a signed-in customer who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter."
-msgstr "Sent to a signed-in customer who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter."
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
+msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Sent to confirm a subscription before it starts (double opt-in)."
@@ -15414,6 +15420,9 @@ msgstr "Tagged Items"
 msgid "Tags"
 msgstr "Tags"
 
+msgid "Take back a guest's consent to checkout reminders"
+msgstr "Take back a guest's consent to checkout reminders"
+
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 
@@ -15791,6 +15800,9 @@ msgstr "The aade-user-id of the store's TAXISnet myDATA developer account. No pl
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 
+msgid "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
+msgstr "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 
@@ -16014,6 +16026,9 @@ msgstr "The endpoint already acknowledged the webhook (200), so the carrier will
 msgid "The erasure is queued"
 msgstr "The erasure is queued"
 
+msgid "The exact consent sentence shown to the guest."
+msgstr "The exact consent sentence shown to the guest."
+
 msgid "The exact consent sentence shown to the subscriber."
 msgstr "The exact consent sentence shown to the subscriber."
 
@@ -16072,6 +16087,12 @@ msgstr "The gift for this code is not available right now"
 
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
+
+msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgstr "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+
+msgid "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
+msgstr "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
 
 msgid "The hold in the store's admin"
 msgstr "The hold in the store's admin"
@@ -16138,6 +16159,9 @@ msgstr "The kind of document is not valid."
 
 msgid "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
 msgstr "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
+
+msgid "The language the guest agreed in; the email uses it."
+msgstr "The language the guest agreed in; the email uses it."
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
@@ -18783,6 +18807,9 @@ msgstr "When the earliest send AADE has not decided began: it may hold the docum
 
 msgid "When the export can no longer be downloaded."
 msgstr "When the export can no longer be downloaded."
+
+msgid "When the guest ticked the box."
+msgstr "When the guest ticked the box."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."

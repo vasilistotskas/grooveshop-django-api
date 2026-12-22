@@ -3,12 +3,14 @@
 import logging
 from collections.abc import Callable
 from datetime import timedelta
+from smtplib import SMTPException
 from typing import Literal
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
 from django.utils import timezone
+from requests import RequestException
 
 from cart import checkout_reminder
 from core import celery_app
@@ -22,6 +24,7 @@ from core.retry import (
     is_permanent_failure,
 )
 from core.store_settings import store_setting
+from emails.log import describe_failure
 from emails.send import send_email, was_sent
 from order.accounting import credit_allocation
 from order.accounting.credit_allocation_backfill import (
@@ -626,13 +629,26 @@ def send_checkout_abandonment_emails() -> int:
         if due is None:
             continue
         try:
-            sent += was_sent(
+            went_out = was_sent(
                 send_email(checkout_reminder.REMINDER_EMAIL, due.cart)
             )
         except Exception as error:
-            logger.exception("Checkout reminder for cart %s failed", cart_id)
+            # A relay's refusal quotes the address, and ``send_email`` has
+            # logged it without: a traceback only for our own failure.
+            logger.error(
+                "Checkout reminder for cart %s failed: %s",
+                cart_id,
+                describe_failure(error),
+                exc_info=not isinstance(
+                    error, (SMTPException, RequestException)
+                ),
+            )
             if not is_permanent_failure(error):
                 due.give_back()
+                continue
+            went_out = False
+        due.settle(went_out=went_out)
+        sent += went_out
     if sent:
         logger.info("Sent %s checkout-abandonment emails", sent)
     return sent

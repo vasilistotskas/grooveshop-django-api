@@ -12,12 +12,16 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import F
+from django.urls import reverse
 from django.utils import timezone
 from extra_settings.models import Setting
+from knox.models import AuthToken
+from rest_framework.test import APIClient
 
 from cart import checkout_reminder
+from cart.agent_token import mint_cart_token
 from cart.checkout_reminder import (
     HOURS_SETTING,
     validate_reminder_hours_setting,
@@ -491,6 +495,24 @@ class TestTheCheckoutIsRecorded:
         assert _post_quote(checkout, **_choices(checkout)).status_code == 200
         assert not CheckoutVisit.objects.exists()
 
+    def test_the_assistants_quote_is_not(self):
+        """It asks with a cart token, whose owner may not be at the
+        checkout at all."""
+        checkout = _checkout()
+        token = mint_cart_token(
+            checkout.cart, AuthToken.objects.create(user=checkout.user)[0]
+        )
+
+        answer = APIClient().post(
+            reverse("cart-quote"),
+            _choices(checkout),
+            format="json",
+            HTTP_X_CART_TOKEN=token,
+        )
+
+        assert answer.status_code == 200, answer.content
+        assert not CheckoutVisit.objects.exists()
+
     def test_nothing_is_kept_while_the_store_sends_no_reminder(self):
         set_reminder_hours()
         checkout = _checkout()
@@ -521,6 +543,9 @@ class TestThePurge:
         left_checkout(cart)
         cart.items.all().delete()
         Cart.objects.filter(pk=cart.pk)._raw_delete("default")
+        with connection.cursor() as cursor:
+            # What the commit of that delete would check.
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
         assert run() == 0
         later(CheckoutVisit.objects.get(), hours=48)

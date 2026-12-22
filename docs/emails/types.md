@@ -156,7 +156,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |
 | `user.reengagement` | the `UserAccount` | **marketing**; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
-| `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.6 | **marketing**; `FeatureGate("cart")`, `FeatureGate("customer_accounts")` |
+| `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.6 | **marketing**; `FeatureGate("cart")` (a store without accounts reminds its guests) |
 | `account.*` (12), `mfa.*` (5), `social.*` (2) | an `AllauthMail` | required; `FeatureGate("customer_accounts")`; see allauth mail in [`sending.md`](sending.md) |
 
 ### The newsletter form's answer

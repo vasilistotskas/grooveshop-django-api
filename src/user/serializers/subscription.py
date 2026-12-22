@@ -304,13 +304,9 @@ class BulkSubscriptionResultSerializer(serializers.Serializer):
     )
 
 
-class NewsletterSubscribeSerializer(serializers.Serializer):
-    """The storefront newsletter form.
-
-    ``consent_text`` is the consent sentence exactly as the visitor saw
-    it, in the language it was shown. The storefront server supplies it
-    from its own messages; it is stored verbatim as the consent record.
-    """
+class MarketingConsentSerializer(serializers.Serializer):
+    """An address and the consent to write to it, asked by a form's own
+    unticked box."""
 
     email = serializers.EmailField(max_length=254)
     consent = serializers.BooleanField(
@@ -322,13 +318,6 @@ class NewsletterSubscribeSerializer(serializers.Serializer):
         trim_whitespace=True,
         help_text=_("The exact consent sentence shown to the visitor."),
     )
-    topic = RecordIdField(
-        required=False,
-        help_text=_(
-            "The newsletter topic to subscribe to. The store's default when "
-            "left out."
-        ),
-    )
 
     def validate_consent(self, value: bool) -> bool:
         if value is not True:
@@ -336,6 +325,23 @@ class NewsletterSubscribeSerializer(serializers.Serializer):
                 _("Consent is required to subscribe."), code="consent_required"
             )
         return value
+
+
+class NewsletterSubscribeSerializer(MarketingConsentSerializer):
+    """The storefront newsletter form.
+
+    ``consent_text`` is the consent sentence exactly as the visitor saw
+    it, in the language it was shown. The storefront server supplies it
+    from its own messages; it is stored verbatim as the consent record.
+    """
+
+    topic = RecordIdField(
+        required=False,
+        help_text=_(
+            "The newsletter topic to subscribe to. The store's default when "
+            "left out."
+        ),
+    )
 
 
 class NewsletterAvailabilitySerializer(serializers.Serializer):

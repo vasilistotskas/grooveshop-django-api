@@ -15,4 +15,4 @@
 {% endif %}{{ SITE_URL }}
 
 {% trans "Don't want to receive these reminders?" %}
-{% trans "Manage your preferences" %}: {{ preferences_url|default:SITE_URL }}
+{% if unsubscribe_url %}{% trans "Unsubscribe" %}: {{ unsubscribe_url }}{% else %}{% trans "Manage your preferences" %}: {{ preferences_url }}{% endif %}

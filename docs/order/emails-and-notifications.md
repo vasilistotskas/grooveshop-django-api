@@ -439,14 +439,30 @@ due, hourly.
 
 - **What a checkout visit is.** `cart.CheckoutVisit`, one row per cart, stamped
   by `POST /cart/quote` for a signed-in shopper: the storefront asks for a quote
-  only at the checkout. A quote with an `X-Cart-Token` (the assistant's) is not
+  only at the checkout. A guest's row exists only once they ticked the box
+  (below); a later quote moves its time. A quote with an `X-Cart-Token` (the assistant's) is not
   a visit. Stock reservations are no signal: the storefront reserves only as
   the order is placed, so a shopper who left before that never had one.
 - **Who may get one.** The reminder is marketing. Law 3471/2006 art. 11(3)
   allows it without consent only to a customer, so an account needs a completed
   purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
   neither canceled nor given back) or an active newsletter subscription.
-  Everybody else gets none. An `EmailOptOut` wins over both.
+  A guest needs the checkout's marketing box, below. Everybody else gets none.
+  An `EmailOptOut` wins over all of it.
+- **The guest's box.** `POST /api/v1/cart/checkout-reminder` (`email`,
+  `consent: true`, `consentText`: the sentence shown, composed by the
+  storefront's server) stores the address, its language, the sentence and the
+  time on the visit; `DELETE` takes them back. Nothing about a guest who did not
+  tick is stored. The answer is `204` whatever the address: an address that
+  opted out is not stored and the tick does not lift the opt-out, and nothing is
+  stored while the store sends no reminders. The address goes with the row: when
+  the order is placed, after the last step, after a step that could not go out
+  (opted out, switched off, refused for good), when the guest signs in, and when
+  the reminders' time is over. The account export and erasure
+  (`src/user/services/gdpr.py`) read the rows of a verified address too.
+- **One cart a day per address.** The first step for an address waits a day
+  after any reminder it was sent (`EmailLog`), so an address typed into many
+  carts is not flooded.
 - **Once.** `claim_due_reminder` spends the step under the cart's row lock and
   commits before the email is sent, so two workers never send it twice. A
   failure another attempt may cure gives the step back; the next run sends it.
@@ -466,5 +482,9 @@ due, hourly.
   (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended stores included).
   The database holds no constraint to the cart (`db_constraint=False`): the
   release from before the table deletes carts knowing nothing of it.
-- **The link** opens `/cart/recover/{uuid}`, which asks an account holder to sign
-  in and shows the cart of whoever did: the uuid opens nobody else's.
+- **The link.** An account holder's is `/cart/recover/{uuid}`, which asks them to
+  sign in and shows the cart of whoever did. A guest's is
+  `/cart/restore/{uuid}`: the page sends the uuid as `X-Cart-Id`, which opens a
+  guest's cart only, never an account's, and shows products and quantities,
+  never the address. Its way out is the unsubscribe page, as a guest has no
+  account preferences.

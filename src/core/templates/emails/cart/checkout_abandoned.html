@@ -51,6 +51,6 @@
 </p>
 <p class="text-muted mt-2" style="font-size: 12px;">
     {% trans "Don't want to receive these reminders?" %}
-    <a href="{{ preferences_url|default:SITE_URL }}">{% trans "Manage your email preferences" %}</a>
+    {% if unsubscribe_url %}<a href="{{ unsubscribe_url }}">{% trans "Unsubscribe here" %}</a>{% else %}<a href="{{ preferences_url }}">{% trans "Manage your email preferences" %}</a>{% endif %}
 </p>
 {% endblock %}

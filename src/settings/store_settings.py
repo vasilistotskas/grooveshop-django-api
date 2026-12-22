@@ -213,7 +213,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "than the one before; [] sends none. The reminders go out once "
             "an hour, and stop when the shopper orders. Only an account "
             "with an earlier purchase or an active newsletter subscription "
-            "gets them, and nobody who opted out of marketing email."
+            "gets them, or a guest who ticked the box at the checkout, and "
+            "nobody who opted out of marketing email."
         ),
     },
     {

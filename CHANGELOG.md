@@ -3,6 +3,14 @@
 
 
 
+## v3.326.0 (2026-12-22)
+
+### Features
+
+* feat(order): a changed checkout replaces the cart's unpaid order (#1206)
+
+Closes #694 ([`87ec849`](https://github.com/vasilistotskas/grooveshop-django-api/commit/87ec8491dc6bed6aa4a63760e2b3a2010f74a12f))
+
 ## v3.325.0 (2026-12-22)
 
 ### Features

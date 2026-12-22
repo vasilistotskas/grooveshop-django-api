@@ -12,6 +12,7 @@ from rest_framework.decorators import action
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from cart.services import replaceable_orders
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -53,6 +54,13 @@ serializers_config: SerializersConfig = {
         responses={400: GiftCardErrorResponseSerializer},
         operation_id="checkGiftCard",
         summary=_("Check a gift card's balance"),
+        description=_(
+            "What the card can pay at checkout. When the request names its "
+            "cart, as every cart endpoint finds it (the X-Cart-Id header or "
+            "the signed-in shopper), what that cart's own unpaid orders hold "
+            "of the card is included, because its next order replaces them. "
+            "Without a cart, the card's balance."
+        ),
         tags=["Gift Cards"],
     ),
     "purchase": ActionConfig(
@@ -161,7 +169,12 @@ class GiftCardViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=["POST"])
     def check(self, request):
-        """POST /api/v1/giftcard/check — balance + redeemability."""
+        """POST /api/v1/giftcard/check — balance + redeemability.
+
+        What checkout can spend: the cart the request addresses gets back
+        what its own unpaid orders hold, since its next checkout replaces
+        them (``cart.services.replaceable_orders``). Without a cart, the
+        ledger's balance."""
         request_serializer_class = self.get_request_serializer()
         serializer = request_serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -178,7 +191,7 @@ class GiftCardViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        balance = card.balance
+        balance = card.balance_without(replaceable_orders(request).ids)
         response_serializer_class = self.get_response_serializer()
         response_serializer = response_serializer_class(
             {
@@ -186,7 +199,7 @@ class GiftCardViewSet(BaseModelViewSet):
                 "balance": balance.amount,
                 "currency": str(balance.currency),
                 "expires_at": card.expires_at,
-                "is_redeemable": card.is_redeemable,
+                "is_redeemable": card.redeems(balance),
             }
         )
         return Response(response_serializer.data, status=status.HTTP_200_OK)

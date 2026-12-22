@@ -809,7 +809,7 @@ class TestHandleStripeCheckoutCompleted:
             num_order_items=0,
             status=OrderStatus.PENDING,
             payment_status=PaymentStatus.PROCESSING,
-            metadata={},
+            metadata={"stripe_checkout_session_id": "cs_test_1"},
         )
 
         handle_stripe_checkout_completed(

@@ -19,6 +19,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from djmoney.money import Money
 
+from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from product.factories import ProductFactory
 from promotion.coupon_picker import CouponPickerService
@@ -134,7 +135,7 @@ class TestVerdict:
         self, make_cart, enable_promotions
     ):
         user = UserAccountFactory()
-        OrderFactory(user=user, email=user.email)
+        OrderFactory(user=user, email=user.email, status=OrderStatus.PENDING)
         cart, _products = make_cart([(50, 1)], user=user)
         _coded(
             "WELCOME",

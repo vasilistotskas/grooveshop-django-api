@@ -34,7 +34,7 @@ from order.exceptions import (
     PaymentWindowExpiredError,
     PayWayUnavailableError,
 )
-from order.models.order import Order
+from order.models.order import PAYMENT_SUBMITTED_KEY, Order
 from order.payments import payment_hold
 from order.payments.payment import get_payment_provider, provider_supports
 from order.payments.payment_binding import PaymentPurpose
@@ -214,15 +214,17 @@ class PaymentStartService:
         # Compare and set: when a concurrent request recorded a session
         # after this one read the order, that session is the answer. This
         # one's link reached nobody, so nobody can pay it: it is not
-        # recorded, the hold does not move, and it is ended where the
-        # provider can end one (a Stripe session; Viva documents its
-        # cancel too thinly to build on).
+        # recorded and the hold does not move. A Stripe session is
+        # expired; a Viva code is left to its own timeout.
         session_id = str(checkout_response["session_id"])
         with transaction.atomic():
             locked = observed.lock_unchanged(order, provider)
             if locked is not None:
                 metadata = locked.metadata or {}
                 provider.record_checkout_session(metadata, session_id)
+                # The slow payment submitted before it failed, or no link
+                # would have been opened: the order can be paid again.
+                metadata.pop(PAYMENT_SUBMITTED_KEY, None)
                 locked.metadata = metadata
                 # The expiry the provider applied: the stock is held
                 # until exactly then, and not past it.

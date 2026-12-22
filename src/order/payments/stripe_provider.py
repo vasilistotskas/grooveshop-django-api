@@ -16,17 +16,20 @@ from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 from djstripe.models import PaymentIntent, Refund
 
+from order.enum.payment_standing import PaymentStanding
 from order.enum.status import PaymentStatus
 from order.exceptions import (
     PaymentInProgressError,
     PaymentStatusUnavailableError,
 )
 from order.models.order import Order
+from order.payments.call_budget import CallBudget
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.provider import (
     REFUND_ATTEMPT_METADATA_KEY,
     LiveCheckoutSession,
     PaymentProvider,
+    PaymentReading,
     ProviderRefund,
     money_from_minor_units,
 )
@@ -84,7 +87,8 @@ class StripePaymentProvider(PaymentProvider):
         """One live session at a time; a new one replaces the last."""
         metadata["stripe_checkout_session_id"] = session_id
 
-    def recorded_checkout_session(self, metadata: dict[str, Any]) -> str | None:
+    @classmethod
+    def recorded_checkout_session(cls, metadata: dict[str, Any]) -> str | None:
         return metadata.get("stripe_checkout_session_id") or None
 
     def live_checkout_session(self, order: Order) -> LiveCheckoutSession | None:
@@ -376,6 +380,89 @@ class StripePaymentProvider(PaymentProvider):
                 payment_id, api_key=self.api_key
             )
         return intent.status == "canceled"
+
+    #: One call of :meth:`read_payment` or :meth:`end_payment`.
+    CALL_TIMEOUT_SECONDS: ClassVar[int] = 15
+
+    def _client(self, reference: str) -> stripe.StripeClient:
+        """A client whose one call stays inside the step's budget: the
+        SDK's own waits 80 seconds and retries twice."""
+        budget = self.budget or CallBudget(self.CALL_TIMEOUT_SECONDS)
+        timeout = budget.timeout(self.CALL_TIMEOUT_SECONDS)
+        if timeout is None:
+            logger.warning("No time left to ask Stripe about %s", reference)
+            raise PaymentStatusUnavailableError(reference)
+        return stripe.StripeClient(
+            self.api_key,
+            http_client=stripe.RequestsClient(timeout=timeout),
+            max_network_retries=0,
+        )
+
+    def read_payment(self, order: Order) -> PaymentReading:
+        """From the order's Checkout Session, and the intent an older order
+        still holds. A ``complete`` session with its payment "unpaid" is a
+        delayed method (a bank debit) the buyer submitted: it lands or
+        fails in days (:meth:`session_payment_may_land`)."""
+        session_id = self.recorded_checkout_session(order.metadata or {})
+        intent_id = order.payment_id or ""
+        payable: list[str] = []
+        try:
+            if session_id:
+                session = self._client(
+                    session_id
+                ).v1.checkout.sessions.retrieve(
+                    session_id, params={"expand": ["payment_intent"]}
+                )
+                if session.status == "open":
+                    payable.append(session_id)
+                elif session.status == "complete":
+                    if session.payment_status != "unpaid":
+                        return PaymentReading(PaymentStanding.IN_PROGRESS)
+                    if self.session_payment_may_land(session):
+                        return PaymentReading(PaymentStanding.SUBMITTED)
+            if intent_id.startswith("pi_"):
+                intent = self._client(intent_id).v1.payment_intents.retrieve(
+                    intent_id
+                )
+                if intent.status in {
+                    "succeeded",
+                    "processing",
+                    "requires_capture",
+                }:
+                    return PaymentReading(PaymentStanding.IN_PROGRESS)
+                if intent.status != "canceled":
+                    payable.append(intent_id)
+        except stripe.StripeError as e:
+            logger.warning(
+                "The payment of order %s could not be read", order.id
+            )
+            raise PaymentStatusUnavailableError(session_id or intent_id) from e
+        if payable:
+            return PaymentReading(PaymentStanding.PAYABLE, tuple(payable))
+        return PaymentReading(PaymentStanding.ENDED)
+
+    def end_payment(
+        self, order: Order, payable: tuple[str, ...]
+    ) -> PaymentReading:
+        """Stripe expires only an ``open`` session
+        (https://docs.stripe.com/api/checkout/sessions/expire) and cancels
+        no intent past the point of no return; it answers either with an
+        error, and what is read afterwards decides."""
+        for reference in payable:
+            client = self._client(reference)
+            try:
+                if reference.startswith("pi_"):
+                    client.v1.payment_intents.cancel(
+                        reference, params={"cancellation_reason": "abandoned"}
+                    )
+                else:
+                    client.v1.checkout.sessions.expire(reference)
+            except stripe.InvalidRequestError:
+                logger.info("Stripe would not end %s; reading it", reference)
+            except stripe.StripeError as e:
+                logger.warning("Stripe did not answer the end of %s", reference)
+                raise PaymentStatusUnavailableError(reference) from e
+        return self.read_payment(order)
 
     def process_payment(
         self,

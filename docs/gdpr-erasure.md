@@ -112,25 +112,69 @@ Django deletes rows, never files, so a photo is removed by
   `uploads/users/`, the folder the photo field uploads to, and only when no
   other account shows the file. A file the store carries elsewhere (the demo
   store's authors) stays.
-- **How.** `src/user/signals.py` records a `PhotoRemoval` in the
-  transaction that drops the reference, for every way an account or its photo
-  goes (erasure, the admin, the API). After the commit
-  `user.tasks.remove_profile_photos` deletes the file, flushes the store's
-  images at the media service and purges the file's images from Cloudflare.
-- **Until it is done.** The record is deleted only after all three. A failure
-  keeps it: the task retries, and runs daily in every store (suspended
-  included) and in `public`.
+- **Recorded.** A `PhotoRemoval` is written in the transaction that drops the
+  reference, for every way an account or its photo goes (erasure, the admin,
+  the API): by `UserAccount.save` when the photo changes, by
+  `src/user/signals.py` when the account is deleted. The name recorded is read
+  under the row's lock, so it is the photo the change really replaced.
+- **When.** `user.tasks.remove_profile_photos` runs daily in every store
+  (suspended included) and in `public`, and once more right after an account is
+  deleted. It removes everything recorded in the store, the earlier photos of
+  the deleted account included. A replaced photo waits for the next run, up to
+  a day: each run drops every image the media service has cached for the store,
+  and any customer can change their photo as often as they like.
+- **How.** The task deletes the files, flushes the store's images at the media
+  service and purges the files' images from Cloudflare.
+- **Until it is done.** A record is deleted only after all three, and only if
+  it was not written again meanwhile (the last account that showed a shared
+  photo went during the run). The task retries a media service or
+  Cloudflare that fails, and the next daily run takes up whatever is left, a
+  file that could not be deleted included. With photos to remove, the task
+  fails when the store's media folder is missing: that is a volume that is not
+  mounted, not a store without files.
+
+A save writes the photo only when that instance changed it. A request that
+loaded the account before another one uploaded a photo leaves the new photo
+alone, whatever else it saves. Saving an account that was erased meanwhile
+raises `UserAccount.NotUpdated`; it does not insert the account again.
+
+### A cache that cannot be purged
+
+A cache is one of two things:
+
+- **Not configured.** Where no part of Cloudflare is set (a development machine,
+  tests, staging) the edge counts as not there, and the media service is flushed
+  when its internal URL and secret are set. As in every other purge, a service
+  that is not configured is skipped, and the record goes.
+- **Configured, but out of reach.** Once any `CLOUDFLARE_PLATFORM_*` setting or the
+  store's own zone or token is set, every host that serves the store's images
+  has to be purged: the shared assets host and the store's own. The record stays
+  when one has no zone or token, or when the media service is not configured.
+  The run logs one error (logger `user.services.photo_removal`) with the ids of
+  the records and what was not purged. Set the missing zone, token or secret:
+  the next daily run finishes and the records go.
+
+No log holds a photo's name, since an old one can hold a person's: look a record
+up by its id (`user.PhotoRemoval`).
+
+### Photos no record names
 
 Uploads get a random name, so the name of a removed file is never given to
-another person's photo.
+another person's photo. Two things leave a file in `uploads/users/` that no
+account shows and no record names: an erasure or replacement made before each
+was recorded, and an upload whose save was rolled back (the file is written
+before the row commits). Two things find them:
 
-### Photos left behind earlier
-
-`manage.py remove_orphaned_profile_photos` lists the files of
-`uploads/users/` that no account shows, from erasures and replacements made
-before each was recorded. It reads only, unless `--delete` is given. A file
-written in the last hour is left out: the request saving it may not have
-committed.
+- **The weekly sweep** of every upload
+  ([`docs/unreferenced-files.md`](unreferenced-files.md)), in the stores that
+  switched it on, 60 days after the last reference went. It does not purge the
+  caches, does not reach `public`, and keeps a file whose name it cannot look
+  for.
+- **`manage.py remove_orphaned_profile_photos`**, at once and with the caches.
+  It lists the files and reads only, unless `--delete` is given. A file written
+  in the last hour is left out: the request saving it may not have committed.
+  It fails for a store without a media folder, also one that never had an
+  upload.
 
 ```bash
 uv run python manage.py remove_orphaned_profile_photos --all-tenants
@@ -138,7 +182,7 @@ uv run python manage.py remove_orphaned_profile_photos --all-tenants --delete
 ```
 
 `--all-tenants` reaches the stores; `--tenant public` the platform's own
-accounts.
+accounts. The sweep never takes a recorded photo: the record names the file.
 
 ## Carrier data that arrives after the erasure
 

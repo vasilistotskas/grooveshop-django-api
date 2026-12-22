@@ -1,13 +1,13 @@
 """Replay the order-status transition for shipments the poll can't revisit.
 
-``poll_acs_tracking`` only dispatches for NON-terminal shipments
-(``src/shipping_acs/tasks/tracking.py``: it excludes PENDING_CREATION, DELIVERED,
-RETURNED, CANCELED and LOST). That is correct — a delivered parcel has
-nothing left to report — but it means the order status is applied exactly
-once, at the moment the shipment reaches its terminal state. If that
-single attempt failed, the order is stranded forever: the poll will never
-look at that shipment again, and ``check_stale_acs_shipments`` excludes
-terminal states too, so nothing even complains.
+The poll applies a shipment's state to its order when the state changes, so a
+terminal one (DELIVERED, RETURNED, CANCELED, LOST) is applied exactly once.
+``poll_acs_tracking_batch`` (``src/shipping_acs/tasks/tracking.py``) leaves
+terminal shipments alone afterwards, except a returned one it follows until
+the store has the parcel, and that one changes state no more either. If the
+single attempt failed, the order is stranded forever, and
+``check_stale_acs_shipments`` excludes terminal states too, so nothing even
+complains.
 
 That is not hypothetical. On 2026-09-08 production held nine orders in
 PROCESSING whose ACS parcel had come back months earlier — 67, 68, 97, 98,

@@ -122,8 +122,9 @@ def test_a_visitor_is_refused(db):
     assert _get().status_code == status.HTTP_401_UNAUTHORIZED
 
 
-def test_off_is_a_404_that_says_so_and_makes_no_code(referrer):
-    referrals_on(referrer=0, friend=0)
+@pytest.mark.parametrize("referrers", [0, 50])
+def test_off_is_a_404_that_says_so_and_makes_no_code(referrer, referrers):
+    referrals_on(referrer=referrers, friend=0)
 
     response = _get(referrer)
 

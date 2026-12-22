@@ -115,7 +115,8 @@ PUBLIC_SETTING_KEYS = frozenset(
         "LOYALTY_POINTS_EXPIRATION_DAYS",
         "LOYALTY_NEW_CUSTOMER_BONUS_ENABLED",
         "LOYALTY_NEW_CUSTOMER_BONUS_POINTS",
-        # What an invitation pays, both 0 while referral rewards are off.
+        # What an invitation pays. Referral rewards are off while the
+        # friend's points are 0 (``loyalty.referrals.current_terms``).
         "LOYALTY_REFERRAL_REFERRER_POINTS",
         "LOYALTY_REFERRAL_FRIEND_POINTS",
         "LOYALTY_REFERRAL_MAX_FRIENDS",

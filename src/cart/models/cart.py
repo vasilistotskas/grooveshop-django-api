@@ -12,6 +12,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.money import Money
 
 from cart.managers.cart import CartManager
+from cart.models.checkout_visit import CheckoutVisit
 from cart.models.item import CartItem
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
@@ -199,6 +200,18 @@ class Cart(TimeStampMixinModel, UUIDModel):
         if hasattr(self, "_items_count"):
             return cast(int, self._items_count) or 0
         return self.items.count()
+
+    @property
+    def checkout_reminder_requested(self) -> bool:
+        """Whether a guest ticked the checkout's box for this cart and did
+        not take it back. It never says whether a reminder will go out.
+
+        Uses the annotated value if available (from optimized queryset),
+        otherwise queries the database.
+        """
+        if hasattr(self, "_reminder_requested"):
+            return cast(bool, self._reminder_requested)
+        return CheckoutVisit.objects.consented().filter(cart=self).exists()
 
     @property
     def total_weight_grams(self) -> int:

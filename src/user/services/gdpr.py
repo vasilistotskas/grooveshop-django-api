@@ -843,8 +843,12 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     counts["product_alerts"] = _subject_product_alerts(user).delete()[0]
 
     # The account's own goes with its cart; a guest cart that holds a
-    # verified address and its consent does not.
-    counts["checkout_visits"] = _subject_checkout_visits(user).delete()[0]
+    # verified address and its consent does not, and keeps only that its
+    # box was ticked, as when the reminders end for any other reason.
+    visits = _subject_checkout_visits(user)
+    counts["checkout_visits"] = (
+        visits.filter(cart__user=user).delete()[0] + visits.forget_address()
+    )
     counts["checkout_reminder_consents"] = _subject_reminder_consents(
         user
     ).delete()[0]

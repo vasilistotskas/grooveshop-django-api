@@ -12,8 +12,9 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from cart.checkout_reminder import REMINDER_EMAIL, ended_visits
+from cart.checkout_reminder import ended_visits
 from cart.models import Cart, CheckoutVisit
+from cart.reminder_switch import REMINDER_EMAIL
 from emails.models import EmailSwitch
 from page_config.legal_disclosures import expand_generated_blocks
 from tests.utils.checkout_reminders import set_reminder_hours

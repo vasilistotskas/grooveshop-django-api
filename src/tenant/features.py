@@ -53,7 +53,7 @@ from tenant.permissions import (
     IsStaffAiAccessEnabled,
     IsTenantFeatureEnabled,
 )
-lazy from cart import checkout_reminder
+lazy from cart import reminder_switch
 
 
 @dataclass(frozen=True)
@@ -146,7 +146,7 @@ STORE_PREFERENCES: dict[str, str] = {
 }
 
 #: The preference no one setting holds: whether the store reminds a shopper
-#: who leaves the checkout (``cart.checkout_reminder.reminders_are_sent``), so
+#: who leaves the checkout (``cart.reminder_switch.reminders_are_sent``), so
 #: the checkout offers a guest the reminder only where one is sent.
 CHECKOUT_REMINDERS = "checkout_reminders"
 
@@ -205,7 +205,7 @@ def effective_preferences(tenant) -> dict[str, bool]:
 
     with schema_context(tenant.schema_name):
         values = store_settings.store_settings(STORE_PREFERENCES.values())
-        reminders = checkout_reminder.reminders_are_sent()
+        reminders = reminder_switch.reminders_are_sent()
     return {
         **{name: bool(values[key]) for name, key in STORE_PREFERENCES.items()},
         CHECKOUT_REMINDERS: reminders,

@@ -5,6 +5,8 @@ from typing import Self
 
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
+from django.db.models.functions import UUID4
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
@@ -53,10 +55,28 @@ class ReminderConsentModel(TimeStampMixinModel):
 
 class CheckoutVisitQuerySet(models.QuerySet["CheckoutVisit"]):
     def consented(self) -> Self:
-        """The visits of guests whose consent to be reminded stands."""
-        return self.filter(
-            cart__user__isnull=True, consented_at__isnull=False
-        ).exclude(email="")
+        """The visits of guests who asked to be reminded and did not take it
+        back, whether or not the store may write to them."""
+        return self.filter(cart__user__isnull=True, consented_at__isnull=False)
+
+    def forget_address(self) -> int:
+        """Delete the address of these guests' visits and everything kept
+        with it, once no reminder will go to it. What stays, that this cart's
+        guest ticked the box and when, says nothing about anybody. Its
+        sequence is a new one, for the old one names the proof of the consent
+        (:class:`ReminderConsent`). Returns how many held an address."""
+        return self.exclude(email="").update(
+            email="",
+            address_hash="",
+            language="",
+            consent_text="",
+            consent_ip=None,
+            consent_user_agent="",
+            sequence=UUID4(),
+            last_step_hours=0,
+            last_sent_at=None,
+            updated_at=timezone.now(),
+        )
 
 
 class CheckoutVisit(ReminderConsentModel):
@@ -68,8 +88,10 @@ class CheckoutVisit(ReminderConsentModel):
     (``cart.tasks.purge_ended_checkout_visits``).
 
     A guest's cart has a row only when they ticked the checkout's marketing
-    box, and it goes with the last reminder too: the address is kept for the
-    reminders alone. What stays after a reminder went out is
+    box. The address is kept for the reminders alone: it is not kept, or goes
+    (``CheckoutVisitQuerySet.forget_address``), when none may follow, and with
+    the last one. The row then only says that the box was ticked, which is all
+    the cart ever tells. What stays after a reminder went out is
     :class:`ReminderConsent`.
 
     The database holds no constraint from a visit to its cart

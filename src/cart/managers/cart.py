@@ -94,7 +94,7 @@ class CartQuerySet(OptimizedQuerySet):
         )
 
     def with_reminder_request(self) -> Self:
-        """Annotate whether a guest's consent to be reminded stands
+        """Annotate whether a guest asked to be reminded
         (``Cart.checkout_reminder_requested``), in the cart's own query: one
         look at the visit's primary key, and no address is read."""
         return self.annotate(

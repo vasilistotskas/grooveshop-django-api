@@ -2,7 +2,7 @@
 a reminder only where the store sends one (django#1082).
 
 The answer is the sender's own rule
-(``cart.checkout_reminder.reminders_are_sent``), and whatever changes it
+(``cart.reminder_switch.reminders_are_sent``), and whatever changes it
 reaches the next resolve.
 """
 
@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 from django.test import Client
 
-from cart.checkout_reminder import REMINDER_EMAIL
+from cart.reminder_switch import REMINDER_EMAIL
 from core.tasks import purge_store_pages_task
 from emails.models import EmailSwitch
 from tenant.features import CHECKOUT_REMINDERS, effective_preferences

@@ -25,7 +25,7 @@ from tenant.middleware import origin_belongs_to_tenant
 from tenant.models import Tenant, TenantDomain
 from tenant.reference_guard import references_to
 from tenant.switches import on_switch_change
-lazy from cart import checkout_reminder
+lazy from cart import reminder_switch
 lazy from core import tasks as core_tasks
 
 # Every page the storefront has cached for a store shows what the store
@@ -145,7 +145,7 @@ def bump_generation_on_agent_setting_change(sender, instance, **kwargs):
         # Served as ``TenantConfig.blog_cover_crop_position``.
         "BLOG_COVER_CROP_POSITION",
         # Folded into ``TenantConfig.preferences`` (``checkout_reminders``).
-        checkout_reminder.HOURS_SETTING,
+        reminder_switch.HOURS_SETTING,
         # Folded into ``TenantConfig.features`` and ``.preferences``.
         *feature_setting_keys(),
         *preference_setting_keys(),
@@ -234,7 +234,7 @@ def bump_generation_on_email_switch_change(sender, instance, **kwargs):
     any purges the ``settings`` surface, which drops that copy."""
     _bump_generation_for_current_schema()
     if (
-        instance.type_key == checkout_reminder.REMINDER_EMAIL
+        instance.type_key == reminder_switch.REMINDER_EMAIL
         and connection.schema_name != get_public_schema_name()
     ):
         tenant_celery.dispatch_on_commit(core_tasks.purge_store_pages_task)

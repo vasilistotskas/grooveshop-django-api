@@ -203,9 +203,8 @@ class Cart(TimeStampMixinModel, UUIDModel):
 
     @property
     def checkout_reminder_requested(self) -> bool:
-        """Whether a guest ticked the checkout's box for this cart and the
-        consent stands: the store holds the address until the reminders end
-        or the guest takes it back.
+        """Whether a guest ticked the checkout's box for this cart and did
+        not take it back. It never says whether a reminder will go out.
 
         Uses the annotated value if available (from optimized queryset),
         otherwise queries the database.

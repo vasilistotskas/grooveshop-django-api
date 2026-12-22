@@ -1,17 +1,29 @@
-"""``checkoutReminderRequested`` on the cart: whether a guest's consent to be
-reminded stands for it, so a page loaded again knows the box was ticked.
+"""``checkoutReminderRequested`` on the cart: whether its guest ticked the
+checkout's box, so a page loaded again knows. It says the same whatever the
+store knows about the address.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from cart.checkout_reminder import forget_guest
 from cart.factories import CartFactory
 from cart.models import Cart, CheckoutVisit
+from cart.reminder_switch import REMINDER_EMAIL
+from cart.tasks import purge_ended_checkout_visits
+from emails import optout
+from emails.models import EmailOptOut
+from order.factories.order import OrderFactory
+from order.tasks.periodic import send_checkout_abandonment_emails
 from tests.utils.checkout_reminders import left_checkout, set_reminder_hours
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -19,6 +31,7 @@ from user.factories.account import UserAccountFactory
 pytestmark = pytest.mark.django_db
 
 ADDRESS = "guest@example.com"
+BOX = reverse("cart-checkout-reminder")
 
 
 @pytest.fixture(autouse=True)
@@ -41,7 +54,7 @@ def _client(cart: Cart, user=None) -> APIClient:
 
 def _tick(client: APIClient) -> None:
     response = client.post(
-        "/api/v1/cart/checkout-reminder",
+        BOX,
         {"email": ADDRESS, "consent": True, "consentText": "Remind me."},
         format="json",
     )
@@ -49,7 +62,7 @@ def _tick(client: APIClient) -> None:
 
 
 def _requested(client: APIClient) -> bool:
-    response = client.get("/api/v1/cart")
+    response = client.get(reverse("cart-detail"))
     assert response.status_code == status.HTTP_200_OK
     assert ADDRESS not in response.content.decode()
     return response.json()["checkoutReminderRequested"]
@@ -62,7 +75,7 @@ def test_it_follows_the_box(cart):
     _tick(client)
     assert _requested(client) is True
 
-    client.delete("/api/v1/cart/checkout-reminder")
+    client.delete(BOX)
     assert _requested(client) is False
 
 
@@ -80,7 +93,7 @@ def test_an_accounts_visit_is_no_request():
     assert _requested(_client(cart, user)) is False
 
 
-def test_a_guests_visit_without_an_address_is_no_request(cart):
+def test_a_guests_visit_nobody_ticked_for_is_no_request(cart):
     left_checkout(cart)
 
     assert _requested(_client(cart)) is False
@@ -112,3 +125,74 @@ def test_it_costs_the_cart_no_query_of_its_own(cart, hours):
     ]
     assert len(about_visits) == 1
     assert 'FROM "cart_cart"' in about_visits[0]
+
+
+def _opted_out() -> None:
+    # The hash alone: the opt-out's own deletion is tested with the store.
+    EmailOptOut.objects.create(
+        address_hash=optout.address_hash(ADDRESS),
+        type_key=REMINDER_EMAIL,
+        source=EmailOptOut.Source.LINK,
+    )
+
+
+def _reminded_in_another_cart() -> None:
+    other = Cart.objects.create()
+    _tick(_client(other))
+    left_checkout(other)
+    assert send_checkout_abandonment_emails.run() == 1
+
+
+@pytest.mark.parametrize("known", [_opted_out, _reminded_in_another_cart])
+def test_a_tick_says_nothing_of_the_address(cart, known):
+    known()
+    client = _client(cart)
+
+    _tick(client)
+
+    assert _requested(client) is True
+    client.delete(BOX)
+    assert _requested(client) is False
+
+
+def _opts_out() -> None:
+    _opted_out()
+    forget_guest(optout.address_hash(ADDRESS))
+
+
+def _orders_elsewhere() -> None:
+    OrderFactory(num_order_items=0, user=None, email=ADDRESS)
+    assert send_checkout_abandonment_emails.run() == 0
+
+
+def _is_reminded_for_the_last_time() -> None:
+    assert send_checkout_abandonment_emails.run() == 1
+
+
+@pytest.mark.parametrize(
+    "event", [_opts_out, _orders_elsewhere, _is_reminded_for_the_last_time]
+)
+def test_what_happens_to_the_address_later_does_not_show(cart, event):
+    client = _client(cart)
+    _tick(client)
+    left_checkout(cart)
+
+    event()
+
+    assert not CheckoutVisit.objects.exclude(email="").exists()
+    assert _requested(client) is True
+
+
+@pytest.mark.parametrize("kept", [True, False])
+def test_it_ends_with_the_reminders_time_whatever_was_kept(cart, kept):
+    if not kept:
+        _opted_out()
+    client = _client(cart)
+    _tick(client)
+    CheckoutVisit.objects.update(
+        checkout_at=timezone.now() - timedelta(hours=26)
+    )
+
+    purge_ended_checkout_visits.run()
+
+    assert _requested(client) is False

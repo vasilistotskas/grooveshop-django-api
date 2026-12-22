@@ -436,7 +436,8 @@ visit, up to five rising whole numbers from 1 to 168
 (`cart.setting_validators.validate_reminder_hours_setting`). **`[]`, the default,
 is off**: a store switches the reminder on by saving a list (`[1, 24]`: one email
 after an hour, one after a day), and until then no visit and no address is
-recorded. `src/cart/checkout_reminder.py` holds every rule;
+recorded. `src/cart/reminder_switch.py` says whether the store sends any, and
+`src/cart/checkout_reminder.py` holds every other rule;
 `order.tasks.send_checkout_abandonment_emails` sends what is due, hourly.
 
 - **What a checkout visit is.** `cart.CheckoutVisit`, one row per cart, stamped
@@ -457,23 +458,29 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   `consent: true`, `consentText`) stores the address and the consent (sentence,
   language, IP, user agent, time) on the caller's own guest cart; `DELETE` takes
   them back. The budget is the newsletter form's, 5 a minute per visitor, in a
-  scope of its own. The answer is `204` whatever the address, also when nothing
-  is stored: its owner opted out (a tick does not lift it), it had its sequence
-  (below), the cart's order waits for its payment, or the store sends no
-  reminders. The storefront shows the box only while
+  scope of its own. The answer is `204` whatever the address, also when the
+  address is not stored: its owner opted out (a tick does not lift it), it had
+  its sequence (below), the cart's order waits for its payment, or the store
+  sends no reminders. The visit then keeps only that the box was ticked, and
+  when. The storefront shows the box only while
   `TenantConfig.preferences.checkoutReminders` is true, which is
-  `reminders_are_sent`, the same rule.
+  `cart.reminder_switch.reminders_are_sent`, the same rule.
 - **The sentence** is composed by the storefront's server in the page's language,
   as for the newsletter form, and stored as sent. The limit is the newsletter's
   too: Django cannot tell that caller from another one, so a record proves what
   the storefront showed only as far as the request came through it.
-- **Whether one is held.** The cart answers `checkoutReminderRequested`: true
-  while a guest's consent for that cart stands, so a page that is loaded again
-  knows the box was ticked. Never the address.
-- **How long the address is kept.** It goes with the visit: when the order is
-  placed, after the last step, after a step that could not go out, at sign-in,
-  in the same transaction as an opt-out (`src/cart/signals.py`), and when the
-  reminders' time is over.
+- **Whether the box was ticked.** The cart answers `checkoutReminderRequested`:
+  true from the tick until the guest takes it back, orders, or the reminders'
+  time is over, so a page that is loaded again knows. It says what this guest
+  did on this cart, never the address nor whether a reminder will go to it.
+- **How long the address is kept.** It goes with the visit when the order is
+  placed, when the guest takes it back, at sign-in and when the reminders' time
+  is over. It goes alone (`CheckoutVisitQuerySet.forget_address`, with the
+  consent's sentence, language, IP and user agent), the visit keeping the tick,
+  after the last step, after a step that could not go out, when its owner
+  ordered or was reminded elsewhere, with the erasure of their account, and in
+  the same transaction as an opt-out (`src/cart/signals.py`). A visit without an
+  address is never reminded.
 - **The proof** (`cart.ReminderConsent`) is written with a guest's first
   reminder: the consent and the address's keyed hash, no address and no cart. It
   is deleted `GUEST_SEQUENCE_REST` (30 days) after the last reminder it was used
@@ -482,7 +489,7 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
 - **An address nobody confirmed.** A guest's address may be somebody else's. An
   address gets one sequence in `GUEST_SEQUENCE_REST` (30 days) per store, unless
   it ordered since, whatever carts it is typed into; a tick for one that had its
-  own stores nothing. The email says why it came, and unsubscribes from its
+  own does not store it. The email says why it came, and unsubscribes from its
   button (one click by `List-Unsubscribe`).
 - **Which step is due.** One with more hours than the last sent in the sequence
   and a time after that one's, so changing the list never sends an earlier step
@@ -498,9 +505,9 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   delivery: if the first one did leave, the shopper gets both. A worker killed
   between the claim and the send loses that step.
 - **What ends it.** Order creation deletes the visit in its own transaction, for
-  a cart kept until its online payment too. The run also deletes it when the
-  shopper ordered since the visit (another device) or an order of the cart waits
-  for its payment.
+  a cart kept until its online payment too. The run also ends it, deleting an
+  account's visit or a guest's address, when the shopper ordered since the visit
+  (another device) or an order of the cart waits for its payment.
 - **What it offers.** Only lines the shopper can order now (`offered_lines`): a
   withdrawn product or one short of stock is left out, and with none left no
   email goes out.
@@ -518,9 +525,11 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   (`CartService.claim`), which opens a guest's cart only, never an account's, and
   answers products and quantities, never the address. The shopper's own cart, the
   one in `X-Cart-Id` or the account's, is kept when it holds products: the link's
-  is merged into it by the rules of the sign-in merge and is gone, its reminders
-  with it, and `merged` is true. A guest with no products goes on with the link's
-  cart, whose reminders go on. The page stores the uuid the answer names. A link
+  is merged into it by the rules of the sign-in merge
+  ([creation](creation.md)) and is gone, its reminders with it. `merged` is true
+  when this request added products to some that cart already held: false when the
+  link's cart was empty, and when the stock left no room for more. A guest with no
+  products goes on with the link's cart, whose reminders go on. The page stores the uuid the answer names. A link
   whose cart is gone adds nothing: the answer is the shopper's own cart while it
   holds products (the link's may be in it since an earlier visit), else a 404. Its
   way out is the unsubscribe page, as a guest has no

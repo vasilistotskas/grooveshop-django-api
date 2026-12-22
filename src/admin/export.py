@@ -4,6 +4,7 @@
 that walk a model's non-relational fields (plus, for django-parler
 ``TranslatableModel``s, every translated field per configured
 language) and stream the selected queryset to a downloadable file.
+Every CSV cell goes through ``csv_cell``.
 Mix it in ahead of ``BaseModelAdmin`` and list both names in
 ``actions``. Exporting reads, so the actions need only ``view`` — which
 is what keeps them on read-only ledgers.
@@ -12,6 +13,7 @@ is what keeps them on read-only ledgers.
 import csv
 import json
 import logging
+import re
 import traceback
 import xml.dom.minidom
 import xml.etree.ElementTree as ET
@@ -23,6 +25,7 @@ from django.db import models
 from django.db.models import QuerySet
 from django.db.models.options import Options
 from django.http import HttpRequest, HttpResponse
+from django.utils.http import content_disposition_header
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 from mptt.fields import TreeForeignKey
@@ -30,6 +33,23 @@ from parler.models import TranslatableModel
 from unfold.decorators import action
 
 logger = logging.getLogger(__name__)
+
+# A spreadsheet reads a cell that starts with one of these as a formula,
+# the full-width forms included
+# (https://owasp.org/www-community/attacks/CSV_Injection).
+_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠")
+# A signed number, such as a negative amount or an E.164 phone number.
+_SIGNED_NUMBER = re.compile(r"[+-]\d+(\.\d+)?")
+
+
+def csv_cell(value: str) -> str:
+    """*value* as a CSV cell a spreadsheet shows as text: one that would
+    read as a formula gets a leading apostrophe."""
+    if value.startswith(_FORMULA_STARTS) and not _SIGNED_NUMBER.fullmatch(
+        value
+    ):
+        return f"'{value}"
+    return value
 
 
 class ExportActionMixin:
@@ -70,11 +90,10 @@ class ExportActionMixin:
         ]
         if issubclass(self.model, TranslatableModel):
             lookups.append("translations")
-        return (
-            queryset.defer(None)
-            .select_related(*(f.name for f in relations))
-            .prefetch_related(*lookups)
-        )
+        queryset = queryset.defer(None).prefetch_related(*lookups)
+        if relations:
+            queryset = queryset.select_related(*(f.name for f in relations))
+        return queryset
 
     @action(description=_("Export selected to CSV"), permissions=["view"])
     def export_csv(self, request: HttpRequest, queryset: QuerySet):
@@ -90,10 +109,12 @@ class ExportActionMixin:
         opts = self.model._meta
         model_verbose_name_str = str(opts.verbose_name)
         response = HttpResponse(content_type="text/csv; charset=utf-8")
-        response["Content-Disposition"] = (
-            f"attachment; filename={model_verbose_name_str}.csv"
+        response["Content-Disposition"] = content_disposition_header(
+            True, f"{model_verbose_name_str}.csv"
         )
-        writer = csv.writer(response)
+        # Every cell quoted: a spreadsheet whose list separator is ";" (a
+        # Greek locale) would otherwise start a new cell inside the text.
+        writer = csv.writer(response, quoting=csv.QUOTE_ALL)
 
         base_fields = self._get_exportable_fields(opts)
         queryset = self._export_queryset(queryset, base_fields)
@@ -144,7 +165,7 @@ class ExportActionMixin:
                         )
                         data_row.append(str(value) if value is not None else "")
 
-            writer.writerow(data_row)
+            writer.writerow([csv_cell(cell) for cell in data_row])
 
         messages.success(request, _("CSV export successful."))
         return response
@@ -257,8 +278,8 @@ class ExportActionMixin:
                 )
                 raise
 
-        response["Content-Disposition"] = (
-            f"attachment; filename={filename_base}.xml"
+        response["Content-Disposition"] = content_disposition_header(
+            True, f"{filename_base}.xml"
         )
         return response
 

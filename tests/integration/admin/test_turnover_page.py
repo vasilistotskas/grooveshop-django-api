@@ -23,7 +23,9 @@ from openpyxl import load_workbook
 
 from admin.displays import money
 from admin.reports import XLSX_CONTENT_TYPE
+from order.enum.attribution import OrderSourceType
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderAttributionFactory
 from order.factories.order import OrderFactory
 from product.factories import ProductFactory
 from tenant.enum import TenantMembershipRole
@@ -300,3 +302,20 @@ def test_the_sidebar_offers_the_report_to_those_who_may_open_it(tenant):
         link = reverse("admin:turnover")
 
         assert (link in response.content.decode()) is offered
+
+
+def test_a_shoppers_text_is_never_a_formula(tenant, sale):
+    """The channel breakdown names the ``utm_source`` the shopper sent."""
+    OrderAttributionFactory(
+        order=sale, source_type=OrderSourceType.CAMPAIGN, source="=1+1"
+    )
+    client = _client(tenant, TenantMembershipRole.OWNER)
+    query = {**YEAR, "group": "channel"}
+
+    text = client.get(reverse("admin:turnover-csv"), query)
+    workbook = client.get(reverse("admin:turnover-xlsx"), query)
+
+    rows = list(csv.reader(io.StringIO(text.content.decode("utf-8-sig"))))
+    assert rows[1][1] == "'=1+1"
+    sheet = load_workbook(io.BytesIO(workbook.content)).worksheets[1]
+    assert (sheet["B2"].value, sheet["B2"].data_type) == ("=1+1", "s")

@@ -33,6 +33,7 @@ from unfold.widgets import (
 
 from admin.dashboard.base import percent_text
 from admin.displays import money
+from admin.export import csv_cell
 from order.enum.attribution import OrderSourceType
 from order.reporting.turnover import (
     Bucket,
@@ -302,12 +303,12 @@ def csv_response(
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response["Content-Disposition"] = f'attachment; filename="{filename}"'
     response.write(BYTE_ORDER_MARK)
-    writer = csv.writer(response)
+    writer = csv.writer(response, quoting=csv.QUOTE_ALL)
     writer.writerow(rows[0])
     for row in rows[1:]:
         writer.writerow(
             [
-                plain(kind, cell) if kind != "text" else cell
+                plain(kind, cell) if kind != "text" else csv_cell(str(cell))
                 for kind, cell in zip(kinds, row, strict=True)
             ]
         )
@@ -330,6 +331,10 @@ def xlsx_response(
                 cell = WriteOnlyCell(sheet, value=value)
                 if kind == MONEY:
                     cell.number_format = XLSX_MONEY_FORMAT
+                elif kind == "text":
+                    # openpyxl stores a string that starts with "=" as a
+                    # formula.
+                    cell.data_type = "s"
                 cells.append(cell)
             sheet.append(cells)
     buffer = io.BytesIO()

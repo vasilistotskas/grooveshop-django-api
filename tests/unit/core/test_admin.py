@@ -203,7 +203,7 @@ class ExportActionMixinTest(TestCase):
         self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.csv",
+            'attachment; filename="test_model.csv"',
         )
 
         content = response.content.decode("utf-8")
@@ -319,7 +319,7 @@ class ExportActionMixinTest(TestCase):
         )
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.xml",
+            'attachment; filename="test_model.xml"',
         )
 
         content = response.content.decode("utf-8")
@@ -344,7 +344,7 @@ class ExportActionMixinTest(TestCase):
             response["Content-Type"], "application/xml; charset=utf-8"
         )
         self.assertEqual(
-            response["Content-Disposition"], "attachment; filename=test.xml"
+            response["Content-Disposition"], 'attachment; filename="test.xml"'
         )
         self.assertIn("test content", response.content.decode("utf-8"))
 
@@ -372,7 +372,7 @@ class ExportActionMixinTest(TestCase):
         )
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.xml",
+            'attachment; filename="test_model.xml"',
         )
 
         content = response.content.decode("utf-8")
@@ -445,5 +445,5 @@ class ExportActionMixinTest(TestCase):
         )
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.xml",
+            'attachment; filename="test_model.xml"',
         )

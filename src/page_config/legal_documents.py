@@ -37,6 +37,8 @@ from page_config.legal_texts import (
     COOKIES,
     PRIVACY,
     PRIVACY_BACKUPS_RETENTION,
+    PRIVACY_CHECKOUT_REMINDERS,
+    PRIVACY_COMPLAINTS,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TITLES,
@@ -152,6 +154,12 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     LegalTextUpdate(
         revision=5, slug="privacy", sections=PRIVACY_BACKUPS_RETENTION
     ),
+    # The reminders to a shopper who left the checkout
+    # (grooveshop-django-api#1092), and the Authority's new address.
+    LegalTextUpdate(
+        revision=6, slug="privacy", sections=PRIVACY_CHECKOUT_REMINDERS
+    ),
+    LegalTextUpdate(revision=7, slug="privacy", sections=PRIVACY_COMPLAINTS),
 )
 """Every platform change to a legal document, oldest first.
 
@@ -160,8 +168,11 @@ with the next revision, and ship a data migration that rewrites and
 stamps the pages still carrying the previous platform text (see
 ``src/page_config/migrations/0032_privacy_server_logs_section.py`` for
 an added section, ``0042_legal_texts_compliance_review.py`` for a
-rewrite and ``0043_privacy_backups_retention.py`` for a change inside a
-section, in both languages).
+rewrite and ``0045_privacy_checkout_reminders.py`` for changes inside the
+document, in both languages). A text that marks a new generated block
+(``legal_disclosures.GENERATED_BLOCKS``) ships one release after the block:
+the release still serving while the migration runs shows a marker it does
+not know as it stands, note and all.
 """
 
 

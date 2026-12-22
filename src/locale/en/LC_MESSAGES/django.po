@@ -17376,6 +17376,9 @@ msgstr "This id is used twice."
 msgid "This image is used by a published page."
 msgstr "This image is used by a published page."
 
+msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where you want the section to appear, for example after the section on the purposes."
+msgstr "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where you want the section to appear, for example after the section on the purposes."
+
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 

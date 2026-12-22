@@ -8,6 +8,7 @@ the rollout could not touch is flagged to its merchant until they mark
 it reviewed.
 """
 
+import re
 from io import StringIO
 
 import pytest
@@ -17,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase
+from django.utils.html import escape
 
 from admin.dashboard.store.alerts import StoreAlerts
 from core.utils.sanitize import sanitize_html
@@ -34,9 +36,13 @@ from page_config.legal_documents import (
     render_legal_document,
 )
 from page_config.legal_texts import (
+    COOKIES,
     PRIVACY,
     PRIVACY_BACKUPS_RETENTION,
+    PRIVACY_CHECKOUT_REMINDERS,
+    PRIVACY_COMPLAINTS,
     PRIVACY_SERVER_LOGS_SECTION,
+    TERMS,
 )
 from page_config.models import ContentPage, ContentPageTranslation
 
@@ -141,18 +147,79 @@ class TestBackupsRetention:
         assert sanitize_html(paragraph) == paragraph
 
     def test_admin_shows_the_paragraph_to_a_page_at_the_rewrite(self):
-        """A merchant who reviewed revision 3 is shown the paragraph alone,
-        in both languages, to add to their own text."""
+        """A merchant who reviewed revision 3 is shown what came after it
+        alone, in both languages, to add to their own text."""
         page = ContentPage(slug="privacy", legal_text_revision=3)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
 
         html = str(model_admin.legal_update_text(page))
 
-        assert html.count("<p>") == 2
+        assert html.count("<p>") == 6
         assert all(
-            PRIVACY_BACKUPS_RETENTION[language] in html
+            text[language] in html
+            for text in (
+                PRIVACY_BACKUPS_RETENTION,
+                PRIVACY_CHECKOUT_REMINDERS,
+                PRIVACY_COMPLAINTS,
+            )
             for language in ("el", "en")
         )
+
+
+class TestCheckoutReminders:
+    """Revision 6: the marker of the section on the checkout reminders."""
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_stands_right_after_the_purposes(self, language):
+        assert (
+            f"</ul></section>\n{PRIVACY_CHECKOUT_REMINDERS[language]}\n"
+            '<section id="required-data">'
+        ) in PRIVACY[language]
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_survives_sanitization_byte_for_byte(self, language):
+        marker = PRIVACY_CHECKOUT_REMINDERS[language]
+        assert sanitize_html(marker) == marker
+
+    def test_admin_shows_the_code_of_the_box_and_of_nothing_else(self):
+        """Copying the box's text alone would leave the box behind and show
+        its note to shoppers, so a merchant is given its code. The address
+        beside it is plain text, copied as it is shown."""
+        page = ContentPage(slug="privacy", legal_text_revision=5)
+        model_admin = ContentPageAdmin(ContentPage, django_admin.site)
+
+        html = str(model_admin.legal_update_text(page))
+
+        assert re.findall(r"<code>(.*?)</code>", html, re.DOTALL) == [
+            escape(PRIVACY_CHECKOUT_REMINDERS[language])
+            for language in ("el", "en")
+        ]
+
+    def test_admin_shows_a_whole_document_without_its_code(self):
+        page = ContentPage(slug="privacy", legal_text_revision=None)
+        model_admin = ContentPageAdmin(ContentPage, django_admin.site)
+
+        assert "<code>" not in str(model_admin.legal_update_text(page))
+
+
+class TestComplaints:
+    """Revision 7: where the Data Protection Authority is now."""
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_closes_the_rights_section(self, language):
+        assert (
+            f"{PRIVACY_COMPLAINTS[language]}</section>"
+            in PRIVACY[language].split('<section id="rights">')[1]
+        )
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_survives_sanitization_byte_for_byte(self, language):
+        paragraph = PRIVACY_COMPLAINTS[language]
+        assert sanitize_html(paragraph) == paragraph
+
+    def test_no_text_gives_the_address_it_left(self):
+        for text in (*PRIVACY.values(), *TERMS.values(), *COOKIES.values()):
+            assert "115 23" not in text
 
 
 class TestAdminShowsEachParagraphOnce:
@@ -178,10 +245,10 @@ class TestAdminShowsEachParagraphOnce:
         } == {"el": 1, "en": 1}
 
     @pytest.mark.parametrize("revision", [3, 4])
-    def test_a_page_after_the_rewrite_sees_the_paragraph_alone(self, revision):
+    def test_a_page_after_the_rewrite_sees_the_additions_alone(self, revision):
         html = self._shown(revision)
 
-        assert (html.count("<p>"), html.count("<section")) == (2, 0)
+        assert (html.count("<p>"), html.count("<section")) == (6, 0)
         assert all(
             PRIVACY_BACKUPS_RETENTION[language] in html
             for language in ("el", "en")
@@ -195,11 +262,11 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 2, "privacy": 5, "cookies": 4, "faq": None}
+        } == {"terms": 2, "privacy": 7, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 and the paragraph of revision 5 included, so
+        section of revision 1 and what revisions 5 to 7 added included, so
         it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
             3
@@ -214,12 +281,12 @@ class TestPendingLegalUpdates:
         ] == [3]
 
     @pytest.mark.parametrize("revision", [3, 4])
-    def test_a_page_after_the_rewrite_is_shown_the_paragraph_alone(
+    def test_a_page_after_the_rewrite_is_shown_the_additions_alone(
         self, revision
     ):
         assert [
             u.revision for u in pending_legal_updates("privacy", revision)
-        ] == [5]
+        ] == [5, 6, 7]
 
     def test_an_update_the_rewrite_does_not_hold_is_still_pending(
         self, monkeypatch
@@ -255,11 +322,15 @@ class TestPendingLegalUpdates:
             13,
         ]
 
-    def test_a_page_at_the_rewrite_is_shown_the_added_paragraph(self):
+    def test_a_page_at_the_rewrite_is_shown_what_was_added(self):
         assert [
             (u.revision, u.sections, u.replaces_document)
             for u in pending_legal_updates("privacy", 3)
-        ] == [(5, PRIVACY_BACKUPS_RETENTION, False)]
+        ] == [
+            (5, PRIVACY_BACKUPS_RETENTION, False),
+            (6, PRIVACY_CHECKOUT_REMINDERS, False),
+            (7, PRIVACY_COMPLAINTS, False),
+        ]
 
     def test_a_current_page_has_none(self):
         assert (
@@ -390,7 +461,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 5, "cookies": 4, "faq": None}
+        ) == {"privacy": 7, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

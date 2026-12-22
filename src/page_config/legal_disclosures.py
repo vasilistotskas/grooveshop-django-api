@@ -580,6 +580,12 @@ def _marker_spans(body: str) -> list[tuple[int, int, str]]:
     return parser.spans
 
 
+def has_marker(body: str) -> bool:
+    """Whether *body* holds a marker, so that its code, not only its text,
+    must reach a page it is copied to."""
+    return bool(_marker_spans(body))
+
+
 def marker(block: str, note: str) -> str:
     """The marker of *block* in a seeded text, holding *note* for the
     merchant who edits it."""

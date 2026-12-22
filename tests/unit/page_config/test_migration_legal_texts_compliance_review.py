@@ -111,6 +111,9 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
         backups = importlib.import_module(
             "page_config.migrations.0043_privacy_backups_retention"
         )
+        reminders = importlib.import_module(
+            "page_config.migrations.0045_privacy_checkout_reminders"
+        )
 
         assert {
             slug: (revision, LEGAL_DOCUMENTS[slug]["body"])
@@ -121,13 +124,13 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             for slug, rewrite in migration_module.REWRITES.items()
             if slug != "privacy"
         }
-        # Revision 5 changed the privacy policy after it: a page this
+        # Revisions 5 to 7 changed the privacy policy after it: a page this
         # migration left on revision 3 is not stranded there.
         assert migration_module.REWRITES["privacy"] == (
             3,
             backups.PREVIOUS["el"],
         )
-        assert newest["privacy"].revision == backups.REVISION
+        assert newest["privacy"].revision == reminders.REVISION
 
     def test_the_previous_texts_are_the_seeded_ones(self):
         assert migration_module.PREVIOUS["terms"] == (

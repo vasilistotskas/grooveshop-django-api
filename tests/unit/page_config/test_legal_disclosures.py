@@ -332,6 +332,7 @@ class TestTheSeededTexts:
         assert blocks(PRIVACY["el"]) == [
             "store-identity",
             "data-protection-officer",
+            "checkout-reminders",
             "data-recipients",
         ]
         assert blocks(COOKIES["el"]) == ["cookie-services"]

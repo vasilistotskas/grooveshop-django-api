@@ -17378,6 +17378,9 @@ msgstr "Αυτό το αναγνωριστικό χρησιμοποιείται 
 msgid "This image is used by a published page."
 msgstr "Αυτή η εικόνα χρησιμοποιείται σε δημοσιευμένη σελίδα."
 
+msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where you want the section to appear, for example after the section on the purposes."
+msgstr "Αυτό είναι πλαίσιο που συμπληρώνει το κατάστημα, οπότε δεν αρκεί να αντιγράψετε το κείμενό του. Αντιγράψτε τον παρακάτω κώδικα, ανοίξτε το «Πηγαίος κώδικας» από το μενού «Προβολή» του επεξεργαστή κειμένου και επικολλήστε τον στο σημείο όπου θέλετε να εμφανίζεται η ενότητα, για παράδειγμα μετά την ενότητα για τους σκοπούς."
+
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "Αυτός είναι ένας μοναδικός σύνδεσμος λήψης. Αποθηκεύστε το αρχείο κάπου ασφαλές — δεν διατηρούμε αντίγραφο μετά τη λήξη του συνδέσμου."
 

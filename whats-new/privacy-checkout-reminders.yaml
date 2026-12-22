@@ -1,0 +1,11 @@
+kind: improved
+area: content
+audience: staff
+feature: null
+guide: /admin/content/pages
+el:
+  title: Η πολιτική απορρήτου περιγράφει τις υπενθυμίσεις καλαθιού
+  body: 'Όσο το κατάστημα στέλνει υπενθυμίσεις καλαθιού, η πολιτική απορρήτου τις περιγράφει μόνη της. Διορθώθηκε και η διεύθυνση της Αρχής Προστασίας Δεδομένων. Αν το κείμενο είναι δικό σας, δείτε την Ενημέρωση της πλατφόρμας προς έλεγχο πριν τις ενεργοποιήσετε.'
+en:
+  title: The privacy policy describes cart reminders
+  body: 'While your store sends cart reminders, the privacy policy describes them by itself. The address of the Data Protection Authority was corrected too. If the text is your own, see Platform update to review before you turn them on.'

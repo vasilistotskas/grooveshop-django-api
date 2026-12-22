@@ -23,8 +23,7 @@ from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
 from core.utils.sanitize import sanitize_html
-from page_config.legal_documents import current_legal_revision
-from page_config.legal_texts import PRIVACY, PRIVACY_BACKUPS_RETENTION
+from page_config.legal_texts import PRIVACY_BACKUPS_RETENTION
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
 
@@ -102,15 +101,16 @@ def _stamp(revision: int) -> None:
     )
 
 
-class TestMigrationCopiesMatchTheLiveText(TestCase):
-    """New stores are seeded from ``legal_texts``; migrated stores get the
-    migration's copies. Both must be the same text at the same revision."""
+class TestMigrationCopies(TestCase):
+    """The text this migration writes is the one 0045 brings forward, so a
+    page it left on revision 5 is not stranded there."""
 
-    def test_the_new_text_is_the_live_document_at_its_revision(self):
-        assert (
-            migration_module.REVISION,
-            migration_module.CURRENT,
-        ) == (current_legal_revision("privacy"), PRIVACY)
+    def test_the_new_text_is_the_one_the_next_rollout_recognises(self):
+        following = importlib.import_module(
+            "page_config.migrations.0045_privacy_checkout_reminders"
+        )
+
+        assert migration_module.CURRENT == following.PREVIOUS
 
     def test_the_new_text_is_the_previous_one_plus_the_paragraph(self):
         assert {

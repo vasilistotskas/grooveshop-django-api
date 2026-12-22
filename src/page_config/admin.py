@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.contrib import admin, messages
-from django.utils.html import escape, format_html_join
+from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import npgettext_lazy
@@ -16,10 +16,12 @@ from page_config.content_pages import (
     pending_legal_reviews,
     tenant_document_context,
 )
+from page_config.legal_disclosures import has_marker
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_TEXT_UPDATES,
     RETURN_POLICY_SLUG,
+    LegalTextUpdate,
     current_legal_revision,
     pending_legal_updates,
     render_legal_fragment,
@@ -193,22 +195,39 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         if not updates:
             return "-"
         site_host, store_name = tenant_document_context()
+
+        def shown(update: LegalTextUpdate, html: str) -> tuple[str, str]:
+            # Platform-authored HTML, trusted; the two tenant values going
+            # into it are escaped.
+            text = render_legal_fragment(
+                html,
+                site_host=escape(site_host),
+                store_name=escape(store_name),
+            )
+            # Selecting a box's text copies the text without the box, and
+            # the page would then show its note to shoppers: a box added on
+            # its own is copied as code. A whole document is copied with
+            # its boxes inside.
+            code = (
+                format_html(
+                    '<p class="mt-2 mb-2">{}</p><pre class="whitespace-pre-wrap'
+                    ' select-all"><code>{}</code></pre>',
+                    LEGAL_BOX_HELP,
+                    text,
+                )
+                if not update.replaces_document and has_marker(html)
+                else ""
+            )
+            return mark_safe(text), code
+
         return format_html_join(
             "",
             '<div class="mb-6"><p class="font-semibold mb-2">{}</p>'
-            '<div class="prose dark:prose-invert max-w-none">{}</div></div>',
+            '<div class="prose dark:prose-invert max-w-none">{}</div>{}</div>',
             (
                 (
                     dict(settings.LANGUAGES).get(language, language),
-                    # Platform-authored HTML, trusted; the two tenant
-                    # values going into it are escaped.
-                    mark_safe(
-                        render_legal_fragment(
-                            html,
-                            site_host=escape(site_host),
-                            store_name=escape(store_name),
-                        )
-                    ),
+                    *shown(update, html),
                 )
                 for update in updates
                 for language, html in update.sections.items()
@@ -302,6 +321,13 @@ LEGAL_REWRITE_HELP = _(
     "and the lists of services appear there when the page is shown. Then "
     'select this page in the list and run "Mark platform legal update as '
     'reviewed".'
+)
+
+LEGAL_BOX_HELP = _(
+    "This is a box the store fills in, so copying its text is not enough. "
+    "Copy the code below, open Source code in the editor's View menu and "
+    "paste it where you want the section to appear, for example after the "
+    "section on the purposes."
 )
 
 LEGAL_UPDATE_HELP = _(

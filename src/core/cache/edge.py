@@ -39,8 +39,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import chain
 from typing import NotRequired, TypedDict
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import requests
 from django.conf import settings
@@ -75,6 +76,8 @@ PURGE_DELAY_SECONDS = 30
 
 _API = "https://api.cloudflare.com/client/v4/zones/{zone_id}/purge_cache"
 _TIMEOUT_SECONDS = 10
+#: Cloudflare's cap on the prefixes of one purge request.
+_MAX_PREFIXES_PER_PURGE = 100
 
 
 def tenant_tag(schema_name: str) -> str:
@@ -89,6 +92,22 @@ class Zone:
 
 class EdgePurgeError(Exception):
     """Cloudflare refused or could not be reached; the caller may retry."""
+
+
+def is_configured(tenant: Tenant | None) -> bool:
+    """Whether Cloudflare is meant to cache for this tenant here: any part of
+    the platform's zone, or of the tenant's own, is set. Where none is (a
+    development machine, tests, staging) a purge is skipped; where only a
+    part is, one that cannot be sent is a fault."""
+    return bool(
+        settings.CLOUDFLARE_PLATFORM_ZONE_ID
+        or settings.CLOUDFLARE_PLATFORM_API_TOKEN
+        or settings.CLOUDFLARE_PLATFORM_ZONE_NAME
+        or (
+            tenant
+            and (tenant.cloudflare_zone_id or tenant.cloudflare_api_token)
+        )
+    )
 
 
 def platform_zone() -> Zone | None:
@@ -139,10 +158,14 @@ def _purge(zone: Zone, selector: dict[str, list[str]]) -> None:
     except ValueError:
         body = {}
     if response.status_code != 200 or not body.get("success"):
-        errors = body.get("errors") or response.text[:200]
+        errors = str(body.get("errors") or response.text)
+        # Cloudflare can quote what it refused, and the path of an image can
+        # hold a person's name.
+        for value in chain.from_iterable(selector.values()):
+            errors = errors.replace(value, "[address]")
         raise EdgePurgeError(
             f"Cloudflare purge of zone {zone.zone_id} answered "
-            f"{response.status_code}: {errors}"
+            f"{response.status_code}: {errors[:200]}"
         )
 
 
@@ -179,6 +202,25 @@ def _url_host(url: str) -> str:
     return urlparse(url).hostname or ""
 
 
+def _media_hosts(tenant) -> tuple[str, str | None]:
+    """The platform's shared assets host and the tenant's own, if it has one:
+    every host that serves its images."""
+    return (
+        _url_host(settings.MEDIA_STREAM_BASE_URL),
+        resolve_tenant_assets_domain(tenant),
+    )
+
+
+def _purge_hosts(purges: Sequence[MediaPurge]) -> list[str]:
+    return sorted(
+        {
+            prefix.partition("/")[0]
+            for purge in purges
+            for prefix in purge["prefixes"]
+        }
+    )
+
+
 def tenant_media_purges(tenant) -> list[MediaPurge]:
     """Where a tenant's images are cached at the Cloudflare edge.
 
@@ -192,10 +234,9 @@ def tenant_media_purges(tenant) -> list[MediaPurge]:
     schema_name = tenant.schema_name
     platform_prefixes: set[str] = set()
     own_prefixes: set[str] = set()
-    shared_host = _url_host(settings.MEDIA_STREAM_BASE_URL)
+    shared_host, own_host = _media_hosts(tenant)
     if shared_host and _on_platform_zone(shared_host):
         platform_prefixes.add(f"{shared_host}/{MEDIA_PATH}/{schema_name}/")
-    own_host = resolve_tenant_assets_domain(tenant)
     if own_host:
         bucket = (
             platform_prefixes if _on_platform_zone(own_host) else own_prefixes
@@ -220,6 +261,26 @@ def tenant_media_purges(tenant) -> list[MediaPurge]:
                 "token_ciphertext": encrypt_value(tenant.cloudflare_api_token),
             }
         )
+    return purges
+
+
+def file_media_purges(tenant, names: Sequence[str]) -> list[MediaPurge]:
+    """``tenant_media_purges`` narrowed to the images made from *names*
+    (storage names, ``uploads/...``).
+
+    An image's URL goes on past its file's path, so that path is the prefix
+    of all its sizes; it is encoded as the storefront writes it
+    (``encodeURIComponent``). Each zone takes one request: more files than
+    one holds purge all of the store's images there instead.
+    """
+    paths = [quote(name, safe="/!*'()") for name in names]
+    purges = tenant_media_purges(tenant)
+    for purge in purges:
+        narrowed = [
+            f"{store}{path}" for store in purge["prefixes"] for path in paths
+        ]
+        if len(narrowed) <= _MAX_PREFIXES_PER_PURGE:
+            purge["prefixes"] = narrowed
     return purges
 
 
@@ -255,7 +316,7 @@ def _media_zone(schema_name: str, purge: MediaPurge) -> Zone | None:
         return None
 
 
-def purge_media(schema_name: str, purges: Sequence[MediaPurge]) -> None:
+def purge_media(schema_name: str, purges: Sequence[MediaPurge]) -> list[str]:
     """Purge a tenant's images from the edge, after media-stream dropped them.
 
     Run it after media-stream's own flush, never before: a purge that came
@@ -264,21 +325,28 @@ def purge_media(schema_name: str, purges: Sequence[MediaPurge]) -> None:
 
     Every zone is attempted. A zone without usable credentials (no token
     planned, or one that no longer decrypts) is logged and skipped: a retry
-    cannot fix it.
+    cannot fix it. Returns the hosts skipped that way.
     Raises ``EdgePurgeError`` once the rest are done if any zone failed, and
     the purge is idempotent, so the caller may retry.
     """
     failures: list[str] = []
+    skipped: list[str] = []
     for purge in purges:
         zone = _media_zone(schema_name, purge)
         if zone is None:
+            hosts = _purge_hosts([purge])
+            # The store's folder, never a planned prefix: that can be one
+            # image's path, which can hold a person's name.
             logger.error(
                 "No usable Cloudflare credentials to purge zone %s for tenant "
                 "%s; purge %s by hand",
                 purge["zone_id"],
                 schema_name,
-                ", ".join(purge["prefixes"]),
+                ", ".join(
+                    f"{host}/{MEDIA_PATH}/{schema_name}/" for host in hosts
+                ),
             )
+            skipped.extend(hosts)
             continue
         try:
             purge_prefixes(zone, purge["prefixes"])
@@ -286,6 +354,32 @@ def purge_media(schema_name: str, purges: Sequence[MediaPurge]) -> None:
             failures.append(str(exc))
     if failures:
         raise EdgePurgeError("; ".join(failures))
+    return skipped
+
+
+def purge_media_files(tenant: Tenant, names: Sequence[str]) -> list[str]:
+    """Purge the images made from *names* from the edge, after media-stream
+    dropped them (``purge_media``, whose errors it raises).
+
+    Returns the hosts that serve the tenant's images and could not be asked:
+    no zone holds the shared one, or a zone's credentials are not complete.
+    Each may still serve its copies. A host of the store's own, outside the
+    platform's zone, is behind no Cloudflare of ours when the store sets no
+    zone (``validate_cloudflare_credentials``: both or neither), so it has
+    nothing to purge.
+    """
+    purges = file_media_purges(tenant, names)
+    skipped = purge_media(tenant.schema_name, purges)
+    shared_host, own_host = _media_hosts(tenant)
+    expected = {shared_host}
+    if own_host and (
+        _on_platform_zone(own_host)
+        or tenant.cloudflare_zone_id
+        or tenant.cloudflare_api_token
+    ):
+        expected.add(own_host)
+    unplanned = expected - {"", *_purge_hosts(purges)}
+    return sorted({*unplanned, *skipped})
 
 
 def purge_tenant(tenant) -> int:

@@ -181,9 +181,12 @@ staging anonymiser (`src/devtools/anonymise/`); the seed commands. Read
 
 `UserAccount` (`AUTH_USER_MODEL`): the public schema holds platform staff
 and each store's schema holds its customers. Also `UserAddress`,
-`UserSubscription`, `SubscriptionTopic` and `UserDataExport`. Services are
-a package (`src/user/services/`, with the data export and account
-deletion in `src/user/services/gdpr.py`; read `docs/gdpr-erasure.md`).
+`UserSubscription`, `SubscriptionTopic`, `UserDataExport` and
+`PhotoRemoval`. Services are a package (`src/user/services/`, with
+the data export and account deletion in `src/user/services/gdpr.py` and the
+removal of profile photos in `src/user/services/photo_removal.py`; read
+`docs/gdpr-erasure.md`). `manage.py remove_orphaned_profile_photos` lists or
+removes the photos no account shows.
 Authentication is django-allauth
 headless, mounted at `_allauth/` in `src/urls/__init__.py`; read
 `docs/allauth-schema.md`.
@@ -420,7 +423,7 @@ legal documents: the platform's texts in Greek and English
 overwrites a merchant's edit: a rewrite is offered in the store's update
 review), the guard (`src/page_config/legal_guard.py`), the generated blocks
 that state the store's own setup (the seller, the cookie table, the data
-recipients, the checkout reminders; `src/page_config/legal_disclosures.py`,
+recipients, the checkout reminders, the email log; `src/page_config/legal_disclosures.py`,
 filled in when a page is read and when an order records it, through one
 reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a

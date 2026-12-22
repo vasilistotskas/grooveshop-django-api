@@ -253,6 +253,76 @@ def test_an_extension_that_begins_another_is_still_found(media):
     assert _unreferenced() == ["uploads/blog/unused.tif"]
 
 
+@pytest.mark.parametrize("dot", ["%2E", "%252e", "&#46;", "&#x2E;", "&period;"])
+def test_a_name_with_its_dot_escaped_is_found(media, dot):
+    _upload(media, "uploads/blog/cover.png")
+    _store_setting(f"/uploads/blog/cover{dot}png")
+
+    assert _unreferenced() == []
+
+
+def test_every_character_is_found_in_every_spelling_or_kept():
+    """Changing a letter's case can turn it into two characters, one of them
+    no letter. Such a name has to be kept, never looked for in vain."""
+    surrogates = range(0xD800, 0xE000)
+    missed, searchable = [], 0
+    for code in range(0x10000):
+        letter = chr(code)
+        name = f"{letter}a{letter}b{letter}.png"
+        if letter == "/" or code in surrogates:
+            continue
+        key = unreferenced_files._key(f"uploads/{name}")
+        if key is None:
+            continue
+        searchable += 1
+        wanted = unreferenced_files._Wanted({key})
+        missed += [
+            spelled
+            for spelled in (
+                name,
+                json.dumps(name),
+                quote(name),
+                name.replace(letter, f"&#{ord(letter)};"),
+            )
+            if wanted.named_in(f"/uploads/{spelled}") != {key}
+        ]
+
+    assert searchable > 40_000
+    assert missed == []
+
+
+@pytest.mark.parametrize("code", [0x10400, 0x2F800])
+def test_a_name_json_spells_with_two_escapes_is_kept(media, code):
+    name = f"uploads/blog/a{chr(code)}.png"
+    _upload(media, name)
+    _escaped_json_text(name)
+
+    assert [file.name for file in survey().unsearchable] == [name]
+    assert _unreferenced() == []
+
+
+def test_a_name_with_a_separate_accent_is_found(media):
+    name = f"uploads/blog/cafe{chr(0x301)}.png"
+    _upload(media, name)
+    _store_setting(name.replace(f"e{chr(0x301)}", "é"))
+
+    found = survey()
+
+    assert (found.unreferenced, found.unsearchable) == ([], [])
+
+
+def test_a_used_file_whose_letter_falls_apart_is_kept(media):
+    file = _upload(media, "uploads/blog/İstanbul.png")
+    _file_field("uploads/blog/İstanbul.png")
+    sweep(delete=True)
+    _backdate_record(GRACE + 1)
+
+    result = sweep(delete=True)
+
+    assert file.exists()
+    assert (result.unsearchable, result.unreferenced) == (1, 0)
+
+
 def test_a_name_that_cannot_be_looked_for_is_kept(media):
     odd = _upload(media, "uploads/blog/my photo (1).png")
     bare = _upload(media, "uploads/blog/README")
@@ -369,6 +439,40 @@ def test_a_column_of_an_unknown_type_stops_the_sweep(media):
         sweep(delete=True)
 
     assert file.exists()
+
+
+def test_a_search_that_misses_a_known_reference_stops_the_sweep(media):
+    file = _due(media)
+    _file_field("uploads/blog/used.png")
+    real = unreferenced_files._Wanted.named_in
+
+    def miss_one(wanted, text):
+        return real(wanted, text) - {"used.png"}
+
+    with (
+        patch.object(unreferenced_files._Wanted, "named_in", miss_one),
+        pytest.raises(
+            SweepRefused, match=r"missed 1 of .* \(blog\.BlogPost\.image\)"
+        ),
+    ):
+        sweep(delete=True)
+
+    assert file.exists()
+
+
+def test_a_row_changed_during_the_search_is_no_missed_reference(media):
+    file = _due(media)
+    _file_field("uploads/blog/used.png")
+    real = unreferenced_files._texts
+
+    def change_the_row_first(schema, pattern):
+        BlogPost.objects.update(image=None)
+        return real(schema, pattern)
+
+    with patch.object(unreferenced_files, "_texts", change_the_row_first):
+        sweep(delete=True)
+
+    assert not file.exists()
 
 
 def test_a_schema_without_tables_stops_the_sweep():

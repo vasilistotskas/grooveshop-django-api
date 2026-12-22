@@ -17,8 +17,8 @@ A file below `MEDIA_ROOT/<store>/uploads/` is deleted when all of these hold:
 
 1. No row of the store, of the platform (`public`) or of any other store names
    it.
-2. That has been so for `UNREFERENCED_FILE_GRACE_DAYS` (60) in a row, and the
-   file itself is at least that old.
+2. Every weekly check for `UNREFERENCED_FILE_GRACE_DAYS` (60) has found that so,
+   and the file itself is at least that old.
 3. The store setting `UNREFERENCED_FILES_DELETE_ENABLED` is on. It is **off** by
    default, and the sweep then only records and counts.
 
@@ -51,7 +51,10 @@ In another store's rows the name counts only in a row that also spells this
 store's schema, which every URL of its files does.
 
 A file whose name has other characters than letters, digits, `.`, `_` and `-`,
-or no extension, cannot be looked for reliably. It is always kept, and counted.
+or no extension, cannot be looked for reliably. Nor can one with a letter that
+turns into two characters when its case is changed, one of them no letter
+(`İstanbul.png`), or a rare one past U+FFFF, which JSON spells as two. Such
+files are always kept, and counted.
 
 ## The grace period
 
@@ -62,8 +65,9 @@ that can be restored (`DATABASE_DUMP_RETENTION_DAYS` plus four weekly off-site
 copies, 35 days), since a restored database names the files of its own date;
 `tests/unit/core/test_unreferenced_files.py` holds the two together.
 
-It starts again when the file is named again, and when no sweep saw the file for
-more than 15 days, because nobody knows what happened in between.
+It is sampled, not watched: a sweep looks once a week. It starts again when a
+sweep finds the file named, and when no sweep looked for more than 15 days. A
+file named again and released between two sweeps keeps its first date.
 
 After the grace, an email sent long ago that links the image shows a broken
 picture. The media service and the CDN may go on serving renditions they made
@@ -89,7 +93,10 @@ it with an error, and the task fails in the log:
   whether that type can hold a name and add it to one of the two;
 - a table that cannot be read, or not within the statement timeout;
 - a folder that cannot be read;
-- a store whose schema has no tables.
+- a store whose schema has no tables;
+- a search that misses a file it had to find. What the store's own file fields
+  name is looked for in every read together with the candidates, so a fault in
+  the search shows before anything is deleted.
 
 Every batch (`RETENTION_PURGE_BATCH_SIZE`) is searched for again, in every
 store, right before it is deleted, and a file written since it was listed is

@@ -4,8 +4,8 @@ Django never deletes a ``FileField``'s file when the field is given another
 one or its row goes, so every replaced or deleted image stays in storage.
 One rule covers every public upload, whatever wrote it
 (``docs/unreferenced-files.md``): a file under ``MEDIA_ROOT/<store>/uploads/``
-is removed once no row has named it for ``UNREFERENCED_FILE_GRACE_DAYS`` in a
-row, and only while the store's ``UNREFERENCED_FILES_DELETE_ENABLED`` is on.
+is removed once every weekly check for ``UNREFERENCED_FILE_GRACE_DAYS`` found
+that no row names it, and only while the store's ``UNREFERENCED_FILES_DELETE_ENABLED`` is on.
 
 **What counts as a reference is read from the database, not from a list of
 fields.** Rows share files, and a name lives in far more than file columns:
@@ -50,6 +50,7 @@ from django.db.models import QuerySet
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
+from core.management.commands.media_reference_audit import tenant_file_fields
 from core.models import UnreferencedFile
 from tenant.models import Tenant
 from tenant.storage import TenantFileSystemStorage, private_media_root
@@ -94,6 +95,10 @@ _SEARCHABLE = re.compile(r"[-\w.]*[-\w]\.[0-9A-Za-z]+")
 _LAST_SINGLE_ESCAPE = chr(0xFFFF)
 #: A run of the characters a searchable name is made of.
 _RUN = re.compile(r"[-\w.]+")
+#: In SQL, the dot before an extension, as it is or as the end of an escape
+#: (percent encoded any number of times, a JSON escape, an HTML entity). The
+#: letters of an extension are plain ASCII, which no encoder escapes.
+_DOT = r"(\.|2e;?|46;?|period;?)"
 _JSON_ESCAPE = re.compile(r"\\+u([0-9a-fA-F]{4})")
 
 _COLUMNS = """
@@ -135,7 +140,7 @@ class Survey:
 
     files: list[StoredFile]
     unreferenced: list[StoredFile]
-    #: Kept because their names cannot be looked for (``_SEARCHABLE``).
+    #: Kept because their names cannot be looked for (``_key``).
     unsearchable: list[StoredFile]
 
 
@@ -229,11 +234,15 @@ def _spellings(text: str) -> Iterator[str]:
         yield text
 
 
-def _searchable(file: StoredFile) -> bool:
-    base = file.name.rpartition("/")[2]
-    return (
-        bool(_SEARCHABLE.fullmatch(base)) and max(base) <= _LAST_SINGLE_ESCAPE
-    )
+def _key(name: str) -> str | None:
+    """What a file's name is looked for as: its own name, folded. ``None``
+    when it cannot be looked for: folding can turn one letter into two
+    characters, one of them no letter, so the folded name is judged too."""
+    base = name.rpartition("/")[2]
+    key = _fold(base)
+    if _SEARCHABLE.fullmatch(key) and max(base) <= _LAST_SINGLE_ESCAPE:
+        return key
+    return None
 
 
 @dataclass(slots=True)
@@ -349,20 +358,52 @@ def _other_schemas() -> list[str]:
     ]
 
 
+def _known_references() -> dict[str, str]:
+    """What the store's own file fields name now, as it is looked for, and
+    the field."""
+    return {
+        key: f"{model._meta.label}.{column.name}"
+        for model, columns in tenant_file_fields()
+        for column in columns
+        for name in model._base_manager.order_by().values_list(
+            column.name, flat=True
+        )
+        if name and (key := _key(name)) is not None
+    }
+
+
 def _unnamed(
     files: Collection[StoredFile], *, in_every_store: bool
 ) -> list[StoredFile]:
     """The ``files`` no row names: of this store and the platform, and with
-    ``in_every_store`` of any other store too."""
-    if not files:
+    ``in_every_store`` of any other store too. Never one whose name cannot
+    be looked for.
+
+    Every read proves itself: what the store's file fields name is looked for
+    along with ``files``, and ``SweepRefused`` ends a read that misses one.
+    """
+    key_of = {
+        file.name: key for file in files if (key := _key(file.name)) is not None
+    }
+    if not key_of:
         return []
-    key_of = {file.name: _fold(file.name.rpartition("/")[2]) for file in files}
-    wanted = _Wanted(set(key_of.values()))
+    known = _known_references()
+    wanted = _Wanted({*key_of.values(), *known})
     named: set[str] = set()
     extensions = "|".join(sorted(wanted.extensions))
     for schema in _own_schemas():
-        for text in _texts(schema, rf"\.({extensions})"):
+        for text in _texts(schema, rf"{_DOT}({extensions})"):
             named |= wanted.named_in(text)
+    if missed := known.keys() - named:
+        # Unless the row changed while the others were read.
+        missed &= _known_references().keys()
+    if missed:
+        fields = ", ".join(sorted({known[key] for key in missed}))
+        raise SweepRefused(
+            f"The search missed {len(missed)} of the {len(known)} files the "
+            f"store's own rows name ({fields}), so it cannot tell what is "
+            "unused. Find out why (core.unreferenced_files) before it deletes."
+        )
     if in_every_store:
         # A URL of this store's file spells this store's schema, and a slash
         # after it, plain or encoded: not the start of a longer schema.
@@ -370,17 +411,20 @@ def _unnamed(
         for schema in _other_schemas():
             for text in _texts(schema, this_store):
                 named |= wanted.named_in(text)
-    return [file for file in files if key_of[file.name] not in named]
+    return [
+        file
+        for file in files
+        if file.name in key_of and key_of[file.name] not in named
+    ]
 
 
 def survey(*, in_every_store: bool = False) -> Survey:
     """What the active store has stored and what no row names. Reads only."""
     files = stored_files()
-    searchable = [file for file in files if _searchable(file)]
     return Survey(
         files=files,
-        unreferenced=_unnamed(searchable, in_every_store=in_every_store),
-        unsearchable=[file for file in files if not _searchable(file)],
+        unreferenced=_unnamed(files, in_every_store=in_every_store),
+        unsearchable=[file for file in files if _key(file.name) is None],
     )
 
 

@@ -586,12 +586,12 @@ EXTRA_SETTINGS_DEFAULTS = [
         "type": "bool",
         "value": False,
         "description": (
-            "When True, an uploaded image that nothing in the store has "
-            "used for 60 days (it was replaced, or the product, post or "
-            "page that showed it was deleted) is DELETED by a weekly "
-            "check. An image still in the media library, in a text, in a "
-            "page or in an older version of one counts as used. Off, the "
-            "check only counts such files."
+            "When True, an uploaded image that every weekly check for 60 "
+            "days has found unused (it was replaced, or the product, post "
+            "or page that showed it was deleted) is DELETED. An image still "
+            "in the media library, in a text, in a page or in an older "
+            "version of one counts as used. Off, the check only counts such "
+            "files."
         ),
     },
     {

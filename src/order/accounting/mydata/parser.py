@@ -288,7 +288,7 @@ def parse_requested_doc(xml_bytes: bytes) -> RequestedDocResult:
     if _local(root.tag) != "RequestedDoc":
         # An XML answer that is not AADE's (a gateway's page, an error
         # envelope) lists nothing, which must not read as "AADE holds no
-        # such document" (``service.MarkLookup.ABSENT``).
+        # such document" (``types.MarkLookup.ABSENT``).
         raise MyDataTransportError(
             f"AADE answered with a {_local(root.tag)!r} document, not a "
             "RequestedDoc."

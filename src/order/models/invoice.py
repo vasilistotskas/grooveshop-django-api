@@ -323,7 +323,7 @@ class InvoiceQuerySet(models.QuerySet["Invoice"]):
         """The receipts AADE holds as movement documents in force: registered
         with movement indication, and neither canceled nor set aside to be
         canceled (whether one of those stands is decided by the courier's
-        answer, ``tasks.fiscal.settle_canceled_receipt``)."""
+        answer, ``tasks.credit_receipts.settle_canceled_receipt``)."""
         return self.filter(
             mydata_mark__isnull=False,
             mydata_status=MyDataStatus.CONFIRMED,
@@ -563,7 +563,7 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         annex).
 
         A receipt set aside for that cancel (``cancel_requested_at``)
-        waits whatever it carries (``invoicing.hold_receipt_for_cancel``).
+        waits whatever it carries (``receipt_rules.hold_receipt_for_cancel``).
         Once a canceled order's receipt stands (the courier could not stop
         the parcel, AADE refused the cancel) it no longer waits, and
         reaches the customer with its credit."""

@@ -10,7 +10,7 @@ moves through a carrier is an 11.1 with ``isDeliveryNote``, the move
 purpose «Πώληση», the dispatch date and the loading and delivery
 addresses (myDATA REST API v2.0.2, §5.3 and §5.3.2), and Α.1122/2024 art.
 3(1) has it transmitted «πριν την έναρξη διακίνησης»: it is issued when the
-carrier's voucher or parcel is created (``order.tasks.fiscal.issue_receipt_for_pickup``).
+carrier's voucher or parcel is created (``order.tasks.receipts.issue_receipt_for_pickup``).
 Shipping never waits for AADE: a receipt myDATA does not answer for is sent
 again as issued, and once its parcel leaves unregistered it is a document
 whose movement started during a loss of connection, sent from then on with
@@ -171,7 +171,7 @@ class ReceiptMovement:
 
     #: The day the movement starts as the receipt declares it: the day it
     #: is issued, which is the day the voucher or parcel is created
-    #: (``order.tasks.fiscal.issue_receipt_for_pickup``). Never a later day: a
+    #: (``order.tasks.receipts.issue_receipt_for_pickup``). Never a later day: a
     #: document dated after the real start of the movement misstates it.
     #: Never an earlier one: AADE refuses a ``dispatchDate`` before the
     #: current date (error 280).
@@ -293,7 +293,7 @@ def receipt_movement(
     first send went unanswered, the parcel is still with the store) is
     dated today, its addresses and goods as issued. Only when
     *nothing_registered*: AADE was asked and holds no document under its
-    uid (``service.look_up_mark``), since a registered one keeps the date
+    uid (``lookup.look_up_mark``), since a registered one keeps the date
     AADE has. One whose parcel left unregistered
     (``transmission_failed_at``) keeps its date, above.
 
@@ -520,7 +520,7 @@ def parcel_left_unregistered(order_id: int) -> bool:
     unanswered is sent again plainly. Not for a receipt AADE refused or
     whose credentials it refused: that is no loss of connection. A send
     that goes unanswered after the parcel left is stamped by
-    ``service._persist_send_error``, so whichever comes second stamps it.
+    ``persistence.persist_send_error``, so whichever comes second stamps it.
     Its receipt is locked first (:func:`stamp_if_left_unregistered`)."""
 
     with transaction.atomic():
@@ -542,8 +542,8 @@ def stamp_if_left_unregistered(locked: Any) -> bool:
     every field it changed saved), so no send can be claimed between the
     check and the write, and a send claimed before it is in flight and
     never stamped. Its callers: SHIPPED (:func:`parcel_left_unregistered`),
-    every claim of a send (``service._persist_submission_intent``), and a
-    send that goes unanswered (``service._persist_send_error``). A credit
+    every claim of a send (``persistence.persist_submission_intent``), and a
+    send that goes unanswered (``persistence.persist_send_error``). A credit
     document carries no movement and is never stamped."""
 
     if not isinstance(locked, Invoice):

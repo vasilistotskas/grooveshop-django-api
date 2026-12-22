@@ -41,7 +41,7 @@ def no_pdf_engine():
     which a developer machine may not have. Everything around the render
     (numbering, snapshots, the context) still runs for real."""
     with mock.patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 demo",
     ):
         yield

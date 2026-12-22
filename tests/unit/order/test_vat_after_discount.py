@@ -17,7 +17,9 @@ from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from cart.serializers.cart import CartSerializer
-from order.accounting.invoicing import _compute_vat_breakdown
+from order.accounting.invoicing import (
+    _compute_vat_breakdown,
+)
 from order.accounting.taxation import split_gross
 from order.checkout.discounts import allocate_capped
 from order.factories.order import OrderFactory

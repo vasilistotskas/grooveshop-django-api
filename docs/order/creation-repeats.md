@@ -147,8 +147,10 @@ and says which file holds each § number used here.
     own cart no longer held all it ordered (the shopper took a line out after
     ordering) records the units that cart still held
     (`cart_snapshot.units_brought`), and its settlement takes no more: the
-    same product in the other cart, or added anew later, is not the order's
-    (#1202). A checkout that resumes the order drops that record under the
+    same product in the other cart, or units added beyond those later, are not
+    the order's (#1202). Lines are matched by product, as in a cart that was
+    never joined: a brought line taken out and added again counts as the one
+    it brought. A checkout that resumes the order drops that record under the
     same locks (`SameCheckout._resume_same_checkout`), whatever its payment
     state: the cart holds the order's lines again, and its settlement takes
     them. Two unpaid orders of one cart each count its units as theirs.

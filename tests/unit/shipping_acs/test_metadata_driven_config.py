@@ -189,7 +189,8 @@ class TestPrintType:
 
             # Default thermal call.
             assert (
-                AcsDocuments.fetch_label_bytes(shipment) == b"%PDF-1.7 thermal"
+                AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
+                == b"%PDF-1.7 thermal"
             )
             instance.print_voucher.assert_called_once_with(
                 "TEST_9999999999", print_type=1
@@ -205,7 +206,10 @@ class TestPrintType:
             }
             acs_provider.save(update_fields=["metadata"])
 
-            assert AcsDocuments.fetch_label_bytes(shipment) == b"%PDF-1.7 laser"
+            assert (
+                AcsDocuments.fetch_label_bytes(shipment, by_store_staff=True)
+                == b"%PDF-1.7 laser"
+            )
             instance.print_voucher.assert_called_once_with(
                 "TEST_9999999999", print_type=2
             )

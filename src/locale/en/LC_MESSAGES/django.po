@@ -17235,6 +17235,10 @@ msgstr "These regions are not in the zone's country: %(regions)s"
 msgid "These system components failed their health checks:"
 msgstr "These system components failed their health checks:"
 
+#, python-format
+msgid "These vouchers are in the file but could not be marked as printed: %(vouchers)s"
+msgstr "These vouchers are in the file but could not be marked as printed: %(vouchers)s"
+
 msgid "Third Floor"
 msgstr "Third Floor"
 
@@ -19063,9 +19067,6 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
 
-msgid "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
-msgstr "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
-
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 
@@ -19128,6 +19129,9 @@ msgstr "When the export can no longer be downloaded."
 
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."
+
+msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
+msgstr "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."

@@ -29,6 +29,7 @@ from django.db.models.signals import (
 )
 from django.dispatch import receiver
 
+from order.closed_unpaid import closed_unpaid_q
 from order.signals import order_canceled
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionRedemption
@@ -82,13 +83,17 @@ for _through in _SCOPE_THROUGHS:
     )
 
 
-def _crossed_usage_limit(promotion_id: int, *, created: bool) -> bool:
-    """Whether this redemption moved the promotion across its total limit.
+def _listing_may_have_changed(promotion_id: int, *, created: bool) -> bool:
+    """Whether a redemption made (*created*) or given back can have moved
+    the promotion across its total limit.
 
     ``publicly_listable`` stops advertising a promotion once redemptions
-    reach ``usage_limit_total``; only the redemption that makes them equal
-    (or the deletion, or the cancel of its unpaid order, that drops them
-    back below) changes the answer.
+    reach ``usage_limit_total``. A redemption is made under the promotion's
+    row lock, so the one that reaches the limit sees itself do it. Uses are
+    given back (the row deleted, its unpaid order canceled) with no lock,
+    several at once: each may see the others' too, and none the count just
+    below the limit. So any of them that finds the promotion below its
+    limit refreshes it, which changes nothing when it was below already.
     """
     row = (
         Promotion.objects.filter(
@@ -107,7 +112,7 @@ def _crossed_usage_limit(promotion_id: int, *, created: bool) -> bool:
     if row is None:
         return False
     limit, used = row
-    return used == limit if created else used == limit - 1
+    return used >= limit if created else used < limit
 
 
 @receiver(
@@ -118,7 +123,7 @@ def _crossed_usage_limit(promotion_id: int, *, created: bool) -> bool:
 def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     if raw or not created:
         return
-    if _crossed_usage_limit(instance.promotion_id, created=True):
+    if _listing_may_have_changed(instance.promotion_id, created=True):
         queue_refresh(promotion_ids=[instance.promotion_id])
 
 
@@ -128,7 +133,7 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     dispatch_uid="promotion.reindex_offer_on_redemption_delete",
 )
 def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
-    if _crossed_usage_limit(instance.promotion_id, created=False):
+    if _listing_may_have_changed(instance.promotion_id, created=False):
         queue_refresh(promotion_ids=[instance.promotion_id])
 
 
@@ -137,10 +142,12 @@ def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
 )
 def reindex_offer_on_order_canceled(sender, order, **kwargs):
     """An unpaid order gives the uses it took back when it is canceled."""
-    for promotion_id in PromotionRedemption.objects.filter(
-        order=order
-    ).values_list("promotion_id", flat=True):
-        if _crossed_usage_limit(promotion_id, created=False):
+    for promotion_id in (
+        PromotionRedemption.objects.filter(order=order)
+        .filter(closed_unpaid_q("order__"))
+        .values_list("promotion_id", flat=True)
+    ):
+        if _listing_may_have_changed(promotion_id, created=False):
             queue_refresh(promotion_ids=[promotion_id])
 
 

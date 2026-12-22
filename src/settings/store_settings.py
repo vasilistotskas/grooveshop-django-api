@@ -964,8 +964,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 0,
         "description": (
             "Points a customer earns when a friend who signed up with their "
-            "referral link completes a first order. 0: none. With this and "
-            "LOYALTY_REFERRAL_FRIEND_POINTS both 0, referral rewards are off."
+            "referral link completes a first order. 0: none. Paid only "
+            "while LOYALTY_REFERRAL_FRIEND_POINTS is above 0."
         ),
     },
     {
@@ -974,7 +974,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 0,
         "description": (
             "Points the invited friend earns when their first order "
-            "completes. 0: none."
+            "completes. 0 switches referral rewards off for both: the store "
+            "remembers who invited a visitor before they accept cookies, "
+            "which is allowed only for a reward the visitor gets too."
         ),
     },
     {

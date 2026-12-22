@@ -193,9 +193,14 @@ class TestOtherWaysToSignUp:
         assert _referrer_of(NEW) == referrer.pk
 
 
-def test_nothing_is_kept_while_rewards_are_off(referrer):
+@pytest.mark.parametrize("referrers", [0, 50])
+def test_nothing_is_kept_while_the_friend_would_earn_nothing(
+    referrer, referrers
+):
+    """The code is kept before the visitor chose any cookies, which a reward
+    for the referrer alone would not justify."""
     code = referrals.code_for(referrer)
-    referrals_on(referrer=0, friend=0)
+    referrals_on(referrer=referrers, friend=0)
 
     _sign_up(code)
 

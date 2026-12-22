@@ -158,12 +158,19 @@ class TestPaid:
         assert _decision(referral) == ("", 0, FRIEND_POINTS)
         assert _ledger(referrer) == []
 
-    @pytest.mark.parametrize("off", ["amounts", "programme", "negative"])
+    @pytest.mark.parametrize(
+        "off", ["amounts", "programme", "negative", "nothing for the friend"]
+    )
     def test_off_pays_nothing_and_decides_nothing(self, referral, friend, off):
-        if off == "programme":
-            switch_store_settings(LOYALTY_ENABLED=False)
-        else:
-            referrals_on(referrer=0 if off == "amounts" else -5, friend=0)
+        match off:
+            case "programme":
+                switch_store_settings(LOYALTY_ENABLED=False)
+            case "amounts":
+                referrals_on(referrer=0, friend=0)
+            case "negative":
+                referrals_on(referrer=-5)
+            case _:
+                referrals_on(friend=0)
 
         process_order_points(order_of(friend, number="12").id)
 

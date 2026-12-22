@@ -5,6 +5,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError
 from django.db import transaction
 
+from b2b.services import B2BPricingService
 from cart.models import Cart
 from promotion.engine.eligibility import dead_window_reason
 from promotion.engine.evaluation import PromotionEngine
@@ -67,6 +68,45 @@ class CouponService:
             CartPromotionCode.objects.filter(cart=cart).delete()
             raise CouponError(rejected[normalized])
         return result
+
+    @classmethod
+    def merge(cls, source: Cart, target: Cart) -> None:
+        """Settle which code *target* carries once the lines of *source* have
+        moved to it, before *source* is deleted with the code it holds.
+
+        The target keeps its own code unless an order would be refused for
+        it (``CartDiscountResult.blocking_rejections``, judged for the
+        target's owner on the merged lines). Then, or when it has none, the
+        source's code comes along, only if an order would not be refused for
+        that one. With neither usable the target stays as it was, its own
+        code included: the cart says what is wrong with it.
+
+        A code that cannot be judged (promotions are off, no line is left)
+        is not brought along. The caller holds the row lock of both carts.
+        """
+        offered = CartPromotionCode.objects.filter(cart=source)
+        if (
+            not PromotionEngine.is_enabled()
+            or not offered.exists()
+            or not target.items.exists()
+        ):
+            return
+        own = CartPromotionCode.objects.filter(cart=target)
+        # The prices its owner pays, as every other reader of the cart.
+        B2BPricingService.bind_cart(target, target.user)
+        if own.exists() and not cls._refuses_order(target):
+            return
+        with transaction.atomic():
+            own.delete()
+            offered.update(cart=target)
+            if cls._refuses_order(target):
+                transaction.set_rollback(True)
+
+    @staticmethod
+    def _refuses_order(cart: Cart) -> bool:
+        """Whether an order of *cart* would be refused for its code."""
+        result = PromotionEngine.evaluate(cart, user=cart.user)
+        return bool(result.blocking_rejections)
 
     @classmethod
     def remove(cls, cart) -> None:

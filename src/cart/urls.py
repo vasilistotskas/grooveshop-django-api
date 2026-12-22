@@ -37,6 +37,11 @@ urlpatterns = [
         name="cart-agent-token",
     ),
     path(
+        "cart/claim",
+        CartViewSet.as_view({"post": "claim"}),
+        name="cart-claim",
+    ),
+    path(
         "cart/checkout-reminder",
         CartViewSet.as_view(
             {

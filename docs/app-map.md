@@ -22,9 +22,9 @@ named here, and when a path named here does not exist.
   `grooveshop-docs/src/dev/platform/multi-tenancy.md`.
 - **A module becomes a package at about 500 lines.** `services.py` turns
   into `services/` with one module per subject, and every import site
-  moves in the same change (no re-export shim). The modules that are far
-  past that today (the `_WAITING` list of `tests/unit/test_module_size.py`)
-  are being split by the architecture programme, epic #558.
+  moves in the same change (no re-export shim). No module is over
+  1,000 lines unless its docstring says why it is one unit
+  (`tests/unit/test_module_size.py`).
 - **Tasks live in `tasks`, receivers in `signals`.** A Celery task is
   defined in the app's `tasks` module (or package), a signal receiver in
   its `signals` module (or package), and the receivers are connected by
@@ -260,7 +260,10 @@ provider), `src/order/payments/offline_settlement.py`
 after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
-machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
+machine, its `ALLOWED_TRANSITIONS`, the confirmation and the lookups; beside
+it `cancel.py` (`OrderCancellation`), `shipment_cancel.py`
+(`ShipmentCancellation`: asking the courier and recording its answer) and
+`reorder.py` (`OrderReorder`)),
 `src/order/refunds/service.py` (`RefundService.refund_order`: the one way a
 refund is made; beside it `claim.py` (`RefundClaim`: what is asked against what
 is left), `claim_allocation.py` (`RefundClaimAllocation`: its place on the

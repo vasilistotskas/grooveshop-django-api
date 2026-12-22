@@ -11,10 +11,10 @@ import requests
 from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
-from order.lifecycle.service import (
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
     SHIPMENT_CANCEL_UNANSWERED_KEY,
-    OrderLifecycleService,
 )
 from order.models.history import OrderHistory
 from pay_way.factories import PayWayFactory
@@ -468,7 +468,7 @@ class TestStaffAreToldWhenBoxNowCannotBeAsked:
         shipment = _after_a_lost_answer(order)
         http.answer(_LOOKUP, _response(503, text="busy"))
 
-        canceled, _ = OrderLifecycleService.cancel_order(
+        canceled, _ = OrderCancellation.cancel_order(
             order,
             reason="staff",
             refund_payment=False,

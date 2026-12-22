@@ -16,7 +16,7 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   works for `GUEST_ORDER_ACCESS_DAYS` after the order, see
   `Order.opens_for_guest`; on a store without customer accounts every order
   is a guest's, `Order.served_as_guest`): `POST /api/v1/order/{id}/cancel` →
-  `OrderLifecycleService.cancel_order(order, reason, refund_payment=True, customer_initiated=True)`.
+  `OrderCancellation.cancel_order(order, reason, refund_payment=True, customer_initiated=True)`.
   The courier is asked first, see §7.1.1. Who may cancel is decided by the
   object permissions of `get_object` alone (the view checks nothing more).
 - **Agent gateway:** `GET /api/v1/agent/internal/order/{uuid}`, with its shared
@@ -62,7 +62,7 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   and only once their payment was ended at the provider ([§3.2](creation-repeats.md)).
   Here alone a product that could not be restocked refuses the cancel: every
   other caller has it logged and the order canceled.
-- **Carrier-driven (ACS only)**: `OrderLifecycleService.cancel_for_dead_shipment`
+- **Carrier-driven (ACS only)**: `OrderCancellation.cancel_for_dead_shipment`
   (`customer_initiated=False`, `refund_payment=False`; the shipment is already
   canceled), called by the ACS status sync for a CANCELED shipment of an order
   not yet shipped ([§2.1](state-machines.md)). The courier is not asked to
@@ -119,7 +119,7 @@ the courier's answer (§7.1.1) rather than silently skipping it.
    For a customer cancel the courier already confirmed in step 0, so the
    outcome is recorded up front, in step 3, and the cascade skips.
 5. After the cancel has COMMITTED, optional refund via `refund_order`
-   (`OrderLifecycleService._refund_canceled_order`; `refund_payment=True`, and the order
+   (`OrderCancellation._refund_canceled_order`; `refund_payment=True`, and the order
    is paid or the ledger still holds refundable money, so an order a provider's
    dashboard already refunded in part gets the rest back, not nothing). The
    refund is its own claim, call and record ([§7.2](refund-execution.md)): no
@@ -157,7 +157,7 @@ Detail: [§7.4](fiscal-movement-receipts.md).
 **Don't bypass**: do not call `order.save(update_fields=['status'])` directly
 to cancel — you'll skip the stock release, the refund, the cancellation record
 and the courier, and nothing catches it afterwards. Always go through
-`OrderLifecycleService.cancel_order`.
+`OrderCancellation.cancel_order`.
 
 ### 7.1.0 The payment hold: stock is released when the payment link expires
 
@@ -349,7 +349,7 @@ tracking poll sees the parcel move (voucher creation stores the tracking number
 but does not advance the status). In that window the courier may already hold
 the parcel, so a customer cancel is only accepted once the courier agrees:
 
-1. `OrderLifecycleService._ask_courier_to_cancel` re-reads the order's status (an order
+1. `ShipmentCancellation._ask_courier_to_cancel` re-reads the order's status (an order
    that no longer allows a cancel gets the usual status error and the courier
    is not asked), then calls `ShippingService.cancel_shipment` — the same
    carrier path a staff cancel uses (`AcsVoucherRepairs.cancel_voucher`,
@@ -390,7 +390,7 @@ the parcel, so a customer cancel is only accepted once the courier agrees:
    usual status error. The shipment was already canceled by then (at the
    courier, or locally when no voucher had been issued), so the order is live
    with no voucher behind it; any other failure of the locked cancel ends the
-   same way. `OrderLifecycleService._note_shipment_canceled_without_order` logs an ERROR
+   same way. `ShipmentCancellation._note_shipment_canceled_without_order` logs an ERROR
    (the logged-errors alert) and leaves a staff-only NOTE
    (`The customer asked to cancel this order and its shipment was canceled, but the order itself was not canceled (its status is …)`)
    telling staff to create a new voucher. An order another request canceled in

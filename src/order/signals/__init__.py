@@ -76,7 +76,7 @@ payment_mismatch_flagged = Signal()
 # shipped" vs "here's how to track it").
 order_shipment_dispatched = Signal()
 # Dispatched once the courier's answer to the shipment cancel of a canceled
-# order is recorded (``OrderLifecycleService._record_shipment_cancel``), after the
+# order is recorded (``ShipmentCancellation._record_shipment_cancel``), after the
 # write commits: what the order's receipt becomes depends on it.
 order_shipment_cancel_answered = Signal()
 # Dispatched when a carrier reports that an order's undelivered parcel is back

@@ -13,6 +13,7 @@ from order.exceptions import OrderCancellationError, PaymentError
 from order.factories import PaymentTransactionFactory
 from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.tracking import add_tracking_info
 from order.payments.payment_poll import PaymentPollService
@@ -72,7 +73,7 @@ class OrderServiceTestCase(TestCase):
             reason="test: order created",
         )
 
-        canceled_order, refund_info = OrderLifecycleService.cancel_order(
+        canceled_order, refund_info = OrderCancellation.cancel_order(
             order=order, reason="Test cancellation", refund_payment=False
         )
 
@@ -98,7 +99,7 @@ class OrderServiceTestCase(TestCase):
             mock_refund.return_value = RefundResult(
                 refunded=_eur("100.00"), refund_ids=("refund_123",)
             )
-            canceled_order, refund_info = OrderLifecycleService.cancel_order(
+            canceled_order, refund_info = OrderCancellation.cancel_order(
                 order=order, reason="Customer requested", refund_payment=True
             )
 
@@ -296,7 +297,7 @@ def test_cancel_order_refuses_an_order_past_processing(status):
     order = OrderFactory(status=status, num_order_items=0)
 
     with pytest.raises(OrderCancellationError, match="cannot be canceled"):
-        OrderLifecycleService.cancel_order(order=order, refund_payment=False)
+        OrderCancellation.cancel_order(order=order, refund_payment=False)
 
     order.refresh_from_db()
     assert order.status == status

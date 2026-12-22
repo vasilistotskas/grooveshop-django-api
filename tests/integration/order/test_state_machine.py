@@ -11,7 +11,7 @@ from order.lifecycle.service import OrderLifecycleService
 from order.signals import order_status_changed
 
 # The transitions ``OrderLifecycleService.update_order_status`` allows. CANCELED is
-# in none of them: a cancel is ``OrderLifecycleService.cancel_order``.
+# in none of them: a cancel is ``OrderCancellation.cancel_order``.
 ALLOWED_TRANSITIONS = {
     OrderStatus.PENDING: [OrderStatus.PROCESSING],
     OrderStatus.PROCESSING: [OrderStatus.SHIPPED],

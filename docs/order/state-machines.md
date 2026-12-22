@@ -20,7 +20,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   every transition against this table.
 - **CANCELED is not in the table.** A cancel releases stock, settles or refunds
   the payment and records `metadata['cancellation']`, so the only way into
-  CANCELED is `OrderLifecycleService.cancel_order` ([§7.1](cancel.md)).
+  CANCELED is `OrderCancellation.cancel_order` ([§7.1](cancel.md)).
   `update_order_status(order, CANCELED)` raises `InvalidStatusTransitionError`
   for every caller, and the staff endpoint
   `POST /api/v1/order/{id}/update_status` answers it with 400
@@ -63,7 +63,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     a Smartpoint.
   - A CANCELED shipment state (only ever produced by the admin retire action or
     a voucher cancel, never by tracking) routes the order through
-    `OrderLifecycleService.cancel_order` (`OrderLifecycleService.cancel_for_dead_shipment`,
+    `OrderCancellation.cancel_order` (`OrderCancellation.cancel_for_dead_shipment`,
     `refund_payment=False`: a paid order logs a WARNING, shows in "Canceled
     orders to refund" (`OrderQuerySet.refund_owed`) and staff refund it) —
     stock back, payment settled, cancellation recorded — never a bare status

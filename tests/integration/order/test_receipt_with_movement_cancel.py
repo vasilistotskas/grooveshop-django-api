@@ -30,7 +30,7 @@ from order.accounting.receipt_rules import (
     receipt_issuable,
 )
 from order.admin.order import OrderAdmin
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models import RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
@@ -137,7 +137,7 @@ class TestCanceledBeforeThePickup:
                 ),
                 django_capture_on_commit_callbacks(execute=True),
             ):
-                OrderLifecycleService.cancel_order(order, "no longer needed")
+                OrderCancellation.cancel_order(order, "no longer needed")
 
         invoice.refresh_from_db()
         assert invoice.mydata_status == MyDataStatus.CANCELED

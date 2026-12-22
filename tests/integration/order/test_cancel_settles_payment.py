@@ -25,6 +25,7 @@ from django.db.migrations.executor import MigrationExecutor
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.signals import order_status_changed
@@ -43,7 +44,7 @@ class TestServicePath:
     def test_an_unpaid_order_is_settled_as_canceled(self, unpaid):
         order = OrderFactory(status=OrderStatus.PENDING, payment_status=unpaid)
 
-        canceled, refund_info = OrderLifecycleService.cancel_order(
+        canceled, refund_info = OrderCancellation.cancel_order(
             order, reason="test"
         )
 
@@ -64,7 +65,7 @@ class TestServicePath:
             payment_id="",
         )
 
-        canceled, _ = OrderLifecycleService.cancel_order(
+        canceled, _ = OrderCancellation.cancel_order(
             order, reason="test", refund_payment=False
         )
 
@@ -80,7 +81,7 @@ class TestAdminFormSavePath:
 
         order.status = OrderStatus.CANCELED
         with mock.patch(
-            "order.lifecycle.service.OrderLifecycleService.cancel_attached_shipment"
+            "order.lifecycle.shipment_cancel.ShipmentCancellation.cancel_attached_shipment"
         ):
             order.save(update_fields=["status"])
 
@@ -101,7 +102,7 @@ class TestAdminFormSavePath:
         try:
             order.status = OrderStatus.CANCELED
             with mock.patch(
-                "order.lifecycle.service.OrderLifecycleService.cancel_attached_shipment"
+                "order.lifecycle.shipment_cancel.ShipmentCancellation.cancel_attached_shipment"
             ):
                 order.save()
         finally:

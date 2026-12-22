@@ -7,7 +7,7 @@ from djmoney.money import Money
 from order.enum.status import (
     OrderStatus,
 )
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import payment_hold, viva_settlement
 from order.payments.disputes import announce_chargeback
@@ -154,7 +154,7 @@ def _handle_reversal_created(
         return None
     held = Overcharge.held(order)
     if held <= 0:
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order,
             reason="Canceled: its payment was refunded before it was confirmed",
             refund_payment=False,

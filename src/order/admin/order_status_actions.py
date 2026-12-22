@@ -22,10 +22,11 @@ from order.exceptions import (
     OrderServiceError,
     RefundOutstandingError,
 )
-from order.lifecycle.service import (
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
     SHIPMENT_CANCEL_UNANSWERED_KEY,
-    OrderLifecycleService,
     shipment_cancel_wait_minutes,
 )
 from order.models.order import Order
@@ -178,7 +179,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         icon="cancel",
     )
     def mark_as_canceled(self, request, queryset):
-        # No outer ``transaction.atomic`` here: ``OrderLifecycleService.cancel_order``
+        # No outer ``transaction.atomic`` here: ``OrderCancellation.cancel_order``
         # is already wrapped in its own atomic, and a batch-wide
         # rollback would undo successful cancels just because one
         # selected row is in a terminal state. Verified by prod admin
@@ -189,7 +190,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
 
         for order in queryset:
             try:
-                canceled, refund_info = OrderLifecycleService.cancel_order(
+                canceled, refund_info = OrderCancellation.cancel_order(
                     order, customer_initiated=False
                 )
                 self.message_user(

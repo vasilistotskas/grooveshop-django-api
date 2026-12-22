@@ -175,7 +175,7 @@ and says which file holds each § number used here.
     sign-in): one new order replaces them all.
 - **A changed checkout replaces the cart's unpaid orders** (#694,
   `order.checkout.supersede`), whatever its own pay way: they are canceled in
-  the transaction that creates it (`OrderLifecycleService.cancel_order`,
+  the transaction that creates it (`OrderCancellation.cancel_order`,
   reason `REPLACED_REASON`, silent to the customer, a staff note naming the
   new order), and their stock is what it takes first.
   - **Which orders.** `unpaid_orders_of_cart`, as for the resume, so an

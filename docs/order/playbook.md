@@ -77,7 +77,7 @@ edit and on what really happened to the parcel, the stock and the money:
 3. Then, by the status the order had BEFORE the edit:
    - **PENDING or PROCESSING, and the order is to be canceled.** Put the
      old status back and call
-     `OrderLifecycleService.cancel_order(order, reason, customer_initiated=False)`.
+     `OrderCancellation.cancel_order(order, reason, customer_initiated=False)`.
      It accepts only PENDING and PROCESSING, releases what the order still
      holds, records the cancel, asks the courier afterwards and refunds a
      paid order. This is the only case in which to call it.

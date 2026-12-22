@@ -24,7 +24,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.factories import OrderFactory, PaymentTransactionFactory
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.history import OrderHistory
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.ledger_entries import LedgerEntries
@@ -109,7 +109,7 @@ class TestNoTransactionIsOpenWhileTheProviderAnswers:
         order = _order(status=OrderStatus.PROCESSING)
 
         with _TransactionWatchingStripe() as stripe_api:
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="changed mind", customer_initiated=False
             )
 
@@ -125,7 +125,7 @@ class TestNoTransactionIsOpenWhileTheProviderAnswers:
         order = _order(status=OrderStatus.PROCESSING)
 
         with FakeStripeRefunds(status="failed"):
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="changed mind", customer_initiated=False
             )
 

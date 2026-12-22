@@ -44,6 +44,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import PaymentTransactionFactory
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
@@ -165,7 +166,7 @@ class TestReceiptIssuedWhenTheOrderShips:
         order = paid_receipt_order()
 
         with mydata_enabled(), FakeAade() as aade, FakeStripeRefunds():
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order,
                 "changed my mind",
                 customer_initiated=False,

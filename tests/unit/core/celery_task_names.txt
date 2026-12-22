@@ -67,6 +67,7 @@ meili.delete_document
 meili.index_document
 meili.index_documents
 meili.reindex_model
+meta_capi.tasks.dispatch_browse_event
 meta_capi.tasks.dispatch_complete_registration_event
 meta_capi.tasks.dispatch_initiate_checkout_event
 meta_capi.tasks.dispatch_purchase_event

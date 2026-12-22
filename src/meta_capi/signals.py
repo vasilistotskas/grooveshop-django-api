@@ -19,16 +19,15 @@ Hooks (intentionally narrow):
 from __future__ import annotations
 
 import logging
-import uuid
 from typing import Any
 
 from allauth.account.signals import user_signed_up
 from django.dispatch import receiver
 from djmoney.money import Money
 
-from core.client_ip import edge_client_ip
 from core.utils.i18n import resolve_request_language
 from core.utils.tenant_urls import get_tenant_frontend_url
+from meta_capi.request_context import visitor_context
 from meta_capi.tasks import (
     dispatch_complete_registration_event,
     schedule_initiate_checkout,
@@ -39,28 +38,6 @@ from order.signals import order_created, order_paid, order_refunded
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
-
-# Storefront → Django signup consent contract (django #1052):
-# the storefront signup proxy sets these headers only when the visitor's
-# consent cookie enables ``ad_storage``.
-CONSENT_ADS_HEADER = "HTTP_X_CONSENT_ADS"
-META_FBP_HEADER = "HTTP_X_META_FBP"
-META_FBC_HEADER = "HTTP_X_META_FBC"
-META_EVENT_ID_HEADER = "HTTP_X_META_EVENT_ID"
-
-
-def _parse_uuid_event_id(raw: Any) -> str | None:
-    """Return the canonical UUID string when *raw* parses as a UUID, else
-    ``None``."""
-    if not isinstance(raw, str):
-        return None
-    candidate = raw.strip()
-    if not candidate:
-        return None
-    try:
-        return str(uuid.UUID(candidate))
-    except ValueError:
-        return None
 
 
 @receiver(order_paid, dispatch_uid="meta_capi.send_purchase")
@@ -102,11 +79,10 @@ def _on_user_signed_up(
     """allauth fires this for every signup path (email, social).
 
     The request carries the storefront signup proxy's consent and Meta
-    headers (``CONSENT_ADS_HEADER``, ``META_FBP_HEADER``,
-    ``META_FBC_HEADER``, ``META_EVENT_ID_HEADER`` — django #1052), plus
-    the UA and the edge-vouched IP. Without those, EMQ on registration
-    drops enough that the event is barely useful — so we read them here
-    rather than letting the Celery task figure it out cold.
+    headers (``meta_capi.request_context``, django #1052). Without those,
+    EMQ on registration drops enough that the event is barely useful — so
+    we read them here rather than letting the Celery task figure it out
+    cold.
     """
     # Gate on ad-storage consent: without ``X-Consent-Ads: granted`` from
     # the storefront signup proxy we must NOT send the registrant's PII to
@@ -115,21 +91,10 @@ def _on_user_signed_up(
     if request is None:
         return
 
-    meta = getattr(request, "META", {}) or {}
-    if (meta.get(CONSENT_ADS_HEADER) or "").strip().lower() != "granted":
+    visitor = visitor_context(request)
+    if visitor is None:
         return
 
-    fbp = (meta.get(META_FBP_HEADER) or "").strip()
-    fbc = (meta.get(META_FBC_HEADER) or "").strip()
-    event_id = _parse_uuid_event_id(meta.get(META_EVENT_ID_HEADER))
-
-    # The visitor our Cloudflare edge vouched for, or no IP at all. Without
-    # ``X-Origin-Verify`` the address is the caller's choice (Nuxt relays
-    # its ``CF-Connecting-IP`` as ``X-Real-IP``), and the peer
-    # ``client_ip_or_peer`` would fall back to is a proxy. Meta asks for the
-    # browser's real address and does not require one, so it is omitted.
-    ip_addr = edge_client_ip(request)
-    ua = meta.get("HTTP_USER_AGENT", "") or ""
     # The store's signup page: Meta needs an event_source_url for a
     # website event, and the signup arrives through the storefront's proxy,
     # which forwards no Referer.
@@ -145,11 +110,11 @@ def _on_user_signed_up(
         dispatch_complete_registration_event,
         [user.id],
         {
-            "fbp": fbp or None,
-            "fbc": fbc or None,
-            "client_ip_address": ip_addr,
-            "client_user_agent": ua or None,
+            "fbp": visitor.fbp,
+            "fbc": visitor.fbc,
+            "client_ip_address": visitor.client_ip_address,
+            "client_user_agent": visitor.client_user_agent,
             "event_source_url": event_source_url,
-            "event_id": event_id,
+            "event_id": visitor.event_id,
         },
     )

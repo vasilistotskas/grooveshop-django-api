@@ -153,17 +153,22 @@ class MetaCapiClient:
             partner_agent=self.partner_agent,
             pixel_id=self.pixel_id,
         )
+        # No text of an SDK or transport exception goes into ours, and
+        # ``from None`` keeps it out of a logged traceback: it quotes the
+        # value the SDK could not normalise, the request's parameters (the
+        # visitor's address, user agent and click ids) or the URL, whose
+        # query string holds the access token.
+        #
         # The SDK normalises and hashes user data while serialising, and
         # raises on a value it cannot normalise. Resending cannot fix the
-        # payload, so it is permanent; the SDK message quotes the value
-        # (customer PII) and is kept out of ours, which the log stores.
+        # payload, so it is permanent.
         try:
             params = request.get_params()
         except (ValueError, TypeError) as exc:
             raise MetaCapiError(
                 "Meta CAPI payload rejected by the SDK normaliser "
                 f"({type(exc).__name__})"
-            ) from exc
+            ) from None
 
         try:
             response = AdsPixel(self.pixel_id, api=api).create_event(
@@ -172,27 +177,33 @@ class MetaCapiClient:
         except FacebookRequestError as exc:
             # Methods on the SDK exception, not attributes.
             status = exc.http_status() or 0
-            body = exc.body() or {}
-            err = body.get("error", {}) if isinstance(body, dict) else {}
-            fbtrace_id = err.get("fbtrace_id", "")
+            # Not JSON when a gateway in front of Meta answers.
+            body = exc.body()
+            err = body.get("error") if isinstance(body, dict) else None
+            if not isinstance(err, dict):
+                err = {}
+            detail = (
+                err.get("error_user_msg")
+                or err.get("message")
+                or "no error message"
+            )
             message = (
-                err.get("error_user_msg") or err.get("message") or str(exc)
+                f"Meta CAPI {status}: {detail} "
+                f"(fbtrace={err.get('fbtrace_id', '')})"
             )
 
             # 4xx are usually our fault (bad pixel id, bad payload).
             # 5xx and rate-limit (429) are Meta's fault; retry with
             # exponential backoff via Celery.
             if 500 <= status < 600 or status in (408, 429):
-                raise MetaCapiTransientError(
-                    f"Meta CAPI {status}: {message} (fbtrace={fbtrace_id})"
-                ) from exc
-            raise MetaCapiError(
-                f"Meta CAPI {status}: {message} (fbtrace={fbtrace_id})"
-            ) from exc
-        except Exception as exc:  # pragma: no cover — defensive
+                raise MetaCapiTransientError(message) from None
+            raise MetaCapiError(message) from None
+        except Exception as exc:
             # SDK can also raise ConnectionError / Timeout from
             # underlying requests session; treat as transient.
-            raise MetaCapiTransientError(str(exc)) from exc
+            raise MetaCapiTransientError(
+                f"Meta CAPI request failed ({type(exc).__name__})"
+            ) from None
 
         # ``create_event`` returns the raw pixel-events response (an
         # ``AbstractCrudObject``, dict-like) rather than the SDK's

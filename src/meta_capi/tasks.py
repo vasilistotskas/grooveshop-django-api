@@ -30,6 +30,7 @@ a fresh id per run was a second event at Meta.
 from __future__ import annotations
 
 import logging
+from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -39,6 +40,7 @@ from django.conf import settings
 from django.db import connection
 from django.utils import timezone
 
+from core.cache_backend import BurstLogger
 from core.db.locks import LockWaitRanOut, held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
@@ -52,6 +54,7 @@ from meta_capi.exceptions import (
 )
 from meta_capi.models import MetaCapiEventLog, MetaCapiEventStatus
 from meta_capi.services import (
+    build_browse_event,
     build_complete_registration_event,
     build_initiate_checkout_event,
     build_purchase_event,
@@ -60,10 +63,30 @@ from meta_capi.services import (
     should_dispatch_for_order,
 )
 from order.models.order import Order
+from product.models.product import Product
 from tenant.celery import dispatch_on_commit
 from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
+
+# A product view raises one of these each: a revoked token or a Meta outage
+# would otherwise write an ERROR, and page, per view. The event log row of
+# each holds its error.
+_browse_failures = BurstLogger(
+    "meta_capi: browse event %s not sent: %s "
+    "(%s similar failure(s) suppressed in the last %ss)",
+    target=logger,
+)
+
+# What the visitor's browser sent: masked wherever a task's arguments are
+# shown.
+_VISITOR_KWARGS = frozenset(
+    {"fbp", "fbc", "client_ip_address", "client_user_agent"}
+)
+
+
+def _log_permanent_failure(event_id: str, exc: Exception) -> None:
+    logger.error("meta_capi: permanent failure for %s: %s", event_id, exc)
 
 
 _UNHASHED_PII_USER_DATA_KEYS = (
@@ -105,12 +128,13 @@ def _dispatch(
     event_name: str,
     order_id: int | None,
     user_id: int | None,
+    on_permanent_failure: Callable[[str, Exception], None],
 ) -> None:
     """Send one event and persist the audit row.
 
     Raises MetaCapiTransientError so Celery's autoretry kicks in;
-    permanent MetaCapiError surfaces as a logged failure with a
-    FAILED log row (no retry).
+    permanent MetaCapiError leaves a FAILED log row, is handed to
+    ``on_permanent_failure`` and is not retried.
 
     Two copies of a task can send the same event at the same moment (the
     sweep's copy of a publish and the message it wrote), and Meta's own
@@ -130,6 +154,7 @@ def _dispatch(
                 event_name=event_name,
                 order_id=order_id,
                 user_id=user_id,
+                on_permanent_failure=on_permanent_failure,
             )
     except LockWaitRanOut as exc:
         raise MetaCapiTransientError(
@@ -144,6 +169,7 @@ def _dispatch_once(
     event_name: str,
     order_id: int | None,
     user_id: int | None,
+    on_permanent_failure: Callable[[str, Exception], None],
 ) -> None:
     # Idempotency check — if the row exists and is SENT, we're done.
     existing = MetaCapiEventLog.objects.filter(event_id=event_id).first()
@@ -179,7 +205,7 @@ def _dispatch_once(
         log_row.status = MetaCapiEventStatus.FAILED
         log_row.error_message = str(exc)[:1000]
         log_row.save(update_fields=["status", "error_message", "updated_at"])
-        logger.error("meta_capi: permanent failure for %s: %s", event_id, exc)
+        on_permanent_failure(event_id, exc)
         return
 
     log_row.status = MetaCapiEventStatus.SENT
@@ -243,6 +269,7 @@ def dispatch_purchase_event(self, order_id: int) -> None:
         event_name=str(StandardEvent.PURCHASE),
         order_id=order.id,
         user_id=order.user_id,
+        on_permanent_failure=_log_permanent_failure,
     )
 
 
@@ -275,6 +302,7 @@ def dispatch_initiate_checkout_event(self, order_id: int) -> None:
         event_name=str(StandardEvent.INITIATE_CHECKOUT),
         order_id=order.id,
         user_id=order.user_id,
+        on_permanent_failure=_log_permanent_failure,
     )
 
 
@@ -312,6 +340,7 @@ def dispatch_refund_event(
         event_name="Refund",
         order_id=order.id,
         user_id=order.user_id,
+        on_permanent_failure=_log_permanent_failure,
     )
 
 
@@ -324,6 +353,10 @@ def dispatch_refund_event(
     retry_jitter=True,
     max_retries=5,
     ignore_result=True,
+    # A stored failure row keeps the task's arguments, a visitor's address
+    # and click ids among them. The event log has the failure, without them.
+    store_errors_even_if_ignored=False,
+    sensitive_kwargs=_VISITOR_KWARGS,
 )
 def dispatch_complete_registration_event(
     self,
@@ -359,7 +392,78 @@ def dispatch_complete_registration_event(
         event_name=str(StandardEvent.COMPLETE_REGISTRATION),
         order_id=None,
         user_id=user.id,
+        on_permanent_failure=_log_permanent_failure,
     )
+
+
+@shared_task(
+    base=MonitoredTask,
+    bind=True,
+    autoretry_for=(MetaCapiTransientError,),
+    retry_backoff=10,
+    retry_backoff_max=600,
+    retry_jitter=True,
+    # Fewer than the order events: one is queued per product view, and in a
+    # Meta outage each retry holds a worker for up to the request timeout.
+    max_retries=2,
+    ignore_result=True,
+    # A stored failure row keeps the task's arguments, a visitor's address
+    # and click ids among them. The event log has the failure, without them.
+    store_errors_even_if_ignored=False,
+    sensitive_kwargs=_VISITOR_KWARGS,
+)
+def dispatch_browse_event(
+    self,
+    *,
+    event_name: str,
+    product_id: int,
+    quantity: int,
+    language: str,
+    event_id: str,
+    event_time: int,
+    fbp: str | None,
+    fbc: str | None,
+    client_ip_address: str | None,
+    client_user_agent: str | None,
+) -> None:
+    """Send one ViewContent or AddToCart (``meta_capi.browse``).
+
+    Consent was checked on the request that queued it. After the last retry
+    a Meta outage ends the task without failing it.
+    """
+    if not is_capi_enabled():
+        return
+
+    product = Product.objects.filter(pk=product_id).first()
+    if product is None:
+        return
+
+    event = build_browse_event(
+        StandardEvent(event_name),
+        product,
+        quantity=quantity,
+        language=language,
+        event_id=event_id,
+        event_time=event_time,
+        fbp=fbp,
+        fbc=fbc,
+        client_ip_address=client_ip_address,
+        client_user_agent=client_user_agent,
+    )
+    try:
+        _dispatch(
+            event=event,
+            event_id=event_id,
+            event_name=event_name,
+            order_id=None,
+            user_id=None,
+            on_permanent_failure=_browse_failures.report,
+        )
+    except MetaCapiTransientError as exc:
+        # A task that failed would page, once per product view.
+        if self.request.retries < self.max_retries:
+            raise
+        _browse_failures.report(event_id, exc)
 
 
 def schedule_purchase(order_id: int) -> None:

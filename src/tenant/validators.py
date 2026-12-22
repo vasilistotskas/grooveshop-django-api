@@ -147,6 +147,20 @@ def validate_return_fees_setting(value: object) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# BLOG_COVER_CROP_POSITION extra_setting
+# ---------------------------------------------------------------------------
+
+#: Crop positions accepted by the media service (``PositionOptions`` in
+#: ``grooveshop-media-stream``) that a store may pick for blog cover images.
+BLOG_COVER_CROP_POSITIONS = ("attention", "center", "entropy")
+
+
+def validate_blog_cover_crop_position_setting(value: object) -> bool:
+    """django-extra-settings validator for ``BLOG_COVER_CROP_POSITION``."""
+    return isinstance(value, str) and value in BLOG_COVER_CROP_POSITIONS
+
+
+# ---------------------------------------------------------------------------
 # SOCIAL_LOGIN_PROVIDERS extra_setting
 # ---------------------------------------------------------------------------
 

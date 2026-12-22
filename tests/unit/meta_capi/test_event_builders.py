@@ -43,6 +43,7 @@ class TestNewEventActionSource:
             user_data=UserData(),
             custom_data=None,
             event_source_url="https://webside.gr/account/signup",
+            event_time=1_700_000_000,
         )
 
         # Reading back the property value is what would also have
@@ -64,6 +65,7 @@ class TestNewEventActionSource:
             user_data=UserData(),
             custom_data=None,
             event_source_url="https://webside.gr/",
+            event_time=1_700_000_000,
         )
 
         try:

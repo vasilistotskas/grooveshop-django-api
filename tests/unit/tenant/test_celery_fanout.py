@@ -147,6 +147,7 @@ class TestSuspendedStores:
         "shipping_boxnow.tasks.purge_expired_boxnow_parcel_events",
         "shipping_boxnow.tasks.settle_uncertain_boxnow_creations",
         "user.tasks.erase_late_carrier_data",
+        "user.tasks.remove_profile_photos",
         "user.tasks.purge_unconfirmed_guest_subscriptions",
     }
 
@@ -410,6 +411,9 @@ class TestBeatScheduleTenantCoverage:
         # The platform types' EmailLog lives in public; the stores' are
         # reached through their own fanout entry.
         "emails.tasks.purge_expired_email_logs",
+        # The platform accounts' photos; each store's are reached through
+        # their own fanout entry.
+        "user.tasks.remove_profile_photos",
         # Billing terms + dunning bookkeeping are public-schema Tenant
         # rows; the cycle never enters a tenant schema (src/tenant/billing.py).
         "tenant.tasks.process_tenant_billing",

@@ -181,9 +181,12 @@ staging anonymiser (`src/devtools/anonymise/`); the seed commands. Read
 
 `UserAccount` (`AUTH_USER_MODEL`): the public schema holds platform staff
 and each store's schema holds its customers. Also `UserAddress`,
-`UserSubscription`, `SubscriptionTopic` and `UserDataExport`. Services are
-a package (`src/user/services/`, with the data export and account
-deletion in `src/user/services/gdpr.py`; read `docs/gdpr-erasure.md`).
+`UserSubscription`, `SubscriptionTopic`, `UserDataExport` and
+`PhotoRemoval`. Services are a package (`src/user/services/`, with
+the data export and account deletion in `src/user/services/gdpr.py` and the
+removal of profile photos in `src/user/services/photo_removal.py`; read
+`docs/gdpr-erasure.md`). `manage.py remove_orphaned_profile_photos` lists or
+removes the photos no account shows.
 Authentication is django-allauth
 headless, mounted at `_allauth/` in `src/urls/__init__.py`; read
 `docs/allauth-schema.md`.

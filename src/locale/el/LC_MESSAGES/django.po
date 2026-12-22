@@ -9516,6 +9516,9 @@ msgstr "Αρχείο πολυμέσων"
 msgid "Media assets"
 msgstr "Αρχεία πολυμέσων"
 
+msgid "Media service flushed at"
+msgstr "Εκκαθάριση στην υπηρεσία εικόνων στις"
+
 msgid "Medium"
 msgstr "Μέτριο"
 
@@ -12485,6 +12488,12 @@ msgstr "Προϊόντα προς εμφάνιση δίπλα στο προϊό�
 
 msgid "Profile"
 msgstr "Προφίλ"
+
+msgid "Profile photo removal"
+msgstr "Αφαίρεση φωτογραφίας προφίλ"
+
+msgid "Profile photo removals"
+msgstr "Αφαιρέσεις φωτογραφιών προφίλ"
 
 msgid "Profit"
 msgstr "Κέρδος"

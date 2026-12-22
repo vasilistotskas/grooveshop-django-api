@@ -473,6 +473,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "usersessions.UserSession": Delete(tenant_only=True),
     "sessions.Session": Delete(tenant_only=True),
     "user.UserDataExport": Delete(),
+    # A photo's file name can hold its person's name.
+    "user.PhotoRemoval": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),
     "ga4_mp.Ga4MpEventLog": Delete(),
     "google_ads_dm.GoogleAdsDmEventLog": Delete(),

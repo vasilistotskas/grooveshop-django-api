@@ -9,15 +9,18 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from core import celery_app
+from core.cache.edge import EdgePurgeError
 from core.monitored_task import MonitoredTask
 from core.net.safe_fetch import FetchError, safe_fetch
 from core.retry import (
     MAIL_TRANSIENT_ERRORS,
     TRANSIENT_ERRORS,
+    TRANSIENT_HTTP_ERRORS,
     is_recipient_refused,
 )
 from core.store_settings import store_setting
@@ -29,7 +32,7 @@ from user.emails import AllauthMail
 from user.models.account import UserAccount
 from user.models.data_export import UserDataExport
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services import gdpr, subscription_mail
+from user.services import gdpr, photo_removal, subscription_mail
 from user.services.subscription import (
     NewsletterFormOutcome,
     dispatch_already_subscribed_notice,
@@ -58,9 +61,7 @@ _MAX_REENGAGEMENT_FAILURES = 50
 def download_social_avatar_task(self, user_id: int, picture_url: str):
     """Download a social provider avatar and save it to the user's image field."""
 
-    try:
-        user = User.objects.get(pk=user_id)
-    except User.DoesNotExist:
+    if not User.objects.filter(pk=user_id).exists():
         logger.error("User %s not found for avatar download", user_id)
         return
 
@@ -90,10 +91,13 @@ def download_social_avatar_task(self, user_id: int, picture_url: str):
         return
 
     extension = "jpg" if source.format == "jpeg" else source.format
-    image_filename = (
-        f"image_{user.first_name}_{user.last_name}_{user.pk}.{extension}"
-    )
-    user.image.save(image_filename, upload)
+    with transaction.atomic():
+        # Under the account's lock, which erasure takes too, and on a row
+        # read after it: the download takes seconds, and saving an account
+        # erased meanwhile would insert it again, with its photo.
+        if not gdpr.lock_account(user_id):
+            return
+        User.objects.get(pk=user_id).image.save(f"avatar.{extension}", upload)
 
 
 @celery_app.task(
@@ -482,6 +486,23 @@ def purge_unconfirmed_guest_subscriptions(self) -> dict:
         "purge_unconfirmed_guest_subscriptions: deleted %s row(s)", deleted
     )
     return {"status": "success", "deleted": deleted}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=(*TRANSIENT_ERRORS, *TRANSIENT_HTTP_ERRORS, EdgePurgeError),
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def remove_profile_photos() -> dict:
+    """Remove the recorded profile photos of the active schema
+    (``user.services.photo_removal``). Queued when an account is deleted,
+    and a daily beat task for the replaced ones and for what an earlier run
+    could not finish."""
+    counts = photo_removal.remove_recorded_photos()
+    logger.info("remove_profile_photos: %s", counts)
+    return {"status": "success", **counts}
 
 
 @celery_app.task(base=MonitoredTask)

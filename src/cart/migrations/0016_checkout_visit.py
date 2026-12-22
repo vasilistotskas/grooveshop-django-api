@@ -31,7 +31,7 @@ class Migration(migrations.Migration):
             options={
                 'verbose_name': 'Checkout reminder consent',
                 'verbose_name_plural': 'Checkout reminder consents',
-                'indexes': [django.contrib.postgres.indexes.BTreeIndex(fields=['created_at'], name='checkoutreminderconsent_created_at_ix'), django.contrib.postgres.indexes.BTreeIndex(fields=['updated_at'], name='checkoutreminderconsent_updated_at_ix'), django.contrib.postgres.indexes.BTreeIndex(fields=['address_hash', 'last_sent_at'], name='cart_reminder_consent_addr_ix')],
+                'indexes': [django.contrib.postgres.indexes.BTreeIndex(fields=['address_hash', 'last_sent_at'], name='cart_reminder_consent_addr_ix')],
                 'constraints': [models.UniqueConstraint(fields=('sequence', 'consented_at'), name='cart_reminder_consent_once')],
             },
         ),

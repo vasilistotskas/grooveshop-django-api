@@ -152,8 +152,9 @@ class CheckoutReminderConsent(ReminderConsentModel):
                 name="cart_reminder_consent_once",
             )
         ]
+        # Not the mixin's: nothing reads the proofs by those times, and the
+        # names it makes of this class are too long (``models.E034``).
         indexes = [
-            *TimeStampMixinModel.Meta.indexes,
             BTreeIndex(
                 fields=["address_hash", "last_sent_at"],
                 name="cart_reminder_consent_addr_ix",

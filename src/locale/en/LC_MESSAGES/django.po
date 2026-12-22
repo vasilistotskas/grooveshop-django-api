@@ -6944,6 +6944,9 @@ msgstr "Footer"
 msgid "Footer text"
 msgstr "Footer text"
 
+msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. The products of both end in one cart, each quantity capped at the stock, as at sign-in. A guest goes on with the link's cart; a signed-in shopper's own cart takes it in. 404 (``cart_not_found``) when the link's cart is gone (ordered, or already taken into an account's cart); the shopper's own is then as it was."
+msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. The products of both end in one cart, each quantity capped at the stock, as at sign-in. A guest goes on with the link's cart; a signed-in shopper's own cart takes it in. 404 (``cart_not_found``) when the link's cart is gone (ordered, or already taken into an account's cart); the shopper's own is then as it was."
+
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -15515,6 +15518,9 @@ msgstr "Tags"
 msgid "Take back a guest's consent to checkout reminders"
 msgstr "Take back a guest's consent to checkout reminders"
 
+msgid "Take over the guest cart a link names"
+msgstr "Take over the guest cart a link names"
+
 msgid "Taken back after a refund"
 msgstr "Taken back after a refund"
 
@@ -15957,6 +15963,9 @@ msgstr "The cart item the line is."
 
 msgid "The cart ships free as it is: ``price`` is 0."
 msgstr "The cart ships free as it is: ``price`` is 0."
+
+msgid "The cart the link names."
+msgstr "The cart the link names."
 
 msgid "The cart token is invalid or has expired."
 msgstr "The cart token is invalid or has expired."
@@ -16807,11 +16816,14 @@ msgstr "The shopper's Google Ads click id and advertising consent, sent only whe
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 
+msgid "The shopper's cart from now on, as returned by the cart detail endpoint. Keep its uuid for X-Cart-Id."
+msgstr "The shopper's cart from now on, as returned by the cart detail endpoint. Keep its uuid for X-Cart-Id."
+
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 
-msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
-msgstr "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
+msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store gives the invited friend no points."
+msgstr "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store gives the invited friend no points."
 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
@@ -19053,6 +19065,9 @@ msgstr "Where you looked for a voucher of this order at ACS. Kept on the order."
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 
+msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back: the store holds an address for it, which is never served. Always false for an account's cart."
+msgstr "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back: the store holds an address for it, which is never served. Always false for an account's cart."
+
 msgid "Whether a live promotion waives the shipping cost"
 msgstr "Whether a live promotion waives the shipping cost"
 
@@ -19094,6 +19109,9 @@ msgstr "Whether the shopper consented to personalised advertising (Consent Mode 
 
 msgid "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
 msgstr "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
+
+msgid "Whether the shopper had products in a cart of their own, now together with those of the link's cart."
+msgstr "Whether the shopper had products in a cart of their own, now together with those of the link's cart."
 
 msgid "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
 msgstr "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."

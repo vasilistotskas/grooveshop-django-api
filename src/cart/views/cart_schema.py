@@ -9,6 +9,8 @@ from drf_spectacular.utils import (
 from cart.agent_token import CART_TOKEN_PARAMETER
 from cart.serializers.cart import (
     CartAgentTokenResponseSerializer,
+    CartClaimRequestSerializer,
+    CartClaimSerializer,
     CartQuoteRequestSerializer,
     CartSerializer,
     CartWriteSerializer,
@@ -192,6 +194,24 @@ serializers_config: SerializersConfig = {
         description=_(
             "The guest unticked the marketing box: the address and the "
             "consent are deleted. Answers 204 also when there was none."
+        ),
+        tags=["Cart"],
+        parameters=GUEST_CART_HEADERS,
+    ),
+    "claim": ActionConfig(
+        request=CartClaimRequestSerializer,
+        response=CartClaimSerializer,
+        operation_id="claimCart",
+        summary=_("Take over the guest cart a link names"),
+        description=_(
+            "For a link that opens a guest's cart: the checkout reminder's, "
+            "or the one the shopping assistant hands out. Send the link's "
+            "cart in the body and the shopper's own, when they have one, in "
+            "X-Cart-Id as always. The products of both end in one cart, "
+            "each quantity capped at the stock, as at sign-in. A guest goes on with the link's cart; a signed-in "
+            "shopper's own cart takes it in. 404 (``cart_not_found``) when "
+            "the link's cart is gone (ordered, or already taken into an "
+            "account's cart); the shopper's own is then as it was."
         ),
         tags=["Cart"],
         parameters=GUEST_CART_HEADERS,

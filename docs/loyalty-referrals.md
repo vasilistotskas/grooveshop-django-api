@@ -14,10 +14,19 @@ page. The rest of the loyalty programme is described in
 | `LOYALTY_REFERRAL_FRIEND_POINTS` | 0 | what the friend earns |
 | `LOYALTY_REFERRAL_MAX_FRIENDS` | 20 | how many friends one customer is rewarded for |
 
-With both amounts 0, or the loyalty programme off, referrals are off: the
-endpoint answers 404 (`referral_off`, or the feature gate's own), no code is
-made, no signup is recorded and nothing is paid. The three are public settings
-(`GET /api/v1/settings/public`), so a page can state the terms to a visitor.
+Referrals run only while the loyalty programme is on **and the friend's points
+are above 0** (`referrals.current_terms`, the one rule the code, the signup and
+the payment ask). Else they are off, whatever the referrer's amount: the endpoint
+answers 404 (`referral_off`, or the feature gate's own), no code is made, no
+signup is recorded and nothing is paid. The friend's points decide because the
+storefront keeps the code of the link before the visitor chose any cookies, which
+is defensible for a reward the visitor asked for and gets, not for one that only
+the referrer would.
+
+The three are public settings (`GET /api/v1/settings/public`), so a page can state
+the terms to a visitor. They are served as the store set them: a client shows an
+invitation, or keeps a code, only while the `loyalty` feature is on and
+`loyaltyReferralFriendPoints` is above 0.
 
 `validate_referral_setting` (`src/loyalty/setting_validators.py`) is not named
 by the settings yet: a validator ships one release before its path is attached

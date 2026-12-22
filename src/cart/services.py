@@ -302,6 +302,49 @@ class CartService:
         return list(Order.objects.awaiting_online_payment().filter(named))
 
     @transaction.atomic
+    def claim(self, cart_uuid: uuid.UUID) -> tuple[Cart, bool] | None:
+        """Take over the guest cart a link names, without losing the cart
+        the shopper has: the one the request addresses, merged into the
+        link's (:meth:`merge_carts`). The link's cart is the one kept, so
+        the link opens it again and the reminders and orders that name it
+        still do. An account's own cart is the exception: it takes the
+        link's in, as at sign-in.
+
+        Returns the cart and whether both held lines, or ``None`` when the
+        link names no guest cart any more; nothing has changed then.
+        """
+        claimed = Cart.objects.guest_carts().filter(uuid=cart_uuid).first()
+        if claimed is None:
+            return None
+        signed_in = self.request.user.is_authenticated
+        own = self.get_or_create_cart() if signed_in else self.cart
+
+        # Both rows, in the order every merge takes them. One that went
+        # meanwhile (ordered, or merged by the same click sent twice) is
+        # not merged into.
+        there = set(
+            Cart.objects.select_for_update()
+            .filter(pk__in=[cart.pk for cart in (claimed, own) if cart])
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        if claimed.pk not in there or (
+            signed_in and (own is None or own.pk not in there)
+        ):
+            return None
+
+        merged = False
+        kept = claimed
+        if own is not None and own.pk in there and own.pk != claimed.pk:
+            merged = own.items.exists() and claimed.items.exists()
+            source, kept = (claimed, own) if signed_in else (own, claimed)
+            self.merge_carts(source, kept)
+        self.cart = self._bind_pricing(kept)
+        self.cart_items = kept.get_items()
+        kept.refresh_last_activity()
+        return kept, merged
+
+    @transaction.atomic
     def merge_carts(self, source_cart: Cart, target_cart: Cart | None = None):
         if not target_cart:
             target_cart = self.cart

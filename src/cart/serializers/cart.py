@@ -135,6 +135,15 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "units, or a reward product) — 'add X more to unlock'"
         ),
     )
+    checkout_reminder_requested = serializers.BooleanField(
+        read_only=True,
+        help_text=_(
+            "Whether a guest asked, for this cart, to be reminded of the "
+            "checkout and has not taken it back: the store holds an address "
+            "for it, which is never served. Always false for an account's "
+            "cart."
+        ),
+    )
     b2b_pricing = serializers.SerializerMethodField(
         help_text=_(
             "Present when wholesale group pricing is applied to this "
@@ -571,6 +580,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "applied_coupons",
             "promotion_gift_items",
             "promotion_near_miss",
+            "checkout_reminder_requested",
             "b2b_pricing",
             "created_at",
             "updated_at",
@@ -595,6 +605,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "applied_coupons",
             "promotion_gift_items",
             "promotion_near_miss",
+            "checkout_reminder_requested",
             "b2b_pricing",
             "created_at",
             "updated_at",
@@ -811,6 +822,31 @@ class CartQuoteRequestSerializer(PickupPointSerializer):
 
 class CheckoutReminderRequestSerializer(MarketingConsentSerializer):
     """Request body for ``POST /api/v1/cart/checkout-reminder``."""
+
+
+class CartClaimRequestSerializer(serializers.Serializer):
+    """Request body for ``POST /api/v1/cart/claim``."""
+
+    uuid = serializers.UUIDField(
+        help_text=_("The cart the link names."),
+    )
+
+
+class CartClaimSerializer(serializers.Serializer):
+    """Response of ``POST /api/v1/cart/claim``."""
+
+    cart = CartSerializer(
+        help_text=_(
+            "The shopper's cart from now on, as returned by the cart detail "
+            "endpoint. Keep its uuid for X-Cart-Id."
+        ),
+    )
+    merged = serializers.BooleanField(
+        help_text=_(
+            "Whether the shopper had products in a cart of their own, now "
+            "together with those of the link's cart."
+        ),
+    )
 
 
 class CouponApplyRequestSerializer(serializers.Serializer):

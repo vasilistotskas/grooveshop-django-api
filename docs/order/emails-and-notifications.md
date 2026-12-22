@@ -467,6 +467,9 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   as for the newsletter form, and stored as sent. The limit is the newsletter's
   too: Django cannot tell that caller from another one, so a record proves what
   the storefront showed only as far as the request came through it.
+- **Whether one is held.** The cart answers `checkoutReminderRequested`: true
+  while a guest's consent for that cart stands, so a page that is loaded again
+  knows the box was ticked. Never the address.
 - **How long the address is kept.** It goes with the visit: when the order is
   placed, after the last step, after a step that could not go out, at sign-in,
   in the same transaction as an opt-out (`src/cart/signals.py`), and when the
@@ -508,7 +511,12 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   release from before the table deletes carts knowing nothing of it.
 - **The link.** An account holder's is `/cart/recover/{uuid}`, which asks them to
   sign in and shows the cart of whoever did. A guest's is
-  `/cart/restore/{uuid}`: the page sends the uuid as `X-Cart-Id`, which opens a
-  guest's cart only, never an account's, and shows products and quantities,
-  never the address. Its way out is the unsubscribe page, as a guest has no
+  `/cart/restore/{uuid}`: the page posts the uuid to `POST /api/v1/cart/claim`
+  (`CartService.claim`), which opens a guest's cart only, never an account's, and
+  answers products and quantities, never the address. The cart the browser had, in
+  `X-Cart-Id`, is merged into the link's by the rules of the sign-in merge, so
+  neither is lost; `merged` says both held products. A signed-in shopper's own
+  cart takes the link's in instead. The link's cart keeps its reminders; a consent
+  given for the merged one goes with it. A dead link is a 404 that changes
+  nothing. Its way out is the unsubscribe page, as a guest has no
   account preferences.

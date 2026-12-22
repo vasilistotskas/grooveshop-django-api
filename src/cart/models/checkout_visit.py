@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import uuid
+from typing import Self
 
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
@@ -48,6 +49,14 @@ class ReminderConsentModel(TimeStampMixinModel):
 
     class Meta(TypedModelMeta):
         abstract = True
+
+
+class CheckoutVisitQuerySet(models.QuerySet["CheckoutVisit"]):
+    def consented(self) -> Self:
+        """The visits of guests whose consent to be reminded stands."""
+        return self.filter(
+            cart__user__isnull=True, consented_at__isnull=False
+        ).exclude(email="")
 
 
 class CheckoutVisit(ReminderConsentModel):
@@ -115,6 +124,8 @@ class CheckoutVisit(ReminderConsentModel):
     address_hash = models.CharField(
         _("Address hash"), max_length=64, blank=True, default="", db_default=""
     )
+
+    objects = CheckoutVisitQuerySet.as_manager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Checkout visit")

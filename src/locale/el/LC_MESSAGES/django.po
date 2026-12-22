@@ -6949,6 +6949,9 @@ msgstr "Υποσέλιδο"
 msgid "Footer text"
 msgstr "Κείμενο υποσέλιδου"
 
+msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. The products of both end in one cart, each quantity capped at the stock, as at sign-in. A guest goes on with the link's cart; a signed-in shopper's own cart takes it in. 404 (``cart_not_found``) when the link's cart is gone (ordered, or already taken into an account's cart); the shopper's own is then as it was."
+msgstr "Για σύνδεσμο που ανοίγει το καλάθι ενός επισκέπτη: της υπενθύμισης αγοράς ή αυτόν που δίνει ο βοηθός αγορών. Στείλτε το καλάθι του συνδέσμου στο σώμα και το καλάθι του επισκέπτη, όταν έχει, στο X-Cart-Id όπως πάντα. Τα προϊόντα και των δύο καταλήγουν σε ένα καλάθι, με κάθε ποσότητα έως το απόθεμα, όπως στη σύνδεση. Ο επισκέπτης συνεχίζει με το καλάθι του συνδέσμου· το καλάθι ενός συνδεδεμένου πελάτη το ενσωματώνει. 404 (``cart_not_found``) όταν το καλάθι του συνδέσμου δεν υπάρχει πια (έγινε παραγγελία ή ενσωματώθηκε ήδη στο καλάθι ενός λογαριασμού)· το καλάθι του επισκέπτη μένει τότε όπως ήταν."
+
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "Για επιστροφή που δεν αφορά γραμμή της παραγγελίας. Μπορούν να επιστραφούν ακόμη έως %(refundable)s."
@@ -15517,6 +15520,9 @@ msgstr "Ετικέτες"
 msgid "Take back a guest's consent to checkout reminders"
 msgstr "Ανάκληση της συγκατάθεσης επισκέπτη για υπενθυμίσεις ολοκλήρωσης αγοράς"
 
+msgid "Take over the guest cart a link names"
+msgstr "Ανάληψη του καλαθιού επισκέπτη που ορίζει ένας σύνδεσμος"
+
 msgid "Taken back after a refund"
 msgstr "Ανακλήθηκε μετά από επιστροφή χρημάτων"
 
@@ -15959,6 +15965,9 @@ msgstr "Το στοιχείο του καλαθιού που είναι η γρ�
 
 msgid "The cart ships free as it is: ``price`` is 0."
 msgstr "Το καλάθι αποστέλλεται δωρεάν όπως είναι: το ``price`` είναι 0."
+
+msgid "The cart the link names."
+msgstr "Το καλάθι που ορίζει ο σύνδεσμος."
 
 msgid "The cart token is invalid or has expired."
 msgstr "Το διακριτικό καλαθιού δεν είναι έγκυρο ή έχει λήξει."
@@ -16809,11 +16818,14 @@ msgstr "Το αναγνωριστικό κλικ Google Ads και η συγκα
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία δεν αναφέρεται στο Google Analytics από τον διακομιστή."
 
+msgid "The shopper's cart from now on, as returned by the cart detail endpoint. Keep its uuid for X-Cart-Id."
+msgstr "Το καλάθι του πελάτη από εδώ και πέρα, όπως το επιστρέφει η λήψη καλαθιού. Κρατήστε το uuid του για το X-Cart-Id."
+
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
 
-msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
-msgstr "Ο κωδικός του συνδεδεμένου πελάτη, ο σύνδεσμος για κοινοποίηση και όσα έχει κερδίσει. 404 με κωδικό referral_off όσο το κατάστημα δεν επιβραβεύει τις συστάσεις."
+msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store gives the invited friend no points."
+msgstr "Ο κωδικός του συνδεδεμένου πελάτη, ο σύνδεσμος για κοινοποίηση και όσα έχει κερδίσει. 404 με κωδικό referral_off όσο το κατάστημα δεν δίνει πόντους στον φίλο που προσκλήθηκε."
 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "Το μυστικό υπογραφής του webhook endpoint της δικής σας ομάδας Resend, για την επαλήθευση των συμβάντων παράδοσης που στέλνει. Μυστικό. Κενό για κατάστημα στην ομάδα της πλατφόρμας."
@@ -19055,6 +19067,9 @@ msgstr "Πού αναζητήσατε voucher αυτής της παραγγελ
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Αν τα ελληνικά κείμενα απευθύνονται στους πελάτες στον πληθυντικό ευγενείας (εσείς) ή στον ενικό (εσύ)."
 
+msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back: the store holds an address for it, which is never served. Always false for an account's cart."
+msgstr "Αν ένας επισκέπτης ζήτησε, για αυτό το καλάθι, να λάβει υπενθύμιση της αγοράς και δεν το ανακάλεσε: το κατάστημα κρατά μια διεύθυνση για αυτό, που δεν επιστρέφεται ποτέ. Πάντα false για το καλάθι ενός λογαριασμού."
+
 msgid "Whether a live promotion waives the shipping cost"
 msgstr "Αν μια ενεργή προσφορά μηδενίζει το κόστος αποστολής"
 
@@ -19096,6 +19111,9 @@ msgstr "Αν ο αγοραστής συναίνεσε σε εξατομικευ�
 
 msgid "Whether the shopper consented to sending their data to Google for advertising (Consent Mode ``ad_user_data``)."
 msgstr "Αν ο αγοραστής συναίνεσε να σταλούν τα δεδομένα του στη Google για διαφήμιση (Consent Mode ``ad_user_data``)."
+
+msgid "Whether the shopper had products in a cart of their own, now together with those of the link's cart."
+msgstr "Αν ο πελάτης είχε προϊόντα σε δικό του καλάθι, που είναι πλέον μαζί με εκείνα του καλαθιού του συνδέσμου."
 
 msgid "Whether the store delivers to this address at home today (its shipping zones). An address saved before the store stopped delivering to its region is kept and reads false."
 msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτή τη διεύθυνση στο σπίτι (οι ζώνες αποστολής του). Μια διεύθυνση που αποθηκεύτηκε πριν το κατάστημα σταματήσει να παραδίδει στην περιφέρειά της διατηρείται και έχει τιμή false."

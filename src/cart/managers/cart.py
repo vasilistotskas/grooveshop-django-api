@@ -6,6 +6,7 @@ from typing import Self
 from django.db import models
 from django.utils import timezone
 
+from cart.models.checkout_visit import CheckoutVisit
 from cart.models.item import CartItem
 from core.managers import OptimizedManager, OptimizedQuerySet
 from core.store_settings import store_setting
@@ -92,17 +93,31 @@ class CartQuerySet(OptimizedQuerySet):
             _items_count=models.Count("items", distinct=True),
         )
 
+    def with_reminder_request(self) -> Self:
+        """Annotate whether a guest's consent to be reminded stands
+        (``Cart.checkout_reminder_requested``), in the cart's own query: one
+        look at the visit's primary key, and no address is read."""
+        return self.annotate(
+            _reminder_requested=models.Exists(
+                CheckoutVisit.objects.consented().filter(
+                    cart_id=models.OuterRef("pk")
+                )
+            )
+        )
+
     def for_list(self) -> Self:
         """
         Optimized queryset for list views.
 
-        Includes user, items with product data, applied codes, totals.
+        Includes user, items with product data, applied codes, totals, and
+        whether a checkout reminder is asked for.
         """
         return (
             self.with_user()
             .with_items_prefetch()
             .with_applied_codes()
             .with_totals()
+            .with_reminder_request()
         )
 
     def for_detail(self) -> Self:
@@ -116,6 +131,7 @@ class CartQuerySet(OptimizedQuerySet):
             .with_items_prefetch()
             .with_applied_codes()
             .with_totals()
+            .with_reminder_request()
         )
 
     def expired(self, days=30) -> Self:

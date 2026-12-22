@@ -1,0 +1,10 @@
+kind: new
+area: marketing
+audience: staff
+feature: null
+el:
+  title: Ο πελάτης μπορεί να αρνηθεί τα email marketing που δεν ζήτησε
+  body: 'Η άρνηση με την παραγγελία ή την εγγραφή του σταματά την υπενθύμιση κριτικής, την υπενθύμιση για την ολοκλήρωση αγοράς και το «Μας λείπετε». Το newsletter που επιβεβαίωσε συνεχίζεται. Στη σελίδα του πελάτη βλέπετε τι αρνήθηκε, πού και πότε.'
+en:
+  title: Customers can refuse the marketing emails they did not ask for
+  body: 'A refusal made with their order or sign-up stops the review reminder, the checkout reminder and the "We miss you" email. A newsletter they confirmed goes on. The customer''s page shows what they refused, where and when.'

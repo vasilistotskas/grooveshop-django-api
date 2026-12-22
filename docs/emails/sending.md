@@ -258,8 +258,16 @@ Only marketing types honour an opt-out; a receipt or a security mail is not
 something a person can decline.
 
 - `EmailOptOut(address_hash, type_key, source)` is unique per
-  `(address_hash, type_key)`. `type_key` is a marketing type's key, or `*`
-  for every marketing type.
+  `(address_hash, type_key)`. `type_key` is a marketing type's key, `*`
+  for every marketing type, or `*without_consent`
+  (`MARKETING_WITHOUT_CONSENT`) for every one sent without the recipient's
+  consent (`basis` `existing_customer`), types added later included.
+  `optout.covering_keys(email_type)` is the one place that says which rows
+  stop a type.
+- `is_declined_by(recipient, email_type)` is what `send_email` asks. A
+  `Recipient` with `consented=True` asked for this very mail (a guest who ticked
+  the checkout's reminder box), so `*without_consent` does not stop it; its own
+  row and `*` do.
 - `address_hash(address)` is HMAC-SHA256 of the stripped, lower-cased
   address under `settings.EMAIL_HASH_KEY`: the table holds no address.
 - `make_token(address, type_key)` signs `{schema, h, t}` (plus `a`, the
@@ -280,6 +288,36 @@ something a person can decline.
   (through the storefront proxy). `confirm_url_for_token` is the same URL for
   a token already in hand. A body link never points at the API URL: a link
   scanner would follow it.
+
+### Refusing where the address is collected
+
+Law 3471/2006 art. 11(3) allows marketing mail without consent only to a buyer
+who could refuse it, free of charge, when their address was collected as well as
+in every message. Order creation and every sign-up form take that refusal:
+
+| Where | Field | Written by | `source` |
+|---|---|---|---|
+| `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email | `checkout` |
+| `POST /_allauth/app/v1/auth/signup`, `.../auth/webauthn/signup`, `.../auth/provider/signup`, and allauth's own pages | `marketing_opt_out` (optional boolean) | `user.signup_form.StoreSignupForm.signup`, for the account's email | `signup` |
+
+Both go through `user.services.subscription.refuse_marketing_without_consent`,
+the one writer of `*without_consent`, in the order's or the account's own
+transaction: an order that is refused or rolled back records nothing.
+
+- It stops the mail nobody asked for and nothing else. A confirmed newsletter, a
+  product alert and a guest's checkout reminder rest on consent, withdrawn in its
+  own place, so no topic subscription ends and `marketing_opted_out_at` (every
+  marketing email) is not set.
+- `false`, or no value, changes nothing: it never lifts an earlier refusal.
+- A repeated checkout that is answered with its unpaid order records the refusal
+  it carries. A repeat of an agent checkout is answered before its body is read:
+  the call that placed the order recorded what it said.
+- A sign-up with an address that has an account records nothing, and its answer
+  is the one of a new address.
+- Anyone can type any address. A refusal only stops mail, so that is accepted,
+  and no answer says whether an address refused before.
+- A provider's sign-up that needs no form (the usual one) asks nothing: such a
+  customer refuses in their email preferences or at the checkout.
 
 ### The unsubscribe endpoint
 

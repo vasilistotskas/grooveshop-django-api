@@ -65,6 +65,13 @@ limit, TOTP replay protection) refuses the call rather than lift itself
 in `src/core/cache_backend.py`). The contract test also
 fails on any key an endpoint serves that the document does not declare.
 
+`BaseSignup.marketing_opt_out` (optional) comes from our sign-up form
+(`ACCOUNT_SIGNUP_FORM_CLASS`, `src/user/signup_form.py`), which allauth writes
+into the document itself: the new customer refuses the marketing email sent
+without consent (see Opt-out in [`docs/emails/sending.md`](emails/sending.md)).
+The sign-up, passkey sign-up and provider sign-up bodies all take it, in snake
+case like every field of this API.
+
 A new correction is a hook on the adapter where allauth offers one, otherwise
 an entry in `CORRECTIONS`, and in both cases a case in the contract test that
 fails without it.

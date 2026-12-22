@@ -368,14 +368,23 @@ the gate.
   customer admin).
 - **`EmailOptOut` is the one gate.** Every marketing send is a
   `Kind.MARKETING` email type (`emails.declare.marketing_email`), and
-  `send_email` skips a recipient with an `EmailOptOut` row for the type or
-  for `*` (every marketing type). No task filters on
+  `send_email` skips a recipient with an `EmailOptOut` row for the type,
+  for `*` (every marketing type) or, when the type is sent without consent and
+  the recipient did not ask for it, for `*without_consent`. No task filters on
   `marketing_opted_out_at`; the field is account state only.
   `emails/0002_import_marketing_opt_outs` gave every account that had the
   flag but no row its `*` row. The pipeline also gives the type
   the RFC 8058 `List-Unsubscribe` headers (Gmail and Yahoo require
   one-click unsubscribe on marketing mail; the HTTPS URI carries a signed
   token, and the relay DKIM-signs both headers).
+- **Refusing at the checkout.** `marketingOptOut: true` on the order
+  (`OrderCreateFromCartSerializer.marketing_opt_out`) records
+  `*without_consent` for the order's email in the order's transaction
+  (`CheckoutService._refuse_marketing`), also when the same checkout made again
+  resumes its unpaid order. The review request, the re-engagement email and an
+  account's checkout reminder stop; a newsletter, a product alert and a guest's
+  ticked reminder go on. Sign-up takes the same refusal. The rules are in Opt-out
+  in [`sending.md`](../emails/sending.md).
 - A checkout reminder skipped (opt-out, or the type OFF) has its step spent
   (`CheckoutVisit.last_step_hours`), so the next run does not find it again and a
   lifted opt-out never sends an old reminder (§6.8).
@@ -387,7 +396,7 @@ the gate.
 - Nothing lifts the opt-out by itself, and staff never do: only the
   customer can, through their own preferences
   (`PATCH /api/v1/user/email-preferences`, `set_marketing_preferences`: a
-  `*` row is split into rows for the other types, and the flag clears when
+  row for several types is split into rows for the others, and the flag clears when
   no row is left; `docs/emails/types.md`). A restock or price-drop alert made by a
   signed-in customer who opted out answers `409 email_opted_out`. A
   guest's is a double opt-in: every guest request answers the same `202`,
@@ -453,7 +462,9 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
   neither canceled nor given back) or an active newsletter subscription.
   A guest needs the checkout's marketing box, below. Everybody else gets none.
-  An `EmailOptOut` wins over all of it.
+  An `EmailOptOut` wins over all of it. A refusal of the mail sent without
+  consent (§6.5) stops an account's reminder, a newsletter subscriber's too; a
+  guest's tick is consent of its own and stands.
 - **The guest's box.** `POST /api/v1/cart/checkout-reminder` (`email`,
   `consent: true`, `consentText`) stores the address and the consent (sentence,
   language, IP, user agent, time) on the caller's own guest cart; `DELETE` takes

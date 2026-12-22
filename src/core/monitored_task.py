@@ -4,7 +4,7 @@ masking of task arguments in its log lines.
 
 import logging
 import time
-from typing import Any
+from typing import Any, override
 
 from core import db_cost
 from core.retry import is_permanent_failure
@@ -64,6 +64,36 @@ class MonitoredTask(TenantTask):
     #: otherwise land in an ERROR log on the exact failure this masking
     #: exists for.
     sensitive_kwargs: frozenset[str] = frozenset()
+
+    @override
+    def apply_async(
+        self,
+        args: Any = None,
+        kwargs: Any = None,
+        task_id: str | None = None,
+        producer: Any = None,
+        link: Any = None,
+        link_error: Any = None,
+        shadow: str | None = None,
+        **options: Any,
+    ) -> Any:
+        """Publish with the sensitive values masked in the message's
+        ``kwargsrepr``: Celery copies it into the task events, which
+        Flower keeps and shows. A retry publishes through here too."""
+        if self.sensitive_kwargs:
+            _, shown = safe_task_arguments(self, args, kwargs)
+            pairs = ", ".join(f"{k!r}: {v}" for k, v in shown.items())
+            options["kwargsrepr"] = f"{{{pairs}}}"
+        return super().apply_async(
+            args,
+            kwargs,
+            task_id=task_id,
+            producer=producer,
+            link=link,
+            link_error=link_error,
+            shadow=shadow,
+            **options,
+        )
 
     def retry(self, *args: Any, **options: Any) -> Any:
         """Reschedule the task, unless ``exc`` says a retry cannot help.

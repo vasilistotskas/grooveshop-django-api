@@ -54,6 +54,9 @@ CACHE_CLEAR_PREFIXES: list[str] = [
 # the cluster-internal Service DNS (e.g. ``http://frontend-nuxt:3000``)
 # so Cloudflare/Traefik are bypassed and the call is fast.
 NUXT_INTERNAL_BASE_URL = getenv("NUXT_INTERNAL_BASE_URL", "")
+# The secret the API and the storefront's server share: sent on a purge, and
+# presented back on the calls only the storefront's server may make
+# (``tenant.internal.is_storefront_caller``).
 NUXT_CACHE_PURGE_TOKEN = getenv("NUXT_CACHE_PURGE_TOKEN", "")
 # How long each storefront pod keeps a store's resolve payload in memory
 # (``TENANT_CACHE_TTL`` in the storefront's server/utils/tenant.ts). A

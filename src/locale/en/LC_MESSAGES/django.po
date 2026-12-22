@@ -2995,6 +2995,9 @@ msgstr "Calculations"
 msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
 msgstr "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
 
+msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
+msgstr "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
+
 msgctxt "order source type"
 msgid "Campaign"
 msgstr "Campaign"
@@ -13219,6 +13222,9 @@ msgstr "Replaces this surface's chain, weights, weight learning, limits and pric
 msgid "Reply to this email to answer the customer."
 msgstr "Reply to this email to answer the customer."
 
+msgid "Report a product view for Meta"
+msgstr "Report a product view for Meta"
+
 msgid "Request"
 msgstr "Request"
 
@@ -16413,6 +16419,9 @@ msgstr "The product the shopper is looking at."
 
 msgid "The product was returned or not delivered"
 msgstr "The product was returned or not delivered"
+
+msgid "The product whose page the visitor opened."
+msgstr "The product whose page the visitor opened."
 
 msgid "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 msgstr "The product's SKU when the line was created. Invoices use it, never the product's current SKU."

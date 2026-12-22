@@ -113,6 +113,9 @@ REST_FRAMEWORK = {
         # budget of its own so a scripted client cannot starve search.
         "recommendation_event": None if DEBUG else "120/minute",
         "view_count": None if DEBUG else "60/hour",
+        # A product view the storefront reports for Meta (one per product
+        # page a consenting visitor opens), per visitor.
+        "meta_view_content": None if DEBUG else "60/minute",
         "viva_return": None if DEBUG else "30/minute",
         # Tracking an order by its number and email is an existence oracle
         # for "this person ordered here": as tight as the coupon guess. The
@@ -198,6 +201,7 @@ SPECTACULAR_SETTINGS = {
         "agent.views.AgentTokenAuthentication",
         "agent.staff_auth.StaffAgentTokenAuthentication",
         "tenant.internal.InternalTokenAuthentication",
+        "tenant.internal.StorefrontTokenAuthentication",
     ],
     "SERVE_AUTHENTICATION": [
         "knox.auth.TokenAuthentication",

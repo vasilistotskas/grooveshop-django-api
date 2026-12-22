@@ -34,6 +34,7 @@ from core.utils.i18n import get_order_language
 from core.utils.tenant_urls import get_tenant_base_url, get_tenant_frontend_url
 from meta_capi.events import META_EVENT_ID_KEYS, ContentType, StandardEvent
 from order.models.order import Order
+from product.models.product import Product
 from tenant.credentials import (
     tenant_meta_capi_access_token,
     tenant_meta_pixel_id,
@@ -333,10 +334,11 @@ def _new_event(
     user_data: Any,
     custom_data: Any | None,
     event_source_url: str,
+    event_time: int,
 ) -> Event:
     return Event(
         event_name=str(name),
-        event_time=int(time.time()),
+        event_time=event_time,
         event_id=event_id,
         event_source_url=event_source_url or None,
         action_source=_action_source_website(),
@@ -363,6 +365,7 @@ def build_purchase_event(order: Order) -> tuple[Event, str]:
     event = _new_event(
         name=StandardEvent.PURCHASE,
         event_id=event_id,
+        event_time=int(time.time()),
         user_data=_build_user_data(order),
         custom_data=_build_purchase_custom_data(order),
         event_source_url=_success_url_for_order(order),
@@ -380,6 +383,7 @@ def build_initiate_checkout_event(order: Order) -> tuple[Event, str]:
     event = _new_event(
         name=StandardEvent.INITIATE_CHECKOUT,
         event_id=event_id,
+        event_time=int(time.time()),
         user_data=_build_user_data(order),
         custom_data=_build_initiate_checkout_custom_data(order),
         event_source_url=_success_url_for_order(order),
@@ -405,11 +409,69 @@ def build_refund_event(
     event = _new_event(
         name="Refund",
         event_id=event_id,
+        event_time=int(time.time()),
         user_data=_build_user_data(order),
         custom_data=_build_refund_custom_data(order, amount),
         event_source_url=_success_url_for_order(order),
     )
     return event, event_id
+
+
+def build_browse_event(
+    name: StandardEvent,
+    product: Product,
+    *,
+    quantity: int,
+    language: str,
+    event_id: str,
+    event_time: int,
+    fbp: str | None,
+    fbc: str | None,
+    client_ip_address: str | None,
+    client_user_agent: str | None,
+) -> Event:
+    """A ViewContent or AddToCart of *quantity* units of *product*.
+
+    The price is the one the product page shows (the storefront's
+    ``productCurrentPrice``: the effective price, else the final price) and
+    never the caller's. No account fields: the browser leg sends none.
+    """
+    unit_price = (
+        product.effective_price
+        if product.effective_price is not None
+        else product.final_price.amount
+    )
+    content_id = str(product.id)
+    return _new_event(
+        name=name,
+        event_id=event_id,
+        event_time=event_time,
+        event_source_url=get_tenant_frontend_url(
+            product.storefront_path, language=language
+        ),
+        user_data=UserData(
+            client_ip_address=client_ip_address,
+            client_user_agent=client_user_agent,
+            fbp=fbp,
+            fbc=fbc,
+        ),
+        custom_data=CustomData(
+            currency=settings.DEFAULT_CURRENCY,
+            value=_decimal_to_float(unit_price * quantity),
+            content_type=str(ContentType.PRODUCT),
+            content_ids=[content_id],
+            content_name=product.safe_translation_getter(
+                "name", language_code=language, any_language=True
+            ),
+            contents=[
+                Content(
+                    product_id=content_id,
+                    quantity=quantity,
+                    item_price=_decimal_to_float(unit_price),
+                )
+            ],
+        ),
+    )
 
 
 def should_dispatch_for_order(order: Order) -> bool:
@@ -455,6 +517,7 @@ def build_complete_registration_event(
     event = _new_event(
         name=StandardEvent.COMPLETE_REGISTRATION,
         event_id=eid,
+        event_time=int(time.time()),
         user_data=user_data,
         custom_data=None,
         event_source_url=event_source_url or "",

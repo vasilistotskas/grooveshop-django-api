@@ -83,6 +83,50 @@ class IsInternalCaller(BasePermission):
         return True
 
 
+def is_storefront_caller(request: HttpRequest) -> bool:
+    """True when the storefront's server sent *request*: it presents the
+    secret the two share, ``NUXT_CACHE_PURGE_TOKEN``, in
+    ``X-Internal-Token``.
+
+    ``X-Origin-Verify`` cannot say this: our Cloudflare stamps it on every
+    visitor's own request too.
+    """
+    return is_internal_caller(
+        request.headers.get("X-Internal-Token", ""),
+        secret=settings.NUXT_CACHE_PURGE_TOKEN,
+    )
+
+
+class StorefrontTokenAuthentication(BaseAuthentication):
+    """The storefront server's secret as a DRF credential, for routes only
+    it may call. A request without it authenticates nothing and
+    ``IsInternalCaller`` answers 404."""
+
+    def authenticate(self, request):
+        if is_storefront_caller(request):
+            return AnonymousUser(), INTERNAL_CALLER
+        return None
+
+
+class StorefrontTokenScheme(OpenApiAuthenticationExtension):
+    """``StorefrontTokenAuthentication`` in the OpenAPI schema
+    (``storefrontToken``)."""
+
+    target_class = "tenant.internal.StorefrontTokenAuthentication"
+    name = "storefrontToken"
+
+    def get_security_definition(self, auto_schema):
+        return {
+            "type": "apiKey",
+            "in": "header",
+            "name": "X-Internal-Token",
+            "description": (
+                "The secret the storefront's server shares with the API. "
+                "A request without it is answered 404."
+            ),
+        }
+
+
 class InternalTokenScheme(OpenApiAuthenticationExtension):
     """``InternalTokenAuthentication`` in the OpenAPI schema
     (``internalToken``)."""

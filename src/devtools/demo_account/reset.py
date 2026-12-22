@@ -44,6 +44,7 @@ from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.retail_credit import RetailCredit
+from order.models.return_receipt import ReturnReceipt
 from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
 from product import signals as product_signals
@@ -324,7 +325,8 @@ def _delete_invoices(order_ids) -> int:
     A refunded receipt also carries a credit document, and
     ``RetailCredit`` is ``PROTECT`` towards its order, its receipt and its
     refund ledger, so the credits go first of all. Prod demo CRD-2026-
-    000001..3 aborted every nightly reset from 2026-10-14 on.
+    000001..3 aborted every nightly reset from 2026-10-14 on. So is
+    ``ReturnReceipt`` towards the order and the receipt; it has no PDF.
     """
     documents = [
         *RetailCredit.objects.filter(order_id__in=order_ids),
@@ -334,6 +336,7 @@ def _delete_invoices(order_ids) -> int:
         if document.has_document():
             document.document_file.delete(save=False)
     RetailCredit.objects.filter(order_id__in=order_ids).delete()
+    ReturnReceipt.objects.filter(order_id__in=order_ids).delete()
     Invoice.objects.filter(order_id__in=order_ids).delete()
     return len(documents)
 

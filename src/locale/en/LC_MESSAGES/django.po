@@ -1185,8 +1185,8 @@ msgstr "AADE ``aa`` field — strictly-increasing integer within ``(series, year
 msgid "AADE ``series`` field — the alphanumeric part of the document's unique identifier within the issuer's register."
 msgstr "AADE ``series`` field — the alphanumeric part of the document's unique identifier within the issuer's register."
 
-msgid "AADE invoiceType code: 11.1 (retail receipt) or 11.4 (retail credit document)."
-msgstr "AADE invoiceType code: 11.1 (retail receipt) or 11.4 (retail credit document)."
+msgid "AADE invoiceType code: 11.1 (retail receipt), 11.4 (retail credit document) or 10.2 (return receipt)."
+msgstr "AADE invoiceType code: 11.1 (retail receipt), 11.4 (retail credit document) or 10.2 (return receipt)."
 
 msgid "AADE-returned URL for the PDF QR code. NEVER synthesise — AADE changes the query-string parameters between schema versions; always store the string they return verbatim."
 msgstr "AADE-returned URL for the PDF QR code. NEVER synthesise — AADE changes the query-string parameters between schema versions; always store the string they return verbatim."
@@ -3069,6 +3069,9 @@ msgstr "Cancel the credit document in myDATA"
 msgid "Cancel the receipt in myDATA"
 msgstr "Cancel the receipt in myDATA"
 
+msgid "Cancel the return receipt in myDATA"
+msgstr "Cancel the return receipt in myDATA"
+
 msgid "Canceled"
 msgstr "Canceled"
 
@@ -3105,6 +3108,9 @@ msgstr "Cancels this parcel at BOX NOW. Only a parcel that is still new can be c
 
 msgid "Cancels this receipt at AADE. It cannot be undone. Only for a receipt issued in error and never used: a sale that did not happen is undone by a credit document instead."
 msgstr "Cancels this receipt at AADE. It cannot be undone. Only for a receipt issued in error and never used: a sale that did not happen is undone by a credit document instead."
+
+msgid "Cancels this return receipt at AADE. It cannot be undone. Only for one issued in error. You can then record the returned parcel again."
+msgstr "Cancels this return receipt at AADE. It cannot be undone. Only for one issued in error. You can then record the returned parcel again."
 
 msgid "Candidate"
 msgstr "Candidate"
@@ -3657,6 +3663,9 @@ msgstr "Close"
 
 msgid "Close the voucher check"
 msgstr "Close the voucher check"
+
+msgid "Closed"
+msgstr "Closed"
 
 msgid "CloudEvents 'id' field — idempotency key"
 msgstr "CloudEvents 'id' field — idempotency key"
@@ -4874,6 +4883,9 @@ msgstr "Document Type"
 
 msgid "Document details"
 msgstr "Document details"
+
+msgid "Document in myDATA"
+msgstr "Document in myDATA"
 
 msgid "Document key"
 msgstr "Document key"
@@ -9658,6 +9670,24 @@ msgstr "Moved at"
 msgid "Movement"
 msgstr "Movement"
 
+msgid "Movement Close Answer"
+msgstr "Movement Close Answer"
+
+msgid "Movement Close Asked At"
+msgstr "Movement Close Asked At"
+
+msgid "Movement Close MARK"
+msgstr "Movement Close MARK"
+
+msgid "Movement Close Message"
+msgstr "Movement Close Message"
+
+msgid "Movement Closed At"
+msgstr "Movement Closed At"
+
+msgid "Movement in myDATA"
+msgstr "Movement in myDATA"
+
 msgid "Movement of goods"
 msgstr "Movement of goods"
 
@@ -10547,6 +10577,9 @@ msgstr "Only images of this store can be imported, not other sites."
 msgid "Only lockers that have a compartment of this size (1 small, 2 medium, 3 large), by exact membership as BOX NOW's own picker does. A locker whose sizes are not known never matches. Ignored on a store that is not on BOX NOW's live network, where no locker has a size."
 msgstr "Only lockers that have a compartment of this size (1 small, 2 medium, 3 large), by exact membership as BOX NOW's own picker does. A locker whose sizes are not known never matches. Ignored on a store that is not on BOX NOW's live network, where no locker has a size."
 
+msgid "Only once the undelivered parcel is back in the store. Sends AADE the return receipt (10.2) of its goods and closes their movement. It moves no money: the refund and its credit document are separate."
+msgstr "Only once the undelivered parcel is back in the store. Sends AADE the return receipt (10.2) of its goods and closes their movement. It moves no money: the refund and its credit document are separate."
+
 msgid "Only one active newsletter topic can be the default."
 msgstr "Only one active newsletter topic can be the default."
 
@@ -10591,6 +10624,9 @@ msgstr "Only when the account above is reached through a manager account: the ma
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Opaque cursor (cursor pagination strategy)"
+
+msgid "Open"
+msgstr "Open"
 
 msgid "Open full stock history chart"
 msgstr "Open full stock history chart"
@@ -10769,6 +10805,10 @@ msgstr "Order #%(order_id)s has no chargeback to decide."
 #, python-format
 msgid "Order #%(order_id)s has no receipt to regenerate."
 msgstr "Order #%(order_id)s has no receipt to regenerate."
+
+#, python-format
+msgid "Order #%(order_id)s has no receipt with movement of goods registered in myDATA, so there is no movement to return."
+msgstr "Order #%(order_id)s has no receipt with movement of goods registered in myDATA, so there is no movement to return."
 
 #, python-format
 msgid "Order #%(order_id)s has no rendered invoice yet — generate the invoice first, then submit to myDATA."
@@ -11195,6 +11235,9 @@ msgstr "Overcharged at"
 
 msgid "Override the slot's limit, capped at 12."
 msgstr "Override the slot's limit, capped at 12."
+
+msgid "Owed to myDATA"
+msgstr "Owed to myDATA"
 
 msgid "Owner"
 msgstr "Owner"
@@ -12778,6 +12821,9 @@ msgstr "Receipt issued"
 msgid "Receipt not found."
 msgstr "Receipt not found."
 
+msgid "Receipt of the parcel"
+msgstr "Receipt of the parcel"
+
 msgid "Receipt unavailable"
 msgstr "Receipt unavailable"
 
@@ -12899,8 +12945,17 @@ msgstr "Record COD received outside ACS"
 msgid "Record a suggestion impression or click"
 msgstr "Record a suggestion impression or click"
 
+msgid "Record each one from its order"
+msgstr "Record each one from its order"
+
 msgid "Record refund outcome"
 msgstr "Record refund outcome"
+
+msgid "Record returned parcel (myDATA)"
+msgstr "Record returned parcel (myDATA)"
+
+msgid "Record the returned parcel"
+msgstr "Record the returned parcel"
 
 msgid "Recorded on the ledger row"
 msgstr "Recorded on the ledger row"
@@ -13125,6 +13180,9 @@ msgstr "Refunds with an unknown outcome"
 
 msgid "Refused silently: unprinted labels"
 msgstr "Refused silently: unprinted labels"
+
+msgid "Refused, or their movement is still open"
+msgstr "Refused, or their movement is still open"
 
 msgid "Refused: unprinted labels"
 msgstr "Refused: unprinted labels"
@@ -13593,8 +13651,45 @@ msgstr "Retryable server error"
 msgid "Return Label"
 msgstr "Return Label"
 
+msgid "Return Receipt"
+msgstr "Return Receipt"
+
+msgid "Return Receipt Counter"
+msgstr "Return Receipt Counter"
+
+msgid "Return Receipt Counters"
+msgstr "Return Receipt Counters"
+
+msgid "Return Receipt Number"
+msgstr "Return Receipt Number"
+
+msgid "Return Receipts"
+msgstr "Return Receipts"
+
 msgid "Return and refund"
 msgstr "Return and refund"
+
+msgid "Return receipt"
+msgstr "Return receipt"
+
+#, python-format
+msgid "Return receipt %(number)s has no myDATA MARK - nothing to cancel."
+msgstr "Return receipt %(number)s has no myDATA MARK - nothing to cancel."
+
+#, python-format
+msgid "Return receipt %(number)s is already canceled in myDATA."
+msgstr "Return receipt %(number)s is already canceled in myDATA."
+
+#, python-format
+msgid "Return receipt %(number)s is registered in myDATA and its movement is closed. There is nothing left to do."
+msgstr "Return receipt %(number)s is registered in myDATA and its movement is closed. There is nothing left to do."
+
+#, python-format
+msgid "Return receipt %(number)s names this receipt. Cancel it in myDATA first, from its own page under Return Receipts, then cancel the receipt."
+msgstr "Return receipt %(number)s names this receipt. Cancel it in myDATA first, from its own page under Return Receipts, then cancel the receipt."
+
+msgid "Return receipt not found."
+msgstr "Return receipt not found."
 
 msgid "Return the most popular search queries from the last 24 hours, suitable for surfacing in the search modal empty state. Cached for 5 minutes per (language_code, content_type, limit)."
 msgstr "Return the most popular search queries from the last 24 hours, suitable for surfacing in the search modal empty state. Cached for 5 minutes per (language_code, content_type, limit)."
@@ -13630,6 +13725,12 @@ msgstr "Returned or not delivered"
 
 msgid "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
 msgstr "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
+
+msgid "Returned parcels not recorded in myDATA"
+msgstr "Returned parcels not recorded in myDATA"
+
+msgid "Returned parcels to check in myDATA"
+msgstr "Returned parcels to check in myDATA"
 
 msgid "Returned units"
 msgstr "Returned units"
@@ -13932,6 +14033,10 @@ msgid "Scheduled myDATA cancellation for credit document %(number)s (MARK %(mark
 msgstr "Scheduled myDATA cancellation for credit document %(number)s (MARK %(mark)s)."
 
 #, python-format
+msgid "Scheduled myDATA cancellation for return receipt %(number)s (MARK %(mark)s)."
+msgstr "Scheduled myDATA cancellation for return receipt %(number)s (MARK %(mark)s)."
+
+#, python-format
 msgid "Scheduled myDATA submission for invoice %(num)s (order #%(order_id)s). Refresh the Invoice admin to see the MARK once AADE responds."
 msgstr "Scheduled myDATA submission for invoice %(num)s (order #%(order_id)s). Refresh the Invoice admin to see the MARK once AADE responds."
 
@@ -13951,6 +14056,10 @@ msgstr "Scheduled the credit documents for order #%(order_id)s. Nothing is issue
 #, python-format
 msgid "Scheduled the receipt for order #%(order_id)s."
 msgstr "Scheduled the receipt for order #%(order_id)s."
+
+#, python-format
+msgid "Scheduled the return receipt for order #%(order_id)s. Its myDATA status appears under Return Receipts."
+msgstr "Scheduled the return receipt for order #%(order_id)s. Its myDATA status appears under Return Receipts."
 
 msgid "Scheduling"
 msgstr "Scheduling"
@@ -14360,6 +14469,10 @@ msgstr "Sequential identifier in the form ``CRD-{YEAR}-{NNNNNN}``."
 #, python-brace-format
 msgid "Sequential identifier in the form ``INV-{YEAR}-{NNNNNN}``. Gaps are not allowed by Greek tax law."
 msgstr "Sequential identifier in the form ``INV-{YEAR}-{NNNNNN}``. Gaps are not allowed by Greek tax law."
+
+#, python-brace-format
+msgid "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
+msgstr "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
 
 msgid "Series and number of that credit invoice."
 msgstr "Series and number of that credit invoice."
@@ -15889,6 +16002,9 @@ msgstr "The Google Ads click id of an iOS web-to-app visit (``gbraid``)."
 msgid "The Google Ads click id of the visit (``gclid``). Leave it out when the shopper did not arrive from a Google ad."
 msgstr "The Google Ads click id of the visit (``gclid``). Leave it out when the shopper did not arrive from a Google ad."
 
+msgid "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
+msgstr "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 
@@ -16022,6 +16138,9 @@ msgstr "The code does not exist"
 
 msgid "The code has reached its usage limit"
 msgstr "The code has reached its usage limit"
+
+msgid "The code myDATA last answered instead of closing the movement. 827 and 828: the courier has not declared the failed delivery yet, and it is asked again automatically."
+msgstr "The code myDATA last answered instead of closing the movement. 827 and 828: the courier has not declared the failed delivery yet, and it is asked again automatically."
 
 #, python-format
 msgid "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
@@ -16382,6 +16501,9 @@ msgstr "The manufacturer's part number, as the manufacturer prints it. Use it fo
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
 
+msgid "The message that came with that code."
+msgstr "The message that came with that code."
+
 msgid "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 msgstr "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 
@@ -16485,6 +16607,18 @@ msgstr "The pages, theme and sections a store published with the page builder, a
 
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
+
+#, python-format
+msgid "The parcel of order #%(order_id)s has not come back. Mark the order as returned once the parcel is in the store."
+msgstr "The parcel of order #%(order_id)s has not come back. Mark the order as returned once the parcel is in the store."
+
+#, python-format
+msgid "The parcel of order #%(order_id)s was canceled before the carrier took it. It never left the store, so there is no movement to return."
+msgstr "The parcel of order #%(order_id)s was canceled before the carrier took it. It never left the store, so there is no movement to return."
+
+#, python-format
+msgid "The parcel of order #%(order_id)s was delivered. Goods returned after the delivery need no return receipt: the refund issues the credit document."
+msgstr "The parcel of order #%(order_id)s was delivered. Goods returned after the delivery need no return receipt: the refund issues the credit document."
 
 msgid "The part of discountTotal this line carries; the lines' amounts sum to it."
 msgstr "The part of discountTotal this line carries; the lines' amounts sum to it."
@@ -16755,6 +16889,13 @@ msgstr "The resolved ``ShippingRate`` price (or a live provider quote, or 0 when
 
 msgid "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
 msgstr "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
+
+msgid "The retail receipt (11.1) with movement indication whose parcel came back undelivered. A receipt declares one movement, so it has one return receipt at a time."
+msgstr "The retail receipt (11.1) with movement indication whose parcel came back undelivered. A receipt declares one movement, so it has one return receipt at a time."
+
+#, python-format
+msgid "The return receipt of order #%(order_id)s was canceled in myDATA. Only you can issue another."
+msgstr "The return receipt of order #%(order_id)s was canceled in myDATA. Only you can issue another."
 
 msgid "The returned units were restocked."
 msgstr "The returned units were restocked."
@@ -17543,6 +17684,9 @@ msgstr "To be issued in timologio"
 #, python-format
 msgid "To bring your store back, arrange the renewal by replying to this email or contacting us at %(email)s. The moment it is recorded, your store reactivates automatically."
 msgstr "To bring your store back, arrange the renewal by replying to this email or contacting us at %(email)s. The moment it is recorded, your store reactivates automatically."
+
+msgid "To check"
+msgstr "To check"
 
 msgid "To confirm your email address, open this link:"
 msgstr "To confirm your email address, open this link:"
@@ -18466,6 +18610,9 @@ msgstr "View count reset to zero for %(count)d posts."
 msgid "View customers"
 msgstr "View customers"
 
+msgid "View in myDATA"
+msgstr "View in myDATA"
+
 msgid "View on the storefront"
 msgstr "View on the storefront"
 
@@ -18935,6 +19082,12 @@ msgstr "When enabled, this attribute is rendered as a variant selector (e.g. Col
 
 msgid "When issue_held_acs_vouchers last sent this held request. It sends the one it tried longest ago first, so a request that cannot be sent never keeps the others waiting."
 msgstr "When issue_held_acs_vouchers last sent this held request. It sends the one it tried longest ago first, so a request that cannot be sent never keeps the others waiting."
+
+msgid "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
+msgstr "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
+
+msgid "When myDATA was last asked to close the movement."
+msgstr "When myDATA was last asked to close the movement."
 
 msgid "When set, only checkouts with this email can redeem the code — covers guests without an account"
 msgstr "When set, only checkouts with this email can redeem the code — covers guests without an account"
@@ -20149,6 +20302,10 @@ msgstr "myDATA is using the AADE sandbox"
 msgid "myDATA subscription key"
 msgstr "myDATA subscription key"
 
+#, python-format
+msgid "myDATA takes the receipt of a returned parcel from %(date)s."
+msgstr "myDATA takes the receipt of a returned parcel from %(date)s."
+
 msgid "myDATA user ID"
 msgstr "myDATA user ID"
 
@@ -20559,6 +20716,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Contact Panel"
 #~ msgstr "Contact Panel"
 
+#~ msgid "Correct the details and record the returned parcel again"
+#~ msgstr "Correct the details and record the returned parcel again"
+
 #~ msgid "Courier receipts cannot be sent: no dispatch point"
 #~ msgstr "Courier receipts cannot be sent: no dispatch point"
 
@@ -20953,6 +21113,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Only records it. Refund the money first, with \"Return and refund\" on the order."
 #~ msgstr "Only records it. Refund the money first, with \"Return and refund\" on the order."
 
+#~ msgid "Open, to check"
+#~ msgstr "Open, to check"
+
 #~ msgid "Operational alerts"
 #~ msgstr "Operational alerts"
 
@@ -21164,6 +21327,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Retry payment for a failed or pending order"
 #~ msgstr "Retry payment for a failed or pending order"
 
+#~ msgid "Return receipts rejected by myDATA"
+#~ msgstr "Return receipts rejected by myDATA"
+
 #~ msgid "Returns the JSON bundle produced by the export task. The token is single-scope, tied to one UserDataExport row, and expires 7 days after the export was produced."
 #~ msgstr "Returns the JSON bundle produced by the export task. The token is single-scope, tied to one UserDataExport row, and expires 7 days after the export was produced."
 
@@ -21310,6 +21476,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+
+#~ msgid "The order's notes say why"
+#~ msgstr "The order's notes say why"
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "The previous payment could not be closed."

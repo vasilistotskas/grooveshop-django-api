@@ -47,9 +47,12 @@ pytestmark = pytest.mark.django_db
 # 85 cold on 2026-12-13: the What's New header badge adds one unread_count
 # query per page in each_context; 41 warm / 86 cold on 2026-12-22: with the
 # loyalty programme off, its Friend referrals page is one more look for
-# rows); re-measure before raising.
+# rows; 90 cold the same day: the returned parcels to check in myDATA and
+# those with no return receipt are a count each, and the receipts' register
+# and its counter are asked once whether they hold rows, as every page of a
+# feature that is off); re-measure before raising.
 WARM_BUDGET = 41
-COLD_BUDGET = 86
+COLD_BUDGET = 90
 
 
 @pytest.fixture

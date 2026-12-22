@@ -238,7 +238,8 @@ covers what you are changing. Models under `src/order/models/`: `Order`,
 `OrderLegalAcceptance`, `OrderVatLine`, `PaymentTransaction`,
 `PendingPaymentFee`, `RefundAttempt`, `RefundNotification`,
 `ChargebackDecision`, `CreditAllocation`, `Invoice`, `InvoiceCounter`,
-`RetailCredit`, `CreditCounter`, `StockReservation`, `StockLog`, `Expense`,
+`RetailCredit`, `CreditCounter`, `ReturnReceipt`, `ReturnCounter`,
+`StockReservation`, `StockLog`, `Expense`,
 `OrderWithdrawal`, `OrderWithdrawalItem` and `VivaWebhookEvent`.
 
 Entry points: `src/order/checkout/service.py` (`CheckoutService`: order

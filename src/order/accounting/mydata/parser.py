@@ -60,7 +60,7 @@ class ResponseRow:
     """One ``<response>`` element in the ``ResponseDoc``.
 
     At most one of ``invoice_mark`` / ``cancellation_mark`` /
-    ``classification_mark`` is populated, reflecting the submission
+    ``classification_mark`` / ``delivery_return_mark`` is populated, reflecting the submission
     kind. ``qr_url`` is populated only on successful invoice rows
     of types 1.1–11.5 (per AADE v1.0.10 §6.1 note 9).
     """
@@ -71,6 +71,7 @@ class ResponseRow:
     invoice_mark: int | None = None
     cancellation_mark: int | None = None
     classification_mark: int | None = None
+    delivery_return_mark: int | None = None
     authentication_code: str = ""
     qr_url: str = ""
     errors: list[MyDataError] = field(default_factory=list)
@@ -177,6 +178,7 @@ def _parse_row(el: Element) -> ResponseRow:
         invoice_mark=_int_or_none(_text(el, "invoiceMark")),
         cancellation_mark=_int_or_none(_text(el, "cancellationMark")),
         classification_mark=_int_or_none(_text(el, "classificationMark")),
+        delivery_return_mark=_int_or_none(_text(el, "deliveryReturnMark")),
         authentication_code=_text(el, "authenticationCode") or "",
         qr_url=_text(el, "qrUrl") or "",
         errors=errors,

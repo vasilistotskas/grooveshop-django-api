@@ -234,6 +234,7 @@ def store_sidebar(request: Any) -> list[Item]:
             page(
                 "order.RetailCredit", _("Credit Documents"), "assignment_return"
             ),
+            page("order.ReturnReceipt", _("Return Receipts"), "move_down"),
             page("cart.Cart", _("Carts"), "shopping_cart"),
             _tool(_("Turnover"), "bar_chart", reverse("admin:turnover"))
             if user.has_perm("order.view_turnover_report")
@@ -549,6 +550,9 @@ def store_sidebar(request: Any) -> list[Item]:
                         *carrier_pages("reconciliation"),
                         page("order.InvoiceCounter", _("Receipt Counter")),
                         page("order.CreditCounter", _("Credit Counter")),
+                        page(
+                            "order.ReturnCounter", _("Return Receipt Counter")
+                        ),
                     ],
                 ),
                 _menu(

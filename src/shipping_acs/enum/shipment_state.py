@@ -37,7 +37,10 @@ class AcsShipmentState(models.TextChoices):
 
         Inputs (per ACS PDF):
         * ``delivery_flag``  — 1 = delivered, 0 = not delivered.
-        * ``returned_flag``  — 1 = returned to sender.
+        * ``returned_flag``  — 1 = returned to sender. ACS sets it when the
+          parcel turns around (status 6), with ``delivery_flag`` 0: the
+          delivery to the buyer is over, the goods are not in the store yet
+          (``AcsShipment.is_back_in_store``).
         * ``shipment_status`` — 1 unloaded, 2 loaded, 3 delivery attempted,
           4 on courier vehicle, 5 delivered.
 

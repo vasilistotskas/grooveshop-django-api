@@ -129,6 +129,17 @@ def test_a_store_without_myDATA_issues_nothing_by_itself(bind_tenant):
     assert not load_config().issues_automatically()
 
 
+def test_the_return_receipts_have_a_series_of_their_own(bind_tenant):
+    _store(bind_tenant, "mydata_cfg_return_series")
+    assert load_config().return_series_prefix == "GRVR"
+
+    Setting.objects.update_or_create(
+        name="MYDATA_RETURN_SERIES_PREFIX",
+        defaults={"value_type": "string", "value_string": "STORE-R"},
+    )
+    assert load_config().return_series_prefix == "STORE-R"
+
+
 def test_the_credit_documents_have_a_series_of_their_own(bind_tenant):
     _store(bind_tenant, "mydata_cfg_series")
     config = load_config()
@@ -274,9 +285,14 @@ def test_a_series_prefix_is_what_the_uid_and_aade_see_alike(value, accepted):
 
 
 @pytest.mark.parametrize(
-    "name", ["MYDATA_INVOICE_SERIES_PREFIX", "MYDATA_CREDIT_SERIES_PREFIX"]
+    "name",
+    [
+        "MYDATA_INVOICE_SERIES_PREFIX",
+        "MYDATA_CREDIT_SERIES_PREFIX",
+        "MYDATA_RETURN_SERIES_PREFIX",
+    ],
 )
-def test_both_series_prefixes_are_validated_where_they_are_saved(name):
+def test_every_series_prefix_is_validated_where_they_are_saved(name):
 
     defaults = {
         item["name"]: item for item in django_settings.EXTRA_SETTINGS_DEFAULTS
@@ -323,6 +339,7 @@ def test_a_store_is_ready_exactly_when_nothing_is_unmet(
         subscription_key=subscription_key,
         invoice_series_prefix="A",
         credit_series_prefix="C",
+        return_series_prefix="R",
         issuer_branch=0,
         request_timeout_seconds=10,
     )

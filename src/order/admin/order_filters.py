@@ -8,6 +8,7 @@ from unfold.contrib.filters.admin import DropdownFilter
 
 from admin.filters import AcquisitionSourceFilter
 from order.accounting import credit_allocation
+from order.accounting.return_documents import orders_owing_return_receipt
 from order.enum.status import OrderStatus
 from order.models.attribution import OrderAttribution
 from order.payments.payment_hold import payment_review_orders
@@ -91,6 +92,26 @@ class RefundOwedFilter(DropdownFilter):
     def queryset(self, request, queryset):
         if self.value() == "yes":
             return queryset.refund_owed()
+        return queryset
+
+
+class ReturnReceiptOwedFilter(DropdownFilter):
+    """Orders whose parcel came back undelivered and whose return receipt
+    (myDATA 10.2) was never created
+    (``return_documents.orders_owing_return_receipt``, the rule behind the
+    dashboard counter)."""
+
+    title = _("Return receipt")
+    parameter_name = "return_receipt"
+
+    def lookups(self, request, model_admin):
+        return [("owed", _("Owed to myDATA"))]
+
+    def queryset(self, request, queryset):
+        if self.value() == "owed":
+            return queryset.filter(
+                pk__in=orders_owing_return_receipt().values("pk")
+            )
         return queryset
 
 

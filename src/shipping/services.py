@@ -37,7 +37,7 @@ from pay_way.services import PayWayService
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
 from shipping.delivery import store_estimated_delivery
-from shipping.enum import FreeShippingSource, ShippingKind
+from shipping.enum import FreeShippingSource, ParcelOutcome, ShippingKind
 from shipping.exceptions import (
     PickupPointCheckUnavailableError,
     ShippingParcelTooLargeError,
@@ -541,6 +541,51 @@ class ShippingService:
             return False
         adapter, shipment = stored
         return adapter.holds_the_parcel(shipment)
+
+    @classmethod
+    def parcel_outcome(cls, order: Order) -> ParcelOutcome | None:
+        """How a carrier says the order's parcel ended, or ``None`` while
+        none has said. Asked of every registered carrier's shipment of the
+        order that the carrier ever held, as stored, not only the one its
+        provider names now, like :meth:`has_live_voucher`. A canceled
+        shipment speaks for the order only when no other one does: staff may
+        have sent the goods with another carrier since."""
+        outcomes = []
+        for adapter in registered_providers():
+            shipment = adapter.shipment_for_order(order)
+            if shipment is None:
+                continue
+            stored = type(shipment)._default_manager.get(pk=shipment.pk)
+            if adapter.holds_the_parcel(stored):
+                outcomes.append(adapter.parcel_outcome(stored))
+        canceled = {ParcelOutcome.NEVER_LEFT, ParcelOutcome.UNCLEAR}
+        standing = [o for o in outcomes if o not in canceled] or outcomes
+        return next((o for o in standing if o is not None), None)
+
+    @classmethod
+    def parcel_outcome_q(cls, *outcomes: ParcelOutcome) -> Q:
+        """Orders a carrier reports one of *outcomes* for, as a ``Q`` on
+        ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.parcel_outcome_q` OR-ed); matches
+        none when no carrier reports any."""
+        rules = [
+            rule
+            for adapter in registered_providers()
+            if (rule := adapter.parcel_outcome_q(outcomes)) is not None
+        ]
+        return reduce(operator.or_, rules, Q(pk__in=[]))
+
+    @classmethod
+    def parcel_returned_q(cls, since: datetime) -> Q:
+        """Orders whose parcel a carrier reports back at the store, its last
+        event at *since* or later, as a ``Q`` on ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.parcel_returned_q` OR-ed)."""
+        rules = [
+            rule
+            for adapter in registered_providers()
+            if (rule := adapter.parcel_returned_q(since)) is not None
+        ]
+        return reduce(operator.or_, rules, Q(pk__in=[]))
 
     @classmethod
     def has_live_voucher(cls, order: Order) -> bool:

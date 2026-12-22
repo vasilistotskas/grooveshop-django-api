@@ -21,6 +21,12 @@ tenant's own credentials (`tenant.credentials.mydata_credentials()`):
   `RetailCredit.invoice`, the admin and the credit PDF ("Credits receipt X
   (MARK)").
 
+A third document carries no value: the **10.2 return receipt**
+(`ReturnReceipt`) of a courier or locker parcel that came back undelivered,
+from 1 January 2027. It has its own file,
+[`fiscal-return-receipts.md`](fiscal-return-receipts.md); the rest of this one is
+about the two above.
+
 Both are classified `E3_561_003` + `category1_1` ("Έσοδα από Πώληση
 Εμπορευμάτων"; `category1_3` is services), a pair AADE's combinations sheets
 for 11.1 and 11.4 allow.
@@ -295,11 +301,14 @@ credit would answer the click with a bare 403. Both cancel actions (the
 receipt's and the credit's) confirm through an Unfold dialog first, so the
 irreversible `CancelInvoice` runs only on a CSRF-protected POST, never on a
 GET of the action link. The task takes one claim per document before it reads
-the document again and sends (`order.tasks.fiscal._cancel_registered_document`; a
+the document again and sends (`order.tasks.fiscal.cancel_registered_document`; a
 receipt's claim is the one `settle_canceled_receipt` takes, so a staff cancel
 and the automatic settle exclude each other): a second click, or a cancel racing
 the settle, sends nothing, and one that finds the document already canceled
-sends nothing and writes no note.
+sends nothing and writes no note. When AADE refuses a cancel, the cancellation
+it may hold already (one whose answer was lost) is looked up and recorded
+(`find_cancellation_mark`). A real refusal, or no answer after the retries,
+leaves an order note.
 
 **Invoices (B2B) are not issued by the platform.** From 2.11.2026 AADE decision
 Α.1128/2025 art. 1(2) requires 1.1 and 5.1 documents to come from a licensed

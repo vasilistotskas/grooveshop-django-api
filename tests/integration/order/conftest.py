@@ -6,6 +6,8 @@ from unittest.mock import patch
 
 import pytest
 import stripe
+from django.utils import timezone
+from extra_settings.models import Setting
 
 from order.signals import order_refunded
 from pay_way.enum.settlement import PaySettlement
@@ -13,6 +15,7 @@ from pay_way.factories import PayWayFactory
 from shipping.models import ShippingProvider
 from shipping_boxnow.factories import BoxNowLockerFactory
 from tests.utils.checkout_quote import _checkout
+from tests.utils.mydata import LOADING, SELLER, FakeAade, mydata_enabled
 from tests.utils.shipping import enable_rate
 from tests.utils.stripe_refunds import (
     CREDENTIALS,
@@ -93,3 +96,33 @@ def locker_checkout():
             country_code=checkout.country.alpha_2,
         )
         yield checkout
+
+
+@pytest.fixture
+def returns_in_force(db, settings):
+    """The duty of the return receipt (#1103) started before today, whatever
+    day the suite runs, in a store with its dispatch point set."""
+    settings.MYDATA_RETURN_RECEIPTS_FROM = timezone.localdate()
+    for name, value in (LOADING | SELLER).items():
+        Setting.objects.update_or_create(
+            name=name,
+            defaults={"value_type": "string", "value_string": value},
+        )
+    with patch(
+        "order.accounting.invoicing._render_pdf_bytes",
+        return_value=b"%PDF-1.4 test",
+    ):
+        yield
+
+
+@pytest.fixture
+def aade():
+    """A store the platform issues for, and the AADE it sends to."""
+    with mydata_enabled(), FakeAade() as fake:
+        yield fake
+
+
+@pytest.fixture
+def commit(django_capture_on_commit_callbacks):
+    """Run a block and then what it left for after the commit."""
+    return lambda: django_capture_on_commit_callbacks(execute=True)

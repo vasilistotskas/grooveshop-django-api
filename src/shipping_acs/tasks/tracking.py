@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
 
 from celery import shared_task
@@ -21,6 +22,8 @@ from notification.enum import (
     NotificationTypeEnum,
 )
 from notification.services import create_user_notification
+from order.enum.status import OrderStatus
+from order.models.invoice import Invoice
 from order.storefront_links import account_order_path
 from shipping_acs import poll_schedule
 from shipping_acs.attention import (
@@ -34,6 +37,7 @@ from shipping_acs.exceptions import (
     AcsRetryableError,
 )
 from shipping_acs.models import AcsShipment
+from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.services.common import TERMINAL_ORDER_STATUSES
 from shipping_acs.services.tracking import AcsTracking
 from shipping_acs.tasks import common
@@ -49,6 +53,22 @@ _POLL_BATCH_LOCK_KEY = "acs:poll_batch:lock"
 
 
 _POLL_BATCH_LOCK_TTL = 13 * 60  # 13 minutes
+
+
+def watched_return_q() -> Q:
+    """Shipments of finished orders to keep following, as a ``Q`` on
+    ``AcsShipment``: the order's receipt still stands in myDATA with its
+    movement, and where the parcel ends decides whether it owes a return
+    receipt. One on its way back to the store, or the parcel of a canceled
+    order that could not be stopped, for ``RETURNED_PARCEL_WATCH_DAYS`` after
+    the order's last status."""
+    return Q(
+        Q(shipment_state=AcsShipmentState.RETURNED)
+        | Q(order__status=OrderStatus.CANCELED),
+        order__status_updated_at__gte=timezone.now()
+        - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
+        order__in=Invoice.objects.declaring_a_movement().values("order"),
+    )
 
 
 @shared_task(
@@ -109,15 +129,22 @@ def poll_acs_tracking_batch(self) -> dict[str, int]:
                     shipment_state__in=[
                         AcsShipmentState.PENDING_CREATION,
                         AcsShipmentState.DELIVERED,
-                        AcsShipmentState.RETURNED,
                         AcsShipmentState.CANCELED,
                         AcsShipmentState.LOST,
                     ]
                 )
+                | Q(**BACK_IN_STORE)
                 # A finished order has nothing left to track; a shipment
                 # that never progressed past NEW would otherwise be
                 # polled forever (prod order 56, COMPLETED since May).
-                | Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                # Some are still followed (``watched_return_q``).
+                | (
+                    (
+                        Q(shipment_state=AcsShipmentState.RETURNED)
+                        | Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                    )
+                    & ~watched_return_q()
+                )
             )
             .filter(
                 Q(next_poll_at__isnull=True) | Q(next_poll_at__lt=due_before)

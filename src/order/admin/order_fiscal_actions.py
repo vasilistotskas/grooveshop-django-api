@@ -16,9 +16,14 @@ from order.accounting.invoicing import (
     receipt_blockers,
     receipt_refusal,
 )
+from order.accounting.return_documents import (
+    return_receipt_refusal,
+    return_receipt_to_cancel_first,
+)
 from order.admin.order_helpers import OrderAdminHelpers
 from order.models.invoice import Invoice
 from order.models.order import Order
+from order.models.return_receipt import ReturnReceipt
 from order.tasks.fiscal import (
     cancel_mydata_invoice,
     credit_receipt_held_for_staff,
@@ -27,6 +32,7 @@ from order.tasks.fiscal import (
     send_invoice_to_mydata,
     set_receipt_deferred,
 )
+from order.tasks.returns import issue_return_receipt
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +166,68 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
                 "Scheduled the credit documents for order #%(order_id)s. "
                 "Nothing is issued before the receipt is registered with "
                 "AADE."
+            )
+            % {"order_id": order.id},
+        )
+        return hx_redirect(self._order_change_url(object_id))
+
+    @action(
+        description=_("Record returned parcel (myDATA)"),
+        variant=ActionVariant.PRIMARY,
+        icon="assignment_return",
+        permissions=["change", "issuing"],
+        dialog=ActionDialog(
+            title=_("Record the returned parcel"),
+            description=_(
+                "Only once the undelivered parcel is back in the store. Sends "
+                "AADE the return receipt (10.2) of its goods and closes their "
+                "movement. It moves no money: the refund and its credit "
+                "document are separate."
+            ),
+        ),
+    )
+    def record_returned_parcel(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        """Issue the return receipt of the order's undelivered parcel, and
+        take up what AADE refused or did not answer of one it has.
+
+        Automatic while ``MYDATA_AUTO_SUBMIT`` is on, when the carrier
+        reports the parcel back or the order is marked as returned; this is
+        for a store that issues by hand, for a parcel its carrier did not
+        report back, after a cancel in myDATA, and for a refusal once it is
+        dealt with.
+        """
+        try:
+            order = Order.objects.select_related("invoice").get(pk=object_id)
+        except Order.DoesNotExist:
+            messages.error(request, _("Order not found."))
+            return hx_redirect(self._order_change_url(object_id))
+
+        invoice = getattr(order, "invoice", None)
+        existing = ReturnReceipt.objects.live().filter(order=order).first()
+        if existing is None:
+            refusal = return_receipt_refusal(order, invoice, by_staff=True)
+            if refusal is not None:
+                messages.warning(request, refusal)
+                return hx_redirect(self._order_change_url(object_id))
+        elif existing.movement_closed_at is not None:
+            messages.info(
+                request,
+                _(
+                    "Return receipt %(number)s is registered in myDATA and "
+                    "its movement is closed. There is nothing left to do."
+                )
+                % {"number": existing.return_number},
+            )
+            return hx_redirect(self._order_change_url(object_id))
+
+        issue_return_receipt.delay(order.id, by_staff=True)
+        messages.success(
+            request,
+            _(
+                "Scheduled the return receipt for order #%(order_id)s. Its "
+                "myDATA status appears under Return Receipts."
             )
             % {"order_id": order.id},
         )
@@ -313,6 +381,19 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
                     "nothing to cancel."
                 )
                 % {"order_id": order.id},
+            )
+            return hx_redirect(self._order_change_url(object_id))
+
+        returned = return_receipt_to_cancel_first(invoice)
+        if returned is not None:
+            messages.warning(
+                request,
+                _(
+                    "Return receipt %(number)s names this receipt. Cancel "
+                    "it in myDATA first, from its own page under Return "
+                    "Receipts, then cancel the receipt."
+                )
+                % {"number": returned.return_number},
             )
             return hx_redirect(self._order_change_url(object_id))
 

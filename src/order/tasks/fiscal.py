@@ -16,7 +16,7 @@ from core.retry import (
 )
 from emails.send import send_email, was_sent
 from emails.transport import Attachment
-from order.accounting import credit_documents, mydata
+from order.accounting import credit_documents, mydata, return_documents
 from order.accounting.invoicing import (
     ReceiptDeferred,
     ReceiptNotIssuable,
@@ -49,6 +49,7 @@ from order.models import (
     RetailCredit,
 )
 from order.models.invoice import Invoice, MyDataStatus
+from order.tasks.returns import queue_unfinished_returns
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -337,9 +338,10 @@ def send_invoice_email(self, order_id: int) -> bool:
         return False
 
 
-def _submit_document_to_mydata(task, order: Order, document):
-    """Send ``document`` (a receipt or a credit) to AADE and say what became
-    of it: the parsed row once it is registered, ``None`` otherwise.
+def submit_document_to_mydata(task, order: Order, document):
+    """Send ``document`` (a receipt, a credit or a return receipt) to AADE
+    and say what became of it: the parsed row once it is registered,
+    ``None`` otherwise.
 
     A transport failure retries with the SAME uid (AADE dedupes through
     error 228, whose MARK recovery ``submit_document`` already attempted),
@@ -475,7 +477,7 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         )
         return False
 
-    response = _submit_document_to_mydata(self, order, invoice)
+    response = submit_document_to_mydata(self, order, invoice)
     if response is None:
         return False
 
@@ -511,6 +513,8 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         # canceled now.
         dispatch_on_commit(settle_canceled_receipt, [order_id])
     dispatch_on_commit(issue_pending_credits, [order_id])
+    # Its parcel may be back already: the return waited for this MARK.
+    return_documents.request_return_receipt(order_id)
     return True
 
 
@@ -558,6 +562,9 @@ def retry_receipts_with_mydata() -> int:
       left (``Invoice.cancel_requested_at``) is settled
       (``settle_canceled_receipt``): its courier may have answered since, or
       myDATA may answer again.
+    - The return receipt of a parcel that came back (``ReturnReceipt``) is
+      sent again by the same rule, and its movement, still open in myDATA,
+      is asked about again (``returns.queue_unfinished_returns``).
 
     The state is the guarantee: rows are found by it once
     ``MYDATA_RETRY_AFTER_MINUTES`` passed since they were last touched. A
@@ -637,18 +644,21 @@ def retry_receipts_with_mydata() -> int:
     )
     for credit_id in credits_to_send:
         dispatch_on_commit(send_credit_to_mydata, [credit_id])
-    if to_send or to_cancel or credits_to_send:
+    returns = queue_unfinished_returns(untouched_since=cutoff, batch=batch)
+    if to_send or to_cancel or credits_to_send or returns:
         logger.warning(
             "Queued %s receipt(s) and %s credit document(s) myDATA did not "
-            "answer for, and %s receipt(s) of canceled orders",
+            "answer for, %s receipt(s) of canceled orders and %s unfinished "
+            "return(s)",
             len(to_send),
             len(credits_to_send),
             len(to_cancel),
+            returns,
         )
-    return len(to_send) + len(to_cancel) + len(credits_to_send)
+    return len(to_send) + len(to_cancel) + len(credits_to_send) + returns
 
 
-def _settle_claim_key(order_id: int) -> str:
+def receipt_claim_key(order_id: int) -> str:
     return f"mydata:settle_canceled_receipt:{order_id}"
 
 
@@ -700,7 +710,7 @@ def settle_canceled_receipt(order_id: int) -> str:
     Returns what became of the receipt.
     """
     claim = cache.lock(
-        _settle_claim_key(order_id),
+        receipt_claim_key(order_id),
         timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
     )
     if not claim.acquire():
@@ -869,6 +879,8 @@ def _release_to_credit(order: Order, invoice, reason: str) -> str:
             ),
         )
         dispatch_on_commit(issue_pending_credits, [order.id])
+        # The parcel the courier did not stop may be back already.
+        return_documents.request_return_receipt(order.id)
         if current.mydata_mark:
             # It stands, so it reaches the customer (``awaits_the_parcel``).
             dispatch_on_commit(send_invoice_email, [order.id])
@@ -1020,7 +1032,7 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
         return False
 
     order = credit.order
-    response = _submit_document_to_mydata(self, order, credit)
+    response = submit_document_to_mydata(self, order, credit)
     if response is None:
         return False
 
@@ -1099,15 +1111,15 @@ def send_credit_email(self, credit_id: int) -> bool:
 
 def _cancel_claim_key(order: Order, document) -> str:
     """One claim per document. A receipt shares the settle path's key, so
-    a staff cancel and ``settle_canceled_receipt`` exclude each other; a
-    credit document has a key of its own."""
+    a staff cancel and ``settle_canceled_receipt`` exclude each other; every
+    other document has a key of its own, by its kind and id."""
 
     if isinstance(document, Invoice):
-        return _settle_claim_key(order.id)
-    return f"mydata:cancel_credit:{document.pk}"
+        return receipt_claim_key(order.id)
+    return f"mydata:cancel:{document._meta.model_name}:{document.pk}"
 
 
-def _cancel_registered_document(task, order: Order, document) -> bool:
+def cancel_registered_document(task, order: Order, document) -> bool:
     """Send ``CancelInvoice`` for a registered document issued in error.
 
     One cancel per document at a time: a claim (``cache.lock``,
@@ -1125,8 +1137,8 @@ def _cancel_registered_document(task, order: Order, document) -> bool:
     )
     if not claim.acquire():
         logger.warning(
-            "myDATA cancellation of %s (order #%s) skipped - a cancel is "
-            "already running",
+            "myDATA cancellation of %s (order #%s) skipped - a cancel, or "
+            "the send of its return receipt, is running",
             document.document_number,
             order.id,
         )
@@ -1165,8 +1177,28 @@ def _send_cancellation(task, order: Order, document) -> bool:
         )
         return False
 
+    if isinstance(document, Invoice) and (
+        returned := return_documents.return_receipt_to_cancel_first(document)
+    ):
+        logger.warning(
+            "myDATA cancellation of %s (order #%s) refused - return receipt "
+            "%s names it",
+            document.document_number,
+            order.id,
+            returned.return_number,
+        )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"{document.document_number} was not canceled in myDATA: "
+                f"return receipt {returned.return_number} names it. Cancel "
+                "the return receipt in myDATA first."
+            ),
+        )
+        return False
+
     try:
-        response = mydata.cancel_document(document)
+        cancellation_mark = _cancel_at_aade(document)
     except MyDataTransportError as exc:
         if task.request.retries < task.max_retries:
             raise task.retry(exc=exc) from exc
@@ -1175,6 +1207,14 @@ def _send_cancellation(task, order: Order, document) -> bool:
             order.id,
             exc,
         )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"myDATA did not answer the cancellation of "
+                f"{document.document_number}. Cancel it again: if myDATA "
+                "canceled it already, that is recorded then."
+            ),
+        )
         return False
     except MyDataError as exc:
         logger.error(
@@ -1182,9 +1222,16 @@ def _send_cancellation(task, order: Order, document) -> bool:
             order.id,
             exc,
         )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"myDATA refused to cancel {document.document_number}: "
+                f"{exc.code} {exc.message}"
+            ),
+        )
         return False
 
-    if response is None:
+    if cancellation_mark is None:
         # Integration disabled — treat as no-op success so the admin
         # action doesn't loop on retries.
         return True
@@ -1192,9 +1239,31 @@ def _send_cancellation(task, order: Order, document) -> bool:
     OrderHistory.log_note(
         order=order,
         note=f"{document.document_number} cancelled in myDATA "
-        f"(cancellation MARK={response.cancellation_mark})",
+        f"(cancellation MARK={cancellation_mark})",
     )
     return True
+
+
+def _cancel_at_aade(document) -> int | None:
+    """Cancel *document* at AADE and record it; the cancellation's MARK, or
+    ``None`` when myDATA is off.
+
+    A refusal may be AADE's answer to a second cancel, the first one's answer
+    having been lost: the cancellation it holds is looked up and recorded,
+    or the row would stay registered for good. The refusal is raised when it
+    holds none, or does not list the document."""
+    try:
+        response = mydata.cancel_document(document)
+    except MyDataValidationError as refusal:
+        try:
+            cancellation_mark = find_cancellation_mark(document)
+        except MyDataNotListedError:
+            raise refusal from None
+        if cancellation_mark is None:
+            raise
+        record_cancellation(document, cancellation_mark=cancellation_mark)
+        return cancellation_mark
+    return None if response is None else response.cancellation_mark
 
 
 @celery_app.task(
@@ -1221,7 +1290,7 @@ def cancel_mydata_invoice(self, order_id: int) -> bool:
     invoice = getattr(order, "invoice", None)
     if invoice is None:
         return False
-    return _cancel_registered_document(self, order, invoice)
+    return cancel_registered_document(self, order, invoice)
 
 
 @celery_app.task(
@@ -1242,4 +1311,4 @@ def cancel_mydata_credit(self, credit_id: int) -> bool:
     )
     if credit is None:
         return False
-    return _cancel_registered_document(self, credit.order, credit)
+    return cancel_registered_document(self, credit.order, credit)

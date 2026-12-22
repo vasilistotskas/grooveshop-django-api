@@ -42,6 +42,15 @@ _VALIDATION_ERROR_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 </ResponseDoc>
 """
 
+_DELIVERY_RETURN_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
+<ResponseDoc>
+    <response>
+        <deliveryReturnMark>700000000000001</deliveryReturnMark>
+        <statusCode>Success</statusCode>
+    </response>
+</ResponseDoc>
+"""
+
 _NAMESPACED_XML = b"""<?xml version="1.0" encoding="UTF-8"?>
 <ResponseDoc xmlns="http://www.aade.gr/myDATA/response/v1.0">
     <response>
@@ -160,3 +169,11 @@ def test_an_answer_that_declares_an_entity_is_refused(parse):
 
     with pytest.raises(EntitiesForbidden):
         parse(body)
+
+
+def test_a_closed_movement_answers_with_its_own_mark():
+    row = parse_response_doc(_DELIVERY_RETURN_XML).first()
+
+    assert row.is_success
+    assert row.delivery_return_mark == 700000000000001
+    assert row.invoice_mark is None

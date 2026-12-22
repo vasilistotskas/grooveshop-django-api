@@ -23,7 +23,7 @@ from order.exceptions import InvalidStatusTransitionError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
-from order.signals import order_paid
+from order.signals import order_paid, order_parcel_returned
 from order.storefront_links import account_order_path
 from shipping.locks import lock_with_order
 from shipping_boxnow import client as boxnow_client
@@ -298,6 +298,7 @@ class BoxNowTracking:
 
             # --- Map BoxNow event to Order status transition --------------
             cls._apply_order_status_transition(shipment, mapped_state)
+            cls._announce_return(shipment, mapped_state)
 
             # --- Enqueue arrival notification for final-destination -------
             # Wrap ``.delay`` in ``transaction.on_commit`` so the Celery
@@ -589,6 +590,7 @@ class BoxNowTracking:
                 )
 
             cls._apply_order_status_transition(locked, mapped_state)
+            cls._announce_return(locked, mapped_state)
 
             if mapped_state == BoxNowParcelState.FINAL_DESTINATION:
                 tenant_celery.dispatch_on_commit(
@@ -599,6 +601,16 @@ class BoxNowTracking:
                 cls._dispatch_delivered_notification(locked)
 
         return new_event
+
+    @staticmethod
+    def _announce_return(
+        shipment: BoxNowShipment, mapped_state: BoxNowParcelState | str
+    ) -> None:
+        """Say that the store has the undelivered parcel again. Apart from
+        the order's status, which is RETURNED since the parcel expired, days
+        before BOX NOW brings it back."""
+        if mapped_state == BoxNowParcelState.RETURNED:
+            order_parcel_returned.send(sender=Order, order=shipment.order)
 
     @classmethod
     def _apply_order_status_transition(

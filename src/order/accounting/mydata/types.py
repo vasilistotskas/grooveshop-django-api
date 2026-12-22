@@ -12,13 +12,16 @@ from __future__ import annotations
 # ── invoiceType: the document-kind enum ──────────────────────────
 #
 # The platform issues retail documents only, over the ERP ``SendInvoices``
-# channel: the retail receipt (11.1, ΕΛΠ art. 12(1)) and the retail credit
-# document (11.4, art. 12(4)). Invoices (1.1) and credit invoices (5.1)
+# channel: the retail receipt (11.1, ΕΛΠ art. 12(1)), the retail credit
+# document (11.4, art. 12(4)), and for a parcel that comes back undelivered
+# the quantity receipt of its goods (10.2, Α.1123/2024 Annex ΙΙ §1.2.4.2),
+# which carries no value. Invoices (1.1) and credit invoices (5.1)
 # are NOT issued here: from 2.11.2026 AADE decision Α.1128/2025 art. 1(2)
 # requires them to come from a licensed provider or AADE's timologio app,
 # and an ERP-issued one counts as not issued.
 INVOICE_TYPE_RETAIL_RECEIPT = "11.1"  # Α.Λ.Π. — retail sales receipt
 INVOICE_TYPE_RETAIL_CREDIT = "11.4"  # Πιστωτικό Στοιχείο Λιανικής
+INVOICE_TYPE_RETURN_RECEIPT = "10.2"  # Δελτίο Ποσοτικής Παραλαβής
 
 # ── paymentMethodDetails.type ────────────────────────────────────
 #
@@ -41,6 +44,7 @@ VAT_CATEGORY_17 = 4  # 17 % (island discount)
 VAT_CATEGORY_9 = 5  # 9 % (island discount)
 VAT_CATEGORY_4 = 6  # 4 % (island discount)
 VAT_CATEGORY_0 = 7  # 0 %
+VAT_CATEGORY_NONE = 8  # a document without value (Α.1123 Annex ΙΙ §11.2)
 VAT_CATEGORY_3 = 9  # 3 % (law 5057/2023)
 
 
@@ -63,6 +67,9 @@ VAT_EXEMPTION_NO_VAT_ARTICLES = 27
 # Λιανικές — Ιδιωτική Πελατεία"), for the receipt and its credit alike.
 CLASSIFICATION_TYPE_RETAIL_GOODS = "E3_561_003"
 CLASSIFICATION_CATEGORY_GOODS_SALES = "category1_1"
+# «Διακίνηση»: the one category AADE's combinations (v2.0.2, sheet 10.2)
+# allow a document without value, with no E3 classification type.
+CLASSIFICATION_CATEGORY_MOVEMENT = "category3"
 
 
 # ── Movement indication (myDATA REST API v2.0.2) ─────────────────
@@ -72,6 +79,11 @@ CLASSIFICATION_CATEGORY_GOODS_SALES = "category1_1"
 # 1 = «Τεμάχια»). The address lengths AADE's ``AddressType`` allows are
 # applied where the block is built (``order.accounting.movement``).
 MOVE_PURPOSE_SALE = 1
+# «Επιστροφή» (annex 8.14): the goods of a parcel that came back.
+MOVE_PURPOSE_RETURN = 5
+# Why a 10.2 is issued (annex 8.24): «ΔΠΠ - ΜΗ/ΜΕΡΙΚΗ ΠΑΡΑΔΟΣΗ». Mandatory on
+# the type (§5.3, note 20).
+RECEIVING_NOTE_PURPOSE_NOT_DELIVERED = 6
 MEASUREMENT_UNIT_PIECES = 1
 # With ``isDeliveryNote`` AADE requires what it refuses on a Greek party's
 # other documents (errors 219, 220): the issuer's name and address, a
@@ -85,6 +97,7 @@ MEASUREMENT_UNIT_PIECES = 1
 # 801), and a cancel before the pickup must cancel the receipt.
 COUNTERPART_WITHOUT_VAT_NUMBER = "000000000"
 ITEM_DESCRIPTION_MAX_LENGTH = 300
+ITEM_CODE_MAX_LENGTH = 50
 
 # ── transmissionFailure (AadeBookInvoiceType, v2.0.2) ─────────────
 # xs:byte 1-4 in the XSD. The REST API documentation (§5, the invoice
@@ -109,6 +122,24 @@ ERROR_DUPLICATE_UID = "228"  # uid already registered under another MARK
 # hold the MARK for the credentials asking (a VAT or credentials change,
 # sandbox against production), and it is a refusal like any other.
 ERROR_MARK_NOT_FOUND = "301"
+
+# What ``ConfirmDeliveryReturn`` answers when it does not close a movement
+# (DeliveryNote API v2.0.2, §6.2). 826: the movement is completed already,
+# which is what was asked for. 827, 828: it is still "Registered", or in
+# another status than the ones it can be closed from (§3.2.7: a rejected, a
+# partial or a failed delivery), so the courier has not declared the failed
+# delivery yet, and the same question can be answered later.
+ERROR_MOVEMENT_COMPLETED = "826"
+ERRORS_COURIER_HAS_NOT_DECLARED = frozenset({"827", "828"})
+
+# Our own code: AADE's QR address of the receipt, the one thing
+# ``ConfirmDeliveryReturn`` names a movement by, is not on its row and AADE's
+# listing has none either.
+ERROR_NO_QR = "NO_QR"
+
+# Our own code: the receipt a return receipt names was canceled in myDATA, so
+# there is no movement left to return.
+ERROR_RECEIPT_CANCELED = "RECEIPT"
 
 # Our own code: the receipt names a pickup point whose address the
 # carrier's catalogue does not hold yet (``shipping.interfaces.

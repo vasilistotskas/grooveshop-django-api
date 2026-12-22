@@ -11,6 +11,9 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from order.enum.status import OrderStatus
+from order.models.order import Order
+from order.signals import order_parcel_returned
 from shipping.locks import lock_with_order
 from shipping_acs import client as acs_client
 from shipping_acs import poll_schedule
@@ -147,6 +150,7 @@ class AcsTracking:
                 )
                 return shipment
 
+            was_back = shipment.is_back_in_store
             old_state = AcsShipmentState(shipment.shipment_state)
             new_state = AcsShipmentState.from_tracking_summary(
                 summary, current=old_state
@@ -199,7 +203,9 @@ class AcsTracking:
                 shipment.tracking_unknown_since = now
             shipment.last_polled_at = now
             shipment.next_poll_at = poll_schedule.next_poll_at(
-                now=now, unknown_since=shipment.tracking_unknown_since
+                now=now,
+                unknown_since=shipment.tracking_unknown_since,
+                returning=new_state == AcsShipmentState.RETURNED,
             )
             update_fields = [
                 "last_polled_at",
@@ -243,6 +249,8 @@ class AcsTracking:
                     shipment.order, new_state
                 )
                 cls._maybe_notify_arrival(shipment, new_state, old_state)
+            if not was_back and shipment.is_back_in_store:
+                order_parcel_returned.send(sender=Order, order=shipment.order)
 
         return shipment
 
@@ -289,6 +297,8 @@ class AcsTracking:
             new_state != AcsShipmentState.OUT_FOR_DELIVERY
             or old_state == AcsShipmentState.OUT_FOR_DELIVERY
             or shipment.arrival_notified_at is not None
+            # Polled for its parcel's return only (``watched_return_q``).
+            or shipment.order.status == OrderStatus.CANCELED
         ):
             return
 

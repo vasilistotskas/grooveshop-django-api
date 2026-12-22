@@ -15,6 +15,7 @@ import xmlschema
 
 XSD_DIR = Path(__file__).parent / "xsd"
 INVOICE_SCHEMA_FILENAME = "InvoicesDoc-v2.0.2.xsd"
+DELIVERY_RETURN_SCHEMA_FILENAME = "ConfirmDeliveryReturn-v2.0.2.xsd"
 
 
 def validate_invoice_doc(xml_bytes: bytes) -> None:
@@ -23,11 +24,17 @@ def validate_invoice_doc(xml_bytes: bytes) -> None:
     Raises ``xmlschema.XMLSchemaValidationError`` on failure; the caller
     turns it into a :class:`MyDataValidationError`.
     """
-    _invoice_schema().validate(xml_bytes)
+    _schema(INVOICE_SCHEMA_FILENAME).validate(xml_bytes)
+
+
+def validate_delivery_return(xml_bytes: bytes) -> None:
+    """Validate a ``ConfirmDeliveryReturnRequest`` against the vendored XSD.
+    Raises like :func:`validate_invoice_doc`."""
+    _schema(DELIVERY_RETURN_SCHEMA_FILENAME).validate(xml_bytes)
 
 
 @cache
-def _invoice_schema() -> xmlschema.XMLSchema:
+def _schema(filename: str) -> xmlschema.XMLSchema:
     """Parsed once per process: the file changes only with an AADE
     version bump."""
-    return xmlschema.XMLSchema(str(XSD_DIR / INVOICE_SCHEMA_FILENAME))
+    return xmlschema.XMLSchema(str(XSD_DIR / filename))

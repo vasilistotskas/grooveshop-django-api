@@ -33,6 +33,18 @@ AADE_NS = "{http://www.aade.gr/myDATA/invoice/v1.0}"
 ISSUER_VAT = "123456789"
 FIRST_MARK = 400000000000001
 
+#: A store's dispatch point, which makes its receipts declare the movement.
+LOADING = {
+    "MYDATA_LOADING_STREET": "Τατοΐου",
+    "MYDATA_LOADING_NUMBER": "5",
+    "MYDATA_LOADING_POSTAL_CODE": "14561",
+    "MYDATA_LOADING_CITY": "Κηφισιά",
+}
+
+
+#: The store's name, which a receipt with movement names its issuer by.
+SELLER = {"INVOICE_SELLER_NAME": "Κατάστημα ΑΕ"}
+
 READY_CONFIG = MyDataConfig(
     enabled=True,
     fhm_exemption_ground="ΠΟΛ.1002/2014 (test fixture)",
@@ -43,6 +55,7 @@ READY_CONFIG = MyDataConfig(
     subscription_key="test-subscription-key",
     invoice_series_prefix="GRVP",
     credit_series_prefix="GRVC",
+    return_series_prefix="GRVR",
     issuer_branch=0,
     request_timeout_seconds=30,
 )
@@ -138,10 +151,12 @@ def _doc(xml_bytes: bytes) -> SimpleNamespace:
         transmission_failure=text(invoice, "transmissionFailure"),
         invoice_type=text(header, "invoiceType"),
         correlated=text(header, "correlatedInvoices"),
+        connected=text(header, "multipleConnectedMarks"),
         series=text(header, "series"),
         aa=text(header, "aa"),
         lines=[
             SimpleNamespace(
+                quantity=text(row, "quantity"),
                 net=Decimal(text(row, "netValue")),
                 vat=Decimal(text(row, "vatAmount")),
                 category=text(row, "vatCategory"),
@@ -153,7 +168,9 @@ def _doc(xml_bytes: bytes) -> SimpleNamespace:
         gross=Decimal(text(summary, "totalGrossValue")),
         payments=[
             (int(text(p, "type")), Decimal(text(p, "amount")))
-            for p in invoice.find(f"{AADE_NS}paymentMethods")
+            for p in invoice.findall(
+                f"{AADE_NS}paymentMethods/{AADE_NS}paymentMethodDetails"
+            )
         ],
     )
 
@@ -168,6 +185,11 @@ class FakeAade:
 
     ``lose_cancel_answers=True`` registers each cancel and then loses the
     answer (a ``MyDataTransportError``), as a dropped connection does.
+
+    ``ConfirmDeliveryReturn`` closes the movement of the QR address it is
+    given, and answers a second one with error 826, as AADE documents.
+    ``close_refusals`` are the answers it gives before that, in turn: an
+    error code, or an exception to raise.
     """
 
     def __init__(self, *, lose_cancel_answers: bool = False):
@@ -179,6 +201,13 @@ class FakeAade:
         #: listed by ``RequestTransmittedDocs``.
         self.registered: dict[str, int] = {}
         self.lose_cancel_answers = lose_cancel_answers
+        #: The QR addresses ``ConfirmDeliveryReturn`` was asked about, and
+        #: the ones whose movement it closed.
+        self.close_asked: list[str] = []
+        self.closed: list[str] = []
+        self.close_refusals: list[str | Exception] = []
+        #: Whether the listing carries the QR address of what it sent.
+        self.lists_qr = True
         self._next = FIRST_MARK
         self._patches = [
             mock.patch(
@@ -188,6 +217,11 @@ class FakeAade:
             mock.patch(
                 "order.accounting.mydata.client.MyDataClient.cancel_invoice",
                 side_effect=self._cancel,
+            ),
+            mock.patch(
+                "order.accounting.mydata.client.MyDataClient."
+                "confirm_delivery_return",
+                side_effect=self._confirm_return,
             ),
             mock.patch(
                 "order.accounting.mydata.client.MyDataClient."
@@ -240,6 +274,30 @@ class FakeAade:
             "</cancellationMark></response></ResponseDoc>"
         ).encode()
 
+    def _confirm_return(self, xml_bytes: bytes) -> bytes:
+        qr_url = fromstring(xml_bytes).findtext("qrUrl")
+        self.close_asked.append(qr_url)
+        refusal = "826" if qr_url in self.closed else None
+        if self.close_refusals:
+            refusal = self.close_refusals.pop(0)
+        if isinstance(refusal, Exception):
+            raise refusal
+        if refusal is not None:
+            return (
+                '<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
+                "<errors><error><message>Cannot confirm delivery return"
+                f"</message><code>{refusal}</code></error></errors>"
+                "<statusCode>ValidationError</statusCode></response>"
+                "</ResponseDoc>"
+            ).encode()
+        self.closed.append(qr_url)
+        return (
+            '<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
+            f"<deliveryReturnMark>{700000000000000 + len(self.closed)}"
+            "</deliveryReturnMark><statusCode>Success</statusCode></response>"
+            "</ResponseDoc>"
+        ).encode()
+
     def _transmitted(self, *, after_mark: int = 0, **_query) -> bytes:
         rows = "".join(
             f"<cancelledInvoice><invoiceMark>{mark}</invoiceMark>"
@@ -258,6 +316,11 @@ class FakeAade:
         }
         invoices = "".join(
             f"<invoice><uid>{uid}</uid><mark>{mark}</mark>"
+            + (
+                f"<qrCodeUrl>https://www1.aade.gr/mydata/qr/{mark}</qrCodeUrl>"
+                if self.lists_qr and mark in self.marks
+                else ""
+            )
             + (
                 f"<cancelledByMark>{self.cancellations[mark]}</cancelledByMark>"
                 if mark in self.cancellations
@@ -281,3 +344,7 @@ class FakeAade:
     @property
     def credits(self) -> list[SimpleNamespace]:
         return [d for d in self.sent if d.invoice_type == "11.4"]
+
+    @property
+    def returns(self) -> list[SimpleNamespace]:
+        return [d for d in self.sent if d.invoice_type == "10.2"]

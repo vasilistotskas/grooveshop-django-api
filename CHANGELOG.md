@@ -3,6 +3,16 @@
 
 
 
+## v3.321.0 (2026-12-22)
+
+### Bug fixes
+
+* fix(cart): a spam complaint about a platform email is kept (#1194) ([`7d8cc0a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7d8cc0a4849e2512667ac7428064e887e5b8d4ed))
+
+### Features
+
+* feat(order): return receipt (myDATA 10.2) for a parcel that comes back undelivered (#1190) ([`24a17a7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/24a17a78b15ec717bb1676d4d9e11832b926f7f8))
+
 ## v3.320.0 (2026-12-22)
 
 ### Features

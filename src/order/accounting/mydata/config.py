@@ -52,8 +52,8 @@ SERIES_PREFIX_MAX_LENGTH = SERIES_MAX_LENGTH - len("-YYYY")
 
 
 def validate_series_prefix_setting(value: object) -> bool:
-    """Validator for ``MYDATA_INVOICE_SERIES_PREFIX`` and
-    ``MYDATA_CREDIT_SERIES_PREFIX``: text whose series fits AADE's, and
+    """Validator for ``MYDATA_INVOICE_SERIES_PREFIX``,
+    ``MYDATA_CREDIT_SERIES_PREFIX`` and ``MYDATA_RETURN_SERIES_PREFIX``: text whose series fits AADE's, and
     that AADE reads exactly as it was hashed. The uid is the hash of the
     series as given, while the payload leaves out what XML cannot carry and
     a parser reads a carriage return as a line feed (XML 1.0 §2.11): such
@@ -105,6 +105,7 @@ class MyDataConfig:
     subscription_key: str
     invoice_series_prefix: str
     credit_series_prefix: str
+    return_series_prefix: str
     issuer_branch: int
     request_timeout_seconds: int
 
@@ -213,6 +214,9 @@ def load_config() -> MyDataConfig:
         ),
         credit_series_prefix=str(
             store_setting("MYDATA_CREDIT_SERIES_PREFIX") or "GRVC"
+        ),
+        return_series_prefix=str(
+            store_setting("MYDATA_RETURN_SERIES_PREFIX") or "GRVR"
         ),
         issuer_branch=int(store_setting("MYDATA_ISSUER_BRANCH") or 0),
         request_timeout_seconds=int(

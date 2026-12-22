@@ -392,4 +392,6 @@ dispatch point. For an order whose carrier keeps a shipment of its own
 - **What stays.** An order no carrier takes keeps the plain receipt at
   SHIPPED, and SHIPPED issues nothing twice (`generate_invoice` returns the
   existing row). An order canceled after its parcel left, or whose goods
-  come back, goes through the refund and credit path unchanged.
+  come back, goes through the refund and credit path unchanged; a parcel
+  that comes back undelivered also gets a return receipt
+  ([`fiscal-return-receipts.md`](fiscal-return-receipts.md)).

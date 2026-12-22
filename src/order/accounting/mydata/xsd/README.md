@@ -12,12 +12,18 @@ https://www.aade.gr/mydata/tehnikes-prodiagrafes-ekdoseis-mydata
 - `TransportTypes-v2.0.2.xsd`, `SimpleTypes-v2.0.2.xsd` — the types it
   includes.
 
+`validate_delivery_return` checks the request that closes a returned
+parcel's movement against:
+
+- `ConfirmDeliveryReturn-v2.0.2.xsd` — `ConfirmDeliveryReturnRequest`
+  (`DELIVERY_RETURN_SCHEMA_FILENAME`), of the DeliveryNote API.
+
 The files are AADE's, unchanged. The rest of the zip (the response, the
-request and the delivery-note methods' schemas) is not used here.
+request and the other delivery-note methods' schemas) is not used here.
 
 ## A new AADE version
 
 1. Replace these files with the new version's, under their new names.
-2. Update `INVOICE_SCHEMA_FILENAME` in `order.accounting.mydata.validator`.
+2. Update `INVOICE_SCHEMA_FILENAME` and `DELIVERY_RETURN_SCHEMA_FILENAME` in `order.accounting.mydata.validator`.
 3. Run `tests/unit/order/mydata/`: `test_payloads_match_the_schema.py`
    builds every document the platform sends and validates it.

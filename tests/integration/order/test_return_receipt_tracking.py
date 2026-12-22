@@ -1,0 +1,356 @@
+"""A returned parcel followed until its carrier reports it back (#1103).
+
+The return receipt (10.2) waits for the carrier to say that the store has the
+parcel again. These tests go through the polling batches themselves, which
+decide whether that report is ever read, and through the outcomes that are not
+a return.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from unittest.mock import patch
+
+import pytest
+from django.utils import timezone
+
+from order.accounting.return_documents import orders_owing_return_receipt
+from order.enum.status import OrderStatus
+from order.models import Order, ReturnReceipt
+from order.tasks.returns import issue_return_receipt
+from shipping.exceptions import CarrierError
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.models import AcsShipment
+from shipping_acs.tasks.tracking import (
+    poll_acs_tracking_batch,
+    poll_acs_tracking_one,
+)
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.models import BoxNowShipment
+from shipping_boxnow.tasks import poll_boxnow_tracking_batch
+from tests.integration.order.test_receipt_with_movement import (
+    _notes,
+    _registered_cod_receipt,
+    _staff_cancel,
+)
+from tests.integration.order.test_return_receipt import (
+    _acs_client,
+    _boxnow_webhook,
+    _mark,
+    _shipped_acs,
+    _shipped_boxnow,
+)
+
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.usefixtures("returns_in_force"),
+]
+
+
+def _acs_batch(*, returned: bool, delivered: bool = True) -> dict:
+    """One run of the ACS polling batch, each poll it dispatches run at once."""
+    AcsShipment.objects.update(next_poll_at=None)
+
+    def run_now(args, **_options):
+        poll_acs_tracking_one(*args)
+
+    with (
+        patch(
+            "shipping_acs.tasks.tracking.common.skip_if_acs_unconfigured",
+            return_value=False,
+        ),
+        patch(
+            "shipping_acs.tasks.tracking.poll_acs_tracking_one.apply_async",
+            side_effect=run_now,
+        ),
+        patch(
+            "shipping_acs.client.AcsClient",
+            _acs_client(returned=returned, delivered=delivered),
+        ),
+    ):
+        return poll_acs_tracking_batch()
+
+
+@pytest.fixture
+def canceled_on_the_road(aade, django_capture_on_commit_callbacks):
+    """An order canceled after ACS took its parcel: CANCELED, its receipt in
+    force."""
+    order, invoice = _registered_cod_receipt(django_capture_on_commit_callbacks)
+    _staff_cancel(
+        order,
+        django_capture_on_commit_callbacks,
+        side_effect=CarrierError("voucher on a pickup list"),
+    )
+    order.refresh_from_db()
+    assert order.status == OrderStatus.CANCELED
+    return order, invoice
+
+
+class TestTheParcelOfACanceledOrder:
+    def test_the_batch_follows_it_until_it_is_back(
+        self, aade, commit, canceled_on_the_road
+    ):
+        order, invoice = canceled_on_the_road
+
+        with commit():
+            assert _acs_batch(returned=True) == {"dispatched": 1}
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)
+        assert aade.closed == [invoice.mydata_qr_url]
+        order.refresh_from_db()
+        assert order.status == OrderStatus.CANCELED
+        # Over: nothing is left to follow.
+        assert _acs_batch(returned=True) == {"dispatched": 0}
+
+    def test_the_customer_hears_nothing_of_it(
+        self, aade, commit, canceled_on_the_road
+    ):
+        client = _acs_client(returned=False, delivered=False)
+        client.return_value.tracking_summary.return_value["shipment_status"] = (
+            "4"
+        )
+
+        with (
+            patch(
+                "tests.integration.order.test_return_receipt_tracking."
+                "_acs_client",
+                return_value=client,
+            ),
+            patch(
+                "shipping_acs.services.tracking.tenant_celery."
+                "dispatch_on_commit"
+            ) as dispatched,
+            commit(),
+        ):
+            _acs_batch(returned=False)
+
+        shipment = AcsShipment.objects.get(order=canceled_on_the_road[0])
+        assert shipment.shipment_state == AcsShipmentState.OUT_FOR_DELIVERY
+        assert shipment.arrival_notified_at is None
+        dispatched.assert_not_called()
+
+    def test_it_is_not_followed_for_ever(
+        self, aade, settings, canceled_on_the_road
+    ):
+        order, _invoice = canceled_on_the_road
+        Order.objects.filter(pk=order.pk).update(
+            status_updated_at=timezone.now()
+            - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS, hours=1)
+        )
+
+        assert _acs_batch(returned=True) == {"dispatched": 0}
+
+    def test_staff_issue_it_when_the_carrier_never_reports_it(
+        self, aade, commit, canceled_on_the_road
+    ):
+        """A canceled order cannot be marked as returned."""
+        order, invoice = canceled_on_the_road
+        with commit():
+            assert issue_return_receipt(order.pk) is None
+
+        with commit():
+            issue_return_receipt(order.pk, by_staff=True)
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)
+
+
+class TestAParcelOnItsWayBack:
+    """``returned_flag`` alone: ACS turned the parcel around and the store
+    does not have it yet. The order is RETURNED, its return receipt waits."""
+
+    def test_it_is_followed_until_it_is_delivered_back(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+
+        with commit():
+            _acs_batch(returned=True, delivered=False)
+
+        assert aade.returns == []
+        order.refresh_from_db()
+        assert order.status == OrderStatus.RETURNED
+        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        assert "it is on its way back, or lost or missing" in note
+        shipment = AcsShipment.objects.get(order=order)
+        assert shipment.shipment_state == AcsShipmentState.RETURNED
+        asked_again = shipment.next_poll_at - timezone.now()
+        assert timedelta(hours=5) < asked_again <= timedelta(hours=6)
+
+        with commit():
+            assert _acs_batch(returned=True) == {"dispatched": 1}
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)
+        assert _acs_batch(returned=True) == {"dispatched": 0}
+
+    def test_not_for_ever(
+        self, aade, settings, commit, django_capture_on_commit_callbacks
+    ):
+        order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        with commit():
+            _acs_batch(returned=True, delivered=False)
+        Order.objects.filter(pk=order.pk).update(
+            status_updated_at=timezone.now()
+            - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS, hours=1)
+        )
+
+        assert _acs_batch(returned=True) == {"dispatched": 0}
+
+    def test_one_that_owes_nothing_is_not_followed(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        """Its receipt declared no movement."""
+        _order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        with commit():
+            _acs_batch(returned=True, delivered=False)
+        type(invoice).objects.filter(pk=invoice.pk).update(movement={})
+
+        assert _acs_batch(returned=True) == {"dispatched": 0}
+
+    def test_staff_who_have_it_already_issue_it(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        with commit():
+            _acs_batch(returned=True, delivered=False)
+
+        with commit():
+            issue_return_receipt(order.pk, by_staff=True)
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)
+
+
+class TestAnExpiredParcel:
+    @pytest.fixture
+    def expired(self, aade, commit, django_capture_on_commit_callbacks):
+        shipment, invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
+        with commit():
+            _boxnow_webhook(shipment, "expired")
+        shipment.refresh_from_db()
+        assert shipment.parcel_state == BoxNowParcelState.EXPIRED
+        return shipment, invoice
+
+    @staticmethod
+    def _polled(shipment, *, last_polled_at=None, last_event_at=None) -> bool:
+        """Whether the batch asks BOX NOW about *shipment*."""
+        BoxNowShipment.objects.filter(pk=shipment.pk).update(
+            last_polled_at=last_polled_at,
+            last_event_at=last_event_at or timezone.now(),
+        )
+        with (
+            patch("shipping_boxnow.tasks.common.is_configured") as configured,
+            patch(
+                "shipping_boxnow.tasks.poll_boxnow_tracking_one.apply_async"
+            ) as asked,
+        ):
+            configured.return_value = True
+            poll_boxnow_tracking_batch()
+        return asked.called
+
+    def test_its_return_is_asked_about_when_the_webhook_is_lost(
+        self, expired, settings
+    ):
+        shipment, _invoice = expired
+        now = timezone.now()
+        hours = settings.RETURNING_PARCEL_POLL_HOURS
+
+        assert self._polled(shipment)
+        assert self._polled(
+            shipment, last_polled_at=now - timedelta(hours=hours, minutes=1)
+        )
+        # Days, not minutes: it is not asked at every run.
+        assert not self._polled(
+            shipment, last_polled_at=now - timedelta(hours=hours - 1)
+        )
+
+    def test_not_for_ever(self, expired, settings):
+        shipment, _invoice = expired
+
+        assert not self._polled(
+            shipment,
+            last_event_at=timezone.now()
+            - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS, hours=1),
+        )
+
+
+class TestABoxNowEventThatIsNotTheReturn:
+    def test_a_scan_on_the_way_back_does_not_say_the_store_has_it(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        shipment, _invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
+        with commit():
+            _boxnow_webhook(shipment, "expired")
+            _boxnow_webhook(shipment, "in-depot")
+        shipment.refresh_from_db()
+        assert shipment.parcel_state == BoxNowParcelState.IN_DEPOT
+
+        with commit():
+            assert issue_return_receipt(shipment.order_id) is None
+
+        assert aade.returns == []
+        assert not orders_owing_return_receipt().exists()
+
+    def test_nor_does_an_expiry_that_arrives_late(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        """An older event leaves the parcel's state alone, but makes the
+        order RETURNED."""
+        shipment, _invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
+        BoxNowShipment.objects.filter(pk=shipment.pk).update(
+            parcel_state=BoxNowParcelState.IN_DEPOT,
+            last_event_at=timezone.now() + timedelta(hours=1),
+        )
+
+        with commit():
+            _boxnow_webhook(shipment, "expired")
+
+        order = Order.objects.get(pk=shipment.order_id)
+        assert order.status == OrderStatus.RETURNED
+        assert aade.returns == []
+        assert not ReturnReceipt.objects.exists()
+
+
+class TestACanceledParcel:
+    def test_box_now_cancels_one_only_before_the_pickup(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        """It never left the store: staff cannot issue one either."""
+        shipment, _invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
+        BoxNowShipment.objects.filter(pk=shipment.pk).update(
+            parcel_state=BoxNowParcelState.CANCELED
+        )
+        order = Order.objects.get(pk=shipment.order_id)
+
+        with commit():
+            _mark(order, OrderStatus.RETURNED)
+        with commit():
+            issue_return_receipt(order.pk, by_staff=True)
+
+        assert aade.returns == []
+        assert not ReturnReceipt.objects.exists()
+        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        assert "it never left the store" in note
+
+    def test_a_canceled_acs_voucher_is_left_to_staff(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        AcsShipment.objects.filter(order=order).update(
+            shipment_state=AcsShipmentState.CANCELED
+        )
+
+        with commit():
+            _mark(order, OrderStatus.RETURNED)
+
+        assert aade.returns == []
+        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        assert "does not say whether the carrier had already taken" in note
+
+        with commit():
+            issue_return_receipt(order.pk, by_staff=True)
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)

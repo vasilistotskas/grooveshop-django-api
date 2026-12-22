@@ -368,7 +368,7 @@ class ShippingCarrierInterface(ABC):
         """Whether the carrier has accepted the parcel of *shipment*: its
         voucher or parcel exists at the carrier, not only the local row a
         checkout writes before asking for one. What a receipt with
-        movement indication waits for (``order.accounting.invoicing.
+        movement indication waits for (``order.accounting.receipt_rules.
         receipt_issuable``)."""
 
     @abstractmethod

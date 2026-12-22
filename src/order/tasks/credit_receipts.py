@@ -48,7 +48,7 @@ def receipt_claim_key(order_id: int) -> str:
 )
 def settle_canceled_receipt(order_id: int) -> str:
     """Settle the receipt of an order canceled before its parcel left
-    (``invoicing.hold_receipt_for_cancel``), once the courier answered the
+    (``receipt_rules.hold_receipt_for_cancel``), once the courier answered the
     cancel (``metadata['cancellation']['shipment_cancel']``, the answer the
     cancel paths record):
 

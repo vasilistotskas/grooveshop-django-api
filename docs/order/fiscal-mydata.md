@@ -208,7 +208,7 @@ returned so far. A row that already exists (a retry after a failed render, or
 `force=True`) keeps the figures it was issued with, MARK or not
 (`_persist_invoice_row`), so money returned since is credited by
 `create_pending_credits` and never also subtracted. The full-refund guard
-(`_refuse_if_fully_refunded`) applies to every receipt without a MARK, on the
+(`receipt_rules.refuse_if_fully_refunded`) applies to every receipt without a MARK, on the
 normal and the `force` path, and for an existing row counts only what was
 returned before the row was created (`fully_refunded_before_receipt` passes the
 row's creation to `refunded_before_receipt` as `before`); a receipt with a

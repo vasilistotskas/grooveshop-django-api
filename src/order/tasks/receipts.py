@@ -31,7 +31,7 @@ RECEIPT_DEFERRED_FLAG = "receipt_deferred"
 
 def set_receipt_deferred(order_id: int, deferred: bool) -> None:
     """Record, or clear, that the order's receipt waits for a refund claim
-    still PENDING (``order.accounting.invoicing.ReceiptDeferred``)."""
+    still PENDING (``order.accounting.receipt_rules.ReceiptDeferred``)."""
     with transaction.atomic():
         order = Order.objects.select_for_update().filter(pk=order_id).first()
         if (

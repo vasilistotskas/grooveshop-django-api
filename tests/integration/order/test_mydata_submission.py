@@ -786,7 +786,7 @@ class MydataEmailWithMarkTestCase(TestCase):
         self.enterContext(mydata_enabled())
         mock_send.return_value = _SUCCESS_XML
 
-        # Real render path (no ``_render_pdf_bytes`` patch) so the
+        # Real render path (no ``render_pdf_bytes`` patch) so the
         # generated PDF actually contains the MARK placeholder from
         # the template. Use a tiny patched render that captures the
         # context to assert on instead of a full WeasyPrint call.

@@ -14,7 +14,7 @@ verify the four key scenarios:
 HTTP layer is mocked at ``MyDataClient`` — no real AADE calls.
 
 Design note: ``submit_document`` writes the invoice's uid via
-``_persist_submission_intent`` (a deterministic SHA-1) BEFORE calling
+``persist_submission_intent`` (a deterministic SHA-1) BEFORE calling
 ``send_invoices``. The ``request_transmitted_docs`` mock therefore
 receives a call referencing ``invoice.mydata_uid`` — we capture that
 uid by inspecting the invoice after the call to build a matching
@@ -163,7 +163,7 @@ class MarkRecoveryTestCase(TestCase):
 
         # The request_transmitted_docs mock is a side_effect function:
         # by the time it is called, submit_document has already run
-        # _persist_submission_intent and written invoice.mydata_uid.
+        # persist_submission_intent and written invoice.mydata_uid.
         # We read the uid from the DB here and return matching XML so
         # recover_mark_for_document can find the match.
         query_mock = MagicMock()

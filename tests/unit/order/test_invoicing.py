@@ -3,7 +3,7 @@
 Covers the parts that don't need WeasyPrint's GTK stack: the atomic
 counter, the VAT breakdown computation, the totals derivation, and
 idempotency of ``generate_invoice``. The actual PDF render step
-(``_render_pdf_bytes``) is mocked — we care about the data the template
+(``receipt_render.render_pdf_bytes``) is mocked — we care about the data the template
 sees, not byte-for-byte pixel-matching a PDF (which would be brittle
 across WeasyPrint versions anyway).
 """

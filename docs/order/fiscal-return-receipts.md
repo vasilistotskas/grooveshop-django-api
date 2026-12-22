@@ -138,7 +138,7 @@ still issue it.
 - **The retail receipt cannot be canceled under a live return receipt**, one
   AADE registered or may have. The order's action and the cancel task both
   refuse and say to cancel the return receipt first. The two sends share one
-  claim (`fiscal.receipt_claim_key`), so neither starts while the other runs.
+  claim (`credit_receipts.receipt_claim_key`), so neither starts while the other runs.
 - **A return receipt whose retail receipt was canceled first** is never sent: its
   row is closed as canceled with the code `RECEIPT` and an order note. If an
   earlier send of it went unanswered, its MARK is looked up before that; found,

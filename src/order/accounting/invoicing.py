@@ -266,7 +266,7 @@ def _persist_invoice_row(
         # recomputing on a retry or a forced regeneration would count it
         # twice.
         vat_breakdown = existing.vat_breakdown
-        # EVERY key ``_order_totals`` produces, or the PDF silently loses
+        # EVERY key ``receipt_render.order_totals`` produces, or the PDF silently loses
         # rows: the template renders shipping/payment_fee/discount behind
         # ``{% if %}`` and then prints ``totals.total`` unconditionally.
         # Carrying only three keys printed a total that still contained
@@ -274,7 +274,7 @@ def _persist_invoice_row(
         # legally registered document went out to the customer with
         # arithmetic that does not add up.
         #
-        # Decimals, like ``_order_totals``: the row's columns are
+        # Decimals, like ``receipt_render.order_totals``: the row's columns are
         # ``MoneyField``s, and ``floatformat`` renders a ``Money`` as an
         # empty string, so the registered PDF printed blank shipping,
         # subtotal and TOTAL amounts (and a zero ``Money`` is truthy, so

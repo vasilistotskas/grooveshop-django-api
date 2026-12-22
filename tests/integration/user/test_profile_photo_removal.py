@@ -295,9 +295,33 @@ def test_a_photo_recorded_again_during_the_flush_is_not_marked_flushed(
     with patch(
         "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
     ):
-        photo_removal.remove_recorded_photos()
+        counts = photo_removal.remove_recorded_photos()
 
     assert PhotoRemoval.objects.get().media_flushed_at is None
+    assert counts == {"removed": 0, "kept": 1}
+
+
+def test_a_shared_photo_recorded_again_during_the_run_is_counted_as_kept(
+    services, storage
+):
+    shared = _account().image.name
+    other = "uploads/users/other.jpg"
+    photo_removal.record_photo_removal(shared)
+    photo_removal.record_photo_removal(other)
+    delete = storage.delete
+
+    # The shared record is read and set aside before this file is removed.
+    def recorded_again(name):
+        photo_removal.record_photo_removal(shared)
+        delete(name)
+
+    with patch.object(
+        TenantFileSystemStorage, "delete", side_effect=recorded_again
+    ):
+        counts = photo_removal.remove_recorded_photos()
+
+    assert counts == {"removed": 1, "kept": 1}
+    assert _recorded() == {shared}
 
 
 def test_replaced_and_cleared_photos_wait_for_the_daily_run(
@@ -423,6 +447,58 @@ def test_a_photo_whose_save_was_rolled_back_is_written_by_the_next(
         user.save()
 
     assert User.objects.get(pk=user.pk).image.name == user.image.name != old
+    assert _recorded() == {old}
+
+
+def test_a_photo_refreshed_before_a_rollback_is_written_by_the_next(
+    services, committed
+):
+    user = _account()
+    old = user.image.name
+    with committed(), pytest.raises(RuntimeError), transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        second = user.image.name
+        user.refresh_from_db()
+        raise RuntimeError("later step failed")
+    assert User.objects.get(pk=user.pk).image.name == old
+
+    with committed():
+        user.save()
+
+    assert User.objects.get(pk=user.pk).image.name == second
+    assert _recorded() == {old}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refresh_after_a_rollback_takes_the_stored_photo_as_its_own(
+    services,
+):
+    user = _account()
+    with pytest.raises(RuntimeError), transaction.atomic():
+        user.image.save("second.png", ContentFile(b"second"))
+        raise RuntimeError("later step failed")
+    user.refresh_from_db()
+    other = User.objects.get(pk=user.pk)
+    other.image.save("third.png", ContentFile(b"third"))
+
+    user.save()
+
+    assert User.objects.get(pk=user.pk).image.name == other.image.name
+
+
+def test_update_fields_given_as_a_generator_writes_every_field_named(
+    services, committed
+):
+    user = _account()
+    old = user.image.name
+
+    with committed():
+        user.first_name = "Eleni"
+        user.image = ContentFile(b"new", name="new.jpg")
+        user.save(update_fields=(name for name in ["first_name", "image"]))
+
+    stored = User.objects.get(pk=user.pk)
+    assert (stored.first_name, stored.image.name) == ("Eleni", user.image.name)
     assert _recorded() == {old}
 
 
@@ -682,6 +758,28 @@ def test_the_record_stays_while_a_copy_could_not_be_purged(
     assert name not in error
 
 
+def test_cloudflare_is_purged_only_after_the_media_service_dropped_its_copies(
+    services, committed, settings
+):
+    """The edge would fetch the copy the media service still holds."""
+    secret = settings.MEDIA_STREAM_INTERNAL_SECRET
+    settings.MEDIA_STREAM_INTERNAL_SECRET = ""
+    user = _account()
+    name = user.image.name
+
+    with committed():
+        anonymise_and_delete_user(user)
+
+    assert services.calls == []
+    assert _recorded() == {name}
+
+    settings.MEDIA_STREAM_INTERNAL_SECRET = secret
+    _daily_run()
+
+    assert services.calls == _removed(name)
+    assert _recorded() == set()
+
+
 def test_an_own_assets_host_without_a_zone_has_nothing_to_purge(
     services, storage, committed
 ):
@@ -830,6 +928,31 @@ def test_a_rolled_back_upload_is_found_and_a_recorded_photo_has_one_owner(
 
     assert [file.name for file in survey().unreferenced] == [rolled_back]
     assert photo_removal.orphaned_photos() == [rolled_back]
+
+
+def test_the_command_fails_for_a_photo_recorded_again_during_its_run(
+    services, storage
+):
+    left = _old_file(storage, "uploads/users/left-behind.jpg")
+
+    def recorded_again(schema_name):
+        photo_removal.record_photo_removal(left)
+        return True
+
+    with (
+        patch(
+            "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
+        ),
+        pytest.raises(CommandError, match="public"),
+    ):
+        call_command(
+            "remove_orphaned_profile_photos",
+            tenant="public",
+            delete=True,
+            stdout=io.StringIO(),
+        )
+
+    assert _recorded() == {left}
 
 
 def test_the_command_goes_on_past_a_store_it_cannot_read_and_fails(services):

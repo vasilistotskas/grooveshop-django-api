@@ -278,14 +278,25 @@ class UserAccount(
 
     def _note_stored_photo(self) -> None:
         """Remember the photo this instance was loaded with. A deferred one
-        is noted when it loads (``refresh_from_db``)."""
-        if "image" in self.__dict__:
-            self._stored_photo = self.image.name or ""
+        is noted when it loads (``refresh_from_db``).
+
+        After a save not known to have committed, what a reload reads may be
+        that save's own write, so it is taken as stored only once the current
+        transaction commits.
+        """
+        if "image" not in self.__dict__:
+            return
+        note = partial(setattr, self, "_stored_photo", self.image.name or "")
+        if self.__dict__.get("_stored_photo", "") is None:
+            transaction.on_commit(note, using=self._state.db)
+        else:
+            note()
 
     def _photo_changed(self) -> bool:
         """Whether this instance was given another photo since it was loaded,
         or last saved one. One it saved in a transaction still open, or
-        rolled back, counts as changed: what the row holds is not known."""
+        rolled back, counts as changed: what the row holds is not known
+        (``_stored_photo`` is None)."""
         if "image" not in self.__dict__:
             return False
         return not self.image._committed or (
@@ -310,6 +321,9 @@ class UserAccount(
         using = kwargs.get("using") or router.db_for_write(
             type(self), instance=self
         )
+        if update_fields is not None:
+            # Read more than once below, and it may be a generator.
+            update_fields = frozenset(update_fields)
         changed = self._photo_changed()
         updates = not (
             self._state.adding or self.pk is None or kwargs.get("force_insert")
@@ -345,7 +359,7 @@ class UserAccount(
             # Known again once it commits. Until then neither name is safe to
             # compare with: the loaded one would hide a change back to it in
             # this transaction, the saved one a save that is rolled back.
-            self.__dict__.pop("_stored_photo", None)
+            self._stored_photo = None
             transaction.on_commit(
                 partial(setattr, self, "_stored_photo", stored), using=using
             )

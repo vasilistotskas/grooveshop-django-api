@@ -155,7 +155,9 @@ A cache is one of two things:
   store's own zone or token is set, the hosts that serve the store's images have
   to be purged: the shared assets host, and the store's own when it is on the
   platform's zone or the store has a zone. The record stays when the zone or the
-  token of one is missing, or when the media service is not configured. The
+  token of one is missing, or when the media service is not configured. In the
+  last case Cloudflare is not purged either: it would fetch again the copy the
+  media service still holds. The
   run logs one error (logger `user.services.photo_removal`) with the ids of
   the records and what was not purged. Set the missing zone, token or secret:
   the next daily run finishes and the records go.

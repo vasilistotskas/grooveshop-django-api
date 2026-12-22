@@ -108,7 +108,8 @@ def _drop_cached_copies(removals: Sequence[PhotoRemoval]) -> list[str]:
 
     A cache nobody configured is one the environment does not have
     (``edge.is_configured``). Where Cloudflare is, the media service behind
-    it has to be too.
+    it has to be too, and Cloudflare is purged only once that one dropped its
+    copies: the edge would fetch them again (``edge.purge_media``).
     """
     schema_name = db.connection.schema_name
     tenant = Tenant.objects.filter(schema_name=schema_name).first()
@@ -117,24 +118,29 @@ def _drop_cached_copies(removals: Sequence[PhotoRemoval]) -> list[str]:
         return []
     if tenant is None:
         raise edge.EdgePurgeError(f"No tenant row for {schema_name}")
-    # After the flush, never before: see edge.purge_media.
-    missed = edge.purge_media_files(
+    if not flushed:
+        return ["the media service"]
+    return edge.purge_media_files(
         tenant, [removal.name for removal in removals]
     )
-    return missed if flushed else ["the media service", *missed]
 
 
-def _forget(removals: Sequence[PhotoRemoval]) -> None:
-    """Delete the records, but one written again since it was read."""
+def _forget(removals: Sequence[PhotoRemoval]) -> int:
+    """Delete the records, but one written again since it was read; how many
+    stay for that reason."""
     for removal in removals:
         retention.delete_in_batches(_as_read(removal))
+    return PhotoRemoval.objects.filter(
+        pk__in=[removal.pk for removal in removals]
+    ).count()
 
 
 def remove_recorded_photos() -> dict[str, int]:
     """Remove the recorded photos of the active schema.
 
     ``kept`` counts the records that stay for the next run: their file could
-    not be removed, or a host may still serve its copies. Raises what the
+    not be removed, a host may still serve its copies, or the photo was
+    recorded again while this run worked. Raises what the
     media service or Cloudflare answered when it failed, and when the store's
     media folder is missing: the record of every photo to remove then stays.
     """
@@ -162,7 +168,7 @@ def remove_recorded_photos() -> dict[str, int]:
             kept += 1
             continue
         removed.append(removal)
-    _forget(shared)
+    kept += _forget(shared)
     if removed and (missed := _drop_cached_copies(removed)):
         logger.error(
             "Profile photo removals %s are kept for the next run: the files "
@@ -171,8 +177,8 @@ def remove_recorded_photos() -> dict[str, int]:
             ", ".join(missed),
         )
         return {"removed": 0, "kept": kept + len(removed)}
-    _forget(removed)
-    return {"removed": len(removed), "kept": kept}
+    rewritten = _forget(removed)
+    return {"removed": len(removed) - rewritten, "kept": kept + rewritten}
 
 
 def orphaned_photos() -> list[str]:

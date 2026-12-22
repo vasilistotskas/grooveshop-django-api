@@ -1,10 +1,10 @@
 from collections.abc import Mapping
 from decimal import Decimal
-from typing import cast
+from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
-from django.db import models
+from django.db import models, transaction
 from django.utils.timezone import now
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -67,6 +67,45 @@ class Cart(TimeStampMixinModel, UUIDModel):
         stamp = now()
         Cart.objects.filter(pk=self.pk).update(last_activity=stamp)
         self.last_activity = stamp
+
+    def lock_row(self) -> bool:
+        """Lock this cart's row until the caller's transaction ends. Returns
+        whether the cart is still there.
+
+        Whatever writes a shopper's cart lines calls this before it takes any
+        line: a merge (``CartService.merge_carts``) and checkout lock the
+        cart, then its lines, so a write that took a line first deadlocks
+        with them, and one that never took the cart changes a line they have
+        already counted.
+        """
+        return bool(
+            Cart.objects.select_for_update()
+            .filter(pk=self.pk)
+            .values_list("pk", flat=True)
+        )
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        # The lines go before the cart: its row is taken first (``lock_row``).
+        with transaction.atomic():
+            self.lock_row()
+            return super().delete(*args, **kwargs)
+
+    def remove_line(self, line: CartItem) -> bool:
+        """Remove *line*, read from this cart, under the cart's row lock.
+        Returns whether it was there to remove.
+
+        A merge (``CartService.merge_carts``) reads this cart's lines more
+        than once and holds the same lock, so a removal comes before all of
+        it or after. After it, a line that moved keeps its row and is
+        removed from the joined cart; one added to a line the joined cart
+        already had is gone, its units part of that line: ``False``, for the
+        caller to say so rather than report a product removed that is still
+        there.
+        """
+        with transaction.atomic():
+            self.lock_row()
+            deleted, _per_model = CartItem.objects.filter(pk=line.pk).delete()
+        return bool(deleted)
 
     def take_lines(self, quantities: Mapping[int, int]) -> bool:
         """Take *quantities* (product id -> units) out of this cart, and

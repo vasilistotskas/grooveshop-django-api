@@ -16,13 +16,16 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
+from django.test import RequestFactory
 from django.utils import timezone, translation
 from djmoney.money import Money
 from extra_settings.models import Setting
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
+from cart.services import CartService
 from giftcard.factories import GiftCardFactory
 from order.checkout import resume
 from order.checkout.attribution import AttributionInput
@@ -40,6 +43,7 @@ from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.stock_reservation import StockReservation
 from order.payments import payment_hold, stripe_settlement, viva_settlement
+from order.payments.cart_clear import UNITS_BROUGHT_KEY
 from order.payments.service import PaymentSettlementService
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
@@ -340,6 +344,50 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         checkout.order()
 
         assert earlier.legal_acceptances.count() == recorded
+
+
+class TestAnOrderWhoseCartWasJoined:
+    """A guest took the line out after ordering it and signed in, so the
+    order recorded that its cart brought nothing (``units_brought``). They
+    add it again and order the same: the cart holds that order's lines, and
+    its settlement takes them."""
+
+    @pytest.mark.parametrize(
+        "payment_status", [PaymentStatus.PENDING, PaymentStatus.PROCESSING]
+    )
+    def test_the_payment_of_a_resumed_order_clears_its_line(
+        self, payment_status
+    ):
+        checkout = GuestCheckout()
+        stripe = PayWayFactory.create_online_payment("stripe")
+        earlier = checkout.order(pay_way=stripe)
+        checkout.item.delete()
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = Cart.objects.create(user=user)
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        CartService(request=request).merge_carts(checkout.cart, own_cart)
+        earlier.refresh_from_db()
+        assert earlier.metadata["cart_snapshot"][UNITS_BROUGHT_KEY] == {}
+        Order.objects.filter(pk=earlier.pk).update(
+            payment_status=payment_status, payment_id="pi_resumed"
+        )
+        CartItem.objects.create(
+            cart=own_cart, product=checkout.product, quantity=1
+        )
+        checkout.cart = own_cart
+
+        again = checkout.order(pay_way=stripe, extra={"user": user})
+
+        assert again.pk == earlier.pk
+        again.refresh_from_db()
+        assert UNITS_BROUGHT_KEY not in again.metadata["cart_snapshot"]
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_resumed", captured=again.calculate_order_total_amount()
+        )
+        again.refresh_from_db()
+        assert again.payment_status == PaymentStatus.COMPLETED
+        assert not CartItem.objects.exists()
 
 
 class TestAPaymentBeingDecided:

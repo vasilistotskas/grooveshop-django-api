@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Self
 
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 
 from cart.models.checkout_visit import CheckoutVisit
@@ -38,6 +38,24 @@ class CartQuerySet(OptimizedQuerySet):
     Provides chainable methods for common operations and
     standardized `for_list()` and `for_detail()` methods.
     """
+
+    def delete(self) -> tuple[int, dict[str, int]]:
+        """Delete these carts, their rows locked before their lines go
+        (``Cart.lock_row``), lowest pk first as a merge locks them. The
+        filters are judged again under the locks, so a sweep leaves a cart
+        whose shopper came back while it waited."""
+        with transaction.atomic():
+            locked = list(
+                self.model._base_manager.select_for_update()
+                .filter(pk__in=self.values("pk"))
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
+            return super(CartQuerySet, self.filter(pk__in=locked)).delete()
+
+    # As Django's own: never called from a template, nor on the manager.
+    delete.alters_data = True
+    delete.queryset_only = True
 
     def active(self) -> Self:
         return self.filter(last_activity__gte=abandoned_cutoff()).exclude(

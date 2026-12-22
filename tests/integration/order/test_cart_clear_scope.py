@@ -13,9 +13,12 @@ current cart are the same row. Only the LINES tell them apart.
 from __future__ import annotations
 
 from decimal import Decimal
+from itertools import pairwise
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.db import connection, transaction
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
@@ -23,8 +26,9 @@ from djmoney.money import Money
 
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
-from cart.models import Cart
+from cart.models import Cart, CartItem
 from cart.services import CartService
+from core.retry import TRANSIENT_ERRORS
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
@@ -37,6 +41,8 @@ from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
 from order.payments.service import PaymentSettlementService
+from order.webhooks.idempotency import already_processed
+from order.webhooks.stripe.payments import handle_stripe_payment_succeeded
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -635,35 +641,192 @@ class TestOfflineOrderClearsCartOnce:
         assert not Cart.objects.filter(pk=cart.pk).exists()
 
 
-@pytest.mark.parametrize("moves", [1, 2, 3])
-def test_the_lock_follows_an_order_merged_from_cart_to_cart(monkeypatch, moves):
-    """A link's cart merged into the guest's own, and that into the
-    account's, while the settlement waits for the first: it ends on the cart
-    the lines are in now. A cart still moving after that is an error."""
-    carts = [Cart.objects.create() for _ in range(moves + 1)]
-    order = OrderFactory(user=None, num_order_items=0)
+class TestAnOrderWhoseCartNoLongerHoldsItsLines:
+    """The shopper took a line out of the cart after ordering it, and that
+    cart is then joined with one that holds the same product. The product
+    there is not the order's: its settlement takes the units its own cart
+    brought and no more."""
 
-    def name(cart: Cart) -> None:
-        Order.objects.filter(pk=order.pk).update(
-            metadata={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
+    def test_an_emptied_cart_brings_nothing_to_settle(self):
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=product, quantity=1)
+        guest_cart = Cart.objects.create(user=None)
+        order = _guest_order(guest_cart, product, "pi_emptied")
+
+        merged = _sign_in_with(guest_cart, user)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_emptied", captured=order.calculate_order_total_amount()
         )
 
-    name(carts[0])
-    later = iter(carts[1:])
-    lock = cart_clear._lock_cart_named_by
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert merged.items.get(product=product).quantity == 1
 
-    def merged_while_waiting(user_id, metadata):
-        locked = lock(user_id, metadata)
-        if (moved_to := next(later, None)) is not None:
-            name(moved_to)
-            return None
-        return locked
+    def test_a_product_added_anew_after_the_merge_stays(self):
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        guest_cart = Cart.objects.create(user=None)
+        order = _guest_order(guest_cart, product, "pi_added_anew")
 
-    monkeypatch.setattr(cart_clear, "_lock_cart_named_by", merged_while_waiting)
+        merged = _sign_in_with(guest_cart, UserAccountFactory(num_addresses=0))
+        CartItemFactory(cart=merged, product=product, quantity=1)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_added_anew", captured=order.calculate_order_total_amount()
+        )
 
-    with transaction.atomic():
-        if moves > cart_clear.MAX_CART_MOVES:
-            with pytest.raises(RuntimeError, match="moved more than"):
-                lock_cart_for_order_id(order.pk)
-        else:
-            assert lock_cart_for_order_id(order.pk) == carts[-1]
+        assert merged.items.get(product=product).quantity == 1
+
+    def test_only_the_units_left_in_the_orders_cart_are_taken(self):
+        kept = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        removed = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        CartItemFactory(cart=own_cart, product=kept, quantity=4)
+        CartItemFactory(cart=own_cart, product=removed, quantity=4)
+        guest_cart = Cart.objects.create(user=None)
+        CartItemFactory(cart=guest_cart, product=kept, quantity=1)
+        order = _guest_order(guest_cart, removed, "pi_partly_brought")
+        _ordered(order, kept, 3)
+
+        merged = _sign_in_with(guest_cart, user)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_partly_brought", captured=order.calculate_order_total_amount()
+        )
+
+        # 4 and the guest's 1, less that 1; and the 4 the order never had.
+        assert dict(merged.items.values_list("product_id", "quantity")) == {
+            kept.pk: 4,
+            removed.pk: 4,
+        }
+
+    def test_what_was_brought_only_falls_as_the_order_moves_on(self):
+        """A link's cart joined with the guest's own, and that with the
+        account's: the second merge does not give back what the first
+        found missing."""
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        link_cart = Cart.objects.create(user=None)
+        order = _guest_order(link_cart, product, "pi_moved_twice")
+        guest_cart = Cart.objects.create(user=None)
+        CartItemFactory(cart=guest_cart, product=product, quantity=2)
+        request = RequestFactory().get("/")
+        request.user = AnonymousUser()
+        CartService(request=request).merge_carts(link_cart, guest_cart)
+
+        merged = _sign_in_with(guest_cart, UserAccountFactory(num_addresses=0))
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_moved_twice", captured=order.calculate_order_total_amount()
+        )
+
+        assert merged.items.get(product=product).quantity == 2
+
+    def test_the_accounts_own_order_leaves_the_guests_product(self):
+        """The other way round: the account ordered and emptied its cart,
+        and the guest cart merged into it brings the product anew."""
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        user = UserAccountFactory(num_addresses=0)
+        own_cart = CartFactory(user=user, num_cart_items=0)
+        order = _guest_order(own_cart, product, "pi_own_emptied")
+        Order.objects.filter(pk=order.pk).update(user=user)
+        guest_cart = Cart.objects.create(user=None)
+        CartItemFactory(cart=guest_cart, product=product, quantity=1)
+
+        merged = _sign_in_with(guest_cart, user)
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_own_emptied", captured=order.calculate_order_total_amount()
+        )
+
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert merged.items.get(product=product).quantity == 1
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAnOrderThatKeepsMoving:
+    """Merges that each commit, on a connection of their own, after the
+    settlement read which cart the order names and before it locks it."""
+
+    @staticmethod
+    def _merges_between_read_and_lock(monkeypatch, carts: list[Cart]) -> None:
+        moves = iter(pairwise(carts))
+        lock = cart_clear._lock_cart_named_by
+
+        def merged_before_the_lock(user_id, metadata):
+            if (move := next(moves, None)) is not None:
+                request = RequestFactory().get("/")
+                request.user = AnonymousUser()
+                failures: list[BaseException] = []
+                in_thread(
+                    lambda: CartService(request=request).merge_carts(*move),
+                    failures,
+                ).finish(timeout=30)
+                assert not failures, failures
+            return lock(user_id, metadata)
+
+        monkeypatch.setattr(
+            cart_clear, "_lock_cart_named_by", merged_before_the_lock
+        )
+
+    @staticmethod
+    def _paid_event(order: Order) -> SimpleNamespace:
+        total = order.calculate_order_total_amount()
+        return SimpleNamespace(
+            id="evt_kept_moving",
+            data={
+                "object": {
+                    "id": order.payment_id,
+                    "amount_received": int(total.amount * 100),
+                    "currency": str(total.currency).lower(),
+                    "metadata": {},
+                }
+            },
+        )
+
+    @pytest.mark.parametrize("moves", [1, 2, 3, 5])
+    def test_the_settlement_follows_every_move(self, monkeypatch, moves):
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        carts = [Cart.objects.create(user=None) for _ in range(moves + 1)]
+        CartItemFactory(cart=carts[0], product=product, quantity=1)
+        CartItemFactory(cart=carts[-1], product=product, quantity=2)
+        order = _guest_order(carts[0], product, "pi_kept_moving")
+        self._merges_between_read_and_lock(monkeypatch, carts)
+
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_kept_moving", captured=order.calculate_order_total_amount()
+        )
+
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert list(Cart.objects.values_list("pk", flat=True)) == [carts[-1].pk]
+        assert carts[-1].items.get(product=product).quantity == 2
+
+    def test_out_of_time_it_writes_nothing_and_the_redelivery_settles(
+        self, monkeypatch, settings
+    ):
+        product = ProductFactory(num_images=0, num_reviews=0, stock=10)
+        carts = [Cart.objects.create(user=None) for _ in range(3)]
+        CartItemFactory(cart=carts[0], product=product, quantity=1)
+        order = _guest_order(carts[0], product, "pi_out_of_time")
+        event = self._paid_event(order)
+        self._merges_between_read_and_lock(monkeypatch, carts)
+        in_time = settings.DB_STATEMENT_TIMEOUT_MS
+
+        settings.DB_STATEMENT_TIMEOUT_MS = 0
+        with (
+            pytest.raises(cart_clear.CartKeptMovingError) as raised,
+            transaction.atomic(),
+        ):
+            handle_stripe_payment_succeeded(sender=None, event=event)
+
+        assert isinstance(raised.value, TRANSIENT_ERRORS)
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.PENDING
+        assert not already_processed(order, event.id)
+
+        settings.DB_STATEMENT_TIMEOUT_MS = in_time
+        with transaction.atomic():
+            handle_stripe_payment_succeeded(sender=None, event=event)
+
+        order.refresh_from_db()
+        assert order.payment_status == PaymentStatus.COMPLETED
+        assert not CartItem.objects.filter(product=product).exists()

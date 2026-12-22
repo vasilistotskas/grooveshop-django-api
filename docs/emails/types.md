@@ -317,10 +317,12 @@ is false when an `EmailOptOut` row for the address stops the type
 that is not an offered marketing type is a `400` (`unknown_email_type`), a
 repeated key a `400` (`duplicate_email_type`).
 
-`user.services.subscription.set_marketing_preferences` is the only writer
-that lifts. In one transaction, per choice: accepting deletes the type's own row
-and adds the type to `except_types` of a row for several types that covers it
-(`*`, `*without_consent`), which stays, so the customer's other choices stand
+`user.services.subscription.set_marketing_preferences` (a signed-in customer, for
+the address the account has once its row is locked) and `set_address_preferences`
+(a guest's confirmed alert) are the only writers that lift. In one transaction,
+per choice: accepting deletes the type's own row and adds the type to
+`except_types` of a row for several types that covers it (`*`,
+`*without_consent`), which stays, so the customer's other choices stand
 and a type added later is still covered. Declining takes the type off those
 lists and records the type's own row (source `account`), except under `*`, which
 says it already. When no marketing type is declined any more,
@@ -348,8 +350,8 @@ the store's schema and the alert's uuid, and lasts the newsletter's week
 (`CONFIRMATION_TTL`; `410` when expired, `400` for a bad or other-store
 token or an alert no longer pending). Confirming activates the alert and is
 fresh consent from the address's own inbox: it lifts the address's opt-out
-of THAT alert's type only, through `set_marketing_preferences` (a `*` row
-excepts it; with no account, `account_pk=None`). Pending alerts whose link
+of THAT alert's type only, through `set_address_preferences` (a `*` row
+excepts it), which clears the flag of the account that has the address, if any. Pending alerts whose link
 has expired are deleted daily (`purge-unconfirmed-guest-alerts`, every
 store including suspended ones).
 

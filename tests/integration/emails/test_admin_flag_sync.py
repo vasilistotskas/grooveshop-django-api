@@ -119,9 +119,7 @@ def test_the_page_names_what_the_customer_turned_back_on():
         user.email, source=EmailOptOut.Source.CHECKOUT
     )
     review = registry.get("order.review_request")
-    set_marketing_preferences(
-        user.email, account_pk=user.pk, choices={review.key: True}
-    )
+    set_marketing_preferences(user.pk, choices={review.key: True})
     row = EmailOptOut.objects.get()
 
     assert model_admin().refused_marketing(user) == (

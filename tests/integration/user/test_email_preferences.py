@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 from django.db import connection, transaction
 from django.urls import reverse
+from django.utils import timezone
 from django_tenants.utils import schema_context
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -26,9 +27,12 @@ from emails.types import Kind, MarketingBasis
 from tests.utils.concurrency import in_thread
 from tests.utils.emails import open_email_gates, probe  # noqa: F401
 from user.factories.account import UserAccountFactory
+from user.models.account import UserAccount
 from user.services.subscription import (
+    lock_account,
     opt_out_of_marketing,
     refuse_marketing_without_consent,
+    set_address_preferences,
     set_marketing_preferences,
 )
 
@@ -239,9 +243,7 @@ def test_a_refusal_waits_for_a_choice_being_saved_and_covers_it():
             )
 
     with transaction.atomic():
-        set_marketing_preferences(
-            address, account_pk=None, choices={RESTOCK: True}
-        )
+        set_address_preferences(address, choices={RESTOCK: True})
         refusal = in_thread(refuse_everything, failures)
         waited = refusal.blocked_within(10)
     refusal.finish(10)
@@ -249,6 +251,123 @@ def test_a_refusal_waits_for_a_choice_being_saved_and_covers_it():
     assert failures == []
     assert waited
     assert _let_through(address) == {EVERY_MARKETING_TYPE: []}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_unsubscribe_takes_the_account_before_its_opt_outs():
+    """As the preferences do, so an unsubscribe from everything beside a
+    choice being saved waits for it, and neither waits for ever."""
+    user = UserAccountFactory(num_addresses=0)
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+    recorded: list[bool] = []
+    optout.opt_out(
+        user.email, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
+    )
+
+    def unsubscribe() -> None:
+        with schema_context(schema):
+            recorded.append(
+                opt_out_of_marketing(
+                    optout.address_hash(user.email),
+                    account_pk=user.pk,
+                    source=EmailOptOut.Source.ONE_CLICK,
+                )
+            )
+
+    with transaction.atomic():
+        lock_account(user.pk)
+        unsubscribing = in_thread(unsubscribe, failures)
+        waited = unsubscribing.blocked_within(10)
+        set_marketing_preferences(user.pk, choices={RESTOCK: True})
+    unsubscribing.finish(10)
+
+    assert failures == []
+    assert waited
+    assert recorded == [True]
+    assert _let_through(user.email) == {EVERY_MARKETING_TYPE: []}
+
+
+def test_a_choice_is_saved_for_the_address_the_account_has_now(client, user):
+    """It changed after the request read its customer."""
+    before = user.email
+    UserAccount.objects.filter(pk=user.pk).update(email="now@example.com")
+
+    response = _patch(client, **{RESTOCK: False})
+
+    assert response.status_code == status.HTTP_200_OK
+    assert _state(response)[RESTOCK] is False
+    assert _keys("now@example.com") == {RESTOCK}
+    assert _keys(before) == set()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_choice_waits_for_the_address_being_changed():
+    user = UserAccountFactory(email="old@example.com", num_addresses=0)
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+
+    def decline() -> None:
+        with schema_context(schema):
+            set_marketing_preferences(user.pk, choices={RESTOCK: False})
+
+    with transaction.atomic():
+        user.email = "now@example.com"
+        user.save(update_fields=["email"])
+        declining = in_thread(decline, failures)
+        waited = declining.blocked_within(10)
+    declining.finish(10)
+
+    assert failures == []
+    assert waited
+    assert _keys("now@example.com") == {RESTOCK}
+    assert _keys("old@example.com") == set()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_inbox_that_confirms_leaves_an_account_that_moved_away():
+    """The account gives the address up while its inbox accepts a mail: the
+    opt-out of that address is lifted, the account's flag is not."""
+    user = UserAccountFactory(email="old@example.com", num_addresses=0)
+    UserAccount.objects.filter(pk=user.pk).update(
+        marketing_opted_out_at=timezone.now()
+    )
+    optout.opt_out(user.email, RESTOCK, source=EmailOptOut.Source.LINK)
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+
+    def confirm() -> None:
+        with schema_context(schema):
+            set_address_preferences("old@example.com", choices={RESTOCK: True})
+
+    with transaction.atomic():
+        user.email = "now@example.com"
+        user.save(update_fields=["email"])
+        confirming = in_thread(confirm, failures)
+        waited = confirming.blocked_within(10)
+    confirming.finish(10)
+
+    assert failures == []
+    assert waited
+    assert _keys("old@example.com") == set()
+    user.refresh_from_db()
+    assert user.marketing_opted_out_at is not None
+
+
+def test_an_inbox_that_confirms_keeps_its_account_in_step(user):
+    """Nothing is declined any more: the account's flag goes too."""
+    opt_out_of_marketing(
+        optout.address_hash(user.email),
+        account_pk=user.pk,
+        source=EmailOptOut.Source.LINK,
+    )
+
+    set_address_preferences(
+        user.email.upper(), choices=dict.fromkeys(_marketing_keys(), True)
+    )
+
+    user.refresh_from_db()
+    assert user.marketing_opted_out_at is None
 
 
 def test_a_refusal_for_two_addresses_takes_them_in_one_order():

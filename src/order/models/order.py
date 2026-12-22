@@ -57,6 +57,7 @@ from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from tenant.customer_accounts import customer_accounts_on
 from user.models.address_owner import AddressOwnerModel
+lazy from emails.models import EmailOptOut
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
 lazy from shipping.services import ShippingService
@@ -147,8 +148,8 @@ class Order(
 
     This model tracks all order information including customer details, shipping address,
     payment information, and order status. It inherits from several mixins:
-    - AddressOwnerModel: Takes the buyer's marketing refusals along when the
-      email is corrected
+    - AddressOwnerModel: Takes the marketing refusal of its own checkout
+      along when the email is corrected
     - SoftDeleteModel: Provides soft delete functionality
     - TimeStampMixinModel: Adds created_at and updated_at timestamps
     - UUIDModel: Adds a UUID field for guest order access
@@ -909,6 +910,10 @@ class Order(
         # from "it is unchanged", so the ``pay_way_key`` snapshot is
         # taken once and never silently rewritten afterwards.
         self._original_pay_way_id = self.pay_way_id
+
+    def refusal_sources(self) -> frozenset[EmailOptOut.Source]:
+        """The checkout that placed it."""
+        return frozenset({EmailOptOut.Source.CHECKOUT})
 
     def __str__(self) -> str:
         return gettext("Order %(id)s - %(first_name)s %(last_name)s") % {

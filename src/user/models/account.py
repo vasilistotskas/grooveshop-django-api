@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django import db
 from django.conf import settings
 from django.contrib.auth.models import (
     AbstractBaseUser,
@@ -12,7 +13,9 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_tenants.utils import get_public_schema_name
 from phonenumber_field.modelfields import PhoneNumberField
+lazy from allauth.account.models import EmailAddress
 
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
@@ -24,6 +27,7 @@ from user.managers.account import UserAccountManager
 from user.models.address_owner import AddressOwnerModel
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
+lazy from emails.models import EmailOptOut
 
 
 class UserAccount(
@@ -234,6 +238,23 @@ class UserAccount(
             ),
             BTreeIndex(fields=["total_xp"], name="user_account_total_xp_ix"),
         ]
+
+    def refusal_sources(self) -> frozenset[EmailOptOut.Source]:
+        """Its sign-up and the checkouts its owner signed in for."""
+        return frozenset(
+            {EmailOptOut.Source.SIGNUP, EmailOptOut.Source.CHECKOUT}
+        )
+
+    def has_proven(self, address: str) -> bool:
+        """Whether *address* is one the account verified. allauth marks it
+        so before it moves the account's email to it. In ``public`` there are
+        platform identities only and no table of verified addresses."""
+        return (
+            db.connection.schema_name != get_public_schema_name()
+            and EmailAddress.objects.filter(
+                user=self, email__same_mailbox=address, verified=True
+            ).exists()
+        )
 
     def __str__(self):
         """The person's name, because this is what STAFF read.

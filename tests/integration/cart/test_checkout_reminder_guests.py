@@ -57,7 +57,7 @@ from tests.utils.staff import (
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
-from user.services.subscription import set_marketing_preferences
+from user.services.subscription import set_address_preferences
 
 pytestmark = pytest.mark.django_db
 
@@ -488,7 +488,7 @@ class TestTheReminders:
         optout.opt_out(
             ADDRESS, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
         )
-        choose = partial(set_marketing_preferences, ADDRESS, account_pk=None)
+        choose = partial(set_address_preferences, ADDRESS)
         choose(choices={REMINDER_EMAIL: True})
         leave(cart)
 

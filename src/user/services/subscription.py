@@ -22,7 +22,7 @@ import enum
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-lazy from collections.abc import Iterable
+lazy from collections.abc import Collection, Iterable
 
 from allauth.account.models import EmailAddress
 from django.db import IntegrityError, models, transaction
@@ -84,6 +84,22 @@ class NewsletterFormResult:
     subscription: UserSubscription
 
 
+def lock_account(account_pk: int) -> UserAccount | None:
+    """The account as it is now, its row locked until the transaction ends;
+    ``None`` when it was deleted.
+
+    Every writer that touches an account and its address's opt-outs takes the
+    account first. ``no_key``: a transaction that wrote a row which only
+    refers to the account (an order, a history line) can still commit, and it
+    may hold what this one asks for next.
+    """
+    return (
+        UserAccount.objects.select_for_update(no_key=True)
+        .filter(pk=account_pk)
+        .first()
+    )
+
+
 def opt_out_of_marketing(
     address_hash: str,
     *,
@@ -104,12 +120,13 @@ def opt_out_of_marketing(
     account does not exist.
     """
     with transaction.atomic():
+        account = None if account_pk is None else lock_account(account_pk)
         optout.opt_out_hashed(address_hash, EVERY_MARKETING_TYPE, source=source)
-        if account_pk is None:
+        if account is None:
             return False
         return bool(
             UserAccount.objects.filter(
-                pk=account_pk, marketing_opted_out_at__isnull=True
+                pk=account.pk, marketing_opted_out_at__isnull=True
             ).update(marketing_opted_out_at=timezone.now())
         )
 
@@ -155,9 +172,45 @@ def _set_except_types(row: EmailOptOut, except_types: Iterable[str]) -> None:
 
 def carry_opt_outs(old_address: str, new_address: str) -> None:
     """What the person behind *old_address* refused holds for *new_address*
-    too: the address was corrected or changed, the person was not. Called
-    where an account's or an order's email changes
+    too: they proved that the new one is theirs. Called where an account's
+    email changes to an address it verified (``user.models.address_owner``),
+    in that transaction.
+    """
+    _carry(EmailOptOut.objects.all(), old_address, new_address)
+
+
+def carry_own_refusal(
+    old_address: str,
+    new_address: str,
+    *,
+    sources: Collection[EmailOptOut.Source],
+    since: datetime,
+) -> None:
+    """The refusal of the mail sent without consent that an order or an
+    account recorded itself holds for its *new_address* too. Called where its
+    email changes and nobody proved that the new one is theirs
     (``user.models.address_owner``), in that transaction.
+
+    Its own is one from *sources*, written *since* it was created. Nothing
+    else goes along: the old address may be somebody else's, whose choices
+    would show in the new one's preferences, and so may the new one, whose
+    consent to a mail (a guest's tick) a wider refusal would withdraw.
+    """
+    _carry(
+        EmailOptOut.objects.filter(
+            type_key=MARKETING_WITHOUT_CONSENT,
+            source__in=sources,
+            created_at__gte=since,
+        ),
+        old_address,
+        new_address,
+    )
+
+
+def _carry(
+    refusals: models.QuerySet[EmailOptOut], old_address: str, new_address: str
+) -> None:
+    """Give *new_address* the rows of *old_address* among *refusals*.
 
     It only adds. What the new address refused before stands, and a type that
     either address refuses stays refused. The old address keeps its rows: a
@@ -169,9 +222,11 @@ def carry_opt_outs(old_address: str, new_address: str) -> None:
         return
     with transaction.atomic():
         _locked_opt_outs(new_hash)
-        for refused in EmailOptOut.objects.filter(
-            address_hash=old_hash
-        ).order_by("pk"):
+        # By type, the one order in which the unique index lets two
+        # transactions that add the same rows wait for each other.
+        for refused in refusals.filter(address_hash=old_hash).order_by(
+            "type_key"
+        ):
             row, created = EmailOptOut.objects.get_or_create(
                 address_hash=new_hash,
                 type_key=refused.type_key,
@@ -276,43 +331,63 @@ def _any_type_declined(hashed: str) -> bool:
 
 
 def set_marketing_preferences(
-    address: str,
-    *,
-    account_pk: int | None,
-    choices: dict[str, bool],
+    account_pk: int, *, choices: dict[str, bool]
 ) -> list[MarketingPreference]:
-    """Apply a customer's choices for their own *address*: the one writer
-    of a lifted opt-out.
+    """Apply a signed-in customer's *choices* for their account's address.
 
-    ``choices`` maps a marketing type key to whether the customer wants it.
+    The address is the one the account has once its row is locked: a change
+    of it that committed since the customer was read is seen, and a later one
+    waits and takes the choices along.
+    """
+    with transaction.atomic():
+        account = UserAccount.objects.select_for_update(no_key=True).get(
+            pk=account_pk
+        )
+        _apply_choices(account.email, account, choices)
+    return marketing_preferences(account.email)
+
+
+def set_address_preferences(address: str, *, choices: dict[str, bool]) -> None:
+    """Apply *choices* made from the inbox of *address*: a guest who
+    confirmed a product alert (``product.alerts``). An account that has the
+    address, read as its row is locked, is kept in step."""
+    with transaction.atomic():
+        account = (
+            UserAccount.objects.select_for_update(no_key=True)
+            .filter(email__same_mailbox=address)
+            .first()
+        )
+        _apply_choices(address, account, choices)
+
+
+def _apply_choices(
+    address: str, account: UserAccount | None, choices: dict[str, bool]
+) -> None:
+    """The one writer of a lifted opt-out.
+
+    ``choices`` maps a marketing type key to whether the person wants it.
     See :func:`_decline_marketing_type` and :func:`_allow_marketing_type`.
     When no marketing type is declined any more the account's
     ``marketing_opted_out_at`` is cleared as well, in the same transaction, so
     the flag and the rows never disagree about "none", and staff can record a
     later objection. A row for several types may remain: it stops the types
     added later.
-    *account_pk* is None for an address no account holds: a guest who
-    confirmed a product alert from its inbox (``product.alerts``).
+    *account*, locked by the caller so that the flag is judged on the rows
+    this request leaves, is None for an address no account holds.
     Staff never come through here: they record, only the owner of the
     address lifts.
     """
     hashed = optout.address_hash(address)
-    with transaction.atomic():
-        # One writer per account at a time, so the flag is judged on the
-        # rows this request leaves.
-        if account_pk is not None:
-            UserAccount.objects.select_for_update().get(pk=account_pk)
-        for type_key, enabled in choices.items():
-            email_type = registry.get(type_key)
-            if enabled:
-                _allow_marketing_type(hashed, email_type)
-            else:
-                _decline_marketing_type(hashed, email_type)
-        if account_pk is not None and not _any_type_declined(hashed):
-            UserAccount.objects.filter(
-                pk=account_pk, marketing_opted_out_at__isnull=False
-            ).update(marketing_opted_out_at=None)
-    return marketing_preferences(address)
+    for type_key, enabled in choices.items():
+        email_type = registry.get(type_key)
+        if enabled:
+            _allow_marketing_type(hashed, email_type)
+        else:
+            _decline_marketing_type(hashed, email_type)
+    if account is not None and not _any_type_declined(hashed):
+        UserAccount.objects.filter(
+            pk=account.pk, marketing_opted_out_at__isnull=False
+        ).update(marketing_opted_out_at=None)
 
 
 def dispatch_confirmation(subscription: UserSubscription) -> None:

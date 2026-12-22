@@ -337,22 +337,43 @@ old pods do not know it. Until the last one exits:
 
 ### When the address changes
 
-`user.services.subscription.carry_opt_outs(old, new)` gives the new address the
-rows of the old one, in the transaction that changes it. It is called by
 `AddressOwnerModel.save` (`src/user/models/address_owner.py`), the base of
-`UserAccount` and `Order`, so every path comes through it: allauth's correction
-of a sign-up's address (`POST /_allauth/app/v1/account/email` before the code is
-answered), the change of an account's email once the new address is proven, a
-superuser's edit in the admin, and an order's email corrected in the admin or
-through the order API.
+`UserAccount` and `Order`, gives the new address what goes along, in the
+transaction that changes it, so every path comes through it. How much depends on
+whether the person proved that the new address is theirs:
 
+| The change | What goes along | By |
+|---|---|---|
+| An account's email moves to an address the account verified (allauth's change of email, once its code is answered) | every row of the old address | `subscription.carry_opt_outs` |
+| Any other: a sign-up's address corrected before its code is answered (`POST /_allauth/app/v1/account/email`), an account's edited by a superuser, an order's edited by its buyer or by staff | only `*without_consent`, and only when that order or account recorded it itself | `subscription.carry_own_refusal` |
+
+- **Recorded itself** is read off the row: written at or after the order or
+  account was created, with the source `checkout` for an order, `signup` or
+  `checkout` for an account. A refusal the address held before keeps its first
+  date when it is refused again, so it does not go along.
+- An edited address proves nothing about either mailbox. A wider carry would show
+  one person's choices in another's preferences (type a stranger's address, then
+  correct it to yours), and would withdraw a consent the owner of the new address
+  gave elsewhere, such as a guest's tick for the checkout reminder: so never `*`
+  and never a type's own row.
 - It only adds. A row the new address has stands, and of two rows of one scope
   only the types both except stay excepted.
 - The old address keeps its rows: a mistyped one may be somebody else's, and a
   refusal only stops mail. A carried row keeps the date and the source.
+- The old address is the one the row holds once it is locked, not the one the
+  instance was read with, so of two saves at once the second leaves the address
+  the first one wrote.
 - A queryset `update()` carries nothing: erasing a person's data uses it.
-- A correction to an address that already has an account carries nothing,
-  because allauth changes nothing then and answers the same.
+- A sign-up corrected to an address that has an account carries nothing: allauth
+  changes nothing then, and answers the same.
+
+### Lock order
+
+An account, then the opt-outs of its address: the preferences, an unsubscribe from
+everything, a refusal at the checkout and a change of address all take the
+account's row first (`subscription.lock_account`), and use the address it has once
+locked. At the checkout the account comes right after the cart
+([`creation.md`](../order/creation.md)).
 
 ### Refusing where the address is collected
 
@@ -362,7 +383,7 @@ in every message. Order creation and every sign-up take that refusal:
 
 | Where | Field | Written by | `source` |
 |---|---|---|---|
-| `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email and, signed in, the account's too | `checkout` |
+| `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email and, signed in, the buyer's account's too, whoever the order belongs to | `checkout` |
 | `POST /_allauth/app/v1/auth/signup`, `.../auth/webauthn/signup`, `.../auth/provider/signup`, and allauth's own pages | `marketing_opt_out` (optional boolean) | `user.signup_form.StoreSignupForm.signup`, for the account's email | `signup` |
 | any request that creates an account, `POST /_allauth/app/v1/auth/provider/token` included | the header `X-Marketing-Opt-Out: 1` | the same form, or `user.adapter.SocialAccountAdapter.save_user` when the sign-up needs no form | `signup` |
 

@@ -7,7 +7,7 @@ and a transactional mail asks the address to confirm it; only the click
 must change nothing) activates it. The click proves the inbox is the
 requester's, and is fresh consent: an opt-out the address made from this
 alert's type is lifted with it, through the one lifting writer
-(``user.services.subscription.set_marketing_preferences``).
+(``user.services.subscription.set_address_preferences``).
 
 The request itself never tells anyone what it found:
 ``ProductAlertViewSet.create`` answers every guest the same 202 and hands
@@ -37,9 +37,8 @@ from core.utils.tenant_urls import get_tenant_frontend_url
 from emails import optout
 from emails.registry import registry
 from product.models.alert import ProductAlert, ProductAlertKind
-from user.models.account import UserAccount
 from user.models.subscription import CONFIRMATION_TTL, ConfirmOutcome
-from user.services.subscription import set_marketing_preferences
+from user.services.subscription import set_address_preferences
 
 logger = logging.getLogger(__name__)
 
@@ -237,13 +236,8 @@ def confirm_guest_alert(
         alert.is_active = True
         alert.confirmed_at = timezone.now()
         alert.save(update_fields=["is_active", "confirmed_at", "updated_at"])
-        set_marketing_preferences(
+        set_address_preferences(
             alert.email,
-            account_pk=UserAccount.objects.filter(
-                email__same_mailbox=alert.email
-            )
-            .values_list("pk", flat=True)
-            .first(),
             choices={ALERT_EMAIL_TYPES[ProductAlertKind(alert.kind)]: True},
         )
     return ConfirmOutcome.CONFIRMED, alert

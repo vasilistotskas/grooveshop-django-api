@@ -934,6 +934,43 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 100,
     },
     {
+        "name": "LOYALTY_REFERRAL_REFERRER_POINTS",
+        "type": "int",
+        "value": 0,
+        "description": (
+            "Points a customer earns when a friend who signed up with their "
+            "referral link completes a first order. 0: none. With this and "
+            "LOYALTY_REFERRAL_FRIEND_POINTS both 0, referral rewards are off."
+        ),
+    },
+    {
+        "name": "LOYALTY_REFERRAL_FRIEND_POINTS",
+        "type": "int",
+        "value": 0,
+        "description": (
+            "Points the invited friend earns when their first order "
+            "completes. 0: none."
+        ),
+    },
+    {
+        # What bounds invented accounts, with the checks of
+        # ``loyalty.referrals._refusal``: a new email address costs nothing.
+        "name": "LOYALTY_REFERRAL_MAX_FRIENDS",
+        "type": "int",
+        "value": 20,
+        "description": (
+            "How many friends one customer is rewarded for. After that the "
+            "friends still earn their own points and the customer earns no "
+            "more. A friend whose order was refunded in full stops counting "
+            "only if all the points came back, the customer's and the "
+            "friend's. Nobody is paid when the order went to an address the "
+            "customer uses, or to one a rewarded friend's order already went "
+            "to: same country, postcode, street and number. Lockers, "
+            "pickup points and addresses without a street number are not "
+            "compared."
+        ),
+    },
+    {
         "name": "LOYALTY_REDEMPTION_RATIO_EUR",
         "type": "decimal",
         "value": 100.0,

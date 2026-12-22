@@ -44,8 +44,8 @@ from django.utils import timezone
 from cart.models import (
     Cart,
     CartItem,
-    CheckoutReminderConsent,
     CheckoutVisit,
+    ReminderConsent,
 )
 from cart.services import CartService
 from core import store_settings
@@ -227,9 +227,9 @@ def ended_visits() -> QuerySet[CheckoutVisit]:
     )
 
 
-def expired_consents() -> QuerySet[CheckoutReminderConsent]:
+def expired_consents() -> QuerySet[ReminderConsent]:
     """The proofs whose ``GUEST_SEQUENCE_REST`` is over."""
-    return CheckoutReminderConsent.objects.filter(
+    return ReminderConsent.objects.filter(
         last_sent_at__lte=timezone.now() - GUEST_SEQUENCE_REST
     )
 
@@ -316,7 +316,7 @@ def _had_its_sequence(address: str, sequence: uuid.UUID, now: datetime) -> bool:
     """Whether a guest's *address* was reminded in another sequence than
     *sequence* within ``GUEST_SEQUENCE_REST`` and did not order since."""
     reminded_at = (
-        CheckoutReminderConsent.objects.filter(
+        ReminderConsent.objects.filter(
             address_hash=optout.address_hash(address),
             last_sent_at__gt=now - GUEST_SEQUENCE_REST,
         )
@@ -377,9 +377,7 @@ class DueReminder:
         if self.last or not went_out:
             self._visit().delete()
         if not went_out and self.sent_before is None:
-            CheckoutReminderConsent.objects.filter(
-                sequence=self.sequence
-            ).delete()
+            ReminderConsent.objects.filter(sequence=self.sequence).delete()
 
 
 def carts_to_check(hours: Sequence[int], now: datetime) -> list[int]:
@@ -489,7 +487,7 @@ def _spend_guest_sequence(visit: CheckoutVisit, now: datetime) -> bool:
     ):
         if _had_its_sequence(visit.email, visit.sequence, now):
             return False
-        CheckoutReminderConsent.objects.update_or_create(
+        ReminderConsent.objects.update_or_create(
             sequence=visit.sequence,
             consented_at=visit.consented_at,
             defaults={

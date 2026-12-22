@@ -469,7 +469,7 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   placed, after the last step, after a step that could not go out, at sign-in,
   in the same transaction as an opt-out (`src/cart/signals.py`), and when the
   reminders' time is over.
-- **The proof** (`cart.CheckoutReminderConsent`) is written with a guest's first
+- **The proof** (`cart.ReminderConsent`) is written with a guest's first
   reminder: the consent and the address's keyed hash, no address and no cart. It
   is deleted `GUEST_SEQUENCE_REST` (30 days) after the last reminder it was used
   for, as the newsletter deletes a sign-up nobody confirmed. A consent nobody was

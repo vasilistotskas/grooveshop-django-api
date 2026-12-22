@@ -20,7 +20,7 @@ from rest_framework.test import APIClient
 from cart import checkout_reminder
 from cart.checkout_reminder import REMINDER_EMAIL, GuestConsent
 from cart.factories import CartFactory
-from cart.models import Cart, CheckoutReminderConsent, CheckoutVisit
+from cart.models import Cart, CheckoutVisit, ReminderConsent
 from cart.tasks import purge_ended_checkout_visits
 from cart.throttles import CheckoutReminderThrottle
 from emails import optout
@@ -292,16 +292,16 @@ class TestTheReminders:
 
     def test_the_proof_of_the_consent_stays_without_the_address(self, cart):
         visit = leave(cart)
-        assert not CheckoutReminderConsent.objects.exists()
+        assert not ReminderConsent.objects.exists()
         run()
         later(visit, hours=23)
         run()
 
-        proof = CheckoutReminderConsent.objects.get()
+        proof = ReminderConsent.objects.get()
         assert proof.address_hash == optout.address_hash(ADDRESS)
         assert (proof.language, proof.consent_text) == ("en", SENTENCE)
         assert proof.consented_at == visit.consented_at
-        assert ADDRESS not in str(CheckoutReminderConsent.objects.values())
+        assert ADDRESS not in str(ReminderConsent.objects.values())
 
     def test_no_proof_is_kept_when_nothing_was_sent(
         self, cart, switch_reminders_off
@@ -309,7 +309,7 @@ class TestTheReminders:
         leave(cart)
         switch_reminders_off()
         assert run() == 0
-        assert not CheckoutReminderConsent.objects.exists()
+        assert not ReminderConsent.objects.exists()
 
     def test_the_proof_goes_after_thirty_days_whatever_the_store_sends(
         self, cart
@@ -318,7 +318,7 @@ class TestTheReminders:
         run()
         set_reminder_hours()
         purge_ended_checkout_visits.run()
-        proofs = CheckoutReminderConsent.objects.all()
+        proofs = ReminderConsent.objects.all()
         now = timezone.now()
 
         proofs.update(last_sent_at=now - timedelta(days=29, hours=23))
@@ -379,13 +379,13 @@ class TestTheReminders:
         assert run() == 1
         assert not CheckoutVisit.objects.filter(pk=other.pk).exists()
 
-        CheckoutReminderConsent.objects.update(
+        ReminderConsent.objects.update(
             last_sent_at=timezone.now() - timedelta(days=29)
         )
         assert tick(Cart.objects.create()).status_code == 204
         assert CheckoutVisit.objects.count() == 1, "it was stored again"
 
-        CheckoutReminderConsent.objects.update(
+        ReminderConsent.objects.update(
             last_sent_at=timezone.now() - timedelta(days=30)
         )
         leave(Cart.objects.create())
@@ -401,7 +401,7 @@ class TestTheReminders:
     def test_an_address_that_ordered_since_may_be_reminded_again(self, cart):
         leave(cart, hours_ago=25)
         assert run() == 1
-        CheckoutReminderConsent.objects.update(
+        ReminderConsent.objects.update(
             last_sent_at=timezone.now() - timedelta(days=3)
         )
         order = OrderFactory(num_order_items=0, user=None, email=ADDRESS)
@@ -623,4 +623,4 @@ class TestTheGuestsRights:
 
         counts = anonymise_and_delete_user(subject)
         assert counts["checkout_reminder_consents"] == 1
-        assert not CheckoutReminderConsent.objects.exists()
+        assert not ReminderConsent.objects.exists()

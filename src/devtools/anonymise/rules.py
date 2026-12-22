@@ -381,6 +381,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "loyalty.PointsTransaction": Scrub(
         user_fk="user", fields={"description": Kind.TEXT}
     ),
+    "loyalty.ReferralCode": Scrub(user_fk="user", fields={"code": Kind.CODE}),
     # ── gift cards and promotions ───────────────────────────────────
     "giftcard.GiftCard": Scrub(
         user_fk="issued_to",
@@ -480,7 +481,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # A reminder is owed to a real shopper: staging must not send one from
     # a restored copy.
     "cart.CheckoutVisit": Delete(),
-    "cart.CheckoutReminderConsent": Delete(),
+    "cart.ReminderConsent": Delete(),
     "emails.EmailOptOut": Delete(),
     "emails.EmailLog": Delete(),
     "emails.EmailEvent": Delete(),
@@ -663,6 +664,8 @@ NOT_PERSONAL: dict[str, str] = {
     **_exempt(
         "pseudonymous link to an account: it carries no identity of its "
         "own and the account is scrubbed",
+        "loyalty.Referral",
+        "loyalty.ReferralReward",
         "product.ProductFavourite",
         "product.ProductReview",
         "blog.BlogComment",

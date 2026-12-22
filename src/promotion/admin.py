@@ -1,5 +1,3 @@
-import secrets
-
 from django import forms
 from django.contrib import admin, messages
 from django.db.models import Count, Prefetch
@@ -26,6 +24,7 @@ from admin.export import ExportActionMixin
 from admin.filters import RelatedDropdownFilter
 from admin.responses import hx_redirect
 from core.cache.invalidation import mark_surface_stale
+from core.utils.codes import random_code
 from promotion.enum import BenefitType, TargetScope
 from promotion.models import (
     Promotion,
@@ -33,11 +32,9 @@ from promotion.models import (
     PromotionRedemption,
 )
 
-CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I
-
 
 def _generate_code(prefix: str, length: int) -> str:
-    random_part = "".join(secrets.choice(CODE_ALPHABET) for _ in range(length))
+    random_part = random_code(length)
     return f"{prefix}{random_part}" if prefix else random_part
 
 

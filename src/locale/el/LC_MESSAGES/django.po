@@ -7031,6 +7031,22 @@ msgstr "Οι προσφορές δωρεάν δώρου απαιτούν ποσ�
 msgid "Free-text additional information from BoxNow"
 msgstr "Ελεύθερο κείμενο με επιπλέον πληροφορίες από το BoxNow"
 
+msgid "Friend"
+msgstr "Φίλος"
+
+msgid "Friend referral"
+msgstr "Σύσταση φίλου"
+
+#, python-format
+msgid "Friend referral #%(id)s"
+msgstr "Σύσταση φίλου #%(id)s"
+
+msgid "Friend referrals"
+msgstr "Συστάσεις φίλων"
+
+msgid "Friend's points"
+msgstr "Πόντοι του φίλου"
+
 msgid "From"
 msgstr "Από"
 
@@ -7344,6 +7360,9 @@ msgstr "Λήψη των θεμάτων εγγραφής στα οποία είν
 
 msgid "Get the posts for the RSS feed"
 msgstr "Λήψη των άρθρων για το RSS feed"
+
+msgid "Get the shopper's referral code"
+msgstr "Λήψη του κωδικού σύστασης του πελάτη"
 
 msgid "Get the sibling products in this product's variant group, plus the variant axes (e.g. Colour, Memory) to render as selectors. Returns just the product itself when it has no variant group."
 msgstr "Λήψη των αδερφών προϊόντων στην ομάδα παραλλαγών αυτού του προϊόντος, καθώς και των αξόνων παραλλαγής (π.χ. Χρώμα, Μνήμη) προς εμφάνιση ως επιλογείς. Επιστρέφει μόνο το ίδιο το προϊόν όταν δεν έχει ομάδα παραλλαγών."
@@ -9836,6 +9855,13 @@ msgstr "Νέο μήνυμα από τη φόρμα επικοινωνίας"
 msgid "New contact form submission from {name}"
 msgstr "Νέο μήνυμα από τη φόρμα επικοινωνίας: {name}"
 
+msgid "New customer bonus"
+msgstr "Μπόνους νέου πελάτη"
+
+#, python-format
+msgid "New customer bonus reversed for order #%(order)s"
+msgstr "Ανάκληση του μπόνους νέου πελάτη για την παραγγελία #%(order)s"
+
 msgid "New customers"
 msgstr "Νέοι πελάτες"
 
@@ -10215,6 +10241,9 @@ msgstr "Δεν βρέθηκε."
 
 msgid "Not in Use"
 msgstr "Δεν χρησιμοποιείται"
+
+msgid "Not paid"
+msgstr "Δεν δόθηκε"
 
 msgid "Not printed"
 msgstr "Δεν εκτυπώθηκε"
@@ -11936,8 +11965,20 @@ msgstr "Οι πόντοι μπορούν να εξαργυρωθούν μόνο 
 msgid "Points can only be redeemed on a pending order."
 msgstr "Οι πόντοι μπορούν να εξαργυρωθούν μόνο σε παραγγελία σε εκκρεμότητα."
 
+#, python-format
+msgid "Points earned for %(product)s x%(quantity)s"
+msgstr "Πόντοι για %(product)s x%(quantity)s"
+
+#, python-format
+msgid "Points expired from transaction %(transaction)s"
+msgstr "Λήξη των πόντων της συναλλαγής %(transaction)s"
+
 msgid "Points have already been redeemed for this order."
 msgstr "Οι πόντοι έχουν ήδη εξαργυρωθεί για αυτή την παραγγελία."
+
+#, python-format
+msgid "Points reversed for order #%(order)s"
+msgstr "Ανάκληση των πόντων της παραγγελίας #%(order)s"
 
 msgid "Poll a gift card purchase's payment status"
 msgstr "Έλεγχος κατάστασης πληρωμής αγοράς δωροκάρτας"
@@ -12902,6 +12943,14 @@ msgstr "Εξαργύρωση"
 msgid "Redeem loyalty points"
 msgstr "Εξαργύρωση πόντων Loyalty"
 
+#, python-format
+msgid "Redeemed %(points)s points for %(discount)s %(currency)s discount"
+msgstr "Εξαργύρωση %(points)s πόντων για έκπτωση %(discount)s %(currency)s"
+
+#, python-format
+msgid "Redeemed points restored for order #%(order)s"
+msgstr "Επιστροφή των πόντων που εξαργυρώθηκαν στην παραγγελία #%(order)s"
+
 msgid "Redemptions"
 msgstr "Εξαργυρώσεις"
 
@@ -12933,8 +12982,35 @@ msgctxt "order source type"
 msgid "Referral"
 msgstr "Παραπομπή"
 
+msgid "Referral Code"
+msgstr "Κωδικός σύστασης"
+
+msgid "Referral Codes"
+msgstr "Κωδικοί σύστασης"
+
+msgid "Referral reward"
+msgstr "Επιβράβευση σύστασης"
+
+msgid "Referral reward taken back"
+msgstr "Ανάκληση της επιβράβευσης σύστασης"
+
+msgid "Referral rewards"
+msgstr "Επιβραβεύσεις συστάσεων"
+
+msgid "Referral welcome reward"
+msgstr "Επιβράβευση πρώτης παραγγελίας μετά από σύσταση"
+
+msgid "Referral welcome reward taken back"
+msgstr "Ανάκληση της επιβράβευσης πρώτης παραγγελίας μετά από σύσταση"
+
+msgid "Referrer"
+msgstr "Πελάτης που έκανε τη σύσταση"
+
 msgid "Referrer host"
 msgstr "Ιστότοπος παραπομπής"
+
+msgid "Referrer's points"
+msgstr "Πόντοι για τη σύσταση"
 
 msgid "Refreshed"
 msgstr "Ανανεώθηκε"
@@ -13637,6 +13713,10 @@ msgstr "Αναθεωρήσεις"
 
 msgid "Reward Products"
 msgstr "Προϊόντα ανταμοιβής"
+
+#, python-format
+msgid "Reward of friend referral #%(id)s"
+msgstr "Επιβράβευση της σύστασης φίλου #%(id)s"
 
 msgid "Rewrite backup"
 msgstr "Αντίγραφο πριν από επανεγγραφή"
@@ -15437,6 +15517,18 @@ msgstr "Ετικέτες"
 msgid "Take back a guest's consent to checkout reminders"
 msgstr "Ανάκληση της συγκατάθεσης επισκέπτη για υπενθυμίσεις ολοκλήρωσης αγοράς"
 
+msgid "Taken back after a refund"
+msgstr "Ανακλήθηκε μετά από επιστροφή χρημάτων"
+
+msgid "Taken back at"
+msgstr "Ανακλήθηκε στις"
+
+msgid "Taken back from the friend"
+msgstr "Ανακλήθηκαν από τον φίλο"
+
+msgid "Taken back from the referrer"
+msgstr "Ανακλήθηκαν από τον πελάτη που έκανε τη σύσταση"
+
 msgid "Takes your card payment: receives the card details you enter in its form (the store never sees them), the amount and the order's details."
 msgstr "Εκτελεί την πληρωμή σας με κάρτα: λαμβάνει τα στοιχεία της κάρτας που καταχωρίζετε στη φόρμα του (το κατάστημα δεν τα βλέπει ποτέ), το ποσό και τα στοιχεία της παραγγελίας."
 
@@ -15973,6 +16065,12 @@ msgstr "Ο πελάτης πλήρωσε περισσότερα από την α
 msgid "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 msgstr "Ο πελάτης ενημερώθηκε ότι έγινε επιστροφή: επιστρέψτε του τα χρήματα με άλλον τρόπο ή επαναλάβετε την επιστροφή όταν αρθεί η αιτία. Η πίστωση δωροκάρτας και οι πόντοι που αποδεσμεύτηκαν γι' αυτήν παραμένουν."
 
+msgid "The customer who signed up with the code."
+msgstr "Ο πελάτης που έκανε εγγραφή με τον κωδικό."
+
+msgid "The customer whose code it was."
+msgstr "Ο πελάτης στον οποίο ανήκει ο κωδικός."
+
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "Η ημέρα στην οποία ανήκει το κόστος (η ημερομηνία του τιμολογίου), που καθορίζει τον μήνα της αναφοράς κέρδους όπου μετράει."
 
@@ -16089,6 +16187,18 @@ msgid "The following %(counter)s shipment has shown no tracking movement for %(t
 msgid_plural "The following %(counter)s shipments have shown no tracking movement for %(threshold_days)s+ days:"
 msgstr[0] "Η ακόλουθη %(counter)s αποστολή δεν έχει δείξει κίνηση παρακολούθησης για %(threshold_days)s+ ημέρες:"
 msgstr[1] "Οι ακόλουθες %(counter)s αποστολές δεν έχουν δείξει κίνηση παρακολούθησης για %(threshold_days)s+ ημέρες:"
+
+msgid "The friend and the referrer use the same email address"
+msgstr "Ο φίλος και ο πελάτης που έκανε τη σύσταση χρησιμοποιούν την ίδια διεύθυνση email"
+
+msgid "The friend had already ordered from the store"
+msgstr "Ο φίλος είχε ήδη παραγγείλει από το κατάστημα"
+
+msgid "The friend has no verified email address"
+msgstr "Ο φίλος δεν έχει επιβεβαιωμένη διεύθυνση email"
+
+msgid "The friend's first completed order."
+msgstr "Η πρώτη ολοκληρωμένη παραγγελία του φίλου."
 
 msgid "The gift card cannot be used."
 msgstr "Η δωροκάρτα δεν μπορεί να χρησιμοποιηθεί."
@@ -16336,6 +16446,18 @@ msgstr "Το σύνολο της παραγγελίας άλλαξε. Ελέγξ
 msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "Το σύνολο της παραγγελίας είναι κάτω από το ελάχιστο {minimum} αυτής της βαθμίδας χονδρικής."
 
+msgid "The order was refunded or charged back"
+msgstr "Τα χρήματα της παραγγελίας επιστράφηκαν ή αντιλογίστηκαν από την τράπεζα"
+
+msgid "The order was wholesale and earns no points"
+msgstr "Η παραγγελία ήταν χονδρικής και δεν δίνει πόντους"
+
+msgid "The order went to an address the referrer uses"
+msgstr "Η παραγγελία στάλθηκε σε διεύθυνση που χρησιμοποιεί ο πελάτης που έκανε τη σύσταση"
+
+msgid "The order went to the address of another friend already rewarded"
+msgstr "Η παραγγελία στάλθηκε στη διεύθυνση άλλου φίλου που έχει ήδη επιβραβευτεί"
+
 msgid "The order's UUID. Required when the order belongs to a guest (no account); ignored for signed-in owners and store staff."
 msgstr "Το UUID της παραγγελίας. Απαιτείται όταν η παραγγελία ανήκει σε επισκέπτη (χωρίς λογαριασμό)· αγνοείται για συνδεδεμένους ιδιοκτήτες και προσωπικό του καταστήματος."
 
@@ -16560,6 +16682,12 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
 
+msgid "The referrer deleted their account"
+msgstr "Ο πελάτης που έκανε τη σύσταση διέγραψε τον λογαριασμό του"
+
+msgid "The referrer had already been rewarded for as many friends as the store allows"
+msgstr "Ο πελάτης που έκανε τη σύσταση είχε ήδη επιβραβευτεί για όσους φίλους επιτρέπει το κατάστημα"
+
 msgid "The refund amount must be greater than zero."
 msgstr "Το ποσό επιστροφής πρέπει να είναι μεγαλύτερο από το μηδέν."
 
@@ -16683,6 +16811,9 @@ msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, �
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
+
+msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
+msgstr "Ο κωδικός του συνδεδεμένου πελάτη, ο σύνδεσμος για κοινοποίηση και όσα έχει κερδίσει. 404 με κωδικό referral_off όσο το κατάστημα δεν επιβραβεύει τις συστάσεις."
 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "Το μυστικό υπογραφής του webhook endpoint της δικής σας ομάδας Resend, για την επαλήθευση των συμβάντων παράδοσης που στέλνει. Μυστικό. Κενό για κατάστημα στην ομάδα της πλατφόρμας."
@@ -17239,6 +17370,9 @@ msgstr "Το κατάστημα δεν παραδίδει σε αυτή τη χ�
 
 msgid "This store does not deliver to this region."
 msgstr "Το κατάστημα δεν παραδίδει σε αυτή την περιφέρεια."
+
+msgid "This store does not reward referrals."
+msgstr "Αυτό το κατάστημα δεν επιβραβεύει τις συστάσεις."
 
 #, python-format
 msgid "This store has no block called %(type)s."
@@ -18537,6 +18671,9 @@ msgstr "ΤΙ ΘΑ ΛΑΒΕΤΕ"
 msgid "Waiting for approval"
 msgstr "Σε αναμονή έγκρισης"
 
+msgid "Waiting for the friend's first order"
+msgstr "Αναμονή της πρώτης παραγγελίας του φίλου"
+
 msgid "Waiting for wholesale prices"
 msgstr "Περιμένουν τιμές χονδρικής"
 
@@ -18855,6 +18992,9 @@ msgstr "Πότε το δέμα έφυγε ενώ η απόδειξη, που φ�
 msgid "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 msgstr "Πότε παύει να ισχύει ο τελευταίος σύνδεσμος ή η τελευταία συνεδρία πληρωμής που άνοιξε για αυτή την παραγγελία. Το απόθεμα παραμένει δεσμευμένο μέχρι τότε (συν ένα σύντομο περιθώριο), και μετά η παραγγελία ακυρώνεται αν παραμένει απλήρωτη. Κενό μέχρι να ανοίξει πληρωμή."
 
+msgid "When the points were taken back because the order was refunded in full."
+msgstr "Πότε ανακλήθηκαν οι πόντοι επειδή τα χρήματα της παραγγελίας επιστράφηκαν ολόκληρα."
+
 msgid "When the product was favourited"
 msgstr "Πότε προστέθηκε το προϊόν στα αγαπημένα"
 
@@ -19028,6 +19168,9 @@ msgstr "Γιατί δεν μπόρεσε να δημοσιευτεί: [{path, co
 
 msgid "Why it is rejected"
 msgstr "Γιατί απορρίπτεται"
+
+msgid "Why it was not paid"
+msgstr "Γιατί δεν δόθηκε"
 
 msgid "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 msgstr "Γιατί απορρίπτεται ο κωδικός, από το λεξιλόγιο εκπτώσεων του ACP (discount_code_expired, discount_code_minimum_not_met, …). Null όταν ο κωδικός είναι επιλέξιμος."
@@ -21447,9 +21590,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Place or district (optional)"
 #~ msgstr "Τόπος ή περιοχή (προαιρετικό)"
 
-#~ msgid "Please provide a valid email address"
-#~ msgstr "Παρακαλούμε δώστε μια έγκυρη διεύθυνση email"
-
 #, python-format
 #~ msgid "Points amount %(val)d is out of range (must be between -10000 and 10000)."
 #~ msgstr "Το ποσό πόντων %(val)d είναι εκτός εύρους (πρέπει να είναι μεταξύ -10000 και 10000)."
@@ -21570,15 +21710,15 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Refunded before"
 #~ msgstr "Είχαν ήδη επιστραφεί"
 
+#~ msgid "Reminder Count"
+#~ msgstr "Πλήθος υπενθυμίσεων"
+
 #~ msgid "Reminder for pending orders after 24 hours"
 #~ msgstr "Υπενθύμιση για παραγγελίες σε εκκρεμότητα μετά από 24 ώρες"
 
 #, python-brace-format
 #~ msgid "Reminder: Complete Your Order #{order_id}"
 #~ msgstr "Υπενθύμιση: ολοκληρώστε την παραγγελία σας #{order_id}"
-
-#~ msgid "Reminders sent"
-#~ msgstr "Υπενθυμίσεις που στάλθηκαν"
 
 #~ msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 #~ msgstr "Αφαιρεί τη διεύθυνση από τη λίστα αποκλεισμών του παρόχου email και από αυτήν εδώ και μετά της στέλνει ένα δοκιμαστικό email. Κάντε το όταν το γραμματοκιβώτιο υπάρχει και δέχεται email: αν απορρίψει τη δοκιμή, ο πάροχος την αποκλείει ξανά και η προειδοποίηση επιστρέφει. Η δοκιμή μετρά στις δοκιμαστικές αποστολές σας της ώρας."
@@ -21840,9 +21980,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgstr ""
 #~ "Ευχαριστούμε που χρησιμοποιείτε το %(site_name)s!\n"
 #~ "%(site_domain)s"
-
-#~ msgid "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
-#~ msgstr "Η διεύθυνση στην οποία ο επισκέπτης συμφώνησε να λάβει υπενθύμιση. Κενή για λογαριασμό, που λαμβάνει το email στη δική του διεύθυνση."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "Οι εφαρμοσμένες εκπτώσεις και δωροκάρτες καλύπτουν ολόκληρο το σύνολο· δεν απαιτείται payment intent."

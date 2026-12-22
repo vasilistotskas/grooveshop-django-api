@@ -337,11 +337,13 @@ cross-service views are `grooveshop-docs/src/dev/flows/promotions-and-gift-cards
 
 ### `loyalty/`
 
-`LoyaltyTier` (translatable), `PointsTransaction` and `LoyaltyPause`.
+`LoyaltyTier` (translatable), `PointsTransaction`, `LoyaltyPause`, and for
+referral rewards `ReferralCode`, `Referral` and `ReferralReward`.
 `src/loyalty/services.py` awards and reverses points,
-`src/loyalty/signals.py` reacts to order events and
-`src/loyalty/tasks.py` expires points. It has no doc in this repository;
-the cross-service view is
+`src/loyalty/referrals.py` pays a customer and the friend they invited
+([`docs/loyalty-referrals.md`](loyalty-referrals.md)),
+`src/loyalty/signals.py` reacts to order events and signups, and
+`src/loyalty/tasks.py` expires points. The cross-service view is
 `grooveshop-docs/src/dev/flows/loyalty.md`.
 
 ### `shipping/`, `shipping_acs/`, `shipping_boxnow/`

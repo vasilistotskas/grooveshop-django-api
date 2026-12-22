@@ -61,7 +61,7 @@ class CheckoutVisit(ReminderConsentModel):
     A guest's cart has a row only when they ticked the checkout's marketing
     box, and it goes with the last reminder too: the address is kept for the
     reminders alone. What stays after a reminder went out is
-    :class:`CheckoutReminderConsent`.
+    :class:`ReminderConsent`.
 
     The database holds no constraint from a visit to its cart
     (``db_constraint=False``). The release from before this table deletes a
@@ -129,7 +129,7 @@ class CheckoutVisit(ReminderConsentModel):
         return f"{self.cart_id}: {self.checkout_at:%Y-%m-%d %H:%M}"
 
 
-class CheckoutReminderConsent(ReminderConsentModel):
+class ReminderConsent(ReminderConsentModel):
     """The proof that a guest agreed to a reminder that went out.
 
     Written with the first reminder of a sequence, never for a guest who was
@@ -152,9 +152,8 @@ class CheckoutReminderConsent(ReminderConsentModel):
                 name="cart_reminder_consent_once",
             )
         ]
-        # Not the mixin's: nothing reads the proofs by those times, and the
-        # names it makes of this class are too long (``models.E034``).
         indexes = [
+            *TimeStampMixinModel.Meta.indexes,
             BTreeIndex(
                 fields=["address_hash", "last_sent_at"],
                 name="cart_reminder_consent_addr_ix",

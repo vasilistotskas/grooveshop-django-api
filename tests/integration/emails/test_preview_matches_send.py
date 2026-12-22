@@ -1,7 +1,7 @@
 """The admin preview of an order email IS the email that order is sent.
 
 The subject and the context are built by the registered email type
-(``order.emails``) and rendered by ``emails.render.render``, the function
+(``order.emails``, a package) and rendered by ``emails.render.render``, the function
 the sending pipeline and the preview (``emails.preview``) both call.
 
 Each test sends the real email through its real task, previews the same

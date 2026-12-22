@@ -13,7 +13,8 @@ from emails.preview import build_preview
 from emails.recipients import Recipient
 from emails.registry import registry
 from emails.render import render
-from order.emails import REVIEW_FORM_FRAGMENT, _review_links
+from order.emails.context import REVIEW_FORM_FRAGMENT
+from order.emails.customer import _review_links
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory

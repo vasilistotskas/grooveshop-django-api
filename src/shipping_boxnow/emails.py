@@ -1,7 +1,7 @@
 """The BOX NOW emails: their types, builders and samples.
 
 The customer's mail when the parcel arrives at the locker, an order email
-declared through ``order.emails.shipment_email``. ``emails.EmailsConfig``
+declared through ``order.emails.customer.shipment_email``. ``emails.EmailsConfig``
 imports this module at boot; ``shipping_boxnow.tasks`` chooses WHEN to
 send.
 """
@@ -15,7 +15,7 @@ from django.utils.translation import gettext_noop
 
 from emails.gates import CarrierGate
 from emails.types import RenderEnv
-from order.emails import shipment_email
+from order.emails.customer import shipment_email
 from order.models import Order
 from order.storefront_links import order_page_url
 from shipping_boxnow.models import BoxNowLocker, BoxNowShipment

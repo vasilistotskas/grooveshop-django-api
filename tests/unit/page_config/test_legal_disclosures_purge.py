@@ -17,6 +17,7 @@ from extra_settings.models import Setting
 from page_config.cache_surfaces import SURFACES
 from page_config.models import ContentPage
 from page_config.tasks import purge_legal_disclosures
+from tests.utils.checkout_reminders import set_reminder_hours
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -45,11 +46,27 @@ def in_a_store(bind_tenant_and_schema):
 
 @pytest.mark.usefixtures("in_a_store")
 @pytest.mark.parametrize(
-    "name", ["INVOICE_SELLER_NAME", "DATA_PROTECTION_OFFICER_CONTACT"]
+    "name",
+    [
+        "INVOICE_SELLER_NAME",
+        "DATA_PROTECTION_OFFICER_CONTACT",
+        "OLD_GUEST_CART_CLEANUP_DAYS",
+        "CART_ENABLED",
+        "CATALOGUE_ENABLED",
+        "CUSTOMER_ACCOUNTS_ENABLED",
+    ],
 )
 def test_a_setting_the_pages_state_purges_them(name):
     with patch(STALE) as stale:
         _write(name, "Acme")
+
+    assert stale.call_args_list == [call(ContentPage)]
+
+
+@pytest.mark.usefixtures("in_a_store")
+def test_the_checkout_reminder_hours_purge_them():
+    with patch(STALE) as stale:
+        set_reminder_hours(1, 24)
 
     assert stale.call_args_list == [call(ContentPage)]
 
@@ -113,13 +130,15 @@ def test_a_tenant_save_that_leaves_the_services_alone_purges_nothing():
     ] == []
 
 
-def test_the_page_surface_follows_the_pay_ways_and_carriers():
+def test_the_page_surface_follows_the_pay_ways_carriers_and_email_switches():
     (surface,) = [
         surface
         for surface in SURFACES
         if "page_config.ContentPage" in surface.invalidated_by
     ]
 
-    assert {"pay_way.PayWay", "shipping.ShippingProvider"} <= set(
-        surface.invalidated_by
-    )
+    assert {
+        "emails.EmailSwitch",
+        "pay_way.PayWay",
+        "shipping.ShippingProvider",
+    } <= set(surface.invalidated_by)

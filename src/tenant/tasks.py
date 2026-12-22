@@ -421,6 +421,16 @@ def fanout_purge_expired_admin_log_entries():
     )
 
 
+# Files a store's pages stopped showing, its customers' old photos among
+# them: a deletion that does not wait for a SUSPENDED store to return.
+@celery_app.task(base=TenantTask)
+def fanout_purge_unreferenced_files():
+    return run_for_all_tenants(
+        "core.tasks.purge_unreferenced_files",
+        include_suspended=True,
+    )
+
+
 # The email log holds a masked address and the subject of every mail, so
 # it reaches SUSPENDED tenants too.
 @celery_app.task(base=TenantTask)

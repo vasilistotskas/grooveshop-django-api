@@ -43,6 +43,9 @@ from order.factories.order import OrderFactory
 from order.models import Invoice, Order, OrderHistory, RetailCredit
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
+from order.tasks.credit_receipts import (
+    send_credit_email,
+)
 from order.tasks.email import (
     send_admin_new_order_email,
     send_dispute_notification_email,
@@ -51,8 +54,10 @@ from order.tasks.email import (
     send_refund_confirmation_email,
     send_shipping_notification_email,
 )
-from order.tasks.fiscal import send_credit_email, send_invoice_email
 from order.tasks.periodic import send_review_request_emails
+from order.tasks.receipts import (
+    send_invoice_email,
+)
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
@@ -177,7 +182,7 @@ def _store(settings, language):
             owner_email=STORE_INBOX,
         )
     )
-    with patch("order.emails.order_email_strip", return_value=None):
+    with patch("order.emails.customer.order_email_strip", return_value=None):
         yield
     unbind_store_tenant(previous)
     mail.outbox.clear()
@@ -438,7 +443,7 @@ class TestCustomerOrderEmails:
         credit.document_file.save("credit.pdf", ContentFile(b"%PDF-1.4"))
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4",
         ):
             assert send_credit_email.run(credit.id) is True

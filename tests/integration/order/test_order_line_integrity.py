@@ -26,7 +26,9 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from djmoney.money import Money
 
-from order.accounting.invoicing import _render_items
+from order.accounting.receipt_render import (
+    _render_items,
+)
 from order.admin.order import OrderAdmin
 from order.admin.order_inlines import OrderItemInline
 from order.admin.order_item import OrderItemAdmin

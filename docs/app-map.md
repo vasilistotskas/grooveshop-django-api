@@ -65,7 +65,7 @@ named here, and when a path named here does not exist.
 ### `core/`
 
 Shared infrastructure. Models: `Translation` (the database overlay of the
-translation catalogue), `SweepCursor` and `CachePurgeLog`
+translation catalogue), `SweepCursor`, `UnreferencedFile` and `CachePurgeLog`
 (`src/core/cache/models.py`). It owns:
 
 - the abstract models (`src/core/models.py`) and the custom fields
@@ -85,8 +85,9 @@ translation catalogue), `SweepCursor` and `CachePurgeLog`
   (`src/core/monitored_task.py`), `OrderEventSenderTask` and
   `mark_order_event_log_failed` (`src/core/order_event_log.py`), the system
   tasks (`src/core/tasks.py`),
-  the retry sets (`src/core/retry.py`) and the retention helper
-  (`src/core/retention.py`);
+  the retry sets (`src/core/retry.py`), the retention helper
+  (`src/core/retention.py`) and the sweep of uploaded files nothing uses
+  (`src/core/unreferenced_files.py`);
 - the cache backend (`src/core/cache_backend.py`) and the cache surface registry
   (`src/core/cache/`), with the surfaces no single app owns (settings,
   storefront pages, sitemap and SEO);
@@ -95,8 +96,8 @@ translation catalogue), `SweepCursor` and `CachePurgeLog`
 
 Read `docs/core-patterns.md`, `docs/client-ip.md`,
 `docs/error-contract.md`, `docs/image-uploads.md`, `docs/rich-text.md`,
-`docs/safe-fetch.md`, `docs/celery-results.md` and `docs/migrations.md`
-for the part you touch.
+`docs/safe-fetch.md`, `docs/unreferenced-files.md`,
+`docs/celery-results.md` and `docs/migrations.md` for the part you touch.
 
 ### `tenant/`
 
@@ -193,8 +194,8 @@ headless, mounted at `_allauth/` in `src/urls/__init__.py`; read
 ### `emails/`
 
 Every email the platform sends. An email is an `EmailType` declared by
-its app (`src/order/emails.py`, `src/user/emails.py` and the other
-`emails.py` modules) and sent only through `send_email`
+its app (`src/order/emails/`, `src/user/emails.py` and the other
+`emails` modules) and sent only through `send_email`
 (`src/emails/send.py`). Models: `EmailSwitch` (a store switches a type
 off), `EmailOptOut`, `EmailLog`, `EmailEvent` and `EmailSuppression`.
 Also the admin preview (`src/emails/preview.py`), the Resend webhook
@@ -282,7 +283,7 @@ and `src/order/inventory/reservations.py` (`StockReservations`: the holds),
 function, [`docs/order/withdrawal.md`](order/withdrawal.md)),
 `src/order/signals/handlers.py` (the side effects of a change),
 `src/order/webhooks/` (the Stripe receivers and the Viva webhook),
-`src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
+`src/order/tasks/`, `src/order/emails/`, `src/order/communications/notifications.py`
 (live toasts), `src/order/accounting/mydata/` and `src/order/views/`. The
 admin is the package `src/order/admin/`, one module per model admin (its
 forms in `forms.py`); `OrderAdmin` (`order.py`) is composed of mixins, one
@@ -418,8 +419,9 @@ legal documents: the platform's texts in Greek and English
 overwrites a merchant's edit: a rewrite is offered in the store's update
 review), the guard (`src/page_config/legal_guard.py`), the generated blocks
 that state the store's own setup (the seller, the cookie table, the data
-recipients; `src/page_config/legal_disclosures.py`, filled in when a page
-is read and when an order records it, through one reading, `served_text`)
+recipients, the checkout reminders; `src/page_config/legal_disclosures.py`,
+filled in when a page is read and when an order records it, through one
+reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a
 checkout legal page is served with (`contentHashes`). Pages and menus are the page builder's. Read
 `docs/order/creation-records.md` (section 3.6) for the acceptance an order

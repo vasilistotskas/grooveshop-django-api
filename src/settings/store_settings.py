@@ -227,9 +227,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "default: a store chooses to send this mail, and no checkout is "
             "recorded for it until it does. The emails go out once an hour "
             "and stop when the shopper orders. Only an account with an "
-            "earlier purchase or an active newsletter subscription gets "
-            "them, or a guest who ticked the box at the checkout, and nobody "
-            "who opted out of marketing email."
+            "earlier purchase gets them, or a guest who ticked the box at "
+            "the checkout, and nobody who opted out of marketing email."
         ),
     },
     {
@@ -579,6 +578,19 @@ EXTRA_SETTINGS_DEFAULTS = [
             "team's AI apps made, is DELETED. 0 keeps the whole "
             "history indefinitely. Entries already older than this are "
             "deleted on the next nightly run after you set it."
+        ),
+    },
+    {
+        "name": "UNREFERENCED_FILES_DELETE_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "When True, an uploaded image that every weekly check for 60 "
+            "days has found unused (it was replaced, or the product, post "
+            "or page that showed it was deleted) is DELETED. An image still "
+            "in the media library, in a text, in a page or in an older "
+            "version of one counts as used. Off, the check only counts such "
+            "files."
         ),
     },
     {

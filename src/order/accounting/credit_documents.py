@@ -15,7 +15,7 @@ document:
   the receipt still holds and no credit has covered.
 
 A refund recorded before the receipt existed has no document: the receipt
-is issued net of it (``order.accounting.invoicing.refunded_before_receipt``), so there
+is issued net of it (``order.accounting.receipt_rules.refunded_before_receipt``), so there
 is nothing to credit. A chargeback has one only when staff decided the goods
 came back (``ChargebackDecision``): the card network taking money back does
 not reverse the sale by itself, but a sale whose goods returned is reversed
@@ -63,7 +63,9 @@ from django.db import transaction
 from django.utils import timezone
 from djmoney.money import Money
 
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import records as credit_records
+from order.accounting.credit_allocation import reversals as credit_reversals
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import split_gross
 from order.checkout.discounts import allocate_capped, proportional_shares
@@ -86,7 +88,7 @@ from order.models.refund_attempt import (
 from order.models.retail_credit import CreditReason
 from order.payments.stored_value import StoredValues
 from tenant.celery import dispatch_on_commit
-lazy from order.tasks import fiscal as fiscal_tasks
+lazy from order.tasks import credit_receipts as credit_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -263,7 +265,7 @@ def request_credit_documents(order_id: int) -> None:
     registered, and each refund or chargeback is credited once."""
 
     if mydata_config.load_config().issues_automatically():
-        dispatch_on_commit(fiscal_tasks.issue_pending_credits, [order_id])
+        dispatch_on_commit(credit_tasks.issue_pending_credits, [order_id])
 
 
 def create_pending_credits(order_id: int) -> list[int]:
@@ -285,7 +287,7 @@ def create_pending_credits(order_id: int) -> list[int]:
             or not invoice.mydata_mark
             or invoice.mydata_status != MyDataStatus.CONFIRMED
             # Set aside to be canceled in myDATA: the order was canceled
-            # before its parcel left (``invoicing.hold_receipt_for_cancel``).
+            # before its parcel left (``receipt_rules.hold_receipt_for_cancel``).
             or invoice.cancel_requested_at is not None
         ):
             return created
@@ -307,14 +309,14 @@ def create_pending_credits(order_id: int) -> list[int]:
             # is credited for what stands (its allocation was scaled to it).
             amount = Decimal(
                 refund.amount.amount
-            ) - credit_allocation.reversed_of(refund)
+            ) - credit_reversals.reversed_of(refund)
             if amount <= 0:
                 continue
-            if not credit_allocation.is_refund_allocated(refund):
+            if not credit_records.is_refund_allocated(refund):
                 # Not decided yet (the room is held by a claim still in
                 # flight): credited once it is.
                 continue
-            allocation = credit_allocation.allocation_of_refund(refund)
+            allocation = credit_records.allocation_of_refund(refund)
             # Only what the receipt holds is credited: the part of a refund
             # that gave a duplicate payment back owes nothing.
             amount = min(amount, sum(allocation.values(), _ZERO))
@@ -357,7 +359,7 @@ def create_pending_credits(order_id: int) -> list[int]:
                     amount=returned,
                     reason=CreditReason.REFUND,
                     refund_attempt=attempt,
-                    allocation=credit_allocation.allocation_of(
+                    allocation=credit_records.allocation_of(
                         refund_attempt=attempt
                     ),
                 )
@@ -375,7 +377,7 @@ def create_pending_credits(order_id: int) -> list[int]:
         ).order_by("decision__decided_at", "id"):
             # What the dispute may credit was capped when staff decided
             # the goods came back (``allocate_order``).
-            allocation = credit_allocation.allocation_of(
+            allocation = credit_records.allocation_of(
                 decision=chargeback.decision
             )
             if not allocation:

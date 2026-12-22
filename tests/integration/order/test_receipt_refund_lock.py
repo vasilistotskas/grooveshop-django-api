@@ -18,7 +18,12 @@ import pytest
 from django.db import connection, transaction
 from djmoney.money import Money
 
-from order.accounting.invoicing import ReceiptNotIssuable, generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
+from order.accounting.receipt_rules import (
+    ReceiptNotIssuable,
+)
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -133,7 +138,7 @@ def _issue_in_thread(order: Order, outcome: list) -> threading.Thread:
 @pytest.fixture(autouse=True)
 def _render():
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield

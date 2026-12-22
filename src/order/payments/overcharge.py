@@ -41,7 +41,7 @@ from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
     PaymentLedger,
 )
-lazy from order.emails import Overcharged
+lazy from order.emails.ops import Overcharged
 
 logger = logging.getLogger(__name__)
 
@@ -274,7 +274,7 @@ class Overcharge:
         * PENDING: its money is spoken for (released, and so not held, with
           ``claims_hold=False``: what the excess would be if every PENDING
           claim were released without a refund, which
-          ``credit_allocation.allocate_source`` compares to leave a source
+          ``credit_allocation.allocation.allocate_source`` compares to leave a source
           undecided);
         * SETTLED: its refund took that much of the excess, and it holds it
           in both modes. When its refund row sorts after *before* the ledger

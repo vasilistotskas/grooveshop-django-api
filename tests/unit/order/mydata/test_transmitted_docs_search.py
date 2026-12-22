@@ -1,5 +1,5 @@
 """How a canceled receipt's cancellation is looked up in AADE
-(``service.find_cancellation_mark``): bounded by the document's MARK and its
+(``lookup.find_cancellation_mark``): bounded by the document's MARK and its
 issue date, never by a page count, so a busy VAT is read to the end."""
 
 from __future__ import annotations
@@ -11,7 +11,9 @@ from unittest.mock import patch
 import pytest
 
 from order.accounting.mydata.exceptions import MyDataTransportError
-from order.accounting.mydata.service import find_cancellation_mark
+from order.accounting.mydata.lookup import (
+    find_cancellation_mark,
+)
 from tests.utils.mydata import mydata_enabled
 
 MARK = 400000000000500

@@ -111,6 +111,8 @@ INCLUDE_SUSPENDED_STORES = {
     "rebuild_page_text": True,
     # Erasure of the store's own files, owed by every store.
     "remove_orphaned_profile_photos": True,
+    # Reads the store's own files and rows, like the weekly sweep.
+    "report_unreferenced_files": True,
     # Meilisearch is a service called per store.
     "meilisearch_apply_settings": False,
     "meilisearch_drop": False,

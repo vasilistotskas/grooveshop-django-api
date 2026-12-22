@@ -26,12 +26,12 @@ from builder.models import BuilderScheduledPublish, document_label
 from builder.services.access import PUBLISH_PERMISSION
 from core import store_settings
 from emails import inboxes, setup
-from order.accounting.credit_allocation import (
+from order.accounting.credit_allocation.blockers import (
     beyond_receipt_orders,
     describe_blockers,
-    reversed_credits,
     understated_orders,
 )
+from order.accounting.credit_allocation.reversals import reversed_credits
 from order.accounting.movement import loading_address
 from order.accounting.mydata.config import (
     CREDENTIALS,
@@ -387,7 +387,7 @@ class StoreAlerts(DashboardWidget):
 
     def _deferred_receipts(self) -> list[dict[str, Any]]:
         """Receipts waiting for a refund claim to resolve
-        (``order.accounting.invoicing.ReceiptDeferred``). A receipt is due when the
+        (``order.accounting.receipt_rules.ReceiptDeferred``). A receipt is due when the
         goods are dispatched, so each order is listed with what it waits
         for."""
         waiting = list(Order.objects.receipt_deferred().order_by("-pk")[:5])

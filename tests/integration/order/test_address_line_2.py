@@ -15,7 +15,9 @@ from emails.recipients import Recipient
 from emails.registry import registry
 from emails.render import render
 from emails.types import RenderEnv
-from order.accounting.invoicing import _buyer_snapshot
+from order.accounting.invoicing import (
+    _buyer_snapshot,
+)
 from order.models.order import Order
 from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.utils.checkout_quote import _checkout, _post_order

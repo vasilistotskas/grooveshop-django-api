@@ -38,7 +38,7 @@ confirm the rule with the store's accountant before relying on the page for a
 filing.
 
 Why dispatch and not the receipt's date. Most receipts are issued when the
-parcel ships (`order.accounting.invoicing.receipt_issuable`), but a courier or
+parcel ships (`order.accounting.receipt_rules.receipt_issuable`), but a courier or
 locker order's receipt carries the movement and is issued when its voucher is
 created, up to five days before the pickup (`src/order/accounting/movement.py`,
 `docs/order/fiscal-movement-receipts.md`, section 7.4). Until the parcel
@@ -125,7 +125,7 @@ counts whole.
 **A past month never moves.** Each figure is read from append-only ledger rows
 (`created_at`, a refund and its one reversal per provider reference) and the fixed
 `goods_claimed`. The allocation rows themselves are rewritten in place when a
-refund is reversed (`credit_allocation.scale`), so nothing reads their amounts or
+refund is reversed (`credit_allocation.records.scale`), so nothing reads their amounts or
 rates per month. Known limit: a refund that is *undecided* when a month closes
 (booked while another claim is still PENDING) counts whole until it is decided,
 and then drops its duplicate part in the month it was booked.

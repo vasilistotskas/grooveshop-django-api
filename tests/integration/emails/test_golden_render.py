@@ -177,7 +177,7 @@ def _store(settings, language):
             owner_email=STORE_INBOX,
         )
     )
-    with patch("order.emails.order_email_strip", return_value=None):
+    with patch("order.emails.customer.order_email_strip", return_value=None):
         yield
     unbind_store_tenant(previous)
     mail.outbox.clear()

@@ -21,7 +21,7 @@ are back.
 | `OrderWithdrawal`, `OrderWithdrawalItem` | `src/order/models/withdrawal.py` |
 | The refunds made for a statement | `RefundAttempt.withdrawal` (`src/order/models/refund_attempt.py`), `src/order/refunds/refund_lines.py` |
 | API | `src/order/views/withdrawal.py`, `src/order/serializers/withdrawal.py` |
-| Emails | `order.withdrawal_received`, `team.withdrawal_received` (`src/order/emails.py`), sent by `src/order/tasks/withdrawal.py`; before any statement, the order confirmation states the withdrawal terms for the order's period and attaches the model withdrawal form (`src/order/confirmation_documents.py`, [§6](emails-and-notifications.md)) |
+| Emails | `order.withdrawal_received`, `team.withdrawal_received` (`src/order/emails/customer.py`), sent by `src/order/tasks/withdrawal.py`; before any statement, the order confirmation states the withdrawal terms for the order's period and attaches the model withdrawal form (`src/order/confirmation_documents.py`, [§6](emails-and-notifications.md)) |
 | Admin | `src/order/admin/withdrawal.py` (the statement page and "Refund this statement"), `src/order/admin/return_refund.py` (the refund and restock it shares with the order), and a read-only tab on the order |
 
 ### Until when

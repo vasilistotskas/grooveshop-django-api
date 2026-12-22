@@ -41,7 +41,7 @@ from order.payments.payment_ledger import (
     PAYMENT_AMOUNT_TOLERANCE,
     PaymentLedger,
 )
-lazy from order.emails import Overcharged
+lazy from order.emails.ops import Overcharged
 
 logger = logging.getLogger(__name__)
 

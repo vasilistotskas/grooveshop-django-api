@@ -151,7 +151,7 @@ it books nothing and calls `PaymentReviewService.report_payment_without_order`.
   the intent, takes the claim on the intent id (`cache.add`,
   `PAYMENT_WITHOUT_ORDER_CLAIM_KEY` in `src/order/payments/payment_review.py`,
   a week), whose value is the task's own id, sends
-  `ops.payment_without_order` (declared in `src/order/emails.py`, listed in
+  `ops.payment_without_order` (declared in `src/order/emails/ops.py`, listed in
   [the email types](../emails/types.md)), and gives the claim back when the
   send fails, so the retry sends. Each redelivery of Stripe's event queues a
   NEW task (a new id) and no order carries a marker for the intent, so the

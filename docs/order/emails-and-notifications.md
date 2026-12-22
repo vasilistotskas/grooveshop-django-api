@@ -64,7 +64,9 @@ Every customer email is sent through `emails.send.send_email` and carries
 the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 (`emails.headers.build_headers`); store-staff mail carries no list headers.
 
-**Each order email is an `EmailType`, declared in `src/order/emails.py`.**
+**Each order email is an `EmailType`, declared in the `order.emails`
+package** (`src/order/emails/`: `customer.py` the emails about an order,
+`ops.py` the staff's payment and refund alerts).
 `order.received`, `order.payment_confirmed`,
 `order.shipped`, `order.delivered`, `order.completed`, `order.canceled`,
 `order.returned`, `order.status_refunded`, `order.refunded`,
@@ -74,7 +76,7 @@ the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 The order emails about a carrier's shipment,
 `shipping.acs_out_for_delivery` and `shipping.boxnow_at_locker`, are
 declared in their carrier's app (`src/shipping_acs/emails.py`,
-`src/shipping_boxnow/emails.py`) through `order.emails.shipment_email`.
+`src/shipping_boxnow/emails.py`) through `order.emails.customer.shipment_email`.
 A type holds the template pair, the subject (a msgid with plain named
 fields, e.g. `Order #{order_id} Status Update - {status_display}`), the
 `build_context(obj, env)` that reads the order for it, a `sample(env)` (an
@@ -99,7 +101,7 @@ bank transfer or BOX NOW pay-on-the-go, while the order is unpaid. Its
 for every settlement and payment state, right after the order card (its
 number, date and status; in the payment-confirmed email the card also holds
 the shipping address); an empty note renders nothing. Both are built by
-`order.emails._pay_way_rich_text` (HTML with its relative links resolved on
+`order.emails.customer._pay_way_rich_text` (HTML with its relative links resolved on
 the store; text with a line for each line break and block, tags stripped),
 and the note is served to the storefront
 beside `instructions` in each language of the pay way's `translations`.
@@ -133,7 +135,7 @@ attachments.
 
 `order.delivered`, `order.completed` and `order.review_request` carry a
 `review_links` list: one "Write a review" link per distinct product still
-to review (`order.emails._review_links`),
+to review (`order.emails.customer._review_links`),
 to the product page with the `#write-review` fragment that opens the
 storefront's review form. Each item also carries `image_url`, an absolute
 128×128 JPEG rendition URL of the product's main photo on the store's
@@ -173,7 +175,7 @@ is empty, then mailed: the stamp stays when the order is settled without
 a mail (nothing left to review, the customer opted out, the store
 switched the type off, reviews are off) or after a failure no retry can
 fix, and is released after a transient failure so the next run retries.
-`order.emails.unreviewed_products` is the one definition of what is
+`order.emails.customer.unreviewed_products` is the one definition of what is
 left to ask for (the delivered and completed mails use it too): a product
 the customer has a review of, in any status, is not asked again. The
 type is `Kind.MARKETING`: a request for a review is not part of the
@@ -190,7 +192,7 @@ template; PENDING, PROCESSING and SHIPPED return before building one).
 
 The admin email preview (`src/emails/preview.py`) renders the
 type through `emails.render.render`, the function the task's `send_email`
-calls: for a real order through `order.emails.preview_object`, which finds
+calls: for a real order through `order.emails.previews.preview_object`, which finds
 the refund, receipt, dispute or shipment the email is about, so what it
 shows is what that order is sent, subject included
 (`tests/integration/emails/test_preview_matches_send.py` sends each
@@ -267,7 +269,7 @@ only the confirmation, never "processing" or a premature "shipped".
   A cart that fails `CheckoutValidation.validate_cart_for_checkout` is `insufficient_stock`
   or `cart_invalid` (`CartNotReadyError`), and a hold that lapsed between
   the cart check and its conversion is `reservation_unavailable`.
-- Every order-email builder (`src/order/emails.py`) runs under
+- Every order-email builder (`src/order/emails/customer.py`) runs under
   `translation.override(language)`, and `emails.render.render` renders the
   subject and both bodies under the same override. The language is the
   recipient's, stated by the resolver (`customer_of` uses

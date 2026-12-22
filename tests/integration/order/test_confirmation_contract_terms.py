@@ -77,7 +77,7 @@ def _store(settings):
     previous = bind_store_tenant(
         store_tenant("acme", default_locale="en", available_locales=["en"])
     )
-    with patch("order.emails.order_email_strip", return_value=None):
+    with patch("order.emails.customer.order_email_strip", return_value=None):
         yield
     unbind_store_tenant(previous)
     mail.outbox.clear()

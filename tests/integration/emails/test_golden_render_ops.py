@@ -34,7 +34,7 @@ from giftcard.emails import GiftCardReversal
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.services import GiftCardService
-from order.emails import Overcharged, RefundFailed
+from order.emails.ops import Overcharged, RefundFailed
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.payments.payment_review import (

@@ -34,9 +34,7 @@ from order.communications.review_request import (
     awaiting_review_request,
     delivery_window,
 )
-from order.emails import (
-    unreviewed_products,
-)
+from order.emails.customer import unreviewed_products
 from order.enum.landed_payment import LandedPayment
 from order.enum.status import (
     OrderStatus,

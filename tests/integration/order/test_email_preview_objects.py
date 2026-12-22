@@ -1,14 +1,14 @@
 """The object each order email is about, found from a real order for the
-admin preview (``order.emails._PREVIEW_OBJECTS``)."""
+admin preview (``order.emails.previews.PREVIEW_OBJECTS``)."""
 
 from __future__ import annotations
 
 import pytest
 
-from order.emails import (
-    _PREVIEW_OBJECTS,
+from order.emails.context import NothingToPreview
+from order.emails.previews import (
     ORDER_EMAIL_KEYS,
-    NothingToPreview,
+    PREVIEW_OBJECTS,
     preview_object,
 )
 from order.factories.order import OrderFactory
@@ -22,7 +22,7 @@ def test_an_order_without_a_credit_receipt_has_nothing_to_preview():
     order = OrderFactory(num_order_items=0)
 
     with pytest.raises(NothingToPreview):
-        _PREVIEW_OBJECTS["order.credit_issued"](order)
+        PREVIEW_OBJECTS["order.credit_issued"](order)
 
 
 def test_a_carriers_email_previews_that_carriers_shipment():

@@ -11,7 +11,7 @@ from factory.django import mute_signals
 from emails.models import EmailSwitch
 from emails.registry import registry
 from order.accounting.invoicing import generate_invoice
-from order.emails import STATUS_EMAIL_KEYS
+from order.emails.context import STATUS_EMAIL_KEYS
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory

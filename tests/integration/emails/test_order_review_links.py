@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from django.core import mail
 
-from order.emails import REVIEW_FORM_FRAGMENT
+from order.emails.context import REVIEW_FORM_FRAGMENT
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory

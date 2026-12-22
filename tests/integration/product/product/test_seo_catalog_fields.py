@@ -16,6 +16,7 @@ from product.factories.product import ProductFactory
 from product.serializers.category import ProductCategorySerializer
 from product.serializers.product import (
     ProductDetailSerializer,
+    ProductFeedSerializer,
     ProductRetrieveSerializer,
     ProductSerializer,
     ProductWriteSerializer,
@@ -133,3 +134,29 @@ def test_the_product_and_category_pages_render_the_fields():
     assert "MX-100" in html
     assert 'name="feed_title"' in html
     assert 'name="footer_text"' in category_page.content.decode()
+
+
+def test_no_identifiers_only_in_feed():
+    product = ProductFactory(
+        has_no_identifiers=True, num_images=0, num_reviews=0
+    )
+    assert ProductFeedSerializer(product).data["has_no_identifiers"] is True
+    for serializer in (
+        ProductSerializer,
+        ProductRetrieveSerializer,
+        ProductWriteSerializer,
+    ):
+        assert "has_no_identifiers" not in serializer().fields
+
+
+@pytest.mark.parametrize("identifier", [{"gtin": VALID_GTIN}, {"mpn": "X"}])
+def test_no_identifiers_write_refuses_conflict(identifier):
+    product = ProductFactory(
+        has_no_identifiers=True, num_images=0, num_reviews=0
+    )
+    serializer = ProductWriteSerializer(product, data=identifier, partial=True)
+    assert not serializer.is_valid()
+    assert (
+        serializer.errors["non_field_errors"][0].code
+        == "product_has_no_identifiers"
+    )

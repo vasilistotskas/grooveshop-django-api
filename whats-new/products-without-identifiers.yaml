@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Προϊόντα χωρίς γραμμωτό κώδικα ή κωδικό κατασκευαστή
+  body: Αν ένα προϊόν δεν έχει ούτε γραμμωτό κώδικα ούτε κωδικό κατασκευαστή, μπορείτε να το δηλώσετε στην καρτέλα του. Από τη λίστα προϊόντων μπορείτε να το δηλώσετε για πολλά μαζί. Η ενέργεια παραλείπει όσα έχουν GTIN ή MPN.
+en:
+  title: Products without a barcode or manufacturer part number
+  body: If a product has neither a barcode nor a manufacturer part number, you can say so on its product page in the admin. You can also mark several products at once from the product list. The action skips products with a GTIN or MPN.

@@ -373,14 +373,20 @@ class ProductSerializer(
 
 class ProductFeedSerializer(ProductSerializer):
     """A product as the catalogue feed (``/product/feed``) publishes it:
-    ``ProductSerializer`` plus the Google Merchant ``product_highlight``
+    ``ProductSerializer`` plus the identifier declaration and
+    Google Merchant ``product_highlight``
     list. Only the feed prefetches the highlights
     (``ProductQuerySet.for_feed``), so only the feed renders them."""
 
+    has_no_identifiers = serializers.BooleanField(read_only=True)
     highlights = serializers.SerializerMethodField()
 
     class Meta(ProductSerializer.Meta):
-        fields = (*ProductSerializer.Meta.fields, "highlights")
+        fields = (
+            *ProductSerializer.Meta.fields,
+            "highlights",
+            "has_no_identifiers",
+        )
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_highlights(self, obj: Product) -> list[str]:
@@ -478,6 +484,22 @@ class ProductWriteSerializer(
         measurement=Weight, required=False, allow_null=True
     )
     translations = TranslatedFieldsFieldExtend(shared_model=Product)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if (
+            self.instance is not None
+            and self.instance.has_no_identifiers
+            and (attrs.get("gtin") or attrs.get("mpn"))
+        ):
+            raise serializers.ValidationError(
+                _(
+                    "Clear the declaration in the product admin before "
+                    "adding a GTIN or MPN."
+                ),
+                code="product_has_no_identifiers",
+            )
+        return attrs
 
     def validate_price(self, value: Money) -> Money:
         if value.amount <= 0:

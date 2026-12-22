@@ -28,9 +28,11 @@ import pytest
 from django.contrib.admin import helpers
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages.storage.fallback import FallbackStorage
+from django.db import IntegrityError, transaction
 from django.db.models.signals import post_save
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils.translation import override
 
 from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
@@ -205,3 +207,65 @@ def test_the_discount_page_renders_for_the_selection(client, operator):
     assert 'name="discount_percent"' in html
     assert f'name="_selected_action" value="{chosen.pk}"' in html
     assert response.context["total_count"] == 1
+
+
+@pytest.mark.parametrize(
+    "identifier", [{"gtin": "4006381333931"}, {"mpn": "X"}]
+)
+def test_no_identifiers_form(
+    product_admin, operator, request_factory, identifier
+):
+    request = request_factory.get("/")
+    request.user = operator
+    product = _make_product()
+    form = product_admin.get_form(request, product)(
+        {**identifier, "has_no_identifiers": True}, instance=product
+    )
+    with override("en"):
+        assert form.errors["has_no_identifiers"] == [
+            "Clear the GTIN and MPN before you tick this box."
+        ]
+
+
+@pytest.mark.parametrize(
+    "identifier", [{"gtin": "4006381333931"}, {"mpn": "X"}]
+)
+def test_no_identifiers_constraint(identifier):
+    product = _make_product(**identifier)
+    with (
+        pytest.raises(IntegrityError, match="product_no_identifiers_empty"),
+        transaction.atomic(),
+    ):
+        Product.objects.filter(pk=product.pk).update(has_no_identifiers=True)
+
+
+def test_no_identifiers_action(product_admin, operator, request_factory):
+    request = _with_messages(request_factory.post("/"))
+    request.user = operator
+    products = [
+        _make_product(**values)
+        for values in (
+            {},
+            {"gtin": "4006381333931"},
+            {"mpn": "X"},
+            {"has_no_identifiers": True},
+        )
+    ]
+    rows = Product.objects.filter(pk__in=[p.pk for p in products]).order_by(
+        "pk"
+    )
+    with override("en"):
+        product_admin.mark_no_identifiers(request, rows)
+        assert [str(m) for m in request._messages] == [
+            "Products marked without identifiers: 1. Skipped with a GTIN or MPN: 2."
+        ]
+    assert list(rows.values_list("has_no_identifiers", flat=True)) == [
+        True,
+        False,
+        False,
+        True,
+    ]
+    assert rows[0].updated_at > products[0].updated_at
+    assert [p.updated_at for p in rows[1:]] == [
+        p.updated_at for p in products[1:]
+    ]

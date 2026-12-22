@@ -96,9 +96,10 @@ _LAST_SINGLE_ESCAPE = chr(0xFFFF)
 #: A run of the characters a searchable name is made of.
 _RUN = re.compile(r"[-\w.]+")
 #: In SQL, the dot before an extension, as it is or as the end of an escape
-#: (percent encoded any number of times, a JSON escape, an HTML entity). The
-#: letters of an extension are plain ASCII, which no encoder escapes.
-_DOT = r"(\.|2e;?|46;?|period;?)"
+#: (a JSON escape, an HTML entity, either of them percent encoded any number
+#: of times). The letters of an extension are plain ASCII, which no encoder
+#: escapes.
+_DOT = r"(\.|(2e|46|period)(;|%(25)*3b)?)"
 _JSON_ESCAPE = re.compile(r"\\+u([0-9a-fA-F]{4})")
 
 _COLUMNS = """
@@ -236,11 +237,20 @@ def _spellings(text: str) -> Iterator[str]:
 
 def _key(name: str) -> str | None:
     """What a file's name is looked for as: its own name, folded. ``None``
-    when it cannot be looked for: folding can turn one letter into two
-    characters, one of them no letter, so the folded name is judged too."""
+    when it cannot be looked for.
+
+    The folded name is judged, because folding can turn one letter into two
+    characters, one of them no letter. The extension is judged as written:
+    PostgreSQL picks the rows by it, and a letter that folds to a plain one
+    here (the long s, the Kelvin sign) is another letter there.
+    """
     base = name.rpartition("/")[2]
     key = _fold(base)
-    if _SEARCHABLE.fullmatch(key) and max(base) <= _LAST_SINGLE_ESCAPE:
+    if (
+        _SEARCHABLE.fullmatch(key)
+        and base.rpartition(".")[2].isascii()
+        and max(base) <= _LAST_SINGLE_ESCAPE
+    ):
         return key
     return None
 

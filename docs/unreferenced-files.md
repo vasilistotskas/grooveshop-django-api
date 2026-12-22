@@ -53,8 +53,9 @@ store's schema, which every URL of its files does.
 A file whose name has other characters than letters, digits, `.`, `_` and `-`,
 or no extension, cannot be looked for reliably. Nor can one with a letter that
 turns into two characters when its case is changed, one of them no letter
-(`İstanbul.png`), or a rare one past U+FFFF, which JSON spells as two. Such
-files are always kept, and counted.
+(`İstanbul.png`), a rare one past U+FFFF, which JSON spells as two, or an
+extension that is not plain ASCII (`photo.ſvg`), which PostgreSQL compares by
+other rules. Such files are always kept, and counted.
 
 ## The grace period
 

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import string
 from collections.abc import Callable
 from datetime import timedelta
 from pathlib import Path
@@ -253,10 +254,26 @@ def test_an_extension_that_begins_another_is_still_found(media):
     assert _unreferenced() == ["uploads/blog/unused.tif"]
 
 
-@pytest.mark.parametrize("dot", ["%2E", "%252e", "&#46;", "&#x2E;", "&period;"])
-def test_a_name_with_its_dot_escaped_is_found(media, dot):
-    _upload(media, "uploads/blog/cover.png")
-    _store_setting(f"/uploads/blog/cover{dot}png")
+def test_a_name_with_its_dot_escaped_is_found(media):
+    escapes = [
+        "%2E",
+        "%2e",
+        "\\" + "u002e",
+        "&#46;",
+        "&#046;",
+        "&#x2E;",
+        "&period;",
+        "&amp;#46;",
+    ]
+    dots = [
+        *escapes,
+        *(quote(dot) for dot in escapes),
+        *(quote(quote(dot)) for dot in escapes),
+        *(quote(dot).lower() for dot in escapes),
+    ]
+    for number, dot in enumerate(dots):
+        _upload(media, f"uploads/blog/cover-{number}-.png")
+        _store_setting(f"/uploads/blog/cover-{number}-{dot}png")
 
     assert _unreferenced() == []
 
@@ -265,12 +282,14 @@ def test_every_character_is_found_in_every_spelling_or_kept():
     """Changing a letter's case can turn it into two characters, one of them
     no letter. Such a name has to be kept, never looked for in vain."""
     surrogates = range(0xD800, 0xE000)
-    missed, searchable = [], 0
+    missed, searchable, in_extensions = [], 0, ""
     for code in range(0x10000):
         letter = chr(code)
         name = f"{letter}a{letter}b{letter}.png"
         if letter == "/" or code in surrogates:
             continue
+        if unreferenced_files._key(f"uploads/a.p{letter}g") is not None:
+            in_extensions += letter
         key = unreferenced_files._key(f"uploads/{name}")
         if key is None:
             continue
@@ -289,6 +308,37 @@ def test_every_character_is_found_in_every_spelling_or_kept():
 
     assert searchable > 40_000
     assert missed == []
+    # The database compares the extension, by its own rules for case.
+    assert set(in_extensions) == {*string.ascii_letters, *string.digits, "."}
+
+
+def test_letters_that_fold_to_plain_ones_never_cost_a_used_file(media):
+    letters = [
+        letter
+        for letter in map(chr, range(0x80, 0x10000))
+        if (folded := unreferenced_files._fold(letter)).isascii()
+        and folded.isalnum()
+    ]
+    extensions = [
+        _upload(media, f"uploads/blog/{ord(letter)}.x{letter}")
+        for letter in letters
+    ]
+    stems = [
+        _upload(media, f"uploads/blog/{letter}{ord(letter)}.png")
+        for letter in letters
+    ]
+    for file in (*extensions, *stems):
+        _store_setting(f"/uploads/blog/{file.name}")
+    # A row's own file field too: the sweep must not stop because of it.
+    _file_field(f"uploads/blog/{extensions[0].name}")
+    unused = _due(media)
+
+    result = sweep(delete=True)
+
+    assert len(letters) == 11
+    assert all(file.exists() for file in (*extensions, *stems))
+    assert not unused.exists()
+    assert result.unsearchable == len(extensions)
 
 
 @pytest.mark.parametrize("code", [0x10400, 0x2F800])

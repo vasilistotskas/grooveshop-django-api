@@ -22,6 +22,7 @@ from order.payments.cart_clear import ordered_cart_quantities
 from product.models.product import Product
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
+from promotion.models import CartPromotionCode
 
 logger = logging.getLogger(__name__)
 
@@ -303,21 +304,25 @@ class CartService:
 
     @transaction.atomic
     def claim(self, cart_uuid: uuid.UUID) -> tuple[Cart, bool] | None:
-        """Take over the guest cart a link names, without losing the cart
-        the shopper has: the one the request addresses, merged into the
-        link's (:meth:`merge_carts`). The link's cart is the one kept, so
-        the link opens it again and the reminders and orders that name it
-        still do. An account's own cart is the exception: it takes the
-        link's in, as at sign-in.
+        """Bring the guest cart a link names to the shopper, and return the
+        cart they go on with and whether both held lines.
 
-        Returns the cart and whether both held lines, or ``None`` when the
-        link names no guest cart any more; nothing has changed then.
+        The shopper's own cart, the one the request addresses, is kept
+        whenever it holds lines: the link's is merged into it
+        (:meth:`merge_carts`) and is gone, its reminders with it. A guest
+        with no lines goes on with the link's cart itself. An account always
+        keeps its own.
+
+        A link that names no guest cart any more adds nothing: its lines may
+        be in the shopper's cart since an earlier claim or sign-in, so that
+        cart is the answer while it holds any, else ``None``.
         """
         claimed = Cart.objects.guest_carts().filter(uuid=cart_uuid).first()
+        own = self.cart
         if claimed is None:
-            return None
-        signed_in = self.request.user.is_authenticated
-        own = self.get_or_create_cart() if signed_in else self.cart
+            return self._own_cart_with_lines()
+        if own is None and self.request.user.is_authenticated:
+            own = self.get_or_create_cart()
 
         # Both rows, in the order every merge takes them. One that went
         # meanwhile (ordered, or merged by the same click sent twice) is
@@ -328,21 +333,33 @@ class CartService:
             .order_by("pk")
             .values_list("pk", flat=True)
         )
-        if claimed.pk not in there or (
-            signed_in and (own is None or own.pk not in there)
-        ):
-            return None
+        if claimed.pk not in there:
+            return self._own_cart_with_lines()
+        if own is not None and own.pk not in there:
+            if own.user_id is not None:
+                return None
+            own = None
 
-        merged = False
-        kept = claimed
-        if own is not None and own.pk in there and own.pk != claimed.pk:
-            merged = own.items.exists() and claimed.items.exists()
-            source, kept = (claimed, own) if signed_in else (own, claimed)
+        kept, merged = claimed, False
+        if own is not None and own.pk != claimed.pk:
+            own_lines = own.items.exists()
+            merged = own_lines and claimed.items.exists()
+            source = own
+            if own_lines or own.user_id is not None:
+                source, kept = claimed, own
             self.merge_carts(source, kept)
-        self.cart = self._bind_pricing(kept)
-        self.cart_items = kept.get_items()
-        kept.refresh_last_activity()
-        return kept, merged
+        return self._go_on_with(kept), merged
+
+    def _own_cart_with_lines(self) -> tuple[Cart, bool] | None:
+        if self.cart is None or not self.cart.items.exists():
+            return None
+        return self._go_on_with(self.cart), False
+
+    def _go_on_with(self, cart: Cart) -> Cart:
+        self.cart = self._bind_pricing(cart)
+        self.cart_items = cart.get_items()
+        cart.refresh_last_activity()
+        return cart
 
     @transaction.atomic
     def merge_carts(self, source_cart: Cart, target_cart: Cart | None = None):
@@ -402,9 +419,10 @@ class CartService:
         # are those of the target cart's own orders awaiting a payment, so
         # the stock cap below counts both as this cart's: otherwise a merged
         # line capped at the stock left would lose the shopper's own units
-        # when a settlement takes an order's out of it.
+        # when a settlement takes an order's out of it. The orders just
+        # moved name the target by now, so they are among its own.
         held: dict[int, int] = {}
-        for order in [*repointed, *self.orders_awaiting_on(target_cart)]:
+        for order in self.orders_awaiting_on(target_cart):
             for product_id, quantity in ordered_cart_quantities(order).items():
                 held[product_id] = held.get(product_id, 0) + quantity
 
@@ -449,6 +467,13 @@ class CartService:
                 item.cart = target_cart
                 item.save()
                 lines_moved += 1
+
+        # A cart carries one code (``CouponService.apply``): the target's own
+        # stays, and with none the source's comes along. Whether it still
+        # applies is judged on every read of the cart.
+        codes = CartPromotionCode.objects
+        if not codes.filter(cart=target_cart).exists():
+            codes.filter(cart=source_cart).update(cart=target_cart)
 
         if target_cart == self.cart:
             self.cart_items = self.cart.get_items()

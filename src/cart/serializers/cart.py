@@ -837,14 +837,15 @@ class CartClaimSerializer(serializers.Serializer):
 
     cart = CartSerializer(
         help_text=_(
-            "The shopper's cart from now on, as returned by the cart detail "
-            "endpoint. Keep its uuid for X-Cart-Id."
+            "The cart the shopper goes on with, their own or the link's, as "
+            "returned by the cart detail endpoint. Keep its uuid for "
+            "X-Cart-Id."
         ),
     )
     merged = serializers.BooleanField(
         help_text=_(
-            "Whether the shopper had products in a cart of their own, now "
-            "together with those of the link's cart."
+            "Whether the link's products were added to a cart of the "
+            "shopper's that held some already."
         ),
     )
 

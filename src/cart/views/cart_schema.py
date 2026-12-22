@@ -207,11 +207,13 @@ serializers_config: SerializersConfig = {
             "For a link that opens a guest's cart: the checkout reminder's, "
             "or the one the shopping assistant hands out. Send the link's "
             "cart in the body and the shopper's own, when they have one, in "
-            "X-Cart-Id as always. The products of both end in one cart, "
-            "each quantity capped at the stock, as at sign-in. A guest goes on with the link's cart; a signed-in "
-            "shopper's own cart takes it in. 404 (``cart_not_found``) when "
-            "the link's cart is gone (ordered, or already taken into an "
-            "account's cart); the shopper's own is then as it was."
+            "X-Cart-Id as always. A shopper who has products keeps their own "
+            "cart: the link's products are added to it, each quantity capped "
+            "at the stock, as at sign-in, and the link's cart is gone. A "
+            "guest with none goes on with the link's cart. A link whose cart "
+            "is gone (ordered, or already added) adds nothing and answers the "
+            "shopper's own cart while it holds products, else 404 "
+            "(``cart_not_found``)."
         ),
         tags=["Cart"],
         parameters=GUEST_CART_HEADERS,

@@ -516,10 +516,12 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   sign in and shows the cart of whoever did. A guest's is
   `/cart/restore/{uuid}`: the page posts the uuid to `POST /api/v1/cart/claim`
   (`CartService.claim`), which opens a guest's cart only, never an account's, and
-  answers products and quantities, never the address. The cart the browser had, in
-  `X-Cart-Id`, is merged into the link's by the rules of the sign-in merge, so
-  neither is lost; `merged` says both held products. A signed-in shopper's own
-  cart takes the link's in instead. The link's cart keeps its reminders; a consent
-  given for the merged one goes with it. A dead link is a 404 that changes
-  nothing. Its way out is the unsubscribe page, as a guest has no
+  answers products and quantities, never the address. The shopper's own cart, the
+  one in `X-Cart-Id` or the account's, is kept when it holds products: the link's
+  is merged into it by the rules of the sign-in merge and is gone, its reminders
+  with it, and `merged` is true. A guest with no products goes on with the link's
+  cart, whose reminders go on. The page stores the uuid the answer names. A link
+  whose cart is gone adds nothing: the answer is the shopper's own cart while it
+  holds products (the link's may be in it since an earlier visit), else a 404. Its
+  way out is the unsubscribe page, as a guest has no
   account preferences.

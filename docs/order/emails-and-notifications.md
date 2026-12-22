@@ -377,7 +377,7 @@ the gate.
   one-click unsubscribe on marketing mail; the HTTPS URI carries a signed
   token, and the relay DKIM-signs both headers).
 - A checkout reminder skipped (opt-out, or the type OFF) has its step spent
-  (`CheckoutVisit.steps_sent`), so the next run does not find it again and a
+  (`CheckoutVisit.last_step_hours`), so the next run does not find it again and a
   lifted opt-out never sends an old reminder (§6.8).
 - Product alerts (restock, price drop) are marketing types too
   (`product.restock_alert`, `product.price_drop_alert`): each fires once for
@@ -472,8 +472,8 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
 - **The proof** (`cart.ReminderConsent`) is written with a guest's first
   reminder: the consent and the address's keyed hash, no address and no cart. It
   is deleted `GUEST_SEQUENCE_REST` (30 days) after the last reminder it was used
-  for, as the newsletter deletes a sign-up nobody confirmed. A consent nobody was
-  written to under leaves none.
+  for, as the newsletter deletes a sign-up nobody confirmed. A consent nobody can
+  have been written to under leaves none; a lost answer counts as written to.
 - **An address nobody confirmed.** A guest's address may be somebody else's. An
   address gets one sequence in `GUEST_SEQUENCE_REST` (30 days) per store, unless
   it ordered since, whatever carts it is typed into; a tick for one that had its
@@ -487,8 +487,11 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   commits before the email is sent, so two workers never send it twice. A
   failure another attempt may cure gives the step back, and the next run's
   attempt is the same delivery (`DueReminder.delivery_ref`, made of the visit's
-  `sequence` and the step), so Resend drops the second copy of one it took. SMTP
-  has no such key. A worker killed between the two loses that step.
+  `sequence`, the step's hours and the address's hash), so Resend drops the second
+  copy of one it took. SMTP has no such key. When the store changes its list
+  between the two attempts, the step then due has other hours and is another
+  delivery: if the first one did leave, the shopper gets both. A worker killed
+  between the claim and the send loses that step.
 - **What ends it.** Order creation deletes the visit in its own transaction, for
   a cart kept until its online payment too. The run also deletes it when the
   shopper ordered since the visit (another device) or an order of the cart waits

@@ -21,11 +21,14 @@ from django.db import OperationalError, connection
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from cart.models import Cart, CheckoutVisit
 from emails import events, optout
 from emails import tasks as email_tasks
 from emails.models import (
+    EVERY_MARKETING_TYPE,
     EmailEvent,
     EmailLog,
+    EmailOptOut,
     EmailSuppression,
     EmailSuppressionRemoval,
 )
@@ -47,6 +50,7 @@ def _cleanup(mt_tenant, mt_tenant_b):
             EmailSuppression.objects.all().delete()
             EmailSuppressionRemoval.objects.all().delete()
             EmailEvent.objects.all().delete()
+            EmailOptOut.objects.all().delete()
             EmailLog.objects.all().delete()
 
 
@@ -164,6 +168,54 @@ def test_the_platform_endpoint_handles_a_platform_types_own_row():
         assert events.route("m1", _event(log, PUBLIC))
 
     assert _status(PUBLIC, log) == Status.DELIVERED
+
+
+@pytest.mark.django_db
+def test_a_complaint_about_a_platform_email_is_kept():
+    """``public`` has opt-outs but no carts: what a store does with one (a
+    guest's address leaves the cart) must not undo the platform's."""
+    log = _log(PUBLIC)
+
+    with schema_context(PUBLIC):
+        assert events.route("m1", _event(log, PUBLIC, "email.complained"))
+
+        assert EmailEvent.objects.get().log_id == log.pk
+        assert EmailSuppression.objects.get().address_hash == log.recipient_hash
+        [opt_out] = EmailOptOut.objects.all()
+        assert (opt_out.address_hash, opt_out.type_key) == (
+            log.recipient_hash,
+            EVERY_MARKETING_TYPE,
+        )
+    assert _status(PUBLIC, log) == Status.COMPLAINED
+
+
+@pytest.mark.django_db
+def test_a_complaint_in_a_store_deletes_a_guests_address_there_only(
+    mt_tenant, mt_tenant_b
+):
+    log = _log(mt_tenant.schema_name)
+    for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name):
+        with schema_context(schema):
+            CheckoutVisit.objects.create(
+                cart=Cart.objects.create(),
+                checkout_at=timezone.now(),
+                email=ADDRESS,
+                address_hash=log.recipient_hash,
+            )
+
+    with schema_context(PUBLIC):
+        assert events.route(
+            "m1", _event(log, mt_tenant.schema_name, "email.complained")
+        )
+
+    with schema_context(mt_tenant.schema_name):
+        assert not CheckoutVisit.objects.exists()
+        assert Cart.objects.exists()
+    with schema_context(mt_tenant_b.schema_name):
+        assert CheckoutVisit.objects.exists()
+    for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name):
+        with schema_context(schema):
+            Cart.objects.all().delete()
 
 
 @pytest.mark.django_db

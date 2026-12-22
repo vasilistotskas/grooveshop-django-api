@@ -464,6 +464,24 @@ class TestAFailedSend:
         assert first == second
         assert EmailLog.objects.get().uuid == first
 
+    def test_a_new_address_is_another_delivery(self, cart):
+        """Taken for the first one, it would be "sent" and never leave."""
+        left_checkout(cart)
+        lost = requests.Timeout("response lost")
+
+        with patch(
+            "emails.transport.deliver",
+            side_effect=[lost, Receipt(provider=EmailProvider.RESEND)],
+        ) as deliver:
+            send_checkout_abandonment_emails.apply()
+            cart.user.email = "moved@example.com"
+            cart.user.save()
+            send_checkout_abandonment_emails.apply()
+
+        first, second = deliver.call_args_list
+        assert second.kwargs["to"] == ["moved@example.com"]
+        assert first.kwargs["message_ref"] != second.kwargs["message_ref"]
+
     def test_each_step_is_a_delivery_of_its_own(self, cart):
         visit = left_checkout(cart)
         assert run() == 1

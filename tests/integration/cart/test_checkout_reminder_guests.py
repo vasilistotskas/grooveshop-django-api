@@ -11,6 +11,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+import requests
 from allauth.account.models import EmailAddress
 from django.core import mail
 from django.db import transaction
@@ -73,20 +74,27 @@ def cart():
 
 
 @pytest.fixture
-def switch_reminders_off():
-    """Turn the reminder off on the store's emails page. A real store row is
-    bound: the switches are cached per its generation."""
+def store():
+    """A store of its own: this suite's schema is ``public``, where an
+    opt-out is the platform's and touches no cart."""
     tenant = store_tenant("reminder_store", default_locale="en")
     previous = bind_store_tenant(tenant)
-    staff = store_staff(tenant, is_superuser=True)
+    yield tenant
+    unbind_store_tenant(previous)
+
+
+@pytest.fixture
+def switch_reminders_off(store):
+    """Turn the reminder off on the store's emails page: the switches are
+    cached per the store row's generation."""
+    staff = store_staff(store, is_superuser=True)
 
     def switch_off() -> None:
         set_switch(staff, REMINDER_EMAIL, enabled=False)
         # The next request or task reads the store anew.
-        tenant.refresh_from_db()
+        store.refresh_from_db()
 
-    yield switch_off
-    unbind_store_tenant(previous)
+    return switch_off
 
 
 def tick(cart: Cart, client: APIClient | None = None, **changes):
@@ -311,6 +319,23 @@ class TestTheReminders:
         assert run() == 0
         assert not ReminderConsent.objects.exists()
 
+    def test_the_proof_stays_when_an_earlier_attempt_may_have_left(
+        self, cart, switch_reminders_off
+    ):
+        """The first answer was lost, so the email may have gone out."""
+        leave(cart)
+        with patch(
+            "emails.transport.deliver",
+            side_effect=requests.Timeout("response lost"),
+        ):
+            assert run() == 0
+        switch_reminders_off()
+
+        assert run() == 0
+
+        assert not CheckoutVisit.objects.exists()
+        assert ReminderConsent.objects.get().consent_text == SENTENCE
+
     def test_the_proof_goes_after_thirty_days_whatever_the_store_sends(
         self, cart
     ):
@@ -427,7 +452,9 @@ class TestTheReminders:
         assert (visit.last_step_hours, visit.last_sent_at) == (0, None)
 
     @pytest.mark.parametrize("type_key", [REMINDER_EMAIL, EVERY_MARKETING_TYPE])
-    def test_an_opt_out_deletes_the_address_at_once(self, cart, type_key):
+    def test_an_opt_out_deletes_the_address_at_once(
+        self, cart, store, type_key
+    ):
         leave(cart)
         stranger = leave(Cart.objects.create(), email="other@example.com")
 
@@ -435,14 +462,14 @@ class TestTheReminders:
 
         assert [v.pk for v in CheckoutVisit.objects.all()] == [stranger.pk]
 
-    def test_an_opt_out_of_another_mail_does_not(self, cart):
+    def test_an_opt_out_of_another_mail_does_not(self, cart, store):
         leave(cart)
         optout.opt_out(
             ADDRESS, "user.reengagement", source=EmailOptOut.Source.LINK
         )
         assert CheckoutVisit.objects.exists()
 
-    def test_the_opt_out_and_the_deletion_are_one(self, cart):
+    def test_the_opt_out_and_the_deletion_are_one(self, cart, store):
         leave(cart)
         with (
             patch("cart.signals.forget_guest", side_effect=RuntimeError("no")),
@@ -463,7 +490,7 @@ class TestTheReminders:
         later(CheckoutVisit.objects.get(), minutes=12)
         assert purge_ended_checkout_visits.run()["visits"] == 1
 
-    def test_the_one_click_unsubscribe_ends_them(self, cart):
+    def test_the_one_click_unsubscribe_ends_them(self, cart, store):
         visit = leave(cart)
         run()
         header = mail.outbox[-1].extra_headers["List-Unsubscribe"]

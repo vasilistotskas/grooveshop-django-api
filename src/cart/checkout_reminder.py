@@ -346,11 +346,23 @@ class DueReminder:
     sent_before: datetime | None
     #: Whether no step is left after this one.
     last: bool
+    address_hash: str
+    #: Whether an email of the sequence left, or may have: an earlier step,
+    #: or an attempt at this one that was given back. A guest's only.
+    may_have_been_sent: bool
 
     @property
     def delivery_ref(self) -> uuid.UUID:
-        """The step's delivery, the same for every attempt at it."""
-        return uuid.uuid5(self.sequence, str(self.step_hours))
+        """The step's delivery, the same for every attempt at it to one
+        address: an account that changed its address meanwhile is written to
+        at the new one, not taken for sent.
+
+        The step is its hours. When the store changes its list between a
+        failed attempt and the next one, the step then due is another
+        delivery: if the first did leave, the shopper gets both."""
+        return uuid.uuid5(
+            self.sequence, f"{self.step_hours}:{self.address_hash}"
+        )
 
     def _visit(self) -> QuerySet[CheckoutVisit]:
         return CheckoutVisit.objects.filter(
@@ -370,13 +382,13 @@ class DueReminder:
     def settle(self, *, went_out: bool) -> None:
         """The step is done with. A guest's address has served its purpose
         after the last one, and after one that could not go out: they opted
-        out, or the store switched the reminder off. The proof of a consent
-        nobody was written to under goes with it."""
+        out, or the store switched the reminder off. The proof goes with it
+        only when nobody can have been written to under it."""
         if self.cart.user_id is not None:
             return
         if self.last or not went_out:
             self._visit().delete()
-        if not went_out and self.sent_before is None:
+        if not went_out and not self.may_have_been_sent:
             ReminderConsent.objects.filter(sequence=self.sequence).delete()
 
 
@@ -461,6 +473,9 @@ def claim_due_reminder(
         hours_before=visit.last_step_hours,
         sent_before=visit.last_sent_at,
         last=due[-1] == hours[-1],
+        address_hash=optout.address_hash(recipient.address),
+        may_have_been_sent=cart.user_id is None
+        and ReminderConsent.objects.filter(sequence=visit.sequence).exists(),
     )
     if cart.user_id is None and not _spend_guest_sequence(visit, now):
         end_reminders(cart)

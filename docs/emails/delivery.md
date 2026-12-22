@@ -459,7 +459,10 @@ keeps everything, validator `emails.log.validate_retention_days_setting`).
 `core.retention.delete_in_batches`, in public from beat and per store through
 `tenant.tasks.fanout_purge_expired_email_logs` (`include_suspended=True`);
 events cascade; suppressions, removal times and the owners' notice marks
-stay. Staging anonymisation deletes every one of these tables, the opt-outs
+stay. The privacy policy states the store's own number of days and what a row
+holds (the `email-log` block of `src/page_config/legal_disclosures.py`,
+`src/core/templates/legal/email_log.html`), so a field added to `EmailLog` about
+the recipient changes that text too. Staging anonymisation deletes every one of these tables, the opt-outs
 included (`src/devtools/anonymise/rules.py`).
 
 ## Not built yet

@@ -1,9 +1,9 @@
 """Exercises page_config/migrations/0045_privacy_checkout_reminders.
 
-The rollout of revisions 6 to 8 of the platform's legal text: the marker
+The rollout of revisions 6 to 9 of the platform's legal text: the marker
 of the section on the checkout reminders, the address the Data Protection
-Authority moved to, and the whole condition for messages to customers. The rule 0032 set holds, in both
-languages: a translation still on the platform's text is rewritten, a
+Authority moved to, the whole condition for messages to customers, and the
+email log. The rule 0032 set holds, in both languages: a translation still on the platform's text is rewritten, a
 merchant's text is never touched, and the page is stamped only when the
 platform owns every translation of it.
 
@@ -29,6 +29,7 @@ from page_config.legal_texts import (
     PRIVACY_CHECKOUT_REMINDERS,
     PRIVACY_COMPLAINTS,
     PRIVACY_CUSTOMER_MESSAGES,
+    PRIVACY_EMAIL_LOG,
 )
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
@@ -42,6 +43,11 @@ HOST = "a-real-tenant.example.gr"
 STORE = "A Real Tenant"
 LANGUAGES = ("el", "en")
 REQUIRED_DATA = '\n<section id="required-data">'
+#: The item of the retention list the email log stands before.
+SERVER_LOGS_KEPT = {
+    "el": "<li>Τα αρχεία καταγραφής διακομιστή: 14 ημέρες,",
+    "en": "<li>Server logs: 14 days,",
+}
 #: The complaint paragraph with the address the Authority left.
 PREVIOUS_COMPLAINTS = {
     "el": PRIVACY_COMPLAINTS["el"].replace(
@@ -136,12 +142,13 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             migration_module.CURRENT,
         ) == (current_legal_revision("privacy"), PRIVACY)
 
-    def test_the_new_text_is_the_previous_one_with_the_three_changes(self):
+    def test_the_new_text_is_the_previous_one_with_the_four_changes(self):
         for language in LANGUAGES:
             previous = migration_module.PREVIOUS[language]
             assert previous.count(REQUIRED_DATA) == 1
             assert previous.count(PREVIOUS_COMPLAINTS[language]) == 1
             assert previous.count(PREVIOUS_CUSTOMER_MESSAGES[language]) == 1
+            assert previous.count(SERVER_LOGS_KEPT[language]) == 1
             assert migration_module.CURRENT[language] == previous.replace(
                 REQUIRED_DATA,
                 f"\n{PRIVACY_CHECKOUT_REMINDERS[language]}{REQUIRED_DATA}",
@@ -150,6 +157,9 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             ).replace(
                 PREVIOUS_CUSTOMER_MESSAGES[language],
                 PRIVACY_CUSTOMER_MESSAGES[language],
+            ).replace(
+                SERVER_LOGS_KEPT[language],
+                PRIVACY_EMAIL_LOG[language] + SERVER_LOGS_KEPT[language],
             )
 
 
@@ -163,7 +173,7 @@ class TestPrivacyCheckoutReminders(TestCase):
 
         _run()
 
-        assert (_body(), _page().legal_text_revision) == (_current("el"), 8)
+        assert (_body(), _page().legal_text_revision) == (_current("el"), 9)
 
     def test_rewrites_the_english_platform_text_too(self):
         """The admin offers the English text for an English translation;
@@ -176,7 +186,7 @@ class TestPrivacyCheckoutReminders(TestCase):
         assert (
             {language: _body(language) for language in LANGUAGES},
             _page().legal_text_revision,
-        ) == ({language: _current(language) for language in LANGUAGES}, 8)
+        ) == ({language: _current(language) for language in LANGUAGES}, 9)
 
     def test_moves_the_last_updated_date(self):
         _seed(_previous("el"))
@@ -195,7 +205,7 @@ class TestPrivacyCheckoutReminders(TestCase):
 
         assert (_body(), _page().legal_text_revision, _page().updated_at) == (
             _current("el"),
-            8,
+            9,
             updated_at,
         )
 
@@ -228,15 +238,15 @@ class TestPrivacyCheckoutReminders(TestCase):
 
         _run()
 
-        assert _page().legal_text_revision == 8
+        assert _page().legal_text_revision == 9
 
     def test_skips_a_page_already_at_its_revision(self):
         _seed(_previous("el"))
-        _stamp(8)
+        _stamp(9)
 
         _run()
 
-        assert (_body(), _page().legal_text_revision) == (_previous("el"), 8)
+        assert (_body(), _page().legal_text_revision) == (_previous("el"), 9)
 
     def test_skips_the_public_schema(self):
         """Seeded under the fallback identity, the one a schema without a

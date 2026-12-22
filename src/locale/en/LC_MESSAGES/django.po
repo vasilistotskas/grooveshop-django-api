@@ -393,6 +393,12 @@ msgstr[0] "%(days)s day"
 msgstr[1] "%(days)s days"
 
 #, python-format
+msgid "%(days)s day."
+msgid_plural "%(days)s days."
+msgstr[0] "%(days)s day."
+msgstr[1] "%(days)s days."
+
+#, python-format
 msgid "%(days)sd"
 msgstr "%(days)sd"
 
@@ -16528,6 +16534,9 @@ msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 la
 msgid "The locker's BOX NOW id, exactly."
 msgstr "The locker's BOX NOW id, exactly."
 
+msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+msgstr "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 
@@ -17392,8 +17401,8 @@ msgstr "This id is used twice."
 msgid "This image is used by a published page."
 msgstr "This image is used by a published page."
 
-msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where you want the section to appear, for example after the section on the purposes."
-msgstr "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where you want the section to appear, for example after the section on the purposes."
+msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where it should appear in your text."
+msgstr "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where it should appear in your text."
 
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
@@ -20395,6 +20404,9 @@ msgstr "net"
 
 msgid "no expiry"
 msgstr "no expiry"
+
+msgid "no time limit is set."
+msgstr "no time limit is set."
 
 msgid "none yet"
 msgstr "none yet"

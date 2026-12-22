@@ -40,6 +40,7 @@ from page_config.legal_texts import (
     PRIVACY_CHECKOUT_REMINDERS,
     PRIVACY_COMPLAINTS,
     PRIVACY_CUSTOMER_MESSAGES,
+    PRIVACY_EMAIL_LOG,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TITLES,
@@ -156,8 +157,9 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
         revision=5, slug="privacy", sections=PRIVACY_BACKUPS_RETENTION
     ),
     # The reminders to a shopper who left the checkout
-    # (grooveshop-django-api#1092), the Authority's new address and the whole
-    # condition for messages to customers without prior consent.
+    # (grooveshop-django-api#1092), the Authority's new address, the whole
+    # condition for messages to customers without prior consent, and the log
+    # of the store's emails.
     LegalTextUpdate(
         revision=6, slug="privacy", sections=PRIVACY_CHECKOUT_REMINDERS
     ),
@@ -165,6 +167,7 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     LegalTextUpdate(
         revision=8, slug="privacy", sections=PRIVACY_CUSTOMER_MESSAGES
     ),
+    LegalTextUpdate(revision=9, slug="privacy", sections=PRIVACY_EMAIL_LOG),
 )
 """Every platform change to a legal document, oldest first.
 
@@ -177,7 +180,8 @@ rewrite and ``0045_privacy_checkout_reminders.py`` for changes inside the
 document, in both languages). A text that marks a new generated block
 (``legal_disclosures.GENERATED_BLOCKS``) ships one release after the block:
 the release still serving while the migration runs shows a marker it does
-not know as it stands, note and all.
+not know as it stands, note and all. The exception is a note a shopper may
+read, as ``legal_texts.PRIVACY_EMAIL_LOG``'s.
 """
 
 

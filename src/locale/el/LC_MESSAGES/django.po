@@ -398,6 +398,12 @@ msgstr[0] "%(days)s ημέρα"
 msgstr[1] "%(days)s ημέρες"
 
 #, python-format
+msgid "%(days)s day."
+msgid_plural "%(days)s days."
+msgstr[0] "%(days)s ημέρα."
+msgstr[1] "%(days)s ημέρες."
+
+#, python-format
 msgid "%(days)sd"
 msgstr "%(days)sημ"
 
@@ -16530,6 +16536,9 @@ msgstr "Το μέγεθος θυρίδας locker στο οποίο χωράει
 msgid "The locker's BOX NOW id, exactly."
 msgstr "Ο κωδικός BOX NOW του locker, ακριβώς."
 
+msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+msgstr "Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email):"
+
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει δωρεάν. Null όταν καμία δεν το κάνει ποτέ."
 
@@ -17394,8 +17403,8 @@ msgstr "Αυτό το αναγνωριστικό χρησιμοποιείται 
 msgid "This image is used by a published page."
 msgstr "Αυτή η εικόνα χρησιμοποιείται σε δημοσιευμένη σελίδα."
 
-msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where you want the section to appear, for example after the section on the purposes."
-msgstr "Αυτό είναι πλαίσιο που συμπληρώνει το κατάστημα, οπότε δεν αρκεί να αντιγράψετε το κείμενό του. Αντιγράψτε τον παρακάτω κώδικα, ανοίξτε το «Πηγαίος κώδικας» από το μενού «Προβολή» του επεξεργαστή κειμένου και επικολλήστε τον στο σημείο όπου θέλετε να εμφανίζεται η ενότητα, για παράδειγμα μετά την ενότητα για τους σκοπούς."
+msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where it should appear in your text."
+msgstr "Αυτό είναι πλαίσιο που συμπληρώνει το κατάστημα, οπότε δεν αρκεί να αντιγράψετε το κείμενό του. Αντιγράψτε τον παρακάτω κώδικα, ανοίξτε το «Πηγαίος κώδικας» από το μενού «Προβολή» του επεξεργαστή κειμένου και επικολλήστε τον στο σημείο του κειμένου σας όπου πρέπει να εμφανίζεται."
 
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "Αυτός είναι ένας μοναδικός σύνδεσμος λήψης. Αποθηκεύστε το αρχείο κάπου ασφαλές — δεν διατηρούμε αντίγραφο μετά τη λήξη του συνδέσμου."
@@ -20397,6 +20406,9 @@ msgstr "καθαρή αξία"
 
 msgid "no expiry"
 msgstr "χωρίς λήξη"
+
+msgid "no time limit is set."
+msgstr "δεν έχει οριστεί χρονικό όριο."
 
 msgid "none yet"
 msgstr "κανένα ακόμη"

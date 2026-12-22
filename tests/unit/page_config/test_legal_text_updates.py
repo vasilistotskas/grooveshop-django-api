@@ -42,6 +42,7 @@ from page_config.legal_texts import (
     PRIVACY_CHECKOUT_REMINDERS,
     PRIVACY_COMPLAINTS,
     PRIVACY_CUSTOMER_MESSAGES,
+    PRIVACY_EMAIL_LOG,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
 )
@@ -163,6 +164,7 @@ class TestBackupsRetention:
                 PRIVACY_CHECKOUT_REMINDERS,
                 PRIVACY_COMPLAINTS,
                 PRIVACY_CUSTOMER_MESSAGES,
+                PRIVACY_EMAIL_LOG,
             )
             for language in ("el", "en")
         )
@@ -183,17 +185,18 @@ class TestCheckoutReminders:
         marker = PRIVACY_CHECKOUT_REMINDERS[language]
         assert sanitize_html(marker) == marker
 
-    def test_admin_shows_the_code_of_the_box_and_of_nothing_else(self):
-        """Copying the box's text alone would leave the box behind and show
-        its note to shoppers, so a merchant is given its code. The address
-        beside it is plain text, copied as it is shown."""
+    def test_admin_shows_the_code_of_the_boxes_and_of_nothing_else(self):
+        """Copying a box's text alone would leave the box behind and show
+        its note to shoppers, so a merchant is given its code. The updates
+        between the two are plain text, copied as they are shown."""
         page = ContentPage(slug="privacy", legal_text_revision=5)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
 
         html = str(model_admin.legal_update_text(page))
 
         assert re.findall(r"<code>(.*?)</code>", html, re.DOTALL) == [
-            escape(PRIVACY_CHECKOUT_REMINDERS[language])
+            escape(box[language])
+            for box in (PRIVACY_CHECKOUT_REMINDERS, PRIVACY_EMAIL_LOG)
             for language in ("el", "en")
         ]
 
@@ -254,6 +257,20 @@ class TestCustomerMessages:
         assert sanitize_html(item) == item
 
 
+class TestEmailLog:
+    """Revision 9: the log of the store's emails, in the retention list."""
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_stands_in_the_retention_list(self, language):
+        retention = PRIVACY[language].split('<section id="retention">')[1]
+        assert PRIVACY_EMAIL_LOG[language] in retention.split("</ul>")[0]
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_survives_sanitization_byte_for_byte(self, language):
+        item = PRIVACY_EMAIL_LOG[language]
+        assert sanitize_html(item) == item
+
+
 class TestAdminShowsEachParagraphOnce:
     """What the admin offers a privacy page at each revision: the rewrite
     already holds the backups paragraph, so it is not shown a second
@@ -294,11 +311,11 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 2, "privacy": 8, "cookies": 4, "faq": None}
+        } == {"terms": 2, "privacy": 9, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 and what revisions 5 to 8 changed included, so
+        section of revision 1 and what revisions 5 to 9 changed included, so
         it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
             3
@@ -318,7 +335,7 @@ class TestPendingLegalUpdates:
     ):
         assert [
             u.revision for u in pending_legal_updates("privacy", revision)
-        ] == [5, 6, 7, 8]
+        ] == [5, 6, 7, 8, 9]
 
     def test_an_update_the_rewrite_does_not_hold_is_still_pending(
         self, monkeypatch
@@ -363,6 +380,7 @@ class TestPendingLegalUpdates:
             (6, PRIVACY_CHECKOUT_REMINDERS, False),
             (7, PRIVACY_COMPLAINTS, False),
             (8, PRIVACY_CUSTOMER_MESSAGES, False),
+            (9, PRIVACY_EMAIL_LOG, False),
         ]
 
     def test_a_current_page_has_none(self):
@@ -494,7 +512,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 8, "cookies": 4, "faq": None}
+        ) == {"privacy": 9, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

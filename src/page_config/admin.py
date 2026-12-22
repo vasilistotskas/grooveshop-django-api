@@ -326,8 +326,7 @@ LEGAL_REWRITE_HELP = _(
 LEGAL_BOX_HELP = _(
     "This is a box the store fills in, so copying its text is not enough. "
     "Copy the code below, open Source code in the editor's View menu and "
-    "paste it where you want the section to appear, for example after the "
-    "section on the purposes."
+    "paste it where it should appear in your text."
 )
 
 LEGAL_UPDATE_HELP = _(

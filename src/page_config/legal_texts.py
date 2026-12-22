@@ -1,7 +1,7 @@
 """The platform's legal documents, in each language it writes them.
 
 The text of the terms of use, the privacy policy and the cookie policy as
-of revisions 2 to 8 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
+of revisions 2 to 9 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
 the 2026-12-18 compliance review (grooveshop-django-api#1131): no
 acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
@@ -9,9 +9,9 @@ acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 states it, and no consent by browsing or given "to the third party" in the
 cookie policy (CJEU C-673/17 Planet49, C-40/17 Fashion ID). Revision 5
 adds to the privacy policy what deleted data leave in the backups, 6 the
-section on the checkout reminders, 7 the Authority's new address and 8 the
+section on the checkout reminders, 7 the Authority's new address, 8 the
 whole condition of art. 11(3), which asks for a chance to object at
-collection too.
+collection too, and 9 the email log.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -99,6 +99,15 @@ PRIVACY_COMPLAINTS: dict[str, str] = {
     "en": "<p>You also have the right to lodge a complaint with the Hellenic Data Protection Authority (Neapoleos 1A-3, 151 23 Marousi, www.dpa.gr).</p>",
 }
 
+# The email log, in the retention list. Its number of days is a store setting,
+# so the sentence is a generated block (``legal_disclosures``). The note is
+# one a shopper may read as it is: a release that does not know the block yet
+# serves it while the migration that writes it runs.
+PRIVACY_EMAIL_LOG: dict[str, str] = {
+    "el": '<li><div id="email-log">Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email): για όσες ημέρες ορίζουν οι ρυθμίσεις του καταστήματος. Ο αριθμός τους συμπληρώνεται εδώ αυτόματα.</div></li>',
+    "en": '<li><div id="email-log">The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email): for the days the store\'s settings say. Their number is filled in here automatically.</div></li>',
+}
+
 # Messages to customers without their prior consent, among the purposes: the
 # whole condition of ν. 3471/2006 art. 11(3), as ν. 4070/2012 art. 172(1)
 # replaced it (``docs/order/emails-and-notifications.md``, section 6.8,
@@ -181,7 +190,7 @@ PRIVACY: dict[str, str] = {
 <section id="required-data"><h2>Ποια στοιχεία είναι υποχρεωτικά</h2><p>Τα στοιχεία που η φόρμα της παραγγελίας σημειώνει ως υποχρεωτικά είναι απαραίτητα για τη σύναψη και την εκτέλεση της σύμβασης: χωρίς αυτά δεν μπορούμε να εκτελέσουμε την παραγγελία σας. Η παροχή των υπόλοιπων είναι προαιρετική.</p></section>
 <section id="recipients"><h2>Σε ποιους διαβιβάζονται τα δεδομένα</h2><p>Τα δεδομένα σας λαμβάνουν μόνο όσοι τα χρειάζονται για τους σκοπούς που περιγράφονται παραπάνω. Ο πίνακας ενημερώνεται αυτόματα όταν το κατάστημα ενεργοποιεί ή απενεργοποιεί μια υπηρεσία:</p>{_block("data-recipients", "el")}<p>Στοιχεία μπορεί επίσης να δοθούν σε δημόσιες αρχές, όταν το επιβάλλει ο νόμος, και στους νομικούς και λογιστικούς συμβούλους του καταστήματος, που δεσμεύονται από υποχρέωση εχεμύθειας.</p></section>
 <section id="transfers"><h2>Διαβιβάσεις εκτός της Ευρωπαϊκής Ένωσης</h2><p>Όπου ο πίνακας σημειώνει διαβίβαση εκτός της ΕΕ, αυτή στηρίζεται σε απόφαση επάρκειας της Ευρωπαϊκής Επιτροπής (για τις ΗΠΑ, στο Πλαίσιο Προστασίας Δεδομένων ΕΕ-ΗΠΑ, για τους αποδέκτες που είναι πιστοποιημένοι σε αυτό) ή στις τυποποιημένες συμβατικές ρήτρες που έχει εγκρίνει η Επιτροπή (άρθρα 45 και 46 παρ. 2 στοιχ. γ΄ ΓΚΠΔ). Μπορείτε να ζητήσετε πληροφορίες για τις εγγυήσεις αυτές στα στοιχεία επικοινωνίας του καταστήματος.</p></section>
-<section id="retention"><h2>Για πόσο τηρούνται τα δεδομένα</h2><ul><li>Τα στοιχεία των παραγγελιών και τα παραστατικά: για όσο ορίζει η φορολογική και η εμπορική νομοθεσία για την τήρηση βιβλίων και στοιχείων, και για όσο χρειάζεται για τη θεμελίωση, την άσκηση ή την υπεράσπιση νομικών αξιώσεων από την πώληση.</li><li>Ο λογαριασμός σας: μέχρι να ζητήσετε τη διαγραφή του.</li><li>Η εγγραφή στα ενημερωτικά μηνύματα: μέχρι να ανακαλέσετε τη συγκατάθεσή σας.</li><li>Τα μηνύματά σας προς το κατάστημα: για όσο χρειάζεται για να εξυπηρετηθεί το αίτημά σας και η τυχόν συνέχειά του.</li><li>Τα αρχεία καταγραφής διακομιστή: 14 ημέρες, όπως εξηγείται παρακάτω.</li><li>Τα cookies: όσο αναφέρει η Πολιτική Cookies.</li></ul>{PRIVACY_BACKUPS_RETENTION["el"]}</section>
+<section id="retention"><h2>Για πόσο τηρούνται τα δεδομένα</h2><ul><li>Τα στοιχεία των παραγγελιών και τα παραστατικά: για όσο ορίζει η φορολογική και η εμπορική νομοθεσία για την τήρηση βιβλίων και στοιχείων, και για όσο χρειάζεται για τη θεμελίωση, την άσκηση ή την υπεράσπιση νομικών αξιώσεων από την πώληση.</li><li>Ο λογαριασμός σας: μέχρι να ζητήσετε τη διαγραφή του.</li><li>Η εγγραφή στα ενημερωτικά μηνύματα: μέχρι να ανακαλέσετε τη συγκατάθεσή σας.</li><li>Τα μηνύματά σας προς το κατάστημα: για όσο χρειάζεται για να εξυπηρετηθεί το αίτημά σας και η τυχόν συνέχειά του.</li>{PRIVACY_EMAIL_LOG["el"]}<li>Τα αρχεία καταγραφής διακομιστή: 14 ημέρες, όπως εξηγείται παρακάτω.</li><li>Τα cookies: όσο αναφέρει η Πολιτική Cookies.</li></ul>{PRIVACY_BACKUPS_RETENTION["el"]}</section>
 <section id="rights"><h2>Τα δικαιώματά σας</h2><p>Έχετε δικαίωμα πρόσβασης στα δεδομένα σας (άρθρο 15 ΓΚΠΔ), διόρθωσής τους (άρθρο 16), διαγραφής τους (άρθρο 17), περιορισμού της επεξεργασίας τους (άρθρο 18) και φορητότητάς τους (άρθρο 20), καθώς και δικαίωμα να αντιταχθείτε στην επεξεργασία που βασίζεται σε έννομο συμφέρον, για λόγους που σχετίζονται με την ιδιαίτερη κατάστασή σας, και οποτεδήποτε στην απευθείας προώθηση (άρθρο 21). Όπου η επεξεργασία βασίζεται στη συγκατάθεσή σας, μπορείτε να την ανακαλέσετε οποτεδήποτε, χωρίς να θίγεται η νομιμότητα της επεξεργασίας πριν από την ανάκληση. Για να ασκήσετε τα δικαιώματά σας, επικοινωνήστε με το κατάστημα στα στοιχεία που αναφέρονται παραπάνω.</p>{PRIVACY_COMPLAINTS["el"]}</section>
 <section id="automated-decisions"><h2>Αυτοματοποιημένες αποφάσεις</h2><p>Το κατάστημα δεν λαμβάνει αποφάσεις που σας αφορούν αποκλειστικά με αυτοματοποιημένη επεξεργασία, συμπεριλαμβανομένης της κατάρτισης προφίλ, οι οποίες παράγουν έννομα αποτελέσματα για εσάς ή σας επηρεάζουν σημαντικά με παρόμοιο τρόπο (άρθρο 22 ΓΚΠΔ).</p></section>
 <section id="changes"><h2>Αλλαγές της πολιτικής</h2><p>Αν αλλάξει η παρούσα πολιτική, η νέα της μορφή δημοσιεύεται σε αυτή τη σελίδα, με την ημερομηνία της τελευταίας ενημέρωσης.</p></section>
@@ -196,7 +205,7 @@ PRIVACY: dict[str, str] = {
 <section id="required-data"><h2>Which details are required</h2><p>The details the order form marks as required are necessary to conclude and perform the contract: without them we cannot carry out your order. Providing the others is optional.</p></section>
 <section id="recipients"><h2>Who receives the data</h2><p>Your data are received only by those who need them for the purposes described above. The table is updated automatically when the store switches a service on or off:</p>{_block("data-recipients", "en")}<p>Data may also be given to public authorities where the law requires it, and to the store's legal and accounting advisers, who are bound by a duty of confidentiality.</p></section>
 <section id="transfers"><h2>Transfers outside the European Union</h2><p>Where the table marks a transfer outside the EU, it relies on an adequacy decision of the European Commission (for the United States, the EU-U.S. Data Privacy Framework, for recipients certified under it) or on the standard contractual clauses adopted by the Commission (Articles 45 and 46(2)(c) GDPR). You can ask for information about these safeguards at the store's contact details.</p></section>
-<section id="retention"><h2>How long the data are kept</h2><ul><li>Order details and receipts or invoices: for as long as tax and commercial law requires books and records to be kept, and as long as needed to establish, exercise or defend legal claims arising from the sale.</li><li>Your account: until you ask for it to be deleted.</li><li>Your newsletter subscription: until you withdraw your consent.</li><li>Your messages to the store: as long as needed to deal with your request and any follow-up.</li><li>Server logs: 14 days, as explained below.</li><li>Cookies: as stated in the Cookie Policy.</li></ul>{PRIVACY_BACKUPS_RETENTION["en"]}</section>
+<section id="retention"><h2>How long the data are kept</h2><ul><li>Order details and receipts or invoices: for as long as tax and commercial law requires books and records to be kept, and as long as needed to establish, exercise or defend legal claims arising from the sale.</li><li>Your account: until you ask for it to be deleted.</li><li>Your newsletter subscription: until you withdraw your consent.</li><li>Your messages to the store: as long as needed to deal with your request and any follow-up.</li>{PRIVACY_EMAIL_LOG["en"]}<li>Server logs: 14 days, as explained below.</li><li>Cookies: as stated in the Cookie Policy.</li></ul>{PRIVACY_BACKUPS_RETENTION["en"]}</section>
 <section id="rights"><h2>Your rights</h2><p>You have the right of access to your data (Article 15 GDPR), to rectification (Article 16), to erasure (Article 17), to restriction of processing (Article 18) and to data portability (Article 20), and the right to object to processing based on legitimate interest, on grounds relating to your particular situation, and at any time to direct marketing (Article 21). Where processing is based on your consent, you can withdraw it at any time, without affecting the lawfulness of the processing before the withdrawal. To exercise your rights, contact the store at the details given above.</p>{PRIVACY_COMPLAINTS["en"]}</section>
 <section id="automated-decisions"><h2>Automated decisions</h2><p>The store takes no decision about you based solely on automated processing, including profiling, which produces legal effects concerning you or similarly significantly affects you (Article 22 GDPR).</p></section>
 <section id="changes"><h2>Changes to this policy</h2><p>If this policy changes, its new version is published on this page, with the date it was last updated.</p></section>

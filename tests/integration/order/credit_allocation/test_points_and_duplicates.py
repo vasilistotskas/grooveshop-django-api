@@ -18,7 +18,7 @@ from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )
 from order.accounting.credit_documents import create_pending_credits
-from order.accounting.invoicing import (
+from order.accounting.receipt_rules import (
     fully_refunded_before_receipt,
 )
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -41,13 +41,13 @@ from tests.integration.order.credit_allocation.support import (
     pending_claim,
     points_order,
 )
-from tests.integration.order.test_mydata_lifecycle import (
-    _credits,
-    _eur,
-    _order,
-    _receipt,
-)
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import (
+    credits_of,
+    eur,
+    paid_receipt_order,
+    registered_receipt_of,
+)
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
 
@@ -62,7 +62,7 @@ class TestPointsOweNoCredit:
         order = points_order()
 
         with mydata_enabled(), FakeAade(), FakeStripeRefunds():
-            invoice = _receipt(order)
+            invoice = registered_receipt_of(order)
             assert invoice.total.amount == Decimal("90.00")
             result = RefundService.refund_order(order)
             create_pending_credits(order.id)
@@ -76,7 +76,7 @@ class TestPointsOweNoCredit:
             Decimal(24): Decimal("90.00")
         }
         assert credit_records.allocation_of(refund_attempt=stored) == {}
-        [credit] = _credits(order)
+        [credit] = credits_of(order)
         assert credit.total.amount == Decimal("90.00")
         assert credit_room.headroom_total(order) == Decimal("0.00")
 
@@ -84,16 +84,16 @@ class TestPointsOweNoCredit:
         order = points_order(gift="20.00")
 
         with mydata_enabled(), FakeAade(), FakeStripeRefunds():
-            _receipt(order)
+            registered_receipt_of(order)
             result = RefundService.refund_order(order)
             create_pending_credits(order.id)
 
         # 70 by card + 20 gift card + 10 points = the 100 of goods.
         assert result.value_returned.amount == Decimal("100.00")
         assert sum(
-            (c.total.amount for c in _credits(order)), Decimal(0)
+            (c.total.amount for c in credits_of(order)), Decimal(0)
         ) == Decimal("90.00")
-        assert _credits(order).count() == 2
+        assert credits_of(order).count() == 2
         assert credit_room.headroom_total(order) == Decimal("0.00")
 
     def test_points_restored_before_the_receipt_are_not_paid_back(self):
@@ -102,7 +102,7 @@ class TestPointsOweNoCredit:
         attempt = RefundAttempt.objects.create(
             order=order,
             kind=RefundAttemptKind.STORED_VALUE,
-            amount=_eur("10.00"),
+            amount=eur("10.00"),
         )
         RefundService._return_stored_value(order, attempt, "points back")
 
@@ -116,13 +116,13 @@ class TestADuplicatePaymentOwesNoCredit:
     room on the receipt and gets no credit document."""
 
     def test_the_duplicate_is_refundable_after_the_sale_took_its_room(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
 
         with mydata_enabled(), FakeAade(), FakeStripeRefunds():
-            _receipt(order)
+            registered_receipt_of(order)
             duplicate_payment(order)
-            first = RefundService.refund_order(order, amount=_eur("100.00"))
-            second = RefundService.refund_order(order, amount=_eur("100.00"))
+            first = RefundService.refund_order(order, amount=eur("100.00"))
+            second = RefundService.refund_order(order, amount=eur("100.00"))
             create_pending_credits(order.id)
 
         assert first.complete
@@ -134,26 +134,26 @@ class TestADuplicatePaymentOwesNoCredit:
         assert credit_records.allocation_of(refund_attempt=a_second) == {
             Decimal(24): Decimal("100.00")
         }
-        [credit] = _credits(order)
+        [credit] = credits_of(order)
         assert credit.total.amount == Decimal("100.00")
 
     def test_a_duplicate_booked_by_a_webhook_is_not_allocated(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
 
         with mydata_enabled(), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             duplicate = duplicate_payment(order)
             row, _ = RefundService.book_refund(
                 order,
                 charge=duplicate,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 reference="re_dup",
             )
             create_pending_credits(order.id)
 
         assert credit_records.allocation_of(refund=row) == {}
         assert credit_records.is_allocated(refund=row)
-        assert not _credits(order).exists()
+        assert not credits_of(order).exists()
         assert credit_room.headroom_total(order) == Decimal("100.00")
         # Allocated to nothing is not "never allocated": no alarm, and the
         # backfill leaves it alone.
@@ -166,22 +166,22 @@ class TestADuplicatePaymentOwesNoCredit:
 
 class TestTheExcessIsReadAtTheSourcesOwnMoment:
     def test_a_later_refund_does_not_give_an_older_one_more_excess(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         with mydata_enabled(auto_submit=False), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             duplicate = duplicate_payment(order)
             # The duplicate is paid back, then 50.00 of the sale.
             first, _ = RefundService.book_refund(
                 order,
                 charge=duplicate,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 reference="re_dup",
             )
             second, _ = RefundService.book_refund(
-                order, charge=charge, amount=_eur("50.00"), reference="re_50"
+                order, charge=charge, amount=eur("50.00"), reference="re_50"
             )
             CreditAllocation.objects.all().delete()
 
@@ -198,18 +198,18 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
     or is declined, never from when its refund row was written."""
 
     def test_a_refund_waiting_for_a_claim_that_settles_owes_the_sale(self):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         with mydata_enabled(auto_submit=False), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             duplicate_payment(order)
             # The claim takes the duplicate (a zero row), then a dashboard
             # refund of the sale is booked while it is still PENDING.
             claim = pending_claim(order, "100.00")
             row, _ = RefundService.book_refund(
-                order, charge=charge, amount=_eur("60.00"), reference="re_60"
+                order, charge=charge, amount=eur("60.00"), reference="re_60"
             )
             assert not credit_records.is_allocated(refund=row)
 
@@ -218,7 +218,7 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
             RefundService.book_refund(
                 order,
                 charge=claim.charge,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 reference="re_claim",
                 attempt=claim,
             )
@@ -251,7 +251,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         settles. The 50 gave the duplicate back whenever it is decided;
         the goods returned are 10 + 5, so the receipt is 85."""
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
@@ -260,26 +260,26 @@ class TestASourceOwesTheSameWheneverItIsDecided:
                 RefundService.book_refund(
                     order,
                     charge=charge,
-                    amount=_eur("80.00"),
+                    amount=eur("80.00"),
                     reference="re_80",
                 )
                 api.fail_with = stripe.APIConnectionError("x")
-                RefundService.refund_order(order, amount=_eur("5.00"))
+                RefundService.refund_order(order, amount=eur("5.00"))
                 api.fail_with = None
                 claim = RefundAttempt.objects.live().get(order=order)
                 dup, _ = LedgerEntries.record_charge(
                     order,
-                    amount=_eur("100.00"),
+                    amount=eur("100.00"),
                     provider="stripe",
                     reference="pi_d",
                 )
                 RefundService.book_refund(
-                    order, charge=dup, amount=_eur("50.00"), reference="re_dup"
+                    order, charge=dup, amount=eur("50.00"), reference="re_dup"
                 )
                 RefundService.book_refund_reversal(
                     order,
                     charge=charge,
-                    amount=_eur("70.00"),
+                    amount=eur("70.00"),
                     reference="re_80",
                 )
                 order.refresh_from_db()
@@ -287,7 +287,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
                     order, claim, claim.amount, "re_c", claim.reason
                 )
                 allocate_credit_sources()
-                _receipt(order)
+                registered_receipt_of(order)
 
         assert Invoice.objects.get(order=order).total.amount == Decimal("85.00")
 
@@ -300,29 +300,29 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         customer kept 70 of goods: the credits total 30, whichever of the
         receipt and the decision came first."""
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(auto_submit=False), FakeAade():
             if receipt_first:
-                _receipt(order)
+                registered_receipt_of(order)
             LedgerEntries.record_chargeback(
-                order, charge=charge, amount=_eur("30.00"), reference="dp_1"
+                order, charge=charge, amount=eur("30.00"), reference="dp_1"
             )
             dup, _ = LedgerEntries.record_charge(
                 order,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 provider="stripe",
                 reference="pi_d",
             )
             RefundService.book_refund(
-                order, charge=dup, amount=_eur("100.00"), reference="re_dup"
+                order, charge=dup, amount=eur("100.00"), reference="re_dup"
             )
             decide_chargebacks(order.id, goods_returned=True, user=staff)
             if not receipt_first:
-                _receipt(order)
+                registered_receipt_of(order)
             allocate_credit_sources()
             create_pending_credits(order.id)
 
@@ -333,24 +333,24 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         """Goods kept means the receipt stands: the money the dispute took
         is sale money lost, and the duplicate given back is all excess."""
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(auto_submit=False), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             LedgerEntries.record_chargeback(
-                order, charge=charge, amount=_eur("30.00"), reference="dp_1"
+                order, charge=charge, amount=eur("30.00"), reference="dp_1"
             )
             dup, _ = LedgerEntries.record_charge(
                 order,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 provider="stripe",
                 reference="pi_d",
             )
             RefundService.book_refund(
-                order, charge=dup, amount=_eur("100.00"), reference="re_dup"
+                order, charge=dup, amount=eur("100.00"), reference="re_dup"
             )
             decide_chargebacks(order.id, goods_returned=False, user=staff)
             allocate_credit_sources()
@@ -363,19 +363,19 @@ class TestASourceOwesTheSameWheneverItIsDecided:
 
     def test_the_overcharge_does_not_depend_on_the_chargeback_decision(self):
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(auto_submit=False), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             LedgerEntries.record_chargeback(
-                order, charge=charge, amount=_eur("30.00"), reference="dp_1"
+                order, charge=charge, amount=eur("30.00"), reference="dp_1"
             )
             LedgerEntries.record_charge(
                 order,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 provider="stripe",
                 reference="pi_d",
             )

@@ -21,8 +21,8 @@ from tests.integration.order.credit_allocation.support import (
     fraction_of,
     next_ref,
 )
-from tests.integration.order.test_mydata_lifecycle import (
-    _order,
+from tests.utils.mydata_lifecycle import (
+    paid_receipt_order,
 )
 from user.factories import UserAccountFactory
 
@@ -111,7 +111,7 @@ def build_order(
     *points* of its first line paid by loyalty points and *gift* by a gift
     card; the card paid the rest and is the ledger's one charge."""
     user = UserAccountFactory(num_addresses=0)
-    order = _order(
+    order = paid_receipt_order(
         lines=tuple((r, g) for r, g, _u in lines),
         shipping=f"{shipping:.2f}",
         user=user,

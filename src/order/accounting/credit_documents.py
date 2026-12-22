@@ -15,7 +15,7 @@ document:
   the receipt still holds and no credit has covered.
 
 A refund recorded before the receipt existed has no document: the receipt
-is issued net of it (``order.accounting.invoicing.refunded_before_receipt``), so there
+is issued net of it (``order.accounting.receipt_rules.refunded_before_receipt``), so there
 is nothing to credit. A chargeback has one only when staff decided the goods
 came back (``ChargebackDecision``): the card network taking money back does
 not reverse the sale by itself, but a sale whose goods returned is reversed
@@ -88,7 +88,7 @@ from order.models.refund_attempt import (
 from order.models.retail_credit import CreditReason
 from order.payments.stored_value import StoredValues
 from tenant.celery import dispatch_on_commit
-lazy from order.tasks import fiscal as fiscal_tasks
+lazy from order.tasks import credit_receipts as credit_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -265,7 +265,7 @@ def request_credit_documents(order_id: int) -> None:
     registered, and each refund or chargeback is credited once."""
 
     if mydata_config.load_config().issues_automatically():
-        dispatch_on_commit(fiscal_tasks.issue_pending_credits, [order_id])
+        dispatch_on_commit(credit_tasks.issue_pending_credits, [order_id])
 
 
 def create_pending_credits(order_id: int) -> list[int]:
@@ -287,7 +287,7 @@ def create_pending_credits(order_id: int) -> list[int]:
             or not invoice.mydata_mark
             or invoice.mydata_status != MyDataStatus.CONFIRMED
             # Set aside to be canceled in myDATA: the order was canceled
-            # before its parcel left (``invoicing.hold_receipt_for_cancel``).
+            # before its parcel left (``receipt_rules.hold_receipt_for_cancel``).
             or invoice.cancel_requested_at is not None
         ):
             return created

@@ -15,7 +15,7 @@ from django.utils import timezone
 from admin.dashboard.store import alerts
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import blockers as credit_blockers
-from order.accounting.invoicing import (
+from order.accounting.receipt_rules import (
     receipt_refusal,
 )
 from order.admin.order import OrderAdmin
@@ -31,7 +31,7 @@ from order.models.refund_attempt import (
     RefundAttemptKind,
 )
 from order.refunds.service import RefundService
-from order.tasks.fiscal import (
+from order.tasks.receipts import (
     generate_order_invoice,
 )
 from tests.integration.order.credit_allocation.support import pending_claim
@@ -39,14 +39,14 @@ from tests.integration.order.test_admin_retail_documents import (
     _messages,
     _request,
 )
-from tests.integration.order.test_mydata_lifecycle import (
-    _eur,
-    _mark_shipped,
-    _order,
-    _receipt,
-)
 from tests.unit.admin.dashboard.test_store_widgets import _context, _superuser
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import (
+    eur,
+    mark_shipped,
+    paid_receipt_order,
+    registered_receipt_of,
+)
 from user.factories import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -55,14 +55,14 @@ pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 class TestMoneyBeyondTheReceiptIsAnAlert:
     def test_the_dashboard_lists_the_order(self):
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         with mydata_enabled(), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
             RefundService.book_refund(
-                order, charge=charge, amount=_eur("150.00"), reference="re_150"
+                order, charge=charge, amount=eur("150.00"), reference="re_150"
             )
 
         [uncovered] = credit_blockers.uncovered_orders()
@@ -79,14 +79,14 @@ class TestUncoveredFollowsWhatStands:
         ("reversed_", "left"), [("30.00", "20.00"), ("100.00", None)]
     )
     def test_a_reversal_shrinks_it(self, reversed_, left):
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         with mydata_enabled(auto_submit=False), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             RefundService.book_refund(
-                order, charge=charge, amount=_eur("150.00"), reference="re_150"
+                order, charge=charge, amount=eur("150.00"), reference="re_150"
             )
             [row] = credit_blockers.uncovered_orders()
             assert row.uncovered == Decimal("50.00")
@@ -94,7 +94,7 @@ class TestUncoveredFollowsWhatStands:
             RefundService.book_refund_reversal(
                 order,
                 charge=charge,
-                amount=_eur(reversed_),
+                amount=eur(reversed_),
                 reference="re_150",
             )
 
@@ -107,14 +107,14 @@ class TestUncoveredFollowsWhatStands:
 
     def test_staff_acknowledge_it_and_the_alert_clears(self):
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         with mydata_enabled(auto_submit=False), FakeAade():
-            _receipt(order)
+            registered_receipt_of(order)
             RefundService.book_refund(
-                order, charge=charge, amount=_eur("150.00"), reference="re_150"
+                order, charge=charge, amount=eur("150.00"), reference="re_150"
             )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
 
@@ -134,15 +134,15 @@ class TestUncoveredFollowsWhatStands:
 class TestADeferredReceiptIsVisible:
     def _deferred(self):
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         claim = pending_claim(order, "100.00")
         RefundService.book_refund(
-            order, charge=charge, amount=_eur("30.00"), reference="re_30"
+            order, charge=charge, amount=eur("30.00"), reference="re_30"
         )
-        _mark_shipped(order)
+        mark_shipped(order)
         generate_order_invoice(order.id)
         return order, claim
 
@@ -165,16 +165,16 @@ class TestADeferredReceiptIsVisible:
 
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(), FakeAade():
-            order = _order(lines=(("24", "100.00"),))
+            order = paid_receipt_order(lines=(("24", "100.00"),))
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
             pending_claim(order, "100.00")
             RefundService.book_refund(
-                order, charge=charge, amount=_eur("30.00"), reference="re_30"
+                order, charge=charge, amount=eur("30.00"), reference="re_30"
             )
 
-            _mark_shipped(order)
+            mark_shipped(order)
             request = _request(staff)
             OrderAdmin(Order, AdminSite()).issue_receipt_now(
                 request, object_id=order.pk
@@ -190,17 +190,17 @@ class TestADeferredReceiptIsVisible:
 
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled():
-            order = _order(lines=(("24", "100.00"),))
+            order = paid_receipt_order(lines=(("24", "100.00"),))
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
             RefundService.book_refund(
                 order,
                 charge=charge,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 reference="re_100",
             )
-            _mark_shipped(order)
+            mark_shipped(order)
             request = _request(staff)
             with patch.object(generate_order_invoice, "delay") as delay:
                 OrderAdmin(Order, AdminSite()).issue_receipt_now(
@@ -225,18 +225,18 @@ class TestADeferredReceiptIsVisible:
 
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled():
-            order = _order(lines=(("24", "100.00"),))
+            order = paid_receipt_order(lines=(("24", "100.00"),))
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
             RefundService.book_refund(
                 order,
                 charge=charge,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 reference="re_100_undecided",
             )
             CreditAllocation.objects.filter(order=order).delete()
-            _mark_shipped(order)
+            mark_shipped(order)
             request = _request(staff)
             with patch.object(generate_order_invoice, "delay") as delay:
                 OrderAdmin(Order, AdminSite()).issue_receipt_now(
@@ -254,7 +254,7 @@ class TestADeferredReceiptIsVisible:
     def test_receipt_refusal_names_each_reason(self):
 
         # Not shipped yet.
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         assert receipt_refusal(order) == (
             "A retail receipt is issued for a receipt order once it "
             f"has shipped. Order #{order.id} is "
@@ -263,7 +263,7 @@ class TestADeferredReceiptIsVisible:
         )
 
         # Shipped, but myDATA is not ready.
-        _mark_shipped(order)
+        mark_shipped(order)
         assert receipt_refusal(order) == (
             "This store issues its receipts outside the platform, "
             f"so no receipt is created for order #{order.id}."
@@ -280,7 +280,7 @@ class TestADeferredReceiptIsVisible:
             RefundService.book_refund(
                 order,
                 charge=charge,
-                amount=_eur("100.00"),
+                amount=eur("100.00"),
                 reference="re_full",
             )
             assert receipt_refusal(order) == (
@@ -292,12 +292,12 @@ class TestADeferredReceiptIsVisible:
 class TestAStoredValueReturnLeftUnfinishedIsVisible:
     def test_it_is_in_an_alert_once_the_reconcile_window_has_passed(self):
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         attempt = RefundAttempt.objects.create(
             order=order,
             kind=RefundAttemptKind.STORED_VALUE,
             charge=None,
-            amount=_eur("10.00"),
+            amount=eur("10.00"),
         )
 
         def titles():
@@ -316,7 +316,7 @@ class TestAStoredValueReturnLeftUnfinishedIsVisible:
 class TestOnlyTheClaimsThatBlockAreNamed:
     def test_a_claim_that_holds_nothing_is_left_out(self):
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
@@ -326,10 +326,10 @@ class TestOnlyTheClaimsThatBlockAreNamed:
             order=order,
             kind=RefundAttemptKind.STORED_VALUE,
             charge=None,
-            amount=_eur("10.00"),
+            amount=eur("10.00"),
         )
         RefundService.book_refund(
-            order, charge=charge, amount=_eur("50.00"), reference="re_50"
+            order, charge=charge, amount=eur("50.00"), reference="re_50"
         )
 
         assert credit_allocation.undecided(order)
@@ -342,17 +342,17 @@ class TestOnlyTheClaimsThatBlockAreNamed:
 class TestTheUnfinishedReturnsAlertListsEachOrderOnce:
     def test_an_order_with_many_stalled_returns_does_not_hide_the_others(self):
 
-        first = _order(lines=(("24", "100.00"),))
+        first = paid_receipt_order(lines=(("24", "100.00"),))
         Order.objects.filter(pk=first.pk).update(payment_id="pi_first")
         first.payment_transactions.update(provider_reference="pi_first")
-        second = _order(lines=(("24", "100.00"),))
+        second = paid_receipt_order(lines=(("24", "100.00"),))
         for order, count in ((first, 6), (second, 1)):
             for _i in range(count):
                 RefundAttempt.objects.create(
                     order=order,
                     kind=RefundAttemptKind.STORED_VALUE,
                     charge=None,
-                    amount=_eur("1.00"),
+                    amount=eur("1.00"),
                 )
         RefundAttempt.objects.update(
             created_at=timezone.now() - timedelta(days=2)
@@ -373,12 +373,12 @@ class TestEachKindOfDifferenceIsAcknowledgedOnItsOwn:
         receipt short of goods: the short receipt still shows, and
         acknowledging it stamps only its own timestamp."""
 
-        order = _order(lines=(("24", "100.00"),))
+        order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
         refund, _ = RefundService.book_refund(
-            order, charge=charge, amount=_eur("10.00"), reference="re_10"
+            order, charge=charge, amount=eur("10.00"), reference="re_10"
         )
         stamp = timezone.now()
         CreditAllocation.objects.filter(refund=refund).delete()
@@ -386,7 +386,7 @@ class TestEachKindOfDifferenceIsAcknowledgedOnItsOwn:
             order=order,
             refund=refund,
             rate=Decimal(24),
-            amount=_eur("0.00"),
+            amount=eur("0.00"),
             uncovered=Decimal("5.00"),
             uncovered_acknowledged_at=stamp,
             understated=Decimal("3.00"),

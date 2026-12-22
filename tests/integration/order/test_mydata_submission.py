@@ -30,9 +30,13 @@ from django.utils import timezone
 from djmoney.money import Money
 from kombu.exceptions import OperationalError
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata.exceptions import MyDataTransportError
-from order.accounting.mydata.service import submit_document
+from order.accounting.mydata.service import (
+    submit_document,
+)
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
@@ -41,14 +45,18 @@ from order.factories.order import OrderFactory
 from order.models import RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.retail_credit import CreditReason
-from order.tasks.fiscal import (
-    cancel_mydata_invoice,
-    generate_order_invoice,
+from order.tasks.credit_receipts import (
     issue_pending_credits,
     send_credit_email,
+)
+from order.tasks.mydata import (
+    cancel_mydata_invoice,
     send_credit_to_mydata,
-    send_invoice_email,
     send_invoice_to_mydata,
+)
+from order.tasks.receipts import (
+    generate_order_invoice,
+    send_invoice_email,
 )
 from product.factories.product import ProductFactory
 from tenant.models import DeferredDispatch
@@ -92,7 +100,7 @@ def _make_invoice():
         quantity=1,
     )
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         invoice = generate_invoice(issuable(order))
@@ -191,11 +199,11 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         return order
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
-    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.mydata.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_issues_nothing_when_mydata_is_disabled(
         self, mock_email, mock_submit, _mock_render
     ):
@@ -207,11 +215,11 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         self.assertFalse(hasattr(order, "invoice"))
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
-    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.mydata.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_routes_to_mydata_when_enabled(
         self, mock_email, mock_submit, _mock_render
     ):
@@ -225,7 +233,7 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         mock_email.assert_not_called()
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     def test_the_receipt_is_kept_for_mydata_when_the_broker_is_down(
@@ -250,10 +258,10 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         self.assertEqual(row.args, [order.id])
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
-    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.mydata.send_invoice_to_mydata.apply_async")
     def test_an_invoice_order_gets_no_document(self, mock_submit, mock_render):
         """Invoices are issued by hand in timologio (AADE decision
         Α.1128/2025): whoever asks, the platform builds nothing."""
@@ -269,10 +277,10 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         self.assertFalse(Invoice.objects.filter(order=order).exists())
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
-    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.mydata.send_invoice_to_mydata.apply_async")
     def test_an_order_that_has_not_shipped_gets_no_receipt(
         self, mock_submit, mock_render
     ):
@@ -288,10 +296,10 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         self.assertFalse(Invoice.objects.exists())
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
-    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.mydata.send_invoice_to_mydata.apply_async")
     def test_a_registered_receipt_is_not_issued_again(
         self, mock_submit, _mock_render
     ):
@@ -316,7 +324,7 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
 )
 class SendInvoiceToMydataTestCase(TestCase):
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
@@ -340,12 +348,12 @@ class SendInvoiceToMydataTestCase(TestCase):
         mock_send.assert_not_called()
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.issue_pending_credits.apply_async")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.credit_receipts.issue_pending_credits.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_success_persists_mark_and_chains_email(
         self, mock_email, mock_credits, mock_send, _mock_render
     ):
@@ -371,11 +379,11 @@ class SendInvoiceToMydataTestCase(TestCase):
         assert_published_once(mock_credits, [order.id])
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_a_refused_receipt_is_not_emailed(
         self, mock_email, mock_send, _mock_render
     ):
@@ -395,11 +403,11 @@ class SendInvoiceToMydataTestCase(TestCase):
         mock_email.assert_not_called()
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_transport_error_retries_then_waits_for_staff(
         self, mock_email, mock_send, _mock_render
     ):
@@ -412,7 +420,7 @@ class SendInvoiceToMydataTestCase(TestCase):
 
         # Force "last retry reached" state so the task reaches the
         # terminal fallback branch rather than scheduling another retry.
-        with patch("order.tasks.fiscal.send_invoice_to_mydata.max_retries", 0):
+        with patch("order.tasks.mydata.send_invoice_to_mydata.max_retries", 0):
             result = send_invoice_to_mydata(order.id)
 
         self.assertFalse(result)
@@ -424,11 +432,11 @@ class SendInvoiceToMydataTestCase(TestCase):
         self.assertEqual(invoice.mydata_status, MyDataStatus.SUBMITTED)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_technical_error_is_retryable_not_terminal(
         self, mock_email, mock_send, _mock_render
     ):
@@ -443,7 +451,7 @@ class SendInvoiceToMydataTestCase(TestCase):
 
         # Force the last-retry state so the task reaches the transport
         # fallback branch rather than scheduling another retry.
-        with patch("order.tasks.fiscal.send_invoice_to_mydata.max_retries", 0):
+        with patch("order.tasks.mydata.send_invoice_to_mydata.max_retries", 0):
             result = send_invoice_to_mydata(order.id)
 
         self.assertFalse(result)
@@ -453,7 +461,7 @@ class SendInvoiceToMydataTestCase(TestCase):
         mock_email.assert_not_called()
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch(
@@ -461,7 +469,7 @@ class SendInvoiceToMydataTestCase(TestCase):
         return_value=b"<RequestedDoc><invoicesDoc/></RequestedDoc>",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_duplicate_uid_is_terminal_not_retried(
         self, mock_email, mock_send, mock_lookup, _mock_render
     ):
@@ -516,7 +524,7 @@ class SendInvoiceToMydataTestCase(TestCase):
         )
         # No generate_invoice() call — order has no invoice.
         with patch(
-            "order.tasks.fiscal.send_invoice_email.apply_async"
+            "order.tasks.receipts.send_invoice_email.apply_async"
         ) as mock_email:
             result = send_invoice_to_mydata(order.id)
         self.assertFalse(result)
@@ -537,7 +545,7 @@ class BrokerFailureInTheMydataChainTestCase(TestCase):
         return set(DeferredDispatch.objects.values_list("task_name", flat=True))
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
@@ -611,7 +619,7 @@ class BrokerFailureInTheMydataChainTestCase(TestCase):
 
         with (
             patch(
-                "order.tasks.fiscal.submit_document_to_mydata",
+                "order.tasks.mydata.submit_document_to_mydata",
                 return_value=registered,
             ),
             patch.object(
@@ -637,13 +645,13 @@ class BrokerFailureInTheMydataChainTestCase(TestCase):
 )
 class CancelMydataInvoiceTestCase(TestCase):
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
     @patch("order.accounting.mydata.client.MyDataClient.cancel_invoice")
-    @patch("order.tasks.fiscal.issue_pending_credits.apply_async")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.credit_receipts.issue_pending_credits.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_persists_cancellation_mark_on_success(
         self, _mock_email, _mock_credits, mock_cancel, mock_send, _mock_render
     ):
@@ -661,13 +669,13 @@ class CancelMydataInvoiceTestCase(TestCase):
         self.assertEqual(invoice.mydata_cancellation_mark, 900000000000001)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
     @patch("order.accounting.mydata.client.MyDataClient.cancel_invoice")
-    @patch("order.tasks.fiscal.issue_pending_credits.apply_async")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.credit_receipts.issue_pending_credits.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_a_mark_aade_no_longer_finds_is_recorded_not_retried(
         self, _mock_email, _mock_credits, mock_cancel, mock_send, _mock_render
     ):
@@ -705,13 +713,13 @@ class CancelMydataInvoiceTestCase(TestCase):
         self.assertIn("not found", invoice.mydata_error_message)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
     @patch("order.accounting.mydata.client.MyDataClient.cancel_invoice")
-    @patch("order.tasks.fiscal.issue_pending_credits.apply_async")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.credit_receipts.issue_pending_credits.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_a_mark_aade_does_not_show_yet_is_retried(
         self, _mock_email, _mock_credits, mock_cancel, mock_send, _mock_render
     ):
@@ -751,7 +759,8 @@ class CancelMydataInvoiceTestCase(TestCase):
         )
         # No submission — invoice has no MARK.
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes", return_value=b"x"
+            "order.accounting.receipt_render.render_pdf_bytes",
+            return_value=b"x",
         ):
             generate_invoice(issuable(order))
 
@@ -777,7 +786,7 @@ class MydataEmailWithMarkTestCase(TestCase):
         self.enterContext(mydata_enabled())
         mock_send.return_value = _SUCCESS_XML
 
-        # Real render path (no ``_render_pdf_bytes`` patch) so the
+        # Real render path (no ``render_pdf_bytes`` patch) so the
         # generated PDF actually contains the MARK placeholder from
         # the template. Use a tiny patched render that captures the
         # context to assert on instead of a full WeasyPrint call.
@@ -788,7 +797,7 @@ class MydataEmailWithMarkTestCase(TestCase):
             return b"%PDF-1.4 fake"
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             side_effect=fake_render,
         ):
             vat = VatFactory(value=24)

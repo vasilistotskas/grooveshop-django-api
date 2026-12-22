@@ -9,6 +9,8 @@ Source: AADE myDATA API Documentation v1.0.12.
 
 from __future__ import annotations
 
+from enum import Enum
+
 # ── invoiceType: the document-kind enum ──────────────────────────
 #
 # The platform issues retail documents only, over the ERP ``SendInvoices``
@@ -152,3 +154,15 @@ ERROR_PICKUP_POINT_UNKNOWN = "PICKUP"
 # ``TechnicalError``), so it may or may not be registered. Recorded with
 # the status left SUBMITTED; the next send's intent clears it.
 ERROR_NO_ANSWER = "NO_ANSWER"
+
+
+class MarkLookup(Enum):
+    """What AADE says of a document we may have sent: it holds it under
+    our uid (``FOUND``, its MARK now recorded), it lists no document under
+    that uid in the document's issue window (``ABSENT``: nothing of it is
+    registered), or it could not be asked or gave an answer no safe
+    conclusion can be drawn from (``UNKNOWN``)."""
+
+    FOUND = "found"
+    ABSENT = "absent"
+    UNKNOWN = "unknown"

@@ -12,7 +12,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from requests import RequestException
 
-from cart import checkout_reminder
+from cart import checkout_reminder, reminder_switch
 from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
@@ -55,7 +55,7 @@ from order.payments import payment_hold, settlement
 from order.payments.payment import get_payment_provider_class
 from order.payments.provider import OpenPayment
 from order.refunds import refund_reconciliation
-from order.tasks.fiscal import (
+from order.tasks.receipts import (
     RECEIPT_DEFERRED_FLAG,
     generate_order_invoice,
     set_receipt_deferred,
@@ -618,7 +618,7 @@ def send_checkout_abandonment_emails() -> int:
     it back, and the next hourly run is that attempt, under the same delivery
     ``ref``. One cart's failure never keeps the reminder from the next.
     """
-    hours = checkout_reminder.reminder_hours()
+    hours = reminder_switch.reminder_hours()
     if not hours:
         return 0
     now = timezone.now()
@@ -631,7 +631,7 @@ def send_checkout_abandonment_emails() -> int:
                 continue
             went_out = was_sent(
                 send_email(
-                    checkout_reminder.REMINDER_EMAIL,
+                    reminder_switch.REMINDER_EMAIL,
                     due.cart,
                     ref=due.delivery_ref,
                 )

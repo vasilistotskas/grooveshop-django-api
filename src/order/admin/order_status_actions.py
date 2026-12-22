@@ -428,7 +428,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             return self._redirect_to_order_change(object_id)
 
         try:
-            pdf_bytes = adapter.fetch_label_bytes(shipment)
+            pdf_bytes = adapter.fetch_label_bytes(shipment, by_store_staff=True)
         except Exception:
             logger.exception(
                 "Admin download_shipping_voucher failed for order %s",

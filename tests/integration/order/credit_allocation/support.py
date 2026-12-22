@@ -21,9 +21,9 @@ from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
 from order.refunds.service import RefundService
-from tests.integration.order.test_mydata_lifecycle import (
-    _eur,
-    _order,
+from tests.utils.mydata_lifecycle import (
+    eur,
+    paid_receipt_order,
 )
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
@@ -36,7 +36,7 @@ def credit_gross(credit) -> dict[Decimal, Decimal]:
 
 
 def mixed_order():
-    return _order(lines=(("24", "60.00"), ("13", "40.00")))
+    return paid_receipt_order(lines=(("24", "60.00"), ("13", "40.00")))
 
 
 def points_order(*, gift: str = "0.00"):
@@ -46,16 +46,16 @@ def points_order(*, gift: str = "0.00"):
 
     user = UserAccountFactory(num_addresses=0)
     card = Decimal("90.00") - Decimal(gift)
-    order = _order(lines=(("24", "100.00"),), user=user)
+    order = paid_receipt_order(lines=(("24", "100.00"),), user=user)
     OrderItem.objects.filter(order=order).update(
-        discount_allocation=_eur("10.00")
+        discount_allocation=eur("10.00")
     )
     Order.objects.filter(pk=order.pk).update(
-        loyalty_discount=_eur("10.00"),
-        gift_card_amount=_eur(gift),
-        amount_due=_eur(str(card)),
+        loyalty_discount=eur("10.00"),
+        gift_card_amount=eur(gift),
+        amount_due=eur(str(card)),
     )
-    order.payment_transactions.update(amount=_eur(str(card)))
+    order.payment_transactions.update(amount=eur(str(card)))
     PointsTransaction.objects.create(
         user=user, points=1000, transaction_type=TransactionType.EARN
     )
@@ -67,7 +67,7 @@ def points_order(*, gift: str = "0.00"):
     )
     if Decimal(gift) > 0:
         GiftCardTransaction.objects.create(
-            gift_card=GiftCardFactory(initial_value=_eur(gift)),
+            gift_card=GiftCardFactory(initial_value=eur(gift)),
             kind=GiftCardTransactionKind.REDEEM,
             amount=-Decimal(gift),
             order=order,
@@ -85,14 +85,14 @@ def duplicate_payment(order, amount="100.00"):
         kind=PaymentTransactionKind.CHARGE,
         provider="stripe",
         provider_reference="pi_duplicate",
-        amount=_eur(amount),
+        amount=eur(amount),
     )
 
 
 def pending_claim(order, amount):
     """A refund claim whose outcome is unknown: it stays PENDING."""
     with FakeStripeRefunds(fail_with=stripe.APIConnectionError("x")):
-        RefundService.refund_order(order, amount=_eur(amount))
+        RefundService.refund_order(order, amount=eur(amount))
     return order.refund_attempts.get(amount=amount)
 
 
@@ -107,7 +107,7 @@ next_ref = itertools.count(1)
 
 
 def as_money(x: Decimal):
-    return _eur(str(x))
+    return eur(str(x))
 
 
 def fraction_of(total: Decimal, f: float) -> Decimal:

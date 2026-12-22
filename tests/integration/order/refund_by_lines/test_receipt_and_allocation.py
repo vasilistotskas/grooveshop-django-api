@@ -19,7 +19,9 @@ from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
     credit_breakdown,
 )
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.exceptions import PaymentError
 from order.models import (
     CreditAllocation,

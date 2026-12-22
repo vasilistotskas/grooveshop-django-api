@@ -22,7 +22,7 @@ def validate_mydata_vat_rate(value) -> None:
 
     A rate outside ``MYDATA_SUPPORTED_VAT_RATES`` would build an
     invoice fine and then raise ``ValueError`` deep inside
-    ``order.accounting.mydata.service.submit_invoice`` for every order that uses
+    ``order.accounting.mydata.service.submit_document`` for every order that uses
     it — surfacing here instead, at row-save time, is far cheaper to
     fix than a submission failure discovered after the fact.
     """

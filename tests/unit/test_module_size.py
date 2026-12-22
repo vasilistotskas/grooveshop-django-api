@@ -29,14 +29,9 @@ ONE_UNIT = "One unit:"
 
 _WAITING = frozenset(
     {
-        "src/order/accounting/invoicing.py",
-        "src/order/accounting/mydata/service.py",
         "src/order/lifecycle/service.py",
         "src/order/refunds/service.py",
-        "src/order/tasks/fiscal.py",
         "src/shipping/services.py",
-        "tests/integration/order/test_mydata_lifecycle.py",
-        "tests/integration/order/test_receipt_with_movement.py",
     }
 )
 

@@ -72,7 +72,7 @@ too).
 the headroom of that moment) and `decide_chargebacks` (once, after it changed
 its decisions; `credit_allocation.records.drop(decision__in=...)` clears the changed
 ones first). A read path (a specimen render) never calls it; the admin
-"Issue receipt" calls it through ``invoicing.receipt_blockers``, under the
+"Issue receipt" calls it through ``receipt_rules.receipt_blockers``, under the
 order lock. The
 periodic task `allocate_credit_sources` (every five minutes, through
 `tenant.tasks.fanout_allocate_credit_sources`, suspended stores included;

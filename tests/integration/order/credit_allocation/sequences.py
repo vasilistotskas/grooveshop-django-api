@@ -50,11 +50,13 @@ from order.refunds.refund_lines import (
     pending_request,
 )
 from order.refunds.service import RefundService
-from order.tasks.fiscal import (
-    generate_order_invoice,
+from order.tasks.mydata import (
     send_invoice_to_mydata,
 )
 from order.tasks.periodic import allocate_credit_sources
+from order.tasks.receipts import (
+    generate_order_invoice,
+)
 from tests.integration.order.credit_allocation.events import build_order, gen
 from tests.integration.order.credit_allocation.oracle import Oracle
 from tests.integration.order.credit_allocation.support import (
@@ -64,10 +66,10 @@ from tests.integration.order.credit_allocation.support import (
     fraction_of,
     next_ref,
 )
-from tests.integration.order.test_mydata_lifecycle import (
-    _mark_shipped,
-)
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import (
+    mark_shipped,
+)
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
 
@@ -535,7 +537,7 @@ class State:
     def issue_receipt(self):
         order = self.o()
         if not self.shipped:
-            _mark_shipped(order)
+            mark_shipped(order)
             self.shipped = True
         had = Invoice.objects.filter(order=order).exists()
         generate_order_invoice(order.id)

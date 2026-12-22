@@ -12,16 +12,23 @@ import pytest
 from extra_settings.models import Setting
 
 from core.store_settings import declared_default
-from tenant.features import STORE_PREFERENCES, effective_preferences
+from tenant.features import (
+    CHECKOUT_REMINDERS,
+    STORE_PREFERENCES,
+    effective_preferences,
+)
 from tenant.models import Tenant
 from tenant.serializers import (
     StorePreferencesSerializer,
     TenantConfigSerializer,
 )
+from tests.utils.checkout_reminders import set_reminder_hours
 from tests.utils.staff import store_tenant
 from tests.utils.store_settings import switch_store_settings
 
 pytestmark = pytest.mark.django_db
+
+EVERY = {*STORE_PREFERENCES, CHECKOUT_REMINDERS}
 
 
 def _store() -> Tenant:
@@ -29,7 +36,7 @@ def _store() -> Tenant:
 
 
 def test_the_api_names_every_preference_of_the_table():
-    assert set(StorePreferencesSerializer().fields) == set(STORE_PREFERENCES)
+    assert set(StorePreferencesSerializer().fields) == EVERY
 
 
 @pytest.mark.parametrize("on", [True, False])
@@ -49,12 +56,11 @@ def test_a_store_without_the_row_reads_the_declared_value(name, key):
 
 def test_the_platform_is_not_a_store():
     switch_store_settings(**dict.fromkeys(STORE_PREFERENCES.values(), True))
+    set_reminder_hours(1)
 
     public = Tenant(schema_name="public", name="Platform")
 
-    assert effective_preferences(public) == dict.fromkeys(
-        STORE_PREFERENCES, False
-    )
+    assert effective_preferences(public) == dict.fromkeys(EVERY, False)
 
 
 def test_resolve_serves_them_under_preferences():
@@ -66,16 +72,17 @@ def test_resolve_serves_them_under_preferences():
 
     assert data["preferences"]["sticky_add_to_cart"] is False
     assert data["preferences"]["mobile_bottom_nav"] is True
-    assert set(data["preferences"]) == set(STORE_PREFERENCES)
+    assert set(data["preferences"]) == EVERY
 
 
 @pytest.mark.parametrize("on", [True, False])
 def test_resolve_serves_each_preference_as_the_store_set_it(on):
     switch_store_settings(**dict.fromkeys(STORE_PREFERENCES.values(), on))
+    set_reminder_hours(*([1] if on else []))
 
     data = TenantConfigSerializer(store_tenant("preference_store")).data
 
-    assert data["preferences"] == dict.fromkeys(STORE_PREFERENCES, on)
+    assert data["preferences"] == dict.fromkeys(EVERY, on)
 
 
 def test_blog_faq_first_open_is_off_by_default():

@@ -135,8 +135,12 @@ class AcsCarrier(ShippingCarrierInterface):
     def has_label(self, shipment: Any) -> bool:
         return bool(shipment.voucher_no)
 
-    def fetch_label_bytes(self, shipment: Any) -> bytes:
-        return AcsDocuments.fetch_label_bytes(shipment)
+    def fetch_label_bytes(
+        self, shipment: Any, *, by_store_staff: bool
+    ) -> bytes:
+        return AcsDocuments.fetch_label_bytes(
+            shipment, by_store_staff=by_store_staff
+        )
 
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:
         # Polling-only — caller dispatches via the Celery task.

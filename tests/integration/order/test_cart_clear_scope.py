@@ -29,8 +29,9 @@ from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.models import Order
 from order.models.item import OrderItem
-from order.payments import stripe_settlement, viva_settlement
+from order.payments import cart_clear, stripe_settlement, viva_settlement
 from order.payments.cart_clear import (
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
@@ -632,3 +633,37 @@ class TestOfflineOrderClearsCartOnce:
         )
 
         assert not Cart.objects.filter(pk=cart.pk).exists()
+
+
+@pytest.mark.parametrize("moves", [1, 2, 3])
+def test_the_lock_follows_an_order_merged_from_cart_to_cart(monkeypatch, moves):
+    """A link's cart merged into the guest's own, and that into the
+    account's, while the settlement waits for the first: it ends on the cart
+    the lines are in now. A cart still moving after that is an error."""
+    carts = [Cart.objects.create() for _ in range(moves + 1)]
+    order = OrderFactory(user=None, num_order_items=0)
+
+    def name(cart: Cart) -> None:
+        Order.objects.filter(pk=order.pk).update(
+            metadata={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
+        )
+
+    name(carts[0])
+    later = iter(carts[1:])
+    lock = cart_clear._lock_cart_named_by
+
+    def merged_while_waiting(user_id, metadata):
+        locked = lock(user_id, metadata)
+        if (moved_to := next(later, None)) is not None:
+            name(moved_to)
+            return None
+        return locked
+
+    monkeypatch.setattr(cart_clear, "_lock_cart_named_by", merged_while_waiting)
+
+    with transaction.atomic():
+        if moves > cart_clear.MAX_CART_MOVES:
+            with pytest.raises(RuntimeError, match="moved more than"):
+                lock_cart_for_order_id(order.pk)
+        else:
+            assert lock_cart_for_order_id(order.pk) == carts[-1]

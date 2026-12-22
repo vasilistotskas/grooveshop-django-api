@@ -64,7 +64,9 @@ class FlatRateCarrier(ShippingCarrierInterface):
     def has_label(self, shipment: Any) -> bool:
         return False
 
-    def fetch_label_bytes(self, shipment: Any) -> bytes:
+    def fetch_label_bytes(
+        self, shipment: Any, *, by_store_staff: bool
+    ) -> bytes:
         """No label exists — the merchant writes their own.
 
         Raised rather than returned empty so a caller that reaches here

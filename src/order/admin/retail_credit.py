@@ -22,7 +22,7 @@ from order.admin.variants import MYDATA_STATUS_VARIANT
 from order.models.invoice import MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
-from order.tasks.fiscal import cancel_mydata_credit
+from order.tasks.mydata import cancel_mydata_credit
 
 
 @admin.register(RetailCredit)

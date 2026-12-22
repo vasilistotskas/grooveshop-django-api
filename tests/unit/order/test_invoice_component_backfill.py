@@ -7,7 +7,7 @@ have no lines. On an AADE-registered document that is a filed total its
 own lines contradict.
 
 The split is derived from the invoice, not from the order's current
-values: ``_order_totals`` guarantees ``total == subtotal + vat + shipping
+values: ``receipt_render.order_totals`` guarantees ``total == subtotal + vat + shipping
 + fee``, so the leftover IS the two components. Trusting the order's
 live values could contradict a total frozen at issue time.
 """

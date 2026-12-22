@@ -10,7 +10,9 @@ from djmoney.money import Money
 
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -22,7 +24,9 @@ from order.models import (
     Order,
 )
 from order.models.invoice import MyDataStatus
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.orders import courier_cash_order

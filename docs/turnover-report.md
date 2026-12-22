@@ -38,7 +38,7 @@ confirm the rule with the store's accountant before relying on the page for a
 filing.
 
 Why dispatch and not the receipt's date. Most receipts are issued when the
-parcel ships (`order.accounting.invoicing.receipt_issuable`), but a courier or
+parcel ships (`order.accounting.receipt_rules.receipt_issuable`), but a courier or
 locker order's receipt carries the movement and is issued when its voucher is
 created, up to five days before the pickup (`src/order/accounting/movement.py`,
 `docs/order/fiscal-movement-receipts.md`, section 7.4). Until the parcel

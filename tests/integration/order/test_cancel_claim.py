@@ -17,7 +17,9 @@ from celery.exceptions import Retry
 from django.conf import settings
 from django.core.cache import cache
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata import (
     MyDataTransportError,
     MyDataValidationError,
@@ -27,11 +29,13 @@ from order.factories import OrderFactory
 from order.models.history import OrderHistory
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason, RetailCredit
-from order.tasks.fiscal import (
+from order.tasks.credit_receipts import (
+    receipt_claim_key,
+)
+from order.tasks.mydata import (
     _cancel_claim_key,
     cancel_mydata_credit,
     cancel_mydata_invoice,
-    receipt_claim_key,
 )
 from tests.utils.mydata import FakeAade, issuable, mydata_enabled, registered
 

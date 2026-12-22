@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from core.api.url_field import WebURLField
 from loyalty.models.transaction import PointsTransaction
 from loyalty.serializers.tier import LoyaltyTierSerializer
 
@@ -44,7 +45,7 @@ class ReferralSummarySerializer(serializers.Serializer):
         read_only=True,
         help_text="The shopper's own referral code. It never changes.",
     )
-    share_url = serializers.URLField(
+    share_url = WebURLField(
         read_only=True,
         help_text="The store's sign-up page with the code in its ref "
         "parameter, in the language of the request.",

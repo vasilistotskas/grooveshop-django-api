@@ -22,6 +22,7 @@ def test_accepts_increasing_whole_hours(value):
         [169],
         [-1],
         [1.5],
+        [24.0],
         ["24"],
         [True],
         [1, True],

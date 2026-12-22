@@ -3,6 +3,12 @@
 
 
 
+## v3.319.0 (2026-12-22)
+
+### Features
+
+* feat(loyalty): referral rewards, paid when the friend's first order completes (#1189) ([`df30db8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/df30db80e6e74cbaf360b824c2f6081f7a14645b))
+
 ## v3.318.0 (2026-12-22)
 
 ### Features

@@ -32,11 +32,15 @@ from giftcard.tasks import (
     deliver_gift_card_email,
     send_gift_card_expiry_reminders,
 )
-from order.models.stock_reservation import StockReservation
 from order.tasks.periodic import send_checkout_abandonment_emails
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import check_low_stock_products, send_product_alert_restock
+from tests.utils.checkout_reminders import (
+    left_checkout,
+    set_reminder_hours,
+    subscribed_to_newsletter,
+)
 from tests.utils.staff import store_staff
 from user.factories.account import UserAccountFactory
 
@@ -217,31 +221,20 @@ class TestGiftCards:
 
 
 class TestAbandonedCheckout:
-    def test_a_switched_off_reminder_settles_the_reservation(self, tenant):
+    def test_a_switched_off_reminder_spends_its_step(self, tenant):
+        """So the day it is switched on again sends no old reminder."""
         user = UserAccountFactory(num_addresses=0)
-        cart = CartFactory(user=user, num_cart_items=0)
-        product = ProductFactory(stock=5, num_images=0, num_reviews=0)
-        reservation = StockReservation.objects.create(
-            product=product,
-            quantity=1,
-            reserved_by=user,
-            session_id=str(cart.uuid),
-            expires_at=timezone.now() - timedelta(hours=5),
-            consumed=True,
-            abandonment_notified=False,
-            order=None,
-        )
-        StockReservation.objects.filter(pk=reservation.pk).update(
-            updated_at=timezone.now() - timedelta(hours=5)
-        )
+        subscribed_to_newsletter(user)
+        set_reminder_hours(2)
+        visit = left_checkout(CartFactory(user=user, num_cart_items=0))
         switch_off(tenant, "cart.checkout_abandoned")
         mail.outbox.clear()
 
         assert send_checkout_abandonment_emails.run() == 0
 
         assert mail.outbox == []
-        reservation.refresh_from_db()
-        assert reservation.abandonment_notified is True
+        visit.refresh_from_db()
+        assert visit.last_step_hours == 2
 
 
 class TestContact:

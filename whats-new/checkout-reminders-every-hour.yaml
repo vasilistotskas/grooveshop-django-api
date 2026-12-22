@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: admin
+feature: cart
+el:
+  title: Υπενθυμίσεις καλαθιού στις ώρες που ορίζετε
+  body: Οι υπενθυμίσεις καλαθιού είναι πλέον ανενεργές μέχρι να ορίσετε τις ώρες τους στις Ρυθμίσεις, π.χ. 1 και 24 μετά την ολοκλήρωση αγοράς. Η παλιά ώρα δεν μεταφέρθηκε. Τις λαμβάνουν όσοι έχουν αγοράσει ή έχουν εγγραφεί στο newsletter, μέχρι να παραγγείλουν.
+en:
+  title: Cart reminders at the hours you choose
+  body: Cart reminders are now off until you enter their hours in Settings, such as 1 and 24 after a shopper leaves the checkout. Your old number of hours was not carried over. They go to customers who bought from you or joined your newsletter, until they order.

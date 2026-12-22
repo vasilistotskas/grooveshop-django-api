@@ -79,6 +79,9 @@ REST_FRAMEWORK = {
         "payment_anon": None if DEBUG else "5/minute",
         "cart_mutation": None if DEBUG else "60/minute",
         "cart_mutation_anon": None if DEBUG else "30/minute",
+        # The checkout's marketing box: a tick has the store write to the
+        # address it is given, so it is budgeted like the newsletter form.
+        "checkout_reminder": None if DEBUG else "5/minute",
         # The checkout quote is a read that is repeated on every change
         # of a checkout and polled by the agent gateway (per cart there):
         # its own budget, so reads and cart writes cannot starve each

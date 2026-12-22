@@ -1,6 +1,6 @@
 YOU LEFT SOMETHING BEHIND
 
-It looks like you started a checkout but didn't complete it. Your items are no longer reserved, but they're still waiting in your cart.
+It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart.
 
 YOUR CART
 - Wireless earbuds x 2

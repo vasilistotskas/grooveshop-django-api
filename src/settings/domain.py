@@ -161,6 +161,12 @@ RETURNING_PARCEL_POLL_HOURS = int(getenv("RETURNING_PARCEL_POLL_HOURS", "6"))
 # daily: an order delivered up to this many days earlier than its due day
 # is still reminded, so a run that did not happen costs nothing.
 REVIEW_REQUEST_CATCH_UP_DAYS = int(getenv("REVIEW_REQUEST_CATCH_UP_DAYS", "3"))
+# The checkout reminders (``order.tasks.send_checkout_abandonment_emails``)
+# run hourly: a step is still sent up to this many hours after it was due, so
+# a run that did not happen costs nothing and an old cart is never mailed.
+CHECKOUT_REMINDER_CATCH_UP_HOURS = int(
+    getenv("CHECKOUT_REMINDER_CATCH_UP_HOURS", "24")
+)
 # How long a guest order's uuid opens it (``Order.opens_for_guest``): long
 # enough to pay, see the confirmation and follow a delivery. Store staff and a
 # signed-in owner are not limited by it.

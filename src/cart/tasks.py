@@ -4,10 +4,12 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from cart.checkout_reminder import ended_visits, expired_consents
 from cart.models import Cart
 from core import celery_app
 from core.monitored_task import MonitoredTask
-from core.retry import TRANSIENT_ERRORS
+from core.retention import delete_in_batches
+from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_ERRORS
 from core.store_settings import store_setting
 
 logger = logging.getLogger(__name__)
@@ -68,10 +70,10 @@ def cleanup_old_guest_carts():
         # guest carts; without dropping the ``items__isnull`` filter here
         # a guest cart that still held items after a tab-close / cookie
         # clear was never deleted by anything and lingered forever. Safe
-        # to remove non-empty ones at 30 days: guests get no abandoned-
-        # cart email (that flow is authenticated-only), the recovery page
-        # is auth-gated, and any StockReservations are long past their
-        # 15-minute TTL by then.
+        # to remove non-empty ones at 30 days: a guest's last checkout
+        # reminder, whose link opens the cart, goes out within eight days
+        # of the visit (``cart.checkout_reminder``), and any
+        # StockReservations are long past their TTL by then.
         count, _ = Cart.objects.filter(
             user__isnull=True,
             last_activity__lt=cutoff_date,
@@ -94,3 +96,25 @@ def cleanup_old_guest_carts():
     except Exception:
         logger.exception("Error cleaning up old guest carts")
         raise
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def purge_ended_checkout_visits() -> dict[str, int]:
+    """Delete the checkout visits no reminder can follow any more, and the
+    proofs of a guest's consent whose time is over
+    (``cart.checkout_reminder``), whether or not the store still sends
+    reminders. Runs per tenant through
+    ``tenant.tasks.fanout_purge_ended_checkout_visits``."""
+    deleted = {
+        "visits": delete_in_batches(ended_visits()),
+        "consents": delete_in_batches(expired_consents()),
+    }
+    if any(deleted.values()):
+        logger.info("Deleted ended checkout reminders: %s", deleted)
+    return deleted

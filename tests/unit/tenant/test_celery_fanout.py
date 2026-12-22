@@ -124,6 +124,7 @@ class TestSuspendedStores:
         "agent.tasks.purge_expired_agent_changes",
         "agent.tasks.purge_expired_agent_order_events",
         "builder.tasks.purge_expired_preview_links",
+        "cart.tasks.purge_ended_checkout_visits",
         "contact.tasks.purge_expired_attachment_files",
         "contact.tasks.purge_expired_contact_records",
         "contact.tasks.reap_unclaimed_attachments",

@@ -519,8 +519,16 @@ def get_celery_beat_schedule():
             "schedule": SCHEDULE_PRESETS["every_30_min"],
         },
         "send-checkout-abandonment-emails": {
+            # Hourly: a store's reminder steps are in hours
+            # (CHECKOUT_ABANDONMENT_REMINDER_HOURS).
             "task": "tenant.tasks.fanout_send_checkout_abandonment_emails",
-            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_6am"]),
+            "schedule": SCHEDULE_PRESETS["every_hour"],
+        },
+        "purge-ended-checkout-visits": {
+            # Fanout: CheckoutVisit is per-tenant. Deletes the visits no
+            # reminder can follow any more.
+            "task": "tenant.tasks.fanout_purge_ended_checkout_visits",
+            "schedule": SCHEDULE_PRESETS["every_hour"],
         },
         "sync-boxnow-lockers": {
             # Fanout: BoxNowLocker lives in each tenant schema; a direct

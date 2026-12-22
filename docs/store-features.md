@@ -152,7 +152,7 @@ settings.
 
 | Feature | Plan flag | Settings (all on) | Gated in |
 |---|---|---|---|
-| `customer_accounts` | | `CUSTOMER_ACCOUNTS_ENABLED` | the identity routes by `src/tenant/middleware.py` (`CustomerAccountsMiddleware`), `src/agent/views.py` (`AgentAPIView`), a sign-in already held by the authenticators ("Customer accounts" below); the account mail (`src/user/emails.py`) and the abandoned-checkout reminder (`src/cart/emails.py`) |
+| `customer_accounts` | | `CUSTOMER_ACCOUNTS_ENABLED` | the identity routes by `src/tenant/middleware.py` (`CustomerAccountsMiddleware`), `src/agent/views.py` (`AgentAPIView`), a sign-in already held by the authenticators ("Customer accounts" below); the account mail (`src/user/emails.py`), and an account's abandoned-checkout reminder (`src/cart/checkout_reminder.py`) |
 | `blog` | `blog_enabled` | | `src/blog/views/` (posts, categories, authors, tags) |
 | `blog_comments` | `blog_enabled` | `CUSTOMER_ACCOUNTS_ENABLED`, `BLOG_COMMENTS_ENABLED` | `src/blog/views/comment.py`, `src/blog/views/post.py` |
 | `product_reviews` | | `CUSTOMER_ACCOUNTS_ENABLED`, `PRODUCT_REVIEWS_ENABLED` | `src/product/views/review.py`, `src/product/views/product.py` |
@@ -218,8 +218,9 @@ accounts: a store that sells to guests only, or sells nothing. It is a store set
   the star average and count, below), `account_reviews`, `blog_comments`,
   `loyalty` (a `LoyaltyPause` opens, as it does for `LOYALTY_ENABLED`) and
   `wholesale` list the switch in their rows. The account mail (allauth's,
-  the data export, re-engagement) and the abandoned-checkout reminder are
-  skipped as "Off: Customer accounts feature". No in-app notification is
+  the data export, re-engagement) is skipped as "Off: Customer accounts
+  feature". The abandoned-checkout reminder goes to no account; a guest who
+  ticked the checkout's box still gets it. No in-app notification is
   written for a shopper (`notification.services.create_user_notification`,
   the one writer the order, carrier, loyalty, favourites and blog tasks
   share, returns `None`): no sign-in that could read it is accepted, and a

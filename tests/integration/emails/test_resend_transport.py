@@ -414,3 +414,33 @@ class TestRetryAfterALostResponse:
         assert keys[0] == str(log.uuid)
         assert log.status == Status.SENT
         assert log.provider_message_id == RESEND_ID
+
+    def test_a_key_already_used_with_another_body_is_a_sent_mail(
+        self, catalogue
+    ):
+        """A mail rendered again differs by its signed unsubscribe token.
+        Resend stores a key only with a request it accepted."""
+        catalogue(probe())
+        conflict = _response(409, {"name": "invalid_idempotent_request"})
+
+        with mock.patch(
+            "emails.resend.requests.post",
+            side_effect=[requests.Timeout("response lost"), conflict],
+        ):
+            send_retrying.apply(throw=False)
+
+        log = EmailLog.objects.get()
+        assert log.status == Status.SENT
+        assert log.provider_message_id is None
+
+    def test_any_other_conflict_is_a_failure(self, catalogue):
+        catalogue(probe())
+        conflict = _response(409, {"name": "concurrent_idempotent_requests"})
+
+        with (
+            mock.patch("emails.resend.requests.post", side_effect=[conflict]),
+            pytest.raises(requests.HTTPError),
+        ):
+            send_email("probe.notice", probe_object())
+
+        assert EmailLog.objects.get().status == Status.FAILED

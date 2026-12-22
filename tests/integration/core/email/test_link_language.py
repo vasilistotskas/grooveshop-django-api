@@ -38,7 +38,6 @@ from order.communications.notifications import notify_order_created_live
 from order.factories import RefundTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
-from order.models.stock_reservation import StockReservation
 from order.tasks.email import (
     send_order_status_update_email,
     send_refund_confirmation_email,
@@ -59,6 +58,11 @@ from shipping_boxnow.factories import (
     BoxNowShipmentFactory,
 )
 from shipping_boxnow.tasks import boxnow_send_arrival_notification
+from tests.utils.checkout_reminders import (
+    left_checkout,
+    set_reminder_hours,
+    subscribed_to_newsletter,
+)
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.mydata import issuable, mydata_enabled, registered
 from user.adapter import UserAccountAdapter
@@ -115,20 +119,9 @@ class TestCartRecoveryEmail:
     def test_recovery_and_preferences_links(self, language, prefix):
         user = UserAccountFactory(num_addresses=0, language_code=language)
         cart = CartFactory(user=user, num_cart_items=0)
-        product = ProductFactory(stock=5, num_images=0, num_reviews=0)
-        reservation = StockReservation.objects.create(
-            product=product,
-            quantity=1,
-            reserved_by=user,
-            session_id=str(cart.uuid),
-            expires_at=timezone.now() - timedelta(hours=5),
-            consumed=True,
-            abandonment_notified=False,
-            order=None,
-        )
-        StockReservation.objects.filter(pk=reservation.pk).update(
-            updated_at=timezone.now() - timedelta(hours=5)
-        )
+        subscribed_to_newsletter(user)
+        set_reminder_hours(2)
+        left_checkout(cart)
 
         assert send_checkout_abandonment_emails() == 1
 

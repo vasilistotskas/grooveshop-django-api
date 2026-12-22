@@ -438,7 +438,7 @@ class TestCustomerOrderEmails:
         credit.document_file.save("credit.pdf", ContentFile(b"%PDF-1.4"))
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4",
         ):
             assert send_credit_email.run(credit.id) is True

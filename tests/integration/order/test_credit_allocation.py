@@ -30,9 +30,11 @@ from order.accounting.credit_allocation_backfill import (
 )
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.invoicing import (
+    generate_invoice,
+)
+from order.accounting.receipt_rules import (
     ReceiptDeferred,
     fully_refunded_before_receipt,
-    generate_invoice,
     receipt_refusal,
 )
 from order.admin.order import OrderAdmin
@@ -85,7 +87,7 @@ def _render_and_site(settings):
     settings.STATIC_BASE_URL = "http://example.com"
     settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield

@@ -17,12 +17,7 @@ from core.retry import (
 from emails.send import send_email, was_sent
 from emails.transport import Attachment
 from order.accounting import credit_documents, mydata, return_documents
-from order.accounting.invoicing import (
-    ReceiptDeferred,
-    ReceiptNotIssuable,
-    generate_invoice,
-    render_credit_pdf,
-)
+from order.accounting.invoicing import generate_invoice
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
     MyDataAuthError,
@@ -40,6 +35,11 @@ from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import (
     ERROR_MARK_NOT_FOUND,
     ERROR_PICKUP_POINT_UNKNOWN,
+)
+from order.accounting.receipt_render import render_credit_pdf
+from order.accounting.receipt_rules import (
+    ReceiptDeferred,
+    ReceiptNotIssuable,
 )
 from order.models import (
     Order,

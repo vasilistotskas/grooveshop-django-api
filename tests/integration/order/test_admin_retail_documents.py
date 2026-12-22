@@ -22,7 +22,9 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.admin.order import OrderAdmin
 from order.admin.retail_credit import RetailCreditAdmin
 from order.admin.return_receipt import ReturnReceiptAdmin

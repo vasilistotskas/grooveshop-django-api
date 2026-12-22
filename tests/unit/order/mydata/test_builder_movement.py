@@ -21,7 +21,9 @@ import pytest
 from django.utils import timezone
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.movement import (
     MovementParty,
     ReceiptMovement,
@@ -91,7 +93,7 @@ def _receipt(shipping: str = "5.00"):
     with (
         mydata_enabled(auto_submit=False),
         patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4 test",
         ),
     ):

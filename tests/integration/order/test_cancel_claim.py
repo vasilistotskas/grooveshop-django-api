@@ -17,7 +17,9 @@ from celery.exceptions import Retry
 from django.conf import settings
 from django.core.cache import cache
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata import (
     MyDataTransportError,
     MyDataValidationError,

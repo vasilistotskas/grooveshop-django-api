@@ -79,7 +79,6 @@ def mydata_enabled(*, auto_submit: bool = True, ready: bool = True):
     targets = (
         "order.accounting.mydata.config.load_config",
         "order.signals.handlers.load_mydata_config",
-        "order.accounting.invoicing.load_mydata_config",
     )
     # The store settings the integration reads, through ``Setting.get``
     # like every store setting: the switch the receipt and credit emails

@@ -20,7 +20,9 @@ from devtools.demo_store import store
 from giftcard.models import GiftCard
 from loyalty.models.transaction import PointsTransaction
 from notification.models import Notification, NotificationUser
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import Invoice

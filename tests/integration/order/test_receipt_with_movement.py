@@ -35,11 +35,8 @@ from extra_settings.models import Setting
 from kombu.exceptions import OperationalError
 
 from order.accounting.invoicing import (
-    ReceiptNotIssuable,
-    _build_context,
     _persist_invoice_row,
     generate_invoice,
-    receipt_issuable,
 )
 from order.accounting.movement import (
     ReceiptMovement,
@@ -73,6 +70,13 @@ from order.accounting.mydata.types import (
     ERROR_NO_ANSWER,
     ERROR_PICKUP_POINT_UNKNOWN,
     MarkLookup,
+)
+from order.accounting.receipt_render import (
+    build_context,
+)
+from order.accounting.receipt_rules import (
+    ReceiptNotIssuable,
+    receipt_issuable,
 )
 from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -128,7 +132,7 @@ pytestmark = pytest.mark.django_db
 def _no_weasyprint():
     """The PDF's bytes are not under test; its template is (below)."""
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield
@@ -290,7 +294,7 @@ class TestTheReceiptCarriesTheMovement:
         with override("en"):
             html = render_to_string(
                 "invoices/invoice.html",
-                _build_context(order, invoice, invoice.vat_breakdown, {}),
+                build_context(order, invoice, invoice.vat_breakdown, {}),
             )
 
         assert "Movement of goods" in html
@@ -1874,7 +1878,7 @@ class TestCodeRabbitReview:
         with (
             mydata_enabled(),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=RuntimeError("worker stopped"),
             ),
             pytest.raises(RuntimeError),
@@ -1969,7 +1973,7 @@ class TestCodeRabbitReview:
         with override("en"):
             html = render_to_string(
                 "invoices/invoice.html",
-                _build_context(order, invoice, invoice.vat_breakdown, {}),
+                build_context(order, invoice, invoice.vat_breakdown, {}),
             )
 
         assert f"{item.product_name} × 1" in html
@@ -2058,7 +2062,7 @@ class TestCodeRabbitSecondReview:
 
         with (
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=RuntimeError("render failed"),
             ),
             pytest.raises(RuntimeError),
@@ -2156,7 +2160,7 @@ class TestCodeRabbitSecondReview:
             return b"%PDF-1.4 without its MARK"
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             side_effect=registered_meanwhile,
         ):
             generate_invoice(order, force=True)
@@ -2249,7 +2253,7 @@ class TestCodeRabbitSecondReview:
         with (
             mydata_enabled(),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=RuntimeError("worker stopped"),
             ),
             pytest.raises(RuntimeError),
@@ -2853,7 +2857,7 @@ class TestCodeRabbitSecondReview:
             mydata_enabled(),
             FakeAade() as aade,
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=RuntimeError("renderer down"),
             ),
             django_capture_on_commit_callbacks(execute=True),
@@ -3454,7 +3458,7 @@ class TestCodeRabbitThirdReview:
             return b"%PDF-1.4 older"
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             side_effect=regenerated_meanwhile,
         ):
             generate_invoice(order, force=True)

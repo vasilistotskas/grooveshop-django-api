@@ -31,7 +31,9 @@ from unittest.mock import MagicMock, patch
 from django.test import TestCase, override_settings
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata.exceptions import MyDataTransportError
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
@@ -120,7 +122,7 @@ def _make_invoice():
         quantity=1,
     )
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         invoice = generate_invoice(issuable(order))
@@ -142,7 +144,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
@@ -200,7 +202,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch(
@@ -236,7 +238,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
@@ -288,7 +290,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch(
@@ -329,7 +331,7 @@ class MarkRecoveryTestCase(TestCase):
     # ------------------------------------------------------------------
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")

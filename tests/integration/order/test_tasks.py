@@ -10,7 +10,9 @@ from factory.django import mute_signals
 
 from emails.models import EmailSwitch
 from emails.registry import registry
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.emails import STATUS_EMAIL_KEYS
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
@@ -667,7 +669,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
 
     @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     def test_generate_order_invoice_success(self, mock_render_pdf, mock_submit):
@@ -686,7 +688,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         assert_published_once(mock_submit, [self.order.id])
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     def test_generate_order_invoice_gives_up_on_an_order_with_no_goods(
@@ -716,7 +718,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         mock_logger.assert_called_once()
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     @override_settings(
@@ -843,7 +845,7 @@ class OrderTasksIntegrationTestCase(DjangoTestCase):
         self.assertEqual(mock_email_instance.send.call_count, 3)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     )
     def test_database_operations_integrity(self, mock_render_pdf):

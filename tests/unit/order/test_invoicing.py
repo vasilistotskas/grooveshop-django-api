@@ -22,14 +22,18 @@ from djmoney.money import Money
 
 from core.utils.qr import qr_svg
 from order.accounting.invoicing import (
-    ReceiptNotIssuable,
-    _build_context,
     _compute_vat_breakdown,
-    _order_totals,
     _persist_invoice_row,
+    generate_invoice,
+)
+from order.accounting.receipt_render import (
     _render_items,
     _verification_url,
-    generate_invoice,
+    build_context,
+    order_totals,
+)
+from order.accounting.receipt_rules import (
+    ReceiptNotIssuable,
 )
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
@@ -203,7 +207,7 @@ class OrderTotalsTestCase(TestCase):
         )
 
         breakdown = _compute_vat_breakdown(order)
-        totals = _order_totals(order, breakdown)
+        totals = order_totals(order, breakdown)
 
         # Goods 12.40 -> 10.00 + 2.40; shipping 3.50 -> 2.82 + 0.68;
         # fee 1.25 -> 1.01 + 0.24. All three follow the goods' 24%.
@@ -247,7 +251,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         return issuable(order)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 ... %EOF",
     )
     def test_second_call_returns_existing(self, _mock_render) -> None:
@@ -260,7 +264,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         self.assertEqual(first.invoice_number, second.invoice_number)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 ... %EOF",
     )
     def test_regen_after_mydata_mark_keeps_every_total_row(
@@ -301,7 +305,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         ):
             self.assertIn(key, totals, f"{key} missing from the frozen totals")
 
-        # Plain Decimals, the type ``_order_totals`` hands the template:
+        # Plain Decimals, the type ``order_totals`` hands the template:
         # ``floatformat`` renders a ``Money`` as an empty string.
         for key, value in totals.items():
             self.assertIsInstance(value, Decimal, key)
@@ -314,7 +318,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         )
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 ... %EOF",
     )
     def test_the_registered_receipt_prints_its_amounts(self, _mock_render):
@@ -339,7 +343,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         )
         html = render_to_string(
             "invoices/invoice.html",
-            _build_context(order, invoice, breakdown, totals),
+            build_context(order, invoice, breakdown, totals),
         )
 
         for key in ("shipping", "subtotal", "total"):
@@ -353,7 +357,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         self.assertNotIn(f": {order.payment_status}<", html)
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 ... %EOF",
     )
     def test_the_receipt_prints_the_distinctive_title_when_set(
@@ -372,7 +376,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
             invoice.seller_snapshot = seller
             return render_to_string(
                 "invoices/invoice.html",
-                _build_context(order, invoice, breakdown, totals),
+                build_context(order, invoice, breakdown, totals),
             )
 
         named = {"name": "Acme MON IKE", "distinctive_title": "Acme Shop"}
@@ -381,7 +385,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         self.assertNotIn("Acme Shop", render({"name": "Acme MON IKE"}))
 
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 ... %EOF",
     )
     def test_force_refreshes_snapshots_without_new_row(
@@ -414,7 +418,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
 
     @override_settings(DEFAULT_CURRENCY="EUR")
     @patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 ... %EOF",
     )
     def test_captures_seller_snapshot_and_vat_breakdown(
@@ -454,7 +458,8 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
             return b"%PDF-1.4 ... %EOF"
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes", side_effect=_capture
+            "order.accounting.receipt_render.render_pdf_bytes",
+            side_effect=_capture,
         ):
             generate_invoice(order)
 
@@ -499,7 +504,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
 
         with (
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=RuntimeError("weasyprint exploded"),
             ),
             self.assertRaises(RuntimeError),
@@ -513,7 +518,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
         ).next_number
 
         with patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4 ... %EOF",
         ):
             finished = generate_invoice(order)
@@ -549,7 +554,7 @@ class GenerateInvoiceRefusalTestCase(TestCase):
     def _assert_refused(self, order, **kwargs) -> None:
         counters = list(InvoiceCounter.objects.values_list("next_number"))
         with (
-            patch("order.accounting.invoicing._render_pdf_bytes") as render,
+            patch("order.accounting.receipt_render.render_pdf_bytes") as render,
             self.assertRaises(ReceiptNotIssuable),
         ):
             generate_invoice(order, **kwargs)
@@ -609,7 +614,7 @@ class GenerateInvoiceRefusalTestCase(TestCase):
                 with (
                     self.subTest(force=force),
                     patch(
-                        "order.accounting.invoicing._render_pdf_bytes"
+                        "order.accounting.receipt_render.render_pdf_bytes"
                     ) as render,
                     self.assertRaises(ReceiptNotIssuable),
                 ):
@@ -623,7 +628,7 @@ class GenerateInvoiceRefusalTestCase(TestCase):
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4",
             ),
         ):
@@ -689,7 +694,7 @@ class QrSvgTestCase(TestCase):
 
 
 class BuildContextTestCase(TestCase):
-    """``_build_context`` enriches the render context with fields the
+    """``build_context`` enriches the render context with fields the
     template needs (items, QR, pay-way display) while keeping the
     persisted ``vat_breakdown`` JSON unchanged."""
 
@@ -705,7 +710,7 @@ class BuildContextTestCase(TestCase):
             quantity=1,
         )
         breakdown = _compute_vat_breakdown(order)
-        totals = _order_totals(order, breakdown)
+        totals = order_totals(order, breakdown)
         # Use a freshly-built Invoice instance — we don't need it saved
         # for this test, just the snapshot attributes.
         invoice = Invoice(
@@ -717,7 +722,7 @@ class BuildContextTestCase(TestCase):
         )
         invoice.issue_date = order.created_at.date()
 
-        ctx = _build_context(order, invoice, breakdown, totals)
+        ctx = build_context(order, invoice, breakdown, totals)
         self.assertEqual(
             ctx["verification_url"],
             f"https://shop.example.com/account/orders/{order.id}",

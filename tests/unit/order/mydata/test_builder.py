@@ -21,7 +21,9 @@ from xml.etree.ElementTree import fromstring
 from django.test import TestCase
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata.builder import _vat_category, build_receipt_xml
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
@@ -53,7 +55,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4 test",
             ),
         ):
@@ -297,7 +299,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4 test",
             ),
         ):
@@ -345,7 +347,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4 test",
             ),
         ):
@@ -401,7 +403,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4 test",
             ),
         ):

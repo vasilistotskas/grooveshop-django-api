@@ -29,10 +29,12 @@ from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
 from order.accounting.invoicing import (
     _compute_vat_breakdown,
-    _render_items,
     generate_invoice,
 )
 from order.accounting.mydata.builder import build_receipt_xml
+from order.accounting.receipt_render import (
+    _render_items,
+)
 from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice
@@ -139,7 +141,7 @@ def _issue(order):
     with (
         mydata_enabled(auto_submit=False),
         patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4 test",
         ),
     ):

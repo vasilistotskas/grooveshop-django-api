@@ -10,9 +10,9 @@ from unfold.decorators import action
 from unfold.enums import ActionVariant
 
 from admin.responses import hx_redirect
-from order.accounting.invoicing import (
+from order.accounting.invoicing import generate_invoice
+from order.accounting.receipt_rules import (
     ReceiptNotIssuable,
-    generate_invoice,
     receipt_blockers,
     receipt_refusal,
 )

@@ -1,0 +1,282 @@
+"""Whether the platform issues an order's retail receipt now, and why not.
+
+The rules ``order.accounting.invoicing.generate_invoice`` holds, what was
+paid back before a receipt exists, and the hold a cancel puts on one already
+issued.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from order.accounting import credit_allocation
+from order.accounting.movement import movement_receipts_on
+from order.accounting.mydata import config as mydata_config
+from order.accounting.taxation import breakdown_by_rate, order_vat_lines
+from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.status import OrderStatus
+from order.models import CreditAllocation
+from order.models.invoice import Invoice, MyDataStatus
+from order.models.order import Order
+from order.models.retail_credit import RetailCredit
+from shipping.services import ShippingService
+
+#: Statuses from which a retail receipt may be issued: the goods are on
+#: their way or were. ΕΛΠ art. 13(a) dates the receipt to "the delivery or
+#: the start of the shipment", so SHIPPED is where it is issued; the later
+#: ones are for an order whose receipt was missed.
+RECEIPT_ISSUING_STATUSES = frozenset(
+    {
+        OrderStatus.SHIPPED,
+        OrderStatus.DELIVERED,
+        OrderStatus.COMPLETED,
+        OrderStatus.RETURNED,
+    }
+)
+
+
+#: Statuses in which an order's carrier shipment is created: a parcel that
+#: moves through a carrier gets its receipt here, before the carrier takes
+#: it (``order.tasks.fiscal.issue_receipt_for_pickup``).
+PRE_SHIPMENT_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.PROCESSING})
+
+
+def receipt_issuable(order: Order) -> bool:
+    """True when the platform issues this order's retail receipt now: a
+    receipt order (an invoice order never gets one) whose goods have
+    shipped, or whose parcel waits for its carrier: a courier or locker
+    sale's receipt is issued with movement indication before the movement
+    starts (``order.accounting.movement``), once nothing is owed online and
+    the order still ships (``Order.ships_nothing``: a full refund leaves it
+    PROCESSING with a voucher that is not to leave), the store has set its
+    dispatch point (``movement_receipts_on``) and the carrier has accepted
+    the parcel
+    (``ShippingService.carrier_holds_the_parcel``: ACS's voucher, BOX NOW's
+    parcel). Neither a shipment row (ACS's is written at checkout, before
+    the voucher is asked for) nor a tracking number typed on the order is
+    that."""
+    if order.document_type != OrderDocumentTypeEnum.RECEIPT.value:
+        return False
+    if order.status in RECEIPT_ISSUING_STATUSES:
+        return True
+    return (
+        order.status in PRE_SHIPMENT_STATUSES
+        and not order.awaits_online_payment
+        and not order.ships_nothing
+        and movement_receipts_on(order)
+        and ShippingService.carrier_holds_the_parcel(order)
+    )
+
+
+def hold_receipt_for_cancel(order: Order) -> bool:
+    """Set aside the receipt of an order canceled before its parcel left:
+    it is to be canceled in myDATA, not credited.
+
+    The receipt of a carrier order is issued when its voucher or parcel is
+    created and is not handed to the customer before the parcel leaves
+    (``Invoice.awaits_the_parcel``), so the sale and the movement it
+    documents never happened and the document was never used: the case
+    ``CancelInvoice`` is lawful for (Α.1138/2020 annex, «μη χρήση»). Only
+    where the platform issues the store's receipts. Credits wait while it
+    is set (``credit_documents.create_pending_credits``), and
+    ``order.tasks.settle_canceled_receipt`` decides once the courier
+    answered the cancel: canceled in myDATA, or released to the credit
+    path when the courier may hold the parcel. Returns whether a receipt
+    was set aside.
+
+    Called by the one path that cancels an order
+    (``OrderLifecycleService._cancel_order_locked``), in its transaction and under
+    its lock on the order row, the lock every credit is created under: no
+    credit can be created between the cancel and the hold. The receipt's
+    email reads the hold when it runs (``Invoice.is_deliverable``).
+
+    Set aside: a receipt not handed to the customer, that is one with
+    movement indication, or one AADE has not registered (never sent, or
+    refused: it is canceled once staff correct it and it is registered).
+    Never one already canceled, nor one with a credit document (money
+    returned before the pickup): that one was used, and the rest of it
+    goes the credit path like any other refund.
+    """
+    if (
+        order.shipped_at is not None
+        or not ShippingService.moves_by_carrier(order)
+        or not mydata_config.load_config().is_ready()
+    ):
+        return False
+    now = timezone.now()
+    return bool(
+        Invoice.objects.filter(
+            order_id=order.pk, cancel_requested_at__isnull=True
+        )
+        .exclude(mydata_status=MyDataStatus.CANCELED)
+        # A plain receipt AADE registered was emailed at its MARK: used.
+        .exclude(movement={}, mydata_mark__isnull=False)
+        .exclude(
+            pk__in=RetailCredit.objects.filter(order_id=order.pk).values(
+                "invoice_id"
+            )
+        )
+        .update(cancel_requested_at=now, updated_at=now)
+    )
+
+
+class ReceiptNotIssuable(Exception):
+    """:func:`generate_invoice` refused: the platform issues no receipt
+    for this order now — it is not a shipped receipt order, or the store
+    issues its receipts outside the platform (``MyDataConfig.is_ready``) —
+    or a regeneration was asked for an order that has no receipt."""
+
+
+class ReceiptDeferred(ReceiptNotIssuable):
+    """:func:`generate_invoice` waits: the order has a refund or chargeback
+    whose place on the receipt is not decided yet, because a refund claim
+    still PENDING holds the room it needs (``order.accounting.credit_allocation``).
+    Issuing the receipt now would document the sale without netting that
+    money, and no credit would ever follow for it. Not final: the receipt
+    is issued once the claim resolves (``order.tasks.allocate_credit_sources``
+    asks for it again)."""
+
+
+def returned_before_receipt(
+    order: Order, *, before: datetime | None = None
+) -> dict[Decimal, Decimal]:
+    """The gross per rate that moved back before the receipt, at the rates
+    each refund was allocated when it was claimed or booked
+    (``order.accounting.credit_allocation``): the one figure the receipt is netted by
+    and ``refunded_before_receipt`` adds up."""
+
+    rows = CreditAllocation.objects.counting().filter(
+        order=order, moved_at__isnull=False
+    )
+    if before is not None:
+        rows = rows.filter(moved_at__lt=before)
+    out: dict[Decimal, Decimal] = {}
+    for row in rows:
+        out[row.rate] = out.get(row.rate, Decimal(0)) + Decimal(
+            row.amount.amount
+        )
+    return out
+
+
+def refunded_before_receipt(
+    order: Order, *, before: datetime | None = None
+) -> Decimal:
+    """What was paid back for *order* before its receipt exists, and so
+    reverses the sale: the allocations of the refunds (provider and cash,
+    net of those a provider reported failed), the value returned onto gift
+    cards and the chargebacks staff decided came with the goods back. It is
+    what the receipt is netted by (``_compute_vat_breakdown``), so the two
+    agree by construction: a duplicate payment given back is not in it, as
+    it is not a return of the sale.
+
+    The cut-off is the receipt row's creation: a NEW receipt nets
+    everything returned so far (``before=None``); a row that exists is
+    never recomputed, and where its cut-off is needed (the full-refund
+    guard) *before* is its creation, so a refund made after it is left to
+    its credit document and is never counted twice.
+
+    A retail receipt documents the sale for the consideration actually
+    paid, so money returned before it is issued reduces what it says, and
+    no credit document follows for it (``order.accounting.credit_documents`` credits
+    only what was refunded after the receipt row existed). A chargeback
+    counts only once staff decided the goods came back
+    (``ChargebackDecision``), by the moment of that decision; otherwise the
+    card network took the money back, the merchant did not reverse the
+    sale, and the receipt stands.
+    """
+    return sum(
+        returned_before_receipt(order, before=before).values(), Decimal(0)
+    )
+
+
+def _gross(rows: list[dict[str, Any]]) -> Decimal:
+    return sum((Decimal(r["gross"]) for r in rows), Decimal(0))
+
+
+def fully_refunded_before_receipt(
+    order: Order, existing: Invoice | None = None
+) -> bool:
+    """True when what was paid back before the receipt covers the whole
+    sale, so there is no consideration left to document and no receipt is
+    issued. For a row that exists (a retry of one whose render failed) the
+    cut-off is its creation."""
+    refunded = refunded_before_receipt(
+        order, before=existing.created_at if existing else None
+    )
+    return refunded > 0 and refunded >= _gross(
+        breakdown_by_rate(order_vat_lines(order))
+    )
+
+
+def _not_issuable_reason(order: Order) -> str:
+    return _(
+        "A retail receipt is issued for a receipt order once it "
+        "has shipped. Order #%(order_id)s is %(doc)s, status "
+        "%(status)s."
+    ) % {
+        "order_id": order.id,
+        "doc": order.get_document_type_display(),
+        "status": order.get_status_display(),
+    }
+
+
+def _fully_refunded_reason(order: Order) -> str:
+    return _(
+        "Order #%(order_id)s was refunded in full before its "
+        "receipt was issued, so there is no sale to document."
+    ) % {"order_id": order.id}
+
+
+def receipt_refusal(
+    order: Order, existing: Invoice | None = None
+) -> str | None:
+    """Why the platform will not issue a receipt for *order* now, or
+    ``None`` when it will."""
+    if not receipt_issuable(order):
+        return _not_issuable_reason(order)
+    if (existing is None or not existing.mydata_mark) and (
+        fully_refunded_before_receipt(order, existing)
+    ):
+        return _fully_refunded_reason(order)
+    if not mydata_config.load_config().is_ready():
+        return _(
+            "This store issues its receipts outside the platform, "
+            "so no receipt is created for order #%(order_id)s."
+        ) % {"order_id": order.id}
+    return None
+
+
+def receipt_blockers(order: Order) -> str:
+    """Decide any unallocated credit sources of *order* under its lock and
+    describe what still keeps its receipt waiting, or ``""`` when nothing
+    does."""
+    with transaction.atomic():
+        locked = Order.objects.select_for_update().get(pk=order.pk)
+        credit_allocation.allocate_order(locked)
+        waiting = credit_allocation.undecided(locked)
+    if waiting:
+        return credit_allocation.describe_blockers(order)
+    return ""
+
+
+def refuse_unless_issuable(order: Order) -> None:
+    """Refuse an order :func:`receipt_issuable` rejects."""
+    if not receipt_issuable(order):
+        raise ReceiptNotIssuable(_not_issuable_reason(order))
+
+
+def refuse_if_fully_refunded(order: Order, existing: Invoice | None) -> None:
+    """Refuse a receipt that would document nothing: everything was
+    returned before its row was created. Applies to any receipt not yet
+    registered (a new one, or a row whose render is being retried); one with
+    a MARK is frozen."""
+    if (existing is None or not existing.mydata_mark) and (
+        fully_refunded_before_receipt(order, existing)
+    ):
+        raise ReceiptNotIssuable(_fully_refunded_reason(order))

@@ -35,10 +35,14 @@ from order.accounting.credit_documents import (
     credit_breakdown,
 )
 from order.accounting.invoicing import (
-    ReceiptNotIssuable,
     generate_invoice,
-    refunded_before_receipt,
+)
+from order.accounting.receipt_render import (
     render_credit_pdf,
+)
+from order.accounting.receipt_rules import (
+    ReceiptNotIssuable,
+    refunded_before_receipt,
 )
 from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -86,7 +90,7 @@ def _render_and_site(settings):
     settings.STATIC_BASE_URL = "http://example.com"
     settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield
@@ -669,7 +673,7 @@ class TestDocuments:
             RefundService.refund_order(order, amount=_eur("40.00"))
             credit = _credits(order).get()
             with patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=fake_render,
             ):
                 render_credit_pdf(credit)
@@ -695,7 +699,7 @@ class TestDocuments:
         with (
             mydata_enabled(auto_submit=False),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=fake_render,
             ),
         ):
@@ -981,7 +985,7 @@ class TestTheReceiptRowIsTheCutOff:
         with (
             mydata_enabled(),
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 side_effect=RuntimeError("x"),
             ),
             pytest.raises(RuntimeError),

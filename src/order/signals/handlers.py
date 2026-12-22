@@ -9,15 +9,15 @@ from djmoney.money import Money
 
 from agent.outbox import record_order_changed
 from order.accounting.credit_documents import request_credit_documents
-from order.accounting.invoicing import (
-    PRE_SHIPMENT_STATUSES,
-    receipt_issuable,
-)
 from order.accounting.movement import (
     flag_a_movement_the_receipt_does_not_cover,
     parcel_left_unregistered,
 )
 from order.accounting.mydata.config import load_config as load_mydata_config
+from order.accounting.receipt_rules import (
+    PRE_SHIPMENT_STATUSES,
+    receipt_issuable,
+)
 from order.accounting.return_documents import (
     carrier_returned_parcel,
     order_marked_returned,

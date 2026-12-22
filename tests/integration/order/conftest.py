@@ -109,7 +109,7 @@ def returns_in_force(db, settings):
             defaults={"value_type": "string", "value_string": value},
         )
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield

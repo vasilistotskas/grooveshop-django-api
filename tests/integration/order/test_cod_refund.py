@@ -22,7 +22,9 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.admin.forms import ReturnOrderForm
 from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -370,7 +372,7 @@ class TestTheCreditNote:
     def test_a_refund_of_cash_issues_one_credit_note_per_refund(self):
         with (
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4 test",
             ),
             mydata_enabled(),

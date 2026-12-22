@@ -38,7 +38,9 @@ from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
     credit_breakdown,
 )
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.taxation import ChargeKind
 from order.admin.forms import ReturnOrderForm
 from order.admin.order import OrderAdmin
@@ -90,7 +92,7 @@ def _render_and_site(settings):
     settings.STATIC_BASE_URL = "http://example.com"
     settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes",
+        "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
     ):
         yield

@@ -1,7 +1,7 @@
 """The order admin: its fieldsets, querysets, URLs and downloads, over the
 mixins that hold its displays and actions (``order_displays``,
 ``order_status_actions``, ``order_payment_actions``, ``order_fiscal_actions``,
-all on ``order_helpers``)."""
+``order_click_id_export``, all but the last on ``order_helpers``)."""
 
 from django.contrib import admin
 from django.db.models import Count, Q, Sum
@@ -19,7 +19,8 @@ from admin.base import BaseModelAdmin
 from admin.features import Gate
 from admin.filters import RelatedDropdownFilter
 from order.admin.forms import OrderChangeForm
-from order.admin.order_displays import OrderDisplaysMixin
+from order.admin.order_click_id_export import OrderClickIdExportMixin
+from order.admin.order_displays import CLICK_ID_FIELDS, OrderDisplaysMixin
 from order.admin.order_filters import (
     BooksFilter,
     ChargebackDecisionFilter,
@@ -46,6 +47,7 @@ from order.admin.order_inlines import (
 )
 from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
+from order.checkout.google_ads_context import order_click_id
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.invoice import Invoice
 from order.models.order import Order
@@ -84,6 +86,7 @@ class OrderAdmin(
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
     OrderFiscalActionsMixin,
+    OrderClickIdExportMixin,
     OrderRowLockedAdmin,
     BaseModelAdmin,
 ):
@@ -250,6 +253,7 @@ class OrderAdmin(
         "attribution_campaign",
         "attribution_referrer_host",
         "attribution_landing_path",
+        *CLICK_ID_FIELDS,
     )
 
     fieldsets = (
@@ -373,6 +377,7 @@ class OrderAdmin(
                     "attribution_campaign",
                     "attribution_referrer_host",
                     "attribution_landing_path",
+                    *CLICK_ID_FIELDS,
                 ),
                 "classes": ("tab",),
             },
@@ -387,6 +392,7 @@ class OrderAdmin(
         "mark_as_returned",
         "mark_as_refunded",
         "mark_as_canceled",
+        "export_ad_clicks",
     ]
     # Detail header had 5 long English buttons that overflowed the
     # title bar. Group invoice + myDATA ops under one dropdown, keep
@@ -518,6 +524,25 @@ class OrderAdmin(
         return super().render_change_form(
             request, context, add, change, form_url, obj
         )
+
+    def get_fieldsets(self, request, obj=None):
+        fieldsets = super().get_fieldsets(request, obj)
+        if obj is not None and order_click_id(obj.metadata):
+            return fieldsets
+        return [
+            (
+                title,
+                {
+                    **options,
+                    "fields": tuple(
+                        name
+                        for name in options["fields"]
+                        if name not in CLICK_ID_FIELDS
+                    ),
+                },
+            )
+            for title, options in fieldsets
+        ]
 
     # --- Invoice detail actions ---------------------------------------
     # Unfold detail-action signature is ``(self, request, object_id)`` —

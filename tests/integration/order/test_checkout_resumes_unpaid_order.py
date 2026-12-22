@@ -309,11 +309,16 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
             "ad_personalization": False,
         }
         earlier = checkout.order(extra={"google_ads_context": first})
-        assert earlier.metadata["google_ads"] == first
+        stored = dict(earlier.metadata["google_ads"])
+        saved_at = stored.pop("saved_at")
+        assert stored == first
 
         again = checkout.order(extra={"google_ads_context": second})
         again.refresh_from_db()
-        assert (again.pk, again.metadata["google_ads"]) == (earlier.pk, second)
+        stored = dict(again.metadata["google_ads"])
+        # The repeat's own time, not the first attempt's.
+        assert stored.pop("saved_at") > saved_at
+        assert (again.pk, stored) == (earlier.pk, second)
 
         # A repeat that declined advertising cookies takes the click id off.
         last = checkout.order(extra={"google_ads_context": None})

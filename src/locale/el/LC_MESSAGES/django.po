@@ -1673,6 +1673,15 @@ msgstr "Δράστης"
 msgid "Actor email"
 msgstr "Email εκτελούντος"
 
+msgid "Ad click ID"
+msgstr "Αναγνωριστικό κλικ διαφήμισης"
+
+msgid "Ad click ID saved"
+msgstr "Πότε αποθηκεύτηκε το αναγνωριστικό κλικ"
+
+msgid "Ad click ID type"
+msgstr "Τύπος αναγνωριστικού κλικ"
+
 msgid "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 msgstr "Προσθήκη και επεξεργασία προϊόντων, κατηγοριών και ετικετών· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει μέχρι να την επιβεβαιώσετε στο διαχειριστικό του καταστήματος"
 
@@ -5562,6 +5571,9 @@ msgstr "Εξαγωγή CSV"
 
 msgid "Export XLSX"
 msgstr "Εξαγωγή XLSX"
+
+msgid "Export ad click IDs (CSV)"
+msgstr "Εξαγωγή αναγνωριστικών κλικ (CSV)"
 
 #, python-format
 msgid "Export capped — refine filter to ≤ %(max)d rows"
@@ -10267,6 +10279,9 @@ msgstr "Διαδρομή κόμβου"
 
 msgid "None"
 msgstr "Κανένα"
+
+msgid "None of the selected orders has an ad click ID."
+msgstr "Καμία από τις επιλεγμένες παραγγελίες δεν έχει αναγνωριστικό κλικ διαφήμισης."
 
 msgid "Normal Priority"
 msgstr "Κανονική προτεραιότητα"

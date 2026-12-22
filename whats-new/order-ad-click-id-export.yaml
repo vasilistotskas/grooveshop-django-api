@@ -1,0 +1,10 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+el:
+  title: Το αναγνωριστικό κλικ διαφήμισης Google στην παραγγελία
+  body: Η παραγγελία από διαφήμιση Google δείχνει το αναγνωριστικό κλικ, όταν ο πελάτης δέχτηκε τα cookies διαφήμισης. Από τη λίστα παραγγελιών το εξάγετε σε CSV μαζί με αριθμό, ημερομηνία, ποσό και κατάσταση παραγγελίας, χωρίς στοιχεία πελάτη.
+en:
+  title: The Google ad click ID on the order
+  body: An order from a Google ad shows its click ID, when the shopper accepted advertising cookies. From the order list you can export it to CSV with the order's number, date, amount and status, and no customer details.

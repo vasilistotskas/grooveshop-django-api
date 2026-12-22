@@ -11,6 +11,31 @@ answer and a final failure are recorded, shared with `ga4_mp`:
 (`tenant_google_ads_*`), `src/tenant/tasks.py` and `src/settings/schedule.py`.
 The code wins over this page.
 
+## What store staff see
+
+The store can upload its own offline conversions, so the click id is on the
+order admin (`src/order/admin/`), for anyone who may view orders, as the order
+source is:
+
+- The order page's "Additional Information" tab shows the click id, its type
+  (`gclid`, `gbraid` or `wbraid`: the first the order holds, as is sent) and
+  when the order saved it (`saved_at`, stamped by the server: the browser's
+  own capture time is not sent, so an order saved without it shows none). An
+  order with no click id has none of the three fields.
+- The order list's "Export ad click IDs (CSV)" action
+  (`src/order/admin/order_click_id_export.py`) writes one row per selected order
+  that holds a click id: the order number, its date, the amount due, the
+  currency, the status, and the three columns above. The number, the amount and
+  the currency are the ones the tag and `build_purchase_body` report; the times
+  are in the store's time zone in a format Google Ads reads from a file. Nothing
+  about the buyer is in it, and it is not an export of orders.
+- Only Google's click ids are there. Meta's `fbc` is not: Meta puts `fbclid` on
+  organic links too (`order.checkout.attribution`), so it names no ad click.
+
+A customer's data export and erasure cover the click id and `saved_at` with
+the rest of `metadata['google_ads']` (`Order.PERSONAL_METADATA`,
+`docs/gdpr-erasure.md`).
+
 ## The API, as Google's documentation states it
 
 (<https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events>,

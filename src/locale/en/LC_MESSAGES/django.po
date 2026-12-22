@@ -1668,6 +1668,15 @@ msgstr "Actor"
 msgid "Actor email"
 msgstr "Actor email"
 
+msgid "Ad click ID"
+msgstr "Ad click ID"
+
+msgid "Ad click ID saved"
+msgstr "Ad click ID saved"
+
+msgid "Ad click ID type"
+msgstr "Ad click ID type"
+
 msgid "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 msgstr "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 
@@ -5557,6 +5566,9 @@ msgstr "Export CSV"
 
 msgid "Export XLSX"
 msgstr "Export XLSX"
+
+msgid "Export ad click IDs (CSV)"
+msgstr "Export ad click IDs (CSV)"
 
 #, python-format
 msgid "Export capped — refine filter to ≤ %(max)d rows"
@@ -10259,6 +10271,9 @@ msgstr "Node path"
 
 msgid "None"
 msgstr "None"
+
+msgid "None of the selected orders has an ad click ID."
+msgstr "None of the selected orders has an ad click ID."
 
 msgid "Normal Priority"
 msgstr "Normal Priority"

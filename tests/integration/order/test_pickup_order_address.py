@@ -256,7 +256,7 @@ class TestAStationOrder:
         station.country_code = "CY"
         station.save()
 
-        with patch("shipping.services.ShippingService.active_rate") as gate:
+        with patch("shipping.rates.ShippingRates.active_rate") as gate:
             serializer = order_serializer(
                 country=country,
                 shipping_kind="pickup_point",

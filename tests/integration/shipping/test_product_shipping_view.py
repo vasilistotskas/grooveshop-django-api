@@ -1,5 +1,5 @@
 """``GET /api/v1/shipping/product/<id>`` and
-``ShippingService.product_shipping_from``.
+``ShippingPolicy.product_shipping_from``.
 
 The product page's "shipping from X": the cheapest delivery checkout
 would charge a cart holding that product alone, to the store's first
@@ -40,7 +40,7 @@ from promotion.factories import PromotionFactory
 from shipping import views as shipping_views
 from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider, ShippingRate
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
 from shipping.views import ProductShippingView
 from shipping_acs import config as acs_config
 from shipping_acs.services.common import kg_from_grams
@@ -286,7 +286,7 @@ def test_an_inactive_product_is_not_found():
 def test_the_service_answers_what_the_endpoint_serves():
     product = _product()
 
-    estimate = ShippingService.product_shipping_from(product)
+    estimate = ShippingPolicy.product_shipping_from(product)
 
     assert estimate is not None
     assert estimate.price == Money(BOXNOW_PRICE, "EUR")
@@ -309,7 +309,7 @@ def _at(*args: int):
     """Freeze Django's clock (``django.utils.timezone.now``), which the
     service (the date) and the view (its ``max-age``) both read."""
     now = datetime(*args, tzinfo=UTC)
-    with patch("shipping.services.timezone.now", return_value=now):
+    with patch("shipping.policy.timezone.now", return_value=now):
         yield
 
 

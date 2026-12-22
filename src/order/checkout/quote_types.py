@@ -16,7 +16,7 @@ from product.models.product import Product
 from promotion.engine.results import CartDiscountResult, CouponVerdict
 from shipping.enum import FreeShippingSource, ShippingKind
 from shipping.interfaces import get_provider, is_registered
-lazy from shipping.services import ShippingCharge
+lazy from shipping.rates import ShippingCharge
 
 logger = logging.getLogger(__name__)
 

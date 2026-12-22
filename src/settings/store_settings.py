@@ -453,6 +453,15 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "NEWS_SITEMAP_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Enable the Google News sitemap for recent blog articles. "
+            "Applies only while the blog is enabled."
+        ),
+    },
+    {
         "name": "BLOG_COMMENTS_ENABLED",
         "type": "bool",
         "value": True,

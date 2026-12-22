@@ -1,4 +1,4 @@
-"""Tests for ``ShippingService.free_shipping_info`` + its DRF view.
+"""Tests for ``ShippingPolicy.free_shipping_info`` + its DRF view.
 
 Covers:
 * Active+registered providers contribute one row per supported kind.
@@ -31,7 +31,7 @@ from shipping.interfaces import (
     register_provider,
 )
 from shipping.models import ShippingProvider
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
 from shipping_acs.models import AcsStation
 
 pytestmark = pytest.mark.django_db
@@ -110,7 +110,7 @@ def _activate_both(acs_and_boxnow_configured_tenant, acs_locker_station):
 
 
 def test_default_currency_is_eur():
-    info = ShippingService.free_shipping_info()
+    info = ShippingPolicy.free_shipping_info()
     assert info["currency"] == "EUR"
 
 
@@ -118,7 +118,7 @@ def test_no_active_providers_returns_empty_aggregate():
     ShippingProvider.objects.filter(
         code__in=["acs", "boxnow", "flat_rate"]
     ).update(is_active=False)
-    info = ShippingService.free_shipping_info()
+    info = ShippingPolicy.free_shipping_info()
     assert info["providers"] == []
     assert info["min_threshold"] is None
     assert info["max_threshold"] is None
@@ -126,7 +126,7 @@ def test_no_active_providers_returns_empty_aggregate():
 
 
 def test_acs_only_emits_both_kinds(_activate_acs_only):
-    info = ShippingService.free_shipping_info()
+    info = ShippingPolicy.free_shipping_info()
     assert info["country_code"] == "GR"
     kinds = {row["kind"] for row in info["providers"]}
     assert kinds == {
@@ -140,14 +140,14 @@ def test_acs_without_stations_hides_pickup(_activate_acs_only):
     # The nightly sync has not filled (or has deactivated) the
     # country's lockers: the picker would be empty, so no pickup row.
     AcsStation.objects.update(is_active=False)
-    info = ShippingService.free_shipping_info()
+    info = ShippingPolicy.free_shipping_info()
     kinds = {row["kind"] for row in info["providers"]}
     assert kinds == {ShippingKind.HOME_DELIVERY.value}
 
 
 def test_boxnow_only_emits_pickup_point_only(_activate_both):
     ShippingProvider.objects.filter(code="acs").update(is_active=False)
-    info = ShippingService.free_shipping_info()
+    info = ShippingPolicy.free_shipping_info()
     assert {row["provider_code"] for row in info["providers"]} == {"boxnow"}
     assert {row["kind"] for row in info["providers"]} == {
         ShippingKind.PICKUP_POINT.value
@@ -158,7 +158,7 @@ def test_min_threshold_picks_smallest(_activate_both):
     # The autouse GR seed pins ACS at 40.00 and BoxNow at 30.00 (the
     # same frozen historical defaults ``0011_convert_legacy_pricing_
     # to_rates`` writes), so the aggregation should pick 30/40.
-    info = ShippingService.free_shipping_info()
+    info = ShippingPolicy.free_shipping_info()
     assert info["min_threshold"] == Decimal("30.00")
     assert info["max_threshold"] == Decimal("40.00")
 
@@ -167,8 +167,8 @@ def test_country_code_filter_excludes_countries_with_no_rate(
     _activate_acs_only,
 ):
     """Only GR has an ACS rate (the autouse seed); DE has none."""
-    matching = ShippingService.free_shipping_info(country_code="GR")
-    non_matching = ShippingService.free_shipping_info(country_code="DE")
+    matching = ShippingPolicy.free_shipping_info(country_code="GR")
+    non_matching = ShippingPolicy.free_shipping_info(country_code="DE")
     assert len(matching["providers"]) > 0
     assert matching["country_code"] == "GR"
     assert non_matching["providers"] == []
@@ -180,8 +180,8 @@ def test_defaults_to_the_first_shippable_country_when_omitted(
 ):
     """No ``country_code`` ⇒ the first :meth:`shippable_country_codes`
     entry — the same rule checkout uses for its initial country."""
-    info = ShippingService.free_shipping_info()
-    assert info["country_code"] in ShippingService.shippable_country_codes()
+    info = ShippingPolicy.free_shipping_info()
+    assert info["country_code"] in ShippingPolicy.shippable_country_codes()
 
 
 def test_none_threshold_carrier_excluded(cleanup_no_threshold):
@@ -200,7 +200,7 @@ def test_none_threshold_carrier_excluded(cleanup_no_threshold):
         kind=ShippingKind.HOME_DELIVERY,
         free_shipping_threshold=None,
     )
-    info = ShippingService.free_shipping_info(country_code=country.alpha_2)
+    info = ShippingPolicy.free_shipping_info(country_code=country.alpha_2)
     codes = {row["provider_code"] for row in info["providers"]}
     assert _NoThresholdCarrier.code not in codes
 
@@ -223,7 +223,7 @@ def test_rate_of_an_unregistered_carrier_is_skipped(_activate_acs_only):
         free_shipping_threshold="5.00",
     )
 
-    info = ShippingService.free_shipping_info(country_code="GR")
+    info = ShippingPolicy.free_shipping_info(country_code="GR")
 
     assert {row["provider_code"] for row in info["providers"]} == {"acs"}
     assert info["min_threshold"] == Decimal("40.00")

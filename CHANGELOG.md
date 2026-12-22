@@ -3,6 +3,15 @@
 
 
 
+## v3.327.1 (2026-12-22)
+
+### Bug fixes
+
+* fix(cart): joining two carts, and an add without a quantity (#1219)
+
+Closes #1196
+Closes #1202 ([`2dc54a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2dc54a9ee24ae74ac418bfc40f4e9f9e711c1054))
+
 ## v3.327.0 (2026-12-22)
 
 ### Bug fixes

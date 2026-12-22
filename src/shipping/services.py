@@ -668,7 +668,9 @@ class ShippingService:
         )
 
     @classmethod
-    def fetch_label_bytes(cls, order: Order) -> bytes | None:
+    def fetch_label_bytes(
+        cls, order: Order, *, by_store_staff: bool
+    ) -> bytes | None:
         """Return the label PDF for ``order``, or None when it has none.
 
         None covers every "no label" case: no carrier, no shipment row,
@@ -682,7 +684,9 @@ class ShippingService:
         shipment = adapter.shipment_for_order(order)
         if shipment is None or not adapter.has_label(shipment):
             return None
-        return adapter.fetch_label_bytes(shipment)
+        return adapter.fetch_label_bytes(
+            shipment, by_store_staff=by_store_staff
+        )
 
     # ------------------------------------------------------------------
     # Serialization

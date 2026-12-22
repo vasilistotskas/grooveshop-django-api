@@ -369,12 +369,23 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         gets missed. Pair it with the ``Label printed at``/``empty``
         filter on this changelist to select exactly the unprinted ones.
 
-        Downloading stamps ``label_printed_at`` through the same
-        ``fetch_label_bytes`` choke point as the per-order button, so
-        the pre-flight warning and the manifest see the same truth.
+        This action always stamps ``label_printed_at``; a staff member's
+        single download does too unless the store turned
+        ``ACS_SINGLE_DOWNLOAD_MARKS_PRINTED`` off.
         """
         shipments = list(queryset.order_by("order_id"))
-        pdf_bytes, failures = AcsDocuments.fetch_labels_pdf(shipments)
+        pdf_bytes, failures, unmarked = AcsDocuments.fetch_labels_pdf(shipments)
+
+        if unmarked:
+            self.message_user(
+                request,
+                _(
+                    "These vouchers are in the file but could not be marked "
+                    "as printed: %(vouchers)s"
+                )
+                % {"vouchers": ", ".join(unmarked)},
+                messages.WARNING,
+            )
 
         for failure in failures:
             self.message_user(

@@ -20,7 +20,9 @@ from unittest.mock import patch
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
+from django.db import DatabaseError
 from django.test import RequestFactory
+from extra_settings.models import Setting
 from pypdf import PdfReader, PdfWriter
 
 from shipping_acs.admin.shipment import AcsShipmentAdmin
@@ -69,11 +71,14 @@ class TestMergeService:
         second = _candidate("9800000002")
 
         with patch.object(
-            AcsDocuments, "fetch_label_bytes", return_value=_one_page_pdf()
+            AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
         ):
-            pdf, failures = AcsDocuments.fetch_labels_pdf([first, second])
+            pdf, failures, unmarked = AcsDocuments.fetch_labels_pdf(
+                [first, second]
+            )
 
         assert failures == []
+        assert unmarked == []
         assert len(PdfReader(BytesIO(pdf)).pages) == 2, (
             "two vouchers must produce a two-page file — one print job, "
             "not one per order"
@@ -90,15 +95,14 @@ class TestMergeService:
                 )
             return _one_page_pdf()
 
-        with patch.object(
-            AcsDocuments, "fetch_label_bytes", side_effect=_fetch
-        ):
-            pdf, failures = AcsDocuments.fetch_labels_pdf([good, bad])
+        with patch.object(AcsDocuments, "_label_pdf", side_effect=_fetch):
+            pdf, failures, unmarked = AcsDocuments.fetch_labels_pdf([good, bad])
 
         assert pdf, (
             "a single failing voucher swallowed the whole batch — the exact "
             "all-or-nothing failure this action exists to avoid"
         )
+        assert unmarked == []
         assert len(failures) == 1
         assert failures[0]["voucher_no"] == "9800000002"
         assert failures[0]["order_id"] == bad.order_id
@@ -109,11 +113,12 @@ class TestMergeService:
             shipment_state=AcsShipmentState.PENDING_CREATION,
         )
 
-        with patch.object(AcsDocuments, "fetch_label_bytes") as mock_fetch:
-            pdf, failures = AcsDocuments.fetch_labels_pdf([pending])
+        with patch.object(AcsDocuments, "_label_pdf") as mock_fetch:
+            pdf, failures, unmarked = AcsDocuments.fetch_labels_pdf([pending])
 
         assert not mock_fetch.called
         assert pdf == b""
+        assert unmarked == []
         assert failures[0]["error"] == "no voucher minted yet"
 
     def test_total_failure_returns_no_document(self):
@@ -121,15 +126,102 @@ class TestMergeService:
 
         with patch.object(
             AcsDocuments,
-            "fetch_label_bytes",
+            "_label_pdf",
             side_effect=AcsAPIError(
                 alias="ACS_Print_Voucher", error_message="down"
             ),
         ):
-            pdf, failures = AcsDocuments.fetch_labels_pdf([shipment])
+            pdf, failures, unmarked = AcsDocuments.fetch_labels_pdf([shipment])
 
         assert pdf == b""
+        assert unmarked == []
         assert len(failures) == 1
+
+
+class TestPrintedMark:
+    @pytest.mark.parametrize("single_download_marks", [True, False])
+    def test_bulk_print_marks_whatever_the_single_download_does(
+        self, single_download_marks
+    ):
+        Setting.objects.update_or_create(
+            name="ACS_SINGLE_DOWNLOAD_MARKS_PRINTED",
+            defaults={
+                "value_type": Setting.TYPE_BOOL,
+                "value_bool": single_download_marks,
+            },
+        )
+        shipment = _candidate("9800000001")
+
+        with patch.object(
+            AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
+        ):
+            AcsDocuments.fetch_labels_pdf([shipment])
+
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is not None
+
+    def test_a_label_left_out_of_the_file_stays_unprinted(self):
+        shipment = _candidate("9800000001")
+
+        with patch.object(
+            AcsDocuments, "_label_pdf", return_value=b"not a pdf"
+        ):
+            pdf, failures, unmarked = AcsDocuments.fetch_labels_pdf([shipment])
+
+        assert pdf == b""
+        assert unmarked == []
+        assert [f["voucher_no"] for f in failures] == ["9800000001"]
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is None
+
+    def test_a_label_with_no_pages_stays_unprinted(self):
+        shipment = _candidate("9800000001")
+        empty = BytesIO()
+        PdfWriter().write(empty)
+
+        with patch.object(
+            AcsDocuments, "_label_pdf", return_value=empty.getvalue()
+        ):
+            pdf, failures, unmarked = AcsDocuments.fetch_labels_pdf([shipment])
+
+        assert pdf == b""
+        assert unmarked == []
+        assert [(f["voucher_no"], f["error"]) for f in failures] == [
+            (
+                "9800000001",
+                str(
+                    AcsAPIError(
+                        alias="ACS_Print_Voucher",
+                        error_message="The label PDF has no pages.",
+                    )
+                ),
+            )
+        ]
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is None
+
+    def test_a_failed_save_keeps_the_label_in_the_file_and_says_so(
+        self, admin_and_request
+    ):
+        admin, request = admin_and_request
+        _candidate("9800000001")
+
+        with (
+            patch.object(
+                AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
+            ),
+            patch.object(
+                AcsShipment, "save", side_effect=DatabaseError("lock timeout")
+            ),
+            patch.object(admin, "message_user") as mock_message,
+        ):
+            response = admin.bulk_print_labels(
+                request, AcsShipment.objects.all()
+            )
+
+        assert len(PdfReader(BytesIO(response.content)).pages) == 1
+        (message,) = mock_message.call_args_list
+        assert str(message.args[1]).endswith("9800000001")
 
 
 class TestAdminAction:
@@ -139,7 +231,7 @@ class TestAdminAction:
         _candidate("9800000002")
 
         with patch.object(
-            AcsDocuments, "fetch_label_bytes", return_value=_one_page_pdf()
+            AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
         ):
             response = admin.bulk_print_labels(
                 request, AcsShipment.objects.all()
@@ -169,7 +261,7 @@ class TestAdminAction:
         bad = _candidate("9800000002")
 
         with (
-            patch.object(AcsDocuments, "fetch_label_bytes", side_effect=_fetch),
+            patch.object(AcsDocuments, "_label_pdf", side_effect=_fetch),
             patch.object(admin, "message_user") as mock_message,
         ):
             response = admin.bulk_print_labels(
@@ -190,7 +282,7 @@ class TestAdminAction:
         with (
             patch.object(
                 AcsDocuments,
-                "fetch_label_bytes",
+                "_label_pdf",
                 side_effect=AcsAPIError(
                     alias="ACS_Print_Voucher", error_message="down"
                 ),

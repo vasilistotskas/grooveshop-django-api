@@ -116,6 +116,22 @@ def returns_in_force(db, settings):
 
 
 @pytest.fixture
+def receipt_render_and_site(settings):
+    """The platform's addresses a receipt and its emails print, with the
+    PDF render stubbed."""
+    settings.SITE_NAME = "GrooveShop"
+    settings.INFO_EMAIL = "support@example.com"
+    settings.NUXT_BASE_URL = "http://example.com"
+    settings.STATIC_BASE_URL = "http://example.com"
+    settings.DEFAULT_FROM_EMAIL = "no-reply@example.com"
+    with patch(
+        "order.accounting.receipt_render.render_pdf_bytes",
+        return_value=b"%PDF-1.4 test",
+    ):
+        yield
+
+
+@pytest.fixture
 def aade():
     """A store the platform issues for, and the AADE it sends to."""
     with mydata_enabled(), FakeAade() as fake:

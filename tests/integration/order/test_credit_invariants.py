@@ -148,14 +148,14 @@ from order.tasks.receipts import (
 from tests.integration.order.test_credit_allocation import (  # noqa: F401
     _render_and_site,
 )
-from tests.integration.order.test_mydata_lifecycle import (
-    _eur,
-    _mark_shipped,
-    _order,
-    _receipt,
-)
 from tests.unit.admin.dashboard.test_store_widgets import _context, _superuser
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import (
+    eur,
+    mark_shipped,
+    paid_receipt_order,
+    registered_receipt_of,
+)
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories import UserAccountFactory
 
@@ -180,7 +180,7 @@ def _seeds() -> list[int]:
 
 
 def _money(x: Decimal):
-    return _eur(str(x))
+    return eur(str(x))
 
 
 def _frac(total: Decimal, f: float) -> Decimal:
@@ -261,7 +261,7 @@ def _build_order(
     *points* of its first line paid by loyalty points and *gift* by a gift
     card; the card paid the rest and is the ledger's one charge."""
     user = UserAccountFactory(num_addresses=0)
-    order = _order(
+    order = paid_receipt_order(
         lines=tuple((r, g) for r, g, _u in lines),
         shipping=f"{shipping:.2f}",
         user=user,
@@ -1049,7 +1049,7 @@ class State:
     def issue_receipt(self):
         order = self.o()
         if not self.shipped:
-            _mark_shipped(order)
+            mark_shipped(order)
             self.shipped = True
         had = Invoice.objects.filter(order=order).exists()
         generate_order_invoice(order.id)
@@ -1324,7 +1324,7 @@ def test_credit_invariants(seed):
 
 
 def _paid_order():
-    order = _order(lines=(("24", "100.00"),))
+    order = paid_receipt_order(lines=(("24", "100.00"),))
     return order, order.payment_transactions.get(
         kind=PaymentTransactionKind.CHARGE
     )
@@ -1349,19 +1349,19 @@ def test_a_goods_refund_before_a_duplicate_is_not_credited_again():
     credit the other 30 again)."""
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
-        _receipt(order)
+        registered_receipt_of(order)
         RefundService.book_refund(
-            order, charge=charge, amount=_eur("30.00"), reference="re_goods"
+            order, charge=charge, amount=eur("30.00"), reference="re_goods"
         )
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d2"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d2"
         )
         order.refresh_from_db()
         assert Overcharge.excess_held(order) == Decimal("100.00")
         assert order.overcharged_at is not None
 
         RefundService.book_refund(
-            order, charge=dup, amount=_eur("100.00"), reference="re_dup"
+            order, charge=dup, amount=eur("100.00"), reference="re_dup"
         )
         order.refresh_from_db()
         create_pending_credits(order.id)
@@ -1382,21 +1382,21 @@ def test_a_claim_waits_while_an_older_claim_holds_the_duplicate():
         FakeAade(),
         FakeStripeRefunds() as f,
     ):
-        _receipt(order)
+        registered_receipt_of(order)
         LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d3"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d3"
         )
         f.fail_with = stripe.APIConnectionError("x")
-        RefundService.refund_order(order, amount=_eur("100.00"))
+        RefundService.refund_order(order, amount=eur("100.00"))
         f.fail_with = None
         claim = RefundAttempt.objects.live().get(order=order)
 
         with pytest.raises(PaymentError, match="waiting for the payment pro"):
-            RefundService.refund_order(order, amount=_eur("99.00"))
+            RefundService.refund_order(order, amount=eur("99.00"))
         assert RefundAttempt.objects.filter(order=order).count() == 1
 
         refund_reconciliation._decline(claim, "declined")
-        result = RefundService.refund_order(order, amount=_eur("99.00"))
+        result = RefundService.refund_order(order, amount=eur("99.00"))
         allocate_credit_sources()
         create_pending_credits(order.id)
 
@@ -1413,12 +1413,12 @@ def test_resuming_the_claim_that_holds_the_duplicate_is_allowed():
         FakeStripeRefunds() as f,
     ):
         LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d4"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d4"
         )
         f.fail_with = stripe.APIConnectionError("x")
-        RefundService.refund_order(order, amount=_eur("100.00"))
+        RefundService.refund_order(order, amount=eur("100.00"))
         f.fail_with = None
-        result = RefundService.refund_order(order, amount=_eur("100.00"))
+        result = RefundService.refund_order(order, amount=eur("100.00"))
 
     assert result.refunded.amount == Decimal("100.00")
     assert RefundAttempt.objects.filter(order=order).count() == 1
@@ -1432,11 +1432,11 @@ def _receipt_netted_then_reversed():
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
         RefundService.book_refund(
-            order, charge=charge, amount=_eur("40.00"), reference="re_40"
+            order, charge=charge, amount=eur("40.00"), reference="re_40"
         )
-        _receipt(order)
+        registered_receipt_of(order)
         RefundService.book_refund_reversal(
-            order, charge=charge, amount=_eur("40.00"), reference="re_40"
+            order, charge=charge, amount=eur("40.00"), reference="re_40"
         )
         allocate_credit_sources()
         create_pending_credits(order.id)
@@ -1485,14 +1485,14 @@ def test_a_reversal_inside_the_duplicate_leaves_the_receipt_alone():
     order, _charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d5"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d5"
         )
         RefundService.book_refund(
-            order, charge=dup, amount=_eur("100.00"), reference="re_d5"
+            order, charge=dup, amount=eur("100.00"), reference="re_d5"
         )
-        _receipt(order)
+        registered_receipt_of(order)
         RefundService.book_refund_reversal(
-            order, charge=dup, amount=_eur("100.00"), reference="re_d5"
+            order, charge=dup, amount=eur("100.00"), reference="re_d5"
         )
 
     assert not credit_allocation.uncovered_orders().exists()
@@ -1515,20 +1515,20 @@ def test_a_claim_made_before_the_duplicate_leaves_the_duplicate_whole():
         FakeStripeRefunds() as f,
     ):
         f.fail_with = stripe.APIConnectionError("x")
-        RefundService.refund_order(order, amount=_eur("40.00"))
+        RefundService.refund_order(order, amount=eur("40.00"))
         f.fail_with = None
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d6"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d6"
         )
         RefundService.book_refund(
-            order, charge=dup, amount=_eur("80.00"), reference="re_dash"
+            order, charge=dup, amount=eur("80.00"), reference="re_dash"
         )
         RefundService.book_refund_reversal(
-            order, charge=dup, amount=_eur("70.00"), reference="re_dash"
+            order, charge=dup, amount=eur("70.00"), reference="re_dash"
         )
         assert not credit_allocation.undecided(order)
         RefundService.book_refund(
-            order, charge=charge, amount=_eur("40.00"), reference="re_claim"
+            order, charge=charge, amount=eur("40.00"), reference="re_claim"
         )
 
     dash = order.payment_transactions.get(
@@ -1554,23 +1554,23 @@ def test_a_reversal_comes_off_the_duplicate_part_of_a_refund_first():
         FakeStripeRefunds() as f,
     ):
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d6b"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d6b"
         )
         f.fail_with = stripe.APIConnectionError("x")
-        RefundService.refund_order(order, amount=_eur("40.00"))
+        RefundService.refund_order(order, amount=eur("40.00"))
         f.fail_with = None
         claim = RefundAttempt.objects.live().get(order=order)
         RefundService.book_refund(
-            order, charge=dup, amount=_eur("80.00"), reference="re_dash"
+            order, charge=dup, amount=eur("80.00"), reference="re_dash"
         )
         RefundService.book_refund_reversal(
-            order, charge=dup, amount=_eur("70.00"), reference="re_dash"
+            order, charge=dup, amount=eur("70.00"), reference="re_dash"
         )
         assert credit_allocation.undecided(order)
         RefundService.book_refund(
             order,
             charge=claim.charge,
-            amount=_eur("40.00"),
+            amount=eur("40.00"),
             reference="re_claim",
         )
 
@@ -1590,13 +1590,13 @@ def test_the_excess_is_at_most_what_the_provider_still_holds():
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
         RefundService.book_refund(
-            order, charge=charge, amount=_eur("100.00"), reference="re_all"
+            order, charge=charge, amount=eur("100.00"), reference="re_all"
         )
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("40.00"), provider="stripe", reference="pi_d9"
+            order, amount=eur("40.00"), provider="stripe", reference="pi_d9"
         )
         LedgerEntries.record_chargeback(
-            order, charge=dup, amount=_eur("30.00"), reference="dp_9"
+            order, charge=dup, amount=eur("30.00"), reference="dp_9"
         )
 
     assert Overcharge.excess_held(order) == Decimal("10.00")
@@ -1609,10 +1609,10 @@ def test_a_kept_chargeback_on_the_sale_leaves_the_whole_duplicate_refundable():
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
         LedgerEntries.record_chargeback(
-            order, charge=charge, amount=_eur("30.00"), reference="dp_k"
+            order, charge=charge, amount=eur("30.00"), reference="dp_k"
         )
         LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_dk"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_dk"
         )
         order.refresh_from_db()
 
@@ -1630,20 +1630,20 @@ def test_the_settlement_never_credits_a_chargeback_staff_did_not_decide(
     chargeback worklist), goods returned credits the 107.63 once, goods kept
     credits nothing, ever."""
 
-    order = _order(lines=(("24", "100.00"), ("13", "119.62")))
+    order = paid_receipt_order(lines=(("24", "100.00"), ("13", "119.62")))
     charge = order.payment_transactions.get(kind=PaymentTransactionKind.CHARGE)
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
     with mydata_enabled(auto_submit=False), FakeAade(), FakeStripeRefunds():
         LedgerEntries.record_chargeback(
             order,
             charge=charge,
-            amount=_eur("107.63"),
+            amount=eur("107.63"),
             reference="dp_settle",
         )
         RefundService.refund_order(order)
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.REFUNDED
-        invoice = _receipt(order)
+        invoice = registered_receipt_of(order)
         assert invoice.total.amount == Decimal("107.63")
 
         create_pending_credits(order.id)
@@ -1684,19 +1684,19 @@ def test_an_open_or_late_chargeback_never_eats_the_duplicate_payment(
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
     with mydata_enabled(auto_submit=False), FakeAade(), FakeStripeRefunds():
         if receipt_first:
-            _receipt(order)
+            registered_receipt_of(order)
         LedgerEntries.record_chargeback(
-            order, charge=charge, amount=_eur("30.00"), reference="dp_open"
+            order, charge=charge, amount=eur("30.00"), reference="dp_open"
         )
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("100.00"), provider="stripe", reference="pi_d7"
+            order, amount=eur("100.00"), provider="stripe", reference="pi_d7"
         )
         RefundService.book_refund(
-            order, charge=dup, amount=_eur("100.00"), reference="re_d7"
+            order, charge=dup, amount=eur("100.00"), reference="re_d7"
         )
         decide_chargebacks(order.id, goods_returned=returned, user=staff)
         if not receipt_first:
-            _receipt(order)
+            registered_receipt_of(order)
         allocate_credit_sources()
         create_pending_credits(order.id)
 
@@ -1727,19 +1727,19 @@ def test_a_refund_nobody_claimed_is_judged_without_netting_a_claim_in_flight():
         FakeStripeRefunds() as f,
     ):
         f.fail_with = stripe.APIConnectionError("x")
-        RefundService.refund_order(order, amount=_eur("40.00"))
+        RefundService.refund_order(order, amount=eur("40.00"))
         f.fail_with = None
         claim = RefundAttempt.objects.live().get(order=order)
         dup, _created = LedgerEntries.record_charge(
-            order, amount=_eur("20.00"), provider="stripe", reference="pi_d8"
+            order, amount=eur("20.00"), provider="stripe", reference="pi_d8"
         )
         RefundService.book_refund(
-            order, charge=dup, amount=_eur("20.00"), reference="re_d8"
+            order, charge=dup, amount=eur("20.00"), reference="re_d8"
         )
         RefundService.book_share(
             order, claim, claim.amount, "re_c8", claim.reason
         )
         allocate_credit_sources()
-        invoice = _receipt(order)
+        invoice = registered_receipt_of(order)
 
     assert invoice.total.amount == Decimal("60.00")

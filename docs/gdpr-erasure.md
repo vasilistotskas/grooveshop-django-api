@@ -102,6 +102,44 @@ the address's keyed hash.
    - `PERSONAL_METADATA` is dropped, and the order is stamped
      `personal_data_erased_at`.
 
+## Profile photos
+
+Django deletes rows, never files, so a photo is removed by
+`src/user/services/photo_removal.py`:
+
+- **What goes.** The photo of a deleted account, and a photo the account
+  replaced or cleared (nothing would name it at erasure time). Only files under
+  `uploads/users/`, the folder the photo field uploads to, and only when no
+  other account shows the file. A file the store carries elsewhere (the demo
+  store's authors) stays.
+- **How.** `src/user/signals.py` records a `PhotoRemoval` in the
+  transaction that drops the reference, for every way an account or its photo
+  goes (erasure, the admin, the API). After the commit
+  `user.tasks.remove_profile_photos` deletes the file, flushes the store's
+  images at the media service and purges the file's images from Cloudflare.
+- **Until it is done.** The record is deleted only after all three. A failure
+  keeps it: the task retries, and runs daily in every store (suspended
+  included) and in `public`.
+
+Uploads get a random name, so the name of a removed file is never given to
+another person's photo.
+
+### Photos left behind earlier
+
+`manage.py remove_orphaned_profile_photos` lists the files of
+`uploads/users/` that no account shows, from erasures and replacements made
+before each was recorded. It reads only, unless `--delete` is given. A file
+written in the last hour is left out: the request saving it may not have
+committed.
+
+```bash
+uv run python manage.py remove_orphaned_profile_photos --all-tenants
+uv run python manage.py remove_orphaned_profile_photos --all-tenants --delete
+```
+
+`--all-tenants` reaches the stores; `--tenant public` the platform's own
+accounts.
+
 ## Carrier data that arrives after the erasure
 
 A parcel still moving goes on being tracked, delivered and paid out, and each

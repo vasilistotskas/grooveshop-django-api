@@ -412,7 +412,9 @@ and says which file holds each § number used here.
   reports `returned_flag=1` → shipment RETURNED → order RETURNED, and the
   save settles the uncollected payment to CANCELED. Stock is not touched
   by that transition — the goods arrive back days later and may be
-  damaged, so restocking is a staff decision on the physical parcel.
+  damaged, so restocking is a staff decision on the physical parcel. A
+  receipt with movement indication gets its return receipt then
+  ([§7.4](fiscal-return-receipts.md)).
 - Staleness watch: `check_stale_acs_shipments` (daily 09:00 Athens)
   emails the store's operators about non-terminal shipments with no tracking
   event for `ACS_STALE_SHIPMENT_DAYS` (default 3) days. Dedup via the

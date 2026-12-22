@@ -21,6 +21,12 @@ tenant's own credentials (`tenant.credentials.mydata_credentials()`):
   `RetailCredit.invoice`, the admin and the credit PDF ("Credits receipt X
   (MARK)").
 
+A third document carries no value: the **10.2 return receipt**
+(`ReturnReceipt`) of a courier or locker parcel that came back undelivered,
+from 1 January 2027. It has its own file,
+[`fiscal-return-receipts.md`](fiscal-return-receipts.md); the rest of this one is
+about the two above.
+
 Both are classified `E3_561_003` + `category1_1` ("Έσοδα από Πώληση
 Εμπορευμάτων"; `category1_3` is services), a pair AADE's combinations sheets
 for 11.1 and 11.4 allow.

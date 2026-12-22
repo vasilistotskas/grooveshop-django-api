@@ -16,6 +16,7 @@ from rest_framework.response import Response
 
 from cart.agent_token import mint_cart_token
 from cart.checkout_reminder import (
+    GuestConsent,
     end_reminders,
     note_checkout_visit,
     remind_guest,
@@ -33,6 +34,7 @@ from cart.throttles import (
     CartMutationThrottle,
     CartQuoteAnonThrottle,
     CartQuoteThrottle,
+    CheckoutReminderThrottle,
     CouponApplyThrottle,
 )
 from cart.views.cart_schema import serializers_config
@@ -43,6 +45,7 @@ from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
+from core.client_ip import edge_client_ip
 from core.utils.i18n import resolve_request_language
 from giftcard.throttles import gift_card_code_throttles
 from order.checkout.pay_way_quote import PayWayQuote
@@ -113,7 +116,6 @@ class CartViewSet(BaseModelViewSet):
             "release_reservations",
             "apply_coupon",
             "remove_coupon",
-            "request_checkout_reminder",
             "withdraw_checkout_reminder",
         }
     )
@@ -183,6 +185,12 @@ class CartViewSet(BaseModelViewSet):
                 CouponApplyThrottle(),
                 CartMutationThrottle(),
                 CartMutationAnonThrottle(),
+                AnonIpRateThrottle(),
+                UserBudgetThrottle(),
+            ]
+        if self.action == "request_checkout_reminder":
+            return [
+                CheckoutReminderThrottle(),
                 AnonIpRateThrottle(),
                 UserBudgetThrottle(),
             ]
@@ -404,11 +412,16 @@ class CartViewSet(BaseModelViewSet):
             return cart
         request_serializer = self.get_request_serializer()(data=request.data)
         request_serializer.is_valid(raise_exception=True)
+        data = request_serializer.validated_data
         if not remind_guest(
             cart,
-            email=request_serializer.validated_data["email"],
-            consent_text=request_serializer.validated_data["consent_text"],
-            language=resolve_request_language(request),
+            GuestConsent(
+                email=data["email"],
+                text=data["consent_text"],
+                language=resolve_request_language(request),
+                ip=edge_client_ip(request),
+                user_agent=request.headers.get("User-Agent", ""),
+            ),
         ):
             return self._cart_not_found()
         return Response(status=status.HTTP_204_NO_CONTENT)

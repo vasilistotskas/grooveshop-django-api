@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import uuid
+
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -8,7 +10,47 @@ from django_stubs_ext.db.models import TypedModelMeta
 from core.models import TimeStampMixinModel
 
 
-class CheckoutVisit(TimeStampMixinModel):
+class ReminderConsentModel(TimeStampMixinModel):
+    """What proves a guest's consent to the reminders (GDPR art. 7(1)), as
+    ``user.UserSubscription`` keeps it for the newsletter form."""
+
+    language = models.CharField(
+        _("Language"),
+        max_length=10,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_("The language the guest agreed in; the email uses it."),
+    )
+    consent_text = models.TextField(
+        _("Consent Text"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_("The exact consent sentence shown to the guest."),
+    )
+    consent_ip = models.GenericIPAddressField(
+        _("Consent IP"), null=True, blank=True
+    )
+    consent_user_agent = models.CharField(
+        _("Consent User Agent"),
+        max_length=512,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    consented_at = models.DateTimeField(
+        _("Consented At"),
+        null=True,
+        blank=True,
+        help_text=_("When the guest ticked the box."),
+    )
+
+    class Meta(TypedModelMeta):
+        abstract = True
+
+
+class CheckoutVisit(ReminderConsentModel):
     """The last time a cart was at the checkout, and the reminders sent
     since: what ``cart.checkout_reminder`` decides the next reminder by.
 
@@ -17,9 +59,9 @@ class CheckoutVisit(TimeStampMixinModel):
     (``cart.tasks.purge_ended_checkout_visits``).
 
     A guest's cart has a row only when they ticked the checkout's marketing
-    box: the address they typed, the sentence they agreed to and when
-    (GDPR art. 7(1)). Nothing about a guest who did not is kept, and the row
-    goes with the last reminder too.
+    box, and it goes with the last reminder too: the address is kept for the
+    reminders alone. What stays after a reminder went out is
+    :class:`CheckoutReminderConsent`.
 
     The database holds no constraint from a visit to its cart
     (``db_constraint=False``). The release from before this table deletes a
@@ -42,48 +84,36 @@ class CheckoutVisit(TimeStampMixinModel):
         _("Last at the checkout"),
         help_text=_("Each reminder waits its hours from this moment."),
     )
-    steps_sent = models.PositiveSmallIntegerField(
-        _("Reminders sent"),
+    sequence = models.UUIDField(
+        _("Sequence"),
+        default=uuid.uuid4,
+        help_text=_(
+            "The reminders of one checkout. Each one's delivery is named "
+            "after it, so an attempt made again is the same delivery."
+        ),
+    )
+    last_step_hours = models.PositiveSmallIntegerField(
+        _("Last reminder step"),
         default=0,
         help_text=_(
-            "How many of the store's reminder steps are spent for this "
-            "checkout. A step is spent before its email is sent."
+            "The hours of the last reminder sent in this sequence. It is "
+            "written before the email is sent."
         ),
     )
     last_sent_at = models.DateTimeField(
         _("Last reminder at"), null=True, blank=True
     )
 
+    # A guest's only: an account is written to at its own address.
     email = models.EmailField(
         _("Email"),
         blank=True,
         default="",
         db_default="",
-        help_text=_(
-            "The address a guest agreed to be reminded at. Empty for an "
-            "account, which is written to at its own."
-        ),
+        help_text=_("The address a guest agreed to be reminded at."),
     )
-    language = models.CharField(
-        _("Language"),
-        max_length=10,
-        blank=True,
-        default="",
-        db_default="",
-        help_text=_("The language the guest agreed in; the email uses it."),
-    )
-    consent_text = models.TextField(
-        _("Consent Text"),
-        blank=True,
-        default="",
-        db_default="",
-        help_text=_("The exact consent sentence shown to the guest."),
-    )
-    consented_at = models.DateTimeField(
-        _("Consented At"),
-        null=True,
-        blank=True,
-        help_text=_("When the guest ticked the box."),
+    address_hash = models.CharField(
+        _("Address hash"), max_length=64, blank=True, default="", db_default=""
     )
 
     class Meta(TypedModelMeta):
@@ -92,7 +122,43 @@ class CheckoutVisit(TimeStampMixinModel):
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             BTreeIndex(fields=["checkout_at"], name="cart_checkout_at_ix"),
+            BTreeIndex(fields=["address_hash"], name="cart_checkout_addr_ix"),
         ]
 
     def __str__(self) -> str:
         return f"{self.cart_id}: {self.checkout_at:%Y-%m-%d %H:%M}"
+
+
+class CheckoutReminderConsent(ReminderConsentModel):
+    """The proof that a guest agreed to a reminder that went out.
+
+    Written with the first reminder of a sequence, never for a guest who was
+    not written to. It names the address by its keyed hash only
+    (``emails.optout.address_hash``) and no cart, and is also what keeps an
+    address nobody confirmed to one sequence in
+    ``cart.checkout_reminder.GUEST_SEQUENCE_REST``, after which it is deleted.
+    """
+
+    sequence = models.UUIDField(_("Sequence"))
+    address_hash = models.CharField(_("Address hash"), max_length=64)
+    last_sent_at = models.DateTimeField(_("Last reminder at"))
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Checkout reminder consent")
+        verbose_name_plural = _("Checkout reminder consents")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["sequence", "consented_at"],
+                name="cart_reminder_consent_once",
+            )
+        ]
+        indexes = [
+            *TimeStampMixinModel.Meta.indexes,
+            BTreeIndex(
+                fields=["address_hash", "last_sent_at"],
+                name="cart_reminder_consent_addr_ix",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.sequence}: {self.last_sent_at:%Y-%m-%d %H:%M}"

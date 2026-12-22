@@ -378,7 +378,7 @@ the gate.
   token, and the relay DKIM-signs both headers).
 - A checkout reminder skipped (opt-out, or the type OFF) has its step spent
   (`CheckoutVisit.steps_sent`), so the next run does not find it again and a
-  lifted opt-out never sends an old reminder (§6.6).
+  lifted opt-out never sends an old reminder (§6.8).
 - Product alerts (restock, price drop) are marketing types too
   (`product.restock_alert`, `product.price_drop_alert`): each fires once for
   one product the customer picked, and they honour the same opt-out. An
@@ -428,19 +428,23 @@ the logo and theme. See `docs/emails/sending.md` (allauth mail).
 the kinds from the installed allauth, so a template a later allauth adds
 fails there until it is covered.
 
-### 6.6 The checkout reminder
+### 6.8 The checkout reminder
 
 A shopper who leaves the checkout without ordering is reminded at each of the
-store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS` (a JSON list of hours after the
-visit, `[2]` by default, `[]` sends none; the validator refuses anything but up
-to five rising whole numbers from 1 to 168). `src/cart/checkout_reminder.py`
-holds every rule; `order.tasks.send_checkout_abandonment_emails` sends what is
-due, hourly.
+store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`: a JSON list of hours after the
+visit, up to five rising whole numbers from 1 to 168
+(`cart.setting_validators.validate_reminder_hours_setting`). **`[]`, the default,
+is off**: a store switches the reminder on by saving a list (`[1, 24]`: one email
+after an hour, one after a day), and until then no visit and no address is
+recorded. `src/cart/checkout_reminder.py` holds every rule;
+`order.tasks.send_checkout_abandonment_emails` sends what is due, hourly.
 
 - **What a checkout visit is.** `cart.CheckoutVisit`, one row per cart, stamped
   by `POST /cart/quote` for a signed-in shopper: the storefront asks for a quote
-  only at the checkout. A guest's row exists only once they ticked the box
-  (below); a later quote moves its time. A quote with an `X-Cart-Token` (the assistant's) is not
+  only at the checkout. It is written every `VISIT_RESOLUTION` (5 minutes) at
+  most, and a write that fails or meets a locked row never fails or holds up the
+  quote. A guest's row exists only once they ticked the box (below); a later
+  quote moves its time. A quote with an `X-Cart-Token` (the assistant's) is not
   a visit. Stock reservations are no signal: the storefront reserves only as
   the order is placed, so a shopper who left before that never had one.
 - **Who may get one.** The reminder is marketing. Law 3471/2006 art. 11(3)
@@ -450,37 +454,55 @@ due, hourly.
   A guest needs the checkout's marketing box, below. Everybody else gets none.
   An `EmailOptOut` wins over all of it.
 - **The guest's box.** `POST /api/v1/cart/checkout-reminder` (`email`,
-  `consent: true`, `consentText`: the sentence shown, composed by the
-  storefront's server) stores the address, its language, the sentence and the
-  time on the visit; `DELETE` takes them back. Nothing about a guest who did not
-  tick is stored. The answer is `204` whatever the address: an address that
-  opted out is not stored and the tick does not lift the opt-out, and nothing is
-  stored while the store sends no reminders. The address goes with the row: when
-  the order is placed, after the last step, after a step that could not go out
-  (opted out, switched off, refused for good), when the guest signs in, and when
-  the reminders' time is over. The account export and erasure
-  (`src/user/services/gdpr.py`) read the rows of a verified address too.
-- **One cart a day per address.** The first step for an address waits a day
-  after any reminder it was sent (`EmailLog`), so an address typed into many
-  carts is not flooded.
+  `consent: true`, `consentText`) stores the address and the consent (sentence,
+  language, IP, user agent, time) on the caller's own guest cart; `DELETE` takes
+  them back. The budget is the newsletter form's, 5 a minute per visitor, in a
+  scope of its own. The answer is `204` whatever the address, also when nothing
+  is stored: its owner opted out (a tick does not lift it), it had its sequence
+  (below), the cart's order waits for its payment, or the store sends no
+  reminders.
+- **The sentence** is composed by the storefront's server in the page's language,
+  as for the newsletter form, and stored as sent. The limit is the newsletter's
+  too: Django cannot tell that caller from another one, so a record proves what
+  the storefront showed only as far as the request came through it.
+- **How long the address is kept.** It goes with the visit: when the order is
+  placed, after the last step, after a step that could not go out, at sign-in,
+  in the same transaction as an opt-out (`src/cart/signals.py`), and when the
+  reminders' time is over.
+- **The proof** (`cart.CheckoutReminderConsent`) is written with a guest's first
+  reminder: the consent and the address's keyed hash, no address and no cart. It
+  is deleted `GUEST_SEQUENCE_REST` (30 days) after the last reminder it was used
+  for, as the newsletter deletes a sign-up nobody confirmed. A consent nobody was
+  written to under leaves none.
+- **An address nobody confirmed.** A guest's address may be somebody else's. An
+  address gets one sequence in `GUEST_SEQUENCE_REST` (30 days) per store, unless
+  it ordered since, whatever carts it is typed into; a tick for one that had its
+  own stores nothing. The email says why it came, and unsubscribes from its
+  button (one click by `List-Unsubscribe`).
+- **Which step is due.** One with more hours than the last sent in the sequence
+  and a time after that one's, so changing the list never sends an earlier step
+  late. Of several due together the latest goes out alone. A step is sent up to
+  `CHECKOUT_REMINDER_CATCH_UP_HOURS` (24) after it was due.
 - **Once.** `claim_due_reminder` spends the step under the cart's row lock and
   commits before the email is sent, so two workers never send it twice. A
-  failure another attempt may cure gives the step back; the next run sends it.
-  A worker killed between the two loses that step.
-- **Late.** A step is sent up to `CHECKOUT_REMINDER_CATCH_UP_HOURS` (24) after it
-  was due. Steps that fell due together are one email.
+  failure another attempt may cure gives the step back, and the next run's
+  attempt is the same delivery (`DueReminder.delivery_ref`, made of the visit's
+  `sequence` and the step), so Resend drops the second copy of one it took. SMTP
+  has no such key. A worker killed between the two loses that step.
 - **What ends it.** Order creation deletes the visit in its own transaction, for
-  a cart kept until its online payment too. The run also looks for an order of
-  the shopper since the visit (another device) and for one of this cart that
-  still waits for its payment.
+  a cart kept until its online payment too. The run also deletes it when the
+  shopper ordered since the visit (another device) or an order of the cart waits
+  for its payment.
 - **What it offers.** Only lines the shopper can order now (`offered_lines`): a
   withdrawn product or one short of stock is left out, and with none left no
   email goes out.
-- **Coming back.** Within a day of a reminder (`SEQUENCE_REST`) a new visit goes
-  on from the next step; after that it starts again from the first.
-- **The rows go** with the cart, or once no step can follow
-  (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended stores included).
-  The database holds no constraint to the cart (`db_constraint=False`): the
+- **Coming back.** An account's new visit within a day of a reminder
+  (`SEQUENCE_REST`) goes on from the next step; after that it starts again from
+  the first.
+- **The sweep** (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended
+  stores included, whether or not the store still sends reminders) deletes the
+  visits no step can follow and the proofs whose time is over. The database
+  holds no constraint from a visit to its cart (`db_constraint=False`): the
   release from before the table deletes carts knowing nothing of it.
 - **The link.** An account holder's is `/cart/recover/{uuid}`, which asks them to
   sign in and shows the cart of whoever did. A guest's is

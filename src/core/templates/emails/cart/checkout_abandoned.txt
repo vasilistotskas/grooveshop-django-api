@@ -14,5 +14,7 @@
 {% if INFO_EMAIL %}{{ INFO_EMAIL }}
 {% endif %}{{ SITE_URL }}
 
-{% trans "Don't want to receive these reminders?" %}
+{% if unsubscribe_url %}{% blocktrans with site_name=SITE_NAME %}You are receiving this email because this address was entered at the checkout of {{ site_name }} and the box for emails was ticked. If that was not you, unsubscribe and we will not write to you again about a cart.{% endblocktrans %}
+
+{% endif %}{% trans "Don't want to receive these reminders?" %}
 {% if unsubscribe_url %}{% trans "Unsubscribe" %}: {{ unsubscribe_url }}{% else %}{% trans "Manage your preferences" %}: {{ preferences_url }}{% endif %}

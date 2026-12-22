@@ -397,8 +397,13 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
     email_id = data.get("email_id")
     if log_uuid is None or not email_id:
         raise EmailLogNotFound(kind)
+    # A sent row with no id was accepted by an attempt whose answer was lost
+    # (``emails.resend.send``): the event brings the id. One still being sent
+    # is not matched: its status is yet to be written.
     log = EmailLog.objects.filter(
-        uuid=log_uuid, provider_message_id=email_id
+        Q(provider_message_id=email_id)
+        | Q(provider_message_id__isnull=True, status=Status.SENT),
+        uuid=log_uuid,
     ).first()
     if log is None:
         raise EmailLogNotFound(kind)
@@ -423,6 +428,9 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
                 )
         except IntegrityError:
             return False  # the same delivery, retried by the provider
+        EmailLog.objects.filter(
+            pk=log.pk, provider_message_id__isnull=True
+        ).update(provider_message_id=email_id)
         # Read again under the lock: another event of this message may have
         # moved it since.
         log.refresh_from_db()

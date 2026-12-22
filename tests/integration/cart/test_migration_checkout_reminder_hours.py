@@ -1,6 +1,4 @@
-"""``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` takes over from the single number,
-and the reservation's flag leaves the code while its column stays (django#1082).
-"""
+"""The old number of hours goes with nothing carried over, and the reservation's flag leaves the code while its column stays (django#1082)."""
 
 from __future__ import annotations
 
@@ -14,14 +12,13 @@ from django.utils import timezone
 from extra_settings.models import Setting
 
 from cart.checkout_reminder import HOURS_SETTING
-from cart.setting_validators import validate_reminder_hours_setting
 from order.models import StockReservation
 from product.factories import ProductFactory
 from tests.utils.migrations import migrate
 
 pytestmark = pytest.mark.django_db
 
-MIGRATION = "cart.migrations.0017_checkout_reminder_hours_setting"
+MIGRATION = "cart.migrations.0017_drop_checkout_abandonment_hours_setting"
 OLD = "CHECKOUT_ABANDONMENT_HOURS"
 
 
@@ -30,38 +27,17 @@ class _SchemaEditor:
         alias = "default"
 
 
-def _carry_over() -> None:
-    importlib.import_module(MIGRATION).carry_over(real_apps, _SchemaEditor)
-
-
-def test_the_declared_default_is_one_reminder_after_two_hours():
-    declared = {e["name"]: e for e in settings.EXTRA_SETTINGS_DEFAULTS}
-    assert OLD not in declared
-    assert declared[HOURS_SETTING]["value"] == [2]
-
-
-@pytest.mark.parametrize(
-    ("old", "steps"), [(5, [5]), (0, [1]), (-3, [1]), (500, [168])]
-)
-def test_a_store_keeps_the_hours_it_had_set(old, steps):
+@pytest.mark.parametrize("hours", [2, 5])
+def test_the_old_number_is_dropped_and_starts_no_reminder(hours):
     Setting.objects.filter(name=HOURS_SETTING).delete()
-    Setting.objects.create(name=OLD, value_type=Setting.TYPE_INT, value_int=old)
+    Setting.objects.create(
+        name=OLD, value_type=Setting.TYPE_INT, value_int=hours
+    )
 
-    _carry_over()
-
-    row = Setting.objects.get(name=HOURS_SETTING)
-    assert row.value == steps
-    assert validate_reminder_hours_setting(row.value)
-    assert not Setting.objects.filter(name=OLD).exists()
-
-
-def test_a_store_on_the_old_default_gets_the_new_one():
-    Setting.objects.filter(name=HOURS_SETTING).delete()
-    Setting.objects.create(name=OLD, value_type=Setting.TYPE_INT, value_int=2)
-
-    _carry_over()
+    importlib.import_module(MIGRATION).drop_setting(real_apps, _SchemaEditor)
 
     assert not Setting.objects.filter(name__in=[OLD, HOURS_SETTING]).exists()
+    assert OLD not in {e["name"] for e in settings.EXTRA_SETTINGS_DEFAULTS}
 
 
 def _flag_default() -> str | None:

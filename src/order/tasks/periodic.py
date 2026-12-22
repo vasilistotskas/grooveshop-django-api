@@ -617,7 +617,8 @@ def send_checkout_abandonment_emails() -> int:
     before the email is sent. A step stays spent whether the email left or
     was skipped (an opt-out, the reminder switched off): it must not go out
     late the day that changes. Only a failure another attempt may cure gives
-    it back, and the next hourly run is that attempt.
+    it back, and the next hourly run is that attempt, under the same delivery
+    ``ref``. One cart's failure never keeps the reminder from the next.
     """
     hours = checkout_reminder.reminder_hours()
     if not hours:
@@ -625,12 +626,17 @@ def send_checkout_abandonment_emails() -> int:
     now = timezone.now()
     sent = 0
     for cart_id in checkout_reminder.carts_to_check(hours, now):
-        due = checkout_reminder.claim_due_reminder(cart_id, hours, now)
-        if due is None:
-            continue
+        due = None
         try:
+            due = checkout_reminder.claim_due_reminder(cart_id, hours, now)
+            if due is None:
+                continue
             went_out = was_sent(
-                send_email(checkout_reminder.REMINDER_EMAIL, due.cart)
+                send_email(
+                    checkout_reminder.REMINDER_EMAIL,
+                    due.cart,
+                    ref=due.delivery_ref,
+                )
             )
         except Exception as error:
             # A relay's refusal quotes the address, and ``send_email`` has
@@ -643,6 +649,8 @@ def send_checkout_abandonment_emails() -> int:
                     error, (SMTPException, RequestException)
                 ),
             )
+            if due is None:
+                continue
             if not is_permanent_failure(error):
                 due.give_back()
                 continue

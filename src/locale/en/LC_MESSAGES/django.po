@@ -3534,6 +3534,12 @@ msgstr "Checkout email. Lets promotion eligibility checks that depend on custome
 msgid "Checkout funnel"
 msgstr "Checkout funnel"
 
+msgid "Checkout reminder consent"
+msgstr "Checkout reminder consent"
+
+msgid "Checkout reminder consents"
+msgstr "Checkout reminder consents"
+
 msgid "Checkout started, awaiting payment"
 msgstr "Checkout started, awaiting payment"
 
@@ -7925,9 +7931,6 @@ msgstr "How it works"
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
-msgid "How many of the store's reminder steps are spent for this checkout. A step is spent before its email is sent."
-msgstr "How many of the store's reminder steps are spent for this checkout. A step is spent before its email is sent."
-
 msgid "How many posts to return."
 msgstr "How many posts to return."
 
@@ -8723,6 +8726,9 @@ msgstr "Last polled at"
 
 msgid "Last reminder at"
 msgstr "Last reminder at"
+
+msgid "Last reminder step"
+msgstr "Last reminder step"
 
 msgid "Last run"
 msgstr "Last run"
@@ -13176,9 +13182,6 @@ msgstr "Remaining payment on this order"
 msgid "Remind a guest of the checkout they leave"
 msgstr "Remind a guest of the checkout they leave"
 
-msgid "Reminders sent"
-msgstr "Reminders sent"
-
 #, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Remove %(locale)s: the default locale's line is Store Description."
@@ -14263,6 +14266,9 @@ msgstr "Seo Keywords"
 
 msgid "Seo Title"
 msgstr "Seo Title"
+
+msgid "Sequence"
+msgstr "Sequence"
 
 #, python-brace-format
 msgid "Sequential identifier in the form ``CRD-{YEAR}-{NNNNNN}``."
@@ -15806,8 +15812,8 @@ msgstr "The aade-user-id of the store's TAXISnet myDATA developer account. No pl
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 
-msgid "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
-msgstr "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
+msgid "The address a guest agreed to be reminded at."
+msgstr "The address a guest agreed to be reminded at."
 
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
@@ -16094,14 +16100,17 @@ msgstr "The gift for this code is not available right now"
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 
-msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
-msgstr "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgstr "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
 
 msgid "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
 msgstr "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
 
 msgid "The hold in the store's admin"
 msgstr "The hold in the store's admin"
+
+msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
+msgstr "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 
 msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
 msgstr "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
@@ -16581,6 +16590,9 @@ msgstr "The regions of the country this row applies to; empty when it applies to
 
 msgid "The release whose versions this one restores."
 msgstr "The release whose versions this one restores."
+
+msgid "The reminders of one checkout. Each one's delivery is named after it, so an attempt made again is the same delivery."
+msgstr "The reminders of one checkout. Each one's delivery is named after it, so an attempt made again is the same delivery."
 
 msgid "The rendered PDF. Stored in per-tenant private storage — customer access goes through ``OrderViewSet.invoice_download`` (streamed through Django auth); the private tree lives outside every public web root as a defence in depth."
 msgstr "The rendered PDF. Stored in per-tenant private storage — customer access goes through ``OrderViewSet.invoice_download`` (streamed through Django auth); the private tree lives outside every public web root as a defence in depth."
@@ -19217,6 +19229,10 @@ msgid "You are receiving this email because the following change was made to you
 msgstr "You are receiving this email because the following change was made to your account:"
 
 #, python-format
+msgid "You are receiving this email because this address was entered at the checkout of %(site_name)s and the box for emails was ticked. If that was not you, unsubscribe and we will not write to you again about a cart."
+msgstr "You are receiving this email because this address was entered at the checkout of %(site_name)s and the box for emails was ticked. If that was not you, unsubscribe and we will not write to you again about a cart."
+
+#, python-format
 msgid "You are receiving this email because you, or someone else, tried to access an account with email %(email)s. However, we do not have any record of such an account."
 msgstr "You are receiving this email because you, or someone else, tried to access an account with email %(email)s. However, we do not have any record of such an account."
 
@@ -20972,6 +20988,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Reminder: Complete Your Order #{order_id}"
 #~ msgstr "Reminder: Complete Your Order #{order_id}"
 
+#~ msgid "Reminders sent"
+#~ msgstr "Reminders sent"
+
 #~ msgid "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 #~ msgstr "Removes the address from the email provider's suppression list and from this one, then sends it a test email. Do it once the mailbox exists and accepts mail: if it refuses the test, the provider suppresses it again and the warning returns. The test counts towards your test emails for the hour."
 
@@ -21127,6 +21146,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr ""
 #~ "Thank you for using %(site_name)s!\n"
 #~ "%(site_domain)s"
+
+#~ msgid "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
+#~ msgstr "The address a guest agreed to be reminded at. Empty for an account, which is written to at its own."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."

@@ -42,8 +42,13 @@ from blog.models.author import BlogAuthor
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
 from cart.models.cart import Cart
-from cart.models.checkout_visit import CheckoutVisit
+from cart.models.checkout_visit import (
+    CheckoutReminderConsent,
+    CheckoutVisit,
+    ReminderConsentModel,
+)
 from contact.models import Contact
+from emails import optout
 from giftcard.models import GiftCard, GiftCardPurchase
 from loyalty.models import PointsTransaction
 from meta_capi.models import MetaCapiEventLog
@@ -192,6 +197,16 @@ def _subject_checkout_visits(user):
     return CheckoutVisit.objects.filter(own | match)
 
 
+def _subject_reminder_consents(user):
+    """The proofs that one of ``user``'s verified addresses agreed, as a
+    guest, to a checkout reminder it was sent. They hold its hash only."""
+    return CheckoutReminderConsent.objects.filter(
+        address_hash__in=[
+            optout.address_hash(email) for email in _verified_emails(user)
+        ]
+    )
+
+
 def _subject_contact_messages(user):
     """Contact-form messages sent from a verified address. They carry no
     account link, only the address the sender typed."""
@@ -207,6 +222,16 @@ def _subject_subscriptions(user):
     return UserSubscription.objects.filter(
         Q(user=user) | Q(pk__in=_guest_subscriptions(user).values("pk"))
     )
+
+
+def _reminder_consent(record: ReminderConsentModel) -> dict[str, Any]:
+    return {
+        "language": record.language,
+        "consent_text": record.consent_text,
+        "consent_ip": record.consent_ip,
+        "consent_user_agent": record.consent_user_agent,
+        "consented_at": _iso(record.consented_at),
+    }
 
 
 def compile_user_data(user) -> dict[str, Any]:
@@ -452,14 +477,18 @@ def compile_user_data(user) -> dict[str, Any]:
     checkout_visits = [
         {
             "checkout_at": _iso(visit.checkout_at),
-            "reminders_sent": visit.steps_sent,
             "last_reminder_at": _iso(visit.last_sent_at),
             "email": visit.email,
-            "language": visit.language,
-            "consent_text": visit.consent_text,
-            "consented_at": _iso(visit.consented_at),
+            **_reminder_consent(visit),
         }
         for visit in _subject_checkout_visits(user)
+    ]
+    reminder_consents = [
+        {
+            "last_reminder_at": _iso(consent.last_sent_at),
+            **_reminder_consent(consent),
+        }
+        for consent in _subject_reminder_consents(user)
     ]
 
     # Current (unconverted) cart — one per user via the unique constraint.
@@ -503,6 +532,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "search_history": search_history,
         "cart": cart,
         "checkout_visits": checkout_visits,
+        "checkout_reminder_consents": reminder_consents,
     }
 
 
@@ -793,6 +823,9 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # The account's own goes with its cart; a guest cart that holds a
     # verified address and its consent does not.
     counts["checkout_visits"] = _subject_checkout_visits(user).delete()[0]
+    counts["checkout_reminder_consents"] = _subject_reminder_consents(
+        user
+    ).delete()[0]
 
     # Contact-form messages carry no account link, only the address the
     # sender typed, and the export includes the ones from a verified

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -17,23 +18,29 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from cart import checkout_reminder
-from cart.checkout_reminder import REMINDER_EMAIL
+from cart.checkout_reminder import REMINDER_EMAIL, GuestConsent
 from cart.factories import CartFactory
-from cart.models import Cart, CheckoutVisit
+from cart.models import Cart, CheckoutReminderConsent, CheckoutVisit
 from cart.tasks import purge_ended_checkout_visits
+from cart.throttles import CheckoutReminderThrottle
 from emails import optout
-from emails.models import EmailLog, EmailOptOut
+from emails.models import EVERY_MARKETING_TYPE, EmailLog, EmailOptOut
 from emails.services import set_switch
+from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
 from order.tasks.periodic import send_checkout_abandonment_emails
+from pay_way.factories import PayWayFactory
+from tests.utils.checkout import priced
 from tests.utils.checkout_quote import (
+    _address,
     _checkout,
     _choices,
     _post_order,
     _post_quote,
 )
 from tests.utils.checkout_reminders import left_checkout, set_reminder_hours
-from tests.utils.concurrency import in_thread
+from tests.utils.concurrency import in_thread, race
+from tests.utils.legal import checkout_acceptance
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -131,7 +138,7 @@ class TestTheBox:
     def test_a_tick_keeps_the_address_the_sentence_and_the_time(self, cart):
         before = timezone.now()
 
-        response = tick(cart)
+        response = tick(cart, APIClient(headers={"user-agent": "Firefox"}))
 
         assert (response.status_code, response.content) == (204, b"")
         visit = CheckoutVisit.objects.get()
@@ -141,6 +148,7 @@ class TestTheBox:
             "en",
             SENTENCE,
         )
+        assert visit.consent_user_agent == "Firefox"
         assert before <= visit.consented_at <= timezone.now()
         assert before <= visit.checkout_at <= timezone.now()
 
@@ -177,6 +185,34 @@ class TestTheBox:
         assert untick(cart).status_code == 204
         assert not CheckoutVisit.objects.exists()
         assert untick(cart).status_code == 204
+
+    def test_a_tick_after_an_order_awaiting_payment_keeps_nothing(self):
+        checkout = _checkout(user=False)
+        CheckoutService.create_order_from_cart(
+            **priced(
+                legal_acceptance=checkout_acceptance(),
+                cart=checkout.cart,
+                shipping_address=_address(checkout),
+                pay_way=PayWayFactory.create_online_payment("viva_wallet"),
+            )
+        )
+        assert Cart.objects.filter(pk=checkout.cart.pk).exists()
+
+        assert tick(checkout.cart).status_code == 204
+        assert not CheckoutVisit.objects.exists()
+
+    def test_a_visitor_can_tick_a_few_times_a_minute(self, cart):
+        with patch.object(
+            CheckoutReminderThrottle, "rate", "2/minute", create=True
+        ):
+            answers = [tick(cart).status_code for _ in range(3)]
+            assert answers == [204, 204, 429]
+            other = Cart.objects.create()
+            assert tick(other).status_code == 429, "a new cart lifted it"
+
+    def test_the_rate_is_the_newsletter_forms(self):
+        assert CheckoutReminderThrottle.scope == "checkout_reminder"
+        assert CheckoutReminderThrottle.fail_closed
 
     def test_a_signed_in_shopper_is_refused(self):
         user = UserAccountFactory(num_addresses=0)
@@ -254,6 +290,42 @@ class TestTheReminders:
         assert not CheckoutVisit.objects.exists()
         assert Cart.objects.filter(pk=cart.pk).exists()
 
+    def test_the_proof_of_the_consent_stays_without_the_address(self, cart):
+        visit = leave(cart)
+        assert not CheckoutReminderConsent.objects.exists()
+        run()
+        later(visit, hours=23)
+        run()
+
+        proof = CheckoutReminderConsent.objects.get()
+        assert proof.address_hash == optout.address_hash(ADDRESS)
+        assert (proof.language, proof.consent_text) == ("en", SENTENCE)
+        assert proof.consented_at == visit.consented_at
+        assert ADDRESS not in str(CheckoutReminderConsent.objects.values())
+
+    def test_no_proof_is_kept_when_nothing_was_sent(
+        self, cart, switch_reminders_off
+    ):
+        leave(cart)
+        switch_reminders_off()
+        assert run() == 0
+        assert not CheckoutReminderConsent.objects.exists()
+
+    def test_the_proof_goes_after_thirty_days_whatever_the_store_sends(
+        self, cart
+    ):
+        leave(cart)
+        run()
+        set_reminder_hours()
+        purge_ended_checkout_visits.run()
+        proofs = CheckoutReminderConsent.objects.all()
+        now = timezone.now()
+
+        proofs.update(last_sent_at=now - timedelta(days=29, hours=23))
+        assert purge_ended_checkout_visits.run()["consents"] == 0
+        proofs.update(last_sent_at=now - timedelta(days=30))
+        assert purge_ended_checkout_visits.run()["consents"] == 1
+
     def test_a_guest_who_took_the_consent_back_gets_none(self, cart):
         leave(cart)
         untick(cart)
@@ -299,23 +371,97 @@ class TestTheReminders:
         assert run() == 0
         assert not CheckoutVisit.objects.exists()
 
-    def test_one_address_is_reminded_of_one_cart_a_day(self, cart):
+    def test_one_address_gets_one_sequence_in_thirty_days(self, cart):
         """Whoever types an address into many carts cannot flood it."""
         leave(cart, hours_ago=3)
-        leave(Cart.objects.create(), hours_ago=2, email=ADDRESS.upper())
+        other = leave(Cart.objects.create(), email=ADDRESS.upper())
 
         assert run() == 1
-        assert run() == 0
+        assert not CheckoutVisit.objects.filter(pk=other.pk).exists()
+
+        CheckoutReminderConsent.objects.update(
+            last_sent_at=timezone.now() - timedelta(days=29)
+        )
+        assert tick(Cart.objects.create()).status_code == 204
+        assert CheckoutVisit.objects.count() == 1, "it was stored again"
+
+        CheckoutReminderConsent.objects.update(
+            last_sent_at=timezone.now() - timedelta(days=30)
+        )
+        leave(Cart.objects.create())
+        assert run() == 1
+
+    def test_a_guest_who_ticks_again_after_the_last_one_gets_none(self, cart):
+        leave(cart, hours_ago=25)
+        assert run() == 1
+
+        assert tick(cart).status_code == 204
+        assert not CheckoutVisit.objects.exists()
+
+    def test_an_address_that_ordered_since_may_be_reminded_again(self, cart):
+        leave(cart, hours_ago=25)
+        assert run() == 1
+        CheckoutReminderConsent.objects.update(
+            last_sent_at=timezone.now() - timedelta(days=3)
+        )
+        order = OrderFactory(num_order_items=0, user=None, email=ADDRESS)
+        type(order).objects.update(
+            created_at=timezone.now() - timedelta(days=2)
+        )
+        mail.outbox.clear()
+
+        leave(cart)
+        assert run() == 1
+
+    def test_another_address_never_inherits_a_sequence(self, cart):
+        """Else one mail to an address of their own would open the later
+        steps of many carts to somebody else's."""
+        leave(cart)
+        assert run() == 1
+        before = CheckoutVisit.objects.get().sequence
+
+        tick(cart, email="somebody@example.com")
+
+        visit = CheckoutVisit.objects.get()
+        assert visit.sequence != before
+        assert (visit.last_step_hours, visit.last_sent_at) == (0, None)
+
+    @pytest.mark.parametrize("type_key", [REMINDER_EMAIL, EVERY_MARKETING_TYPE])
+    def test_an_opt_out_deletes_the_address_at_once(self, cart, type_key):
+        leave(cart)
+        stranger = leave(Cart.objects.create(), email="other@example.com")
+
+        optout.opt_out(ADDRESS, type_key, source=EmailOptOut.Source.LINK)
+
+        assert [v.pk for v in CheckoutVisit.objects.all()] == [stranger.pk]
+
+    def test_an_opt_out_of_another_mail_does_not(self, cart):
+        leave(cart)
+        optout.opt_out(
+            ADDRESS, "user.reengagement", source=EmailOptOut.Source.LINK
+        )
+        assert CheckoutVisit.objects.exists()
+
+    def test_the_opt_out_and_the_deletion_are_one(self, cart):
+        leave(cart)
+        with (
+            patch("cart.signals.forget_guest", side_effect=RuntimeError("no")),
+            pytest.raises(RuntimeError),
+        ):
+            optout.opt_out(
+                ADDRESS, REMINDER_EMAIL, source=EmailOptOut.Source.LINK
+            )
+        assert not EmailOptOut.objects.exists()
 
     def test_the_purge_deletes_an_address_nothing_was_sent_to(
         self, cart, settings
     ):
         settings.CHECKOUT_REMINDER_CATCH_UP_HOURS = 1
         leave(cart, hours_ago=24.9)
-        assert purge_ended_checkout_visits.run() == {"deleted": 0}
+        assert purge_ended_checkout_visits.run()["visits"] == 0
 
         later(CheckoutVisit.objects.get(), minutes=12)
-        assert purge_ended_checkout_visits.run() == {"deleted": 1}
+        assert purge_ended_checkout_visits.run()["visits"] == 1
 
     def test_the_one_click_unsubscribe_ends_them(self, cart):
         visit = leave(cart)
@@ -333,10 +479,8 @@ class TestTheReminders:
             .status_code
             == 200
         )
-        later(visit, hours=23)
-
+        assert not CheckoutVisit.objects.filter(pk=visit.pk).exists()
         assert run() == 0
-        assert not CheckoutVisit.objects.exists()
 
     def test_signing_in_moves_the_cart_and_drops_the_address(self, cart):
         leave(cart)
@@ -347,6 +491,16 @@ class TestTheReminders:
 
         assert not CheckoutVisit.objects.exists()
         assert run() == 0
+
+
+class TestWhatTheEmailSays:
+    def test_it_says_why_it_came(self, cart):
+        leave(cart)
+        run()
+
+        why = "this address was entered at the checkout"
+        assert why in mail.outbox[-1].body
+        assert why in mail.outbox[-1].alternatives[0].content
 
 
 class TestTheLink:
@@ -399,7 +553,7 @@ def test_a_tick_that_races_the_order_keeps_nothing(cart):
         ticking = in_thread(
             lambda: kept.append(
                 checkout_reminder.remind_guest(
-                    cart, email=ADDRESS, consent_text=SENTENCE, language="en"
+                    cart, GuestConsent(ADDRESS, SENTENCE, "en", None, "")
                 )
             ),
             failures,
@@ -411,6 +565,22 @@ def test_a_tick_that_races_the_order_keeps_nothing(cart):
     assert failures == []
     assert kept == [False]
     assert not CheckoutVisit.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_carts_of_one_address_claimed_together_send_one(cart):
+    other = Cart.objects.create()
+    for each in (cart, other):
+        leave(each)
+    carts = iter([cart.pk, other.pk])
+    now = timezone.now()
+
+    claims, failures = race(
+        lambda: checkout_reminder.claim_due_reminder(next(carts), [1], now)
+    )
+
+    assert failures == []
+    assert sorted(claim is None for claim in claims) == [False, True]
 
 
 class TestTheGuestsRights:
@@ -439,3 +609,18 @@ class TestTheGuestsRights:
 
         assert counts["checkout_visits"] == 1
         assert [v.cart_id for v in CheckoutVisit.objects.all()] == [stranger.pk]
+
+    def test_the_proof_is_exported_and_erased_by_the_address(
+        self, cart, subject
+    ):
+        leave(cart, hours_ago=25)
+        assert run() == 1
+
+        exported = compile_user_data(subject)
+        assert exported["checkout_visits"] == []
+        [proof] = exported["checkout_reminder_consents"]
+        assert proof["consent_text"] == SENTENCE
+
+        counts = anonymise_and_delete_user(subject)
+        assert counts["checkout_reminder_consents"] == 1
+        assert not CheckoutReminderConsent.objects.exists()

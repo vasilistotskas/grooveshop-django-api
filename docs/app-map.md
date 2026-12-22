@@ -296,7 +296,7 @@ and the withdrawal admin both run are `return_refund.py`.
 `src/cart/views/`, the agent's cart token (`src/cart/agent_token.py`) and
 the guest-cart cleanup tasks (`src/cart/tasks.py`). Who is reminded of a
 checkout they left, and when, is `src/cart/checkout_reminder.py`
-(`docs/order/emails-and-notifications.md` §6.6).
+(`docs/order/emails-and-notifications.md` §6.8).
 Read `docs/cart-agent-token.md` for the token,
 `docs/order/creation.md` (section 3.0) for `POST /cart/quote`, priced by
 `order.checkout.quote`, and `docs/order/creation-records.md` (section

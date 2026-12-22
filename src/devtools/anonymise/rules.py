@@ -480,6 +480,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # A reminder is owed to a real shopper: staging must not send one from
     # a restored copy.
     "cart.CheckoutVisit": Delete(),
+    "cart.CheckoutReminderConsent": Delete(),
     "emails.EmailOptOut": Delete(),
     "emails.EmailLog": Delete(),
     "emails.EmailEvent": Delete(),

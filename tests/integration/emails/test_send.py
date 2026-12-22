@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from smtplib import SMTPServerDisconnected
 from unittest import mock
 from urllib.parse import urlsplit
@@ -20,7 +21,12 @@ from rest_framework.test import APIClient
 
 from emails import optout, send
 from emails.gates import FeatureGate, StoreSwitchGate
-from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
+from emails.models import (
+    EVERY_MARKETING_TYPE,
+    EmailLog,
+    EmailOptOut,
+    EmailSwitch,
+)
 from emails.recipients import Recipient
 from emails.registry import UnknownEmailType
 from emails.render import render
@@ -529,5 +535,33 @@ class TestHeaderInjection:
                     "victim@example.test\r\nBcc: attacker@evil.test", "en"
                 ),
             )
+
+        assert mail.outbox == []
+
+
+class TestDeliveryRef:
+    def test_a_ref_already_sent_is_not_sent_again(self, catalogue):
+        catalogue(probe())
+        ref = uuid.uuid4()
+
+        for _attempt in range(2):
+            [delivery] = send_email("probe.notice", probe_object(), ref=ref)
+            assert delivery.status is Status.SENT
+
+        assert len(mail.outbox) == 1
+        assert EmailLog.objects.get().uuid == ref
+
+    def test_one_ref_cannot_name_two_emails(self, catalogue):
+        catalogue(
+            probe(
+                recipients=lambda obj: [
+                    Recipient("a@example.test", "en"),
+                    Recipient("b@example.test", "en"),
+                ]
+            )
+        )
+
+        with pytest.raises(ValueError, match="cannot name 2"):
+            send_email("probe.notice", probe_object(), ref=uuid.uuid4())
 
         assert mail.outbox == []

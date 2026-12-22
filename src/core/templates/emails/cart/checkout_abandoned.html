@@ -49,7 +49,10 @@
 <p class="text-muted">
     &copy; {% now "Y" %} {{ SITE_NAME }}. {% trans "All rights reserved." %}
 </p>
-<p class="text-muted mt-2" style="font-size: 12px;">
+{% if unsubscribe_url %}<p class="text-muted mt-2" style="font-size: 12px;">
+    {% blocktrans with site_name=SITE_NAME %}You are receiving this email because this address was entered at the checkout of {{ site_name }} and the box for emails was ticked. If that was not you, unsubscribe and we will not write to you again about a cart.{% endblocktrans %}
+</p>
+{% endif %}<p class="text-muted mt-2" style="font-size: 12px;">
     {% trans "Don't want to receive these reminders?" %}
     {% if unsubscribe_url %}<a href="{{ unsubscribe_url }}">{% trans "Unsubscribe here" %}</a>{% else %}<a href="{{ preferences_url }}">{% trans "Manage your email preferences" %}</a>{% endif %}
 </p>

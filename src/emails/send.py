@@ -82,6 +82,7 @@ def send_email(
     *,
     recipient: Recipient | None = None,
     attachments: Sequence[Attachment] = (),
+    ref: uuid.UUID | None = None,
 ) -> list[Delivery]:
     """Send the email of type *type_key* about *obj*.
 
@@ -89,12 +90,16 @@ def send_email(
     address itself). *attachments* go to every recipient. Returns one
     :class:`Delivery` per recipient, or a single skip when the type is off
     or has nobody to write to. A transport failure is logged and re-raised.
+
+    *ref* names the delivery of a mail to one recipient that another run of
+    the caller may attempt again, under another task id
+    (``emails.log.delivering``).
     """
     email_type = registry.get(type_key)
     if email_type.owner is Owner.STORE and bound_tenant() is None:
         raise StoreRequired(type_key)
     with owner_schema(email_type):
-        return _send(email_type, obj, recipient, attachments)
+        return _send(email_type, obj, recipient, attachments, ref)
 
 
 def _send(
@@ -102,6 +107,7 @@ def _send(
     obj: Any,
     recipient: Recipient | None,
     attachments: Sequence[Attachment],
+    ref: uuid.UUID | None,
 ) -> list[Delivery]:
     """Each recipient's :class:`Delivery`, every recipient tried.
 
@@ -123,11 +129,15 @@ def _send(
     recipients = [recipient] if recipient else email_type.recipients(obj)
     if not recipients:
         return [_skip(email_type, Status.SKIPPED_NO_RECIPIENT)]
+    if ref is not None and len(recipients) > 1:
+        raise ValueError(
+            f"One delivery ref cannot name {len(recipients)} emails."
+        )
     deliveries: list[Delivery] = []
     failures: list[Exception] = []
     for each in recipients:
         try:
-            deliveries.append(_send_to(email_type, obj, each, attachments))
+            deliveries.append(_send_to(email_type, obj, each, attachments, ref))
         except Exception as error:
             failures.append(error)
     if failures:
@@ -148,6 +158,7 @@ def _send_to(
     obj: Any,
     recipient: Recipient,
     attachments: Sequence[Attachment],
+    ref: uuid.UUID | None,
 ) -> Delivery:
     if optout.is_opted_out(recipient.address, email_type):
         return _skip(email_type, Status.SKIPPED_OPTED_OUT, recipient=recipient)
@@ -168,7 +179,7 @@ def _send_to(
             # The store's own alerts are being lost: tell the store.
             inboxes.report(blocked_by)
         return skipped
-    return deliver_to(email_type, obj, recipient, attachments)
+    return deliver_to(email_type, obj, recipient, attachments, ref=ref)
 
 
 def deliver_to(
@@ -185,7 +196,7 @@ def deliver_to(
     suppression list. ``test_by`` (the staff member of the admin's Send
     test) marks the row as a test and prefixes the subject; a test goes
     through the same transport, so it proves the real path. ``ref`` is the
-    row's uuid outside a task (``emails.log.delivering``)."""
+    row's uuid (``emails.log.delivering``)."""
     rendered = render(
         email_type,
         obj,

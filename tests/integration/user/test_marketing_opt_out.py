@@ -29,6 +29,7 @@ from emails.models import EVERY_MARKETING_TYPE, EmailLog, EmailOptOut
 from order.tasks.periodic import send_checkout_abandonment_emails
 from tests.utils.checkout_reminders import (
     left_checkout,
+    set_reminder_hours,
     subscribed_to_newsletter,
 )
 from tests.utils.emails import open_email_gates  # noqa: F401
@@ -88,6 +89,7 @@ def _inactive_user(**kwargs):
 
 def _abandoned_cart(user) -> CheckoutVisit:
     subscribed_to_newsletter(user)
+    set_reminder_hours(2)
     return left_checkout(CartFactory(user=user, num_cart_items=0))
 
 
@@ -149,7 +151,7 @@ class TestAbandonedCartHonoursTheOptOut:
 
         assert send_checkout_abandonment_emails() == 2
         leaver_mail = next(m for m in mail.outbox if m.to == [leaver.email])
-        CheckoutVisit.objects.update(steps_sent=0, last_sent_at=None)
+        CheckoutVisit.objects.update(last_step_hours=0, last_sent_at=None)
         EmailLog.objects.all().delete()
         mail.outbox = []
 
@@ -160,9 +162,9 @@ class TestAbandonedCartHonoursTheOptOut:
         # The opted-out cart's step is spent, so lifting the opt-out later
         # does not send it late.
         leaver_visit.refresh_from_db()
-        assert leaver_visit.steps_sent == 1
+        assert leaver_visit.last_step_hours == 2
         stayer_visit.refresh_from_db()
-        assert stayer_visit.steps_sent == 1
+        assert stayer_visit.last_step_hours == 2
 
     def test_an_opted_out_account_gets_no_reminder(self):
         user = UserAccountFactory(num_addresses=0)

@@ -12,3 +12,6 @@ class CartConfig(AppConfig):
 
     name = "cart"
     verbose_name = _("Carts")
+
+    def ready(self) -> None:
+        import cart.signals  # noqa: F401

@@ -62,6 +62,7 @@ from product.tasks import (
 from scheduler.models import PeriodicTask
 from tests.utils.checkout_reminders import (
     left_checkout,
+    set_reminder_hours,
     subscribed_to_newsletter,
 )
 from tests.utils.golden import assert_golden, snapshot
@@ -502,6 +503,7 @@ class TestMarketingEmails:
         )
         CartItemFactory(cart=cart, product=product, quantity=2)
         subscribed_to_newsletter(user)
+        set_reminder_hours(2)
         left_checkout(cart)
         mail.outbox.clear()
 

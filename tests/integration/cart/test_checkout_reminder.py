@@ -11,10 +11,11 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+import requests
 from django.conf import settings
 from django.core import mail
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
@@ -28,7 +29,8 @@ from cart.checkout_reminder import HOURS_SETTING
 from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart, CheckoutVisit
 from cart.tasks import purge_ended_checkout_visits
-from emails.models import EmailLog
+from emails.models import EmailLog, EmailProvider
+from emails.transport import Receipt
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -88,6 +90,13 @@ def run() -> int:
     return sent
 
 
+def purge() -> int:
+    """One run of the sweep; how many visits it deleted."""
+    deleted = purge_ended_checkout_visits.run()
+    assert deleted["consents"] == 0
+    return deleted["visits"]
+
+
 def ago(**delta) -> datetime:
     return timezone.now() - timedelta(**delta)
 
@@ -141,7 +150,7 @@ class TestWhenEachStepGoesOut:
         assert run() == 1
         assert run() == 0
         visit.refresh_from_db()
-        assert visit.steps_sent == 2
+        assert visit.last_step_hours == 24
 
     def test_a_step_is_sent_late_only_within_its_catch_up_time(
         self, cart, settings
@@ -163,16 +172,42 @@ class TestWhenEachStepGoesOut:
         left_checkout(cart)
         assert run() == 0
 
-    def test_a_store_that_set_nothing_sends_one_after_two_hours(self, cart):
+    def test_a_store_sends_none_until_it_chooses_to(self, cart):
+        # Mail to a store's customers never starts by itself on a deploy.
+        declared = {
+            entry["name"]: entry["value"]
+            for entry in settings.EXTRA_SETTINGS_DEFAULTS
+        }
+        assert declared[HOURS_SETTING] == []
+
         Setting.objects.filter(name=HOURS_SETTING).delete()
-        visit = left_checkout(cart, hours_ago=1.9)
+        left_checkout(cart)
         assert run() == 0
 
-        later(visit, minutes=10)
+    @pytest.mark.parametrize("changed", [(1, 2, 24), (1, 2), (2, 24)])
+    def test_a_changed_list_never_sends_an_earlier_step_late(
+        self, cart, changed
+    ):
+        set_reminder_hours(24)
+        visit = left_checkout(cart, hours_ago=24.5)
         assert run() == 1
 
-        later(visit, hours=24)
+        set_reminder_hours(*changed)
         assert run() == 0
+        later(visit, hours=1)
+        assert run() == 0
+
+    def test_a_step_before_the_last_email_is_not_due(self, cart):
+        """The first step went out late, after the time of a step the store
+        then added between it and the next."""
+        visit = left_checkout(cart, hours_ago=6)
+        assert run() == 1
+
+        set_reminder_hours(1, 5, 24)
+        assert run() == 0
+
+        later(visit, hours=18.5)
+        assert run() == 1
 
     def test_a_return_within_a_day_goes_on_from_the_next_step(self, cart):
         visit = left_checkout(cart, hours_ago=2)
@@ -193,6 +228,19 @@ class TestWhenEachStepGoesOut:
 
         CheckoutVisit.objects.update(checkout_at=ago(hours=2))
         assert run() == 1
+
+    def test_a_new_cart_within_a_day_of_a_reminder_waits(self, cart):
+        """The last step's cart went with its visit; the account did not."""
+        left_checkout(cart, hours_ago=25)
+        assert run() == 1
+        user = cart.user
+        cart.delete()
+
+        visit = left_checkout(CartFactory(user=user, num_cart_items=0))
+        assert run() == 0
+        EmailLog.objects.update(sent_at=ago(hours=25))
+        assert run() == 1
+        assert visit.pk != cart.pk
 
 
 class TestWhoMayGetOne:
@@ -361,11 +409,12 @@ class TestAnOrderEndsIt:
         left_checkout(checkout.cart, hours_ago=2)
         mail.outbox.clear()
         assert run() == 0
+        assert not CheckoutVisit.objects.exists()
 
         Order.objects.update(
             status=OrderStatus.CANCELED, payment_status=PaymentStatus.CANCELED
         )
-        assert run() == 1
+        assert run() == 0
 
     def test_one_placed_on_another_device(self, cart):
         left_checkout(cart)
@@ -392,9 +441,36 @@ class TestAFailedSend:
         with self._failing(smtplib.SMTPServerDisconnected("gone")):
             assert run() == 0
         visit.refresh_from_db()
-        assert (visit.steps_sent, visit.last_sent_at) == (0, None)
+        assert (visit.last_step_hours, visit.last_sent_at) == (0, None)
 
         assert run() == 1
+
+    def test_the_next_runs_attempt_is_the_same_delivery(self, cart):
+        """The first answer was lost, so the provider may have taken the
+        email: the second run, another task, names the same one."""
+        left_checkout(cart)
+        lost = requests.Timeout("response lost")
+
+        with patch(
+            "emails.transport.deliver",
+            side_effect=[lost, Receipt(provider=EmailProvider.RESEND)],
+        ) as deliver:
+            for _hour in range(2):
+                send_checkout_abandonment_emails.apply()
+
+        first, second = [
+            call.kwargs["message_ref"] for call in deliver.call_args_list
+        ]
+        assert first == second
+        assert EmailLog.objects.get().uuid == first
+
+    def test_each_step_is_a_delivery_of_its_own(self, cart):
+        visit = left_checkout(cart)
+        assert run() == 1
+        later(visit, hours=22)
+        assert run() == 1
+
+        assert EmailLog.objects.count() == 2
 
     def test_a_refused_address_is_not(self, cart):
         visit = left_checkout(cart)
@@ -405,7 +481,7 @@ class TestAFailedSend:
             assert run() == 0
 
         visit.refresh_from_db()
-        assert visit.steps_sent == 1
+        assert visit.last_step_hours == 1
         assert run() == 0
 
     def test_one_carts_failure_never_keeps_the_mail_from_the_next(self, cart):
@@ -458,6 +534,23 @@ class TestTwoAtOnce:
         assert not CheckoutVisit.objects.filter(pk=visit.pk).exists()
 
 
+@pytest.mark.django_db(transaction=True)
+def test_a_visit_another_request_holds_does_not_hold_up_the_quote(cart):
+    visit = left_checkout(cart)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        CheckoutVisit.objects.select_for_update().get(pk=visit.pk)
+        quoting = in_thread(
+            lambda: checkout_reminder.note_checkout_visit(cart), failures
+        )
+        quoting.finish(SECONDS)
+
+    assert failures == []
+    visit.refresh_from_db()
+    assert visit.checkout_at < ago(hours=2)
+
+
 class TestTheCheckoutIsRecorded:
     def test_a_signed_in_shoppers_quote_is_a_visit(self):
         checkout = _checkout()
@@ -472,14 +565,41 @@ class TestTheCheckoutIsRecorded:
     def test_a_later_quote_moves_it_and_keeps_the_steps(self):
         checkout = _checkout()
         visit = left_checkout(checkout.cart, hours_ago=5)
-        CheckoutVisit.objects.update(steps_sent=1, last_sent_at=ago(hours=4))
+        CheckoutVisit.objects.update(
+            last_step_hours=1, last_sent_at=ago(hours=4)
+        )
+        sequence = visit.sequence
         before = timezone.now()
 
         _post_quote(checkout, **_choices(checkout))
 
         visit.refresh_from_db()
         assert visit.checkout_at >= before
-        assert visit.steps_sent == 1
+        assert (visit.sequence, visit.last_step_hours) == (sequence, 1)
+
+    def test_the_quotes_of_one_visit_write_it_once(self):
+        checkout = _checkout()
+        _post_quote(checkout, **_choices(checkout))
+        first = CheckoutVisit.objects.get().checkout_at
+
+        _post_quote(checkout, **_choices(checkout))
+        assert CheckoutVisit.objects.get().checkout_at == first
+
+        CheckoutVisit.objects.update(checkout_at=ago(minutes=6))
+        _post_quote(checkout, **_choices(checkout))
+        assert CheckoutVisit.objects.get().checkout_at > first
+
+    def test_a_visit_that_cannot_be_written_never_fails_the_quote(self):
+        checkout = _checkout()
+        with patch.object(
+            type(CheckoutVisit.objects),
+            "bulk_create",
+            side_effect=OperationalError("down"),
+        ):
+            answer = _post_quote(checkout, **_choices(checkout))
+
+        assert answer.status_code == 200
+        assert not CheckoutVisit.objects.exists()
 
     def test_a_refused_quote_is_still_a_visit(self):
         checkout = _checkout()
@@ -523,16 +643,16 @@ class TestThePurge:
     def test_it_deletes_what_no_reminder_can_follow(self, cart, settings):
         settings.CHECKOUT_REMINDER_CATCH_UP_HOURS = 3
         visit = left_checkout(cart, hours_ago=26.9)
-        assert purge_ended_checkout_visits.run() == {"deleted": 0}
+        assert purge() == 0
 
         later(visit, minutes=12)
-        assert purge_ended_checkout_visits.run() == {"deleted": 1}
+        assert purge() == 1
         assert Cart.objects.filter(pk=cart.pk).exists()
 
     def test_it_deletes_every_visit_once_the_store_sends_none(self, cart):
         left_checkout(cart, hours_ago=0)
         set_reminder_hours()
-        assert purge_ended_checkout_visits.run() == {"deleted": 1}
+        assert purge() == 1
 
     def test_a_visit_whose_cart_an_older_release_deleted_harms_nothing(
         self, cart
@@ -548,7 +668,7 @@ class TestThePurge:
 
         assert run() == 0
         later(CheckoutVisit.objects.get(), hours=48)
-        assert purge_ended_checkout_visits.run() == {"deleted": 1}
+        assert purge() == 1
 
 
 @pytest.mark.parametrize(

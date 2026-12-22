@@ -173,11 +173,14 @@ serializers_config: SerializersConfig = {
             "email address and the consent, and send the store's checkout "
             "reminders to it if no order follows. Send it when the box is "
             "ticked with a valid address, and again when the address "
-            "changes. The address is deleted with the order, after the last "
+            "changes. ``consentText`` is the sentence the guest was shown, "
+            "composed by the storefront's server, never sent by the browser. "
+            "The address is deleted with the order, after the last "
             "reminder, or when the reminders' time is over. Answers 204 "
             "whatever the address, also when nothing is kept because its "
-            "owner opted out or the store sends no reminders. A signed-in "
-            "shopper is refused (``guest_cart_required``)."
+            "owner opted out, it was reminded in the last 30 days, or the "
+            "store sends no reminders. A signed-in shopper is refused "
+            "(``guest_cart_required``)."
         ),
         tags=["Cart"],
         parameters=GUEST_CART_HEADERS,

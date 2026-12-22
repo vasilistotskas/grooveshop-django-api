@@ -203,20 +203,21 @@ EXTRA_SETTINGS_DEFAULTS = [
     {
         "name": "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
         "type": "json",
-        "value": [2],
+        "value": [],
         "validator": (
             "cart.setting_validators.validate_reminder_hours_setting"
         ),
         "description": (
-            "When to email a shopper who left the checkout without "
-            "ordering, as a JSON list of hours after they left: [1, 24] "
-            "sends one reminder after an hour and one after a day, [2] a "
-            "single one. Up to 5 whole numbers from 1 to 168, each larger "
-            "than the one before; [] sends none. The reminders go out once "
-            "an hour, and stop when the shopper orders. Only an account "
-            "with an earlier purchase or an active newsletter subscription "
-            "gets them, or a guest who ticked the box at the checkout, and "
-            "nobody who opted out of marketing email."
+            "Remind a shopper who left the checkout without ordering, as a "
+            "JSON list of hours after they left: [1, 24] sends one email "
+            "after an hour and one after a day. Up to 5 whole numbers from 1 "
+            "to 168, each larger than the one before. [] is off, the "
+            "default: a store chooses to send this mail, and no checkout is "
+            "recorded for it until it does. The emails go out once an hour "
+            "and stop when the shopper orders. Only an account with an "
+            "earlier purchase or an active newsletter subscription gets "
+            "them, or a guest who ticked the box at the checkout, and nobody "
+            "who opted out of marketing email."
         ),
     },
     {

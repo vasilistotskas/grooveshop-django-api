@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import math
 from base64 import b64encode
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar
 from urllib.parse import quote
@@ -33,70 +34,18 @@ from order.payments.provider import (
     alpha_currency,
     provider_amount,
 )
+from order.payments.viva_status_ids import (
+    VIVA_MONEY_TAKEN_STATUS_IDS,
+    VIVA_REFUND_TRANSACTION_TYPE_IDS,
+    VIVA_STATUS_ERROR,
+    VIVA_STATUS_FINISHED,
+)
 from tenant import credentials as tenant_credentials
 lazy from order.payments import payment_hold
 
 logger = logging.getLogger(__name__)
 
 
-#: Viva ``StatusId`` of a transaction that completed successfully. A
-#: refund is a transaction of its own and carries this status too; ``R``
-#: ("fully or partially refunded") belongs to the ORIGINAL payment.
-VIVA_STATUS_FINISHED = "F"
-
-#: ``StatusId`` of a transaction that ended in error: a refund Viva could
-#: not make.
-VIVA_STATUS_ERROR = "E"
-
-#: ``TransactionTypeId`` values that hand money back to the payer: every
-#: row of Viva's table named Refund or Void
-#: (developer.viva.com/integration-reference/response-codes/,
-#: "TransactionTypeId parameter"). The "Refund Claimed" rows (13, 46, 83,
-#: 90) are chargebacks, a dispute outcome and not a refund the merchant
-#: made, so they are deliberately absent, as is the unreferenced "Card
-#: Original Credit" (8).
-VIVA_REFUND_TRANSACTION_TYPE_IDS: frozenset[int] = frozenset(
-    {4, 7, 11, 17, 18, 21, 24, 26, 28, 30, 35, 37, 39, 41, 45, 49, 51, 53}
-    | {55, 57, 59, 61, 63, 65, 67, 71, 73, 75, 77, 79, 82, 84, 85, 86, 87}
-    | {89, 91}
-)
-
-
-#: ``TransactionTypeId`` values of a "Refund Claimed" transaction: money a
-#: cardholder's bank took back (a chargeback), not a refund the merchant made
-#: (developer.viva.com/integration-reference/response-codes/,
-#: "TransactionTypeId parameter": 13 Card Refund Claimed, 46 Direct Debit
-#: Refund Claimed, 83 Refund Claimed Klarna, 90 Refund Claimed Wero). Viva does
-#: not document whether a chargeback reaches us as a Transaction Reversal
-#: Created (1797) event, so these are the documented claim types on the event
-#: we already receive; the dispute lifecycle is read from the original
-#: payment's status instead (``VIVA_DISPUTE_*_STATUS_IDS``).
-VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS: frozenset[int] = frozenset(
-    {13, 46, 83, 90}
-)
-
-#: ``StatusId`` of the ORIGINAL payment while a cardholder disputes it, as
-#: Retrieve Transaction reports it (developer.viva.com/integration-reference/
-#: response-codes/, StatusId table): ``M`` "cardholder has disputed the
-#: transaction", ``MA`` "Dispute Awaiting Response", ``MI`` "Dispute in
-#: Progress". ``MS`` (Suspected Dispute) is deliberately not one: nothing has
-#: been disputed yet. While a payment is in one of these Viva rejects a
-#: merchant refund of it.
-VIVA_DISPUTE_OPEN_STATUS_IDS: frozenset[str] = frozenset({"M", "MA", "MI"})
-#: ``ML``: "A disputed transaction has been refunded (Dispute Lost)".
-VIVA_DISPUTE_LOST_STATUS_ID = "ML"
-#: ``MW``: "Dispute Won".
-VIVA_DISPUTE_WON_STATUS_ID = "MW"
-#: ``StatusId`` of a payment that took the money, whatever happened to it
-#: since (developer.viva.com/integration-reference/response-codes/,
-#: StatusId table): finished, ``R`` refunded in full or in part (the
-#: original's status, not the refund's), or disputed at any stage, ``MS``
-#: (Suspected Dispute) included.
-VIVA_MONEY_TAKEN_STATUS_IDS: frozenset[str] = frozenset(
-    {VIVA_STATUS_FINISHED, "R", "MS"}
-    | VIVA_DISPUTE_OPEN_STATUS_IDS
-    | {VIVA_DISPUTE_LOST_STATUS_ID, VIVA_DISPUTE_WON_STATUS_ID}
-)
 # Why a Viva refund was refused before anything was sent (the order's
 # history shows it to staff).
 VIVA_REFUND_NEEDS_BASIC_PAIR = (
@@ -196,7 +145,8 @@ class VivaWalletPaymentProvider(PaymentProvider):
             codes.append(session_id)
         metadata["viva_order_codes"] = codes
 
-    def recorded_checkout_session(self, metadata: dict[str, Any]) -> str | None:
+    @classmethod
+    def recorded_checkout_session(cls, metadata: dict[str, Any]) -> str | None:
         codes = metadata.get("viva_order_codes") or []
         return str(codes[-1]) if codes else None
 
@@ -217,7 +167,23 @@ class VivaWalletPaymentProvider(PaymentProvider):
         """
 
         live: LiveCheckoutSession | None = None
-        for code in reversed(list(order_viva_codes_in_order(order))):
+        for code, state in self._readable_payment_orders(order):
+            if state["StateId"] == self.STATE_PENDING and live is None:
+                expires_at = self._expiration(state)
+                if expires_at > timezone.now():
+                    live = LiveCheckoutSession(
+                        session_id=code,
+                        checkout_url=self._checkout_link(code),
+                        expires_at=expires_at,
+                    )
+        return live
+
+    def _readable_payment_orders(
+        self, order: Order
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """The order's payment orders Viva knows, newest first, none Paid;
+        raises as :meth:`live_checkout_session` describes."""
+        for code in reversed(order_viva_codes_in_order(order)):
             state = self._payment_order(code)
             if state is None:
                 if payment_hold.hold_ended(order):
@@ -241,15 +207,74 @@ class VivaWalletPaymentProvider(PaymentProvider):
                     f"Viva payment order {code} of order {order.id} is paid "
                     "and the order is unpaid"
                 )
-            if state_id == self.STATE_PENDING and live is None:
-                expires_at = self._expiration(state)
-                if expires_at > timezone.now():
-                    live = LiveCheckoutSession(
-                        session_id=code,
-                        checkout_url=self._checkout_link(code),
-                        expires_at=expires_at,
-                    )
-        return live
+            yield code, state
+
+    def _pending_codes(self, order: Order) -> list[str]:
+        return [
+            code
+            for code, state in self._readable_payment_orders(order)
+            if state["StateId"] == self.STATE_PENDING
+        ]
+
+    def end_payment(self, order: Order) -> bool:
+        """Cancel every payment order that can still be paid and read Viva
+        back: none may be left Pending.
+
+        What a cancel does while the code is being paid, or just after, is
+        not documented and was not measured: so the transactions are read
+        too, before the first cancel (a code that took money is never
+        canceled) and after the last. A payment decided later still lands
+        (``PaymentReviewService.record_payment_after_cancel``).
+        """
+        pending = self._pending_codes(order)
+        if self._payment_may_land(order):
+            return False
+        for code in pending:
+            if not self._cancel_payment_order(code):
+                return False
+        return not pending or not (
+            self._pending_codes(order) or self._payment_may_land(order)
+        )
+
+    def _payment_may_land(self, order: Order) -> bool:
+        """Whether Viva lists a payment on one of the order's payment
+        orders that did not end in error (``StatusId`` ``E``, a declined
+        card): it took the money, or may still."""
+        return any(
+            row.get("StatusId") != VIVA_STATUS_ERROR
+            for code in order_viva_codes_in_order(order)
+            for row in self._readable_transactions(code)
+        )
+
+    def _cancel_payment_order(self, code: str) -> bool:
+        """Viva's Cancel payment order; True when its body says it was done.
+
+        The HTTP status does not: an unknown code answers 200 too, with
+        ``Success: false`` and ``ErrorCode: 404``. A pending, an expired
+        and an already canceled one all succeed (demo, 2026-12-06)."""
+        try:
+            response = requests.delete(
+                f"{self.transactions_url}/api/orders/{code}",
+                headers={"Authorization": self._get_basic_auth_header()},
+                timeout=self.READ_TIMEOUT_SECONDS,
+            )
+            response.raise_for_status()
+            body = response.json()
+        except (requests.RequestException, ValueError) as e:
+            logger.warning("Viva did not answer the cancel of %s", code)
+            raise PaymentStatusUnavailableError(code) from e
+        if (
+            isinstance(body, dict)
+            and body.get("Success") is True
+            and body.get("ErrorCode") == 0
+        ):
+            return True
+        logger.warning(
+            "Viva refused to cancel payment order %s: ErrorCode=%s",
+            code,
+            body.get("ErrorCode") if isinstance(body, dict) else None,
+        )
+        return False
 
     def _payment_order(self, code: str) -> dict[str, Any] | None:
         """Viva's Retrieve order for *code*, ``None`` when Viva answers
@@ -349,6 +374,19 @@ class VivaWalletPaymentProvider(PaymentProvider):
             )
         return rows
 
+    def _readable_transactions(self, code: str) -> list[dict[str, Any]]:
+        """:meth:`_order_transactions` for a read that decides something:
+        one that failed raises ``PaymentStatusUnavailableError``."""
+        try:
+            return self._order_transactions(
+                code, timeout=self.READ_TIMEOUT_SECONDS
+            )
+        except Exception as e:
+            logger.warning(
+                "Viva payments of payment order %s could not be read", code
+            )
+            raise PaymentStatusUnavailableError(code) from e
+
     def landed_charges(self, order: Order) -> list[LandedCharge]:
         """The payments Viva took on the order's payment orders: in a
         status of money taken (``VIVA_MONEY_TAKEN_STATUS_IDS``: finished,
@@ -370,17 +408,7 @@ class VivaWalletPaymentProvider(PaymentProvider):
             raise PaymentStatusUnavailableError(str(order.id))
         landed: list[LandedCharge] = []
         for code in order_viva_codes_in_order(order):
-            try:
-                rows = self._order_transactions(
-                    code, timeout=self.READ_TIMEOUT_SECONDS
-                )
-            except Exception as e:
-                logger.warning(
-                    "Viva payments of payment order %s could not be read",
-                    code,
-                )
-                raise PaymentStatusUnavailableError(code) from e
-            for row in rows:
+            for row in self._readable_transactions(code):
                 status_id = row.get("StatusId")
                 if not (
                     status_id in VIVA_MONEY_TAKEN_STATUS_IDS

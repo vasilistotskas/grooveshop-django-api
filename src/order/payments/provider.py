@@ -78,8 +78,16 @@ class OpenPayment:
     payment_id: str
     checkout_session: str | None
 
+    @property
+    def opened(self) -> bool:
+        """Whether a payment was ever opened: without one there is no link
+        or intent anybody could pay."""
+        return bool(self.payment_id or self.checkout_session)
+
     @classmethod
-    def of(cls, order: Order, provider: PaymentProvider) -> OpenPayment:
+    def of(
+        cls, order: Order, provider: PaymentProvider | type[PaymentProvider]
+    ) -> OpenPayment:
         return cls(
             status=order.status,
             payment_status=order.payment_status,
@@ -89,7 +97,9 @@ class OpenPayment:
             ),
         )
 
-    def lock_unchanged(self, order: Order, provider: PaymentProvider):
+    def lock_unchanged(
+        self, order: Order, provider: PaymentProvider | type[PaymentProvider]
+    ) -> Order | None:
         """The order's row, locked, if nothing of this changed since it
         was read; ``None`` when another payment was recorded, or the order
         was paid or canceled, meanwhile. Call inside ``transaction.atomic``.
@@ -185,7 +195,8 @@ class PaymentProvider(ABC):
         """
         return
 
-    def recorded_checkout_session(self, metadata: dict[str, Any]) -> str | None:
+    @classmethod
+    def recorded_checkout_session(cls, metadata: dict[str, Any]) -> str | None:
         """The session reference ``record_checkout_session`` stored last,
         or ``None``: what a concurrent request compares to learn whether
         another one opened a session meanwhile."""
@@ -234,6 +245,22 @@ class PaymentProvider(ABC):
         """
 
         return payment_hold.hold_ended(order)
+
+    def end_payment(self, order: Order) -> bool:
+        """End every way to pay *order* now, and read the provider back;
+        True once it confirms none can be paid.
+
+        For an unpaid order that a changed checkout replaces
+        (``order.checkout.supersede``). :meth:`close_payment` waits for a
+        link's own expiry; this does not. False means that it was paid,
+        that a payment may be on its way, or that the provider does not
+        confirm the end. Raises ``PaymentInProgressError`` or
+        ``PaymentStatusUnavailableError`` as :meth:`live_checkout_session`
+        does. Safe to repeat. A provider that cannot end a payment early
+        keeps the wait. Never call it with a row locked.
+        """
+
+        return self.close_payment(order)
 
     @abstractmethod
     def refund_payment(

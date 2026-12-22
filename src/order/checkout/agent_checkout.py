@@ -4,10 +4,12 @@ refuses a second one, and the limit on unpaid online orders."""
 import logging
 from uuid import UUID
 
+from cart.models import Cart
 from core import store_settings
 from order.checkout.attribution import (
     AttributionInput,
 )
+from order.checkout.resume import unpaid_orders_of_cart
 from order.exceptions import (
     CartHasUnpaidOrderError,
     UnpaidOrderLimitError,
@@ -45,7 +47,9 @@ class AgentCheckout:
         )
 
     @staticmethod
-    def _enforce_unpaid_order_limit(*, pay_way, user, email: str) -> None:
+    def _enforce_unpaid_order_limit(
+        *, cart: Cart, pay_way, user, email: str
+    ) -> None:
         """Refuse a new online-payment order when the customer already has
         ``ORDER_MAX_UNPAID_ONLINE_ORDERS`` waiting for their payment.
 
@@ -55,7 +59,8 @@ class AgentCheckout:
         is the account, or the email for a guest. Per store: the setting
         is a tenant ``Setting``. Offline methods are not counted (they are
         expected to sit PENDING until the carrier remits). ``0`` turns it
-        off. Counted under the cart lock, so two carts of one customer
+        off. The cart's own unpaid orders are not counted: the new one
+        replaces them (``order.checkout.supersede``). Counted under the cart lock, so two carts of one customer
         racing can overshoot by the number in flight, not without bound.
         """
         if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
@@ -65,7 +70,9 @@ class AgentCheckout:
         )
         if limit <= 0:
             return
-        waiting = Order.objects.holding_stock_for_online_payment()
+        waiting = Order.objects.holding_stock_for_online_payment().exclude(
+            pk__in=unpaid_orders_of_cart(cart).values("pk")
+        )
         if user is not None and user.is_authenticated:
             waiting = waiting.filter(user=user)
         elif email:

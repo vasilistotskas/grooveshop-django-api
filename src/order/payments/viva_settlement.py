@@ -40,9 +40,11 @@ from order.payments.payment_review import PaymentReviewService
 from order.payments.provider import LandedCharge, provider_amount
 from order.payments.service import PaymentSettlementService, SettleResult
 from order.payments.viva_provider import (
-    VIVA_STATUS_FINISHED,
     VivaWalletPaymentProvider,
     order_viva_codes,
+)
+from order.payments.viva_status_ids import (
+    VIVA_STATUS_FINISHED,
 )
 
 logger = logging.getLogger(__name__)

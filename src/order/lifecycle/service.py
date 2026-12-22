@@ -15,7 +15,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import QuerySet, Sum
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -50,7 +50,6 @@ from order.models.order import (
     Order,
     status_update_reservation_key,
 )
-from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
@@ -807,25 +806,14 @@ class OrderLifecycleService:
             )
             # What the order is actually HOLDING — see the restore loop
             # below for why that is not the quantities it lists.
-            outstanding = list(
-                StockLog.objects.filter(
-                    order_id=order.id,
-                    operation_type__in=(
-                        StockLog.OPERATION_DECREMENT,
-                        StockLog.OPERATION_INCREMENT,
-                    ),
-                )
-                .values("product_id")
-                .annotate(net=Sum("quantity_delta"))
-                .order_by("product_id")
-            )
+            outstanding = StockManager.units_held_by([order.id])
             # Every product this cancel touches (each reservation release
             # and each restore takes a product lock, and they run in the
             # order the order's own rows happen to come back) is locked
             # up front in pk order, so a cancel cannot deadlock with a
             # checkout or another cancel that shares a product.
             StockManager.lock_products(
-                {row["product_id"] for row in outstanding}
+                set(outstanding)
                 | set(
                     StockReservation.objects.filter(
                         id__in=reservation_ids
@@ -885,13 +873,9 @@ class OrderLifecycleService:
             # RESERVE/RELEASE rows are excluded — a reservation is a logical
             # hold and leaves physical stock untouched (stock_before ==
             # stock_after).
-            for row in outstanding:
-                # ``net`` is a Sum over a non-null column, and every row
-                # here IS a group, so it is always an int.
-                quantity = -row["net"]
-                if quantity <= 0:
+            for product_id, quantity in outstanding.items():
+                if not quantity:
                     continue
-                product_id = row["product_id"]
                 try:
                     StockManager.increment_stock(
                         product_id=product_id,

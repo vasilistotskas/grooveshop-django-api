@@ -214,9 +214,8 @@ class PaymentStartService:
         # Compare and set: when a concurrent request recorded a session
         # after this one read the order, that session is the answer. This
         # one's link reached nobody, so nobody can pay it: it is not
-        # recorded, the hold does not move, and it is ended where the
-        # provider can end one (a Stripe session; Viva documents its
-        # cancel too thinly to build on).
+        # recorded and the hold does not move. A Stripe session is
+        # expired; a Viva code is left to its own timeout.
         session_id = str(checkout_response["session_id"])
         with transaction.atomic():
             locked = observed.lock_unchanged(order, provider)

@@ -13,6 +13,7 @@ from cart.checkout_reminder import end_reminders
 from cart.models import Cart
 from giftcard.services import GiftCardService
 from loyalty.services import LoyaltyService
+from order.checkout import supersede
 from order.checkout.agent_checkout import AgentCheckout
 from order.checkout.attribution import (
     AttributionInput,
@@ -54,6 +55,7 @@ from order.exceptions import (
     InvalidOrderDataError,
     OrderCartChangedError,
     OrderTotalChangedError,
+    PaymentInProgressError,
     ProductNotFoundError,
     ShippingAddressRefusedError,
     ShippingPriceUnresolvedError,
@@ -66,6 +68,7 @@ from order.models.order import (
 )
 from order.models.stock_reservation import StockReservation
 from order.payments.cart_clear import clear_locked_cart_for_order
+from order.payments.provider import OpenPayment
 from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
@@ -223,13 +226,18 @@ class CheckoutService:
         transfer) is collected later; an online one (Viva Wallet,
         Stripe) is created PENDING with no payment, and the shopper pays
         it afterwards on the provider's hosted page. No money moves
-        before the locked quote below has run every refusal. It performs
+        before the locked quote below has run every refusal. When the cart
+        has an earlier unpaid order whose payment is still open, that
+        payment is ended at its provider between two runs of the locked
+        half (``order.checkout.supersede``), never inside one: call this
+        outside any transaction. It performs
         the following steps:
         0. Locks the cart; returns the order this agent checkout already
            created, if any (idempotent)
         1. Validates cart items still exist and prices match
         2. Validates shipping address completeness
-        3. Gets or creates stock reservations for cart session
+        3. Gets or creates stock reservations for cart session, and
+           cancels the cart's earlier unpaid order, which this one replaces
         4. Creates Order with status=PENDING, payment_status=PENDING
         5. Creates OrderItems from CartItems
         6. Converts stock reservations to decrements via StockManager
@@ -255,6 +263,8 @@ class CheckoutService:
                 cart digest computed under lock
             AgentCheckoutOrderedError: If another call of
                 ``agent_checkout`` committed its order first
+            PaymentInProgressError: If the cart's earlier unpaid order
+                was paid, may still be, or could not be closed
 
         Example:
             >>> order = CheckoutService.create_order_from_cart(
@@ -280,32 +290,47 @@ class CheckoutService:
         cls._resolve_live_shipping(
             cart, user=user, shipping_address=shipping_address
         )
-        try:
-            return cls._create_order_locked(
-                cart=cart,
-                shipping_address=shipping_address,
-                pay_way=pay_way,
-                user=user,
-                loyalty_points_to_redeem=loyalty_points_to_redeem,
-                gift_card_codes=gift_card_codes,
-                meta_context=meta_context,
-                ga4_context=ga4_context,
-                google_ads_context=google_ads_context,
-                attribution=attribution,
-                legal_acceptance=legal_acceptance,
-                expected_total=expected_total,
-                expected_cart_digest=expected_cart_digest,
-                agent_checkout=agent_checkout,
-            )
-        except ShippingPriceUnresolvedError:
-            CheckoutValidation._refuse_unpriced(
-                cart,
-                user=user,
-                pay_way=pay_way,
-                shipping_address=shipping_address,
-                loyalty_points_to_redeem=loyalty_points_to_redeem,
-                gift_card_codes=gift_card_codes,
-            )
+        ended: dict[int, OpenPayment] = {}
+        rounds = 0
+        while True:
+            try:
+                return cls._create_order_locked(
+                    cart=cart,
+                    shipping_address=shipping_address,
+                    pay_way=pay_way,
+                    user=user,
+                    loyalty_points_to_redeem=loyalty_points_to_redeem,
+                    gift_card_codes=gift_card_codes,
+                    meta_context=meta_context,
+                    ga4_context=ga4_context,
+                    google_ads_context=google_ads_context,
+                    attribution=attribution,
+                    legal_acceptance=legal_acceptance,
+                    expected_total=expected_total,
+                    expected_cart_digest=expected_cart_digest,
+                    agent_checkout=agent_checkout,
+                    ended=ended,
+                )
+            except supersede.EarlierPaymentOpenError as still_open:
+                # Rolled back, so nothing is locked while a provider answers.
+                rounds += 1
+                if rounds > supersede.MAX_ROUNDS:
+                    raise PaymentInProgressError(
+                        f"cart {cart.uuid} keeps getting new payments"
+                    ) from still_open
+                for order_id in still_open.order_ids:
+                    payment = supersede.end_payment(order_id)
+                    if payment is not None:
+                        ended[order_id] = payment
+            except ShippingPriceUnresolvedError:
+                CheckoutValidation._refuse_unpriced(
+                    cart,
+                    user=user,
+                    pay_way=pay_way,
+                    shipping_address=shipping_address,
+                    loyalty_points_to_redeem=loyalty_points_to_redeem,
+                    gift_card_codes=gift_card_codes,
+                )
 
     @classmethod
     @transaction.atomic
@@ -326,11 +351,14 @@ class CheckoutService:
         expected_total: ExpectedTotal,
         expected_cart_digest: str,
         agent_checkout: UUID | None,
+        ended: dict[int, OpenPayment],
     ) -> Order:
         """The locked half of ``create_order_from_cart``: one
         transaction, no carrier call (the live price was resolved before
         it opened; one the cache does not hold raises
-        ``ShippingPriceUnresolvedError``)."""
+        ``ShippingPriceUnresolvedError``) and no provider call (an earlier
+        order whose payment is not in *ended* raises
+        ``supersede.EarlierPaymentOpenError``)."""
         try:
             # Lock the Cart row immediately so concurrent checkouts on the
             # same cart are serialised.  Must happen before any reads so
@@ -400,6 +428,7 @@ class CheckoutService:
             # Step 2.3: An online order holds its stock until it is paid
             # or auto-canceled; bound how many one customer can hold.
             AgentCheckout._enforce_unpaid_order_limit(
+                cart=cart,
                 pay_way=pay_way,
                 user=user,
                 email=shipping_address.get("email") or "",
@@ -445,6 +474,13 @@ class CheckoutService:
             charges = quote.charges()
             promo_result = quote.promotion
 
+            # Step 2.6: The cart's earlier unpaid orders, which this one
+            # replaces (#694). After every refusal above, so no payment is
+            # ended for an order that is not placed; after the quote, which
+            # prices the cart as the shopper was shown it, before the
+            # canceled order gives anything back.
+            replaced = supersede.orders_to_replace(cart, ended=ended)
+
             # Step 3: Get stock reservations for cart session
             # Reservations are identified by cart.uuid (session_id)
             reservations = list(
@@ -468,7 +504,9 @@ class CheckoutService:
                 cart_items=cart_items,
                 reservations=reservations,
                 promo_result=promo_result,
+                replaced=replaced,
             )
+            supersede.replace(replaced)
 
             # Reservations (active, expired, or duplicated) are reconciled
             # against the cart in Step 6 via _consume_stock_for_order, which
@@ -849,6 +887,8 @@ class CheckoutService:
             ):
                 ShippingService.dispatch_create_shipment_task(order)
 
+            supersede.note_replacement(replaced, order)
+
             # Step 9: Return order in PENDING status
             logger.info(
                 "Order %s created successfully from cart %s (%s)",
@@ -868,6 +908,8 @@ class CheckoutService:
             InvalidOrderDataError,
             OrderTotalChangedError,
             OrderCartChangedError,
+            PaymentInProgressError,
+            supersede.EarlierPaymentOpenError,
         ):
             raise
         except Exception as e:

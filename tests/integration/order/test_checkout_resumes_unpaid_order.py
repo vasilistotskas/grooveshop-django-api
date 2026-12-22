@@ -5,7 +5,8 @@ gets the cart's unpaid online order back, with the stock it already holds,
 instead of a second order holding it twice. "The same" is everything the
 shopper chose (``order.checkout.resume.checkout_fingerprint``): the lines,
 the delivery, the pay way and what is redeemed, and every field of the
-address. A changed checkout still places a new order.
+address. A changed checkout places a new order, which replaces the earlier one
+(``test_checkout_replaces_unpaid_order.py``).
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ from extra_settings.models import Setting
 
 from cart.models.cart import Cart
 from cart.models.item import CartItem
-from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory
 from order.checkout import resume
 from order.checkout.attribution import AttributionInput
@@ -51,78 +51,16 @@ from tests.utils.concurrency import (
     race,
     wait_for_a_blocked_backend,
 )
-from tests.utils.legal import checkout_acceptance
-from tests.utils.shipping import enable_rate
+from tests.utils.guest_checkout import STOCK, GuestCheckout
 from tests.utils.viva import verified_payment
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
-STOCK = 10
-
-
-class _Checkout:
-    """A guest cart with one line and the choices of one checkout."""
-
-    def __init__(self):
-        self.country = CountryFactory()
-        enable_rate(self.country)
-        self.product = ProductFactory.create(
-            stock=STOCK,
-            price=Money(Decimal("10.00"), "EUR"),
-            discount_percent=Decimal(0),
-            active=True,
-            num_images=0,
-            num_reviews=0,
-        )
-        self.cart = Cart.objects.create(user=None)
-        self.item = CartItem.objects.create(
-            cart=self.cart, product=self.product, quantity=1
-        )
-        self.viva = PayWayFactory.create_online_payment("viva_wallet")
-        self.acceptance = checkout_acceptance()
-
-    def address(self, **changes) -> dict:
-        return {
-            "first_name": "Maria",
-            "last_name": "Papadopoulou",
-            "email": "maria@example.com",
-            "street": "Ermou",
-            "street_number": "1",
-            "city": "Athens",
-            "zipcode": "10563",
-            "country_id": self.country.alpha_2,
-            "phone": "+306900000000",
-            "shipping_kind": "home_delivery",
-            **changes,
-        }
-
-    def request(self, *, pay_way=None, extra=None, **address) -> dict:
-        return priced(
-            legal_acceptance=self.acceptance,
-            cart=self.cart,
-            shipping_address=self.address(**address),
-            pay_way=pay_way or self.viva,
-            **(extra or {}),
-        )
-
-    def order(self, **choices) -> Order:
-        return CheckoutService.create_order_from_cart(**self.request(**choices))
-
-    def reserve(self) -> list:
-        """What the storefront does before every order."""
-        return StockReservations.reserve_cart_stock(
-            self.cart, {self.product.pk: self.item.quantity}
-        )
-
-    def stock(self) -> int:
-        self.product.refresh_from_db()
-        return self.product.stock
-
 
 class TestTheSameCheckoutResumes:
     def test_it_returns_the_carts_order_and_creates_nothing(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
 
         again = checkout.order()
@@ -132,7 +70,7 @@ class TestTheSameCheckoutResumes:
         assert checkout.stock() == STOCK - 1, "the stock was held twice"
 
     def test_the_order_records_what_resumes_it(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
 
         order = checkout.order()
 
@@ -144,7 +82,7 @@ class TestTheSameCheckoutResumes:
     def test_a_failed_attempt_still_resumes(self):
         """A failed payment does not end the order: its Viva payment
         order stays payable until its own expiry."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         Order.objects.filter(pk=earlier.pk).update(
             payment_status=PaymentStatus.FAILED
@@ -155,7 +93,7 @@ class TestTheSameCheckoutResumes:
 
 class TestTheStorefrontReservesBeforeEveryOrder:
     def test_the_units_are_held_once(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         checkout.reserve()
         earlier = checkout.order()
 
@@ -169,7 +107,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
         assert not StockReservation.objects.filter(consumed=False).exists()
 
     def test_the_last_unit_resumes_too(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         type(checkout.product).objects.filter(pk=checkout.product.pk).update(
             stock=1
         )
@@ -182,7 +120,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
 
     def test_a_changed_checkout_is_held_in_full(self):
         """Nobody takes what it needs before it is created."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         checkout.order()
         CartItem.objects.filter(pk=checkout.item.pk).update(quantity=3)
         checkout.item.refresh_from_db()
@@ -196,24 +134,33 @@ class TestTheStorefrontReservesBeforeEveryOrder:
                 {checkout.product.pk: STOCK - 1 - 3 + 1},
             )
 
-    def test_a_changed_checkout_needs_the_stock_left(self):
-        """The earlier order keeps its units, so they are not the new
-        one's: a change the stock left cannot cover is refused here."""
-        checkout = _Checkout()
+    @pytest.mark.parametrize("wanted", [3, 4])
+    def test_a_changed_checkout_counts_the_units_its_order_took(self, wanted):
+        """They come back when the new order replaces the earlier one. A
+        change they and the stock left cannot cover is refused here."""
+        checkout = GuestCheckout()
         type(checkout.product).objects.filter(pk=checkout.product.pk).update(
             stock=3
         )
         checkout.order()
-        CartItem.objects.filter(pk=checkout.item.pk).update(quantity=3)
+        CartItem.objects.filter(pk=checkout.item.pk).update(quantity=wanted)
         checkout.item.refresh_from_db()
 
-        with pytest.raises(CartStockUnavailableError):
-            checkout.reserve()
+        if wanted == 4:
+            with pytest.raises(CartStockUnavailableError) as refused:
+                checkout.reserve()
+            [short] = refused.value.shortfalls
+            assert (short.available, short.requested) == (3, 4)
+            return
+        [reservation] = checkout.reserve()
+        assert reservation.quantity == 2, "what is free is held"
+        checkout.order()
+        assert checkout.stock() == 0
 
     def test_a_changed_address_of_the_same_lines_is_still_held(self):
         """Only the creation knows it is a new order: until then the units
         it needs are held as far as the stock allows."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         checkout.reserve()
         checkout.order()
 
@@ -223,11 +170,11 @@ class TestTheStorefrontReservesBeforeEveryOrder:
         assert checkout.order(street="Stadiou").pk != (
             Order.objects.order_by("created_at").first().pk
         )
-        assert checkout.stock() == STOCK - 2
+        assert checkout.stock() == STOCK - 1
         assert not StockReservation.objects.filter(consumed=False).exists()
 
     def test_a_repeat_holds_what_is_left_of_its_lines(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         CartItem.objects.filter(pk=checkout.item.pk).update(quantity=2)
         checkout.item.refresh_from_db()
         type(checkout.product).objects.filter(pk=checkout.product.pk).update(
@@ -244,7 +191,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
 
     def test_a_promotion_gift_does_not_hide_the_repeat(self):
         """A gift line the order got at creation is not one of its lines."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         type(checkout.product).objects.filter(pk=checkout.product.pk).update(
             stock=1
         )
@@ -263,7 +210,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
 
     def test_a_hold_left_from_before_is_released(self):
         """A hold made while the order was not yet there (another tab)."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         StockReservations.reserve_stock(
             product_id=checkout.product.pk,
@@ -277,7 +224,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
         assert not StockReservation.objects.filter(consumed=False).exists()
 
     def test_another_cart_is_still_excluded(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         type(checkout.product).objects.filter(pk=checkout.product.pk).update(
             stock=1
         )
@@ -291,7 +238,7 @@ class TestTheStorefrontReservesBeforeEveryOrder:
 
 class TestTheOrderTakesTheRepeatsOwnAnswers:
     def test_its_consent_and_browser_data(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         checkout.order(
             extra={
                 "meta_context": {"fbp": "fb.1.1.1", "consent": {"ads": True}}
@@ -304,7 +251,7 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         assert "meta" not in again.metadata
 
     def test_its_google_analytics_identity(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         first = {
             "client_id": "111.222",
             "ad_user_data": True,
@@ -329,7 +276,7 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         assert (last.pk, "ga4" in last.metadata) == (earlier.pk, False)
 
     def test_its_google_ads_click_id(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         first = {
             "gclid": "first-click",
             "ad_user_data": True,
@@ -353,7 +300,7 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         assert (last.pk, "google_ads" in last.metadata) == (earlier.pk, False)
 
     def test_its_language(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         with translation.override("el"):
             earlier = checkout.order()
         assert earlier.language_code == "el"
@@ -365,7 +312,7 @@ class TestTheOrderTakesTheRepeatsOwnAnswers:
         assert (again.pk, again.language_code) == (earlier.pk, "en")
 
     def test_a_legal_text_is_recorded_once(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         recorded = earlier.legal_acceptances.count()
 
@@ -381,7 +328,7 @@ class TestAPaymentBeingDecided:
     @pytest.mark.parametrize("window_closed", [False, True])
     @pytest.mark.parametrize("decided", ["processing", "amount mismatch"])
     def test_the_order_is_returned(self, decided, window_closed):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         if decided == "processing":
             earlier.payment_status = PaymentStatus.PROCESSING
@@ -399,7 +346,7 @@ class TestAPaymentBeingDecided:
         assert Order.objects.count() == 1
 
     def test_one_paid_while_the_repeat_waited_for_its_lock(self, monkeypatch):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         real = resume.unpaid_orders_of_cart
 
@@ -419,18 +366,24 @@ class TestAPaymentBeingDecided:
 
 
 class TestAChangedCheckoutPlacesAnotherOrder:
-    def test_going_back_to_the_first_of_two_resumes_it(self):
-        checkout = _Checkout()
+    def test_going_back_to_a_replaced_checkout_places_it_again(self):
+        checkout = GuestCheckout()
         first = checkout.order()
         second = checkout.order(street_number="2")
-        assert second.pk != first.pk
 
-        assert checkout.order().pk == first.pk
-        assert Order.objects.count() == 2
+        third = checkout.order()
+
+        assert len({first.pk, second.pk, third.pk}) == 3
+        assert list(
+            Order.objects.holding_stock_for_online_payment().values_list(
+                "pk", flat=True
+            )
+        ) == [third.pk]
+        assert checkout.stock() == STOCK - 1
 
     @pytest.mark.parametrize("edit", [{"street": "Stadiou"}, {"floor": "2"}])
     def test_an_order_whose_address_was_edited_is_not_the_same(self, edit):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         Order.objects.filter(pk=earlier.pk).update(**edit)
 
@@ -439,7 +392,7 @@ class TestAChangedCheckoutPlacesAnotherOrder:
     def test_one_that_spent_a_gift_card(self, monkeypatch):
         """The card's balance went into the first order: the second quote
         refuses it, so the checkout is not resumed, nor charged twice."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         real = Setting.get
         enabled = {"GIFT_CARDS_ENABLED": True, "GIFT_CARD_VALIDITY_DAYS": 1825}
         monkeypatch.setattr(
@@ -458,7 +411,7 @@ class TestAChangedCheckoutPlacesAnotherOrder:
         assert Order.objects.count() == 1
 
     def test_another_quantity(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         CartItem.objects.filter(pk=checkout.item.pk).update(quantity=2)
 
@@ -473,13 +426,13 @@ class TestAChangedCheckoutPlacesAnotherOrder:
         ],
     )
     def test_another_address(self, change):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
 
         assert checkout.order(**change).pk != earlier.pk
 
     def test_another_pay_way(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
 
         other = PayWayFactory.create_online_payment("viva_wallet")
@@ -492,7 +445,7 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
         """The gateway's order is never handed to another caller of its
         cart; the agent itself is refused (``cart_has_unpaid_order``)."""
 
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         agents = CheckoutService.create_order_from_cart(
             **priced(
                 legal_acceptance=checkout.acceptance,
@@ -521,7 +474,7 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
         ],
     )
     def test_one_that_ended(self, ended):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         Order.objects.filter(pk=earlier.pk).update(**ended)
 
@@ -529,7 +482,7 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
 
     def test_one_whose_open_link_outlives_the_window(self):
         """Its link stays payable until the expiry the provider applied."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         Order.objects.filter(pk=earlier.pk).update(
             created_at=earlier.created_at
@@ -543,7 +496,7 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
     def test_one_whose_payment_window_closed(self):
         """No link fits before its hold limit: the shopper could not pay
         it, so a new order is placed."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         Order.objects.filter(pk=earlier.pk).update(
             created_at=earlier.created_at
@@ -556,7 +509,7 @@ class TestAnOrderThatCannotBePaidIsNotResumed:
     def test_an_offline_order_records_no_fingerprint(self):
         """Cash on delivery holds no payment link and takes the cart with
         it: there is nothing to resume."""
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         cod = PayWayFactory(
             provider_code="cod",
             settlement=PaySettlement.COURIER_CASH,
@@ -575,7 +528,7 @@ class TestTheSameCheckoutSentTwiceAtOnce:
     two, and the second resumes the first's order."""
 
     def test_ends_with_one_order(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
 
         placed, raised = race(lambda: checkout.order().pk)
 
@@ -588,7 +541,7 @@ class TestTheSameCheckoutSentTwiceAtOnce:
 def test_the_last_units_held_by_the_order_still_resume_it():
     """The order took the last unit: the cart now asks for more than the
     stock holds, and the same checkout still resumes the order."""
-    checkout = _Checkout()
+    checkout = GuestCheckout()
     Product = type(checkout.product)
     Product.objects.filter(pk=checkout.product.pk).update(stock=1)
     earlier = checkout.order()
@@ -625,7 +578,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
     def test_stripe_payment_intent_race_with_repeat_checkout(
         self, authenticated
     ):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         user = UserAccountFactory(num_addresses=0) if authenticated else None
         if user is not None:
             Cart.objects.filter(pk=checkout.cart.pk).update(user=user)
@@ -660,7 +613,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         assert not Cart.objects.filter(pk=checkout.cart.pk).exists()
 
     def test_stripe_checkout_session_race_with_repeat_checkout(self):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         stripe_pw = PayWayFactory.create_online_payment("stripe")
         earlier = checkout.order(pay_way=stripe_pw)
         total = earlier.calculate_order_total_amount()
@@ -686,7 +639,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         assert not Cart.objects.filter(pk=checkout.cart.pk).exists()
 
     def test_viva_settlement_race_with_repeat_checkout(self, monkeypatch):
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         earlier = checkout.order()
         earlier.metadata["viva_order_codes"] = ["OC_RACE_1"]
         earlier.save(update_fields=["metadata"])
@@ -728,7 +681,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         waits for it; when settlement commits, checkout sees the cart gone
         and creates no second order."""
 
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         stripe_pw = PayWayFactory.create_online_payment("stripe")
         earlier = checkout.order(pay_way=stripe_pw)
         Order.objects.filter(pk=earlier.pk).update(
@@ -775,7 +728,7 @@ class TestSettlementAndCheckoutNeverCreateASecondOrder:
         the paid product inside its transaction, so a waiting checkout sees
         only the new product and is refused for the changed cart."""
 
-        checkout = _Checkout()
+        checkout = GuestCheckout()
         stripe_pw = PayWayFactory.create_online_payment("stripe")
         earlier = checkout.order(pay_way=stripe_pw)
         Order.objects.filter(pk=earlier.pk).update(

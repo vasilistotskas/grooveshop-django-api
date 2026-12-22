@@ -15,10 +15,12 @@ from order.payments.ledger_entries import LedgerEntries
 from order.payments.overcharge import Overcharge
 from order.payments.payment_review import PaymentReviewService
 from order.payments.viva_provider import (
-    VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
-    VIVA_REFUND_TRANSACTION_TYPE_IDS,
     VivaWalletPaymentProvider,
     order_viva_codes,
+)
+from order.payments.viva_status_ids import (
+    VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
+    VIVA_REFUND_TRANSACTION_TYPE_IDS,
 )
 from order.refunds.service import RefundService
 from order.webhooks.unbooked_payment import (

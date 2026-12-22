@@ -84,7 +84,8 @@ class StripePaymentProvider(PaymentProvider):
         """One live session at a time; a new one replaces the last."""
         metadata["stripe_checkout_session_id"] = session_id
 
-    def recorded_checkout_session(self, metadata: dict[str, Any]) -> str | None:
+    @classmethod
+    def recorded_checkout_session(cls, metadata: dict[str, Any]) -> str | None:
         return metadata.get("stripe_checkout_session_id") or None
 
     def live_checkout_session(self, order: Order) -> LiveCheckoutSession | None:
@@ -376,6 +377,45 @@ class StripePaymentProvider(PaymentProvider):
                 payment_id, api_key=self.api_key
             )
         return intent.status == "canceled"
+
+    def end_payment(self, order: Order) -> bool:
+        """Expire the order's Checkout Session, then cancel its intent.
+
+        Stripe expires only an ``open`` session and answers with it as it
+        is then; for any other it answers an error
+        (https://docs.stripe.com/api/checkout/sessions/expire), and the
+        session is read. A ``complete`` one counts as ended only when its
+        payment can no longer land (:meth:`session_payment_may_land`).
+        """
+        session_id = self.recorded_checkout_session(order.metadata or {})
+        try:
+            if session_id:
+                try:
+                    session = stripe.checkout.Session.expire(
+                        session_id, api_key=self.api_key
+                    )
+                except stripe.InvalidRequestError:
+                    session = stripe.checkout.Session.retrieve(
+                        session_id,
+                        api_key=self.api_key,
+                        expand=["payment_intent"],
+                    )
+                ended = session.status == "expired" or (
+                    session.status == "complete"
+                    and not self.session_payment_may_land(session)
+                )
+                if not ended:
+                    return False
+            if (order.payment_id or "").startswith("pi_"):
+                return self.close_payment(order)
+        except stripe.StripeError as e:
+            logger.warning(
+                "The payment of order %s could not be ended", order.id
+            )
+            raise PaymentStatusUnavailableError(
+                session_id or order.payment_id or ""
+            ) from e
+        return bool(session_id)
 
     def process_payment(
         self,

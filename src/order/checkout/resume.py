@@ -3,7 +3,8 @@
 A shopper who goes back and orders the same thing again from the same
 cart would otherwise create a second unpaid online order: it holds the
 same stock again and opens its own payment link, and both stay payable
-until their holds end. The same checkout returns the order it made.
+until their holds end. The same checkout returns the order it made; a
+changed one replaces it (``order.checkout.supersede``).
 
 "The same checkout" is :func:`checkout_fingerprint`: what the order is
 made of (the quote's ``cart_digest``: lines, promotions, delivery), what
@@ -196,17 +197,6 @@ def cart_lines(quantities: Mapping[int, int]) -> dict[str, int]:
     keyed by text as JSON keys are): what the storefront reserves, so a
     promotion's gift lines, added at creation, are not part of it."""
     return {str(product_id): units for product_id, units in quantities.items()}
-
-
-def lines_of_an_unpaid_order(cart: Cart, quantities: Mapping[int, int]) -> bool:
-    """Whether one of the cart's unpaid orders was placed for exactly these
-    lines (``cart_lines``, recorded at its creation): a checkout of them
-    may be that order's again, which already took the units."""
-    wanted = cart_lines(quantities)
-    recorded = unpaid_orders_of_cart(cart).values_list(
-        f"metadata__{FINGERPRINT_KEY}__lines", flat=True
-    )
-    return any(lines == wanted for lines in recorded)
 
 
 def _hmac(content: dict[str, Any]) -> str:

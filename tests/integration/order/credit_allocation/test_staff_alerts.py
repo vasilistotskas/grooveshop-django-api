@@ -30,7 +30,7 @@ from order.models.refund_attempt import (
     RefundAttempt,
     RefundAttemptKind,
 )
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.tasks.receipts import (
     generate_order_invoice,
 )
@@ -61,7 +61,7 @@ class TestMoneyBeyondTheReceiptIsAnAlert:
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("150.00"), reference="re_150"
             )
 
@@ -85,13 +85,13 @@ class TestUncoveredFollowsWhatStands:
         )
         with mydata_enabled(auto_submit=False), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("150.00"), reference="re_150"
             )
             [row] = credit_blockers.uncovered_orders()
             assert row.uncovered == Decimal("50.00")
 
-            RefundService.book_refund_reversal(
+            RefundBooking.book_refund_reversal(
                 order,
                 charge=charge,
                 amount=eur(reversed_),
@@ -113,7 +113,7 @@ class TestUncoveredFollowsWhatStands:
         )
         with mydata_enabled(auto_submit=False), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("150.00"), reference="re_150"
             )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
@@ -139,7 +139,7 @@ class TestADeferredReceiptIsVisible:
             kind=PaymentTransactionKind.CHARGE
         )
         claim = pending_claim(order, "100.00")
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("30.00"), reference="re_30"
         )
         mark_shipped(order)
@@ -170,7 +170,7 @@ class TestADeferredReceiptIsVisible:
                 kind=PaymentTransactionKind.CHARGE
             )
             pending_claim(order, "100.00")
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_30"
             )
 
@@ -194,7 +194,7 @@ class TestADeferredReceiptIsVisible:
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=charge,
                 amount=eur("100.00"),
@@ -229,7 +229,7 @@ class TestADeferredReceiptIsVisible:
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=charge,
                 amount=eur("100.00"),
@@ -277,7 +277,7 @@ class TestADeferredReceiptIsVisible:
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=charge,
                 amount=eur("100.00"),
@@ -328,7 +328,7 @@ class TestOnlyTheClaimsThatBlockAreNamed:
             charge=None,
             amount=eur("10.00"),
         )
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("50.00"), reference="re_50"
         )
 
@@ -377,7 +377,7 @@ class TestEachKindOfDifferenceIsAcknowledgedOnItsOwn:
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
-        refund, _ = RefundService.book_refund(
+        refund, _ = RefundBooking.book_refund(
             order, charge=charge, amount=eur("10.00"), reference="re_10"
         )
         stamp = timezone.now()

@@ -33,6 +33,7 @@ from order.models.refund_attempt import (
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.overcharge import Overcharge
 from order.refunds import refund_reconciliation
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.tasks.periodic import allocate_credit_sources
 from tests.integration.order.credit_allocation.support import ZERO
@@ -82,7 +83,7 @@ def test_a_goods_refund_before_a_duplicate_is_not_credited_again():
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
         registered_receipt_of(order)
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("30.00"), reference="re_goods"
         )
         dup, _created = LedgerEntries.record_charge(
@@ -92,7 +93,7 @@ def test_a_goods_refund_before_a_duplicate_is_not_credited_again():
         assert Overcharge.excess_held(order) == Decimal("100.00")
         assert order.overcharged_at is not None
 
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=dup, amount=eur("100.00"), reference="re_dup"
         )
         order.refresh_from_db()
@@ -163,11 +164,11 @@ def _receipt_netted_then_reversed():
 
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("40.00"), reference="re_40"
         )
         registered_receipt_of(order)
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("40.00"), reference="re_40"
         )
         allocate_credit_sources()
@@ -219,11 +220,11 @@ def test_a_reversal_inside_the_duplicate_leaves_the_receipt_alone():
         dup, _created = LedgerEntries.record_charge(
             order, amount=eur("100.00"), provider="stripe", reference="pi_d5"
         )
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=dup, amount=eur("100.00"), reference="re_d5"
         )
         registered_receipt_of(order)
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=dup, amount=eur("100.00"), reference="re_d5"
         )
 
@@ -252,14 +253,14 @@ def test_a_claim_made_before_the_duplicate_leaves_the_duplicate_whole():
         dup, _created = LedgerEntries.record_charge(
             order, amount=eur("100.00"), provider="stripe", reference="pi_d6"
         )
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=dup, amount=eur("80.00"), reference="re_dash"
         )
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=dup, amount=eur("70.00"), reference="re_dash"
         )
         assert not credit_allocation.undecided(order)
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("40.00"), reference="re_claim"
         )
 
@@ -292,14 +293,14 @@ def test_a_reversal_comes_off_the_duplicate_part_of_a_refund_first():
         RefundService.refund_order(order, amount=eur("40.00"))
         f.fail_with = None
         claim = RefundAttempt.objects.live().get(order=order)
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=dup, amount=eur("80.00"), reference="re_dash"
         )
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=dup, amount=eur("70.00"), reference="re_dash"
         )
         assert credit_allocation.undecided(order)
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=claim.charge,
             amount=eur("40.00"),
@@ -321,7 +322,7 @@ def test_the_excess_is_at_most_what_the_provider_still_holds():
     no refund can pay back more than 10 of the duplicate."""
     order, charge = _paid_order()
     with mydata_enabled(auto_submit=False), FakeAade():
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("100.00"), reference="re_all"
         )
         dup, _created = LedgerEntries.record_charge(
@@ -423,7 +424,7 @@ def test_an_open_or_late_chargeback_never_eats_the_duplicate_payment(
         dup, _created = LedgerEntries.record_charge(
             order, amount=eur("100.00"), provider="stripe", reference="pi_d7"
         )
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=dup, amount=eur("100.00"), reference="re_d7"
         )
         decide_chargebacks(order.id, goods_returned=returned, user=staff)
@@ -465,10 +466,10 @@ def test_a_refund_nobody_claimed_is_judged_without_netting_a_claim_in_flight():
         dup, _created = LedgerEntries.record_charge(
             order, amount=eur("20.00"), provider="stripe", reference="pi_d8"
         )
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=dup, amount=eur("20.00"), reference="re_d8"
         )
-        RefundService.book_share(
+        RefundBooking.book_share(
             order, claim, claim.amount, "re_c8", claim.reason
         )
         allocate_credit_sources()

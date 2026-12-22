@@ -261,8 +261,13 @@ after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
 machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
-`src/order/refunds/service.py` (`RefundService`: claiming,
-allocating, making, booking and declining a refund),
+`src/order/refunds/service.py` (`RefundService.refund_order`: the one way a
+refund is made; beside it `claim.py` (`RefundClaim`: what is asked against what
+is left), `claim_allocation.py` (`RefundClaimAllocation`: its place on the
+receipt's VAT rates), `resume.py` (`RefundResume`: repeating a pending
+refund), `payout.py` (`RefundPayout`: the provider, gift cards and points) and
+`booking.py` (`RefundBooking`: the ledger row, also for a refund a provider
+reports)),
 `src/order/checkout/quote.py` (`OrderQuoteService`: the
 checkout quote, which is the one total; the free-shipping basis is
 `threshold_value` in `quote_types.py`, the shipping price is

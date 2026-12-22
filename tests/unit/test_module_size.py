@@ -30,7 +30,6 @@ ONE_UNIT = "One unit:"
 _WAITING = frozenset(
     {
         "src/order/lifecycle/service.py",
-        "src/order/refunds/service.py",
     }
 )
 

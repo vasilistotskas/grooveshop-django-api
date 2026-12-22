@@ -38,6 +38,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderItem
 from order.models.order import Order
 from order.models.refund_attempt import RefundAttempt
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
@@ -638,7 +639,7 @@ class TestRefundForAStatement:
         refund = order.payment_transactions.get(
             kind=PaymentTransactionKind.REFUND
         )
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order,
             charge=refund.charge,
             amount=Money("15.00", "EUR"),

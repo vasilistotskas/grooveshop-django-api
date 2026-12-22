@@ -438,7 +438,7 @@ class RestockActionTests(TestURLFixerMixin, APITestCase):
         self.order.save()
 
         with patch(
-            "order.refunds.service.order_refunded.send"
+            "order.refunds.booking.order_refunded.send"
         ) as refunded_signal:
             response = self.client.post(
                 self.get_restock_url(self.order_item.id),

@@ -21,7 +21,7 @@ of §7.2, in [`refund-execution.md`](refund-execution.md).
   ([§4.3](payments-viva.md)). The same webhook also reports the refunds the in-app
   path makes; they are already on the ledger and add nothing.
 
-Every path ends in `RefundService.book_refund`, which writes the row through
+Every path ends in `RefundBooking.book_refund`, which writes the row through
 `LedgerEntries.record_refund` ([§7.3](payment-ledger.md)),
 so there is one rule for REFUNDED versus PARTIALLY_REFUNDED, and one
 `order_refunded.send` per REFUND row recorded → `handle_order_refunded` → email +
@@ -57,7 +57,7 @@ and stored value, in the goodwill field's help text. In code: step 1 of the
 claim splits `amount` into the provider shares and ONE `RefundAttempt` of kind
 `STORED_VALUE` (no charge, no provider); the provider shares run first and the
 stored share only runs when every one of them was made (a declined card refund
-leaves the cards and points alone); `RefundService._return_stored_value` then,
+leaves the cards and points alone); `RefundPayout._return_stored_value` then,
 in one transaction under the order lock, credits the cards
 (`GiftCardService.credit_refund(order, amount, refund_attempt=...)`) and
 restores the points (`LoyaltyService.restore_spent_points`), settles the
@@ -158,7 +158,7 @@ it). An `amount` with lines is refused. Under the order lock the lines are
 locked in pk order.
 
 **The lines write their own allocation** ([§7.4](fiscal-mydata.md),
-`RefundService._allocate_lines_claim`): the pieces (order line, kind goods or
+`RefundClaimAllocation._allocate_lines_claim`): the pieces (order line, kind goods or
 shipping, VAT rate, units, exact gross) are laid over the refund's shares in
 order, the provider's charges first, then gift cards and points
 (`credit_allocation.pieces.split_over_shares`; a piece cut at a share becomes two rows
@@ -216,7 +216,7 @@ earlier requests for the same withdrawal statement had left over towards them
 - `PaidUnits.settled` holds the units no refund still `PENDING` can change: those
   of the requests that are answered, counted without the others.
 
-Units and value are read together, in one query: `RefundService._decline`
+Units and value are read together, in one query: `RefundPayout._decline`
 updates a share without the order's lock, so two reads could straddle it and
 price the next refund wrong. The units on offer are the
 line's less these. `OrderItem.refunded_quantity` is a different count (units put
@@ -259,10 +259,10 @@ an overdue attempt (past `REFUND_RECONCILE_AFTER_MINUTES`: the provider may
 have forgotten the key, so the reconciliation looks it up or staff record its
 outcome) or a cash share; a bare retry (an amount) never resumes a lines refund (`request_id`
 is set on its shares).
-`RefundService.resumes_a_refund(order, amount, retry_request_id=..., by_lines=...)`
+`RefundResume.resumes_a_refund(order, amount, retry_request_id=..., by_lines=...)`
 answers the same way without the lock (a request by lines that is no retry
 never resumes anything), so the dialog asks no cash-payback reference of a
-retry, and `RefundService.unresumable_reason` is the one rule the dialog uses to
+retry, and `RefundResume.unresumable_reason` is the one rule the dialog uses to
 offer the retry at all: for a provider that forgets keys, an overdue or a cash
 share it shows the reason and points to Record refund outcome instead. It
 judges only the request's shares still PENDING, the ones a retry would call: a
@@ -287,7 +287,7 @@ never beside the refund. It must be by lines, all of them on the statement and
 within the units its refunds have left to pay for
 (`refund_lines.statement_refund_room`: a restock made first does not use them
 up, the goods come back before the money), for an ACCEPTED
-statement of this order. `RefundService._check_statement` refuses before
+statement of this order. `RefundClaim._check_statement` refuses before
 anything is claimed (the statement is locked after the order): another
 order's statement, one that is not ACCEPTED, a goodwill amount or the shipping
 alone, a line not on the statement, more units than it has left, and a
@@ -376,7 +376,7 @@ to call for cash, so
 paid back themselves:
 
 - A plan share against a `COD_COLLECTION` is written with
-  `RefundService.book_cod_refund`: a REFUND row whose `charge` is the
+  `RefundBooking.book_cod_refund`: a REFUND row whose `charge` is the
   collection, `provider="manual"` (`MANUAL_REFUND_PROVIDER`, who moved the
   money) and
   `provider_reference = f"order-{order.pk}-{collection.pk}-{reference}"`.

@@ -191,7 +191,7 @@ class TestRefundOrderRefusals:
                 "order.payments.payment.get_payment_provider"
             ) as get_provider,
             patch(
-                "order.refunds.service.order_refunded.send"
+                "order.refunds.booking.order_refunded.send"
             ) as refunded_signal,
         ):
             get_provider.return_value.refund_payment.return_value = (

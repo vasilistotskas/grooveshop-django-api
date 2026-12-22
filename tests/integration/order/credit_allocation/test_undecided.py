@@ -34,6 +34,7 @@ from order.models import (
 from order.models.refund_attempt import (
     RefundAttemptStatus,
 )
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import (
@@ -67,11 +68,11 @@ class TestASourceTheReceiptCannotHoldIsMarkedOnce:
         )
         with mydata_enabled(), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("100.00"), reference="re_1"
             )
             # The receipt is full: this one finds no room.
-            late, _ = RefundService.book_refund(
+            late, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("5.00"), reference="re_2"
             )
 
@@ -111,7 +112,7 @@ class TestRoomHeldByAClaimInFlightIsOnlyTemporary:
             with FakeStripeRefunds(fail_with=stripe.APIConnectionError("x")):
                 RefundService.refund_order(order, amount=eur("100.00"))
             [claim] = order.refund_attempts.all()
-            late, _ = RefundService.book_refund(
+            late, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_30"
             )
 
@@ -136,10 +137,10 @@ class TestRoomHeldByAClaimInFlightIsOnlyTemporary:
         )
         with mydata_enabled(), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("100.00"), reference="re_1"
             )
-            late, _ = RefundService.book_refund(
+            late, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("5.00"), reference="re_2"
             )
 
@@ -160,7 +161,7 @@ class TestAReceiptWaitsForUndecidedMoney:
         )
         with mydata_enabled(), FakeAade():
             claim = pending_claim(order, "100.00")
-            late, _ = RefundService.book_refund(
+            late, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_30"
             )
             mark_shipped(order)
@@ -188,7 +189,7 @@ class TestAReceiptWaitsForUndecidedMoney:
 
         order = paid_receipt_order(lines=(("24", "100.00"),))
         duplicate = duplicate_payment(order)
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=duplicate, amount=eur("100.00"), reference="re_dup"
         )
         mark_shipped(order)
@@ -209,7 +210,7 @@ class TestOneRuleForUndecided:
             registered_receipt_of(order)
             duplicate_payment(order)
             claim = pending_claim(order, "100.00")
-            row, _ = RefundService.book_refund(
+            row, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("50.00"), reference="re_50"
             )
 
@@ -233,10 +234,10 @@ class TestOneRuleForUndecided:
         with mydata_enabled(auto_submit=False), FakeAade():
             registered_receipt_of(order)
             pending_claim(order, "60.00")
-            older, _ = RefundService.book_refund(
+            older, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("50.00"), reference="re_50"
             )
-            younger, _ = RefundService.book_refund(
+            younger, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("40.00"), reference="re_40"
             )
 
@@ -245,7 +246,7 @@ class TestOneRuleForUndecided:
 
             # The claim settles: the 60.00 took its room, then the older
             # refund gets what is left, and the younger finds none.
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("60.00"), reference="re_60"
             )
 
@@ -263,7 +264,7 @@ class TestOneRuleForUndecided:
             registered_receipt_of(order)
             duplicate_payment(order)
             pending_claim(order, "60.00")
-            row, _ = RefundService.book_refund(
+            row, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("50.00"), reference="re_50"
             )
             assert not credit_records.is_allocated(refund=row)
@@ -282,7 +283,7 @@ class TestOneRuleForUndecided:
         with mydata_enabled(), FakeAade():
             registered_receipt_of(order)
             pending_claim(order, "100.00")
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_30"
             )
             Order.objects.filter(pk=order.pk).update(payment_status="REFUNDED")
@@ -300,7 +301,7 @@ class TestOneRuleForUndecided:
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
         with mydata_enabled(auto_submit=False), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("90.00"), reference="re_90"
             )
             for i in range(2):
@@ -331,7 +332,7 @@ class TestTheDeferredFlagFollowsTheReceipt:
         )
         with mydata_enabled(), FakeAade():
             claim = pending_claim(order, "100.00")
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_30"
             )
             mark_shipped(order)
@@ -342,7 +343,7 @@ class TestTheDeferredFlagFollowsTheReceipt:
             # The claim ends up refunding 70: with the 30, the whole sale.
             # There is no sale left to document.
             decline_claim(claim)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("70.00"), reference="re_70"
             )
             allocate_credit_sources()
@@ -402,7 +403,7 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
             kind=PaymentTransactionKind.CHARGE
         )
         pending_claim(order, "60.00")
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("50.00"), reference="re_50"
         )
         Order.objects.filter(pk=order.pk).update(

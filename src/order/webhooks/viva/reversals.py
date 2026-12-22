@@ -20,7 +20,7 @@ from order.payments.viva_status_ids import (
     VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
     VIVA_REFUND_TRANSACTION_TYPE_IDS,
 )
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.webhooks.unbooked_payment import (
     note_event_for_unbooked_payment,
     payment_left_unbooked,
@@ -114,7 +114,7 @@ def _handle_reversal_created(
 
     previous_payment_status = order.payment_status
     refund = Money(refunded, charge.amount.currency)
-    refund_row, created = RefundService.book_refund(
+    refund_row, created = RefundBooking.book_refund(
         order, charge=charge, amount=refund, reference=transaction_id
     )
     if not created:
@@ -125,7 +125,7 @@ def _handle_reversal_created(
         )
         return VivaWebhookEvent.OUTCOME_SKIPPED
 
-    RefundService.announce_reported_refund(
+    RefundBooking.announce_reported_refund(
         order,
         previous_payment_status=previous_payment_status,
         amount=refund,

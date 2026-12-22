@@ -376,7 +376,7 @@ class VivaWalletPaymentProvider(VivaPaymentOrders):
         One that was never sent (the store has no Merchant ID and API Key,
         or no connection was made) carries ``not_sent``: nothing moved on
         this call, which refuses a first attempt; a retry's earlier request
-        may still have refunded (``RefundService._unsent_on_resume``).
+        may still have refunded (``RefundPayout._unsent_on_resume``).
         """
 
         if not self.has_basic_credentials:

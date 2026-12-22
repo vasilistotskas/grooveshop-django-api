@@ -47,6 +47,7 @@ from order.factories import PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.tasks.mydata import (
     send_invoice_to_mydata,
@@ -500,10 +501,10 @@ class TestReceiptNetOfRefundsMadeBeforeIt:
 
         order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get()
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
 

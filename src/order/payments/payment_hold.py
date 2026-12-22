@@ -177,8 +177,11 @@ def answer_overdue(order: Order, now: datetime | None = None) -> bool:
     provider applied, when that is later); after the grace, the next sweep
     decides it. An order still unpaid once that sweep started is one the
     sweep could not decide (its provider cannot be read, a payment is in
-    flight for days) or was not run for.
+    flight for days) or was not run for. With the sweep switched off or no
+    longer declared nothing will ever decide it, so it is overdue at once.
     """
+    if not PeriodicTask.objects.is_on(SWEEP_ENTRY):
+        return True
     last_payable = max(hold_limit(order), hold_ends(order))
     return _next_sweep(last_payable + grace_window()) < (now or timezone.now())
 

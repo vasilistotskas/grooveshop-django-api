@@ -56,6 +56,7 @@ from tests.utils.checkout_reminders import (
 from tests.utils.concurrency import in_thread, race
 from tests.utils.legal import checkout_acceptance
 from tests.utils.store_settings import switch_store_settings
+from tests.utils.unpaid_order_sweep import sweep_runs
 from user.factories import UserAccountFactory
 from user.factories.subscription import SubscriptionTopicFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
@@ -372,6 +373,7 @@ class TestAnOrderEndsIt:
         """Its cart is kept until the payment, and the order still ends the
         sequence: placed, returned by the same checkout made again, and for
         as long as it can be paid."""
+        sweep_runs()
         checkout = _checkout()
         bought_before(checkout.user)
         viva = PayWayFactory.create_online_payment("viva_wallet")

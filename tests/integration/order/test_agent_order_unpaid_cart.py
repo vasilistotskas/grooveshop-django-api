@@ -52,6 +52,7 @@ from tests.utils.checkout import priced, quoted_body
 from tests.utils.concurrency import race
 from tests.utils.legal import checkout_acceptance, shown_legal_documents
 from tests.utils.shipping import enable_rate
+from tests.utils.unpaid_order_sweep import sweep_runs
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -80,6 +81,7 @@ class _Cart:
     checkout, in a country the store ships to."""
 
     def __init__(self):
+        sweep_runs()
         self.country = CountryFactory()
         enable_rate(self.country)
         self.product = ProductFactory.create(

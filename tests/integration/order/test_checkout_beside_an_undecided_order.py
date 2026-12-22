@@ -43,6 +43,7 @@ from product.factories import ProductFactory
 from promotion.coupons import CouponService
 from promotion.enum import BenefitType, PromotionTrigger
 from promotion.factories import PromotionCodeFactory, PromotionFactory
+from scheduler.models import PeriodicTask
 from tests.utils.guest_checkout import STOCK, GuestCheckout
 from tests.utils.viva import FakeVivaApi
 
@@ -154,6 +155,26 @@ class TestItIsLeftAlone:
         assert _unpaid() == [earlier.pk]
 
         new = order_at(due + timedelta(seconds=1))
+        assert _unpaid() == [earlier.pk, new.pk]
+
+    @pytest.mark.parametrize("sweep", ["switched off", "not declared"])
+    def test_when_no_sweep_will_decide_it(self, sweep, settings):
+        """Nobody would ever answer, so the cart is not made to wait."""
+        checkout = GuestCheckout()
+        earlier = _with_link(checkout.order())
+        if sweep == "switched off":
+            PeriodicTask.objects.switch_off()
+        else:
+            settings.CELERY_BEAT_SCHEDULE = {
+                name: entry
+                for name, entry in settings.CELERY_BEAT_SCHEDULE.items()
+                if name != payment_hold.SWEEP_ENTRY
+            }
+
+        with FakeVivaApi() as viva:
+            new = checkout.order(street="Stadiou")
+
+        assert viva.sent == []
         assert _unpaid() == [earlier.pk, new.pk]
 
     def test_what_it_used_stays_used(self):

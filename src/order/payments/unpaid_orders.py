@@ -78,8 +78,9 @@ def left_alone(order: Order, now: datetime | None = None) -> bool:
     or the buyer submitted a payment that takes days (a bank debit). For
     any other, once the answer is overdue
     (``payment_hold.answer_overdue``): the sweep could not decide it
-    either, so no answer is due soon and waiting would block the cart with
-    no end. Read from the order alone, so the quote and the creation agree.
+    either, or none runs, so no answer is due soon and waiting would block
+    the cart with no end. The creation runs again when it judges an order
+    otherwise than its quote did.
     """
     return (
         AMOUNT_MISMATCH_FLAG in order.metadata

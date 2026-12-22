@@ -38,6 +38,7 @@ from region.factories import RegionFactory
 from tests.utils.checkout import quoted_body
 from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
 from tests.utils.shipping import enable_rate
+from tests.utils.unpaid_order_sweep import sweep_runs
 from user.factories.account import UserAccountFactory
 
 TEXTS = {
@@ -609,6 +610,7 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
     def test_a_resumed_order_is_refused_and_keeps_what_it_recorded(
         self, *_mocks
     ):
+        sweep_runs()
         pay_way = PayWayFactory(
             provider_code="stripe",
             settlement=PaySettlement.ONLINE,

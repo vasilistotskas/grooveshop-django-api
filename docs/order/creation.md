@@ -302,6 +302,11 @@ caller:
   `cancel_order` (a restore takes one lock per product), the bulk discount
   admin actions and the guest→user cart merge follow the same rule;
   `reserve_cart_stock` takes the same locks itself, through the same helper.
+  The merge locks only the products the source cart has holds on, then those
+  holds in pk order, before it moves them
+  (`StockReservations.rehome_cart_holds`): one `UPDATE` over the holds locked
+  them in the order they were stored, and deadlocked with a reservation of the
+  same products (#1202).
   Not covered: an admin edit that changes the quantity of several
   `OrderItem` rows in one request (`handle_order_item_post_save` →
   `StockManager.adjust_stock`) locks their products in form order.
@@ -489,7 +494,20 @@ caller:
     payment move to the merged cart with the stock holds (their
     `cart_snapshot.cart_uuid`, under both cart locks, then the order locks),
     so the settlement clears the paid lines from the cart the shopper now has
-    and a repeat checkout is judged against them. A product both carts hold
+    and a repeat checkout is judged against them. The settlement follows an
+    order that moves while it waits, however often, for as long as one
+    statement may wait (`DB_STATEMENT_TIMEOUT_MS`); then it raises
+    `CartKeptMovingError` with nothing written, and the provider's next
+    delivery settles the order. An order awaiting payment on either cart whose
+    own cart no longer held all it ordered (the shopper took a line out after
+    ordering) records the units that cart still held
+    (`cart_snapshot.units_brought`), and its settlement takes no more: the
+    same product in the other cart, or added anew later, is not the order's
+    (#1202). Two unpaid orders of one cart each count its units as theirs.
+    Removing a line (`Cart.remove_line`) takes the cart's row lock, as the
+    merge does, so it comes before the whole merge or after it; a line the
+    merge added to the other cart's is answered `cart_item_forbidden`, never
+    204. A product both carts hold
     adds up, while it is in stock to at most the stock and the units of the kept
     cart's own unpaid orders (their units left the stock already); one only the
     other cart holds moves as it is. The merged cart

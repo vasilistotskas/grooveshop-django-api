@@ -132,9 +132,12 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         The metadata field stores additional order information in JSON format:
         {
             "cart_snapshot": {
-                "items": [...],
-                "total": "...",
-                "created_at": "..."
+                "cart_id": ...,
+                "cart_uuid": "...",
+                "total_items": ...,
+                "total_price": "...",
+                "currency": "...",
+                "units_brought": {"<product id>": ...}
             },
             "cancellation": {
                 "reason": "...",

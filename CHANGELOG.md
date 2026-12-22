@@ -3,6 +3,16 @@
 
 
 
+## v3.317.1 (2026-12-22)
+
+### Documentation
+
+* docs(claude): migration reviews prescribe the documented two-release rename (#1185) ([`85354d9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/85354d908155e6916ec334f2b19db837415e3b46))
+
+### Refactoring
+
+* refactor(settings): the validators of two coming settings ship first (#1192) ([`074b1f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/074b1f7940a107b51ac6c4f44e93b600caee2a1f))
+
 ## v3.317.0 (2026-12-21)
 
 ### Bug fixes

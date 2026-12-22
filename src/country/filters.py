@@ -6,7 +6,7 @@ from django_filters import rest_framework as filters
 from core.filters.camel_case_filters import CamelCaseTimeStampFilterSet
 from core.filters.core import SortableFilterMixin, UUIDFilterMixin
 from country.models import Country
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
 from shipping.zones import HomeCoverage
 
 
@@ -281,7 +281,7 @@ class CountryFilter(
         if connection.schema_name == "public":
             return queryset.none() if value else queryset
 
-        shippable_codes = ShippingService.shippable_country_codes()
+        shippable_codes = ShippingPolicy.shippable_country_codes()
         if value:
             return queryset.filter(alpha_2__in=shippable_codes)
         return queryset.exclude(alpha_2__in=shippable_codes)

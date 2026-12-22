@@ -35,7 +35,8 @@ from shipping.models import (
     ShippingProvider,
     ShippingRate,
 )
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
+from shipping.rates import ShippingRates
 from shipping.zones import (
     HomeCoverage,
     StandingDestination,
@@ -89,7 +90,7 @@ def greece_like():
 def _options_prices(country, region=None) -> dict[str, Decimal]:
     return {
         option["provider_code"]: option["price"]
-        for option in ShippingService.available_options(
+        for option in ShippingRates.available_options(
             country_code=country.alpha_2,
             region_id=region.alpha if region else None,
         )
@@ -173,7 +174,7 @@ class TestCheckoutRespectsZones:
         )
 
     def test_the_quote_charges_the_islands_rate(self, greece_like):
-        charge = ShippingService.quote(
+        charge = ShippingRates.quote(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY,
             country_code=greece_like["country"].alpha_2,
@@ -187,7 +188,7 @@ class TestCheckoutRespectsZones:
         self, greece_like
     ):
         with pytest.raises(ShippingRegionUnavailableError):
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY,
                 country_code=greece_like["country"].alpha_2,
@@ -199,7 +200,7 @@ class TestCheckoutRespectsZones:
         region = RegionFactory(country=country)
 
         with pytest.raises(ShippingUnavailableError) as raised:
-            ShippingService.active_rate(
+            ShippingRates.active_rate(
                 provider_code="flat_rate",
                 kind=ShippingKind.HOME_DELIVERY,
                 country_code=country.alpha_2,
@@ -214,7 +215,7 @@ class TestCheckoutRespectsZones:
         country = greece_like["country"].alpha_2
 
         assert (
-            ShippingService.resolve_home_delivery_provider(
+            ShippingRates.resolve_home_delivery_provider(
                 country, region_id=greece_like["islands"].pk
             )
             == "flat_rate"
@@ -227,7 +228,7 @@ class TestCheckoutRespectsZones:
         country = greece_like["country"].alpha_2
 
         assert (
-            ShippingService.resolve_home_delivery_provider(
+            ShippingRates.resolve_home_delivery_provider(
                 country, region_id=greece_like["crete"].pk
             )
             == "flat_rate"
@@ -238,7 +239,7 @@ class TestCheckoutRespectsZones:
         region = RegionFactory(country=country)
 
         assert (
-            ShippingService.resolve_home_delivery_provider(
+            ShippingRates.resolve_home_delivery_provider(
                 country.alpha_2, region_id=region.pk
             )
             is None
@@ -253,7 +254,7 @@ class TestCheckoutRespectsZones:
         )
         ShippingProvider.objects.filter(code="flat_rate").update(is_active=True)
 
-        assert country.alpha_2 in ShippingService.shippable_country_codes()
+        assert country.alpha_2 in ShippingPolicy.shippable_country_codes()
 
 
 class TestHomeCoverage:
@@ -331,12 +332,12 @@ class TestHomeCoverage:
     ):
         country = greece_like["country"].alpha_2
         adapter = type(get_provider("flat_rate"))
-        assert country in ShippingService.shippable_country_codes()
+        assert country in ShippingPolicy.shippable_country_codes()
 
         with mock.patch.object(
             adapter, "kind_enabled_countries", return_value=frozenset()
         ):
-            assert country not in ShippingService.shippable_country_codes()
+            assert country not in ShippingPolicy.shippable_country_codes()
 
     def test_the_error_names_the_field_to_fix(self, greece_like):
         country = greece_like["country"].alpha_2
@@ -484,7 +485,7 @@ class TestAnOverriddenBaseZone:
         )
 
     def _home(self, code, region=None):
-        return ShippingService.active_rate(
+        return ShippingRates.active_rate(
             provider_code="flat_rate",
             kind=ShippingKind.HOME_DELIVERY.value,
             country_code=code,
@@ -497,14 +498,14 @@ class TestAnOverriddenBaseZone:
         assert overridden.code not in coverage.countries
         assert overridden.code not in coverage.reached
         assert not coverage.serves(overridden.code, None)
-        assert overridden.code not in ShippingService.shippable_country_codes()
+        assert overridden.code not in ShippingPolicy.shippable_country_codes()
         assert standing_destinations([overridden.code]) == {overridden.code: []}
 
     def test_a_quote_without_a_region_is_refused(self, overridden):
         with pytest.raises(ShippingUnavailableError):
             self._home(overridden.code)
         assert (
-            ShippingService.resolve_home_delivery_provider(
+            ShippingRates.resolve_home_delivery_provider(
                 country_code=overridden.code
             )
             is None
@@ -597,10 +598,10 @@ class TestARegionOnlyCountry:
         }
 
     def test_it_is_shippable(self, crete_only):
-        assert crete_only.country in ShippingService.shippable_country_codes()
+        assert crete_only.country in ShippingPolicy.shippable_country_codes()
 
     def test_the_free_shipping_line_has_its_threshold(self, crete_only):
-        info = ShippingService.free_shipping_info(
+        info = ShippingPolicy.free_shipping_info(
             country_code=crete_only.country
         )
 
@@ -609,7 +610,7 @@ class TestARegionOnlyCountry:
     def test_the_policy_names_its_regions(self, crete_only):
         rows = [
             row
-            for row in ShippingService.shipping_policy()
+            for row in ShippingPolicy.shipping_policy()
             if row["country_code"] == crete_only.country
         ]
 
@@ -629,11 +630,11 @@ class TestARegionOnlyCountry:
         )
 
         with mock.patch.object(
-            ShippingService,
+            ShippingPolicy,
             "initial_country_code",
             return_value=crete_only.country,
         ):
-            estimate = ShippingService.product_shipping_from(product)
+            estimate = ShippingPolicy.product_shipping_from(product)
 
         assert estimate is not None
         assert estimate.price.amount == ISLANDS
@@ -650,7 +651,7 @@ class TestARegionOnlyCountry:
         }
         rows = [
             row
-            for row in ShippingService.shipping_policy()
+            for row in ShippingPolicy.shipping_policy()
             if row["country_code"] == greece_like["country"].alpha_2
         ]
         assert [(row["price"], row["region_codes"]) for row in rows] == [
@@ -708,7 +709,7 @@ class TestStandingDestinationsCountOfferedRatesOnly:
             destinations = standing_destinations([code])[code]
             rows = [
                 (row["kind"], row["region_codes"])
-                for row in ShippingService.shipping_policy()
+                for row in ShippingPolicy.shipping_policy()
                 if row["country_code"] == code
             ]
 

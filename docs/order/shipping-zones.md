@@ -42,7 +42,7 @@ does any other rate.
   country. A pickup rate on a region zone would never apply, so the admin
   refuses it (`rate_kind_errors`).
 - `destination_rates(country, region)` is that resolution as a queryset, and
-  every gate reads it: `ShippingService.active_rate` / `assert_available` /
+  every gate reads it: `ShippingRates.active_rate` / `assert_available` /
   `quote` / `resolve_live_price`, `offered_rates` (the options and
   `/shipping/policy`), `free_threshold_rates`,
   `resolve_home_delivery_provider` and `Order.estimated_delivery`
@@ -77,7 +77,7 @@ does any other rate.
 ### Served destinations
 
 - **A country is shippable** (`/country?shippable=true`,
-  `ShippingService.shippable_country_codes`) when any of its zones has an
+  `ShippingPolicy.shippable_country_codes`) when any of its zones has an
   active rate, pickup included, whose carrier passes the gate a quote puts on
   it (`shipping.zones.offered`, `carrier_offers`): ACS without the store's
   credentials, or its lockers in a country with no stations, makes no country
@@ -113,7 +113,7 @@ Order creation answers a country no home delivery reaches as before: the
 delivery's own refusal (`shipping_unavailable`).
 
 A home delivery that names no carrier takes the one the store picks
-(`ShippingService.resolve_home_delivery_provider`). When no carrier's rate is
+(`ShippingRates.resolve_home_delivery_provider`). When no carrier's rate is
 in the region's zone while one delivers home elsewhere in the country, the
 pick names that one, so the quote answers `shipping_region_unavailable`
 rather than `shipping_unavailable`, as the weight cap names the first carrier

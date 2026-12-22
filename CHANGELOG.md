@@ -3,6 +3,32 @@
 
 
 
+## v3.324.1 (2026-12-22)
+
+### Refactoring
+
+* refactor(shipping): split services.py into rates, policy and pickup points (#1213)
+
+Part of the checkpoint 7 module splits: no behaviour change. ([`7b39b51`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7b39b518407419ea3c45335abef51d003c538a57))
+
+## v3.324.0 (2026-12-22)
+
+### Features
+
+* feat(core): sweep uploaded files no row uses any more (#1210)
+
+Closes #1041 ([`817ba55`](https://github.com/vasilistotskas/grooveshop-django-api/commit/817ba55618458035a6bab6902aa572c941c7a5fa))
+
+* feat(page_config): a generated block describes a store's checkout reminders (#1204)
+
+The privacy policy of a store that sends checkout reminders describes them by itself. An account is reminded only after an earlier completed purchase. ([`284261e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/284261e3b0410552a99aa616e398a55a6c34c2e7))
+
+### Refactoring
+
+* refactor(order): split order emails and credit allocation into packages (#1207)
+
+Part of the checkpoint 8 module splits: no behaviour change. ([`9311fc6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9311fc6b1364bbe2fa1f3d5808585513ba6e7f7e))
+
 ## v3.323.1 (2026-12-22)
 
 ### Refactoring

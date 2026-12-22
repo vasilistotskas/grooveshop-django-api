@@ -22,6 +22,7 @@ from shipping.exceptions import (
     ShippingRegionUnavailableError,
     ShippingUnavailableError,
 )
+from shipping.rates import ShippingRates
 from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
@@ -309,13 +310,13 @@ class CheckoutValidation:
             resolved_provider_code = provider_code
             if not resolved_provider_code and kind_value == "home_delivery":
                 resolved_provider_code = (
-                    ShippingService.resolve_home_delivery_provider(
+                    ShippingRates.resolve_home_delivery_provider(
                         address.get("country_id"), region_id=region_id
                     )
                 )
             if resolved_provider_code and kind_value:
                 try:
-                    ShippingService.active_rate(
+                    ShippingRates.active_rate(
                         provider_code=resolved_provider_code,
                         kind=kind_value,
                         country_code=address.get("country_id"),

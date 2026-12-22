@@ -58,7 +58,7 @@ caller:
   card would wait behind it. So order creation resolves it BEFORE
   its transaction (`CheckoutService._resolve_live_shipping` ->
   `OrderQuoteService.resolve_live_shipping` ->
-  `ShippingService.resolve_live_price`), where the carrier's adapter
+  `ShippingRates.resolve_live_price`), where the carrier's adapter
   caches the answer, and the locked quote prices with `cached_only`: it
   reads that cache and never calls out. When the cache holds no answer
   for the parcel the locked quote weighs (the cart changed in between,
@@ -169,7 +169,7 @@ caller:
   change), so a client renders the
   checkout from the one answer its total came from (the agent gateway
   reads no cart beside it); and the priced lists: `shippingOptions` (every delivery the store
-  offers to the country, `ShippingService.available_options` priced with
+  offers to the country, `ShippingRates.available_options` priced with
   the region and a free-shipping promotion, each with `waivedBy`; null
   without a country) and `payWays` (every pay way a shopper is offered
   for the chosen delivery, `PayWayService.shopper_facing` and

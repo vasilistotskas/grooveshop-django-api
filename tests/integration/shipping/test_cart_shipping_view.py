@@ -1,4 +1,4 @@
-"""``GET /api/v1/shipping/cart`` and ``ShippingService.cart_shipping_from``.
+"""``GET /api/v1/shipping/cart`` and ``ShippingPolicy.cart_shipping_from``.
 
 The cart's "shipping from X": the cheapest delivery checkout would charge
 the cart as it is, to the store's first shipping country (GR: the only

@@ -1,7 +1,7 @@
-"""``ShippingService.shipping_policy`` and the eligibility it shares.
+"""``ShippingPolicy.shipping_policy`` and the eligibility it shares.
 
 The policy is one row per (provider, kind, country) the store offers,
-and "offers" is :meth:`ShippingService.offered_rates`, the filter
+and "offers" is :meth:`ShippingRates.offered_rates`, the filter
 ``available_options`` runs on: the last test pins that the two agree.
 """
 
@@ -14,7 +14,8 @@ import pytest
 from country.factories import CountryFactory
 from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider, ShippingRate
-from shipping.services import ShippingService
+from shipping.policy import ShippingPolicy
+from shipping.rates import ShippingRates
 from shipping_acs.models import AcsStation
 from tests.utils.shipping import enable_rate
 
@@ -42,7 +43,7 @@ def _row(policy, *, provider_code, kind, country_code="GR"):
 def test_a_store_with_no_active_provider_has_an_empty_policy():
     ShippingProvider.objects.update(is_active=False)
 
-    assert ShippingService.shipping_policy() == []
+    assert ShippingPolicy.shipping_policy() == []
 
 
 def test_a_row_carries_exactly_what_the_rate_holds(_acs_only):
@@ -59,7 +60,7 @@ def test_a_row_carries_exactly_what_the_rate_holds(_acs_only):
     )
 
     row = _row(
-        ShippingService.shipping_policy(),
+        ShippingPolicy.shipping_policy(),
         provider_code="acs",
         kind=ShippingKind.HOME_DELIVERY,
     )
@@ -92,7 +93,7 @@ def test_unset_optional_rate_fields_are_none(_acs_only):
     )
 
     row = _row(
-        ShippingService.shipping_policy(),
+        ShippingPolicy.shipping_policy(),
         provider_code="acs",
         kind=ShippingKind.HOME_DELIVERY,
     )
@@ -108,7 +109,7 @@ def test_an_inactive_rate_is_left_out(_acs_only):
         provider__code="acs", kind=ShippingKind.HOME_DELIVERY.value
     ).update(is_active=False)
 
-    kinds = {row["kind"] for row in ShippingService.shipping_policy()}
+    kinds = {row["kind"] for row in ShippingPolicy.shipping_policy()}
 
     assert kinds == {ShippingKind.PICKUP_POINT.value}
 
@@ -116,13 +117,13 @@ def test_an_inactive_rate_is_left_out(_acs_only):
 def test_an_inactive_provider_is_left_out(_acs_only):
     ShippingProvider.objects.filter(code="acs").update(is_active=False)
 
-    assert ShippingService.shipping_policy() == []
+    assert ShippingPolicy.shipping_policy() == []
 
 
 def test_acs_pickup_needs_stations(_acs_only):
     AcsStation.objects.update(is_active=False)
 
-    kinds = {row["kind"] for row in ShippingService.shipping_policy()}
+    kinds = {row["kind"] for row in ShippingPolicy.shipping_policy()}
 
     assert kinds == {ShippingKind.HOME_DELIVERY.value}
 
@@ -131,7 +132,7 @@ def test_every_shippable_country_is_listed(_acs_only):
     germany = CountryFactory(alpha_2="DE")
     enable_rate(germany, provider_code="acs", price=Decimal("9.90"))
 
-    policy = ShippingService.shipping_policy()
+    policy = ShippingPolicy.shipping_policy()
 
     home = {
         row["country_code"]: row["price"]
@@ -154,10 +155,10 @@ def test_the_policy_is_exactly_what_checkout_offers(_acs_only):
     enable_rate(germany, provider_code="flat_rate", price=Decimal("7.00"))
 
     offered = set()
-    for country_code in ShippingService.shippable_country_codes():
+    for country_code in ShippingPolicy.shippable_country_codes():
         offered |= {
             (option["provider_code"], option["kind"], country_code)
-            for option in ShippingService.available_options(
+            for option in ShippingRates.available_options(
                 country_code=country_code
             )
         }
@@ -165,5 +166,5 @@ def test_the_policy_is_exactly_what_checkout_offers(_acs_only):
     assert offered
     assert {
         (row["provider_code"], row["kind"], row["country_code"])
-        for row in ShippingService.shipping_policy()
+        for row in ShippingPolicy.shipping_policy()
     } == offered

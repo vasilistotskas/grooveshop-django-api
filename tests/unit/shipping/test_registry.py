@@ -89,7 +89,7 @@ def test_default_live_quote_returns_none(cleanup_dummy):
     """Default ``live_quote`` — the caller keeps ``ShippingRate.price``.
 
     A carrier that never overrides it has no live pricing of its own;
-    ``ShippingService.quote`` falls back to the stored rate.
+    ``ShippingRates.quote`` falls back to the stored rate.
     """
     register_provider(_DummyCarrier)
     adapter = get_provider("dummy_test")

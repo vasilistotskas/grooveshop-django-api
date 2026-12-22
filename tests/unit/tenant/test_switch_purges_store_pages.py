@@ -15,6 +15,7 @@ import pytest
 from django.conf import settings
 from extra_settings.models import Setting
 
+from core.cache.nuxt import NuxtPurgeResult
 from core.cache.service import PurgeReport, SurfaceResult
 from core.cache.surfaces import STORE_PAGES_SURFACE
 from core.exceptions import StorePagesPurgeFailed
@@ -215,3 +216,27 @@ def test_an_unconfigured_purge_endpoint_is_not_retried():
         patch("core.cache.nuxt.is_configured", return_value=False),
     ):
         assert purge_store_pages_task.run()["status"] == "success"
+
+
+def test_news_sitemap_switch_purges_robots_and_news(bind_tenant_and_schema):
+    bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
+    switch_store_settings(NEWS_SITEMAP_ENABLED=False)
+    with patch(DISPATCH) as dispatch:
+        switch_store_settings(NEWS_SITEMAP_ENABLED=True)
+    assert purges(dispatch) == [
+        call(purge_store_pages_task, schema_name="shop_one")
+    ]
+    with (
+        patch(
+            "core.cache.nuxt.request_purge",
+            return_value=NuxtPurgeResult(2, 2, 0),
+        ) as purge,
+        patch("core.cache.edge.schedule_purge") as edge,
+    ):
+        purge_store_pages_task.run()
+    purge.assert_called_once_with(
+        ["cache:nitro:handlers:settingsPublic*", "cache:nitro:routes:_:*"],
+        dry_run=False,
+        tenant_config=True,
+    )
+    edge.assert_called_once_with()

@@ -23,6 +23,7 @@ def test_contact_settings_are_categorised(name, category):
         "BLOG_COMMENTS_ENABLED",
         "BLOG_COVER_CROP_POSITION",
         "BLOG_FAQ_FIRST_OPEN_ENABLED",
+        "NEWS_SITEMAP_ENABLED",
     ],
 )
 def test_blog_settings_are_storefront_ui(name):

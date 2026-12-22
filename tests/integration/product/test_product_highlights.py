@@ -151,10 +151,10 @@ class TestFeedHighlights:
 
 @pytest.mark.django_db
 class TestOnlyTheFeedCarriesHighlights:
-    def test_the_feed_serializer_adds_exactly_the_highlights(self):
+    def test_the_feed_serializer_adds_the_highlights_and_the_declaration(self):
         assert set(ProductFeedSerializer.Meta.fields) - set(
             ProductSerializer.Meta.fields
-        ) == {"highlights"}
+        ) == {"highlights", "has_no_identifiers"}
 
     def test_the_shared_serializers_do_not_gain_the_field(self):
         assert "highlights" not in ProductSerializer.Meta.fields

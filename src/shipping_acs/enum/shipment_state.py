@@ -37,7 +37,12 @@ class AcsShipmentState(models.TextChoices):
 
         Inputs (per ACS PDF):
         * ``delivery_flag``  — 1 = delivered, 0 = not delivered.
-        * ``returned_flag``  — 1 = returned to sender.
+        * ``returned_flag``  — 1 = returned to sender. Our reading (ACS does
+          not document the pair): with ``delivery_flag`` 1 the parcel was
+          delivered back to the store, alone it is still on its way there.
+          The first is RETURNED, which ends the polling. The second keeps
+          the state it had: there is no forward leg left to report, and the
+          next polls see it arrive.
         * ``shipment_status`` — 1 unloaded, 2 loaded, 3 delivery attempted,
           4 on courier vehicle, 5 delivered.
 
@@ -60,7 +65,7 @@ class AcsShipmentState(models.TextChoices):
         status_raw = payload.get("shipment_status")
 
         if returned == 1:
-            return cls.RETURNED
+            return cls.RETURNED if delivery == 1 else current
         if delivery == 1:
             return cls.DELIVERED
 

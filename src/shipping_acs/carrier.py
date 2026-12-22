@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
+from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -54,14 +55,13 @@ lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
-# How each final state left the goods. RETURNED is ``returned_flag=1``,
-# "returned to sender" in ACS's documentation; in production it arrived with
-# ``delivery_flag=1``, the delivery back. A canceled voucher says nothing: it
-# can be retired before the pickup or while the parcel travels.
+# How each final state left the goods. A canceled voucher does not say: it can
+# be retired before the pickup or while the parcel travels.
 PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
     AcsShipmentState.DELIVERED: ParcelOutcome.DELIVERED,
     AcsShipmentState.RETURNED: ParcelOutcome.RETURNED,
     AcsShipmentState.LOST: ParcelOutcome.NOT_BACK,
+    AcsShipmentState.CANCELED: ParcelOutcome.UNCLEAR,
 }
 
 # The admin's colour of each shipment state (an Unfold label variant).
@@ -147,6 +147,14 @@ class AcsCarrier(ShippingCarrierInterface):
 
     def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
         return PARCEL_OUTCOME.get(shipment.shipment_state)
+
+    def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q:
+        states = [
+            state
+            for state, outcome in PARCEL_OUTCOME.items()
+            if outcome in outcomes
+        ]
+        return Q(acs_shipment__shipment_state__in=states)
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """ACS minted (or staff adopted) the voucher."""

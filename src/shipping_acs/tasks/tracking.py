@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from datetime import timedelta
 from typing import Any
 
 from celery import shared_task
@@ -21,6 +22,8 @@ from notification.enum import (
     NotificationTypeEnum,
 )
 from notification.services import create_user_notification
+from order.enum.status import OrderStatus
+from order.models.invoice import Invoice
 from order.storefront_links import account_order_path
 from shipping_acs import poll_schedule
 from shipping_acs.attention import (
@@ -49,6 +52,19 @@ _POLL_BATCH_LOCK_KEY = "acs:poll_batch:lock"
 
 
 _POLL_BATCH_LOCK_TTL = 13 * 60  # 13 minutes
+
+
+def watched_return_q() -> Q:
+    """Shipments of canceled orders to keep following, as a ``Q`` on
+    ``AcsShipment``: the order's receipt still stands in myDATA with its
+    movement, so its parcel left, and how it ends decides whether it owes a
+    return receipt. For ``RETURNED_PARCEL_WATCH_DAYS`` after the cancel."""
+    return Q(
+        order__status=OrderStatus.CANCELED,
+        order__status_updated_at__gte=timezone.now()
+        - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
+        order__in=Invoice.objects.declaring_a_movement().values("order"),
+    )
 
 
 @shared_task(
@@ -116,8 +132,13 @@ def poll_acs_tracking_batch(self) -> dict[str, int]:
                 )
                 # A finished order has nothing left to track; a shipment
                 # that never progressed past NEW would otherwise be
-                # polled forever (prod order 56, COMPLETED since May).
-                | Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                # polled forever (prod order 56, COMPLETED since May). A
+                # canceled order whose parcel could not be stopped is not
+                # finished: that parcel comes back, or is delivered.
+                | (
+                    Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                    & ~watched_return_q()
+                )
             )
             .filter(
                 Q(next_poll_at__isnull=True) | Q(next_poll_at__lt=due_before)

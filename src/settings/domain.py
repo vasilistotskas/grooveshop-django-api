@@ -151,6 +151,12 @@ MYDATA_RETURN_CLOSE_RETRY_HOURS = int(
 MYDATA_RETURN_CLOSE_OVERDUE_HOURS = int(
     getenv("MYDATA_RETURN_CLOSE_OVERDUE_HOURS", "24")
 )
+# How long a parcel that should come back is still followed after its order
+# is over: ACS's of a canceled order whose parcel left all the same (from the
+# cancel), BOX NOW's that nobody collected (from its last event, asked about
+# every ``BOXNOW_EXPIRED_POLL_HOURS``).
+RETURNED_PARCEL_WATCH_DAYS = int(getenv("RETURNED_PARCEL_WATCH_DAYS", "60"))
+BOXNOW_EXPIRED_POLL_HOURS = int(getenv("BOXNOW_EXPIRED_POLL_HOURS", "6"))
 # The review reminder (``order.tasks.send_review_request_emails``) runs
 # daily: an order delivered up to this many days earlier than its due day
 # is still reminded, so a run that did not happen costs nothing.

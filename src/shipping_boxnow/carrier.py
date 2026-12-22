@@ -8,7 +8,7 @@ time.  All public methods delegate to the BoxNow service classes
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import Any, ClassVar
 
@@ -63,7 +63,8 @@ logger = logging.getLogger(__name__)
 
 # How each final state left the goods. EXPIRED (not collected in time) and
 # ACCEPTED_FOR_RETURN are parcels still to be brought back: BOX NOW reports
-# RETURNED once the store has them. A canceled parcel never left the store.
+# RETURNED once the store has them. BOX NOW cancels a parcel only while it is
+# ``new``, so a canceled one never left the store.
 PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
     BoxNowParcelState.DELIVERED: ParcelOutcome.DELIVERED,
     BoxNowParcelState.RETURNED: ParcelOutcome.RETURNED,
@@ -71,6 +72,7 @@ PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
     BoxNowParcelState.ACCEPTED_FOR_RETURN: ParcelOutcome.NOT_BACK,
     BoxNowParcelState.MISSING: ParcelOutcome.NOT_BACK,
     BoxNowParcelState.LOST: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.CANCELED: ParcelOutcome.NEVER_LEFT,
 }
 
 # The admin's colour of each parcel state (an Unfold label variant).
@@ -162,6 +164,14 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
         return PARCEL_OUTCOME.get(shipment.parcel_state)
+
+    def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q:
+        states = [
+            state
+            for state, outcome in PARCEL_OUTCOME.items()
+            if outcome in outcomes
+        ]
+        return Q(boxnow_shipment__parcel_state__in=states)
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """BOX NOW holds a parcel for the shipment (created, or taken over

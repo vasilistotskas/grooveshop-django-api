@@ -18,6 +18,12 @@ from shipping_acs.enum.shipment_state import AcsShipmentState
         (
             {"delivery_flag": 0, "returned_flag": 1, "shipment_status": 5},
             AcsShipmentState.IN_TRANSIT,
+            # On its way back, not there yet.
+            AcsShipmentState.IN_TRANSIT,
+        ),
+        (
+            {"delivery_flag": 1, "returned_flag": 1, "shipment_status": 7},
+            AcsShipmentState.IN_TRANSIT,
             AcsShipmentState.RETURNED,
         ),
         (

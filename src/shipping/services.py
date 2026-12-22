@@ -546,18 +546,34 @@ class ShippingService:
     def parcel_outcome(cls, order: Order) -> ParcelOutcome | None:
         """How a carrier says the order's parcel ended, or ``None`` while
         none has said. Asked of every registered carrier's shipment of the
-        order, as stored, not only the one its provider names now, like
-        :meth:`has_live_voucher`."""
+        order that the carrier ever held, as stored, not only the one its
+        provider names now, like :meth:`has_live_voucher`. A canceled
+        shipment speaks for the order only when no other one does: staff may
+        have sent the goods with another carrier since."""
+        outcomes = []
         for adapter in registered_providers():
             shipment = adapter.shipment_for_order(order)
             if shipment is None:
                 continue
-            outcome = adapter.parcel_outcome(
-                type(shipment)._default_manager.get(pk=shipment.pk)
-            )
-            if outcome is not None:
-                return outcome
-        return None
+            stored = type(shipment)._default_manager.get(pk=shipment.pk)
+            if adapter.holds_the_parcel(stored):
+                outcomes.append(adapter.parcel_outcome(stored))
+        canceled = {ParcelOutcome.NEVER_LEFT, ParcelOutcome.UNCLEAR}
+        standing = [o for o in outcomes if o not in canceled] or outcomes
+        return next((o for o in standing if o is not None), None)
+
+    @classmethod
+    def parcel_outcome_q(cls, *outcomes: ParcelOutcome) -> Q:
+        """Orders a carrier reports one of *outcomes* for, as a ``Q`` on
+        ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.parcel_outcome_q` OR-ed); matches
+        none when no carrier reports any."""
+        rules = [
+            rule
+            for adapter in registered_providers()
+            if (rule := adapter.parcel_outcome_q(outcomes)) is not None
+        ]
+        return reduce(operator.or_, rules, Q(pk__in=[]))
 
     @classmethod
     def has_live_voucher(cls, order: Order) -> bool:

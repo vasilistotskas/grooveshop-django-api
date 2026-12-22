@@ -319,6 +319,17 @@ class MyDataRegistration(models.Model):
 
 
 class InvoiceQuerySet(models.QuerySet["Invoice"]):
+    def declaring_a_movement(self):
+        """The receipts AADE holds as movement documents in force: registered
+        with movement indication, and neither canceled nor set aside to be
+        canceled (whether one of those stands is decided by the courier's
+        answer, ``tasks.fiscal.settle_canceled_receipt``)."""
+        return self.filter(
+            mydata_mark__isnull=False,
+            mydata_status=MyDataStatus.CONFIRMED,
+            cancel_requested_at__isnull=True,
+        ).exclude(movement={})
+
     def transmission_failed(self):
         """Receipts whose parcel left while myDATA did not answer: the send
         failed in transit and AADE has registered no MARK yet. They are sent

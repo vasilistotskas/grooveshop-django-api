@@ -19,7 +19,7 @@ abstraction *dynamic*: adding a new provider is one new app + one
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
@@ -334,6 +334,15 @@ class ShippingCarrierInterface(ABC):
         it (``order.accounting.return_documents``).
 
         Default: never said, for a carrier that reports nothing.
+        """
+        return None
+
+    def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q | None:
+        """Orders whose shipment with this carrier ended in one of
+        *outcomes*, as a ``Q`` on ``Order``: :meth:`parcel_outcome` for a
+        list of orders.
+
+        Default: ``None``, for a carrier that reports nothing.
         """
         return None
 

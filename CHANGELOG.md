@@ -3,6 +3,14 @@
 
 
 
+## v3.323.0 (2026-12-22)
+
+### Features
+
+* feat(cart): the storefront knows about reminders, and the shopper's own cart takes in a link's (#1193)
+
+Closes #1197 ([`46f3a70`](https://github.com/vasilistotskas/grooveshop-django-api/commit/46f3a70938317289f524693f4af07cfae82b02af))
+
 ## v3.322.0 (2026-12-22)
 
 ### Features

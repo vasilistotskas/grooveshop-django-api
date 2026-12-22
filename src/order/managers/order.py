@@ -138,7 +138,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
     def receipt_deferred(self) -> Self:
         """Shipped orders whose receipt waits for a refund claim to resolve
-        (``order.accounting.invoicing.ReceiptDeferred`` marks them): the
+        (``order.accounting.receipt_rules.ReceiptDeferred`` marks them): the
         store dashboard's alert and the admin's "Receipt waiting for a
         refund" filter."""
         return self.filter(metadata__receipt_deferred=True)

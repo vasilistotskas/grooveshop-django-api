@@ -696,7 +696,7 @@ def allocate_order(order: Order) -> int:
     about allocations booked, or what a failure left, is allocated before
     anything else reads or takes the room. A read path (a specimen render)
     never calls it; the admin "Issue receipt" calls it through
-    ``invoicing.receipt_blockers``, under the order lock. Returns how many
+    ``receipt_rules.receipt_blockers``, under the order lock. Returns how many
     sources were decided. A
     write path issues the credits itself (or its caller does, once the money
     is booked); the periodic task asks for them

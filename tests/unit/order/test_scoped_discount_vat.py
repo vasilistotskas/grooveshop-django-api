@@ -25,7 +25,9 @@ from cart.factories import CartFactory, CartItemFactory
 from cart.serializers.cart import CartSerializer
 from country.factories import CountryFactory
 from loyalty.models.transaction import PointsTransaction
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.accounting.mydata.builder import build_receipt_xml
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.checkout.service import CheckoutService
@@ -169,7 +171,7 @@ def _documents(order):
     with (
         mydata_enabled(auto_submit=False),
         patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=b"%PDF-1.4 test",
         ),
     ):

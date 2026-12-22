@@ -22,7 +22,9 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.accounting.invoicing import generate_invoice
+from order.accounting.invoicing import (
+    generate_invoice,
+)
 from order.admin.forms import ReturnOrderForm
 from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -42,7 +44,9 @@ from order.payments.payment_ledger import (
     PaymentLedger,
 )
 from order.refunds.service import RefundService
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from product.factories.product import ProductFactory
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.orders import courier_cash_order
@@ -370,7 +374,7 @@ class TestTheCreditNote:
     def test_a_refund_of_cash_issues_one_credit_note_per_refund(self):
         with (
             patch(
-                "order.accounting.invoicing._render_pdf_bytes",
+                "order.accounting.receipt_render.render_pdf_bytes",
                 return_value=b"%PDF-1.4 test",
             ),
             mydata_enabled(),

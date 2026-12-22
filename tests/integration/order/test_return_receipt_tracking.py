@@ -28,17 +28,17 @@ from shipping_acs.tasks.tracking import (
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.tasks import poll_boxnow_tracking_batch
-from tests.integration.order.test_receipt_with_movement import (
-    _notes,
-    _registered_cod_receipt,
-    _staff_cancel,
-)
 from tests.integration.order.test_return_receipt import (
     _acs_client,
     _boxnow_webhook,
     _mark,
     _shipped_acs,
     _shipped_boxnow,
+)
+from tests.utils.receipt_movement import (
+    order_notes,
+    registered_cod_receipt,
+    staff_cancel,
 )
 
 pytestmark = [
@@ -75,8 +75,8 @@ def _acs_batch(*, returned: bool, delivered: bool = True) -> dict:
 def canceled_on_the_road(aade, django_capture_on_commit_callbacks):
     """An order canceled after ACS took its parcel: CANCELED, its receipt in
     force."""
-    order, invoice = _registered_cod_receipt(django_capture_on_commit_callbacks)
-    _staff_cancel(
+    order, invoice = registered_cod_receipt(django_capture_on_commit_callbacks)
+    staff_cancel(
         order,
         django_capture_on_commit_callbacks,
         side_effect=CarrierError("voucher on a pickup list"),
@@ -171,7 +171,7 @@ class TestAParcelOnItsWayBack:
         assert aade.returns == []
         order.refresh_from_db()
         assert order.status == OrderStatus.RETURNED
-        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        [note] = [n for n in order_notes(order) if "eturn receipt" in n]
         assert "it is on its way back, or lost or missing" in note
         shipment = AcsShipment.objects.get(order=order)
         assert shipment.shipment_state == AcsShipmentState.RETURNED
@@ -331,7 +331,7 @@ class TestACanceledParcel:
 
         assert aade.returns == []
         assert not ReturnReceipt.objects.exists()
-        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        [note] = [n for n in order_notes(order) if "eturn receipt" in n]
         assert "it never left the store" in note
 
     def test_a_canceled_acs_voucher_is_left_to_staff(
@@ -346,7 +346,7 @@ class TestACanceledParcel:
             _mark(order, OrderStatus.RETURNED)
 
         assert aade.returns == []
-        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        [note] = [n for n in order_notes(order) if "eturn receipt" in n]
         assert "does not say whether the carrier had already taken" in note
 
         with commit():

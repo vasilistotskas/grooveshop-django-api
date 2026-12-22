@@ -16,7 +16,7 @@ from django.conf import settings
 from extra_settings.models import Setting
 
 from order.models.order import Order
-from order.tasks import email, fiscal, periodic
+from order.tasks import credit_receipts, email, mydata, periodic, receipts
 from tenant import tasks as tenant_tasks
 
 pytestmark = pytest.mark.django_db
@@ -37,7 +37,7 @@ class _SchemaEditor:
 
 def test_the_task_and_its_fanout_are_gone():
 
-    for module in (email, fiscal, periodic):
+    for module in (credit_receipts, email, mydata, periodic, receipts):
         assert not hasattr(module, "check_pending_orders")
     assert not hasattr(tenant_tasks, "fanout_check_pending_orders")
 

@@ -24,11 +24,13 @@ from rest_framework.test import APIClient
 
 from order.accounting.invoicing import (
     SpecimenNotAvailable,
-    _build_context,
     _compute_vat_breakdown,
-    _order_totals,
     render_specimen_pdf,
     specimen_available,
+)
+from order.accounting.receipt_render import (
+    build_context,
+    order_totals,
 )
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
@@ -74,7 +76,7 @@ def _detail_url(order) -> str:
 
 def _html(order, specimen_flag: bool) -> str:
     breakdown = _compute_vat_breakdown(order)
-    totals = _order_totals(order, breakdown)
+    totals = order_totals(order, breakdown)
     invoice = Invoice(
         order=order,
         invoice_number="SPECIMEN",
@@ -85,7 +87,7 @@ def _html(order, specimen_flag: bool) -> str:
     )
     return render_to_string(
         "invoices/invoice.html",
-        _build_context(
+        build_context(
             order, invoice, breakdown, totals, specimen=specimen_flag
         ),
     )
@@ -97,7 +99,8 @@ def test_specimen_download_streams_a_pdf_on_a_demo_store(
     order = issuable(OrderFactory(user=user))
 
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes", return_value=FAKE_PDF
+        "order.accounting.receipt_render.render_pdf_bytes",
+        return_value=FAKE_PDF,
     ) as render:
         response = client.get(_download_url(order))
 
@@ -114,7 +117,7 @@ def test_specimen_is_never_issued_stored_or_submitted(
 
     with (
         patch(
-            "order.accounting.invoicing._render_pdf_bytes",
+            "order.accounting.receipt_render.render_pdf_bytes",
             return_value=FAKE_PDF,
         ),
         patch("order.accounting.invoicing._persist_invoice_row") as persist,
@@ -134,7 +137,7 @@ def test_specimen_is_refused_on_a_store_that_is_not_a_demo_store(
 ) -> None:
     order = issuable(OrderFactory(user=user))
 
-    with patch("order.accounting.invoicing._render_pdf_bytes") as render:
+    with patch("order.accounting.receipt_render.render_pdf_bytes") as render:
         response = client.get(_download_url(order))
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
@@ -255,7 +258,8 @@ def test_the_specimen_download_is_throttled(
     order = issuable(OrderFactory(user=user))
 
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes", return_value=FAKE_PDF
+        "order.accounting.receipt_render.render_pdf_bytes",
+        return_value=FAKE_PDF,
     ):
         statuses = [
             client.get(_download_url(order)).status_code
@@ -283,7 +287,8 @@ def test_a_guest_with_the_orders_uuid_gets_the_specimen(
     order = _guest_order()
 
     with patch(
-        "order.accounting.invoicing._render_pdf_bytes", return_value=FAKE_PDF
+        "order.accounting.receipt_render.render_pdf_bytes",
+        return_value=FAKE_PDF,
     ):
         response = guest_client.get(
             _download_url(order), {"uuid": str(order.uuid)}
@@ -299,7 +304,7 @@ def test_a_guest_without_the_right_uuid_is_refused(
 ) -> None:
     order = _guest_order()
 
-    with patch("order.accounting.invoicing._render_pdf_bytes") as render:
+    with patch("order.accounting.receipt_render.render_pdf_bytes") as render:
         response = guest_client.get(_download_url(order), query)
 
     assert response.status_code == status.HTTP_403_FORBIDDEN

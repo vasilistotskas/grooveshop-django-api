@@ -223,3 +223,9 @@ def load_config() -> MyDataConfig:
             store_setting("MYDATA_REQUEST_TIMEOUT_SECONDS") or 30
         ),
     )
+
+
+def resolve_issuer_vat() -> str:
+    """The seller VAT the store issues its documents under
+    (``INVOICE_SELLER_VAT_ID``)."""
+    return str(store_setting("INVOICE_SELLER_VAT_ID") or "")

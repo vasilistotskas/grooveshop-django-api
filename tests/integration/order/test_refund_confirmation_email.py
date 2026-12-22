@@ -24,6 +24,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory, PaymentTransaction, RefundNotification
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.tasks.email import (
     _claim_refund_email,
@@ -48,7 +49,7 @@ def _order(**kwargs):
 
 
 def _refund(order, amount, reference) -> PaymentTransaction:
-    row, _created = RefundService.book_refund(
+    row, _created = RefundBooking.book_refund(
         order,
         charge=order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE

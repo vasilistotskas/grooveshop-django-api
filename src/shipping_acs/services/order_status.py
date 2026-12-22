@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from order.exceptions import InvalidStatusTransitionError
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -117,7 +118,7 @@ class AcsOrderStatus:
             # Never produced by ACS tracking: the admin retire action or
             # a voucher cancel, i.e. a parcel that never left (the
             # mapping returns it only for an order not yet shipped).
-            OrderLifecycleService.cancel_for_dead_shipment(
+            OrderCancellation.cancel_for_dead_shipment(
                 order, carrier="ACS", silent_for_customer=silent_for_customer
             )
             return

@@ -3,6 +3,29 @@
 
 
 
+## v3.327.1 (2026-12-22)
+
+### Bug fixes
+
+* fix(cart): joining two carts, and an add without a quantity (#1219)
+
+Closes #1196
+Closes #1202 ([`2dc54a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2dc54a9ee24ae74ac418bfc40f4e9f9e711c1054))
+
+## v3.327.0 (2026-12-22)
+
+### Bug fixes
+
+* fix(user): deleting an account also deletes its profile photo (#1214)
+
+Closes #1211 ([`1135293`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1135293079c85d8039671dd0ab5c0c58dc2c8fa1))
+
+### Features
+
+* feat(page_config): a generated block describes the store's email log (#1222)
+
+Refs #1092 ([`18b824c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/18b824c2644b9d29d7506bf56b2c2150408a160f))
+
 ## v3.326.0 (2026-12-22)
 
 ### Features

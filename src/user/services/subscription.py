@@ -88,10 +88,11 @@ def lock_account(account_pk: int) -> UserAccount | None:
     """The account as it is now, its row locked until the transaction ends;
     ``None`` when it was deleted.
 
-    Every writer that touches an account and its address's opt-outs takes the
-    account first. ``no_key``: a transaction that wrote a row which only
-    refers to the account (an order, a history line) can still commit, and it
-    may hold what this one asks for next.
+    Every writer that touches an account and its address's opt-outs, or its
+    data exports (the request, the task and the erasure), takes the account
+    first. ``no_key``: a transaction that wrote a row which only refers to
+    the account (an order, a history line) can still commit, and it may hold
+    what this one asks for next.
     """
     return (
         UserAccount.objects.select_for_update(no_key=True)

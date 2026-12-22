@@ -332,7 +332,7 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
     def test_owner_cannot_delete_own_order(self):
         # ``destroy`` is admin-only: DRF's default destroy soft-deletes
         # the row without releasing stock, refunding, or cancelling the
-        # courier voucher — bypassing OrderLifecycleService.cancel_order. A
+        # courier voucher — bypassing OrderCancellation.cancel_order. A
         # non-staff owner must not reach it (customers cancel, not
         # delete). Regression for the owner-reachable destroy hole.
         self.client.force_authenticate(user=self.user)
@@ -513,7 +513,7 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
 
         with (
             patch(
-                "order.lifecycle.service.OrderLifecycleService.cancel_order",
+                "order.lifecycle.cancel.OrderCancellation.cancel_order",
                 side_effect=RuntimeError("stock table unreadable"),
             ),
             self.assertRaises(RuntimeError),

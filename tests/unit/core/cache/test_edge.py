@@ -416,6 +416,21 @@ class TestPurgePrefixes:
         ):
             edge.purge_prefixes(edge.Zone(OWN_ZONE, "t"), ["h/p/"])
 
+    def test_a_refusal_does_not_repeat_the_addresses_it_quotes(self):
+        photo = "h/p/uploads/users/Eleni.jpg"
+        refused = mock.Mock(status_code=400)
+        refused.json.return_value = {
+            "success": False,
+            "errors": [{"code": 1012, "message": f"Unable to purge {photo}"}],
+        }
+        with (
+            mock.patch.object(edge.requests, "post", return_value=refused),
+            pytest.raises(edge.EdgePurgeError) as raised,
+        ):
+            edge.purge_prefixes(edge.Zone(OWN_ZONE, "t"), [photo])
+        assert "Unable to purge [address]" in str(raised.value)
+        assert "Eleni" not in str(raised.value)
+
 
 def _own_purge(token="own-token"):
     return {
@@ -449,9 +464,20 @@ class TestPurgeMedia:
         self, caplog
     ):
         with mock.patch.object(edge, "purge_prefixes") as purge:
-            edge.purge_media("acme", [self.OWN_PURGE_WITHOUT_TOKEN])
+            skipped = edge.purge_media("acme", [self.OWN_PURGE_WITHOUT_TOKEN])
         purge.assert_not_called()
-        assert "purge b/m/acme/ by hand" in caplog.text
+        assert skipped == ["b"]
+        assert f"purge {_prefix('b', 'acme')} by hand" in caplog.text
+
+    def test_an_image_path_is_never_logged(self, caplog):
+        """An old avatar's file name can hold its person's name."""
+        photo = {
+            "zone_id": OWN_ZONE,
+            "prefixes": [f"{_prefix('b', 'acme')}uploads/users/Eleni.jpg"],
+        }
+        edge.purge_media("acme", [photo])
+        assert f"purge {_prefix('b', 'acme')} by hand" in caplog.text
+        assert "Eleni" not in caplog.text
 
     def test_a_token_that_no_longer_decrypts_is_logged_not_raised(self, caplog):
         undecryptable = {

@@ -74,7 +74,7 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   secret). `CartAttributionService.capture` (`src/cart/services.py`) is the
   one entry point, called BEFORE the line is written, by every path that
   can take a cart from no lines to some: the add itself (a new cart, or a
-  refill after the shopper emptied it), `OrderLifecycleService.reorder_to_cart`
+  refill after the shopper emptied it), `OrderReorder.reorder_to_cart`
   (the request's own signals: a reorder carries no capture) and the
   guest-to-account `merge_carts`. An empty cart takes the touch,
   replacing an earlier fill's; a cart holding lines keeps its own, so a

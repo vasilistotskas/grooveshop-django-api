@@ -40,6 +40,8 @@ from order.exceptions import (
     ParcelWithCourierError,
 )
 from order.filters import OrderFilter
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.reorder import OrderReorder
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.throttles import (
@@ -348,7 +350,7 @@ class OrderViewSet(
         should_refund = validated_data.get("refund_payment", True)
 
         try:
-            canceled_order, refund_info = OrderLifecycleService.cancel_order(
+            canceled_order, refund_info = OrderCancellation.cancel_order(
                 order=order,
                 reason=cancellation_reason,
                 refund_payment=should_refund,
@@ -459,7 +461,7 @@ class OrderViewSet(
                 code="reorder_not_owner",
             )
 
-        result = OrderLifecycleService.reorder_to_cart(
+        result = OrderReorder.reorder_to_cart(
             order=order,
             user=user,
             attribution=OrderAttributionService.input_from_request(

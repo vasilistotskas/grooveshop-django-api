@@ -1,4 +1,4 @@
-"""A cancel is ``OrderLifecycleService.cancel_order``, never a status change.
+"""A cancel is ``OrderCancellation.cancel_order``, never a status change.
 
 ``POST /order/{id}/update_status`` accepted CANCELED and wrote the label
 through ``update_order_status``: the stock stayed held, a paid order kept
@@ -26,7 +26,9 @@ from order.exceptions import (
 )
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.inventory.stock import StockManager
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.shipment_cancel import ShipmentCancellation
 from order.models import OrderItem, PaymentTransaction
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -224,7 +226,7 @@ class TestCancelForDeadShipment:
         with patch(
             "shipping.services.ShippingService.cancel_shipment"
         ) as cancel_shipment:
-            OrderLifecycleService.cancel_for_dead_shipment(
+            OrderCancellation.cancel_for_dead_shipment(
                 order, carrier="ACS", silent_for_customer=False
             )
 
@@ -240,7 +242,7 @@ class TestCancelForDeadShipment:
         order = OrderFactory(status=OrderStatus.SHIPPED)
 
         with pytest.raises(OrderNotCancelableError):
-            OrderLifecycleService.cancel_for_dead_shipment(
+            OrderCancellation.cancel_for_dead_shipment(
                 order, carrier="ACS", silent_for_customer=False
             )
 
@@ -258,7 +260,7 @@ class TestCancelForDeadShipment:
             ),
             pytest.raises(OrderCancellationError) as raised,
         ):
-            OrderLifecycleService.cancel_for_dead_shipment(
+            OrderCancellation.cancel_for_dead_shipment(
                 order, carrier="ACS", silent_for_customer=False
             )
 
@@ -282,11 +284,11 @@ class TestCancelForDeadShipment:
                 side_effect=RuntimeError("lock timeout"),
             ),
             patch.object(
-                OrderLifecycleService, "_note_shipment_canceled_without_order"
+                ShipmentCancellation, "_note_shipment_canceled_without_order"
             ) as note,
             pytest.raises(OrderCancellationError),
         ):
-            OrderLifecycleService.cancel_for_dead_shipment(
+            OrderCancellation.cancel_for_dead_shipment(
                 order, carrier="ACS", silent_for_customer=False
             )
 

@@ -25,7 +25,7 @@ from order.exceptions import (
     PaymentStatusUnavailableError,
 )
 from order.factories.order import OrderFactory
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.order import Order
 from pay_way.factories import PayWayFactory
 from user.factories.account import UserAccountFactory
@@ -46,7 +46,7 @@ def canceled_order():
         payment_status=PaymentStatus.PENDING,
         payment_id="pi_before_cancel",
     )
-    OrderLifecycleService.cancel_order(order, refund_payment=False)
+    OrderCancellation.cancel_order(order, refund_payment=False)
     order.refresh_from_db()
     assert order.status == OrderStatus.CANCELED
     return order

@@ -34,7 +34,8 @@ SCHEDULE_PRESETS = {
 
 # Minutes between two runs of ``finish-pending-shipment-cancels``. A name,
 # because staff are told how long a cancel left pending waits at most
-# (``order.lifecycle.service.shipment_cancel_wait_minutes``). It must divide 60.
+# (``order.lifecycle.shipment_cancel.shipment_cancel_wait_minutes``). It must
+# divide 60.
 ORDER_SHIPMENT_CANCEL_SWEEP_EVERY_MINUTES = 15
 # Minutes between two runs of ``poll-acs-tracking``, which is also how
 # often ACS is asked about a parcel it knows: a run polls the shipments
@@ -221,6 +222,18 @@ def get_celery_beat_schedule():
             # Fanout: BoxNowParcelEvent is per-tenant; same period as the
             # ACS checkpoints above.
             "task": "tenant.tasks.fanout_purge_expired_boxnow_parcel_events",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
+        "remove-profile-photos": {
+            # Fanout: the profile photos accounts replaced since yesterday,
+            # and what the run queued with a deleted account could not finish.
+            "task": "tenant.tasks.fanout_remove_profile_photos",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
+        # Runs in PUBLIC, which the fan-out does not reach: the platform's own
+        # accounts.
+        "remove-platform-profile-photos": {
+            "task": "user.tasks.remove_profile_photos",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
         "erase-late-carrier-data": {

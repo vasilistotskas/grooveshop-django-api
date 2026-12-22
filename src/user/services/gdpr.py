@@ -14,9 +14,9 @@ Two responsibilities:
   severed. Everything else cascades naturally when the ``UserAccount``
   row is hard-deleted.
 
-Both functions are side-effect pure in isolation: no emails, no
-Celery, no request-layer concerns. The tasks in ``src/user/tasks.py``
-orchestrate those.
+Neither function sends mail or touches the request layer; the tasks in
+``src/user/tasks.py`` orchestrate those. Deleting the account records its
+profile photo for removal after the commit (``user.services.photo_removal``).
 """
 
 from __future__ import annotations
@@ -74,6 +74,7 @@ from search.models import SearchQuery
 from tenant.credentials import tenant_site_name
 from user.models.data_export import UserDataExport
 from user.models.subscription import UserSubscription
+from user.services.subscription import lock_account
 
 logger = logging.getLogger(__name__)
 
@@ -90,11 +91,9 @@ def get_export_location() -> str:
     """Return the filesystem directory where GDPR export JSONs live.
 
     Uses the private-media tree (``PRIVATE_MEDIA_ROOT`` or
-    ``MEDIA_ROOT + "_private"``) so the celery worker and backend pods
-    share a writable volume — in the K8s deployment ``mediafiles_private``
-    is the only PVC mounted into both containers. Using the public
-    ``MEDIA_ROOT`` would fail: that path is a container-local, read-only
-    directory on the worker.
+    ``MEDIA_ROOT + "_private"``): a bundle must never be under the public
+    ``MEDIA_ROOT``, which is served. The celery worker and backend pods
+    share that volume.
 
     Matches the pattern used by ``order.models.invoice`` for PDFs.
 
@@ -580,23 +579,6 @@ def remove_bundle(rel_path: str) -> bool:
     return True
 
 
-def _lock_account(user_id: int) -> bool:
-    """Lock the account until the transaction ends; whether it is still there.
-
-    Which of a user's exports is wanted is decided in two places, the request
-    (:func:`request_export`) and the task (:func:`claim_export`), and one that
-    acted on what the other was about to change would make a second file.
-    Erasure takes it as well, so that all three lock the account first and its
-    exports after it."""
-    return (
-        User.objects.select_for_update(no_key=True)
-        .filter(pk=user_id)
-        .values_list("pk", flat=True)
-        .first()
-        is not None
-    )
-
-
 @transaction.atomic
 def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
     """The export its task has to work on: marked as being compiled, or READY
@@ -615,7 +597,7 @@ def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
         .values_list("user_id", flat=True)
         .first()
     )
-    if user_id is None or not _lock_account(user_id):
+    if user_id is None or not lock_account(user_id):
         return None
     export = UserDataExport.objects.select_related("user").get(pk=export_id)
     if UserDataExport.objects.filter(
@@ -759,7 +741,7 @@ def request_export(user) -> tuple[UserDataExport, bool]:
     """The export *user* gets for asking now, and whether it is a new one
     whose task is still to be queued: the one in progress answers a second
     request. A dead one is marked ``FAILED`` first and never blocks."""
-    _lock_account(user.pk)
+    lock_account(user.pk)
     # One limit for both: every unfinished export is dead or in flight.
     limit = stuck_before()
     fail_stuck_exports(limit, user=user)
@@ -776,7 +758,7 @@ def request_export(user) -> tuple[UserDataExport, bool]:
 
 def _delete_export_files(user) -> int:
     """Remove this user's GDPR export bundles from the private volume.
-    The caller holds the account's lock (:func:`_lock_account`).
+    The caller holds the account's lock (``lock_account``).
 
     Raises on a removal failure so the caller's transaction rolls back
     and the task retries, rather than committing a deletion that leaves
@@ -828,7 +810,7 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
         .filter(user=user)
         .values_list("pk", flat=True)
     )
-    _lock_account(user.pk)
+    lock_account(user.pk)
     order_ids = list(_subject_orders(user).values_list("id", flat=True))
     # The orders are kept (tax law, payment reconciliation, finance
     # reports), cleared of the buyer's data and every copy of it: the

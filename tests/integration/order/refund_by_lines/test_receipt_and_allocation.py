@@ -34,6 +34,7 @@ from order.models.refund_attempt import (
     RefundReason,
 )
 from order.refunds.refund_lines import paid_units
+from order.refunds.resume import RefundResume
 from order.refunds.service import RefundService
 from tests.integration.order.refund_by_lines.support import (
     CAT_13,
@@ -399,10 +400,10 @@ class TestTheLinesWriteTheirOwnAllocation:
 
         # The named retry resumes the lines refund; a bare amount of the
         # same value never does (its shares carry a request id).
-        assert RefundService.resumes_a_refund(
+        assert RefundResume.resumes_a_refund(
             order, None, retry_request_id=pending.request_id
         )
-        assert not RefundService.resumes_a_refund(order, euros("40.00"))
-        assert not RefundService.resumes_a_refund(
+        assert not RefundResume.resumes_a_refund(order, euros("40.00"))
+        assert not RefundResume.resumes_a_refund(
             order, None, retry_request_id=uuid.uuid4()
         )

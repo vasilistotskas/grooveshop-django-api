@@ -177,7 +177,7 @@ def test_a_cancel_that_failed_on_the_way_still_propagates():
 
     with (
         patch(
-            "order.lifecycle.service.OrderLifecycleService.cancel_for_dead_shipment",
+            "order.lifecycle.cancel.OrderCancellation.cancel_for_dead_shipment",
             side_effect=OrderCancellationError(order.id, "lock timed out"),
         ),
         pytest.raises(OrderCancellationError),

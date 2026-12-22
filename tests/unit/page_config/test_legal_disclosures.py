@@ -53,7 +53,10 @@ from tests.utils.staff import (
     store_tenant,
     unbind_store_tenant,
 )
-from tests.utils.store_settings import switch_store_settings
+from tests.utils.store_settings import (
+    set_store_setting_int,
+    switch_store_settings,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -266,6 +269,50 @@ class TestExpandGeneratedBlocks:
             "MUID: δεν δημοσιεύεται από τον πάροχο</td>"
             "<td>Ναι (ΗΠΑ)</td>"
         ) in expanded
+
+
+@pytest.mark.parametrize(
+    ("days", "language", "kept"),
+    [
+        (None, "en", "90 days."),
+        (None, "el", "90 ημέρες."),
+        (1, "en", "1 day."),
+        (1, "el", "1 ημέρα."),
+        (0, "en", "no time limit is set."),
+        (0, "el", "δεν έχει οριστεί χρονικό όριο."),
+    ],
+)
+def test_the_email_log_is_kept_for_the_days_the_store_set(
+    store, days, language, kept
+):
+    """The number the nightly purge deletes by
+    (``emails.tasks.purge_expired_email_logs``): the setting's default, the
+    store's own, or 0, which keeps every row."""
+    if days is not None:
+        set_store_setting_int("EMAIL_LOG_RETENTION_DAYS", days)
+
+    expanded = expand_generated_blocks(
+        '<li><div id="email-log">note</div></li>', language=language
+    )
+
+    assert (
+        expanded
+        == {
+            "en": (
+                "<li>The log of the emails the store sends you (for each one its "
+                "type, subject and language, when it was sent and whether it was "
+                "delivered, with your address in a partly hidden and in a hashed "
+                f"form, without the text of the email): {kept}\n</li>"
+            ),
+            "el": (
+                "<li>Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε "
+                "email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν "
+                "παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε "
+                "κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email): "
+                f"{kept}\n</li>"
+            ),
+        }[language]
+    )
 
 
 @override_settings(EMAIL_TRANSPORT="smtp")

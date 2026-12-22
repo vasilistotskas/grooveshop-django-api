@@ -32,6 +32,7 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.checkout import priced
+from tests.utils.concurrency import in_thread
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
 from user.factories import UserAccountFactory
@@ -410,3 +411,63 @@ class TestCartRowLockSerialises:
                 CartService(request=request).merge_carts(guest_cart, cart)
 
         assert Cart.objects.filter(pk=guest_cart.pk).exists()
+
+    def test_a_merge_and_a_reservation_of_the_same_products_do_not_deadlock(
+        self, user, cart, monkeypatch
+    ):
+        """The guest's holds are stored in reverse product order, and
+        another cart's reservation is between its two products when the
+        merge moves them: one UPDATE over the holds locked the second
+        product's and waited for the first's, the reservation the other way
+        round, and PostgreSQL ended one of them."""
+        first, second = (ProductFactory(stock=9) for _ in range(2))
+        assert first.pk < second.pk
+        guest_cart = CartFactory(user=None, num_cart_items=0)
+        other_cart = CartFactory(
+            user=UserAccountFactory(num_addresses=0), num_cart_items=0
+        )
+        for product in (second, first):
+            StockReservation.objects.create(
+                product=product,
+                quantity=1,
+                session_id=str(guest_cart.uuid),
+                expires_at=timezone.now() + timedelta(minutes=15),
+            )
+        request = RequestFactory().get("/")
+        request.user = user
+        failures: list[BaseException] = []
+        merges = []
+        reserve = StockReservations.reserve_stock
+
+        def merge_after_the_first_product(**line):
+            reservation = reserve(**line)
+            if not merges:
+                merges.append(
+                    in_thread(
+                        lambda: CartService(request=request).merge_carts(
+                            guest_cart, cart
+                        ),
+                        failures,
+                    )
+                )
+                assert merges[0].blocked_within(10), "the merge did not wait"
+            return reservation
+
+        monkeypatch.setattr(
+            StockReservations, "reserve_stock", merge_after_the_first_product
+        )
+        StockReservations.reserve_cart_stock(
+            other_cart, {first.pk: 2, second.pk: 2}
+        )
+        merges[0].finish(timeout=30)
+
+        assert not failures, failures
+        assert sorted(
+            _active(other_cart).values_list("product_id", "quantity")
+        ) == [(first.pk, 2), (second.pk, 2)]
+        assert sorted(
+            _active(cart, reserved_by=user).values_list(
+                "product_id", "quantity"
+            )
+        ) == [(first.pk, 1), (second.pk, 1)]
+        assert not Cart.objects.filter(pk=guest_cart.pk).exists()

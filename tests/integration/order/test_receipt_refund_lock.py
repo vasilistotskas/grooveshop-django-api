@@ -30,7 +30,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.models import Invoice, Order
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.mydata import mydata_enabled
@@ -96,7 +96,7 @@ class _RefundInFlight:
                 charge = order.payment_transactions.get(
                     kind=PaymentTransactionKind.CHARGE
                 )
-                RefundService.book_refund(
+                RefundBooking.book_refund(
                     order,
                     charge=charge,
                     amount=self.amount,

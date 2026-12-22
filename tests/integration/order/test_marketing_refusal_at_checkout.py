@@ -239,6 +239,17 @@ class TestWhenItIsRecorded:
 
         assert refusals() == REFUSED
 
+    def test_a_signed_in_buyer_refuses_for_their_account_too(self):
+        """The order names another address than the account's; the
+        re-engagement mail goes to the account's."""
+        checkout = _checkout()
+        assert checkout.user.email != ADDRESS
+
+        place(checkout, marketing_opt_out=True)
+
+        assert refusals() == REFUSED
+        assert refusals(checkout.user.email) == REFUSED
+
     def test_refusing_twice_is_one_row(self):
         place(_checkout(user=False), marketing_opt_out=True)
         place(_checkout(user=False), marketing_opt_out=True)

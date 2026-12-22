@@ -115,11 +115,11 @@ def opt_out_of_marketing(
 
 
 def refuse_marketing_without_consent(
-    address: str, *, source: EmailOptOut.Source
+    *addresses: str, source: EmailOptOut.Source
 ) -> None:
-    """Record that the owner of *address* refused, where the store collected
-    it, the marketing mail a store may send without asking first: the one
-    writer.
+    """Record that a person refused, where the store collected an address of
+    theirs, the marketing mail a store may send without asking first: the one
+    writer. *addresses* are the ones the store knows them by.
 
     It covers every type of that kind, the later ones too, and nothing the
     person asked for: a confirmed newsletter, a product alert and a guest's
@@ -132,7 +132,10 @@ def refuse_marketing_without_consent(
     the account it came with. Refusing again covers the types turned back on
     since, and otherwise changes nothing.
     """
-    optout.opt_out(address, MARKETING_WITHOUT_CONSENT, source=source)
+    # In one order, so that two refusals naming the same addresses wait for
+    # each other instead of deadlocking.
+    for hashed in sorted({optout.address_hash(each) for each in addresses}):
+        optout.opt_out_hashed(hashed, MARKETING_WITHOUT_CONSENT, source=source)
 
 
 def _locked_opt_outs(hashed: str) -> list[EmailOptOut]:

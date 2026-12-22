@@ -317,7 +317,7 @@ in every message. Order creation and every sign-up form take that refusal:
 
 | Where | Field | Written by | `source` |
 |---|---|---|---|
-| `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email | `checkout` |
+| `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email and, signed in, the account's too | `checkout` |
 | `POST /_allauth/app/v1/auth/signup`, `.../auth/webauthn/signup`, `.../auth/provider/signup`, and allauth's own pages | `marketing_opt_out` (optional boolean) | `user.signup_form.StoreSignupForm.signup`, for the account's email | `signup` |
 
 Both go through `user.services.subscription.refuse_marketing_without_consent`,

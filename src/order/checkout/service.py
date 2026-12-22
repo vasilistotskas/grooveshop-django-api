@@ -202,10 +202,14 @@ class CheckoutService:
     @staticmethod
     def _refuse_marketing(order: Order) -> None:
         """The buyer refused, on this checkout, the marketing mail sent
-        without consent. Recorded in the order's transaction, so an order
-        that is refused or rolled back records nothing."""
+        without consent: for the order's address and, signed in, for their
+        account's, which may be another. Recorded in the order's transaction,
+        so an order that is refused or rolled back records nothing."""
+        addresses = [order.email]
+        if order.user is not None:
+            addresses.append(order.user.email)
         refuse_marketing_without_consent(
-            order.email, source=EmailOptOut.Source.CHECKOUT
+            *addresses, source=EmailOptOut.Source.CHECKOUT
         )
 
     @classmethod

@@ -247,6 +247,22 @@ def test_a_refusal_waits_for_a_choice_being_saved_and_covers_it():
     assert _let_through(address) == {EVERY_MARKETING_TYPE: []}
 
 
+def test_a_refusal_for_two_addresses_takes_them_in_one_order():
+    """Two orders naming the same two addresses, each its own way round,
+    would otherwise wait for each other for ever."""
+    taken = []
+    with patch.object(
+        optout, "opt_out_hashed", side_effect=lambda h, *a, **k: taken.append(h)
+    ):
+        for pair in (("a@x.gr", "b@x.gr"), ("b@x.gr", "a@x.gr")):
+            refuse_marketing_without_consent(
+                *pair, source=EmailOptOut.Source.CHECKOUT
+            )
+
+    assert taken[:2] == taken[2:]
+    assert len(set(taken)) == 2
+
+
 def test_unsubscribing_from_everything_again_is_a_new_choice(client, user):
     optout.opt_out(
         user.email, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.ACCOUNT

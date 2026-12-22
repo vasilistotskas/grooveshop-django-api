@@ -1973,8 +1973,8 @@ msgstr "An email address is required for guest alerts."
 msgid "An email address was removed from your account"
 msgstr "An email address was removed from your account"
 
-msgid "An email type, or * for every marketing type."
-msgstr "An email type, or * for every marketing type."
+msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
+msgstr "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 
 msgid "An error occurred while processing your request."
 msgstr "An error occurred while processing your request."
@@ -5436,6 +5436,9 @@ msgstr "Every email your store sends. Switch one off and your store stops sendin
 msgid "Every gift card linked to my account, in one list"
 msgstr "Every gift card linked to my account, in one list"
 
+msgid "Every marketing email"
+msgstr "Every marketing email"
+
 msgid "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 msgstr "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 
@@ -8025,6 +8028,9 @@ msgstr "Human-readable reason for the stock change, when it has no reason code"
 msgid "Hurry — popular items may sell out quickly!"
 msgstr "Hurry — popular items may sell out quickly!"
 
+msgid "I do not want emails about similar products and offers"
+msgstr "I do not want emails about similar products and offers"
+
 msgid "I have saved them, continue"
 msgstr "I have saved them, continue"
 
@@ -9372,6 +9378,9 @@ msgstr "Marketing Opted Out At"
 
 msgid "Marketing email"
 msgstr "Marketing email"
+
+msgid "Marketing emails the customer did not ask for"
+msgstr "Marketing emails the customer did not ask for"
 
 msgid "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
 msgstr "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
@@ -13178,6 +13187,9 @@ msgstr "Refunds"
 msgid "Refunds with an unknown outcome"
 msgstr "Refunds with an unknown outcome"
 
+msgid "Refused marketing email"
+msgstr "Refused marketing email"
+
 msgid "Refused silently: unprinted labels"
 msgstr "Refused silently: unprinted labels"
 
@@ -14791,6 +14803,9 @@ msgstr "Sign-in code"
 msgid "Sign-in is temporarily unavailable, try again shortly."
 msgstr "Sign-in is temporarily unavailable, try again shortly."
 
+msgid "Sign-up"
+msgstr "Sign-up"
+
 msgid "Signed Data Fingerprint"
 msgstr "Signed Data Fingerprint"
 
@@ -16052,6 +16067,9 @@ msgstr "The bounce type and sub-type; never an address."
 
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "The buyer accepts the store's terms of use and privacy policy. Must be true."
+
+msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
+msgstr "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
 
 msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 msgstr "The buyer's personal data on this order was erased, so its statements can no longer take a note."

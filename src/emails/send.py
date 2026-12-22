@@ -170,7 +170,7 @@ def _send_to(
     attachments: Sequence[Attachment],
     ref: uuid.UUID | None,
 ) -> Delivery:
-    if optout.is_opted_out(recipient.address, email_type):
+    if optout.is_declined_by(recipient, email_type):
         return _skip(email_type, Status.SKIPPED_OPTED_OUT, recipient=recipient)
     blocked_by = suppression.blocking(recipient.address, email_type)
     if blocked_by is not None:

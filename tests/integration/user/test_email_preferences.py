@@ -12,11 +12,19 @@ from rest_framework.test import APIClient
 
 from emails import optout
 from emails.gates import FeatureGate
-from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
+from emails.models import (
+    EVERY_MARKETING_TYPE,
+    MARKETING_WITHOUT_CONSENT,
+    EmailOptOut,
+    EmailSwitch,
+)
 from emails.registry import registry
 from tests.utils.emails import open_email_gates  # noqa: F401
 from user.factories.account import UserAccountFactory
-from user.services.subscription import opt_out_of_marketing
+from user.services.subscription import (
+    opt_out_of_marketing,
+    refuse_marketing_without_consent,
+)
 
 pytestmark = [
     pytest.mark.django_db,
@@ -25,6 +33,12 @@ pytestmark = [
 
 RESTOCK = "product.restock_alert"
 PRICE_DROP = "product.price_drop_alert"
+REVIEW = "order.review_request"
+REENGAGEMENT = "user.reengagement"
+REMINDER = "cart.checkout_abandoned"
+#: What a store sends without asking first, stated here and not read off the
+#: types, so a type that changes its basis fails.
+UNASKED = {REVIEW, REENGAGEMENT, REMINDER}
 
 
 def _marketing_keys() -> set[str]:
@@ -179,6 +193,82 @@ def test_enabling_the_last_row_clears_the_flag(client, user):
     assert user.marketing_opted_out_at is None
 
 
+class TestAfterRefusingMailSentWithoutConsent:
+    @pytest.fixture(autouse=True)
+    def _refused(self, user):
+        refuse_marketing_without_consent(
+            user.email, source=EmailOptOut.Source.CHECKOUT
+        )
+
+    def test_the_page_shows_those_types_off_and_the_asked_for_on(self, client):
+        state = _state(client.get(_url()))
+
+        assert {k for k, enabled in state.items() if not enabled} == UNASKED
+
+    def test_one_can_be_turned_back_on_without_the_others(self, client, user):
+        response = _patch(client, **{REVIEW: True})
+
+        state = _state(response)
+        assert {k for k, enabled in state.items() if not enabled} == (
+            UNASKED - {REVIEW}
+        )
+        assert _keys(user.email) == UNASKED - {REVIEW}
+        assert set(EmailOptOut.objects.values_list("source", flat=True)) == {
+            EmailOptOut.Source.CHECKOUT
+        }
+
+    def test_declining_one_of_them_adds_nothing(self, client, user):
+        _patch(client, **{REVIEW: False})
+
+        assert _keys(user.email) == {MARKETING_WITHOUT_CONSENT}
+
+    def test_declining_mail_they_asked_for_is_recorded(self, client, user):
+        _patch(client, **{RESTOCK: False})
+
+        assert _keys(user.email) == {MARKETING_WITHOUT_CONSENT, RESTOCK}
+
+    def test_accepting_mail_they_asked_for_leaves_the_refusal(
+        self, client, user
+    ):
+        _patch(client, **{RESTOCK: False})
+        _patch(client, **{RESTOCK: True})
+
+        assert _keys(user.email) == {MARKETING_WITHOUT_CONSENT}
+
+    @pytest.mark.parametrize("key", [REVIEW, RESTOCK])
+    def test_under_the_every_type_row_too_only_the_one_comes_back(
+        self, client, user, key
+    ):
+        """Both rows, and a row of a type's own: one type is let through and
+        every other choice stands."""
+        optout.opt_out(user.email, PRICE_DROP, source=EmailOptOut.Source.LINK)
+        opt_out_of_marketing(
+            optout.address_hash(user.email),
+            account_pk=user.pk,
+            source=EmailOptOut.Source.LINK,
+        )
+
+        response = _patch(client, **{key: True})
+
+        assert response.status_code == status.HTTP_200_OK
+        assert [k for k, on in _state(response).items() if on] == [key]
+
+    def test_refusing_again_turns_them_all_off_again(self, client, user):
+        _patch(client, **{REVIEW: True})
+
+        refuse_marketing_without_consent(
+            user.email, source=EmailOptOut.Source.CHECKOUT
+        )
+
+        state = _state(client.get(_url()))
+        assert {k for k, enabled in state.items() if not enabled} == UNASKED
+
+    def test_the_account_flag_is_not_set(self, user):
+        """It means every marketing email."""
+        user.refresh_from_db()
+        assert user.marketing_opted_out_at is None
+
+
 def test_declining_under_the_every_type_row_adds_nothing(client, user):
     optout.opt_out(
         user.email, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK
@@ -228,7 +318,14 @@ def test_a_customer_changes_only_their_own_address(client, user):
 
 
 @pytest.mark.parametrize(
-    "key", ["order.shipped", "newsletter.confirmation", "no.such.type", "*"]
+    "key",
+    [
+        "order.shipped",
+        "newsletter.confirmation",
+        "no.such.type",
+        EVERY_MARKETING_TYPE,
+        MARKETING_WITHOUT_CONSENT,
+    ],
 )
 def test_a_key_that_is_not_marketing_is_a_400(client, user, key):
     response = _patch(client, **{key: False})

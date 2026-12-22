@@ -33,9 +33,14 @@ from core.utils.tenant_urls import (
     get_tenant_api_base_url,
     get_tenant_frontend_url,
 )
-from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
+from emails.models import (
+    EVERY_MARKETING_TYPE,
+    MARKETING_WITHOUT_CONSENT,
+    EmailOptOut,
+)
+from emails.recipients import Recipient
 from emails.registry import UnknownEmailType, registry
-from emails.types import EmailType
+from emails.types import EmailType, MarketingBasis
 
 TOKEN_SALT = "emails.optout"
 #: A link in a mail that sits in an inbox for months must still work
@@ -63,20 +68,56 @@ def address_hash(address: str) -> str:
 
 def _takes_opt_out(type_key: str) -> bool:
     return (
-        type_key == EVERY_MARKETING_TYPE
+        type_key in (EVERY_MARKETING_TYPE, MARKETING_WITHOUT_CONSENT)
         or registry.get(type_key).opt_out_applies
     )
 
 
-def is_opted_out(address: str, email_type: EmailType) -> bool:
-    """Whether *address* declined this type, or every marketing type. Never
-    true for a type that takes no opt-out."""
+def sent_without_consent(email_type: EmailType) -> bool:
+    """Whether ``MARKETING_WITHOUT_CONSENT`` covers the type."""
+    return email_type.basis is MarketingBasis.EXISTING_CUSTOMER
+
+
+def covering_keys(email_type: EmailType) -> frozenset[str]:
+    """The ``EmailOptOut.type_key`` values that stop *email_type*: its own,
+    ``*`` and, for a type sent without consent, the scope of those. Empty
+    for a type that takes no opt-out."""
     if not email_type.opt_out_applies:
-        return False
-    return EmailOptOut.objects.filter(
-        address_hash=address_hash(address),
-        type_key__in=[email_type.key, EVERY_MARKETING_TYPE],
-    ).exists()
+        return frozenset()
+    keys = {email_type.key, EVERY_MARKETING_TYPE}
+    if sent_without_consent(email_type):
+        keys.add(MARKETING_WITHOUT_CONSENT)
+    return frozenset(keys)
+
+
+def _declined(address: str, keys: frozenset[str]) -> bool:
+    return (
+        bool(keys)
+        and EmailOptOut.objects.filter(
+            address_hash=address_hash(address), type_key__in=keys
+        ).exists()
+    )
+
+
+def is_opted_out(address: str, email_type: EmailType) -> bool:
+    """Whether *address* declined this type, by itself or with others. Never
+    true for a type that takes no opt-out."""
+    return _declined(address, covering_keys(email_type))
+
+
+def is_consent_withdrawn(address: str, email_type: EmailType) -> bool:
+    """:func:`is_opted_out` for an address that asked for this very mail:
+    refusing the mail sent without consent says nothing about it."""
+    return _declined(
+        address, covering_keys(email_type) - {MARKETING_WITHOUT_CONSENT}
+    )
+
+
+def is_declined_by(recipient: Recipient, email_type: EmailType) -> bool:
+    """Whether an opt-out keeps the mail from *recipient*."""
+    if recipient.consented:
+        return is_consent_withdrawn(recipient.address, email_type)
+    return is_opted_out(recipient.address, email_type)
 
 
 def _record(

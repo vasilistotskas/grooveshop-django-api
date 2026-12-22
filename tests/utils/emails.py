@@ -24,7 +24,7 @@ from django.db import connection
 from emails.gates import CarrierGate, FeatureGate, ScheduleGate, StoreSwitchGate
 from emails.recipients import Recipient
 from emails.registry import registry
-from emails.types import Audience, EmailType, Kind
+from emails.types import Audience, EmailType, Kind, MarketingBasis
 
 TEMPLATE_ROOT = Path(__file__).resolve().parent.parent / "templates"
 PROBE_TEMPLATES = "emails_test/probe"
@@ -66,6 +66,8 @@ def probe(key: str = "probe.notice", **overrides) -> EmailType:
         "recipients": lambda obj: [Recipient(obj.email, obj.language)],
         **overrides,
     }
+    if fields["kind"] is Kind.MARKETING:
+        fields.setdefault("basis", MarketingBasis.EXISTING_CUSTOMER)
     return EmailType(**fields)
 
 

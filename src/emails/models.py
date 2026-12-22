@@ -7,7 +7,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from simple_history.models import HistoricalRecords
 
 from core.models import TimeStampMixinModel, UUIDModel
-from emails.registry import UnknownEmailType, registry
+from emails.registry import UnknownEmailType, registry, type_title
 from emails.status import Status
 from emails.types import KEY_MAX_LENGTH, SUBJECT_MAX_LENGTH
 from tenant.staff_actors import (
@@ -18,6 +18,10 @@ from tenant.staff_actors import (
 
 #: The ``EmailOptOut.type_key`` that covers every marketing type.
 EVERY_MARKETING_TYPE = "*"
+#: The ``EmailOptOut.type_key`` that covers every marketing type sent without
+#: the recipient's consent (``MarketingBasis.EXISTING_CUSTOMER``), the types
+#: added later included. No email type can have it as its key.
+MARKETING_WITHOUT_CONSENT = "*without_consent"
 
 EMAIL_TYPE_REQUIRED = "email_type_required"
 UNKNOWN_EMAIL_TYPE = "unknown_email_type"
@@ -85,7 +89,8 @@ class EmailSwitch(TimeStampMixinModel):
 
 
 class EmailOptOut(TimeStampMixinModel):
-    """A recipient who no longer wants one marketing type, or all of them.
+    """A recipient who does not want one marketing type, every marketing
+    type, or every one they did not ask for.
 
     Keyed by a hash of the address (``emails.optout.address_hash``), so the
     table holds no address and survives the person's account.
@@ -97,12 +102,18 @@ class EmailOptOut(TimeStampMixinModel):
         ACCOUNT = "account", _("Account preferences")
         STAFF = "staff", _("Store staff")
         COMPLAINT = "complaint", _("Spam complaint")
+        CHECKOUT = "checkout", _("Checkout")
+        SIGNUP = "signup", _("Sign-up")
 
     address_hash = models.CharField(_("Address hash"), max_length=64)
     type_key = models.CharField(
         _("Email type"),
         max_length=KEY_MAX_LENGTH,
-        help_text=_("An email type, or * for every marketing type."),
+        help_text=_(
+            "An email type, * for every marketing type, or "
+            "*without_consent for every marketing type sent without the "
+            "recipient's consent."
+        ),
     )
     source = models.CharField(
         _("Source"), max_length=16, choices=Source.choices
@@ -121,6 +132,15 @@ class EmailOptOut(TimeStampMixinModel):
 
     def __str__(self) -> str:
         return self.type_key
+
+    @property
+    def covers(self) -> str:
+        """What the row stops, for a person to read."""
+        if self.type_key == EVERY_MARKETING_TYPE:
+            return str(_("Every marketing email"))
+        if self.type_key == MARKETING_WITHOUT_CONSENT:
+            return str(_("Marketing emails the customer did not ask for"))
+        return type_title(self.type_key)
 
 
 class EmailProvider(models.TextChoices):

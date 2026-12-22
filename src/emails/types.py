@@ -62,6 +62,21 @@ class Kind(StrEnum):
     MARKETING = "marketing"
 
 
+class MarketingBasis(StrEnum):
+    """What allows a store to send a marketing type (Law 3471/2006 art. 11).
+
+    It decides what a buyer's refusal at the checkout or the sign-up covers:
+    the mail they never asked for (``emails.models.MARKETING_WITHOUT_CONSENT``),
+    never the mail they did.
+    """
+
+    #: The recipient asked for this very mail.
+    CONSENT = "consent"
+    #: Art. 11(3): a customer may be written to about similar products
+    #: without being asked first, as long as they can refuse.
+    EXISTING_CUSTOMER = "existing_customer"
+
+
 class Owner(StrEnum):
     """Which admin lists the type, and from which schema it is sent."""
 
@@ -90,6 +105,8 @@ class EmailType:
     area: str
     audience: Audience
     kind: Kind
+    #: Stated by every marketing type, and by no other.
+    basis: MarketingBasis | None = None
     owner: Owner = Owner.STORE
     #: Legally or functionally required: never switchable, no opt-out.
     required: bool = False
@@ -128,6 +145,13 @@ class EmailType:
             )
         if self.required and self.kind is Kind.MARKETING:
             problems.append("marketing mail cannot be required")
+        if self.kind is Kind.MARKETING and self.basis is None:
+            problems.append(
+                "marketing mail states its basis (MarketingBasis): the "
+                "recipient's consent, or the rule for existing customers"
+            )
+        if self.kind is not Kind.MARKETING and self.basis is not None:
+            problems.append("only marketing mail has a basis")
         if self.owner is Owner.PLATFORM and self.audience is Audience.CUSTOMER:
             problems.append("a platform type cannot be sent to customers")
         if self.to_store_inboxes and (

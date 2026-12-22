@@ -25,18 +25,18 @@ from rest_framework.test import APIClient
 
 from cart import checkout_reminder
 from cart.agent_token import mint_cart_token
-from cart.checkout_reminder import HOURS_SETTING
 from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart, CheckoutVisit
+from cart.reminder_switch import HOURS_SETTING, REMINDER_EMAIL
 from cart.tasks import purge_ended_checkout_visits
-from emails.models import EmailLog, EmailProvider
+from emails import optout
+from emails.models import EmailLog, EmailOptOut, EmailProvider
 from emails.transport import Receipt
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models import Order
 from order.tasks.periodic import send_checkout_abandonment_emails
-from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.checkout import priced
@@ -48,15 +48,17 @@ from tests.utils.checkout_quote import (
     _post_quote,
 )
 from tests.utils.checkout_reminders import (
+    bought_before,
     left_checkout,
+    past_order,
     set_reminder_hours,
-    subscribed_to_newsletter,
 )
 from tests.utils.concurrency import in_thread, race
 from tests.utils.legal import checkout_acceptance
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
-from user.models.subscription import UserSubscription
+from user.factories.subscription import SubscriptionTopicFactory
+from user.models.subscription import SubscriptionTopic, UserSubscription
 
 pytestmark = pytest.mark.django_db
 
@@ -72,7 +74,7 @@ def steps():
 @pytest.fixture
 def shopper():
     user = UserAccountFactory(num_addresses=0, language_code="en")
-    subscribed_to_newsletter(user)
+    bought_before(user)
     return user
 
 
@@ -110,18 +112,6 @@ def later(visit: CheckoutVisit, **delta) -> None:
         last_sent_at=visit.last_sent_at and visit.last_sent_at - passed,
     )
     EmailLog.objects.update(sent_at=F("sent_at") - passed)
-
-
-def past_order(user, **fields) -> None:
-    """An order *user* placed a month ago, to be paid to the courier."""
-    order = OrderFactory(
-        num_order_items=0,
-        user=user,
-        email=user.email,
-        pay_way=PayWayFactory(settlement=PaySettlement.COURIER_CASH),
-    )
-    Order.objects.filter(pk=order.pk).update(created_at=ago(days=30), **fields)
-    mail.outbox.clear()
 
 
 class TestWhenEachStepGoesOut:
@@ -244,13 +234,13 @@ class TestWhenEachStepGoesOut:
 
 
 class TestWhoMayGetOne:
-    """Law 3471/2006 art. 11(3): a customer, or recorded consent."""
+    """Law 3471/2006 art. 11(3): an account only once it bought here."""
 
     @pytest.fixture
     def shopper(self):
         return UserAccountFactory(num_addresses=0, language_code="en")
 
-    def test_an_account_that_neither_bought_nor_asked_gets_none(self, cart):
+    def test_an_account_that_never_bought_gets_none(self, cart):
         left_checkout(cart)
         assert run() == 0
 
@@ -287,24 +277,26 @@ class TestWhoMayGetOne:
 
         assert run() == 0
 
-    @pytest.mark.parametrize("status", UserSubscription.SubscriptionStatus)
-    def test_only_an_active_newsletter_subscription_is_consent(
-        self, cart, status
-    ):
-        subscription = subscribed_to_newsletter(cart.user)
-        UserSubscription.objects.filter(pk=subscription.pk).update(
-            status=status
+    def test_a_newsletter_subscription_makes_nobody_a_customer(self, cart):
+        """Its consent is to news and offers, not to a message about the
+        cart."""
+        UserSubscription.objects.create(
+            user=cart.user,
+            topic=SubscriptionTopicFactory(
+                category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+                is_default=False,
+            ),
+            status=UserSubscription.SubscriptionStatus.ACTIVE,
         )
         left_checkout(cart)
 
-        assert run() == int(
-            status == UserSubscription.SubscriptionStatus.ACTIVE
-        )
+        assert run() == 0
 
-    def test_a_subscription_to_another_topic_is_not(self, cart):
-        subscription = subscribed_to_newsletter(cart.user)
-        subscription.topic.category = "ACCOUNT"
-        subscription.topic.save()
+    def test_an_opt_out_wins_over_a_purchase(self, cart):
+        bought_before(cart.user)
+        optout.opt_out(
+            cart.user.email, REMINDER_EMAIL, source=EmailOptOut.Source.LINK
+        )
         left_checkout(cart)
 
         assert run() == 0
@@ -314,7 +306,7 @@ class TestWhoMayGetOne:
         assert run() == 0
 
     def test_no_account_holder_does_while_the_store_has_no_accounts(self, cart):
-        subscribed_to_newsletter(cart.user)
+        bought_before(cart.user)
         switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
         left_checkout(cart)
 
@@ -366,7 +358,7 @@ class TestWhatTheEmailOffers:
 class TestAnOrderEndsIt:
     def test_an_order_placed_between_the_steps(self):
         checkout = _checkout()
-        subscribed_to_newsletter(checkout.user)
+        bought_before(checkout.user)
         # What stays in the cart keeps the cart: the order still ends it.
         visit = left_checkout(checkout.cart, hours_ago=2)
         assert run() == 1
@@ -381,7 +373,7 @@ class TestAnOrderEndsIt:
         sequence: placed, returned by the same checkout made again, and for
         as long as it can be paid."""
         checkout = _checkout()
-        subscribed_to_newsletter(checkout.user)
+        bought_before(checkout.user)
         viva = PayWayFactory.create_online_payment("viva_wallet")
         acceptance = checkout_acceptance()
 
@@ -462,7 +454,7 @@ class TestAFailedSend:
             call.kwargs["message_ref"] for call in deliver.call_args_list
         ]
         assert first == second
-        assert EmailLog.objects.get().uuid == first
+        assert EmailLog.objects.get(type_key=REMINDER_EMAIL).uuid == first
 
     def test_a_new_address_is_another_delivery(self, cart):
         """Taken for the first one, it would be "sent" and never leave."""
@@ -488,7 +480,7 @@ class TestAFailedSend:
         later(visit, hours=22)
         assert run() == 1
 
-        assert EmailLog.objects.count() == 2
+        assert EmailLog.objects.filter(type_key=REMINDER_EMAIL).count() == 2
 
     def test_a_refused_address_is_not(self, cart):
         visit = left_checkout(cart)
@@ -504,7 +496,7 @@ class TestAFailedSend:
 
     def test_one_carts_failure_never_keeps_the_mail_from_the_next(self, cart):
         other = UserAccountFactory(num_addresses=0, language_code="en")
-        subscribed_to_newsletter(other)
+        bought_before(other)
         left_checkout(cart, hours_ago=4)
         left_checkout(CartFactory(user=other, num_cart_items=0), hours_ago=3)
         from_real = checkout_reminder.offered_lines

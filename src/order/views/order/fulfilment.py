@@ -256,7 +256,9 @@ class OrderFulfilmentMixin:
 
         order = self.get_object()
 
-        label_bytes = ShippingService.fetch_label_bytes(order)
+        label_bytes = ShippingService.fetch_label_bytes(
+            order, by_store_staff=is_store_staff(request.user)
+        )
         if label_bytes is None:
             raise NotFound(
                 _("No carrier shipment found for this order."),

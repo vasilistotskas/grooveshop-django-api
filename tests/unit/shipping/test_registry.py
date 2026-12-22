@@ -30,7 +30,7 @@ class _DummyCarrier(ShippingCarrierInterface):
     def has_label(self, shipment) -> bool:
         return False
 
-    def fetch_label_bytes(self, shipment) -> bytes:
+    def fetch_label_bytes(self, shipment, *, by_store_staff) -> bytes:
         return b""
 
     def fetch_tracking_events(self, shipment) -> list[dict[str, Any]]:

@@ -8,9 +8,11 @@ from io import BytesIO
 from typing import Any
 
 from django.core import cache as django_cache
+from django.db import DatabaseError
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 
+from core import store_settings
 from shipping_acs import client as acs_client
 from shipping_acs import config as acs_config
 from shipping_acs.exceptions import AcsAPIError
@@ -27,8 +29,26 @@ class AcsDocuments:
     delivery."""
 
     @classmethod
-    def fetch_label_bytes(cls, shipment: AcsShipment) -> bytes:
-        """Return the PDF label bytes for ``shipment``, cached for 1h.
+    def fetch_label_bytes(
+        cls, shipment: AcsShipment, *, by_store_staff: bool
+    ) -> bytes:
+        """One voucher's label PDF, as a single download gets it.
+
+        A download by the store's staff marks the voucher printed, unless
+        the store turned ``ACS_SINGLE_DOWNLOAD_MARKS_PRINTED`` off: then
+        only :meth:`fetch_labels_pdf`, the bulk print, does. A customer's
+        download never marks it: "printed" means the store printed it.
+        """
+        pdf = cls._label_pdf(shipment)
+        if by_store_staff and store_settings.store_setting(
+            "ACS_SINGLE_DOWNLOAD_MARKS_PRINTED"
+        ):
+            cls._mark_label_printed(shipment)
+        return pdf
+
+    @classmethod
+    def _label_pdf(cls, shipment: AcsShipment) -> bytes:
+        """The PDF label bytes for ``shipment``, cached for 1h.
 
         The print layout (thermal vs. laser) comes from the ACS
         provider metadata via :func:`acs_config.print_type` so ops
@@ -48,27 +68,20 @@ class AcsDocuments:
         cache_key = f"acs:label:{shipment.voucher_no}:pt{pt}"
         cached = django_cache.cache.get(cache_key)
         if cached:
-            # Stamp on the cache-hit path too: the entry may predate the
-            # column, and a warm cache must not leave a printed voucher
-            # looking unprinted for the rest of the hour.
-            cls._mark_label_printed(shipment)
             return cached
 
         pdf = acs_client.AcsClient().print_voucher(
             shipment.voucher_no, print_type=pt
         )
         django_cache.cache.set(cache_key, pdf, timeout=_LABEL_CACHE_TTL)
-        cls._mark_label_printed(shipment)
         return pdf
 
     @staticmethod
     def _mark_label_printed(shipment: AcsShipment) -> None:
-        """Record that ACS_Print_Voucher has run for this voucher.
+        """Record that the store printed this voucher's label.
 
-        Every label download in the codebase funnels through
-        ``fetch_label_bytes`` (admin action, order API, carrier
-        adapter), so this is the one choke point where "the merchant
-        printed it" is observable. Idempotent — the first print wins and
+        Reached from the bulk print and, unless the store turned it off,
+        from a staff member's single download. Idempotent — the first print wins and
         later views are free.
         """
         if shipment.label_printed_at is not None:
@@ -79,13 +92,13 @@ class AcsDocuments:
     @classmethod
     def fetch_labels_pdf(
         cls, shipments: Iterable[AcsShipment]
-    ) -> tuple[bytes, list[dict[str, Any]]]:
+    ) -> tuple[bytes, list[dict[str, Any]], list[str]]:
         """Merge the labels for ``shipments`` into one printable PDF.
 
         ACS has no bulk print — ``ACS_Print_Voucher`` takes a single
         ``Voucher_No``, and no other alias in the manual prints more
         than one — so this is N calls, each already cached for an hour
-        by :meth:`fetch_label_bytes`, concatenated on our side. One file
+        by :meth:`_label_pdf`, concatenated on our side. One file
         is one print job on the thermal roll, which is the point: ACS
         refuses the daily manifest while ANY voucher on it is unprinted,
         so "print everything outstanding" is the operation that actually
@@ -95,12 +108,14 @@ class AcsDocuments:
         A voucher that fails is collected and reported, never raised.
         One bad row must not stop the others from printing — that is the
         exact failure shape this whole path exists to avoid. Returns
-        ``(pdf_bytes, failures)``; ``pdf_bytes`` is empty only when every
-        voucher failed.
+        ``(pdf_bytes, failures, unmarked)``; ``pdf_bytes`` is empty only
+        when every voucher failed. ``unmarked`` holds the voucher numbers
+        that are in the file but could not be saved as printed.
         """
 
         writer = PdfWriter()
         failures: list[dict[str, Any]] = []
+        unmarked: list[str] = []
 
         for shipment in shipments:
             if not shipment.voucher_no:
@@ -114,8 +129,14 @@ class AcsDocuments:
                 )
                 continue
             try:
-                pdf = cls.fetch_label_bytes(shipment)
-                for page in PdfReader(BytesIO(pdf)).pages:
+                pdf = cls._label_pdf(shipment)
+                pages = PdfReader(BytesIO(pdf)).pages
+                if not pages:
+                    raise AcsAPIError(
+                        alias="ACS_Print_Voucher",
+                        error_message="The label PDF has no pages.",
+                    )
+                for page in pages:
                     writer.add_page(page)
             except Exception as exc:
                 logger.exception(
@@ -132,9 +153,23 @@ class AcsDocuments:
                         "error": str(exc),
                     }
                 )
+                continue
+            # Only a label that is in the file is marked. A save that fails
+            # leaves it in the file and unmarked, which is not a failure to
+            # print it.
+            try:
+                cls._mark_label_printed(shipment)
+            except DatabaseError:
+                logger.exception(
+                    "fetch_labels_pdf: voucher %s (order #%s) is in the file "
+                    "but could not be marked printed",
+                    shipment.voucher_no,
+                    shipment.order_id,
+                )
+                unmarked.append(shipment.voucher_no)
 
         if not writer.pages:
-            return b"", failures
+            return b"", failures, unmarked
 
         buffer = BytesIO()
         writer.write(buffer)
@@ -143,7 +178,7 @@ class AcsDocuments:
             len(writer.pages),
             len(failures),
         )
-        return buffer.getvalue(), failures
+        return buffer.getvalue(), failures, unmarked
 
     @classmethod
     def fetch_pickup_list_pdf(cls, pickup_list: AcsPickupList) -> bytes:

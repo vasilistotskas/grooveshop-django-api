@@ -6962,6 +6962,9 @@ msgstr "Footer"
 msgid "Footer text"
 msgstr "Footer text"
 
+msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, each quantity capped at the stock, as at sign-in, and the link's cart is gone. Its coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
+msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, each quantity capped at the stock, as at sign-in, and the link's cart is gone. Its coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
+
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -8190,9 +8193,6 @@ msgstr "If you didn't request this subscription, you can safely ignore this emai
 
 msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 msgstr "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
-
-msgid "If you have an account and are subscribed to the store's newsletter: with the consent you gave for it (Article 6(1)(a) GDPR)."
-msgstr "If you have an account and are subscribed to the store's newsletter: with the consent you gave for it (Article 6(1)(a) GDPR)."
 
 msgid "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
 msgstr "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
@@ -14354,8 +14354,8 @@ msgstr "Sent once, shortly before an unused gift card expires."
 msgid "Sent to a customer who has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
 
-msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
-msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store or is subscribed to its newsletter, or to a guest who ticked the box at the checkout."
+msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
+msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 
 msgid "Sent to confirm a subscription before it starts (double opt-in)."
 msgstr "Sent to confirm a subscription before it starts (double opt-in)."
@@ -15662,6 +15662,9 @@ msgstr "Tags"
 msgid "Take back a guest's consent to checkout reminders"
 msgstr "Take back a guest's consent to checkout reminders"
 
+msgid "Take over the guest cart a link names"
+msgstr "Take over the guest cart a link names"
+
 msgid "Taken back after a refund"
 msgstr "Taken back after a refund"
 
@@ -16114,6 +16117,12 @@ msgstr[1] "The cart itself: if you shop without an account, it is deleted once i
 msgid "The cart ships free as it is: ``price`` is 0."
 msgstr "The cart ships free as it is: ``price`` is 0."
 
+msgid "The cart the link names."
+msgstr "The cart the link names."
+
+msgid "The cart the shopper goes on with, their own or the link's, as returned by the cart detail endpoint. Keep its uuid for X-Cart-Id."
+msgstr "The cart the shopper goes on with, their own or the link's, as returned by the cart detail endpoint. Keep its uuid for X-Cart-Id."
+
 msgid "The cart token is invalid or has expired."
 msgstr "The cart token is invalid or has expired."
 
@@ -16369,8 +16378,8 @@ msgstr "The gift for this code is not available right now"
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 
-msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
-msgstr "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when nothing is kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgid "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when it is not kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
+msgstr "The guest at the checkout ticked the marketing box: keep the email address and the consent, and send the store's checkout reminders to it if no order follows. Send it when the box is ticked with a valid address, and again when the address changes. ``consentText`` is the sentence the guest was shown, composed by the storefront's server, never sent by the browser. The address is deleted with the order, after the last reminder, or when the reminders' time is over. Answers 204 whatever the address, also when it is not kept because its owner opted out, it was reminded in the last 30 days, or the store sends no reminders. A signed-in shopper is refused (``guest_cart_required``)."
 
 msgid "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
 msgstr "The guest unticked the marketing box: the address and the consent are deleted. Answers 204 also when there was none."
@@ -16998,8 +17007,8 @@ msgstr "The shopper's Google Analytics identity, sent only when they accepted an
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 
-msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
-msgstr "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store pays nothing for referrals."
+msgid "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store gives the invited friend no points."
+msgstr "The signed-in shopper's code, the link to share and what it has earned. 404 with the code referral_off while the store gives the invited friend no points."
 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
@@ -17274,6 +17283,10 @@ msgstr "These regions are not in the zone's country: %(regions)s"
 
 msgid "These system components failed their health checks:"
 msgstr "These system components failed their health checks:"
+
+#, python-format
+msgid "These vouchers are in the file but could not be marked as printed: %(vouchers)s"
+msgstr "These vouchers are in the file but could not be marked as printed: %(vouchers)s"
 
 msgid "Third Floor"
 msgstr "Third Floor"
@@ -19115,9 +19128,6 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
 
-msgid "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
-msgstr "When ACS_Print_Voucher was last run for this voucher. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, and that state lives on ACS's side — this column is the local mirror so unprinted vouchers are visible BEFORE the 16:30 manifest run rejects them. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
-
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 
@@ -19180,6 +19190,9 @@ msgstr "When the export can no longer be downloaded."
 
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."
+
+msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
+msgstr "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
@@ -19265,6 +19278,9 @@ msgstr "Where you looked for a voucher of this order at ACS. Kept on the order."
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 
+msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
+msgstr "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
+
 msgid "Whether a live promotion waives the shipping cost"
 msgstr "Whether a live promotion waives the shipping cost"
 
@@ -19327,6 +19343,9 @@ msgstr "Whether this comment is a reply to another comment"
 
 msgid "Whether this country has any Region rows. Most of the full ISO 3166-1 seed doesn't — the storefront uses this to decide whether the address form's region field is shown at all for the selected country, rather than unconditionally requiring one."
 msgstr "Whether this country has any Region rows. Most of the full ISO 3166-1 seed doesn't — the storefront uses this to decide whether the address form's region field is shown at all for the selected country, rather than unconditionally requiring one."
+
+msgid "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when the stock left no room for more."
+msgstr "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when the stock left no room for more."
 
 msgid "Whether this tenant's Viva credentials are live (demo otherwise). There is NO settings fallback: unset is read as demo, so a live merchant MUST set this explicitly or real payments are sent to the Viva demo environment."
 msgstr "Whether this tenant's Viva credentials are live (demo otherwise). There is NO settings fallback: unset is read as demo, so a live merchant MUST set this explicitly or real payments are sent to the Viva demo environment."

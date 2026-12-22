@@ -484,11 +484,16 @@ caller:
     `PaymentSettlementService.handle_payment_succeeded` locks it itself, so no path can
     lock the order first. A guest who signs in while a payment page is open
     has the guest cart merged into their own and deleted
-    (`CartService.merge_carts`); the guest's orders still awaiting an online
+    (`CartService.merge_carts`, as a link's cart is merged into the
+    shopper's own by `CartService.claim`); the guest's orders still awaiting an online
     payment move to the merged cart with the stock holds (their
     `cart_snapshot.cart_uuid`, under both cart locks, then the order locks),
     so the settlement clears the paid lines from the cart the shopper now has
-    and a repeat checkout is judged against them.
+    and a repeat checkout is judged against them. The merged cart
+    keeps its own coupon unless that one would block its order, and only then,
+    or with none, takes the other cart's if that one would not
+    (`CouponService.merge`: `blocking_rejections` on the merged lines, for the
+    kept cart's owner).
   - **The stock.** The storefront reserves before every order
     (`StockReservations.reserve_cart_stock`), and only the creation can tell a
     repeat from a new order, so every checkout is held against the stock as it

@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
+from django.core import mail
 from django.utils import timezone
 from extra_settings.models import Setting
 
-from cart.checkout_reminder import HOURS_SETTING
 from cart.factories.item import CartItemFactory
-from cart.models import Cart, CheckoutVisit
+from cart.models import Cart, CheckoutVisit, ReminderConsent
+from cart.reminder_switch import HOURS_SETTING
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
+from order.models import Order
+from pay_way.enum.settlement import PaySettlement
+from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
-from user.factories.subscription import SubscriptionTopicFactory
-from user.models.subscription import SubscriptionTopic, UserSubscription
 
 
 def set_reminder_hours(*hours: int) -> None:
@@ -23,15 +27,26 @@ def set_reminder_hours(*hours: int) -> None:
     )
 
 
-def subscribed_to_newsletter(user) -> UserSubscription:
-    """*user* asked for the newsletter: marketing to them is allowed."""
-    return UserSubscription.objects.create(
+def past_order(user, **fields) -> None:
+    """An order *user* placed a month ago, to be paid to the courier."""
+    order = OrderFactory(
+        num_order_items=0,
         user=user,
-        topic=SubscriptionTopicFactory(
-            category=SubscriptionTopic.TopicCategory.NEWSLETTER,
-            is_default=False,
-        ),
-        status=UserSubscription.SubscriptionStatus.ACTIVE,
+        email=user.email,
+        pay_way=PayWayFactory(settlement=PaySettlement.COURIER_CASH),
+    )
+    Order.objects.filter(pk=order.pk).update(
+        created_at=timezone.now() - timedelta(days=30), **fields
+    )
+    mail.outbox.clear()
+
+
+def bought_before(user) -> None:
+    """*user* is a customer of the store: marketing to them is allowed."""
+    past_order(
+        user,
+        status=OrderStatus.COMPLETED,
+        payment_status=PaymentStatus.COMPLETED,
     )
 
 
@@ -60,3 +75,35 @@ def left_checkout(
         },
     )
     return visit
+
+
+def assert_only_the_tick_is_kept(cart: Cart) -> None:
+    """The visit of *cart* says that the box was ticked, and nothing about
+    the address or whoever typed it."""
+    kept = CheckoutVisit.objects.filter(cart=cart).values().get()
+    assert kept["consented_at"] is not None
+    assert {
+        name: kept[name]
+        for name in (
+            "email",
+            "address_hash",
+            "language",
+            "consent_text",
+            "consent_ip",
+            "consent_user_agent",
+            "last_step_hours",
+            "last_sent_at",
+        )
+    } == {
+        "email": "",
+        "address_hash": "",
+        "language": "",
+        "consent_text": "",
+        "consent_ip": None,
+        "consent_user_agent": "",
+        "last_step_hours": 0,
+        "last_sent_at": None,
+    }
+    assert not ReminderConsent.objects.filter(
+        sequence=kept["sequence"]
+    ).exists()

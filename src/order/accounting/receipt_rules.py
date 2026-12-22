@@ -15,7 +15,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.movement import movement_receipts_on
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
@@ -261,7 +262,7 @@ def receipt_blockers(order: Order) -> str:
         credit_allocation.allocate_order(locked)
         waiting = credit_allocation.undecided(locked)
     if waiting:
-        return credit_allocation.describe_blockers(order)
+        return credit_blockers.describe_blockers(order)
     return ""
 
 

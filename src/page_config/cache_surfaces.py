@@ -52,9 +52,11 @@ SURFACES = (
         + nuxt_functions("builderDataTargets")
         + (f"{NUXT_ROUTE_PREFIX}_:*",),
         # The legal pages list the store's payment providers and carriers
-        # (``page_config.legal_disclosures``), so a change to either purges
-        # them too.
+        # and, while the store sends them, describe its checkout reminders
+        # (``page_config.legal_disclosures``), so a change to any of them,
+        # an email switched on or off included, purges them too.
         invalidated_by=(
+            "emails.EmailSwitch",
             "page_config.ContentPage",
             "page_config.ContentPageTranslation",
             "pay_way.PayWay",

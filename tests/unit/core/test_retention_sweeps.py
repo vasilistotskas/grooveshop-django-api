@@ -273,6 +273,11 @@ _FANOUTS = [
         "purge-expired-admin-log-entries-tenants",
     ),
     (
+        "fanout_purge_unreferenced_files",
+        "core.tasks.purge_unreferenced_files",
+        "purge-unreferenced-files",
+    ),
+    (
         "fanout_purge_expired_agent_changes",
         "agent.tasks.purge_expired_agent_changes",
         "purge-expired-agent-changes",

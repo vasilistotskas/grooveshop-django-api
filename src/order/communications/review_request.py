@@ -23,7 +23,7 @@ from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 
 from core.store_settings import store_setting
-from order.emails import REVIEW_INVITING_STATUSES
+from order.emails.context import REVIEW_INVITING_STATUSES
 from order.models.history import OrderHistory
 from order.models.order import Order
 

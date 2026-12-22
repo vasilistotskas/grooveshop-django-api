@@ -130,6 +130,7 @@ class TestSuspendedStores:
         "contact.tasks.reap_unclaimed_attachments",
         "core.tasks.clear_expired_notifications_task",
         "core.tasks.purge_expired_admin_log_entries",
+        "core.tasks.purge_unreferenced_files",
         "emails.tasks.purge_expired_email_logs",
         "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
         "google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs",

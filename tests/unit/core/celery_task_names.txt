@@ -35,6 +35,7 @@ core.tasks.purge_expired_admin_log_entries
 core.tasks.purge_expired_cache_purge_logs
 core.tasks.purge_store_locales_task
 core.tasks.purge_store_pages_task
+core.tasks.purge_unreferenced_files
 core.tasks.release_due_publications_task
 core.tasks.scheduled_database_backup
 core.tasks.send_inactive_user_notifications
@@ -208,6 +209,7 @@ tenant.tasks.fanout_purge_expired_pending_payment_fees
 tenant.tasks.fanout_purge_expired_recommendation_events
 tenant.tasks.fanout_purge_unconfirmed_guest_alerts
 tenant.tasks.fanout_purge_unconfirmed_guest_subscriptions
+tenant.tasks.fanout_purge_unreferenced_files
 tenant.tasks.fanout_reap_unclaimed_attachments
 tenant.tasks.fanout_recompute_recommendation_candidates
 tenant.tasks.fanout_reconcile_acs_cod_payouts

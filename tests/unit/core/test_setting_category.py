@@ -10,6 +10,7 @@ from admin.system import setting_category
         ("CONTACT_ATTACHMENTS_RETENTION_DAYS", "Emails & Engagement"),
         ("CONTACT_EMAIL", "Emails & Engagement"),
         ("ADMIN_LOG_RETENTION_DAYS", "Admin History"),
+        ("UNREFERENCED_FILES_DELETE_ENABLED", "Uploaded files"),
     ],
 )
 def test_contact_settings_are_categorised(name, category):

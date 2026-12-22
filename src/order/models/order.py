@@ -88,6 +88,11 @@ MISMATCH_ALERTED_PAYMENTS_KEY = "payment_mismatch_alerted_ids"
 # them is told from a new charge by this list.
 PAYMENTS_AFTER_CANCEL_KEY = "payments_after_cancel"
 
+# Set in an entry of that list when the order had been paid before its cancel:
+# the late payment is then a second one, and the order was a purchase
+# (``order.closed_unpaid``).
+PAID_BEFORE_CANCEL_KEY = "paid_before_cancel"
+
 # ``Order.metadata`` key set when the buyer submitted a payment that takes
 # days to land or fail (a bank debit, ``PaymentSettlementService.
 # record_payment_submitted``): the Checkout Session it was submitted in, which

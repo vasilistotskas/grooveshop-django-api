@@ -35,10 +35,16 @@ from loyalty.services import LoyaltyService
 from loyalty.tasks import reverse_order_points
 from order.checkout import supersede
 from order.checkout.service import CheckoutService
+from order.closed_unpaid import closed_unpaid_q
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InvalidCouponError, InvalidGiftCardError
 from order.lifecycle.service import OrderLifecycleService
-from order.models.order import AMOUNT_MISMATCH_FLAG, Order
+from order.models.order import (
+    AMOUNT_MISMATCH_FLAG,
+    PAYMENTS_AFTER_CANCEL_KEY,
+    Order,
+)
+from order.payments.payment_review import PaymentReviewService
 from order.payments.service import PaymentSettlementService
 from pay_way.services import PayWayService
 from promotion.coupons import CouponError, CouponService
@@ -246,24 +252,55 @@ class TestTheUseOfAnOrderNeverPaid:
         with pytest.raises(InvalidCouponError):
             other.order()
 
+    @pytest.mark.parametrize("announced", [True, False])
     @pytest.mark.parametrize(
-        "paid",
+        "payment_status",
         [
-            {"payment_status": PaymentStatus.COMPLETED},
-            {"payment_status": PaymentStatus.REFUNDED},
+            PaymentStatus.COMPLETED,
+            PaymentStatus.REFUNDED,
+            PaymentStatus.PARTIALLY_REFUNDED,
         ],
-        ids=["paid", "paid and refunded"],
     )
-    def test_stands_when_the_order_was_paid_before_its_cancel(self, paid):
+    def test_stands_when_the_order_was_paid_before_its_cancel(
+        self, payment_status, announced
+    ):
+        """Announced or not: a paid order whose confirmation email was off
+        has no ``confirmed_at``."""
+        checkout = GuestCheckout()
+        code = _coupon(usage_limit_total=1, first_order_only=True).code
+        CouponService.apply(checkout.cart, code)
+        order = checkout.order()
+        order.confirmed_at = order.created_at if announced else None
+        order.status = OrderStatus.CANCELED
+        order.payment_status = payment_status
+        order.save()
+
+        with pytest.raises(CouponError):
+            CouponService.apply(GuestCheckout().cart, code)
+        assert PromotionRedemption.objects.counted(without=()).count() == 1
+        assert Order.objects.exclude(closed_unpaid_q()).get() == order
+
+    def test_stands_when_a_paid_orders_second_payment_lands_after(self):
         checkout = GuestCheckout()
         code = _coupon(usage_limit_total=1).code
         CouponService.apply(checkout.cart, code)
         order = checkout.order()
-        order.confirmed_at = order.created_at
-        order.status = OrderStatus.CANCELED
-        order.payment_status = paid["payment_status"]
-        order.save()
+        Order.objects.filter(pk=order.pk).update(payment_id="pi_first")
+        PaymentSettlementService.handle_payment_succeeded(
+            "pi_first", captured=order.calculate_order_total_amount()
+        )
+        order.refresh_from_db()
+        OrderLifecycleService.cancel_order(
+            order, refund_payment=False, customer_initiated=False
+        )
+        order.refresh_from_db()
+        assert PaymentReviewService.is_payment_after_cancel(order)
+        PaymentReviewService.record_payment_after_cancel(
+            order, payment_id="pi_second", payment_method="stripe"
+        )
 
+        order.refresh_from_db()
+        assert PAYMENTS_AFTER_CANCEL_KEY in order.metadata
         with pytest.raises(CouponError):
             CouponService.apply(GuestCheckout().cart, code)
 
@@ -282,6 +319,7 @@ class TestTheUseOfAnOrderNeverPaid:
         order.refresh_from_db()
         assert order.is_paid
         CouponService.apply(GuestCheckout().cart, code)
+        assert not Order.objects.exclude(closed_unpaid_q()).exists()
 
     def test_a_deleted_orders_use_stands(self):
         promotion = _coupon(usage_limit_total=1).promotion

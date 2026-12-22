@@ -2,7 +2,11 @@
 
 from django.db.models import Q
 
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import CHARGED_PAYMENT_STATUSES, OrderStatus
+from order.models.order import (
+    PAID_BEFORE_CANCEL_KEY,
+    PAYMENTS_AFTER_CANCEL_KEY,
+)
 
 
 def closed_unpaid_q(prefix: str = "") -> Q:
@@ -10,12 +14,25 @@ def closed_unpaid_q(prefix: str = "") -> Q:
     up it gave back: its coupon's use does not count, and it is nobody's
     first order.
 
-    A payment that lands after the cancel
-    (``PaymentReviewService.record_payment_after_cancel``) does not change
-    that: the order stays canceled and was never confirmed. ``prefix``
-    reaches the order from a related model (``"order__"``).
+    Read from what was paid, never from ``confirmed_at``: an order can have
+    been paid without being announced. No money was ever taken, or the only
+    money came after the cancel, which does not make it a purchase
+    (``PaymentReviewService.record_payment_after_cancel`` lists it, and says
+    when the order had been paid before). ``prefix`` reaches the order from a
+    related model (``"order__"``).
     """
     return Q(**{f"{prefix}status": OrderStatus.CANCELED}) & (
-        Q(**{f"{prefix}payment_status": PaymentStatus.CANCELED})
-        | Q(**{f"{prefix}confirmed_at__isnull": True})
+        ~Q(**{f"{prefix}payment_status__in": sorted(CHARGED_PAYMENT_STATUSES)})
+        | (
+            Q(**{f"{prefix}metadata__has_key": PAYMENTS_AFTER_CANCEL_KEY})
+            & ~Q(
+                **{
+                    f"{prefix}metadata__contains": {
+                        PAYMENTS_AFTER_CANCEL_KEY: [
+                            {PAID_BEFORE_CANCEL_KEY: True}
+                        ]
+                    }
+                }
+            )
+        )
     )

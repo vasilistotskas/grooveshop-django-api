@@ -18,7 +18,10 @@ from django.conf import settings
 from django.core.cache import cache
 
 from order.accounting.invoicing import generate_invoice
-from order.accounting.mydata import MyDataTransportError
+from order.accounting.mydata import (
+    MyDataTransportError,
+    MyDataValidationError,
+)
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
@@ -78,6 +81,46 @@ class TestTheClaim:
         assert len(aade.cancelled) == 1
         credit.refresh_from_db()
         assert credit.mydata_status == MyDataStatus.CANCELED
+
+    def test_a_cancel_whose_answer_was_lost_is_recorded_by_the_next(self):
+        """AADE refuses the second cancel of a document it canceled."""
+        credit = _credit()
+
+        with mydata_enabled(), FakeAade(lose_cancel_answers=True) as aade:
+            aade.registered["uid"] = credit.mydata_mark
+            with patch.object(cancel_mydata_credit, "max_retries", 0):
+                assert cancel_mydata_credit(credit.pk) is False
+            assert cancel_mydata_credit(credit.pk) is True
+
+        credit.refresh_from_db()
+        assert credit.mydata_status == MyDataStatus.CANCELED
+        assert (
+            credit.mydata_cancellation_mark
+            == aade.cancellations[credit.mydata_mark]
+        )
+
+    def test_a_refusal_is_noted_for_staff(self):
+        credit = _credit()
+
+        with (
+            mydata_enabled(),
+            FakeAade() as aade,
+            patch(
+                "order.accounting.mydata.cancel_document",
+                side_effect=MyDataValidationError("too late", code="280"),
+            ),
+        ):
+            aade.registered["uid"] = credit.mydata_mark
+            assert cancel_mydata_credit(credit.pk) is False
+
+        credit.refresh_from_db()
+        assert credit.mydata_status != MyDataStatus.CANCELED
+        assert OrderHistory.objects.filter(
+            order=credit.order,
+            new_value__note=(
+                f"myDATA refused to cancel {credit.credit_number}: 280 too late"
+            ),
+        ).exists()
 
     def test_a_second_run_while_the_claim_is_held_sends_nothing(self):
         credit = _credit()

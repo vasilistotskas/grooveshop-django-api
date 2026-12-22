@@ -196,6 +196,17 @@ class BoxNowCarrier(ShippingCarrierInterface):
         ).exclude(parcel_state__in=PARCEL_OUTCOME)
         return rule | Q(Exists(turned_around))
 
+    def parcel_returned_q(self, since: datetime) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    order=OuterRef("pk"),
+                    last_event_at__gte=since,
+                    parcel_state=BoxNowParcelState.RETURNED,
+                )
+            )
+        )
+
     def holds_the_parcel(self, shipment: Any) -> bool:
         """BOX NOW holds a parcel for the shipment (created, or taken over
         after a P410)."""

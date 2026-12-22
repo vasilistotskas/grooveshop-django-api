@@ -39,6 +39,9 @@ from order.tasks.returns import (
 )
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
+from shipping_acs.models.shipment import BACK_IN_STORE
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.models import BoxNowShipment
 from tests.integration.order.test_receipt_with_movement import _notes
 from tests.integration.order.test_return_receipt import (
     _a_while_ago,
@@ -292,6 +295,25 @@ class TestCancelingAReturnReceipt:
             f"MARK={receipt.mydata_cancellation_mark})"
         ) in _notes(order)
 
+    def test_a_lost_answer_does_not_lock_the_retail_receipt(
+        self, aade, returned
+    ):
+        """AADE canceled it and refuses a second cancel: unless that is found
+        out, the retail receipt can never be canceled."""
+        order, invoice, receipt = returned
+        aade.lose_cancel_answers = True
+        with patch.object(cancel_mydata_return, "max_retries", 0):
+            assert cancel_mydata_return(receipt.pk) is False
+        assert any("Cancel it again" in note for note in _notes(order))
+        aade.lose_cancel_answers = False
+
+        assert cancel_mydata_return(receipt.pk) is True
+        assert cancel_mydata_invoice(order.pk) is True
+
+        receipt.refresh_from_db()
+        assert receipt.mydata_status == MyDataStatus.CANCELED
+        assert aade.cancelled == [receipt.mydata_mark, invoice.mydata_mark]
+
     def test_its_claim_is_not_a_credit_documents(self, returned):
         """The two have ids of their own, which can be the same number."""
         order, _invoice, receipt = returned
@@ -413,6 +435,40 @@ class TestOneThatIsOwed:
             settings.MYDATA_RETURN_RECEIPTS_FROM += timedelta(days=1)
 
             assert self._owed() == []
+
+    @pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+    @pytest.mark.parametrize(("days", "counted"), [(-1, False), (0, True)])
+    def test_only_a_parcel_back_since_that_day_is_counted(
+        self,
+        settings,
+        django_capture_on_commit_callbacks,
+        carrier,
+        days,
+        counted,
+    ):
+        """A canceled order: only its carrier says when the parcel came."""
+        settings.MYDATA_RETURN_RECEIPTS_FROM -= timedelta(days=30)
+        came_back = timezone.now() - timedelta(days=30 - days)
+        with mydata_enabled(), FakeAade():
+            if carrier == "acs":
+                order, _invoice = _shipped_acs(
+                    django_capture_on_commit_callbacks
+                )
+                AcsShipment.objects.filter(order=order).update(
+                    last_event_at=came_back, **BACK_IN_STORE
+                )
+            else:
+                shipment, _invoice = _shipped_boxnow(
+                    django_capture_on_commit_callbacks
+                )
+                order = shipment.order
+                BoxNowShipment.objects.filter(pk=shipment.pk).update(
+                    last_event_at=came_back,
+                    parcel_state=BoxNowParcelState.RETURNED,
+                )
+        Order.objects.filter(pk=order.pk).update(status=OrderStatus.CANCELED)
+
+        assert [o.pk for o in self._owed()] == ([order.pk] if counted else [])
 
     def test_a_parcel_on_its_way_back_is_not_counted_yet(
         self, aade, commit, django_capture_on_commit_callbacks

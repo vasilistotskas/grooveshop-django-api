@@ -100,8 +100,11 @@ from a cancel hold may all ask at once. `create_return_receipt` decides and
 writes under the order's row lock, and the constraint
 `returnrcpt_one_live_per_receipt` has the database refuse a second row of a
 receipt that is not canceled. The number (`RET-YYYY-NNNNNN`,
-`ReturnCounter`) is taken in the same transaction, so the series
-(`MYDATA_RETURN_SERIES_PREFIX`, `GRVR-2027`) keeps no gap.
+`ReturnCounter`) is taken in the same transaction, so the platform's
+sequence keeps no gap. AADE's view of the series (`MYDATA_RETURN_SERIES_PREFIX`,
+`GRVR-2027`) can: it never sees the number of a withdrawn receipt (below). Those
+numbers are the rows under Orders → Return Receipts with myDATA status Canceled,
+no MARK, and myDATA error code `RECEIPT`.
 
 The carriers send `order_parcel_returned` (`src/order/signals/__init__.py`) when
 they record a parcel back; RETURNED itself is read from `order_status_changed`.
@@ -110,7 +113,9 @@ staff to press "Record returned parcel (myDATA)" on the order.
 
 **Owed and never created.** `orders_owing_return_receipt` is the rule above as
 a query. The dashboard's "Returned parcels not recorded in myDATA" counts it, and
-the order list filters by it ("Return receipt: Owed to myDATA"). In a store that
+the order list filters by it ("Return receipt: Owed to myDATA"). It counts only a
+parcel that came back since `MYDATA_RETURN_RECEIPTS_FROM`: by its carrier's last
+event, or by when the order became RETURNED. In a store that
 issues by hand these are the ones to do; in any other, one means that something
 was missed.
 

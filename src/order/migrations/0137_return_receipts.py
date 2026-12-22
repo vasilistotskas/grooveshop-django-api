@@ -11,7 +11,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('order', '0135_order_terms_version_backfill'),
+        ('order', '0136_abandonment_notified_out_of_state'),
     ]
 
     operations = [

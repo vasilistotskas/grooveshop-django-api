@@ -53,7 +53,7 @@ canceled one in myDATA, nothing issues another by itself: they do.
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, time, timedelta
+from datetime import datetime, time
 from enum import Enum
 
 from django.conf import settings
@@ -325,20 +325,21 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
     :func:`return_receipt_refusal` as a query, for the dashboard and the
     order list. In a store that issues by hand it is how they are found; in
     any other, one means that something was missed. One that staff canceled
-    in myDATA is not owed. None before the duty starts."""
-    if timezone.localdate() < settings.MYDATA_RETURN_RECEIPTS_FROM:
+    in myDATA is not owed. The parcel came back since the duty started: by its
+    carrier's last event, or by when the order became RETURNED."""
+    starts = settings.MYDATA_RETURN_RECEIPTS_FROM
+    if timezone.localdate() < starts:
         return Order.objects.none()
+    since = timezone.make_aware(datetime.combine(starts, time.min))
     marked_returned = Q(status__in=_RETURNED_STATUSES) & Exists(
         OrderHistory.objects.status_changes().filter(
             order=OuterRef("pk"),
             new_value__status=OrderStatus.RETURNED,
-            created_at__gte=timezone.make_aware(
-                datetime.combine(settings.MYDATA_RETURN_RECEIPTS_FROM, time.min)
-            ),
+            created_at__gte=since,
         )
     )
     return Order.objects.filter(
-        ShippingService.parcel_outcome_q(ParcelOutcome.RETURNED)
+        ShippingService.parcel_returned_q(since)
         | (
             marked_returned
             & ~ShippingService.parcel_outcome_q(
@@ -350,18 +351,7 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
         ~ShippingService.parcel_outcome_q(ParcelOutcome.DELIVERED),
         ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk"))),
         ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),
-        pk__in=Invoice.objects.declaring_a_movement()
-        .filter(issue_date__gte=_first_issue_date())
-        .values("order"),
-    )
-
-
-def _first_issue_date() -> date:
-    """The issue date of the oldest receipt a return receipt can be owed for:
-    a parcel is followed for ``RETURNED_PARCEL_WATCH_DAYS``, so what came back
-    before the duty started is not counted for ever."""
-    return settings.MYDATA_RETURN_RECEIPTS_FROM - timedelta(
-        days=settings.RETURNED_PARCEL_WATCH_DAYS
+        pk__in=Invoice.objects.declaring_a_movement().values("order"),
     )
 
 

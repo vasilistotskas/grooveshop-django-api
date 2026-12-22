@@ -346,6 +346,14 @@ class ShippingCarrierInterface(ABC):
         """
         return None
 
+    def parcel_returned_q(self, since: datetime) -> Q | None:
+        """Orders whose parcel this carrier reports back at the store, its
+        last event at *since* or later, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that reports nothing.
+        """
+        return None
+
     @abstractmethod
     def holds_the_parcel(self, shipment: Any) -> bool:
         """Whether the carrier has accepted the parcel of *shipment*: its

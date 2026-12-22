@@ -173,6 +173,17 @@ class AcsCarrier(ShippingCarrierInterface):
             return rule
         return rule | Q(Exists(shipments.filter(**BACK_IN_STORE)))
 
+    def parcel_returned_q(self, since: datetime) -> Q:
+        return Q(
+            Exists(
+                AcsShipment.objects.filter(
+                    order=OuterRef("pk"),
+                    last_event_at__gte=since,
+                    **BACK_IN_STORE,
+                )
+            )
+        )
+
     def holds_the_parcel(self, shipment: Any) -> bool:
         """ACS minted (or staff adopted) the voucher."""
         return bool(shipment.voucher_no)

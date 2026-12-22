@@ -1198,7 +1198,7 @@ def _send_cancellation(task, order: Order, document) -> bool:
         return False
 
     try:
-        response = mydata.cancel_document(document)
+        cancellation_mark = _cancel_at_aade(document)
     except MyDataTransportError as exc:
         if task.request.retries < task.max_retries:
             raise task.retry(exc=exc) from exc
@@ -1207,6 +1207,14 @@ def _send_cancellation(task, order: Order, document) -> bool:
             order.id,
             exc,
         )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"myDATA did not answer the cancellation of "
+                f"{document.document_number}. Cancel it again: if myDATA "
+                "canceled it already, that is recorded then."
+            ),
+        )
         return False
     except MyDataError as exc:
         logger.error(
@@ -1214,9 +1222,16 @@ def _send_cancellation(task, order: Order, document) -> bool:
             order.id,
             exc,
         )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"myDATA refused to cancel {document.document_number}: "
+                f"{exc.code} {exc.message}"
+            ),
+        )
         return False
 
-    if response is None:
+    if cancellation_mark is None:
         # Integration disabled — treat as no-op success so the admin
         # action doesn't loop on retries.
         return True
@@ -1224,9 +1239,31 @@ def _send_cancellation(task, order: Order, document) -> bool:
     OrderHistory.log_note(
         order=order,
         note=f"{document.document_number} cancelled in myDATA "
-        f"(cancellation MARK={response.cancellation_mark})",
+        f"(cancellation MARK={cancellation_mark})",
     )
     return True
+
+
+def _cancel_at_aade(document) -> int | None:
+    """Cancel *document* at AADE and record it; the cancellation's MARK, or
+    ``None`` when myDATA is off.
+
+    A refusal may be AADE's answer to a second cancel, the first one's answer
+    having been lost: the cancellation it holds is looked up and recorded,
+    or the row would stay registered for good. The refusal is raised when it
+    holds none, or does not list the document."""
+    try:
+        response = mydata.cancel_document(document)
+    except MyDataValidationError as refusal:
+        try:
+            cancellation_mark = find_cancellation_mark(document)
+        except MyDataNotListedError:
+            raise refusal from None
+        if cancellation_mark is None:
+            raise
+        record_cancellation(document, cancellation_mark=cancellation_mark)
+        return cancellation_mark
+    return None if response is None else response.cancellation_mark
 
 
 @celery_app.task(

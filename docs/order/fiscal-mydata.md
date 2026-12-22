@@ -305,7 +305,10 @@ the document again and sends (`order.tasks.fiscal.cancel_registered_document`; a
 receipt's claim is the one `settle_canceled_receipt` takes, so a staff cancel
 and the automatic settle exclude each other): a second click, or a cancel racing
 the settle, sends nothing, and one that finds the document already canceled
-sends nothing and writes no note.
+sends nothing and writes no note. When AADE refuses a cancel, the cancellation
+it may hold already (one whose answer was lost) is looked up and recorded
+(`find_cancellation_mark`). A real refusal, or no answer after the retries,
+leaves an order note.
 
 **Invoices (B2B) are not issued by the platform.** From 2.11.2026 AADE decision
 Α.1128/2025 art. 1(2) requires 1.1 and 5.1 documents to come from a licensed

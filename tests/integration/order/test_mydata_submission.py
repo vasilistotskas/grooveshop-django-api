@@ -686,8 +686,17 @@ class CancelMydataInvoiceTestCase(TestCase):
         )
 
         mock_cancel.return_value = _MARK_NOT_FOUND_XML
-        result = cancel_mydata_invoice(order.id)
+        # Nor does AADE list the document, so nothing says it was canceled.
+        with patch(
+            "order.accounting.mydata.client.MyDataClient."
+            "request_transmitted_docs",
+            return_value=(
+                b'<RequestedDoc xmlns="http://www.aade.gr/myDATA/invoice/v1.0"/>'
+            ),
+        ) as listing:
+            result = cancel_mydata_invoice(order.id)
 
+        listing.assert_called_once()
         self.assertFalse(result)
         mock_cancel.assert_called_once()
         invoice.refresh_from_db()

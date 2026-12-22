@@ -576,6 +576,18 @@ class ShippingService:
         return reduce(operator.or_, rules, Q(pk__in=[]))
 
     @classmethod
+    def parcel_returned_q(cls, since: datetime) -> Q:
+        """Orders whose parcel a carrier reports back at the store, its last
+        event at *since* or later, as a ``Q`` on ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.parcel_returned_q` OR-ed)."""
+        rules = [
+            rule
+            for adapter in registered_providers()
+            if (rule := adapter.parcel_returned_q(since)) is not None
+        ]
+        return reduce(operator.or_, rules, Q(pk__in=[]))
+
+    @classmethod
     def has_live_voucher(cls, order: Order) -> bool:
         """Whether the order has a courier voucher nobody canceled, or a
         request for one in flight (``has_live_voucher``): what locks its

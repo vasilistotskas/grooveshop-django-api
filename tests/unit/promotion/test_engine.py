@@ -14,6 +14,7 @@ import pytest
 from django.utils import timezone
 from djmoney.money import Money
 
+from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from product.factories import ProductCategoryFactory
 from promotion.engine.evaluation import PromotionEngine
@@ -94,7 +95,7 @@ class TestAutomaticPromotions:
         self, enable_promotions, make_cart
     ):
         returning = UserAccountFactory()
-        OrderFactory(user=returning)
+        OrderFactory(user=returning, status=OrderStatus.PENDING)
         fresh = UserAccountFactory()
 
         PromotionFactory(
@@ -129,7 +130,9 @@ class TestAutomaticPromotions:
 
         shopper = UserAccountFactory(email="repeat@example.com")
         # The earlier purchase, made before they had an account.
-        OrderFactory(user=None, email="repeat@example.com")
+        OrderFactory(
+            user=None, email="repeat@example.com", status=OrderStatus.PENDING
+        )
 
         PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC, first_order_only=True

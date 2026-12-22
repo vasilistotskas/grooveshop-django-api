@@ -91,3 +91,19 @@ def test_blog_faq_first_open_is_off_by_default():
     data = TenantConfigSerializer(store_tenant("preference_store")).data
 
     assert data["preferences"]["blog_faq_first_open"] is False
+
+
+def test_news_sitemap_is_off_by_default():
+    Setting.objects.filter(name="NEWS_SITEMAP_ENABLED").delete()
+    data = TenantConfigSerializer(store_tenant("news_store")).data
+    assert data["preferences"]["news_sitemap"] is False
+
+
+def test_news_sitemap_follows_the_blog_plan(bind_tenant_and_schema):
+    tenant = store_tenant("news_store", blog_enabled=False)
+    bind_tenant_and_schema(tenant)
+    switch_store_settings(NEWS_SITEMAP_ENABLED=True)
+    for enabled in (False, True):
+        tenant.blog_enabled = enabled
+        data = TenantConfigSerializer(tenant).data
+        assert data["preferences"]["news_sitemap"] is enabled

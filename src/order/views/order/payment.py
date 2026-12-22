@@ -20,6 +20,7 @@ from rest_framework.serializers import Serializer
 
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from giftcard.models import GiftCardPurchase
+from order.enum.create_error import PAYMENT_IN_PROGRESS_CODE
 from order.enum.payment_start import PaymentRefusal
 from order.enum.status import (
     SETTLED_PAYMENT_STATUSES,
@@ -105,7 +106,7 @@ class OrderPaymentMixin:
                     "A payment for this order was received and is being "
                     "confirmed. Do not pay again."
                 ),
-                "code": "payment_in_progress",
+                "code": PAYMENT_IN_PROGRESS_CODE,
             },
             status=status.HTTP_409_CONFLICT,
         )

@@ -380,6 +380,15 @@ def _broker_not_known_down(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _task_results_can_be_read(monkeypatch):
+    """Two eager tasks that overlapped on two threads leave Celery's
+    "inside a task" flag set: ``denied_join_result`` saves and restores one
+    global, so the second to start puts back the first one's True. Every
+    later ``.apply().get()`` of the process would then be refused."""
+    monkeypatch.setattr("celery._state._task_join_will_block", False)
+
+
+@pytest.fixture(autouse=True)
 def clear_caches():
     yield
     _reset_worker_cache()

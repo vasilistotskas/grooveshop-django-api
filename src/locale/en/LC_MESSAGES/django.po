@@ -1974,6 +1974,9 @@ msgstr "An authenticator or recovery code is required."
 msgid "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
 msgstr "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
 
+msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
+msgstr "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
+
 msgid "An email address is required for guest alerts."
 msgstr "An email address is required for guest alerts."
 
@@ -3645,6 +3648,12 @@ msgstr "Clean"
 
 msgid "Clear discount from selected products"
 msgstr "Clear discount from selected products"
+
+msgid "Clear the GTIN and MPN before you tick this box."
+msgstr "Clear the GTIN and MPN before you tick this box."
+
+msgid "Clear the declaration in the product admin before adding a GTIN or MPN."
+msgstr "Clear the declaration in the product admin before adding a GTIN or MPN."
 
 msgid "Clearance (>50%)"
 msgstr "Clearance (>50%)"
@@ -5621,10 +5630,6 @@ msgstr "Failed to cancel parcel %(parcel_id)s: %(err)s"
 
 msgid "Failed to create checkout session."
 msgstr "Failed to create checkout session."
-
-#, python-brace-format
-msgid "Failed to create order: {error}"
-msgstr "Failed to create order: {error}"
 
 #, python-format
 msgid "Failed to fetch %(carrier)s voucher for order #%(order_id)s. The carrier API responded with an error — see backend logs for the full traceback."
@@ -8848,6 +8853,9 @@ msgstr "Leave empty to cover the whole country. Choose regions to cover only tho
 msgid "Leave the reasoning effort empty when AI features are off."
 msgstr "Leave the reasoning effort empty when AI features are off."
 
+msgid "Leave unchecked if you do not know the numbers yet."
+msgstr "Leave unchecked if you do not know the numbers yet."
+
 msgid "Ledger"
 msgstr "Ledger"
 
@@ -9362,6 +9370,9 @@ msgstr "Mark payout as reconciled"
 
 msgid "Mark platform legal update as reviewed"
 msgstr "Mark platform legal update as reviewed"
+
+msgid "Mark products as having no barcode or manufacturer part number"
+msgstr "Mark products as having no barcode or manufacturer part number"
 
 msgid "Mark selected orders as completed"
 msgstr "Mark selected orders as completed"
@@ -12469,6 +12480,10 @@ msgstr "Products assigned to this group. Add or remove members from each Product
 
 msgid "Products in these categories (subcategories included) are never counted or discounted by this promotion"
 msgstr "Products in these categories (subcategories included) are never counted or discounted by this promotion"
+
+#, python-format
+msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
+msgstr "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
 
 msgid "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 msgstr "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
@@ -16566,8 +16581,8 @@ msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty View
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
-msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
-msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
+msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
+msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
@@ -16620,6 +16635,9 @@ msgstr "The order carries no Google Ads context"
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "The order costs {due}; confirm exactly that amount."
+
+msgid "The order could not be created."
+msgstr "The order could not be created."
 
 msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 msgstr "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
@@ -17034,6 +17052,9 @@ msgstr "The shopper's Google Ads click id and advertising consent, sent only whe
 
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
+
+msgid "The shopper's points, level and tier. The points include the ones the unpaid orders of the shopper's own cart hold, because its next order replaces them."
+msgstr "The shopper's points, level and tier. The points include the ones the unpaid orders of the shopper's own cart hold, because its next order replaces them."
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
@@ -17536,6 +17557,9 @@ msgstr "This pickup point is not in the delivery country. Choose another one."
 
 msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
 msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+
+msgid "This product has no barcode or manufacturer part number"
+msgstr "This product has no barcode or manufacturer part number"
 
 msgid "This product is already in the user's favorites."
 msgstr "This product is already in the user's favorites."
@@ -19090,14 +19114,17 @@ msgstr "What made the statement refunded: its settled refunds, or staff confirmi
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 
-msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed`` and ``legal_document_changed``, whose ``error.type`` is ``invalid_order_data``."
-msgstr "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed`` and ``legal_document_changed``, whose ``error.type`` is ``invalid_order_data``."
+msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
+msgstr "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 
 msgid "What shoppers look for most."
 msgstr "What shoppers look for most."
 
 msgid "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
 msgstr "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
+
+msgid "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
+msgstr "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
 
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
@@ -19557,8 +19584,8 @@ msgstr "Wrong item sent"
 msgid "XML export successful."
 msgstr "XML export successful."
 
-msgid "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
-msgstr "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgid "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgstr "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
 
 msgid "Xpress Point"
 msgstr "Xpress Point"
@@ -20932,6 +20959,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Failed to charge the shared payment token."
 #~ msgstr "Failed to charge the shared payment token."
+
+#, python-brace-format
+#~ msgid "Failed to create order: {error}"
+#~ msgstr "Failed to create order: {error}"
 
 #~ msgid "Failed to create payment intent."
 #~ msgstr "Failed to create payment intent."

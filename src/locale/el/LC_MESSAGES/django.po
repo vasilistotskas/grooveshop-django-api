@@ -1979,6 +1979,9 @@ msgstr "Απαιτείται κωδικός εφαρμογής ταυτοποί�
 msgid "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
 msgstr "Κωδικός εφαρμογής ταυτοποίησης ή αχρησιμοποίητος κωδικός ανάκτησης. Απαιτείται για τον υπερδιαχειριστή της πλατφόρμας, ο οποίος πρέπει πρώτα να έχει ρυθμίσει εφαρμογή ταυτοποίησης στη διαχείριση."
 
+msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
+msgstr "Μια προηγούμενη παραγγελία από αυτό το καλάθι μπορεί να έχει ήδη πληρωθεί, γι' αυτό δεν καταχωρίστηκε νέα παραγγελία. Αν πληρώσατε, περιμένετε την επιβεβαίωσή της. Αν όχι, δοκιμάστε ξανά σε λίγα λεπτά ή επικοινωνήστε με το κατάστημα."
+
 msgid "An email address is required for guest alerts."
 msgstr "Απαιτείται διεύθυνση email για ειδοποιήσεις επισκεπτών."
 
@@ -3652,6 +3655,12 @@ msgstr "Καθαρό"
 
 msgid "Clear discount from selected products"
 msgstr "Αφαίρεση έκπτωσης από τα επιλεγμένα προϊόντα"
+
+msgid "Clear the GTIN and MPN before you tick this box."
+msgstr "Διαγράψτε το GTIN και το MPN πριν επιλέξετε αυτό το πεδίο."
+
+msgid "Clear the declaration in the product admin before adding a GTIN or MPN."
+msgstr "Αφαιρέστε τη δήλωση από την καρτέλα του προϊόντος πριν προσθέσετε GTIN ή MPN."
 
 msgid "Clearance (>50%)"
 msgstr "Εκποίηση (>50%)"
@@ -5626,10 +5635,6 @@ msgstr "Αποτυχία ακύρωσης δέματος %(parcel_id)s: %(err)s"
 
 msgid "Failed to create checkout session."
 msgstr "Αποτυχία δημιουργίας συνεδρίας ολοκλήρωσης αγοράς."
-
-#, python-brace-format
-msgid "Failed to create order: {error}"
-msgstr "Αποτυχία δημιουργίας παραγγελίας: {error}"
 
 #, python-format
 msgid "Failed to fetch %(carrier)s voucher for order #%(order_id)s. The carrier API responded with an error — see backend logs for the full traceback."
@@ -8857,6 +8862,9 @@ msgstr "Αφήστε το κενό για να καλύψετε ολόκληρη
 msgid "Leave the reasoning effort empty when AI features are off."
 msgstr "Αφήστε κενή την προσπάθεια συλλογισμού όταν οι λειτουργίες AI είναι ανενεργές."
 
+msgid "Leave unchecked if you do not know the numbers yet."
+msgstr "Αφήστε το πεδίο κενό αν δεν γνωρίζετε ακόμη τους κωδικούς."
+
 msgid "Ledger"
 msgstr "Καθολικό"
 
@@ -9371,6 +9379,9 @@ msgstr "Σήμανση απόδοσης ως συμφωνημένης"
 
 msgid "Mark platform legal update as reviewed"
 msgstr "Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης"
+
+msgid "Mark products as having no barcode or manufacturer part number"
+msgstr "Δηλώστε ότι τα προϊόντα δεν έχουν barcode ή κωδικό κατασκευαστή"
 
 msgid "Mark selected orders as completed"
 msgstr "Επισήμανση επιλεγμένων παραγγελιών ως «Ολοκληρωμένες»"
@@ -12477,6 +12488,10 @@ msgstr "Προϊόντα που έχουν εκχωρηθεί σε αυτή τη
 
 msgid "Products in these categories (subcategories included) are never counted or discounted by this promotion"
 msgstr "Τα προϊόντα αυτών των κατηγοριών (συμπεριλαμβανομένων των υποκατηγοριών) δεν υπολογίζονται ούτε λαμβάνουν έκπτωση από αυτή την προσφορά"
+
+#, python-format
+msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
+msgstr "Προϊόντα που δηλώθηκαν χωρίς κωδικούς: %(updated)d. Παραλείφθηκαν λόγω GTIN ή MPN: %(skipped)d."
 
 msgid "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 msgstr "Υποσύνολο προϊόντων, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, από το οποίο ο συνδυασμός αποστέλλεται δωρεάν. Null όταν δεν γίνεται ποτέ δωρεάν."
@@ -16568,8 +16583,8 @@ msgstr "Η κλίμακα βαθμίδων loyalty και οι σελίδες π
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "Ο διακομιστής email απέρριψε το %(address)s, οπότε αποκλείστηκε και η πλατφόρμα έχει ενημερωθεί. Ο λόγος αναγράφεται στο αρχείο email."
 
-msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. This is not your SKU. Leave empty if the product has none."
-msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Δεν είναι ο κωδικός SKU σας. Αφήστε το κενό αν το προϊόν δεν έχει."
+msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
+msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή (MPN), όπως τον τυπώνει ο κατασκευαστής. Χρησιμοποιήστε τον για προϊόν χωρίς barcode. Ο δικός σας κωδικός προϊόντος (SKU) δεν είναι MPN, εκτός αν κατασκευάζετε εσείς το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "Τα προωθητικά email που στέλνει αυτό το κατάστημα, με ένδειξη αν η διεύθυνση του λογαριασμού σας τα λαμβάνει ακόμη."
@@ -16622,6 +16637,9 @@ msgstr "Η παραγγελία δεν έχει στοιχεία Google Ads"
 #, python-brace-format
 msgid "The order costs {due}; confirm exactly that amount."
 msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστε ακριβώς αυτό το ποσό."
+
+msgid "The order could not be created."
+msgstr "Δεν ήταν δυνατή η δημιουργία της παραγγελίας."
 
 msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 msgstr "Η παραγγελία έχει voucher courier, οπότε η παράδοσή της δεν μπορεί να αλλάξει: η διεύθυνση, ο μεταφορέας και ο τρόπος παράδοσης. Ακυρώστε πρώτα το voucher (ή επικοινωνήστε με το courier) και μετά αλλάξτε την."
@@ -17036,6 +17054,9 @@ msgstr "Το αναγνωριστικό κλικ Google Ads και η συγκα
 
 msgid "The shopper's Google Analytics identity, sent only when they accepted analytics cookies. Without it the order is not reported to Google Analytics from the server."
 msgstr "Η ταυτότητα του αγοραστή στο Google Analytics, που στέλνεται μόνο όταν αποδέχτηκε τα cookies αναλυτικών. Χωρίς αυτήν, η παραγγελία δεν αναφέρεται στο Google Analytics από τον διακομιστή."
+
+msgid "The shopper's points, level and tier. The points include the ones the unpaid orders of the shopper's own cart hold, because its next order replaces them."
+msgstr "Οι πόντοι, το επίπεδο και η βαθμίδα του πελάτη. Στους πόντους περιλαμβάνονται και όσοι κρατούν οι απλήρωτες παραγγελίες του καλαθιού του, επειδή η επόμενη παραγγελία του τις αντικαθιστά."
 
 msgid "The showing's id, which a click carries. An impression has none: its response names the id minted for that showing, which its clicks and the add to cart that follows one carry."
 msgstr "Το αναγνωριστικό της εμφάνισης, που φέρει ένα κλικ. Μια προβολή δεν έχει: η απόκρισή της αναφέρει το αναγνωριστικό που δημιουργήθηκε για αυτή την εμφάνιση, το οποίο φέρουν τα κλικ της και η προσθήκη στο καλάθι που ακολουθεί."
@@ -17538,6 +17559,9 @@ msgstr "Αυτό το σημείο παραλαβής δεν βρίσκεται 
 
 msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
 msgstr "Το άρθρο είναι δημοσιευμένο ή προγραμματισμένο, οπότε δεν μπορεί να αλλάξει εδώ. Επεξεργάσου το στο διαχειριστικό."
+
+msgid "This product has no barcode or manufacturer part number"
+msgstr "Το προϊόν δεν έχει barcode ή κωδικό κατασκευαστή"
 
 msgid "This product is already in the user's favorites."
 msgstr "Αυτό το προϊόν βρίσκεται ήδη στα αγαπημένα του χρήστη."
@@ -19092,14 +19116,17 @@ msgstr "Τι έκανε τη δήλωση «Επιστράφηκαν τα χρή
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα, χωρίς ΦΠΑ. Αντιγράφεται σε κάθε γραμμή παραγγελίας όταν πουλιέται, οπότε μια μεταγενέστερη αλλαγή δεν αλλάζει ποτέ μια περασμένη πώληση. Κενό σημαίνει άγνωστο: η αναφορά κέρδους καταγράφει τέτοιες πωλήσεις ως πωλήσεις χωρίς κόστος, δεν τις μετράει ποτέ ως δωρεάν."
 
-msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed`` and ``legal_document_changed``, whose ``error.type`` is ``invalid_order_data``."
-msgstr "Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``, εκτός από τα ``total_changed``, ``cart_changed`` και ``legal_document_changed``, των οποίων το ``error.type`` είναι ``invalid_order_data``."
+msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
+msgstr "Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``, εκτός από τα ``total_changed``, ``cart_changed``, ``legal_document_changed`` και ``payment_in_progress``, των οποίων το ``error.type`` είναι ``invalid_order_data``."
 
 msgid "What shoppers look for most."
 msgstr "Τι αναζητούν περισσότερο οι πελάτες."
 
 msgid "What the AI app asked for, kept while the proposal waits for a decision and cleared when it is decided."
 msgstr "Αυτό που ζήτησε η εφαρμογή AI, διατηρείται όσο η πρόταση περιμένει απόφαση και σβήνεται όταν αποφασιστεί."
+
+msgid "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
+msgstr "Όσα μπορεί να πληρώσει η κάρτα στο ταμείο. Όταν το αίτημα ορίζει το καλάθι του, όπως το βρίσκει κάθε endpoint του καλαθιού (header X-Cart-Id ή συνδεδεμένος πελάτης), περιλαμβάνονται και όσα κρατούν από την κάρτα οι απλήρωτες παραγγελίες αυτού του καλαθιού, επειδή η επόμενη παραγγελία του τις αντικαθιστά. Χωρίς καλάθι, το υπόλοιπο της κάρτας."
 
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "Το ποσό που οφείλει ο πελάτης για την παραγγελία, καθορισμένο κατά τη δημιουργία: προϊόντα και έξτρα, μείον κάθε έκπτωση. Δεν είναι το ποσό που εισπράχθηκε· αυτό βρίσκεται στο καθολικό πληρωμών."
@@ -19559,8 +19586,8 @@ msgstr "Στάλθηκε λάθος προϊόν"
 msgid "XML export successful."
 msgstr "Η εξαγωγή XML ολοκληρώθηκε επιτυχώς."
 
-msgid "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
-msgstr "XML sitemap, RSS, llms.txt και η cache εικόνων OG. Καθαρίζει όταν αλλάζει ή δημοσιεύεται ένα άρθρο, προϊόν, κατηγορία ή σελίδα περιεχομένου."
+msgid "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgstr "XML sitemaps, RSS, llms.txt και η cache εικόνων OG. Καθαρίζει όταν αλλάζει ή δημοσιεύεται ένα άρθρο, προϊόν, κατηγορία ή σελίδα περιεχομένου."
 
 msgid "Xpress Point"
 msgstr "Xpress Point"
@@ -21163,6 +21190,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Failed to charge the shared payment token."
 #~ msgstr "Αποτυχία χρέωσης του κοινόχρηστου token πληρωμής."
+
+#, python-brace-format
+#~ msgid "Failed to create order: {error}"
+#~ msgstr "Αποτυχία δημιουργίας παραγγελίας: {error}"
 
 #~ msgid "Failed to create payment intent."
 #~ msgstr "Αποτυχία δημιουργίας payment intent."

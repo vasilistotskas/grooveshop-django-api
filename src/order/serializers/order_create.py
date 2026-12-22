@@ -931,8 +931,10 @@ class OrderCreateErrorSerializer(serializers.Serializer):
     (the request's ``expectedTotal`` is not the amount due computed
     now) or ``cart_changed`` (its ``expectedCartDigest`` is not the
     cart digest computed now) or ``legal_document_changed`` (a
-    ``legalDocuments`` version is not the one in force). Tell the last
-    three by ``code`` and the status: their ``error.type`` is
+    ``legalDocuments`` version is not the one in force) or
+    ``payment_in_progress`` (the cart's earlier unpaid order was paid,
+    may still be, or could not be closed). Tell the last four by
+    ``code`` and the status: their ``error.type`` is
     ``invalid_order_data`` until every client lists the new values.
 
     A refusal the order service understands carries ``error.type``; a
@@ -945,8 +947,8 @@ class OrderCreateErrorSerializer(serializers.Serializer):
         required=False,
         help_text=_(
             "What refused the order: the same value as ``error.type``, "
-            "except ``total_changed``, ``cart_changed`` and "
-            "``legal_document_changed``, whose ``error.type`` is "
+            "except ``total_changed``, ``cart_changed``, "
+            "``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is "
             "``invalid_order_data``."
         ),
     )

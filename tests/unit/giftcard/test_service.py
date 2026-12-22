@@ -6,6 +6,8 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -19,6 +21,7 @@ from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.services import GiftCardError, GiftCardService
 from order.factories.order import OrderFactory
 from order.models.refund_attempt import RefundAttempt
+from tests.utils.sql_locks import locked_tables
 
 pytestmark = pytest.mark.django_db
 
@@ -73,10 +76,45 @@ class TestPlanRedemption:
         )
 
         plan = GiftCardService.plan_redemption(
-            ["gc-aaaa-aaaa-aaaa"], Money(Decimal(100), "EUR")
+            ["gc-aaaa-aaaa-aaaa"], Money(Decimal(100), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal(30)
+
+    @pytest.mark.parametrize("typed", [True, False])
+    def test_under_lock_every_card_is_locked_in_one_statement(
+        self, enable_gift_cards, typed
+    ):
+        """The one typed and the ones the replaced orders give money back
+        to, by primary key, before any is read."""
+        cards = [GiftCardFactory() for _ in range(3)]
+        orders = [OrderFactory(), OrderFactory()]
+        for card, order in zip(cards[1:], reversed(orders), strict=True):
+            GiftCardTransaction.objects.create(
+                gift_card=card,
+                kind=GiftCardTransactionKind.REDEEM,
+                amount=Decimal(-1),
+                order=order,
+            )
+
+        with CaptureQueriesContext(connection) as queries:
+            GiftCardService.plan_redemption(
+                [cards[0].code] if typed else [],
+                Money(Decimal(5), "EUR"),
+                without=[order.pk for order in orders],
+                lock=True,
+            )
+
+        [lock] = [
+            query["sql"]
+            for query in queries
+            if "giftcard" in locked_tables(query["sql"])
+        ]
+        assert "ORDER BY 1 ASC" in lock
+        with connection.cursor() as cursor:
+            cursor.execute(lock)
+            locked = [row[0] for row in cursor.fetchall()]
+        assert locked == [card.pk for card in cards[0 if typed else 1 :]]
 
     def test_smallest_balance_first(self, enable_gift_cards):
         small = GiftCardFactory(
@@ -89,7 +127,7 @@ class TestPlanRedemption:
         )
 
         plan = GiftCardService.plan_redemption(
-            [large.code, small.code], Money(Decimal(40), "EUR")
+            [large.code, small.code], Money(Decimal(40), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal(40)
@@ -101,7 +139,7 @@ class TestPlanRedemption:
         card = GiftCardFactory(initial_value=Money(Decimal(100), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal(80), "EUR")
+            [card.code], Money(Decimal(80), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal(80)
@@ -112,7 +150,7 @@ class TestPlanRedemption:
         card = GiftCardFactory(initial_value=Money(Decimal("99.70"), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal(100), "EUR")
+            [card.code], Money(Decimal(100), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal("99.50")
@@ -131,7 +169,9 @@ class TestPlanRedemption:
         card_big = GiftCardFactory(initial_value=Money(Decimal("0.35"), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card_small.code, card_big.code], Money(Decimal("0.60"), "EUR")
+            [card_small.code, card_big.code],
+            Money(Decimal("0.60"), "EUR"),
+            without=(),
         )
 
         per_card_sum = sum(
@@ -148,7 +188,7 @@ class TestPlanRedemption:
         card = GiftCardFactory(initial_value=Money(Decimal("0.05"), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal("0.40"), "EUR")
+            [card.code], Money(Decimal("0.40"), "EUR"), without=()
         )
 
         assert plan.per_card == []
@@ -157,7 +197,7 @@ class TestPlanRedemption:
     def test_unknown_code_rejected(self, enable_gift_cards):
         with pytest.raises(GiftCardError) as excinfo:
             GiftCardService.plan_redemption(
-                ["GC-NOPE-NOPE-NOPE"], Money(Decimal(50), "EUR")
+                ["GC-NOPE-NOPE-NOPE"], Money(Decimal(50), "EUR"), without=()
             )
         assert excinfo.value.reason == "gift_card_invalid"
 
@@ -166,7 +206,7 @@ class TestPlanRedemption:
 
         with pytest.raises(GiftCardError) as excinfo:
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal(50), "EUR")
+                [card.code], Money(Decimal(50), "EUR"), without=()
             )
         assert excinfo.value.reason == "gift_card_not_redeemable"
 
@@ -177,7 +217,7 @@ class TestPlanRedemption:
 
         with pytest.raises(GiftCardError):
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal(50), "EUR")
+                [card.code], Money(Decimal(50), "EUR"), without=()
             )
 
     def test_too_many_cards_rejected(self, enable_gift_cards):
@@ -187,6 +227,7 @@ class TestPlanRedemption:
             GiftCardService.plan_redemption(
                 [card.code for card in cards],
                 Money(Decimal(500), "EUR"),
+                without=(),
             )
         assert excinfo.value.reason == "gift_card_too_many"
 
@@ -195,7 +236,7 @@ class TestPlanRedemption:
 
         with pytest.raises(GiftCardError):
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal(50), "EUR")
+                [card.code], Money(Decimal(50), "EUR"), without=()
             )
 
 

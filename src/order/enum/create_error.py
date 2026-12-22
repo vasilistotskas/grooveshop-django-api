@@ -25,6 +25,13 @@ CART_CHANGED_CODE = "cart_changed"
 # gateway in production list it (as ``CART_CHANGED_CODE``, #1140).
 LEGAL_DOCUMENT_CHANGED_CODE = "legal_document_changed"
 
+# The ``code`` of an order create refused because the cart's earlier unpaid
+# order was paid, may still be, or could not be closed (409): a second
+# order would ask the buyer to pay twice. The same code as a refused
+# payment link (``create_checkout_session``). Sent under ``error.type``
+# ``invalid_order_data``, as the codes above (#694).
+PAYMENT_IN_PROGRESS_CODE = "payment_in_progress"
+
 
 class OrderCreateErrorType(models.TextChoices):
     """``error.type`` of a refused order create (``POST /order``).

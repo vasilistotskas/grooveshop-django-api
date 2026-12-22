@@ -109,7 +109,8 @@ def send_email(
     address itself). *attachments* go to every recipient. Returns one
     :class:`Delivery` per recipient, or a single skip when the type is off
     or has nobody to write to; a recipient the store may not write to
-    without consent is none (``emails.customers``). A transport failure is logged and re-raised.
+    without consent is none (``emails.customers``). A transport failure is
+    logged and re-raised.
 
     *ref* names the delivery of a mail to one recipient that another run of
     the caller may attempt again, under another task id

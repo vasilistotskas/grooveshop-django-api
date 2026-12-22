@@ -134,9 +134,16 @@ class Product(
         db_default="",
         help_text=_(
             "The manufacturer's part number, as the manufacturer prints "
-            "it. Use it for a product without a barcode. This is not your "
-            "SKU. Leave empty if the product has none."
+            "it. Use it for a product without a barcode. Your own product "
+            "code (SKU) is not an MPN unless you make the product. "
+            "Leave empty if the product has none."
         ),
+    )
+    has_no_identifiers = models.BooleanField(
+        _("This product has no barcode or manufacturer part number"),
+        default=False,
+        db_default=False,
+        help_text=_("Leave unchecked if you do not know the numbers yet."),
     )
     category = TreeForeignKey(
         "product.ProductCategory",
@@ -429,6 +436,14 @@ class Product(
 
     def clean(self):
         super().clean()
+        if self.has_no_identifiers and (self.gtin or self.mpn):
+            raise ValidationError(
+                {
+                    "has_no_identifiers": _(
+                        "Clear the GTIN and MPN before you tick this box."
+                    )
+                }
+            )
         if self.discount_percent > 0 >= self.price.amount:
             raise ValidationError(
                 {

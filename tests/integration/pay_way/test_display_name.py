@@ -18,7 +18,9 @@ from __future__ import annotations
 from django.test import TestCase
 from django.utils import translation
 
-from order.accounting.invoicing import _pay_way_display
+from order.accounting.receipt_render import (
+    _pay_way_display,
+)
 from order.factories.order import OrderFactory
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement

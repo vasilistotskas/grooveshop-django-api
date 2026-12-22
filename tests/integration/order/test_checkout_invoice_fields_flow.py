@@ -11,7 +11,9 @@ from djmoney.money import Money
 
 from cart.factories import CartFactory, CartItemFactory
 from country.factories import CountryFactory
-from order.accounting.invoicing import _buyer_snapshot
+from order.accounting.invoicing import (
+    _buyer_snapshot,
+)
 from order.checkout.service import CheckoutService
 from order.serializers.order import OrderSerializer
 from pay_way.enum.settlement import PaySettlement

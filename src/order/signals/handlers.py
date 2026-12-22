@@ -9,15 +9,15 @@ from djmoney.money import Money
 
 from agent.outbox import record_order_changed
 from order.accounting.credit_documents import request_credit_documents
-from order.accounting.invoicing import (
-    PRE_SHIPMENT_STATUSES,
-    receipt_issuable,
-)
 from order.accounting.movement import (
     flag_a_movement_the_receipt_does_not_cover,
     parcel_left_unregistered,
 )
 from order.accounting.mydata.config import load_config as load_mydata_config
+from order.accounting.receipt_rules import (
+    PRE_SHIPMENT_STATUSES,
+    receipt_issuable,
+)
 from order.accounting.return_documents import (
     carrier_returned_parcel,
     order_marked_returned,
@@ -60,6 +60,7 @@ from order.signals import (
     refund_attempt_declined,
     refund_attempt_settled,
 )
+from order.tasks.credit_receipts import settle_canceled_receipt
 from order.tasks.email import (
     alert_payment_after_cancel_task,
     alert_payment_mismatch_task,
@@ -69,12 +70,11 @@ from order.tasks.email import (
     send_refund_confirmation_email,
     send_shipping_notification_email,
 )
-from order.tasks.fiscal import (
+from order.tasks.mydata import send_invoice_to_mydata
+from order.tasks.receipts import (
     generate_order_invoice,
     issue_receipt_for_pickup,
     send_invoice_email,
-    send_invoice_to_mydata,
-    settle_canceled_receipt,
 )
 from order.withdrawals.service import WithdrawalService
 from tenant.celery import dispatch_on_commit
@@ -542,7 +542,7 @@ def settle_receipt_of_canceled_order(
 ) -> None:
     """A carrier order canceled before its parcel left: the cancel set its
     receipt aside under the order's lock
-    (``invoicing.hold_receipt_for_cancel``), and now that it committed the
+    (``receipt_rules.hold_receipt_for_cancel``), and now that it committed the
     receipt is settled (``settle_canceled_receipt``; again by the
     ``retry_receipts_with_mydata`` sweep while the courier has not
     answered)."""

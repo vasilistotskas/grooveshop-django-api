@@ -415,8 +415,9 @@ legal documents: the platform's texts in Greek and English
 overwrites a merchant's edit: a rewrite is offered in the store's update
 review), the guard (`src/page_config/legal_guard.py`), the generated blocks
 that state the store's own setup (the seller, the cookie table, the data
-recipients; `src/page_config/legal_disclosures.py`, filled in when a page
-is read and when an order records it, through one reading, `served_text`)
+recipients, the checkout reminders; `src/page_config/legal_disclosures.py`,
+filled in when a page is read and when an order records it, through one
+reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a
 checkout legal page is served with (`contentHashes`). Pages and menus are the page builder's. Read
 `docs/order/creation-records.md` (section 3.6) for the acceptance an order

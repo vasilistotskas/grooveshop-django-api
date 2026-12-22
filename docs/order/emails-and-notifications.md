@@ -448,7 +448,8 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   a visit. Stock reservations are no signal: the storefront reserves only as
   the order is placed, so a shopper who left before that never had one.
 - **Who may get one.** The reminder is marketing. Law 3471/2006 art. 11(3)
-  allows it without consent only to a customer, so an account needs a completed
+  allows it without consent only to a customer who can object
+  ([quoted below](#the-law-behind-it)), so an account needs a completed
   purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
   neither canceled nor given back) or an active newsletter subscription.
   A guest needs the checkout's marketing box, below. Everybody else gets none.
@@ -513,3 +514,52 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   guest's cart only, never an account's, and shows products and quantities,
   never the address. Its way out is the unsubscribe page, as a guest has no
   account preferences.
+- **What the privacy policy says.** While the store sends reminders
+  (`reminders_are_sent`), the policy's `checkout-reminders` marker is replaced by
+  a section on them (`_checkout_reminders` in
+  `src/page_config/legal_disclosures.py`,
+  `src/core/templates/legal/checkout_reminders.html`): who gets one and on which
+  legal basis, what is kept, how to stop them and for how long each part is kept.
+  While it sends none, the marker leaves nothing. The durations are read, never
+  typed: the days a visit is kept (`reminded_for`: the last step's hours and
+  `CHECKOUT_REMINDER_CATCH_UP_HOURS`, so at most 8 days), `GUEST_SEQUENCE_REST`
+  and the store's `OLD_GUEST_CART_CLEANUP_DAYS`. A change to who gets a reminder,
+  to what `CheckoutVisit` or `ReminderConsent` hold, or to when they are deleted
+  changes that template too.
+
+#### The law behind it
+
+Read at the source on 2026-12-22.
+
+- **Consent, for a guest.** Law 3471/2006 art. 11(1), as Law 3917/2011 art. 16
+  amended it: «Η χρησιμοποίηση αυτόματων συστημάτων κλήσης, ιδίως με χρήση
+  συσκευών τηλεομοιοτυπίας (φαξ) ή ηλεκτρονικού ταχυδρομείου, [...] για σκοπούς
+  απευθείας εμπορικής προώθησης προϊόντων ή υπηρεσιών και για κάθε είδους
+  διαφημιστικούς σκοπούς, επιτρέπεται μόνο αν ο συνδρομητής συγκατατεθεί εκ των
+  προτέρων ρητώς.» ([the Authority's consolidated text](https://www.dpa.gr/sites/default/files/2019-09/%CE%9D3471_06.PDF))
+- **No consent, for a customer.** Art. 11(3), as Law 4070/2012 art. 172(1)
+  replaced it (ΦΕΚ Α΄ 82/10.4.2012): «Τα στοιχεία επαφής ηλεκτρονικού ταχυδρομείου
+  που αποκτήθηκαν νομίμως, στο πλαίσιο της πώλησης προϊόντων ή υπηρεσιών ή άλλης
+  συναλλαγής, μπορούν να χρησιμοποιούνται για την απευθείας προώθηση παρόμοιων
+  προϊόντων ή υπηρεσιών του προμηθευτή ή για την εξυπηρέτηση παρόμοιων σκοπών,
+  ακόμη και όταν ο αποδέκτης του μηνύματος δεν έχει δώσει εκ των προτέρων τη
+  συγκατάθεσή του, υπό την προϋπόθεση ότι του παρέχεται κατά τρόπο σαφή και
+  ευδιάκριτο η δυνατότητα να αντιτάσσεται, με εύκολο τρόπο και δωρεάν, στη συλλογή
+  και χρησιμοποίηση των ηλεκτρονικών του στοιχείων, και αυτό κατά τη συλλογή των
+  στοιχείων επαφής, καθώς και σε κάθε μήνυμα, σε περίπτωση που ο χρήστης αρχικά δεν
+  είχε διαφωνήσει σε αυτή τη χρήση.» Two chances to object, then: as the address
+  is collected, and in every message. Copies of the law from before 2012 name only
+  the second. Directive 2002/58/EC art. 13(2) asks for both too: "at the time of
+  their collection and on the occasion of each message".
+- **No second basis for a customer.** Where art. 13(2) of the Directive applies,
+  "the conditions for lawful processing laid down in Article 6(1) of that
+  regulation are not applicable" (CJEU, C-654/23, 13 November 2025, point 2 of the
+  operative part), so the policy names no GDPR basis there.
+- **The proof.** GDPR art. 7(1): "Where processing is based on consent, the
+  controller shall be able to demonstrate that the data subject has consented".
+  The Authority's Directive 2/2011, art. 2(2), keeps the statement of consent for
+  as long as the messages are sent and at most six months after they stop («πάντως
+  όχι περισσότερο από έξι μήνες»); `GUEST_SEQUENCE_REST` is 30 days.
+- **Withdrawal and duration.** GDPR art. 7(3): "It shall be as easy to withdraw as
+  to give consent", and art. 13(2)(a) and (c): the policy states "the period for
+  which the personal data will be stored" and the right to withdraw consent.

@@ -4,8 +4,9 @@ A seeded legal document is the merchant's text (``legal_documents``), but
 some of what it must say is a fact of the store's setup, which changes
 after the text is written: which analytics, advertising and AI services it
 has switched on, which payment providers and carriers it uses, who the
-seller is. A sentence typed once goes stale the day a store switches
-TikTok on, so those parts are a marker in the text,
+seller is, whether it reminds a shopper who left the checkout. A sentence
+typed once goes stale the day a store switches TikTok on, so those parts
+are a marker in the text,
 ``<div id="cookie-services">`` and its siblings in ``GENERATED_BLOCKS``,
 which :func:`expand_generated_blocks` replaces with the store's current
 facts in the one reading of a page's text (``page_config.models.served_text``)
@@ -31,8 +32,10 @@ publishes no duration, the table says so rather than guess one.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
 from html.parser import HTMLParser
 
 from django.conf import settings
@@ -47,17 +50,17 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from shipping.carriers.flat_rate import FlatRateCarrier
 from shipping.models import ShippingProvider
-from tenant import legal_identity
+from tenant import features, legal_identity
 from tenant.enum import AIProvider
-from tenant.features import agent_commerce_on
 from tenant.membership import bound_tenant
 from tenant.permissions import (
     IsAgentCommerceEnabled,
     IsAgentCommerceRuntimeEnabled,
 )
 
-# Lazy: the payment providers import the order models, which import this
-# app's models, which import this module.
+# Lazy: the payment providers and the cart import the order models, which
+# import this app's models, which import this module.
+lazy from cart import checkout_reminder
 lazy from order.payments import payment
 
 #: The setting that names the store's data protection officer.
@@ -357,6 +360,17 @@ SETTING_KEYS: tuple[str, ...] = (
     DPO_SETTING,
     "MYDATA_ENABLED",
     IsAgentCommerceRuntimeEnabled.setting_key,
+    # What decides whether the store reminds a shopper who left the
+    # checkout, whom, and how long it keeps what it needs for it. The
+    # reminder email's own switch is ``emails.EmailSwitch``
+    # (``page_config.cache_surfaces``).
+    "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
+    "OLD_GUEST_CART_CLEANUP_DAYS",
+    *(
+        gate.setting_key
+        for feature in ("cart", "customer_accounts")
+        for gate in features.STORE_FEATURES[feature].settings
+    ),
 )
 
 
@@ -432,7 +446,7 @@ def recipients(tenant: object) -> list[Recipient]:
     # The shopping chat (``/chat``) answers while agent commerce is on,
     # whether or not the store shows its widget.
     ai_provider = getattr(tenant, "ai_provider", "")
-    if ai_provider and agent_commerce_on(tenant):
+    if ai_provider and features.agent_commerce_on(tenant):
         provider = AIProvider(ai_provider)
         found.append(
             Recipient(
@@ -475,12 +489,39 @@ def _data_recipients(tenant: object) -> str:
     )
 
 
+def _checkout_reminders(tenant: object) -> str:
+    """The section on the reminders to a shopper who left the checkout,
+    only while the store sends them: nothing is recorded for them until
+    then. Who gets one, what is kept and for how long are
+    ``cart.checkout_reminder``'s rules, and their sources
+    ``docs/order/emails-and-notifications.md`` (section 6.8)."""
+    if not checkout_reminder.reminders_are_sent():
+        return ""
+    return render_to_string(
+        "legal/checkout_reminders.html",
+        {
+            "accounts": features.feature_on("customer_accounts"),
+            "kept_days": math.ceil(
+                checkout_reminder.reminded_for(
+                    checkout_reminder.reminder_hours()
+                )
+                / timedelta(days=1)
+            ),
+            "proof_days": checkout_reminder.GUEST_SEQUENCE_REST.days,
+            "guest_cart_days": store_settings(("OLD_GUEST_CART_CLEANUP_DAYS",))[
+                "OLD_GUEST_CART_CLEANUP_DAYS"
+            ],
+        },
+    )
+
+
 #: The marker id → what replaces it.
 GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "store-identity": _store_identity,
     "data-protection-officer": _data_protection_officer,
     "cookie-services": _cookie_services,
     "data-recipients": _data_recipients,
+    "checkout-reminders": _checkout_reminders,
 }
 
 

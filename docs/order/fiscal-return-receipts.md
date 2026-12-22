@@ -45,7 +45,7 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 |---|---|---|
 | ACS `returned` with `returned_flag=1` and `delivery_flag=1`, BOX NOW `returned` | `RETURNED` | issued, whatever the order's status |
 | ACS or BOX NOW `delivered` | `DELIVERED` | none |
-| ACS `returned` with `returned_flag=1` alone, ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost`, and any scan after one of them | `NOT_BACK` | none yet, and an order note says so |
+| ACS `returned` with `returned_flag=1` alone, ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost`, and any scan after one of them that is not a final state | `NOT_BACK` | none yet, and an order note says so |
 | BOX NOW `canceled` | `NEVER_LEFT` | none, and staff cannot issue one: BOX NOW cancels a parcel only before the pickup |
 | ACS `canceled` | `UNCLEAR` | none by itself: a voucher can be retired before the pickup or on the road, so an order note asks staff to decide |
 | anything else | not said | issued when staff mark the order as returned |
@@ -72,8 +72,9 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
   read** as their arrival, so it waits for both flags
   (`AcsShipment.is_back_in_store`). The poll goes on for it every
   `RETURNING_PARCEL_POLL_HOURS` (6), for `RETURNED_PARCEL_WATCH_DAYS` after the
-  order's last status. An order note says meanwhile that staff can issue the
-  receipt once they have the parcel ([§5.1](shipping-acs.md)).
+  order's last status. A note on the RETURNED order says meanwhile that staff
+  can issue the receipt once they have the parcel; an order that was canceled
+  has none ([§5.1](shipping-acs.md)).
 
 Three cases have an answer of their own:
 

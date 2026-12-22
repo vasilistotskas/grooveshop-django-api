@@ -115,6 +115,10 @@ PUBLIC_SETTING_KEYS = frozenset(
         "LOYALTY_POINTS_EXPIRATION_DAYS",
         "LOYALTY_NEW_CUSTOMER_BONUS_ENABLED",
         "LOYALTY_NEW_CUSTOMER_BONUS_POINTS",
+        # What an invitation pays, both 0 while referral rewards are off.
+        "LOYALTY_REFERRAL_REFERRER_POINTS",
+        "LOYALTY_REFERRAL_FRIEND_POINTS",
+        "LOYALTY_REFERRAL_MAX_FRIENDS",
         "LOYALTY_XP_PER_LEVEL",
         # Store presence: hours/geo feed the business-hours section,
         # footer open/closed badge and LocalBusiness schema.org.

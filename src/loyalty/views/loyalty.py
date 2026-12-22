@@ -12,6 +12,7 @@ from djmoney.money import Money
 from drf_spectacular.utils import OpenApiParameter, extend_schema_view
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -24,6 +25,8 @@ from core.api.action_config import (
 from core.api.query_params import parse_int_csv
 from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
+from core.utils.i18n import resolve_request_language
+from loyalty import referrals
 from loyalty.enum import TransactionType
 from loyalty.filters.transaction import PointsTransactionFilter
 from loyalty.models.tier import LoyaltyTier
@@ -34,6 +37,7 @@ from loyalty.serializers.loyalty import (
     ProductPointsSerializer,
     RedeemPointsRequestSerializer,
     RedeemPointsResponseSerializer,
+    ReferralSummarySerializer,
 )
 from loyalty.serializers.tier import LoyaltyTierSerializer
 from loyalty.services import LoyaltyService
@@ -63,6 +67,17 @@ serializers_config: SerializersConfig = {
         many=True,
         operation_id="listLoyaltyTransactions",
         summary=_("List loyalty transactions"),
+        tags=["Loyalty"],
+    ),
+    "referral": ActionConfig(
+        response=ReferralSummarySerializer,
+        operation_id="getLoyaltyReferral",
+        summary=_("Get the shopper's referral code"),
+        description=_(
+            "The signed-in shopper's code, the link to share and what it has "
+            "earned. 404 with the code referral_off while the store pays "
+            "nothing for referrals."
+        ),
         tags=["Loyalty"],
     ),
     "redeem": ActionConfig(
@@ -195,6 +210,22 @@ class LoyaltyViewSet(BaseModelViewSet):
         return self.paginate_and_serialize(
             queryset, request, serializer_class=response_serializer_class
         )
+
+    @action(detail=False, methods=["GET"])
+    def referral(self, request):
+        """GET /api/v1/loyalty/referral - The shopper's referral code."""
+        if referrals.current_terms() is None:
+            raise NotFound(
+                _("This store does not reward referrals."), code="referral_off"
+            )
+        response_serializer_class = self.get_response_serializer()
+        serializer = response_serializer_class(
+            referrals.summary(
+                request.user, language=resolve_request_language(request)
+            ),
+            context=self.get_serializer_context(),
+        )
+        return Response(serializer.data, status=status.HTTP_200_OK)
 
     @action(detail=False, methods=["POST"])
     def redeem(self, request):

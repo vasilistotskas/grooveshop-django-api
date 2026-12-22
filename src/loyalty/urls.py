@@ -16,6 +16,11 @@ urlpatterns = [
         name="loyalty-transactions",
     ),
     path(
+        "loyalty/referral",
+        LoyaltyViewSet.as_view({"get": "referral"}),
+        name="loyalty-referral",
+    ),
+    path(
         "loyalty/redeem",
         LoyaltyViewSet.as_view({"post": "redeem"}),
         name="loyalty-redeem",

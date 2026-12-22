@@ -4,6 +4,7 @@ from loyalty.serializers.loyalty import (
     ProductPointsSerializer,
     RedeemPointsRequestSerializer,
     RedeemPointsResponseSerializer,
+    ReferralSummarySerializer,
 )
 from loyalty.serializers.tier import LoyaltyTierSerializer
 
@@ -14,4 +15,5 @@ __all__ = [
     "ProductPointsSerializer",
     "RedeemPointsRequestSerializer",
     "RedeemPointsResponseSerializer",
+    "ReferralSummarySerializer",
 ]

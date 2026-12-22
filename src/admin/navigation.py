@@ -326,6 +326,7 @@ def store_sidebar(request: Any) -> list[Item]:
                 [
                     page("loyalty.LoyaltyTier", _("Loyalty Tiers")),
                     page("loyalty.PointsTransaction", _("Points Transactions")),
+                    page("loyalty.Referral", _("Friend referrals")),
                 ],
                 **_availability_badge(features.state("loyalty")),
             ),

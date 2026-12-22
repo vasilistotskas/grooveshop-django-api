@@ -65,6 +65,8 @@ lazy from order.payments import payment
 
 #: The setting that names the store's data protection officer.
 DPO_SETTING = "DATA_PROTECTION_OFFICER_CONTACT"
+#: The setting that says how many days the store's email log is kept.
+EMAIL_LOG_SETTING = "EMAIL_LOG_RETENTION_DAYS"
 
 YES_USA = _("Yes (USA)")
 YES = _("Yes")
@@ -366,6 +368,7 @@ SETTING_KEYS: tuple[str, ...] = (
     # (``page_config.cache_surfaces``).
     "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
     "OLD_GUEST_CART_CLEANUP_DAYS",
+    EMAIL_LOG_SETTING,
     *(
         gate.setting_key
         for feature in ("cart", "customer_accounts")
@@ -513,6 +516,15 @@ def _checkout_reminders(tenant: object) -> str:
     )
 
 
+def _email_log(tenant: object) -> str:
+    """What the log of the store's emails (``emails.EmailLog``) holds about
+    their recipient, and for how long; 0 days keeps it."""
+    return render_to_string(
+        "legal/email_log.html",
+        {"days": store_settings((EMAIL_LOG_SETTING,))[EMAIL_LOG_SETTING]},
+    )
+
+
 #: The marker id → what replaces it.
 GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "store-identity": _store_identity,
@@ -520,6 +532,7 @@ GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "cookie-services": _cookie_services,
     "data-recipients": _data_recipients,
     "checkout-reminders": _checkout_reminders,
+    "email-log": _email_log,
 }
 
 

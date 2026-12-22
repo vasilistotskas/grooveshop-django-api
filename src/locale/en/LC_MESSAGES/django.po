@@ -393,6 +393,12 @@ msgstr[0] "%(days)s day"
 msgstr[1] "%(days)s days"
 
 #, python-format
+msgid "%(days)s day."
+msgid_plural "%(days)s days."
+msgstr[0] "%(days)s day."
+msgstr[1] "%(days)s days."
+
+#, python-format
 msgid "%(days)sd"
 msgstr "%(days)sd"
 
@@ -16544,6 +16550,9 @@ msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 la
 msgid "The locker's BOX NOW id, exactly."
 msgstr "The locker's BOX NOW id, exactly."
 
+msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+msgstr "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 
@@ -20411,6 +20420,9 @@ msgstr "net"
 
 msgid "no expiry"
 msgstr "no expiry"
+
+msgid "no time limit is set."
+msgstr "no time limit is set."
 
 msgid "none yet"
 msgstr "none yet"

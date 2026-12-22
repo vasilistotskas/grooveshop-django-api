@@ -234,13 +234,15 @@ and says which file holds each § number used here.
     their hold and the grace have ended.
   - **Only while the answer is due soon** (`unpaid_orders.left_alone`). The
     refusal lasts until the sweep that follows the order's hold limit and
-    grace (`payment_hold.answer_overdue`). After it, and at once for a charge
-    of another amount that waits for the store's review, for a submitted
-    slow payment, and for every order while the sweep is switched off or not
-    declared (nothing would ever answer), the earlier order is left alone: no
-    provider is asked, it is
-    never canceled, what it used stays used, it counts towards the unpaid
-    limit, and the new order is placed beside it, with a staff note on both.
+    grace (`payment_hold.answer_overdue`); while the sweep is switched off or
+    not declared, until that limit and grace themselves, since no run will
+    follow them. So the order is resumed or replaced for as long as it can be
+    paid, sweep or none, and no cart waits for ever. After it, and at once
+    for a charge of another amount that waits for the store's review and for
+    a submitted slow payment, the earlier order is left alone: no provider is
+    asked, it is never canceled, what it used stays used, it counts towards
+    the unpaid limit, and the new order is placed beside it, with a staff
+    note on both.
   - **A slow payment** (a bank debit: a Stripe session `complete` with its
     payment "unpaid") is recorded when its `checkout.session.completed` comes,
     or when the sweep or a changed checkout reads it first

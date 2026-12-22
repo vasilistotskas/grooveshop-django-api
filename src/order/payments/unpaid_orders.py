@@ -77,9 +77,9 @@ def left_alone(order: Order, now: datetime | None = None) -> bool:
     At once when a charge of another amount waits for the store's review,
     or the buyer submitted a payment that takes days (a bank debit). For
     any other, once the answer is overdue
-    (``payment_hold.answer_overdue``): the sweep could not decide it
-    either, or none runs, so no answer is due soon and waiting would block
-    the cart with no end. The creation runs again when it judges an order
+    (``payment_hold.answer_overdue``): it can no longer be paid and the
+    sweep did not decide it, or none runs, so no answer is due soon and
+    waiting would block the cart with no end. The creation runs again when it judges an order
     otherwise than its quote did.
     """
     return (

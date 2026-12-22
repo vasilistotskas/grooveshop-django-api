@@ -178,12 +178,13 @@ def answer_overdue(order: Order, now: datetime | None = None) -> bool:
     decides it. An order still unpaid once that sweep started is one the
     sweep could not decide (its provider cannot be read, a payment is in
     flight for days) or was not run for. With the sweep switched off or no
-    longer declared nothing will ever decide it, so it is overdue at once.
+    longer declared there is no run to wait for, so it is overdue once the
+    grace has passed: until then it can still be paid.
     """
-    if not PeriodicTask.objects.is_on(SWEEP_ENTRY):
-        return True
-    last_payable = max(hold_limit(order), hold_ends(order))
-    return _next_sweep(last_payable + grace_window()) < (now or timezone.now())
+    due = max(hold_limit(order), hold_ends(order)) + grace_window()
+    if PeriodicTask.objects.is_on(SWEEP_ENTRY):
+        due = _next_sweep(due)
+    return due < (now or timezone.now())
 
 
 def awaiting_payment(order: Order) -> bool:

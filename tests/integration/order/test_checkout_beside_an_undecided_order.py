@@ -73,6 +73,19 @@ def _overdue(order: Order, **fields) -> None:
     )
 
 
+def _sweep(state: str, settings) -> None:
+    """The sweep of unpaid orders: on, switched off or not declared."""
+    PeriodicTask.objects.create(
+        name=payment_hold.SWEEP_ENTRY, enabled=state != "switched off"
+    )
+    if state == "not declared":
+        settings.CELERY_BEAT_SCHEDULE = {
+            name: entry
+            for name, entry in settings.CELERY_BEAT_SCHEDULE.items()
+            if name != payment_hold.SWEEP_ENTRY
+        }
+
+
 def _unpaid() -> list[int]:
     return list(
         Order.objects.holding_stock_for_online_payment()
@@ -129,8 +142,11 @@ class TestItIsLeftAlone:
     @pytest.mark.parametrize(
         "payment_status", [PaymentStatus.PENDING, PaymentStatus.PROCESSING]
     )
-    def test_not_while_the_answer_is_due(self, payment_status):
-        """Its hold limit and the grace are over, the sweep is not due."""
+    @pytest.mark.parametrize("sweep", ["on", "switched off", "not declared"])
+    def test_not_while_the_answer_is_due(self, sweep, payment_status, settings):
+        """Its hold limit and the grace end at 31 past. The sweep that
+        decides it runs at 45; with none, nothing is left to wait for."""
+        _sweep(sweep, settings)
         checkout = GuestCheckout()
         earlier = _with_link(checkout.order())
         limit = payment_hold.max_hold_window() + payment_hold.grace_window()
@@ -140,7 +156,7 @@ class TestItIsLeftAlone:
             payment_hold_expires_at=quarter - timedelta(minutes=30),
             payment_status=payment_status,
         )
-        due = quarter + timedelta(minutes=15)
+        due = quarter + timedelta(minutes=15 if sweep == "on" else 1)
 
         def order_at(now):
             with (
@@ -160,24 +176,21 @@ class TestItIsLeftAlone:
         assert _unpaid() == [earlier.pk, new.pk]
 
     @pytest.mark.parametrize("sweep", ["switched off", "not declared"])
-    def test_when_no_sweep_will_decide_it(self, sweep, settings):
-        """Nobody would ever answer, so the cart is not made to wait."""
+    def test_not_while_it_can_be_paid_with_no_sweep(self, sweep, settings):
+        """The same checkout resumes it, a changed one replaces it."""
+        _sweep(sweep, settings)
         checkout = GuestCheckout()
         earlier = _with_link(checkout.order())
-        if sweep == "switched off":
-            PeriodicTask.objects.switch_off()
-        else:
-            settings.CELERY_BEAT_SCHEDULE = {
-                name: entry
-                for name, entry in settings.CELERY_BEAT_SCHEDULE.items()
-                if name != payment_hold.SWEEP_ENTRY
-            }
 
-        with FakeVivaApi() as viva:
+        assert checkout.order().pk == earlier.pk
+        # Viva's state 0: the link is pending.
+        with FakeVivaApi(payment_orders={LINK: 0}) as viva:
             new = checkout.order(street="Stadiou")
 
-        assert viva.sent == []
-        assert _unpaid() == [earlier.pk, new.pk]
+        assert viva.canceled_payment_orders == [LINK]
+        assert _unpaid() == [new.pk]
+        earlier.refresh_from_db()
+        assert earlier.status == OrderStatus.CANCELED
 
     def test_what_it_used_stays_used(self):
         """It may still be paid, so its coupon is not the new order's."""

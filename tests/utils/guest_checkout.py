@@ -18,7 +18,6 @@ from product.factories import ProductFactory
 from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.shipping import enable_rate
-from tests.utils.unpaid_order_sweep import sweep_runs
 
 STOCK = 10
 
@@ -43,7 +42,6 @@ class GuestCheckout:
         )
         self.viva = PayWayFactory.create_online_payment("viva_wallet")
         self.acceptance = checkout_acceptance()
-        sweep_runs()
 
     def address(self, **changes) -> dict:
         return {

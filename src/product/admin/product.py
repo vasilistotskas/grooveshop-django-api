@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.contrib import admin, messages
+from django.db import transaction
 from django.db.models import Count, Prefetch, Sum
 from django.http import HttpRequest, HttpResponse
 from django.template.response import TemplateResponse
@@ -189,6 +190,7 @@ class ProductAdmin(
     actions = [
         "make_active",
         "make_inactive",
+        "mark_no_identifiers",
         "apply_custom_discount",
         "clear_discount",
         "export_csv",
@@ -211,6 +213,7 @@ class ProductAdmin(
                     "brand",
                     "gtin",
                     "mpn",
+                    "has_no_identifiers",
                     "active",
                     "name",
                     "feed_title",
@@ -574,6 +577,33 @@ class ProductAdmin(
             },
             url=history_url,
             label=_("Open full stock history chart"),
+        )
+
+    @action(
+        description=_(
+            "Mark products as having no barcode or manufacturer part number"
+        ),
+        permissions=["change"],
+    )
+    @transaction.atomic
+    def mark_no_identifiers(self, request, queryset):
+        # Lock only the selected product rows, without the admin's joins.
+        rows = Product.objects.filter(pk__in=queryset.values("pk"))
+        locked = rows.select_for_update().order_by("pk")
+        selected = list(locked.values_list("pk", flat=True))
+        rows = Product.objects.filter(pk__in=selected)
+        skipped = rows.exclude(gtin="", mpn="").count()
+        updated = update_each(
+            rows.filter(gtin="", mpn=""), has_no_identifiers=True
+        )
+        self.message_user(
+            request,
+            _(
+                "Products marked without identifiers: %(updated)d. "
+                "Skipped with a GTIN or MPN: %(skipped)d."
+            )
+            % {"updated": updated, "skipped": skipped},
+            messages.SUCCESS,
         )
 
     @action(

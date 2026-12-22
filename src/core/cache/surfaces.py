@@ -203,7 +203,7 @@ CORE_SURFACES = (
         code=SITEMAP_SEO_SURFACE,
         label=_("Sitemap & SEO"),
         description=_(
-            "XML sitemap, RSS, llms.txt and the OG image cache."
+            "XML sitemaps, RSS, llms.txt and the OG image cache."
             " Purged when a post, product, category or content page"
             " changes or goes live."
         ),
@@ -226,7 +226,7 @@ CORE_SURFACES = (
         # purges the feed and the posts and categories it was built
         # from.
         nuxt_patterns=nuxt_functions("sitemap", "rss")
-        + nuxt_routes("/sitemap.xml")
+        + nuxt_routes("/sitemap.xml", "/news-sitemap.xml")
         # ``nuxt-ai-ready`` is the ``nuxt-ai-ready`` module's own cache,
         # declared in no file of the storefront's ``server/``, so the
         # storefront's rule that pins the purged names

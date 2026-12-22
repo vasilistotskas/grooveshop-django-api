@@ -53,6 +53,7 @@ from tenant.permissions import (
     IsStaffAiAccessEnabled,
     IsTenantFeatureEnabled,
 )
+lazy from cart import checkout_reminder
 
 
 @dataclass(frozen=True)
@@ -144,6 +145,11 @@ STORE_PREFERENCES: dict[str, str] = {
     "blog_faq_first_open": "BLOG_FAQ_FIRST_OPEN_ENABLED",
 }
 
+#: The preference no one setting holds: whether the store reminds a shopper
+#: who leaves the checkout (``cart.checkout_reminder.reminders_are_sent``), so
+#: the checkout offers a guest the reminder only where one is sent.
+CHECKOUT_REMINDERS = "checkout_reminders"
+
 
 def feature_gates(name: str) -> tuple[type[BasePermission], ...]:
     """The permission classes that answer 404 while ``name`` is off: its
@@ -187,7 +193,7 @@ def feature_setting_keys() -> frozenset[str]:
 
 
 def preference_setting_keys() -> frozenset[str]:
-    """Every store setting behind a preference."""
+    """Every switch setting behind a preference."""
     return frozenset(STORE_PREFERENCES.values())
 
 
@@ -195,11 +201,15 @@ def effective_preferences(tenant) -> dict[str, bool]:
     """Every preference's state for ``tenant``, read in its own schema. The
     platform is not a store, so every preference is off there."""
     if tenant.schema_name == get_public_schema_name():
-        return dict.fromkeys(STORE_PREFERENCES, False)
+        return dict.fromkeys((*STORE_PREFERENCES, CHECKOUT_REMINDERS), False)
 
     with schema_context(tenant.schema_name):
         values = store_settings.store_settings(STORE_PREFERENCES.values())
-    return {name: bool(values[key]) for name, key in STORE_PREFERENCES.items()}
+        reminders = checkout_reminder.reminders_are_sent()
+    return {
+        **{name: bool(values[key]) for name, key in STORE_PREFERENCES.items()},
+        CHECKOUT_REMINDERS: reminders,
+    }
 
 
 def effective_features(tenant) -> dict[str, bool]:

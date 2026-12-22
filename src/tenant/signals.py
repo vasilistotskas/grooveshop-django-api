@@ -7,9 +7,11 @@ from django.db.models import ProtectedError
 from django.db.models.signals import post_delete, post_save, pre_delete
 from django.dispatch import receiver
 from django.utils import timezone
+from django_tenants.utils import get_public_schema_name
 
 from country.models import Country
 from region.models import Region
+from tenant import celery as tenant_celery
 from tenant.cache import bump_cache_generation
 from tenant.credentials import CARRIER_CREDENTIAL_FIELDS
 from tenant.enum import SuspendedReason
@@ -23,6 +25,8 @@ from tenant.middleware import origin_belongs_to_tenant
 from tenant.models import Tenant, TenantDomain
 from tenant.reference_guard import references_to
 from tenant.switches import on_switch_change
+lazy from cart import checkout_reminder
+lazy from core import tasks as core_tasks
 
 # Every page the storefront has cached for a store shows what the store
 # offers (navigation, footer, product cards), so a feature switch purges
@@ -140,6 +144,8 @@ def bump_generation_on_agent_setting_change(sender, instance, **kwargs):
         "INDEXNOW_ENABLED",
         # Served as ``TenantConfig.blog_cover_crop_position``.
         "BLOG_COVER_CROP_POSITION",
+        # Folded into ``TenantConfig.preferences`` (``checkout_reminders``).
+        checkout_reminder.HOURS_SETTING,
         # Folded into ``TenantConfig.features`` and ``.preferences``.
         *feature_setting_keys(),
         *preference_setting_keys(),
@@ -220,8 +226,18 @@ def bump_generation_on_builder_release(sender, instance, **kwargs):
 def bump_generation_on_email_switch_change(sender, instance, **kwargs):
     """Move the tenant's cached entries on when a store switches an email
     type on or off, so the send path (``emails.send.switched_off_keys``,
-    cached per generation) follows at once instead of after its TTL."""
+    cached per generation) follows at once instead of after its TTL.
+
+    The checkout reminder's switch is part of the tenant payload too
+    (``preferences.checkout_reminders``), so it purges the storefront's
+    copy as a preference switch does. A setting needs no such step: saving
+    any purges the ``settings`` surface, which drops that copy."""
     _bump_generation_for_current_schema()
+    if (
+        instance.type_key == checkout_reminder.REMINDER_EMAIL
+        and connection.schema_name != get_public_schema_name()
+    ):
+        tenant_celery.dispatch_on_commit(core_tasks.purge_store_pages_task)
 
 
 @receiver(post_save, sender=Tenant, dispatch_uid="tenant.reactivate_on_renewal")

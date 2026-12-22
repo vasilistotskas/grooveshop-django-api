@@ -58242,9 +58242,13 @@ components:
         blogFaqFirstOpen:
           type: boolean
           readOnly: true
+        checkoutReminders:
+          type: boolean
+          readOnly: true
       required:
       - blogFaqFirstOpen
       - cartDrawerSuggestions
+      - checkoutReminders
       - demoAccount
       - externalLinksNewTab
       - mobileBottomNav

@@ -460,7 +460,9 @@ recorded. `src/cart/checkout_reminder.py` holds every rule;
   scope of its own. The answer is `204` whatever the address, also when nothing
   is stored: its owner opted out (a tick does not lift it), it had its sequence
   (below), the cart's order waits for its payment, or the store sends no
-  reminders.
+  reminders. The storefront shows the box only while
+  `TenantConfig.preferences.checkoutReminders` is true, which is
+  `reminders_are_sent`, the same rule.
 - **The sentence** is composed by the storefront's server in the page's language,
   as for the newsletter form, and stored as sent. The limit is the newsletter's
   too: Django cannot tell that caller from another one, so a record proves what

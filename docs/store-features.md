@@ -98,7 +98,7 @@ Two classes matter to a client:
   that must refuse when it is off. Lives in `STORE_FEATURES`.
 - **(b) presentation preference**: a UI choice with no API surface.
   Served in `TenantConfig.preferences` (`STORE_PREFERENCES` in
-  `src/tenant/features.py`), so a client reads it from the tenant payload like
+  `src/tenant/features.py`, and the derived `checkout_reminders`), so a client reads it from the tenant payload like
   a feature, never from a settings read that can fail. A switch purges the
   store's pages and the storefront's copy of the payload, as a feature
   switch does.
@@ -136,6 +136,7 @@ consumed by tasks and integrations.
 | `DEMO_ACCOUNT_ENABLED` | (b) `demo_account` | demo credentials card on the sign-in page |
 | `EXTERNAL_LINKS_NEW_TAB_ENABLED` | (b) `external_links_new_tab` | off by default; rich-text links to another host open in a new tab, the store's own keep the editor's choice |
 | `BLOG_COVER_CROP_POSITION` | `TenantConfig.blogCoverCropPosition` | non-boolean presentation choice for blog cover crops (`attention` default, `center`, `entropy`); validated by `tenant.validators.validate_blog_cover_crop_position_setting` |
+| `CHECKOUT_ABANDONMENT_REMINDER_HOURS` | (b) `checkout_reminders` | derived, not a switch: true while the list holds a step, the `cart` feature is on and the `cart.checkout_abandoned` email is not switched off (`cart.checkout_reminder.reminders_are_sent`, the sender's own rule). The checkout offers a guest the reminder box only then |
 | `BLOG_FAQ_FIRST_OPEN_ENABLED` | (b) `blog_faq_first_open` | off by default. When on, the storefront opens only the first answer of the first FAQ block when a blog article loads. |
 | `AGENT_COMMERCE_ENABLED`, `AGENT_HOSTED_PAYMENT_ENABLED`, `PRODUCT_FEEDS_ENABLED` | agent surface | folded into `TenantConfig` as `agentCommerceEnabled` and friends, enforced by the gateway; `chat_widget` builds on the first |
 | `INDEXNOW_ENABLED` | (s) | the batched IndexNow notification (`docs/indexnow.md`); only its key is read by the storefront, from `TenantConfig.indexnowKey`, empty while off |

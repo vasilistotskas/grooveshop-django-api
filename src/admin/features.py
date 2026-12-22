@@ -132,8 +132,10 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
         records=(
             "order.Invoice",
             "order.RetailCredit",
+            "order.ReturnReceipt",
             "order.InvoiceCounter",
             "order.CreditCounter",
+            "order.ReturnCounter",
         )
     ),
     "loyalty": Surfaces(

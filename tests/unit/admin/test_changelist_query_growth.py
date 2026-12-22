@@ -35,7 +35,12 @@ from django.urls import reverse
 from django.utils import timezone
 
 from order.factories.order import OrderFactory
-from order.models import Invoice, OrderWithdrawal, RetailCredit
+from order.models import (
+    Invoice,
+    OrderWithdrawal,
+    RetailCredit,
+    ReturnReceipt,
+)
 from order.models.retail_credit import CreditReason
 from order.models.stock_log import StockLog
 from page_config.models import (
@@ -105,6 +110,16 @@ def _build_retail_credit():
         invoice=invoice,
         reason=CreditReason.SETTLEMENT,
         credit_number=f"CRD-{_uid()}",
+    )
+
+
+def _build_return_receipt():
+    order = OrderFactory(num_order_items=0)
+    invoice = Invoice.objects.create(
+        order=order, invoice_number=f"INV-{_uid()}"
+    )
+    return ReturnReceipt.objects.create(
+        order=order, invoice=invoice, return_number=f"RET-{_uid()}"
     )
 
 
@@ -263,6 +278,7 @@ BUILDERS: dict[str, Callable[[], object]] = {
         invoice_number=f"INV-{_uid()}",
     ),
     "order.RetailCredit": _build_retail_credit,
+    "order.ReturnReceipt": _build_return_receipt,
     "order.Expense": lambda: __import__(
         "order.factories.expense", fromlist=["ExpenseFactory"]
     ).ExpenseFactory(),
@@ -379,6 +395,7 @@ EXEMPT: dict[str, str] = {
     "builder.BrandGuide": "one row per store, a database singleton",
     "order.InvoiceCounter": "one row per numbering series",
     "order.CreditCounter": "one row per numbering series",
+    "order.ReturnCounter": "one row per numbering series",
     "recommendation.RecommendationSlot": "one row per surface, seeded",
     "emails.EmailSwitch": "a page of the registry's types, not a list of rows",
 }

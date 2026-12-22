@@ -280,6 +280,14 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "reason": Kind.TEXT,
         },
     ),
+    # What it declares is the receipt's own movement block, scrubbed above.
+    "order.ReturnReceipt": Scrub(
+        order_fk="order",
+        fields={
+            "mydata_error_message": Kind.TEXT,
+            "movement_close_message": Kind.TEXT,
+        },
+    ),
     "order.PaymentTransaction": Scrub(
         order_fk="order", fields={"description": Kind.TEXT}
     ),
@@ -645,6 +653,7 @@ NOT_PERSONAL: dict[str, str] = {
         "on the Order and the account, both scrubbed",
         "order.CreditCounter",
         "order.InvoiceCounter",
+        "order.ReturnCounter",
         "order.OrderAttribution",
         "order.OrderLegalAcceptance",
         "order.OrderVatLine",

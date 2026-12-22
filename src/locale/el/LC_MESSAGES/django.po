@@ -1190,8 +1190,8 @@ msgstr "Πεδίο ``aa`` ΑΑΔΕ — αυστηρά αύξων ακέραιο�
 msgid "AADE ``series`` field — the alphanumeric part of the document's unique identifier within the issuer's register."
 msgstr "Πεδίο ``series`` ΑΑΔΕ — το αλφαριθμητικό τμήμα του μοναδικού αναγνωριστικού του παραστατικού στο μητρώο του εκδότη."
 
-msgid "AADE invoiceType code: 11.1 (retail receipt) or 11.4 (retail credit document)."
-msgstr "Κωδικός invoiceType της ΑΑΔΕ: 11.1 (απόδειξη λιανικής) ή 11.4 (πιστωτικό στοιχείο λιανικής)."
+msgid "AADE invoiceType code: 11.1 (retail receipt), 11.4 (retail credit document) or 10.2 (return receipt)."
+msgstr "Κωδικός invoiceType της ΑΑΔΕ: 11.1 (απόδειξη λιανικής), 11.4 (πιστωτικό στοιχείο λιανικής) ή 10.2 (δελτίο παραλαβής επιστροφής)."
 
 msgid "AADE-returned URL for the PDF QR code. NEVER synthesise — AADE changes the query-string parameters between schema versions; always store the string they return verbatim."
 msgstr "URL που επιστρέφει η ΑΑΔΕ για τον κωδικό QR του PDF. ΠΟΤΕ μην το κατασκευάζετε χειροκίνητα — η ΑΑΔΕ αλλάζει τις παραμέτρους του query string μεταξύ εκδόσεων schema· αποθηκεύστε πάντα ακριβώς τη συμβολοσειρά που επιστρέφουν."
@@ -3653,6 +3653,9 @@ msgstr "Κλείσιμο"
 msgid "Close the voucher check"
 msgstr "Κλείσιμο του ελέγχου voucher"
 
+msgid "Closed"
+msgstr "Κλειστή"
+
 msgid "CloudEvents 'id' field — idempotency key"
 msgstr "Πεδίο 'id' του CloudEvents — κλειδί ιδεμποτεντίας"
 
@@ -4867,6 +4870,9 @@ msgstr "Τύπος Εγγράφου"
 
 msgid "Document details"
 msgstr "Στοιχεία παραστατικού"
+
+msgid "Document in myDATA"
+msgstr "Παραστατικό στο myDATA"
 
 msgid "Document key"
 msgstr "Κλειδί εγγράφου"
@@ -9621,6 +9627,24 @@ msgstr "Μετακινήθηκε"
 msgid "Movement"
 msgstr "Διακίνηση"
 
+msgid "Movement Close Answer"
+msgstr "Απάντηση για το κλείσιμο της διακίνησης"
+
+msgid "Movement Close Asked At"
+msgstr "Τελευταίο αίτημα κλεισίματος της διακίνησης"
+
+msgid "Movement Close MARK"
+msgstr "MARK κλεισίματος της διακίνησης"
+
+msgid "Movement Close Message"
+msgstr "Μήνυμα για το κλείσιμο της διακίνησης"
+
+msgid "Movement Closed At"
+msgstr "Κλείσιμο της διακίνησης"
+
+msgid "Movement in myDATA"
+msgstr "Διακίνηση στο myDATA"
+
 msgid "Movement of goods"
 msgstr "Διακίνηση αποθεμάτων"
 
@@ -10495,6 +10519,9 @@ msgstr "Εισάγονται μόνο εικόνες αυτού του κατα�
 msgid "Only lockers that have a compartment of this size (1 small, 2 medium, 3 large), by exact membership as BOX NOW's own picker does. A locker whose sizes are not known never matches. Ignored on a store that is not on BOX NOW's live network, where no locker has a size."
 msgstr "Μόνο lockers που έχουν θυρίδα αυτού του μεγέθους (1 μικρό, 2 μεσαίο, 3 μεγάλο), με ακριβή αντιστοίχιση όπως κάνει ο δικός της επιλογέας της BOX NOW. Ένα locker με άγνωστα μεγέθη δεν ταιριάζει ποτέ. Αγνοείται σε κατάστημα που δεν είναι στο live δίκτυο της BOX NOW, όπου κανένα locker δεν έχει μέγεθος."
 
+msgid "Only once the undelivered parcel is back in the store. Sends AADE the return receipt (10.2) of its goods and closes their movement. It moves no money: the refund and its credit document are separate."
+msgstr "Μόνο όταν το δέμα που δεν παραδόθηκε έχει επιστρέψει στο κατάστημα. Στέλνει στην ΑΑΔΕ το δελτίο παραλαβής επιστροφής (10.2) των ειδών του και κλείνει τη διακίνησή τους. Δεν μετακινεί χρήματα: η επιστροφή χρημάτων και το πιστωτικό της είναι ξεχωριστά."
+
 msgid "Only one active newsletter topic can be the default."
 msgstr "Μόνο ένα ενεργό θέμα newsletter μπορεί να είναι το προεπιλεγμένο."
 
@@ -10539,6 +10566,9 @@ msgstr "Μόνο όταν ο λογαριασμός παραπάνω προσπ�
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Αδιαφανής δείκτης (στρατηγική σελιδοποίησης cursor)"
+
+msgid "Open"
+msgstr "Ανοιχτή"
 
 msgid "Open full stock history chart"
 msgstr "Άνοιγμα πλήρους ιστορικού αποθέματος →"
@@ -10718,6 +10748,10 @@ msgstr "Η παραγγελία #%(order_id)s δεν έχει chargeback για 
 #, python-format
 msgid "Order #%(order_id)s has no receipt to regenerate."
 msgstr "Η παραγγελία #%(order_id)s δεν έχει απόδειξη για επαναδημιουργία."
+
+#, python-format
+msgid "Order #%(order_id)s has no receipt with movement of goods registered in myDATA, so there is no movement to return."
+msgstr "Η παραγγελία #%(order_id)s δεν έχει απόδειξη με ένδειξη διακίνησης καταχωρισμένη στο myDATA, άρα δεν υπάρχει διακίνηση για επιστροφή."
 
 #, python-format
 msgid "Order #%(order_id)s has no rendered invoice yet — generate the invoice first, then submit to myDATA."
@@ -12715,6 +12749,9 @@ msgstr "Εκδόθηκε απόδειξη"
 msgid "Receipt not found."
 msgstr "Η απόδειξη δεν βρέθηκε."
 
+msgid "Receipt of the parcel"
+msgstr "Απόδειξη του δέματος"
+
 msgid "Receipt unavailable"
 msgstr "Η απόδειξη δεν είναι διαθέσιμη"
 
@@ -12838,6 +12875,12 @@ msgstr "Καταγραφή προβολής ή κλικ πρότασης"
 
 msgid "Record refund outcome"
 msgstr "Καταγραφή αποτελέσματος επιστροφής"
+
+msgid "Record returned parcel (myDATA)"
+msgstr "Καταγραφή επιστροφής δέματος (myDATA)"
+
+msgid "Record the returned parcel"
+msgstr "Καταγραφή της επιστροφής του δέματος"
 
 msgid "Recorded on the ledger row"
 msgstr "Καταγράφεται στη γραμμή του καθολικού"
@@ -13027,6 +13070,9 @@ msgstr "Επιστροφές με άγνωστο αποτέλεσμα"
 
 msgid "Refused silently: unprinted labels"
 msgstr "Σιωπηλή απόρριψη: ανεκτύπωτες ετικέτες"
+
+msgid "Refused, or their movement is still open"
+msgstr "Απορρίφθηκαν ή η διακίνησή τους είναι ακόμη ανοιχτή"
 
 msgid "Refused: unprinted labels"
 msgstr "Απόρριψη: ανεκτύπωτες ετικέτες"
@@ -13488,8 +13534,30 @@ msgstr "Σφάλμα διακομιστή με δυνατότητα επανάλ
 msgid "Return Label"
 msgstr "Ετικέτα επιστροφής"
 
+msgid "Return Receipt"
+msgstr "Δελτίο παραλαβής επιστροφής"
+
+msgid "Return Receipt Counter"
+msgstr "Μετρητής δελτίων παραλαβής επιστροφών"
+
+msgid "Return Receipt Counters"
+msgstr "Μετρητές δελτίων παραλαβής επιστροφών"
+
+msgid "Return Receipt Number"
+msgstr "Αριθμός δελτίου παραλαβής επιστροφής"
+
+msgid "Return Receipts"
+msgstr "Δελτία παραλαβής επιστροφών"
+
 msgid "Return and refund"
 msgstr "Επιστροφή προϊόντων και χρημάτων"
+
+msgid "Return receipt"
+msgstr "Δελτίο παραλαβής επιστροφής"
+
+#, python-format
+msgid "Return receipt %(number)s is registered in myDATA and its movement is closed. There is nothing left to do."
+msgstr "Το δελτίο παραλαβής επιστροφής %(number)s έχει καταχωριστεί στο myDATA και η διακίνησή του έχει κλείσει. Δεν απομένει καμία ενέργεια."
 
 msgid "Return the most popular search queries from the last 24 hours, suitable for surfacing in the search modal empty state. Cached for 5 minutes per (language_code, content_type, limit)."
 msgstr "Επιστρέφει τα πιο δημοφιλή ερωτήματα αναζήτησης των τελευταίων 24 ωρών, κατάλληλα για εμφάνιση στην κενή κατάσταση του modal αναζήτησης. Αποθηκεύεται σε cache για 5 λεπτά ανά (language_code, content_type, limit)."
@@ -13525,6 +13593,9 @@ msgstr "Επιστράφηκαν / δεν παραδόθηκαν"
 
 msgid "Returned or not delivered: the sale is reversed, and the receipt is credited (or issued net of the chargeback if it does not exist yet). Kept: the sale stands and nothing is credited."
 msgstr "Επιστράφηκε ή δεν παραδόθηκε: η πώληση αντιστρέφεται και η απόδειξη πιστώνεται (ή εκδίδεται μειωμένη κατά το chargeback αν δεν έχει εκδοθεί ακόμη). Κρατήθηκε: η πώληση ισχύει και δεν πιστώνεται τίποτα."
+
+msgid "Returned parcels to check in myDATA"
+msgstr "Επιστροφές δεμάτων προς έλεγχο στο myDATA"
 
 msgid "Returned units"
 msgstr "Επιστραφέντα τεμάχια"
@@ -13842,6 +13913,10 @@ msgstr "Προγραμματίστηκαν τα πιστωτικά παραστ�
 #, python-format
 msgid "Scheduled the receipt for order #%(order_id)s."
 msgstr "Προγραμματίστηκε η απόδειξη για την παραγγελία #%(order_id)s."
+
+#, python-format
+msgid "Scheduled the return receipt for order #%(order_id)s. Its myDATA status appears under Return Receipts."
+msgstr "Προγραμματίστηκε το δελτίο παραλαβής επιστροφής για την παραγγελία #%(order_id)s. Η κατάστασή του στο myDATA εμφανίζεται στα Δελτία παραλαβής επιστροφών."
 
 msgid "Scheduling"
 msgstr "Προγραμματισμός"
@@ -14248,6 +14323,10 @@ msgstr "Αύξων αριθμός της μορφής ``CRD-{YEAR}-{NNNNNN}``."
 #, python-brace-format
 msgid "Sequential identifier in the form ``INV-{YEAR}-{NNNNNN}``. Gaps are not allowed by Greek tax law."
 msgstr "Διαδοχικό αναγνωριστικό στη μορφή ``INV-{YEAR}-{NNNNNN}``. Δεν επιτρέπονται κενά βάσει της ελληνικής φορολογικής νομοθεσίας."
+
+#, python-brace-format
+msgid "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
+msgstr "Αύξων αριθμός της μορφής ``RET-{YEAR}-{NNNNNN}``."
 
 msgid "Series and number of that credit invoice."
 msgstr "Σειρά και αριθμός αυτού του πιστωτικού τιμολογίου."
@@ -15754,6 +15833,9 @@ msgstr "Το αναγνωριστικό κλικ Google Ads μιας επίσκ�
 msgid "The Google Ads click id of the visit (``gclid``). Leave it out when the shopper did not arrive from a Google ad."
 msgstr "Το αναγνωριστικό κλικ Google Ads της επίσκεψης (``gclid``). Παραλείψτε το όταν ο αγοραστής δεν ήρθε από διαφήμιση Google."
 
+msgid "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
+msgstr "Το MARK της επιστροφής στο myDATA. Κενό για διακίνηση που ήταν ήδη κλειστή όταν ρώτησε η πλατφόρμα."
+
 msgid "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NUXT_CACHE_PURGE_TOKEN). Django keys are still purged."
 msgstr "Το endpoint εκκαθάρισης του Nuxt δεν έχει ρυθμιστεί (NUXT_INTERNAL_BASE_URL και NUXT_CACHE_PURGE_TOKEN). Τα κλειδιά του Django εκκαθαρίζονται κανονικά."
 
@@ -15881,6 +15963,9 @@ msgstr "Ο κωδικός δεν υπάρχει"
 
 msgid "The code has reached its usage limit"
 msgstr "Ο κωδικός έχει φτάσει το όριο χρήσης του"
+
+msgid "The code myDATA last answered instead of closing the movement. 827 and 828: the courier has not declared the failed delivery yet, and it is asked again automatically."
+msgstr "Ο κωδικός που απάντησε τελευταία το myDATA αντί να κλείσει τη διακίνηση. 827 και 828: η μεταφορική δεν έχει δηλώσει ακόμη την αποτυχία παράδοσης και το αίτημα επαναλαμβάνεται αυτόματα."
 
 #, python-format
 msgid "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
@@ -16208,6 +16293,9 @@ msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "Τα προωθητικά email που στέλνει αυτό το κατάστημα, με ένδειξη αν η διεύθυνση του λογαριασμού σας τα λαμβάνει ακόμη."
 
+msgid "The message that came with that code."
+msgstr "Το μήνυμα που συνόδευε αυτόν τον κωδικό."
+
 msgid "The model ID exactly as the chosen provider names it. Leave empty to disable AI features."
 msgstr "Το αναγνωριστικό του μοντέλου ακριβώς όπως το ονομάζει ο επιλεγμένος πάροχος. Αφήστε κενό για να απενεργοποιήσετε τις λειτουργίες AI."
 
@@ -16299,6 +16387,14 @@ msgstr "Οι σελίδες, το θέμα και οι ενότητες που �
 
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "Η τιμή paid_until στην οποία αναφέρεται το στάδιο ειδοποίησης. Ασυμφωνία με το τρέχον paid_until σημαίνει ότι το στάδιο είναι παρωχημένο και μηδενίζεται στην επόμενη εκτέλεση χρέωσης."
+
+#, python-format
+msgid "The parcel of order #%(order_id)s has not come back. Mark the order as returned once the parcel is in the store."
+msgstr "Το δέμα της παραγγελίας #%(order_id)s δεν έχει επιστρέψει. Σημειώστε την παραγγελία ως επιστραφείσα όταν το δέμα βρίσκεται στο κατάστημα."
+
+#, python-format
+msgid "The parcel of order #%(order_id)s was delivered. Goods returned after the delivery need no return receipt: the refund issues the credit document."
+msgstr "Το δέμα της παραγγελίας #%(order_id)s παραδόθηκε. Για είδη που επιστρέφονται μετά την παράδοση δεν χρειάζεται δελτίο παραλαβής επιστροφής: το πιστωτικό εκδίδεται με την επιστροφή χρημάτων."
 
 msgid "The part of discountTotal this line carries; the lines' amounts sum to it."
 msgstr "Το μέρος του discountTotal που φέρει αυτή η γραμμή· τα ποσά των γραμμών αθροίζουν σε αυτό."
@@ -16557,6 +16653,9 @@ msgstr "Η τιμή της ``ShippingRate`` που ισχύει (ή η ζωντ�
 
 msgid "The retail receipt (11.1) this document credits. AADE does not link an 11.4 to its receipt, so the link is kept here only."
 msgstr "Η απόδειξη λιανικής (11.1) που πιστώνει αυτό το παραστατικό. Η ΑΑΔΕ δεν συνδέει ένα 11.4 με την απόδειξή του, οπότε η σύνδεση τηρείται μόνο εδώ."
+
+msgid "The retail receipt (11.1) with movement indication whose parcel came back undelivered. A receipt declares one movement, so it has one return receipt."
+msgstr "Η απόδειξη λιανικής (11.1) με ένδειξη διακίνησης, το δέμα της οποίας επέστρεψε χωρίς να παραδοθεί. Κάθε απόδειξη δηλώνει μία διακίνηση, άρα έχει ένα δελτίο παραλαβής επιστροφής."
 
 msgid "The returned units were restocked."
 msgstr "Τα επιστρεφόμενα τεμάχια επανήλθαν στο απόθεμα."
@@ -17336,6 +17435,9 @@ msgstr "Προς έκδοση στο timologio"
 #, python-format
 msgid "To bring your store back, arrange the renewal by replying to this email or contacting us at %(email)s. The moment it is recorded, your store reactivates automatically."
 msgstr "Για να επανέλθει το κατάστημά σας, κανονίστε την ανανέωση απαντώντας σε αυτό το email ή επικοινωνώντας μαζί μας στο %(email)s. Μόλις καταχωρηθεί, το κατάστημά σας επανενεργοποιείται αυτόματα."
+
+msgid "To check"
+msgstr "Προς έλεγχο"
 
 msgid "To confirm your email address, open this link:"
 msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σας, ανοίξτε αυτόν τον σύνδεσμο:"
@@ -18729,6 +18831,12 @@ msgstr "Όταν είναι ενεργοποιημένο, αυτό το χαρα
 msgid "When issue_held_acs_vouchers last sent this held request. It sends the one it tried longest ago first, so a request that cannot be sent never keeps the others waiting."
 msgstr "Πότε το issue_held_acs_vouchers έστειλε τελευταία φορά αυτό το αίτημα που ήταν σε αναμονή. Στέλνει πρώτα εκείνο που δοκίμασε πιο παλιά, ώστε ένα αίτημα που δεν μπορεί να σταλεί να μην κρατά ποτέ τα υπόλοιπα σε αναμονή."
 
+msgid "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
+msgstr "Πότε έκλεισε το myDATA τη διακίνηση της απόδειξης του δέματος (ConfirmDeliveryReturn) ή απάντησε ότι είναι ήδη κλειστή."
+
+msgid "When myDATA was last asked to close the movement."
+msgstr "Πότε ζητήθηκε τελευταία φορά από το myDATA να κλείσει τη διακίνηση."
+
 msgid "When set, only checkouts with this email can redeem the code — covers guests without an account"
 msgstr "Όταν ορίζεται, μόνο αγορές με αυτό το email μπορούν να εξαργυρώσουν τον κωδικό — καλύπτει επισκέπτες χωρίς λογαριασμό"
 
@@ -19923,6 +20031,10 @@ msgstr "Το myDATA χρησιμοποιεί το sandbox της ΑΑΔΕ"
 msgid "myDATA subscription key"
 msgstr "Κλειδί συνδρομής myDATA"
 
+#, python-format
+msgid "myDATA takes the receipt of a returned parcel from %(date)s."
+msgstr "Το myDATA δέχεται το δελτίο παραλαβής επιστροφής από %(date)s."
+
 msgid "myDATA user ID"
 msgstr "Αναγνωριστικό χρήστη myDATA"
 
@@ -20518,6 +20630,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Content Analytics"
 #~ msgstr "Στατιστικά Περιεχομένου"
+
+#~ msgid "Correct the details and record the returned parcel again"
+#~ msgstr "Διορθώστε τα στοιχεία και καταγράψτε ξανά την επιστροφή του δέματος"
 
 #~ msgid "Cost Range"
 #~ msgstr "Εύρος Κόστους"
@@ -21181,6 +21296,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Only superusers may adjust loyalty points directly."
 #~ msgstr "Μόνο οι υπερχρήστες μπορούν να προσαρμόσουν απευθείας τους πόντους επιβράβευσης."
 
+#~ msgid "Open, to check"
+#~ msgstr "Ανοιχτή, προς έλεγχο"
+
 #~ msgid "Operational alerts"
 #~ msgstr "Λειτουργικές ειδοποιήσεις"
 
@@ -21531,6 +21649,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Retry payment for a failed or pending order"
 #~ msgstr "Επανάληψη πληρωμής για αποτυχημένη ή εκκρεμή παραγγελία"
 
+#~ msgid "Return receipts rejected by myDATA"
+#~ msgstr "Δελτία παραλαβής επιστροφών που απέρριψε το myDATA"
+
 #~ msgid "Returns the JSON bundle produced by the export task. The token is single-scope, tied to one UserDataExport row, and expires 7 days after the export was produced."
 #~ msgstr "Επιστρέφει το πακέτο JSON που παρήγαγε η εργασία εξαγωγής. Το token έχει ένα μόνο πεδίο εφαρμογής, συνδέεται με μία εγγραφή UserDataExport, και λήγει 7 ημέρες μετά την παραγωγή της εξαγωγής."
 
@@ -21776,6 +21897,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "Ο πάροχος email δεν επιβεβαίωσε ότι αφαίρεσε τη διεύθυνση από τη λίστα αποκλεισμών του, οπότε παραμένει αποκλεισμένη και εδώ. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με την υποστήριξη αν συνεχίζει να αποτυγχάνει."
+
+#~ msgid "The order's notes say why"
+#~ msgstr "Οι σημειώσεις της παραγγελίας γράφουν τον λόγο"
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "Η προηγούμενη πληρωμή δεν μπόρεσε να κλείσει."

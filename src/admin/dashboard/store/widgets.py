@@ -417,6 +417,16 @@ class StoreAttention(DashboardWidget):
                 urlencode({"mydata_status__exact": MyDataStatus.REJECTED}),
             ),
             (
+                features.live(RETAIL_DOCUMENTS),
+                "returns_to_check",
+                "move_down",
+                "danger",
+                _("Returned parcels to check in myDATA"),
+                _("Refused, or their movement is still open"),
+                "order.ReturnReceipt",
+                urlencode({"movement": "to_check"}),
+            ),
+            (
                 features.live("product_reviews"),
                 "pending_reviews",
                 "star_rate",

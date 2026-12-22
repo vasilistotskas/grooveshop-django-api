@@ -27,6 +27,7 @@ from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
+from order.models.return_receipt import ReturnReceipt
 from product.factories.product import ProductFactory
 from search.models import SearchClick, SearchQuery
 from tests.utils.turnover import snapshot_sale
@@ -448,6 +449,41 @@ class TestAttentionCounts:
         )
 
         assert queries.attention_counts.compute()["mydata_rejected"] == 1
+
+    def test_a_return_receipt_counts_while_it_needs_someone(self):
+        """Refused by myDATA, or registered with its movement refused or
+        still open long after. One that waits for its courier does not."""
+
+        def receipt(number: int, **fields) -> None:
+            order = OrderFactory(num_order_items=0)
+            ReturnReceipt.objects.create(
+                order=order,
+                invoice=Invoice.objects.create(
+                    order=order, invoice_number=f"INV-2027-00000{number}"
+                ),
+                return_number=f"RET-2027-00000{number}",
+                **fields,
+            )
+
+        now = timezone.now()
+        registered = {
+            "mydata_status": MyDataStatus.CONFIRMED,
+            "mydata_confirmed_at": now,
+        }
+        receipt(1, mydata_status=MyDataStatus.REJECTED)
+        receipt(2, **registered, movement_close_code="829")
+        receipt(3, **registered, movement_close_code="828")
+        receipt(4, **registered, movement_closed_at=now)
+        receipt(
+            5,
+            mydata_status=MyDataStatus.CONFIRMED,
+            mydata_confirmed_at=now - timedelta(hours=25),
+            movement_close_code="828",
+        )
+
+        counts = queries.attention_counts.compute()
+
+        assert counts["returns_to_check"] == 3
 
     def test_low_stock_is_the_warning_band_only(self):
         ProductFactory(stock=0, active=True)

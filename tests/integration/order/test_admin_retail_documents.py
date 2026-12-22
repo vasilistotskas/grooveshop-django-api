@@ -20,15 +20,18 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.exceptions import PermissionDenied
 from django.test import Client, RequestFactory
 from django.urls import reverse
+from django.utils import timezone
 
 from order.accounting.invoicing import generate_invoice
 from order.admin.order import OrderAdmin
 from order.admin.retail_credit import RetailCreditAdmin
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
+from order.models.history import OrderHistory
 from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import CreditReason, RetailCredit
+from order.models.return_receipt import ReturnReceipt
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tests.utils.mydata import issuable, mydata_enabled, registered
@@ -48,6 +51,7 @@ RETAIL_DOCUMENT_ACTIONS = (
     "regenerate_invoice",
     "send_invoice_to_mydata_now",
     "issue_credit_documents_now",
+    "record_returned_parcel",
     "cancel_mydata_invoice_now",
 )
 
@@ -142,6 +146,179 @@ class TestRegenerate:
         assert _messages(request) == [
             f"Order #{order.pk} has no receipt to regenerate."
         ]
+
+
+class TestRecordReturnedParcel:
+    """ "Record returned parcel (myDATA)": the return receipt (10.2) of an
+    undelivered parcel, by staff (#1103)."""
+
+    @pytest.fixture(autouse=True)
+    def _in_force(self, settings):
+        settings.MYDATA_RETURN_RECEIPTS_FROM = date(2020, 1, 1)
+
+    @staticmethod
+    def _order(status=OrderStatus.RETURNED, *, movement=True):
+        order = _shipped_order()
+        Order.objects.filter(pk=order.pk).update(status=status)
+        invoice = registered(
+            Invoice.objects.create(
+                order=order,
+                invoice_number="INV-2027-000001",
+                movement={"goods": []} if movement else {},
+            )
+        )
+        return order, invoice
+
+    def _press(self, order_admin, staff_user, order):
+        request = _request(staff_user)
+        with (
+            mydata_enabled(auto_submit=False),
+            patch(
+                "order.admin.order_fiscal_actions.issue_return_receipt"
+            ) as task,
+        ):
+            order_admin.record_returned_parcel(request, object_id=order.pk)
+        return task.delay, _messages(request)
+
+    def test_a_returned_order_is_scheduled(self, order_admin, staff_user):
+        order, _invoice = self._order()
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        delay.assert_called_once_with(order.pk, by_staff=True)
+        assert messages == [
+            (
+                f"Scheduled the return receipt for order #{order.pk}. Its myDATA "
+                "status appears under Return Receipts."
+            )
+        ]
+
+    def test_an_order_not_marked_as_returned_is_refused(
+        self, order_admin, staff_user
+    ):
+        order, _invoice = self._order(OrderStatus.SHIPPED)
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        delay.assert_not_called()
+        assert messages == [
+            (
+                f"The parcel of order #{order.pk} has not come back. Mark the "
+                "order as returned once the parcel is in the store."
+            )
+        ]
+
+    def test_a_return_after_the_delivery_is_refused(
+        self, order_admin, staff_user
+    ):
+        order, _invoice = self._order()
+        OrderHistory.log_status_change(
+            order=order,
+            previous_status=OrderStatus.SHIPPED,
+            new_status=OrderStatus.DELIVERED,
+        )
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        delay.assert_not_called()
+        assert messages == [
+            (
+                f"The parcel of order #{order.pk} was delivered. Goods returned "
+                "after the delivery need no return receipt: the refund issues "
+                "the credit document."
+            )
+        ]
+
+    def test_a_receipt_without_movement_is_refused(
+        self, order_admin, staff_user
+    ):
+        order, _invoice = self._order(movement=False)
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        delay.assert_not_called()
+        assert messages == [
+            (
+                f"Order #{order.pk} has no receipt with movement of goods "
+                "registered in myDATA, so there is no movement to return."
+            )
+        ]
+
+    def test_before_the_duty_starts_it_is_refused(
+        self, order_admin, staff_user, settings
+    ):
+        settings.MYDATA_RETURN_RECEIPTS_FROM = date(2999, 1, 1)
+        order, _invoice = self._order()
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        delay.assert_not_called()
+        assert messages == [
+            "myDATA takes the receipt of a returned parcel from Jan. 1, 2999."
+        ]
+
+    @pytest.mark.parametrize("closed", [True, False])
+    def test_one_it_has_is_taken_up_until_its_movement_is_closed(
+        self, order_admin, staff_user, closed
+    ):
+        order, invoice = self._order()
+        ReturnReceipt.objects.create(
+            order=order,
+            invoice=invoice,
+            return_number="RET-2027-000001",
+            movement_closed_at=timezone.now() if closed else None,
+        )
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        assert delay.called is not closed
+        if closed:
+            assert messages == [
+                (
+                    "Return receipt RET-2027-000001 is registered in myDATA and "
+                    "its movement is closed. There is nothing left to do."
+                )
+            ]
+
+
+class TestTheReturnReceiptRegister:
+    def test_it_lists_what_needs_a_look_and_edits_nothing(self):
+        client = Client()
+        client.force_login(
+            UserAccountFactory(admin=True),
+            backend="tenant.auth_backends.PlatformStaffBackend",
+        )
+        receipts = {}
+        for number, code in (("1", "829"), ("2", "828")):
+            order = OrderFactory(num_order_items=0)
+            receipts[code] = ReturnReceipt.objects.create(
+                order=order,
+                invoice=Invoice.objects.create(
+                    order=order, invoice_number=f"INV-2027-00000{number}"
+                ),
+                return_number=f"RET-2027-00000{number}",
+                mydata_status=MyDataStatus.CONFIRMED,
+                mydata_mark=400000000000100 + int(number),
+                mydata_confirmed_at=timezone.now(),
+                movement_close_code=code,
+            )
+
+        with mydata_enabled():
+            listed = client.get(
+                reverse("admin:order_returnreceipt_changelist"),
+                {"movement": "to_check"},
+            )
+            page = client.get(
+                reverse(
+                    "admin:order_returnreceipt_change",
+                    args=[receipts["829"].pk],
+                )
+            )
+
+        assert listed.status_code == 200
+        assert list(listed.context["cl"].queryset) == [receipts["829"]]
+        assert page.status_code == 200
+        assert b'name="_save"' not in page.content
 
 
 class TestTheOrderPage:

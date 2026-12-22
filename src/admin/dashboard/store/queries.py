@@ -423,11 +423,12 @@ def recent_orders() -> list[dict[str, Any]]:
 
 
 @dashboard_query(
-    "store:attention:v4",
+    "store:attention:v5",
     ttl=60,
     depends_on=(
         "order.Order",
         "order.Invoice",
+        "order.ReturnReceipt",
         "product.ProductReview",
         "product.Product",
         "blog.BlogComment",
@@ -500,6 +501,12 @@ def attention_counts() -> dict[str, int]:
         # cancels it, and either changes the status.
         "mydata_rejected": model("order.Invoice")
         .objects.filter(mydata_status=MyDataStatus.REJECTED)
+        .count(),
+        # The return receipts (10.2) of parcels that came back: refused the
+        # same way, or registered with the movement still open in myDATA
+        # when it should be closed.
+        "returns_to_check": model("order.ReturnReceipt")
+        .objects.to_check()
         .count(),
     }
     # The operational alert emails (``ops.*`` email types) as work: a store

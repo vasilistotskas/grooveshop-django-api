@@ -7,7 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import DropdownFilter
 
 from admin.filters import AcquisitionSourceFilter
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.return_documents import orders_owing_return_receipt
 from order.enum.status import OrderStatus
 from order.models.attribution import OrderAttribution
@@ -153,7 +153,7 @@ class BooksFilter(DropdownFilter):
             return queryset.receipt_deferred()
         if self.value() == "beyond_receipt":
             return queryset.filter(
-                pk__in=credit_allocation.uncovered_orders().values("order_id")
+                pk__in=credit_blockers.uncovered_orders().values("order_id")
             )
         return queryset
 

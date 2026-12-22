@@ -67,7 +67,7 @@ from emails.registry import UnknownEmailType, registry
 from emails.services import CHANGE_PERMISSION, set_switch
 from emails.status import Status
 from emails.types import EmailType, Owner
-from order.emails import NothingToPreview
+from order.emails.context import NothingToPreview
 
 logger = logging.getLogger(__name__)
 

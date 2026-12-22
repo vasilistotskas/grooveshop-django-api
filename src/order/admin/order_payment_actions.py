@@ -10,11 +10,11 @@ from unfold.dataclasses import ActionDialog
 from unfold.decorators import action
 
 from admin.responses import hx_redirect
-from order.accounting import credit_allocation
 from order.accounting.chargebacks import (
     ChargebackDecisionError,
     decide_chargebacks,
 )
+from order.accounting.credit_allocation import blockers as credit_blockers
 from order.admin import return_refund
 from order.admin.forms import (
     ChargebackDecisionForm,
@@ -236,7 +236,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         order = Order.objects.get(pk=object_id)
         with transaction.atomic():
             Order.objects.select_for_update().get(pk=order.pk)
-            credit_allocation.acknowledge_uncovered(order, user=request.user)
+            credit_blockers.acknowledge_uncovered(order, user=request.user)
         self.log_change(
             request,
             order,
@@ -256,7 +256,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         or a receipt short of goods, that nobody acknowledged."""
         return (
             object_id is not None
-            and credit_allocation.uncovered_orders()
+            and credit_blockers.uncovered_orders()
             .filter(order_id=object_id)
             .exists()
         )

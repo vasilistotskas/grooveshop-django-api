@@ -414,7 +414,7 @@ accepting Cyprus orders at the Greek flat rate.
      return the courier's message from `text`: the order's cancel view
      answers a refusal with it.
    - An email to the customer about its shipment is declared in its own
-     `emails.py` through `order.emails.shipment_email` (templates stay in
+     `emails.py` through `order.emails.customer.shipment_email` (templates stay in
      `emails/order/`; `shipping_acs.emails`, `shipping_boxnow.emails`).
    - The routing and scheduling hooks, so no `core` or `tenant` module names
      the carrier. `api_urlconf` is its storefront API's URL conf, mounted
@@ -459,7 +459,7 @@ accepting Cyprus orders at the Greek flat rate.
 ### 5.4 Operational alert emails (`src/shipping/alerts.py`)
 
 Merchant-operations mail is a set of email types (`ops.<kind>`, declared in
-`src/shipping/emails.py`, `src/shipping_acs/emails.py`, `src/order/emails.py`,
+`src/shipping/emails.py`, `src/shipping_acs/emails.py`, `src/order/emails/ops.py`,
 `src/giftcard/emails.py` and `src/product/emails.py`; see `docs/emails/types.md`,
 Operational alerts). They go through `send_email` to `store_operators()` (the
 store's contact and owner addresses; no `ADMINS` fallback, a store with

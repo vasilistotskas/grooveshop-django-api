@@ -1,7 +1,7 @@
 """A pay way's confirmation note (``PayWay.confirmation_note``) goes out in
 the one confirmation email the shopper gets, for every settlement and every
 payment state, apart from the payment instructions, which stay for the
-shopper who still has to pay (``order.emails._confirmation_context``)."""
+shopper who still has to pay (``order.emails.customer._confirmation_context``)."""
 
 from __future__ import annotations
 

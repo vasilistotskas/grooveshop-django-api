@@ -169,7 +169,7 @@ class ReminderConsent(ReminderConsentModel):
     not written to. It names the address by its keyed hash only
     (``emails.optout.address_hash``) and no cart, and is also what keeps an
     address nobody confirmed to one sequence in
-    ``cart.checkout_reminder.GUEST_SEQUENCE_REST``, after which it is deleted.
+    ``cart.reminder_switch.GUEST_SEQUENCE_REST``, after which it is deleted.
     """
 
     sequence = models.UUIDField(_("Sequence"))

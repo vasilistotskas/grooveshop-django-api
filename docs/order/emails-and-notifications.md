@@ -64,7 +64,9 @@ Every customer email is sent through `emails.send.send_email` and carries
 the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 (`emails.headers.build_headers`); store-staff mail carries no list headers.
 
-**Each order email is an `EmailType`, declared in `src/order/emails.py`.**
+**Each order email is an `EmailType`, declared in the `order.emails`
+package** (`src/order/emails/`: `customer.py` the emails about an order,
+`ops.py` the staff's payment and refund alerts).
 `order.received`, `order.payment_confirmed`,
 `order.shipped`, `order.delivered`, `order.completed`, `order.canceled`,
 `order.returned`, `order.status_refunded`, `order.refunded`,
@@ -74,7 +76,7 @@ the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 The order emails about a carrier's shipment,
 `shipping.acs_out_for_delivery` and `shipping.boxnow_at_locker`, are
 declared in their carrier's app (`src/shipping_acs/emails.py`,
-`src/shipping_boxnow/emails.py`) through `order.emails.shipment_email`.
+`src/shipping_boxnow/emails.py`) through `order.emails.customer.shipment_email`.
 A type holds the template pair, the subject (a msgid with plain named
 fields, e.g. `Order #{order_id} Status Update - {status_display}`), the
 `build_context(obj, env)` that reads the order for it, a `sample(env)` (an
@@ -99,7 +101,7 @@ bank transfer or BOX NOW pay-on-the-go, while the order is unpaid. Its
 for every settlement and payment state, right after the order card (its
 number, date and status; in the payment-confirmed email the card also holds
 the shipping address); an empty note renders nothing. Both are built by
-`order.emails._pay_way_rich_text` (HTML with its relative links resolved on
+`order.emails.customer._pay_way_rich_text` (HTML with its relative links resolved on
 the store; text with a line for each line break and block, tags stripped),
 and the note is served to the storefront
 beside `instructions` in each language of the pay way's `translations`.
@@ -133,7 +135,7 @@ attachments.
 
 `order.delivered`, `order.completed` and `order.review_request` carry a
 `review_links` list: one "Write a review" link per distinct product still
-to review (`order.emails._review_links`),
+to review (`order.emails.customer._review_links`),
 to the product page with the `#write-review` fragment that opens the
 storefront's review form. Each item also carries `image_url`, an absolute
 128×128 JPEG rendition URL of the product's main photo on the store's
@@ -173,7 +175,7 @@ is empty, then mailed: the stamp stays when the order is settled without
 a mail (nothing left to review, the customer opted out, the store
 switched the type off, reviews are off) or after a failure no retry can
 fix, and is released after a transient failure so the next run retries.
-`order.emails.unreviewed_products` is the one definition of what is
+`order.emails.customer.unreviewed_products` is the one definition of what is
 left to ask for (the delivered and completed mails use it too): a product
 the customer has a review of, in any status, is not asked again. The
 type is `Kind.MARKETING`: a request for a review is not part of the
@@ -190,7 +192,7 @@ template; PENDING, PROCESSING and SHIPPED return before building one).
 
 The admin email preview (`src/emails/preview.py`) renders the
 type through `emails.render.render`, the function the task's `send_email`
-calls: for a real order through `order.emails.preview_object`, which finds
+calls: for a real order through `order.emails.previews.preview_object`, which finds
 the refund, receipt, dispute or shipment the email is about, so what it
 shows is what that order is sent, subject included
 (`tests/integration/emails/test_preview_matches_send.py` sends each
@@ -210,7 +212,7 @@ every translated row it prints (`set_current_language(env.language)`), so a
 product, topic or cart line is named in the recipient's language whatever
 language the task loaded it in.
 
-The builders read the order's lines (`_lines`) **inside**
+The builders read the order's lines (`order_lines`) **inside**
 `translation.override`: parler fixes a model's language when the instance
 is created, so lines a task prefetched before the override named every
 product in the worker's language. Do not prefetch `items` in the task.
@@ -267,7 +269,7 @@ only the confirmation, never "processing" or a premature "shipped".
   A cart that fails `CheckoutValidation.validate_cart_for_checkout` is `insufficient_stock`
   or `cart_invalid` (`CartNotReadyError`), and a hold that lapsed between
   the cart check and its conversion is `reservation_unavailable`.
-- Every order-email builder (`src/order/emails.py`) runs under
+- Every order-email builder (`src/order/emails/customer.py`) runs under
   `translation.override(language)`, and `emails.render.render` renders the
   subject and both bodies under the same override. The language is the
   recipient's, stated by the resolver (`customer_of` uses
@@ -449,9 +451,11 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   a visit. Stock reservations are no signal: the storefront reserves only as
   the order is placed, so a shopper who left before that never had one.
 - **Who may get one.** The reminder is marketing. Law 3471/2006 art. 11(3)
-  allows it without consent only to a customer, so an account needs a completed
+  allows it without consent only to a customer who can object
+  ([quoted below](#the-law-behind-it)), so an account needs a completed
   purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
-  neither canceled nor given back) or an active newsletter subscription.
+  neither canceled nor given back). A newsletter subscription is no ground: its
+  consent is to the store's news and offers, not to a message about a cart.
   A guest needs the checkout's marketing box, below. Everybody else gets none.
   An `EmailOptOut` wins over all of it.
 - **The guest's box.** `POST /api/v1/cart/checkout-reminder` (`email`,
@@ -534,3 +538,52 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   holds products (the link's may be in it since an earlier visit), else a 404. Its
   way out is the unsubscribe page, as a guest has no
   account preferences.
+- **What the privacy policy says.** While the store sends reminders
+  (`reminders_are_sent`), the policy's `checkout-reminders` marker is replaced by
+  a section on them (`_checkout_reminders` in
+  `src/page_config/legal_disclosures.py`,
+  `src/core/templates/legal/checkout_reminders.html`): who gets one and on which
+  legal basis, what is kept, how to stop them and for how long each part is kept.
+  While it sends none, the marker leaves nothing. The durations are read, never
+  typed: the days a visit is kept (`reminded_for`: the last step's hours and
+  `CHECKOUT_REMINDER_CATCH_UP_HOURS`, so at most 8 days), `GUEST_SEQUENCE_REST`
+  and the store's `OLD_GUEST_CART_CLEANUP_DAYS`. A change to who gets a reminder,
+  to what `CheckoutVisit` or `ReminderConsent` hold, or to when they are deleted
+  changes that template too.
+
+#### The law behind it
+
+Read at the source on 2026-12-22.
+
+- **Consent, for a guest.** Law 3471/2006 art. 11(1), as Law 3917/2011 art. 16
+  amended it: «Η χρησιμοποίηση αυτόματων συστημάτων κλήσης, ιδίως με χρήση
+  συσκευών τηλεομοιοτυπίας (φαξ) ή ηλεκτρονικού ταχυδρομείου, [...] για σκοπούς
+  απευθείας εμπορικής προώθησης προϊόντων ή υπηρεσιών και για κάθε είδους
+  διαφημιστικούς σκοπούς, επιτρέπεται μόνο αν ο συνδρομητής συγκατατεθεί εκ των
+  προτέρων ρητώς.» ([the Authority's consolidated text](https://www.dpa.gr/sites/default/files/2019-09/%CE%9D3471_06.PDF))
+- **No consent, for a customer.** Art. 11(3), as Law 4070/2012 art. 172(1)
+  replaced it (ΦΕΚ Α΄ 82/10.4.2012): «Τα στοιχεία επαφής ηλεκτρονικού ταχυδρομείου
+  που αποκτήθηκαν νομίμως, στο πλαίσιο της πώλησης προϊόντων ή υπηρεσιών ή άλλης
+  συναλλαγής, μπορούν να χρησιμοποιούνται για την απευθείας προώθηση παρόμοιων
+  προϊόντων ή υπηρεσιών του προμηθευτή ή για την εξυπηρέτηση παρόμοιων σκοπών,
+  ακόμη και όταν ο αποδέκτης του μηνύματος δεν έχει δώσει εκ των προτέρων τη
+  συγκατάθεσή του, υπό την προϋπόθεση ότι του παρέχεται κατά τρόπο σαφή και
+  ευδιάκριτο η δυνατότητα να αντιτάσσεται, με εύκολο τρόπο και δωρεάν, στη συλλογή
+  και χρησιμοποίηση των ηλεκτρονικών του στοιχείων, και αυτό κατά τη συλλογή των
+  στοιχείων επαφής, καθώς και σε κάθε μήνυμα, σε περίπτωση που ο χρήστης αρχικά δεν
+  είχε διαφωνήσει σε αυτή τη χρήση.» Two chances to object, then: as the address
+  is collected, and in every message. Copies of the law from before 2012 name only
+  the second. Directive 2002/58/EC art. 13(2) asks for both too: "at the time of
+  their collection and on the occasion of each message".
+- **No second basis for a customer.** Where art. 13(2) of the Directive applies,
+  "the conditions for lawful processing laid down in Article 6(1) of that
+  regulation are not applicable" (CJEU, C-654/23, 13 November 2025, point 2 of the
+  operative part), so the policy names no GDPR basis there.
+- **The proof.** GDPR art. 7(1): "Where processing is based on consent, the
+  controller shall be able to demonstrate that the data subject has consented".
+  The Authority's Directive 2/2011, art. 2(2), keeps the statement of consent for
+  as long as the messages are sent and at most six months after they stop («πάντως
+  όχι περισσότερο από έξι μήνες»); `GUEST_SEQUENCE_REST` is 30 days.
+- **Withdrawal and duration.** GDPR art. 7(3): "It shall be as easy to withdraw as
+  to give consent", and art. 13(2)(a) and (c): the policy states "the period for
+  which the personal data will be stored" and the right to withdraw consent.

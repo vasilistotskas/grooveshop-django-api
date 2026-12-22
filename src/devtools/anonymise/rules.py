@@ -497,6 +497,9 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "emails.EmailSuppressionRemoval": Delete(),
     "emails.EmailInboxNotice": Delete(),
     "admin.LogEntry": Delete(),
+    # Names of production's files (a customer's photo among them), and since
+    # when they are unreferenced there: staging counts its own grace period.
+    "core.UnreferencedFile": Delete(),
     # A share-preview link is a bearer credential to unpublished pages.
     "builder.BuilderPreviewLink": Delete(),
 }

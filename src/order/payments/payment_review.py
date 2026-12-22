@@ -19,7 +19,7 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from emails import send
-from order.emails import (
+from order.emails.ops import (
     PaymentAfterCancel,
     PaymentMismatch,
     PaymentWithoutOrder,

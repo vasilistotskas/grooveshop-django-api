@@ -121,13 +121,14 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
         null=True,
         blank=True,
         help_text=_(
-            "When ACS_Print_Voucher was last run for this voucher. ACS "
-            "refuses to issue the daily pickup list while any voucher on "
-            "it is unprinted, and that state lives on ACS's side — this "
-            "column is the local mirror so unprinted vouchers are visible "
-            "BEFORE the 16:30 manifest run rejects them. Advisory only: a "
-            "label printed from ACS's own portal never reaches this code, "
-            "so nothing gates on it."
+            "When the label of this voucher was first printed. The bulk "
+            "label printing sets it, and so does downloading one voucher, "
+            "unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED "
+            "is off. ACS refuses to issue the daily pickup list while any "
+            "voucher on it is unprinted, so this shows which ones are left "
+            "BEFORE the 16:30 manifest run. Advisory only: a label printed "
+            "from ACS's own portal never reaches this code, so nothing "
+            "gates on it."
         ),
     )
 

@@ -11,6 +11,7 @@ from django.core import cache as django_cache
 from django.utils import timezone
 from pypdf import PdfReader, PdfWriter
 
+from core import store_settings
 from shipping_acs import client as acs_client
 from shipping_acs import config as acs_config
 from shipping_acs.exceptions import AcsAPIError
@@ -28,7 +29,20 @@ class AcsDocuments:
 
     @classmethod
     def fetch_label_bytes(cls, shipment: AcsShipment) -> bytes:
-        """Return the PDF label bytes for ``shipment``, cached for 1h.
+        """One voucher's label PDF, as a single download gets it.
+
+        It marks the voucher printed, unless the store turned
+        ``ACS_SINGLE_DOWNLOAD_MARKS_PRINTED`` off: then only
+        :meth:`fetch_labels_pdf`, the bulk print, does.
+        """
+        pdf = cls._label_pdf(shipment)
+        if store_settings.store_setting("ACS_SINGLE_DOWNLOAD_MARKS_PRINTED"):
+            cls._mark_label_printed(shipment)
+        return pdf
+
+    @classmethod
+    def _label_pdf(cls, shipment: AcsShipment) -> bytes:
+        """The PDF label bytes for ``shipment``, cached for 1h.
 
         The print layout (thermal vs. laser) comes from the ACS
         provider metadata via :func:`acs_config.print_type` so ops
@@ -48,27 +62,20 @@ class AcsDocuments:
         cache_key = f"acs:label:{shipment.voucher_no}:pt{pt}"
         cached = django_cache.cache.get(cache_key)
         if cached:
-            # Stamp on the cache-hit path too: the entry may predate the
-            # column, and a warm cache must not leave a printed voucher
-            # looking unprinted for the rest of the hour.
-            cls._mark_label_printed(shipment)
             return cached
 
         pdf = acs_client.AcsClient().print_voucher(
             shipment.voucher_no, print_type=pt
         )
         django_cache.cache.set(cache_key, pdf, timeout=_LABEL_CACHE_TTL)
-        cls._mark_label_printed(shipment)
         return pdf
 
     @staticmethod
     def _mark_label_printed(shipment: AcsShipment) -> None:
-        """Record that ACS_Print_Voucher has run for this voucher.
+        """Record that the store printed this voucher's label.
 
-        Every label download in the codebase funnels through
-        ``fetch_label_bytes`` (admin action, order API, carrier
-        adapter), so this is the one choke point where "the merchant
-        printed it" is observable. Idempotent — the first print wins and
+        Reached from the bulk print and, unless the store turned it off,
+        from every single download. Idempotent — the first print wins and
         later views are free.
         """
         if shipment.label_printed_at is not None:
@@ -114,9 +121,12 @@ class AcsDocuments:
                 )
                 continue
             try:
-                pdf = cls.fetch_label_bytes(shipment)
+                pdf = cls._label_pdf(shipment)
                 for page in PdfReader(BytesIO(pdf)).pages:
                     writer.add_page(page)
+                # After the pages: a label that cannot be merged is not
+                # in the file, so it stays unprinted.
+                cls._mark_label_printed(shipment)
             except Exception as exc:
                 logger.exception(
                     "fetch_labels_pdf: voucher %s (order #%s) could not be "

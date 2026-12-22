@@ -432,9 +432,13 @@ and says which file holds each § number used here.
   bulk print alias — `ACS_Print_Voucher` takes a single `Voucher_No`,
   so `AcsDocuments.fetch_labels_pdf` concatenates them); pair it with the
   `Label printed at` / empty filter. A voucher that fails is reported
-  and the rest still print. Downloading stamps `label_printed_at`
-  through the same `fetch_label_bytes` choke point as the per-order
-  button.
+  and the rest still print. This action stamps `label_printed_at` on
+  every voucher in the file. A single download (`fetch_label_bytes`: the
+  order page button, the order and shipment label API) stamps it too while
+  the store setting `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` is on, the
+  default; off, it only returns the file. A store that turns it off and
+  prints from single downloads keeps those vouchers in the empty filter,
+  and a silent refusal (below) counts them as unprinted.
 - An "empty day" is not a refusal. `ACS_Issue_Pickup_List` takes a date
   and no voucher list — ACS picks the vouchers, scoped by
   `Pickup_Date` — so when every local candidate is a dead voucher (no

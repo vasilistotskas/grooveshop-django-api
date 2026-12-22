@@ -21,6 +21,7 @@ import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
+from extra_settings.models import Setting
 from pypdf import PdfReader, PdfWriter
 
 from shipping_acs.admin.shipment import AcsShipmentAdmin
@@ -69,7 +70,7 @@ class TestMergeService:
         second = _candidate("9800000002")
 
         with patch.object(
-            AcsDocuments, "fetch_label_bytes", return_value=_one_page_pdf()
+            AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
         ):
             pdf, failures = AcsDocuments.fetch_labels_pdf([first, second])
 
@@ -90,9 +91,7 @@ class TestMergeService:
                 )
             return _one_page_pdf()
 
-        with patch.object(
-            AcsDocuments, "fetch_label_bytes", side_effect=_fetch
-        ):
+        with patch.object(AcsDocuments, "_label_pdf", side_effect=_fetch):
             pdf, failures = AcsDocuments.fetch_labels_pdf([good, bad])
 
         assert pdf, (
@@ -109,7 +108,7 @@ class TestMergeService:
             shipment_state=AcsShipmentState.PENDING_CREATION,
         )
 
-        with patch.object(AcsDocuments, "fetch_label_bytes") as mock_fetch:
+        with patch.object(AcsDocuments, "_label_pdf") as mock_fetch:
             pdf, failures = AcsDocuments.fetch_labels_pdf([pending])
 
         assert not mock_fetch.called
@@ -121,7 +120,7 @@ class TestMergeService:
 
         with patch.object(
             AcsDocuments,
-            "fetch_label_bytes",
+            "_label_pdf",
             side_effect=AcsAPIError(
                 alias="ACS_Print_Voucher", error_message="down"
             ),
@@ -132,6 +131,42 @@ class TestMergeService:
         assert len(failures) == 1
 
 
+class TestPrintedMark:
+    @pytest.mark.parametrize("single_download_marks", [True, False])
+    def test_bulk_print_marks_whatever_the_single_download_does(
+        self, single_download_marks
+    ):
+        Setting.objects.update_or_create(
+            name="ACS_SINGLE_DOWNLOAD_MARKS_PRINTED",
+            defaults={
+                "value_type": Setting.TYPE_BOOL,
+                "value_bool": single_download_marks,
+            },
+        )
+        shipment = _candidate("9800000001")
+
+        with patch.object(
+            AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
+        ):
+            AcsDocuments.fetch_labels_pdf([shipment])
+
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is not None
+
+    def test_a_label_left_out_of_the_file_stays_unprinted(self):
+        shipment = _candidate("9800000001")
+
+        with patch.object(
+            AcsDocuments, "_label_pdf", return_value=b"not a pdf"
+        ):
+            pdf, failures = AcsDocuments.fetch_labels_pdf([shipment])
+
+        assert pdf == b""
+        assert [f["voucher_no"] for f in failures] == ["9800000001"]
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is None
+
+
 class TestAdminAction:
     def test_it_returns_the_merged_pdf_as_a_download(self, admin_and_request):
         admin, request = admin_and_request
@@ -139,7 +174,7 @@ class TestAdminAction:
         _candidate("9800000002")
 
         with patch.object(
-            AcsDocuments, "fetch_label_bytes", return_value=_one_page_pdf()
+            AcsDocuments, "_label_pdf", return_value=_one_page_pdf()
         ):
             response = admin.bulk_print_labels(
                 request, AcsShipment.objects.all()
@@ -169,7 +204,7 @@ class TestAdminAction:
         bad = _candidate("9800000002")
 
         with (
-            patch.object(AcsDocuments, "fetch_label_bytes", side_effect=_fetch),
+            patch.object(AcsDocuments, "_label_pdf", side_effect=_fetch),
             patch.object(admin, "message_user") as mock_message,
         ):
             response = admin.bulk_print_labels(
@@ -190,7 +225,7 @@ class TestAdminAction:
         with (
             patch.object(
                 AcsDocuments,
-                "fetch_label_bytes",
+                "_label_pdf",
                 side_effect=AcsAPIError(
                     alias="ACS_Print_Voucher", error_message="down"
                 ),

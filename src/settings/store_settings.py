@@ -44,6 +44,17 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "ACS_SINGLE_DOWNLOAD_MARKS_PRINTED",
+        "type": "bool",
+        "value": True,
+        "description": (
+            "When True, downloading one ACS voucher (from the order page "
+            "or the API) marks its label as printed. Turn it off if you "
+            "download vouchers to check or keep them and print later: "
+            "then only the shipment list's bulk label printing marks them."
+        ),
+    },
+    {
         "name": "CART_ABANDONED_HOURS",
         "type": "int",
         "value": 24,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from extra_settings.models import Setting
 
 from order.enum.status import OrderStatus, PaymentStatus
 from shipping_acs import client as acs_client
@@ -69,6 +70,27 @@ class TestFetchLabelBytes:
         AcsDocuments.fetch_label_bytes(shipment)
         shipment.refresh_from_db()
         assert shipment.label_printed_at == first
+
+    @pytest.mark.parametrize("cached", [False, True])
+    def test_a_single_download_leaves_it_unprinted_when_turned_off(
+        self, monkeypatch, cached
+    ):
+        Setting.objects.update_or_create(
+            name="ACS_SINGLE_DOWNLOAD_MARKS_PRINTED",
+            defaults={"value_type": Setting.TYPE_BOOL, "value_bool": False},
+        )
+        calls: list = []
+        self._client(monkeypatch, calls)
+        shipment = self._shipment()
+        if cached:
+            AcsDocuments.fetch_label_bytes(shipment)
+
+        pdf = AcsDocuments.fetch_label_bytes(shipment)
+
+        assert pdf == b"%PDF-1.4 label"
+        assert calls == [("7227891111", 1)]
+        shipment.refresh_from_db()
+        assert shipment.label_printed_at is None
 
     def test_never_stamps_without_a_voucher(self, monkeypatch):
         calls: list = []

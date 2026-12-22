@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+el:
+  title: Η αλλαγμένη παραγγελία αντικαθιστά την απλήρωτη
+  body: Αν ένας πελάτης αλλάξει κάτι και παραγγείλει ξανά πριν πληρώσει online, η προηγούμενη παραγγελία ακυρώνεται και το απόθεμα, το κουπόνι, η δωροκάρτα και οι πόντοι της περνούν στη νέα. Αν η πληρωμή της θέλει έλεγχο ή μέρες για να ολοκληρωθεί, μένουν και οι δύο, με σημείωση.
+en:
+  title: A changed order replaces the unpaid one
+  body: When a customer changes something and orders again before paying online, the earlier order is canceled automatically and its stock, coupon, gift card and points go to the new one. If its payment needs review or takes days to complete, both orders stay, each with a note.

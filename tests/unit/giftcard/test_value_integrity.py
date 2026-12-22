@@ -40,7 +40,7 @@ class TestCurrencyIsNotConvertedAtOneToOne:
 
         with pytest.raises(GiftCardError) as excinfo:
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal("100.00"), "EUR")
+                [card.code], Money(Decimal("100.00"), "EUR"), without=()
             )
 
         assert excinfo.value.reason == "gift_card_currency_mismatch"
@@ -52,7 +52,7 @@ class TestCurrencyIsNotConvertedAtOneToOne:
         )
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal("40.00"), "EUR")
+            [card.code], Money(Decimal("40.00"), "EUR"), without=()
         )
 
         assert plan.amount == Money(Decimal("40.00"), "EUR")

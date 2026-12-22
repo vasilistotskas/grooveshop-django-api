@@ -788,6 +788,7 @@ source_modules = [
     "order.checkout.same_checkout",
     "order.checkout.service",
     "order.checkout.stock_consumption",
+    "order.checkout.supersede",
     "order.checkout.validation",
     "order.lifecycle.service",
     "order.lifecycle.tracking",

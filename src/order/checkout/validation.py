@@ -16,6 +16,7 @@ from order.exceptions import (
     OrderTotalChangedError,
 )
 from order.inventory.reservations import StockReservations
+from order.payments.unpaid_orders import ReplaceableOrders
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
     ShippingProviderNotFoundError,
@@ -112,6 +113,9 @@ class CheckoutValidation:
                 "insufficient_stock": insufficient_stock,
             }
 
+        # What the order this checkout replaces gives back is the cart's.
+        coming_back = ReplaceableOrders(cart).units
+
         # Check 2: All products exist, are active, and are in stock
         for cart_item in cart_items:
             product = cart_item.product
@@ -139,7 +143,7 @@ class CheckoutValidation:
             available_stock = StockReservations.get_available_stock(
                 product.id,
                 exclude_session_id=str(cart.uuid),
-            )
+            ) + coming_back.get(product.id, 0)
             if available_stock < cart_item.quantity:
                 insufficient_stock = True
                 errors.append(

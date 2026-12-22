@@ -4,6 +4,7 @@ the restock, the admin's correction)."""
 from collections.abc import Iterable
 
 from django.db import transaction
+from django.db.models import Sum
 from django.utils import timezone
 
 from order.enum.stock_log_reason import StockLogReason
@@ -28,6 +29,34 @@ class StockManager:
     database-level locking (SELECT FOR UPDATE) to prevent race conditions and
     ensure atomicity.
     """
+
+    @staticmethod
+    def units_held_by(order_ids: Iterable[int]) -> dict[int, int]:
+        """Product id -> units the orders took out of the stock and have
+        not given back, by ascending product id: what canceling them all
+        puts back. A product whose units all went back is there with 0.
+
+        Read from the orders' own stock movements, not from the quantities
+        they list: a line created outside the checkout took nothing. A
+        reservation leaves the physical stock untouched, so only DECREMENT
+        and INCREMENT rows count.
+        """
+        held: dict[int, int] = {}
+        for row in (
+            StockLog.objects.filter(
+                order_id__in=list(order_ids),
+                operation_type__in=(
+                    StockLog.OPERATION_DECREMENT,
+                    StockLog.OPERATION_INCREMENT,
+                ),
+            )
+            .values("order_id", "product_id")
+            .annotate(net=Sum("quantity_delta"))
+            .order_by("product_id", "order_id")
+        ):
+            product_id = row["product_id"]
+            held[product_id] = held.get(product_id, 0) + max(0, -row["net"])
+        return held
 
     @classmethod
     def lock_products(cls, product_ids: Iterable[int]) -> None:

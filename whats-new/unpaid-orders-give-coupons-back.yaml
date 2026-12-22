@@ -1,0 +1,10 @@
+kind: fixed
+area: marketing
+audience: staff
+feature: null
+el:
+  title: Ακυρωμένες απλήρωτες παραγγελίες δεν ξοδεύουν κουπόνια
+  body: Ένα κουπόνι σε παραγγελία που ακυρώθηκε πριν πληρωθεί δεν μετράει πια στα όρια χρήσης του, ούτε η παραγγελία ως πρώτη του πελάτη. Οι εξαργυρώσεις που δείχνει μια προσφορά μπορεί να είναι λιγότερες από πριν.
+en:
+  title: Canceled unpaid orders no longer use up coupons
+  body: A coupon on an order that was canceled before it was paid no longer counts towards its usage limits, and that order no longer counts as the customer's first. The redemptions shown for a promotion can be fewer than before.

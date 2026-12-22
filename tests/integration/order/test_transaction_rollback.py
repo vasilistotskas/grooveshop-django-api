@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from unittest.mock import patch
 
 import pytest
@@ -9,6 +10,7 @@ from cart.models import Cart, CartItem
 from country.factories import CountryFactory
 from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
+from order.exceptions import InvalidOrderDataError
 from order.inventory.reservations import StockReservations
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order, OrderItem
@@ -22,6 +24,11 @@ from tests.utils.payments import captured_for
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
+
+
+def _caused_by(text: str) -> Callable[[BaseException], bool]:
+    """The refusal of a creation never quotes what failed: its cause does."""
+    return lambda error: str(error.__cause__) == text
 
 
 @pytest.mark.django_db
@@ -115,7 +122,9 @@ class TestTransactionFailuresRollbackCompletely:
                     "order.models.order.Order.save",
                     side_effect=Exception("Order save failed"),
                 ),
-                pytest.raises(expected_exception, match="Order save failed"),
+                pytest.raises(
+                    expected_exception, check=_caused_by("Order save failed")
+                ),
             ):
                 CheckoutService.create_order_from_cart(
                     **priced(
@@ -135,7 +144,8 @@ class TestTransactionFailuresRollbackCompletely:
                     side_effect=Exception("OrderItem save failed"),
                 ),
                 pytest.raises(
-                    expected_exception, match="OrderItem save failed"
+                    expected_exception,
+                    check=_caused_by("OrderItem save failed"),
                 ),
             ):
                 CheckoutService.create_order_from_cart(
@@ -155,7 +165,9 @@ class TestTransactionFailuresRollbackCompletely:
                     "order.models.stock_log.StockLog.save",
                     side_effect=Exception("StockLog save failed"),
                 ),
-                pytest.raises(expected_exception, match="StockLog save failed"),
+                pytest.raises(
+                    expected_exception, check=_caused_by("StockLog save failed")
+                ),
             ):
                 CheckoutService.create_order_from_cart(
                     **priced(
@@ -526,7 +538,8 @@ class TestTransactionFailuresRollbackCompletely:
 
         with patch.object(OrderItem, "save", failing_save):
             with pytest.raises(
-                Exception, match="OrderItem save failed on 3rd item"
+                InvalidOrderDataError,
+                check=_caused_by("OrderItem save failed on 3rd item"),
             ):
                 CheckoutService.create_order_from_cart(
                     **priced(

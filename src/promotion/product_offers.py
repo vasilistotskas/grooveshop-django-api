@@ -12,6 +12,7 @@ from promotion.engine.scope import attach_category_scopes
 from promotion.enum import BenefitType, ProductPromotionRelation, TargetScope
 from promotion.managers.promotion import publishable_code_q
 from promotion.models import Promotion, PromotionCode
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
 @dataclass
@@ -155,7 +156,9 @@ class ProductPromotionService:
         two gifts never promises the one the engine would not hand out.
         """
         if promotion.benefit_type == BenefitType.FREE_GIFT:
-            entitlement = gift_entitlement(promotion)
+            entitlement = gift_entitlement(
+                promotion, replaceable=ReplaceableOrders(None)
+            )
             return (
                 ProductPromotionRelation.REWARD
                 if entitlement is not None

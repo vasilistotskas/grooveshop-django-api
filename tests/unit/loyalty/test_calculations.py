@@ -158,7 +158,7 @@ class TestRedemptionPrice:
         discount snapshots all read this figure."""
         with loyalty_settings(LOYALTY_REDEMPTION_RATIO_EUR=ratio):
             price = LoyaltyService.preview_redemption(
-                member, points, "EUR", max_discount=Decimal(1000)
+                member, points, "EUR", max_discount=Decimal(1000), without=()
             )
 
         assert price == discount
@@ -170,14 +170,14 @@ class TestRedemptionPrice:
         with loyalty_settings(LOYALTY_REDEMPTION_RATIO_EUR=1000.0):
             with pytest.raises(ValidationError) as refused:
                 LoyaltyService.preview_redemption(
-                    member, 4, "EUR", max_discount=Decimal(1000)
+                    member, 4, "EUR", max_discount=Decimal(1000), without=()
                 )
             with pytest.raises(ValidationError):
                 LoyaltyService.redeem_points(
                     member, 4, "EUR", max_discount=Decimal(1000)
                 )
             a_cent = LoyaltyService.preview_redemption(
-                member, 5, "EUR", max_discount=Decimal(1000)
+                member, 5, "EUR", max_discount=Decimal(1000), without=()
             )
 
         assert refused.value.code == "loyalty_redemption_too_small"
@@ -188,7 +188,7 @@ class TestRedemptionPrice:
     def test_a_preview_writes_nothing(self, member):
         with loyalty_settings(LOYALTY_REDEMPTION_RATIO_EUR=100.0):
             LoyaltyService.preview_redemption(
-                member, 500, "EUR", max_discount=Decimal(1000)
+                member, 500, "EUR", max_discount=Decimal(1000), without=()
             )
 
         assert LoyaltyService.get_user_balance(member) == 1000
@@ -199,5 +199,5 @@ class TestRedemptionPrice:
             pytest.raises(ValidationError),
         ):
             LoyaltyService.preview_redemption(
-                member, 500, "EUR", max_discount=Decimal("4.99")
+                member, 500, "EUR", max_discount=Decimal("4.99"), without=()
             )

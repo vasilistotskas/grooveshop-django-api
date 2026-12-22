@@ -39,6 +39,7 @@ from promotion.enum import BenefitType, CouponRejectionReason
 from promotion.models import Promotion, PromotionCode
 from tenant.membership import tenant_plan_allows
 lazy from cart.models import CartItem
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
 class PromotionEngine:
@@ -67,6 +68,7 @@ class PromotionEngine:
         email: str = "",
         lock: bool = False,
         items: Sequence[CartItem] | None = None,
+        replaceable: ReplaceableOrders | None = None,
     ) -> CartDiscountResult:
         """Compute the discount the cart is entitled to right now.
 
@@ -80,7 +82,14 @@ class PromotionEngine:
         ``items`` are the cart's lines as the caller already read them:
         the checkout quote prices the lines it evaluated, from one read.
         Without them the engine reads the lines itself.
+
+        ``replaceable`` are the cart's unpaid orders a checkout of it would
+        replace, evaluated as if they did not exist; the quote passes the
+        ones it prices everything else by. Without them the engine reads
+        the cart's itself.
         """
+        if replaceable is None:
+            replaceable = ReplaceableOrders(cart)
         result = CartDiscountResult()
         if not cls.is_enabled():
             return result
@@ -131,6 +140,7 @@ class PromotionEngine:
             currency=currency,
             user=user,
             email=email,
+            replaceable=replaceable,
             result=result,
         )
 
@@ -157,6 +167,7 @@ class PromotionEngine:
                 currency=currency,
                 user=user,
                 email=email,
+                replaceable=replaceable,
             )
         ]
         return result
@@ -218,6 +229,7 @@ class PromotionEngine:
             currency=currency,
             user=None,
             email="",
+            replaceable=ReplaceableOrders(None),
             result=result,
         )
         chosen = clamp(resolve_stacking(monetary, result), items, currency)
@@ -235,6 +247,7 @@ class PromotionEngine:
         currency: str,
         user,
         email: str,
+        replaceable: ReplaceableOrders,
     ) -> bool:
         """Would doing what the teaser says get its promotion granted?
 
@@ -262,6 +275,7 @@ class PromotionEngine:
             currency=currency,
             user=user,
             email=email,
+            replaceable=replaceable,
             result=scratch,
         )
         chosen = clamp(
@@ -281,6 +295,7 @@ class PromotionEngine:
         currency: str,
         user,
         email: str,
+        replaceable: ReplaceableOrders,
         result: CartDiscountResult,
     ) -> tuple[list[AppliedPromotion], bool]:
         """Eligibility, then benefit amount, for a candidate set.
@@ -305,6 +320,7 @@ class PromotionEngine:
                 currency=currency,
                 user=user,
                 email=email,
+                replaceable=replaceable,
             )
             if reason is not None:
                 if code is not None:
@@ -328,7 +344,9 @@ class PromotionEngine:
                 free_shipping.append((promotion, code))
                 continue
             if promotion.benefit_type == BenefitType.FREE_GIFT:
-                entitlement = gift_entitlement(promotion)
+                entitlement = gift_entitlement(
+                    promotion, replaceable=replaceable
+                )
                 if entitlement is not None:
                     result.gift_items.append(entitlement)
                     result.non_monetary.append((promotion, code))

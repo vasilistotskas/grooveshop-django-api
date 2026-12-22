@@ -17,7 +17,7 @@ from core import store_settings
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
@@ -53,6 +53,16 @@ from tenant import celery as tenant_celery
 lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
+
+# How each final state left the goods. RETURNED is ``returned_flag=1``,
+# "returned to sender" in ACS's documentation; in production it arrived with
+# ``delivery_flag=1``, the delivery back. A canceled voucher says nothing: it
+# can be retired before the pickup or while the parcel travels.
+PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
+    AcsShipmentState.DELIVERED: ParcelOutcome.DELIVERED,
+    AcsShipmentState.RETURNED: ParcelOutcome.RETURNED,
+    AcsShipmentState.LOST: ParcelOutcome.NOT_BACK,
+}
 
 # The admin's colour of each shipment state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {
@@ -134,6 +144,9 @@ class AcsCarrier(ShippingCarrierInterface):
 
     def last_reported_at(self, shipment: Any) -> datetime | None:
         return shipment.last_event_at
+
+    def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
+        return PARCEL_OUTCOME.get(shipment.shipment_state)
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """ACS minted (or staff adopted) the voucher."""

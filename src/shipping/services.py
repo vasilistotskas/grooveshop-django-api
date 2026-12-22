@@ -37,7 +37,7 @@ from pay_way.services import PayWayService
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
 from shipping.delivery import store_estimated_delivery
-from shipping.enum import FreeShippingSource, ShippingKind
+from shipping.enum import FreeShippingSource, ParcelOutcome, ShippingKind
 from shipping.exceptions import (
     PickupPointCheckUnavailableError,
     ShippingParcelTooLargeError,
@@ -541,6 +541,23 @@ class ShippingService:
             return False
         adapter, shipment = stored
         return adapter.holds_the_parcel(shipment)
+
+    @classmethod
+    def parcel_outcome(cls, order: Order) -> ParcelOutcome | None:
+        """How a carrier says the order's parcel ended, or ``None`` while
+        none has said. Asked of every registered carrier's shipment of the
+        order, as stored, not only the one its provider names now, like
+        :meth:`has_live_voucher`."""
+        for adapter in registered_providers():
+            shipment = adapter.shipment_for_order(order)
+            if shipment is None:
+                continue
+            outcome = adapter.parcel_outcome(
+                type(shipment)._default_manager.get(pk=shipment.pk)
+            )
+            if outcome is not None:
+                return outcome
+        return None
 
     @classmethod
     def has_live_voucher(cls, order: Order) -> bool:

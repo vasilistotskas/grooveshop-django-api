@@ -22,7 +22,7 @@ from core.utils.json_paths import drop_paths, pick_paths
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import (
     AdminPage,
@@ -60,6 +60,18 @@ from tenant import celery as tenant_celery
 lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
+
+# How each final state left the goods. EXPIRED (not collected in time) and
+# ACCEPTED_FOR_RETURN are parcels still to be brought back: BOX NOW reports
+# RETURNED once the store has them. A canceled parcel never left the store.
+PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
+    BoxNowParcelState.DELIVERED: ParcelOutcome.DELIVERED,
+    BoxNowParcelState.RETURNED: ParcelOutcome.RETURNED,
+    BoxNowParcelState.EXPIRED: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.ACCEPTED_FOR_RETURN: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.MISSING: ParcelOutcome.NOT_BACK,
+    BoxNowParcelState.LOST: ParcelOutcome.NOT_BACK,
+}
 
 # The admin's colour of each parcel state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {
@@ -147,6 +159,9 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     def last_reported_at(self, shipment: Any) -> datetime | None:
         return shipment.last_event_at
+
+    def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
+        return PARCEL_OUTCOME.get(shipment.parcel_state)
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """BOX NOW holds a parcel for the shipment (created, or taken over

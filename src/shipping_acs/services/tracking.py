@@ -11,6 +11,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from order.models.order import Order
+from order.signals import order_parcel_returned
 from shipping.locks import lock_with_order
 from shipping_acs import client as acs_client
 from shipping_acs import poll_schedule
@@ -242,6 +244,10 @@ class AcsTracking:
                 AcsOrderStatus._apply_order_status_transition(
                     shipment.order, new_state
                 )
+                if new_state == AcsShipmentState.RETURNED:
+                    order_parcel_returned.send(
+                        sender=Order, order=shipment.order
+                    )
                 cls._maybe_notify_arrival(shipment, new_state, old_state)
 
         return shipment

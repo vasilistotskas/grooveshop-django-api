@@ -79,6 +79,12 @@ order_shipment_dispatched = Signal()
 # order is recorded (``OrderLifecycleService._record_shipment_cancel``), after the
 # write commits: what the order's receipt becomes depends on it.
 order_shipment_cancel_answered = Signal()
+# Dispatched when a carrier reports that an order's undelivered parcel is back
+# at the store (``ParcelOutcome.RETURNED``), inside the transaction that
+# records it, whatever the order's status is then: BOX NOW marks an order
+# RETURNED when its parcel expires at the locker, days before the store has
+# it. A signal and not a call, because a carrier knows nothing of receipts.
+order_parcel_returned = Signal()
 # Dispatched when a refund attempt settles: its money moved
 # (``LedgerEntries.settle_attempt``, the stored-value return in
 # ``RefundService``), however the result arrived (the dialog, a provider's

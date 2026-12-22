@@ -56,6 +56,7 @@ from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from tenant.customer_accounts import customer_accounts_on
+from user.models.address_owner import AddressOwnerModel
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
 lazy from shipping.services import ShippingService
@@ -117,12 +118,20 @@ AGENT_CHECKOUT_UNIQUE_CONSTRAINT = "order_agent_checkout_unique"
 WITHDRAWAL_PERIOD_CHECK_CONSTRAINT = "order_withdrawal_days_min"
 
 
-class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
+class Order(
+    AddressOwnerModel,
+    SoftDeleteModel,
+    TimeStampMixinModel,
+    UUIDModel,
+    MetaDataModel,
+):
     """
     Order model representing a customer purchase.
 
     This model tracks all order information including customer details, shipping address,
     payment information, and order status. It inherits from several mixins:
+    - AddressOwnerModel: Takes the buyer's marketing refusals along when the
+      email is corrected
     - SoftDeleteModel: Provides soft delete functionality
     - TimeStampMixinModel: Adds created_at and updated_at timestamps
     - UUIDModel: Adds a UUID field for guest order access

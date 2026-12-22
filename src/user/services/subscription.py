@@ -153,6 +153,44 @@ def _set_except_types(row: EmailOptOut, except_types: Iterable[str]) -> None:
     row.save(update_fields=["except_types", "updated_at"])
 
 
+def carry_opt_outs(old_address: str, new_address: str) -> None:
+    """What the person behind *old_address* refused holds for *new_address*
+    too: the address was corrected or changed, the person was not. Called
+    where an account's or an order's email changes
+    (``user.models.address_owner``), in that transaction.
+
+    It only adds. What the new address refused before stands, and a type that
+    either address refuses stays refused. The old address keeps its rows: a
+    mistyped one may be somebody else's, and a refusal only stops mail.
+    """
+    old_hash = optout.address_hash(old_address)
+    new_hash = optout.address_hash(new_address)
+    if old_hash == new_hash:
+        return
+    with transaction.atomic():
+        _locked_opt_outs(new_hash)
+        for refused in EmailOptOut.objects.filter(
+            address_hash=old_hash
+        ).order_by("pk"):
+            row, created = EmailOptOut.objects.get_or_create(
+                address_hash=new_hash,
+                type_key=refused.type_key,
+                defaults={
+                    "source": refused.source,
+                    "except_types": refused.except_types,
+                },
+            )
+            if created:
+                # Staff read when the person refused, not when they moved.
+                EmailOptOut.objects.filter(pk=row.pk).update(
+                    created_at=refused.created_at
+                )
+                continue
+            both_allow = set(row.except_types) & set(refused.except_types)
+            if both_allow != set(row.except_types):
+                _set_except_types(row, both_allow)
+
+
 def unsubscribe_from_all_marketing(
     claims: optout.TokenClaims, *, source: EmailOptOut.Source
 ) -> None:

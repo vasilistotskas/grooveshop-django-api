@@ -309,6 +309,25 @@ old pods do not know it. Until the last one exits:
 - they do not know `*without_consent` either, and go on sending what it
   refuses.
 
+### When the address changes
+
+`user.services.subscription.carry_opt_outs(old, new)` gives the new address the
+rows of the old one, in the transaction that changes it. It is called by
+`AddressOwnerModel.save` (`src/user/models/address_owner.py`), the base of
+`UserAccount` and `Order`, so every path comes through it: allauth's correction
+of a sign-up's address (`POST /_allauth/app/v1/account/email` before the code is
+answered), the change of an account's email once the new address is proven, a
+superuser's edit in the admin, and an order's email corrected in the admin or
+through the order API.
+
+- It only adds. A row the new address has stands, and of two rows of one scope
+  only the types both except stay excepted.
+- The old address keeps its rows: a mistyped one may be somebody else's, and a
+  refusal only stops mail. A carried row keeps the date and the source.
+- A queryset `update()` carries nothing: erasing a person's data uses it.
+- A correction to an address that already has an account carries nothing,
+  because allauth changes nothing then and answers the same.
+
 ### Refusing where the address is collected
 
 Law 3471/2006 art. 11(3) allows marketing mail without consent only to a buyer

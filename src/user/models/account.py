@@ -21,11 +21,13 @@ from core.store_settings import store_setting
 from core.utils.image_paths import image_to_media_path
 from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
+from user.models.address_owner import AddressOwnerModel
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
 
 
 class UserAccount(
+    AddressOwnerModel,
     ImageSizeModelMixin,
     AbstractBaseUser,
     PermissionsMixin,

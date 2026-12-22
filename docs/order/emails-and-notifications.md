@@ -387,7 +387,8 @@ the gate.
   account's checkout reminder stop; a newsletter, a product alert and a guest's
   ticked reminder go on. Sign-up takes the same refusal. The rules are in Opt-out
   in [`sending.md`](../emails/sending.md). A signed-in buyer's refusal holds for
-  the order's address and the account's.
+  the order's address and the account's, and correcting the order's email takes
+  the refusals of the old address along.
 - A checkout reminder skipped (opt-out, or the type OFF) has its step spent
   (`CheckoutVisit.last_step_hours`), so the next run does not find it again and a
   lifted opt-out never sends an old reminder (§6.8).

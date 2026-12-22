@@ -140,6 +140,7 @@ consumed by tasks and integrations.
 | `BLOG_FAQ_FIRST_OPEN_ENABLED` | (b) `blog_faq_first_open` | off by default. When on, the storefront opens only the first answer of the first FAQ block when a blog article loads. |
 | `AGENT_COMMERCE_ENABLED`, `AGENT_HOSTED_PAYMENT_ENABLED`, `PRODUCT_FEEDS_ENABLED` | agent surface | folded into `TenantConfig` as `agentCommerceEnabled` and friends, enforced by the gateway; `chat_widget` builds on the first |
 | `INDEXNOW_ENABLED` | (s) | the batched IndexNow notification (`docs/indexnow.md`); only its key is read by the storefront, from `TenantConfig.indexnowKey`, empty while off |
+| `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` | (s) | on by default: a staff download of one ACS voucher marks it printed; off, only the bulk label printing does. A customer's download never does (`docs/order/shipping-acs.md`) |
 | `META_CAPI_ENABLED`, `GA4_MEASUREMENT_PROTOCOL_ENABLED`, `GOOGLE_ADS_SERVER_PURCHASES_ENABLED`, `MYDATA_ENABLED`, `ACS_DYNAMIC_PRICING_ENABLED`, `B2B_LOYALTY_ENABLED`, `LOYALTY_NEW_CUSTOMER_BONUS_ENABLED`, `LOYALTY_TIER_MULTIPLIER_ENABLED` | (s) | never read by a client |
 
 The setting names and defaults are `EXTRA_SETTINGS_DEFAULTS` (`src/settings/store_settings.py`);

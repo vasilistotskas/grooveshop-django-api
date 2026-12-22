@@ -218,6 +218,7 @@ tenant.tasks.fanout_reevaluate_price_episodes
 tenant.tasks.fanout_refresh_stats_snapshots
 tenant.tasks.fanout_reindex_offer_window_changes
 tenant.tasks.fanout_release_due_publications
+tenant.tasks.fanout_remove_profile_photos
 tenant.tasks.fanout_rescan_pending_contact_attachments
 tenant.tasks.fanout_reset_demo_stores
 tenant.tasks.fanout_retry_receipts_with_mydata
@@ -241,6 +242,7 @@ tenant.tasks.send_staff_password_reset_email
 user.tasks.cleanup_expired_data_exports
 user.tasks.erase_late_carrier_data
 user.tasks.purge_unconfirmed_guest_subscriptions
+user.tasks.remove_profile_photos
 user.tasks.send_allauth_email_task
 user.tasks.send_newsletter_already_subscribed_email_task
 user.tasks.send_subscription_confirmation_email_task

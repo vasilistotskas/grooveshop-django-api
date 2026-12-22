@@ -101,11 +101,18 @@ The decision is final and staff read it under Loyalty, Friend referrals.
   included. Nothing else is compared: not a name, a phone or a card, and an
   address with a "+" in it is another mailbox. The order of a friend who
   deleted their account no longer holds an address to compare.
-- **A locker is nobody's address.** Neighbours share one, so an order collected
-  from a pickup point is not compared.
+- **An address without a house number is not compared** (a dash, a 0 or nothing in
+  the number field, and none at the end of the street). It names a street or a
+  whole village, and a rural postcode covers several, so two strangers would lose
+  the reward for good. The city does not help: everyone in the village writes the
+  same one.
+- **A locker is nobody's address.** Neighbours share one, so orders collected from
+  a pickup point are never compared, not even two from the same locker.
 - **The limit** is there because a new email address costs nothing: an invented
-  friend still needs a completed order to an address of its own, and nothing else
-  bounds how many. It is counted under the referrer's row lock. A place is free
+  friend still needs a completed order, but not an address of its own when the
+  order goes to a locker or to an address without a house number. It bounds the
+  referrer's points only: there, nothing caps how many friends earn the friend's
+  points, one completed order each. It is counted under the referrer's row lock. A place is free
   again only when every point of its reward came back, the referrer's and the
   friend's; points that were spent, or went with a deleted account, were given for
   good.

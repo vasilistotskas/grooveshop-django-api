@@ -459,6 +459,39 @@ class TestFriendsOfOneAddress:
 
         assert _decision(second.referral)[0] == ReferralRefusal.FRIENDS_ADDRESS
 
+    @pytest.mark.parametrize("number", ["-", "0", "", "χωρίς αριθμό"])
+    @pytest.mark.parametrize("street", ["Χώρα", "Χώρα Νάξου", "28ης Οκτωβρίου"])
+    def test_an_address_without_a_house_number_is_nobodys(
+        self, referral, friend, second, referrer, street, number
+    ):
+        """A whole village writes it, so it neither makes two friends one
+        household nor puts a friend at the referrer's."""
+        village = {
+            "street": street,
+            "number": number,
+            "zipcode": "84002",
+            "city": "Νάξος",
+        }
+        order_of(referrer, status=OrderStatus.PENDING, **village)
+        process_order_points(order_of(friend, **village).id)
+
+        process_order_points(order_of(second, **village).id)
+
+        assert _decision(referral) == PAID
+        assert _decision(second.referral) == PAID
+
+    def test_a_house_number_in_a_village_is_compared(
+        self, referral, friend, second
+    ):
+        for account in (friend, second):
+            process_order_points(
+                order_of(
+                    account, street="Χώρα", number="12", zipcode="84002"
+                ).id
+            )
+
+        assert _decision(second.referral)[0] == ReferralRefusal.FRIENDS_ADDRESS
+
     def test_a_refused_friends_address_refuses_nobody(
         self, referral, friend, second
     ):

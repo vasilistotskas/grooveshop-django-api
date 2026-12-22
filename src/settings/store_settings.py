@@ -950,8 +950,9 @@ EXTRA_SETTINGS_DEFAULTS = [
             "only if all the points came back, the customer's and the "
             "friend's. Nobody is paid when the order went to an address the "
             "customer uses, or to one a rewarded friend's order already went "
-            "to: same country, postcode, street and number. Lockers and "
-            "pickup points are not compared."
+            "to: same country, postcode, street and number. Lockers, "
+            "pickup points and addresses without a street number are not "
+            "compared."
         ),
     },
     {

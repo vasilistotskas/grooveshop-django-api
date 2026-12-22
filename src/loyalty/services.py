@@ -226,20 +226,37 @@ class LoyaltyService:
         """Points the order earns for its customer; 0 when it earns none.
 
         Once the award ran this is what was actually written (the tier
-        may have moved since, so recomputing would drift); before it,
-        the projection. Zero when the program is off, the order has no
+        may have moved since, so recomputing would drift), less what a
+        reversal took back: a part refund or a part chargeback takes
+        nothing, so the customer still has them all. Before the award, the
+        projection. Zero when the program is off, the order has no
         account, it is wholesale-priced without the opt-in, or it was
-        canceled or refunded — the cases ``award_order_points`` refuses.
+        canceled, refunded or charged back before the award — the cases
+        ``award_order_points`` refuses.
         """
-        if not cls.is_enabled() or not order.user_id or reversal_due(order):
+        if not cls.is_enabled() or not order.user_id:
             return 0
 
-        earned = PointsTransaction.objects.get_earn_transactions_for_order(
-            order
-        ).aggregate(total=models.Sum("points"))["total"]
-        if earned is not None:
-            return earned
-        if cls.wholesale_blocks_accrual(order):
+        written = PointsTransaction.objects.filter(
+            reference_order=order
+        ).aggregate(
+            earned=Sum(
+                "points",
+                filter=models.Q(transaction_type=TransactionType.EARN),
+            ),
+            taken_back=Sum(
+                "points",
+                filter=models.Q(
+                    transaction_type=TransactionType.ADJUST, points__lt=0
+                ),
+                default=0,
+            ),
+        )
+        if written["earned"] is not None:
+            # The reversal takes a bonus back only after the whole earning,
+            # so what goes past the earning is the bonus's.
+            return max(written["earned"] + written["taken_back"], 0)
+        if reversal_due(order) or cls.wholesale_blocks_accrual(order):
             return 0
         return sum(points for _item, points in cls._item_points(order))
 

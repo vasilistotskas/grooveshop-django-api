@@ -37,6 +37,7 @@ from core.store_settings import store_settings
 from core.utils.codes import random_code
 from core.utils.email import fold_mailbox
 from core.utils.tenant_urls import get_tenant_frontend_url
+from country.address import split_street_line
 from loyalty import descriptions
 from loyalty.enum import ReferralRefusal, TransactionType
 from loyalty.models.referral import Referral, ReferralCode, ReferralReward
@@ -408,12 +409,12 @@ def _refusal(
         return ReferralRefusal.EXISTING_CUSTOMER
     # A locker or a carrier's shop is nobody's address: neighbours share it.
     if order.shipping_kind != ShippingKind.PICKUP_POINT:
-        delivered_to = _address_key(
+        home = _address_key(
             order.country_id, order.zipcode, order.street, order.street_number
         )
-        if delivered_to in _addresses_of(referrer):
+        if home is not None and home in _addresses_of(referrer):
             return ReferralRefusal.SAME_ADDRESS
-        if delivered_to in _addresses_of_paid_friends(referrer):
+        if home is not None and home in _addresses_of_paid_friends(referrer):
             return ReferralRefusal.FRIENDS_ADDRESS
     if reversal_due(order):
         return ReferralRefusal.ORDER_REFUNDED
@@ -448,21 +449,32 @@ def _addresses_of_paid_friends(referrer: UserAccount) -> set[AddressKey]:
 
 
 def _addresses(rows: QuerySet[Any]) -> set[AddressKey]:
-    return {
+    keys = (
         _address_key(*row)
         for row in rows.order_by()
         .values_list("country_id", "zipcode", "street", "street_number")
         .distinct()
-    }
+    )
+    return {key for key in keys if key is not None}
 
 
 def _address_key(
     country: str | None, zipcode: str, street: str, street_number: str
-) -> AddressKey:
+) -> AddressKey | None:
     """An address as two spellings of it share it: "Ερμού 12", "ΕΡΜΟΥ" with
     the number "12" and "Ermou 12" are one. The flat, the floor and the
-    city are left out: the first two are free to change without the parcel
-    going elsewhere, and the postcode already says the third."""
+    city are left out: each can be written another way without the parcel
+    going elsewhere.
+
+    ``None`` without a house number (a dash, a 0, nothing): it names a
+    street or a village, not a home. The city would not tell two homes
+    apart either: a whole village writes "Χώρα Νάξου", Νάξος, and a rural
+    postcode covers several villages.
+    """
+    split = split_street_line(street)
+    number = f"{street_number} {split[1] if split else ''}"
+    if not re.search("[1-9]", number):
+        return None
     line = unicodedata.normalize("NFC", f"{street} {street_number}")
     latin = unicodedata.normalize("NFKD", greek_to_greeklish(line))
     bare = "".join(char for char in latin if not unicodedata.combining(char))

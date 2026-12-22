@@ -13,9 +13,12 @@ from unittest.mock import patch
 import pytest
 from djmoney.money import Money
 
+from loyalty.enum import TransactionType
 from loyalty.models import PointsTransaction
 from loyalty.services import LoyaltyService
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import PaymentTransactionFactory
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from product.factories import ProductFactory
@@ -120,3 +123,74 @@ def test_zero_for_an_order_refunded_by_status_alone():
     with _settings():
         assert LoyaltyService.get_order_points(order) == 0
         assert LoyaltyService.award_order_points(order.id) == 0
+
+
+def _part_refunded(order):
+    order.payment_status = PaymentStatus.PARTIALLY_REFUNDED
+    order.save(update_fields=["payment_status"])
+
+
+def _part_charged_back(order):
+    charge = PaymentTransactionFactory(order=order)
+    PaymentTransactionFactory(
+        order=order,
+        kind=PaymentTransactionKind.CHARGEBACK,
+        charge=charge,
+        amount=charge.amount / 2,
+        provider_reference=f"dp_part_{order.pk}",
+    )
+
+
+@pytest.mark.parametrize("part", [_part_refunded, _part_charged_back])
+def test_points_the_customer_keeps_are_still_shown(part):
+    """Part of the money back takes no points back once they were given,
+    and gives none when it came first."""
+    given = _order(UserAccountFactory())
+    refused = _order(UserAccountFactory())
+    part(refused)
+
+    with _settings():
+        awarded = LoyaltyService.award_order_points(given.id)
+        part(given)
+
+        assert LoyaltyService.get_order_points(given) == awarded > 0
+        assert LoyaltyService.get_order_points(refused) == 0
+        assert LoyaltyService.award_order_points(refused.id) == 0
+
+
+def test_a_reversal_leaves_what_it_did_not_take():
+    """140 earned and a 40 bonus, 120 of them spent elsewhere: with no
+    negative balance allowed, 60 come off the earning and 80 stay."""
+    user = UserAccountFactory()
+    order = _order(user)
+    with _settings({"LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE": False}):
+        assert LoyaltyService.award_order_points(order.id) == 140
+        for points, kind, of in (
+            (40, TransactionType.BONUS, order),
+            (-120, TransactionType.REDEEM, None),
+        ):
+            PointsTransaction.objects.create(
+                user=user,
+                points=points,
+                transaction_type=kind,
+                reference_order=of,
+            )
+        assert LoyaltyService.reverse_order_points(order.id) == 60
+
+        assert LoyaltyService.get_order_points(order) == 80
+
+
+def test_a_reversal_of_the_bonus_too_leaves_zero():
+    user = UserAccountFactory()
+    order = _order(user)
+    with _settings():
+        LoyaltyService.award_order_points(order.id)
+        PointsTransaction.objects.create(
+            user=user,
+            points=40,
+            transaction_type=TransactionType.BONUS,
+            reference_order=order,
+        )
+        LoyaltyService.reverse_order_points(order.id)
+
+        assert LoyaltyService.get_order_points(order) == 0

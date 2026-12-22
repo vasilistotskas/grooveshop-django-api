@@ -19,6 +19,7 @@ from allauth.socialaccount.providers.google.provider import GoogleProvider
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.test import Client
 from django.urls import reverse
+from rest_framework import status
 
 from emails import optout
 from emails.models import MARKETING_WITHOUT_CONSENT, EmailOptOut
@@ -31,9 +32,9 @@ NEW = "new.shopper@example.com"
 PASSWORD = "S3cure-pass-phrase!"
 
 
-def _post(path: str, body: dict, **headers: str):
+def _post(view: str, body: dict, **headers: str):
     return Client(raise_request_exception=False).post(
-        f"/_allauth/app/v1{path}",
+        reverse(f"headless:app:{view}"),
         data=json.dumps(body),
         content_type="application/json",
         headers={
@@ -43,14 +44,14 @@ def _post(path: str, body: dict, **headers: str):
 
 
 def sign_up(
-    path: str = "/auth/signup",
+    view: str = "account:signup",
     *,
     email: str = NEW,
     header: str | None = None,
     **extra,
 ):
     return _post(
-        path,
+        view,
         {"email": email, "password": PASSWORD, **extra},
         **_refusing(header),
     )
@@ -75,11 +76,11 @@ REFUSED = [
 ]
 
 
-@pytest.mark.parametrize("path", ["/auth/signup", "/auth/webauthn/signup"])
-def test_a_refusal_is_recorded_with_the_account(path):
-    response = sign_up(path, marketing_opt_out=True)
+@pytest.mark.parametrize("view", ["account:signup", "mfa:signup_webauthn"])
+def test_a_refusal_is_recorded_with_the_account(view):
+    response = sign_up(view, marketing_opt_out=True)
 
-    assert response.status_code == 401
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
     account = UserAccount.objects.get(email=NEW)
     assert account.marketing_opted_out_at is None
     assert refusals() == REFUSED
@@ -87,7 +88,7 @@ def test_a_refusal_is_recorded_with_the_account(path):
 
 @pytest.mark.parametrize("extra", [{}, {"marketing_opt_out": False}])
 def test_a_sign_up_that_says_nothing_or_false_records_nothing(extra):
-    assert sign_up(**extra).status_code == 401
+    assert sign_up(**extra).status_code == status.HTTP_401_UNAUTHORIZED
 
     assert UserAccount.objects.filter(email=NEW).exists()
     assert refusals() == []
@@ -129,33 +130,39 @@ def test_a_sign_up_that_fails_after_it_takes_it_along():
         response = sign_up(marketing_opt_out=True)
 
     assert written == REFUSED
-    assert response.status_code == 500
+    assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert not UserAccount.objects.filter(email=NEW).exists()
     assert refusals() == []
 
 
 def test_allauths_own_page_offers_it():
-    page = Client().get("/accounts/signup/")
+    page = Client().get(reverse("account_signup"))
 
-    assert page.status_code == 200
+    assert page.status_code == status.HTTP_200_OK
     assert 'name="marketing_opt_out"' in page.content.decode()
 
 
 class TestTheHeader:
-    @pytest.mark.parametrize("path", ["/auth/signup", "/auth/webauthn/signup"])
-    def test_it_refuses_on_a_form_that_does_not(self, path):
-        assert sign_up(path, header="1").status_code == 401
+    @pytest.mark.parametrize("view", ["account:signup", "mfa:signup_webauthn"])
+    def test_it_refuses_on_a_form_that_does_not(self, view):
+        assert (
+            sign_up(view, header="1").status_code
+            == status.HTTP_401_UNAUTHORIZED
+        )
 
         assert refusals() == REFUSED
 
     def test_with_the_field_it_is_one_row(self):
-        assert sign_up(header="1", marketing_opt_out=True).status_code == 401
+        assert (
+            sign_up(header="1", marketing_opt_out=True).status_code
+            == status.HTTP_401_UNAUTHORIZED
+        )
 
         assert refusals() == REFUSED
 
     @pytest.mark.parametrize("value", ["", "0", "true", "11"])
     def test_another_value_is_no_refusal(self, value):
-        assert sign_up(header=value).status_code == 401
+        assert sign_up(header=value).status_code == status.HTTP_401_UNAUTHORIZED
 
         assert UserAccount.objects.filter(email=NEW).exists()
         assert refusals() == []
@@ -166,7 +173,10 @@ class TestTheHeader:
             user=owner, email=owner.email, verified=True, primary=True
         )
 
-        assert sign_up(email=owner.email, header="1").status_code == 401
+        assert (
+            sign_up(email=owner.email, header="1").status_code
+            == status.HTTP_401_UNAUTHORIZED
+        )
 
         assert refusals() == []
 
@@ -197,7 +207,7 @@ class TestThroughAProvider:
 
             monkeypatch.setattr(GoogleProvider, "verify_token", verified)
             return _post(
-                "/auth/provider/token",
+                "socialaccount:provider_token",
                 {
                     "provider": "google",
                     "process": "login",
@@ -214,7 +224,7 @@ class TestThroughAProvider:
     def test_an_account_made_with_no_form(self, token, header, recorded):
         response = token(header, email=NEW, email_verified=True)
 
-        assert response.status_code == 200, response.json()
+        assert response.status_code == status.HTTP_200_OK, response.json()
         assert UserAccount.objects.get(email=NEW).marketing_opted_out_at is None
         assert refusals() == recorded
 
@@ -223,7 +233,7 @@ class TestThroughAProvider:
 
         response = token("1", email=NEW, email_verified=True)
 
-        assert response.status_code == 200, response.json()
+        assert response.status_code == status.HTTP_200_OK, response.json()
         assert refusals() == []
 
     def test_an_account_of_another_sign_up_records_nothing(self, token):
@@ -235,7 +245,7 @@ class TestThroughAProvider:
 
         response = token("1", email=NEW, email_verified=True)
 
-        assert response.status_code == 200, response.json()
+        assert response.status_code == status.HTTP_200_OK, response.json()
         assert UserAccount.objects.filter(email=NEW).count() == 1
         assert refusals() == []
 
@@ -253,17 +263,17 @@ class TestThroughAProvider:
         """The provider gives no address: the visitor types one, and that
         second request makes the account."""
         pending = token("1")
-        assert pending.status_code == 401
+        assert pending.status_code == status.HTTP_401_UNAUTHORIZED
         assert refusals() == []
 
         response = _post(
-            "/auth/provider/signup",
+            "socialaccount:provider_signup",
             {"email": NEW, **extra},
             X_Session_Token=pending.json()["meta"]["session_token"],
             **_refusing(header),
         )
 
-        assert response.status_code == 401
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert UserAccount.objects.filter(email=NEW).exists()
         assert refusals() == recorded
 
@@ -290,7 +300,7 @@ class TestThroughAProvider:
         )
         browser = Client()
         redirect = browser.post(reverse("google_login"))
-        assert redirect.status_code == 302
+        assert redirect.status_code == status.HTTP_302_FOUND
         [state] = parse_qs(urlsplit(redirect.url).query)["state"]
 
         response = browser.get(
@@ -299,7 +309,7 @@ class TestThroughAProvider:
             headers={"X-Marketing-Opt-Out": "1"},
         )
 
-        assert response.status_code == 302
+        assert response.status_code == status.HTTP_302_FOUND
         assert UserAccount.objects.filter(email=NEW).exists()
         assert refusals() == REFUSED
 
@@ -318,6 +328,6 @@ class TestThroughAProvider:
             response = token("1", email=NEW, email_verified=True)
 
         assert written == REFUSED
-        assert response.status_code == 500
+        assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
         assert not UserAccount.objects.filter(email=NEW).exists()
         assert refusals() == []

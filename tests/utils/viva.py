@@ -281,6 +281,7 @@ class FakeVivaApi:
         retrieve: tuple[int, Any] | None = None,
         transactions: dict[str, tuple[int, Any]] | None = None,
         by_order_code: dict[str, tuple[int, Any]] | None = None,
+        payment_orders: dict[str, int] | None = None,
     ):
         self.cancel = cancel
         #: What Cancel Transaction answered each ``idempotencyKey``: Viva
@@ -289,6 +290,10 @@ class FakeVivaApi:
         self.refunds_made: dict[str, tuple[int, Any]] = {}
         #: ``GET /api/transactions/?ordercode=`` answers, per order code.
         self.by_order_code = by_order_code or {}
+        #: ``StateId`` of each payment order (Retrieve order). Cancel
+        #: payment order moves a pending or expired one to 2, as measured
+        #: in Viva's demo environment on 2026-12-06.
+        self.payment_orders = payment_orders or {}
         self.retrieve = retrieve or (
             200,
             {**deepcopy(RETRIEVE_TRANSACTION), "amount": captured},
@@ -345,6 +350,8 @@ class FakeVivaApi:
                     order_code, (200, {"Transactions": [], "Success": True})
                 ),
             )
+        if path.startswith("/api/orders/"):
+            return _response(request, *self._payment_order(request, path))
         if request.method == "DELETE" and path.startswith("/api/transactions/"):
             [key] = self.query(request)["idempotencyKey"]
             return _response(
@@ -353,6 +360,44 @@ class FakeVivaApi:
         raise AssertionError(
             f"Unexpected Viva request: {request.method} {path}"
         )
+
+    def _payment_order(
+        self, request: requests.PreparedRequest, path: str
+    ) -> tuple[int, Any]:
+        code = path.rsplit("/", 1)[-1]
+        if request.method == "DELETE":
+            if code not in self.payment_orders:
+                # HTTP 200, not the 404 Viva's API file documents.
+                return 200, {
+                    "OrderCode": 0,
+                    "ErrorCode": 404,
+                    "ErrorText": "OrdersOrderCodeNotFound",
+                    "Success": False,
+                }
+            self.payment_orders[code] = 2
+            return 200, {
+                "OrderCode": code,
+                "ErrorCode": 0,
+                "ErrorText": None,
+                "Success": True,
+            }
+        if code not in self.payment_orders:
+            return 404, "Specified order code does not exist or is invalid"
+        return 200, {
+            "OrderCode": code,
+            "StateId": self.payment_orders[code],
+            "ExpirationDate": "2099-01-01T00:00:00.000",
+        }
+
+    @property
+    def canceled_payment_orders(self) -> list[str]:
+        """The payment orders Cancel payment order was sent for."""
+        return [
+            urlsplit(r.url or "").path.rsplit("/", 1)[-1]
+            for r in self.sent
+            if r.method == "DELETE"
+            and urlsplit(r.url or "").path.startswith("/api/orders/")
+        ]
 
     @property
     def retrieved(self) -> list[str]:

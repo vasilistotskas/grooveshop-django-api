@@ -21,6 +21,7 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Prefetch
+from django.utils import timezone
 from djmoney.money import Money
 
 from cart.models import Cart
@@ -31,7 +32,11 @@ from order.enum.status import (
 )
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
-from order.models.order import Order
+from order.models.order import (
+    CART_LINES_TAKEN_KEY,
+    PAYMENT_SUBMITTED_KEY,
+    Order,
+)
 from order.payments.cart_clear import (
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
@@ -403,6 +408,69 @@ class PaymentSettlementService:
         return PaymentEventOutcome(
             order, previous, applied=result is SettleResult.APPLIED
         )
+
+    @classmethod
+    @transaction.atomic
+    def note_payment_submitted(
+        cls, order_id: int, *, session_id: str | None
+    ) -> None:
+        """:meth:`record_payment_submitted` for the Checkout Session
+        *session_id* read back from the provider: locks the cart, then the
+        order, and leaves an order that was paid or closed meanwhile as it
+        is."""
+        cart = lock_cart_for_order_id(order_id)
+        order = Order.objects.select_for_update().get(pk=order_id)
+        if (
+            order.status == OrderStatus.PENDING
+            and order.payment_status not in SETTLED_PAYMENT_STATUSES
+        ):
+            cls.record_payment_submitted(order, cart, session_id=session_id)
+
+    @staticmethod
+    def record_payment_submitted(
+        order: Order, cart: Cart | None, *, session_id: str | None
+    ) -> bool:
+        """The buyer of the unpaid *order* submitted, in the Checkout
+        Session *session_id*, a payment that takes days to land or fail (a
+        bank debit: only Stripe has them). Both rows are locked, the cart
+        first (``lock_cart_for_order_id``).
+
+        Only while the order still holds that session: a late answer about
+        an older one says nothing of the link opened since, which can still
+        be paid. Returns whether the order's own session was meant.
+
+        The order stays PENDING: its webhook settles it, and the sweep
+        reads it until then and cancels it if the payment fails. Its lines
+        leave the cart now, since the shopper is done with them, and the
+        next checkout of the cart leaves the order alone
+        (``unpaid_orders.left_alone``). Recording it again changes nothing.
+        """
+        held = StripePaymentProvider.recorded_checkout_session(order.metadata)
+        if held is None or held != session_id:
+            logger.info(
+                "Checkout session %s of order %s is not its current one: "
+                "its slow payment is not recorded",
+                session_id,
+                order.id,
+            )
+            return False
+        if PAYMENT_SUBMITTED_KEY in order.metadata:
+            return True
+        clear_locked_cart_for_order(order, cart)
+        order.metadata[CART_LINES_TAKEN_KEY] = True
+        order.metadata[PAYMENT_SUBMITTED_KEY] = {
+            "session_id": session_id,
+            "submitted_at": timezone.now().isoformat(),
+        }
+        order.save(update_fields=["metadata"])
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                "The customer submitted a payment that takes days to be "
+                "confirmed. The order is kept until it is paid or fails."
+            ),
+        )
+        return True
 
     @classmethod
     @transaction.atomic

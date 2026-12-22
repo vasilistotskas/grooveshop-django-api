@@ -15,10 +15,12 @@ from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import viva_settlement
 from order.payments.provider import provider_amount
 from order.payments.viva_provider import (
+    VivaWalletPaymentProvider,
+)
+from order.payments.viva_status_ids import (
     VIVA_DISPUTE_LOST_STATUS_ID,
     VIVA_DISPUTE_OPEN_STATUS_IDS,
     VIVA_DISPUTE_WON_STATUS_ID,
-    VivaWalletPaymentProvider,
 )
 from order.tasks.email import send_dispute_notification_email
 from order.webhooks.viva.gift_cards import (

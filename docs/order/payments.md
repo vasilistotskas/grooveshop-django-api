@@ -97,8 +97,12 @@ cancel, a webhook) answers 409
 `order_changed_during_payment`, and its Stripe session is expired. Reusing a
 live session closes an open intent first, as minting does. Its own
 link reached nobody; a Stripe one is expired (`discard_checkout_session`),
-a Viva one is left, as Viva's cancel is not documented well enough to build
-on.
+a Viva one is left to its own timeout.
+
+**Ending a payment** before its own expiry (`PaymentProvider.read_payment`,
+`end_payment`) is for a changed checkout alone:
+[`creation-repeats.md`](creation-repeats.md). The sweep and a new link keep
+`close_payment`, which waits.
 
 ### 4.1 Stripe online (`payment_intent.succeeded`)
 

@@ -6,6 +6,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.models.fields import MoneyField
 
 from core.models import TimeStampMixinModel
+from promotion.managers import PromotionRedemptionManager
 
 
 class PromotionRedemption(TimeStampMixinModel):
@@ -13,7 +14,8 @@ class PromotionRedemption(TimeStampMixinModel):
 
     Rows are written inside the order-create transaction while the
     Promotion row is locked, so counting them under that same lock is
-    race-free limit enforcement.
+    race-free limit enforcement. A limit counts them through
+    ``counted``: an order canceled before it was paid used nothing.
     """
 
     id = models.BigAutoField(primary_key=True)
@@ -54,6 +56,8 @@ class PromotionRedemption(TimeStampMixinModel):
         help_text=_("Checkout email — used for guest per-customer limits"),
     )
     amount = MoneyField(_("Amount"), max_digits=11, decimal_places=2)
+
+    objects: PromotionRedemptionManager = PromotionRedemptionManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Promotion Redemption")

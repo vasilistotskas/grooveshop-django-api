@@ -15,7 +15,7 @@ from order.enum.status import (
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import viva_settlement
 from order.payments.provider import provider_amount
-from order.payments.viva_provider import (
+from order.payments.viva_status_ids import (
     VIVA_DISPUTE_LOST_STATUS_ID,
     VIVA_DISPUTE_OPEN_STATUS_IDS,
     VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,

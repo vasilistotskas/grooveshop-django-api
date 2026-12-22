@@ -20,12 +20,16 @@ from djmoney.money import Money
 
 from core.models import SweepCursor
 from core.sweeps import advance_sweep
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
+from order.models.order import Order
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from promotion import offer_sync
 from promotion.enum import PromotionTrigger, TargetScope
 from promotion.factories.promotion import PromotionFactory
-from promotion.models import PromotionRedemption
+from promotion.models import Promotion, PromotionRedemption
+from promotion.signals import reindex_offer_on_order_canceled
 from promotion.tasks import (
     reindex_offer_products_task,
     reindex_offer_window_changes_task,
@@ -266,6 +270,78 @@ class TestSignals:
             PromotionRedemption.objects.create(
                 promotion=promotion, amount=Money(Decimal(1), "EUR")
             )
+
+        assert scheduled.call_count == 0
+
+
+@pytest.mark.django_db
+class TestUsesGivenBack:
+    """Several at once: no receiver sees the count just below the limit."""
+
+    @pytest.fixture
+    def spent(self, scheduled):
+        """A promotion at its limit of two, and the orders that used it."""
+        promotion = _promotion(usage_limit_total=2)
+        promotion.products.set([ProductFactory(active=True)])
+        orders = [
+            OrderFactory(
+                status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
+            )
+            for _ in range(2)
+        ]
+        for order in orders:
+            PromotionRedemption.objects.create(
+                promotion=promotion, order=order, amount=Money(1, "EUR")
+            )
+        cache.clear()
+        scheduled.reset_mock()
+        return promotion, orders
+
+    @staticmethod
+    def _canceled(orders, payment_status):
+        """Every cancel has committed before the first receiver runs."""
+        Order.objects.filter(pk__in=[order.pk for order in orders]).update(
+            status=OrderStatus.CANCELED, payment_status=payment_status
+        )
+        for order in orders:
+            order.refresh_from_db()
+            reindex_offer_on_order_canceled(sender=Order, order=order)
+
+    def test_two_unpaid_orders_canceled_together_reindex(
+        self, django_capture_on_commit_callbacks, scheduled, reindexed, spent
+    ):
+        promotion, orders = spent
+
+        with django_capture_on_commit_callbacks(execute=True):
+            self._canceled(orders, PaymentStatus.CANCELED)
+        reindex_offer_products_task()
+
+        assert _ids(reindexed) == set(
+            promotion.products.values_list("pk", flat=True)
+        )
+
+    def test_two_redemptions_deleted_together_reindex(
+        self, django_capture_on_commit_callbacks, scheduled, reindexed, spent
+    ):
+        promotion, _orders = spent
+
+        with django_capture_on_commit_callbacks(execute=True):
+            PromotionRedemption.objects.filter(promotion=promotion).delete()
+        reindex_offer_products_task()
+
+        assert _ids(reindexed) == set(
+            promotion.products.values_list("pk", flat=True)
+        )
+
+    def test_a_paid_order_canceled_gives_no_use_back(
+        self, django_capture_on_commit_callbacks, scheduled, spent
+    ):
+        _, orders = spent
+        PromotionRedemption.objects.filter(order=orders[0]).update(order=None)
+        Promotion.objects.update(usage_limit_total=3)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            self._canceled(orders[1:], PaymentStatus.COMPLETED)
 
         assert scheduled.call_count == 0
 

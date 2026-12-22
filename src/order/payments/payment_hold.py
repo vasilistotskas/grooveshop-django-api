@@ -170,6 +170,23 @@ def hold_ended(order: Order, now: datetime | None = None) -> bool:
     return hold_ends(order) < (now or timezone.now()) - grace_window()
 
 
+def answer_overdue(order: Order, now: datetime | None = None) -> bool:
+    """True when *order* should have been paid or canceled by now.
+
+    Its last link can be payable until its hold limit (or the expiry the
+    provider applied, when that is later); after the grace, the next sweep
+    decides it. An order still unpaid once that sweep started is one the
+    sweep could not decide (its provider cannot be read, a payment is in
+    flight for days) or was not run for. With the sweep switched off or no
+    longer declared there is no run to wait for, so it is overdue once the
+    grace has passed: until then it can still be paid.
+    """
+    due = max(hold_limit(order), hold_ends(order)) + grace_window()
+    if PeriodicTask.objects.is_on(SWEEP_ENTRY):
+        due = _next_sweep(due)
+    return due < (now or timezone.now())
+
+
 def awaiting_payment(order: Order) -> bool:
     """True when *order* holds its stock for an online payment.
 

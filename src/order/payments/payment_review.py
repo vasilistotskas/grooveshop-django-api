@@ -29,6 +29,7 @@ from order.models.history import OrderHistory
 from order.models.order import (
     AMOUNT_MISMATCH_FLAG,
     MISMATCH_ALERTED_PAYMENTS_KEY,
+    PAID_BEFORE_CANCEL_KEY,
     PAYMENTS_AFTER_CANCEL_KEY,
     UNBOOKED_PAYMENTS_KEY,
     Order,
@@ -127,16 +128,17 @@ class PaymentReviewService:
             order.save(update_fields=["metadata"])
             return
 
+        entry: dict[str, str | bool] = {
+            "payment_id": payment_id,
+            "payment_method": payment_method,
+            "recorded_at": timezone.now().isoformat(),
+        }
+        if not recorded and order.is_paid:
+            entry[PAID_BEFORE_CANCEL_KEY] = True
         order.mark_as_paid(payment_id=payment_id, payment_method=payment_method)
         if not order.metadata:
             order.metadata = {}
-        order.metadata.setdefault(PAYMENTS_AFTER_CANCEL_KEY, []).append(
-            {
-                "payment_id": payment_id,
-                "payment_method": payment_method,
-                "recorded_at": timezone.now().isoformat(),
-            }
-        )
+        order.metadata.setdefault(PAYMENTS_AFTER_CANCEL_KEY, []).append(entry)
         order.save(update_fields=["metadata"])
         logger.error(
             "Payment %s (%s) received for CANCELED order %s — manual refund "

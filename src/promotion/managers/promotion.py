@@ -10,6 +10,7 @@ from core.managers import (
     TranslatableOptimizedQuerySet,
 )
 from promotion.enum import PromotionTrigger
+from promotion.managers.redemption import counted_redemption_q
 
 
 def publishable_code_q(prefix: str = "") -> Q:
@@ -87,7 +88,11 @@ class PromotionQuerySet(TranslatableOptimizedQuerySet):
                 # matching PromotionEngine's own check so no surface
                 # ever advertises an offer the cart would refuse with
                 # USAGE_LIMIT_REACHED.
-                redemption_count=Count("redemptions", distinct=True),
+                redemption_count=Count(
+                    "redemptions",
+                    filter=counted_redemption_q("redemptions__"),
+                    distinct=True,
+                ),
             )
             .filter(
                 # AUTOMATIC needs no code; a CODE promotion is useless

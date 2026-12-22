@@ -1,6 +1,7 @@
 import logging
 import math
 from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
@@ -587,6 +588,7 @@ class LoyaltyService:
         currency: str,
         max_discount: Decimal,
         *,
+        without: Collection[int],
         lock: bool,
     ) -> Decimal:
         """Shared validation + pricing for a redemption WITHOUT writing.
@@ -626,7 +628,7 @@ class LoyaltyService:
             User = get_user_model()
             User.objects.select_for_update().get(pk=user.pk)
 
-        balance = cls.get_user_balance(user)
+        balance = PointsTransaction.objects.get_balance(user, without=without)
         if points_amount > balance:
             raise ValidationError(
                 _(
@@ -684,6 +686,7 @@ class LoyaltyService:
         currency: str,
         max_discount: Decimal,
         *,
+        without: Collection[int],
         lock: bool = False,
     ) -> Decimal:
         """Price a redemption without redeeming.
@@ -692,9 +695,18 @@ class LoyaltyService:
         the amount due already reflects the loyalty discount (the
         redemption itself still happens at order creation). Same validations and the same exact Decimal as
         ``redeem_points``.
+
+        ``without`` are the unpaid orders the one being priced replaces: the
+        points they hold are there to spend. The creation gives them back
+        (``reverse_order_points``) before it redeems.
         """
         return cls._validate_and_price_redemption(
-            user, points_amount, currency, max_discount, lock=lock
+            user,
+            points_amount,
+            currency,
+            max_discount,
+            without=without,
+            lock=lock,
         )
 
     @classmethod
@@ -720,7 +732,7 @@ class LoyaltyService:
         # Lock the user row to prevent concurrent redemption requests
         # from both passing the balance check.
         discount = cls._validate_and_price_redemption(
-            user, points_amount, currency, max_discount, lock=True
+            user, points_amount, currency, max_discount, without=(), lock=True
         )
 
         # Idempotency: at most one redemption per order. Enforced here under
@@ -783,10 +795,11 @@ class LoyaltyService:
         return LoyaltyTier.objects.get_for_level(level)
 
     @classmethod
-    def get_user_summary(cls, user) -> dict:
+    def get_user_summary(cls, user, *, without: Collection[int]) -> dict:
         """Balance/level/tier snapshot in ``LoyaltySummarySerializer``
         shape — shared by the storefront summary endpoint and the
-        agent-facing loyalty resource."""
+        agent-facing loyalty resource. The balance is the one to spend at
+        a checkout that replaces the unpaid orders ``without``."""
         tier = cls.get_user_tier(user)
         next_tier = LoyaltyTier.objects.get_next_tier(tier)
         points_to_next_tier = None
@@ -799,7 +812,9 @@ class LoyaltyService:
                 0, xp_needed_for_next_tier - user.total_xp
             )
         return {
-            "points_balance": cls.get_user_balance(user),
+            "points_balance": PointsTransaction.objects.get_balance(
+                user, without=without
+            ),
             "total_xp": user.total_xp,
             "level": cls.get_user_level(user),
             "tier": tier,

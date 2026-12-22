@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Collection
 from typing import Self
 
 from django.db.models import CharField, Exists, OuterRef, QuerySet, Sum, Value
@@ -13,9 +14,14 @@ class PointsTransactionQuerySet(OptimizedQuerySet):
     def for_user(self, user) -> Self:
         return self.filter(user=user)
 
-    def get_balance(self, user) -> int:
-        """Sum all points for a user."""
-        result = self.filter(user=user).aggregate(balance=Sum("points"))
+    def get_balance(self, user, *, without: Collection[int] = ()) -> int:
+        """Sum all points for a user, as if the orders *without* had never
+        spent any."""
+        result = (
+            self.filter(user=user)
+            .exclude(reference_order_id__in=without)
+            .aggregate(balance=Sum("points"))
+        )
         return result["balance"] or 0
 
     def get_earn_transactions_for_order(self, order) -> QuerySet:

@@ -15,7 +15,7 @@ from core.retry import (
 )
 from emails.send import send_email, was_sent
 from order import confirmation_documents
-from order.emails import (
+from order.emails.context import (
     STATUS_EMAIL_KEYS,
     OrderDispute,
     is_paid_online,

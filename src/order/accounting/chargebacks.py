@@ -14,7 +14,8 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import records as credit_records
 from order.accounting.credit_documents import request_credit_documents
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.exceptions import OrderServiceError
@@ -106,9 +107,7 @@ def decide_chargebacks(
 
         # A decision that changed starts over; every returned one is then
         # decided in one pass, oldest first (``allocate_order``).
-        credit_allocation.drop(
-            decision__in=[decision.pk for decision in changed]
-        )
+        credit_records.drop(decision__in=[decision.pk for decision in changed])
         credit_allocation.allocate_order(order)
         for decision in changed:
             template = (

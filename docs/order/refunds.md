@@ -161,7 +161,7 @@ locked in pk order.
 `RefundService._allocate_lines_claim`): the pieces (order line, kind goods or
 shipping, VAT rate, units, exact gross) are laid over the refund's shares in
 order, the provider's charges first, then gift cards and points
-(`credit_allocation.split_over_shares`; a piece cut at a share becomes two rows
+(`credit_allocation.pieces.split_over_shares`; a piece cut at a share becomes two rows
 of the same line and rate, each with its own value and the request's units),
 and stored with the claim, under the order lock, before any
 provider is called. Its credit document is then issued from those rows like
@@ -221,25 +221,25 @@ updates a share without the order's lock, so two reads could straddle it and
 price the next refund wrong. The units on offer are the
 line's less these. `OrderItem.refunded_quantity` is a different count (units put
 back on the shelf). A stored-value share's rows are scaled to what it really
-returned once it settles (`credit_allocation.scale`, as for any stored-value
+returned once it settles (`credit_allocation.records.scale`, as for any stored-value
 share), so what it did not return stays refundable; its points part owes no
 credit, so each piece keeps only the gift-card part as room (`amount`) and the
-rest as `CreditAllocation.points` (`credit_allocation.scale_pieces`): no room
+rest as `CreditAllocation.points` (`credit_allocation.pieces.scale_pieces`): no room
 on the receipt, no credit, never read by `headroom`, `counting()` or the credit
 documents, but value the line HAS had back, so the value held
 (`CreditAllocation.objects.holding()`) counts amount plus points and a line
 refunded in full is never offered again. Settling the share scales the points
-to what really came back (`credit_allocation.scale_points`).
+to what really came back (`credit_allocation.records.scale_points`).
 
 **The lines must fit the headroom per rate at the claim**: every rate of the
-pieces needs its own room (`credit_allocation.first_short_rate`), and a rate
+pieces needs its own room (`credit_allocation.room.first_short_rate`), and a rate
 the receipt no longer holds is refused with a clear message (a goodwill refund
 of an amount can still be made) before any provider is called, as a bare amount
 the headroom cannot hold is; when only a claim still PENDING keeps a rate short
-(it would fit with the claim released: `credit_allocation.room_blockers`) the
+(it would fit with the claim released: `credit_allocation.blockers.room_blockers`) the
 refusal is the waiting one naming the blocking claims, for a goodwill amount as
 for lines, never the final "holds only"; a source still undecided makes the
-claim wait too (`credit_allocation.undecided`, `_waiting_error`).
+claim wait too (`credit_allocation.allocation.undecided`, `_waiting_error`).
 
 **A duplicate payment is never taken out of the lines**: they are goods the
 customer sent back, owed as credit at their own rates in full, so the claim's

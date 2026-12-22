@@ -191,8 +191,8 @@ headless, mounted at `_allauth/` in `src/urls/__init__.py`; read
 ### `emails/`
 
 Every email the platform sends. An email is an `EmailType` declared by
-its app (`src/order/emails.py`, `src/user/emails.py` and the other
-`emails.py` modules) and sent only through `send_email`
+its app (`src/order/emails/`, `src/user/emails.py` and the other
+`emails` modules) and sent only through `send_email`
 (`src/emails/send.py`). Models: `EmailSwitch` (a store switches a type
 off), `EmailOptOut`, `EmailLog`, `EmailEvent` and `EmailSuppression`.
 Also the admin preview (`src/emails/preview.py`), the Resend webhook
@@ -280,7 +280,7 @@ and `src/order/inventory/reservations.py` (`StockReservations`: the holds),
 function, [`docs/order/withdrawal.md`](order/withdrawal.md)),
 `src/order/signals/handlers.py` (the side effects of a change),
 `src/order/webhooks/` (the Stripe receivers and the Viva webhook),
-`src/order/tasks/`, `src/order/emails.py`, `src/order/communications/notifications.py`
+`src/order/tasks/`, `src/order/emails/`, `src/order/communications/notifications.py`
 (live toasts), `src/order/accounting/mydata/` and `src/order/views/`. The
 admin is the package `src/order/admin/`, one module per model admin (its
 forms in `forms.py`); `OrderAdmin` (`order.py`) is composed of mixins, one

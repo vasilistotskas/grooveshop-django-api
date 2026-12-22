@@ -3,6 +3,12 @@
 
 
 
+## v3.320.0 (2026-12-22)
+
+### Features
+
+* feat(cart): checkout reminders at the hours the store sets, for guests who agreed too (#1191) ([`a2f2f9a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2f2f9a46fb84d005df6fdd00f722e11ef790c4e))
+
 ## v3.319.0 (2026-12-22)
 
 ### Features

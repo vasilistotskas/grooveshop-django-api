@@ -44,6 +44,7 @@ from order.models.history import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments import payment_hold, viva_settlement
 from order.payments.start import PaymentStartService
+from order.tasks.email import alert_payment_after_cancel_task
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -472,7 +473,8 @@ class TestStripe:
     @pytest.fixture(autouse=True)
     def _credentials(self):
         with patch(
-            "tenant.credentials.stripe_credentials",
+            "order.payments.stripe_provider.tenant_credentials"
+            ".stripe_credentials",
             return_value={
                 "secret_key": "sk_test_dummy",
                 "publishable_key": "pk_test_dummy",
@@ -692,7 +694,7 @@ def test_a_payment_that_lands_after_the_cancel_is_booked_for_a_refund():
                 verified_payment(earlier, LINK),
             ),
         ),
-        patch("emails.send.send_email") as alert,
+        patch("order.signals.handlers.dispatch_on_commit") as queued,
     ):
         viva_settlement.apply_event(
             earlier,
@@ -711,8 +713,14 @@ def test_a_payment_that_lands_after_the_cancel_is_booked_for_a_refund():
         PaymentStatus.COMPLETED,
     )
     assert earlier in Order.objects.refund_owed()
-    [call] = alert.call_args_list
-    assert call.args[0] == "ops.payment_after_cancel"
+    queued.assert_called_once_with(
+        alert_payment_after_cancel_task,
+        kwargs={
+            "order_id": earlier.pk,
+            "payment_id": "late",
+            "payment_method": "viva_wallet",
+        },
+    )
     assert _unpaid() == [new.pk]
     assert Cart.objects.filter(pk=checkout.cart.pk).exists()
     assert checkout.stock() == STOCK - 1

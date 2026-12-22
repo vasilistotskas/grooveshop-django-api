@@ -566,6 +566,23 @@ class OrderCreateFromCartSerializer(
         ),
     )
 
+    # ---------- Refusing marketing email ----------
+    # Law 3471/2006 art. 11(3): a store may write to a buyer about similar
+    # products without asking first only when they could refuse as their
+    # address was collected. It is no consent and never lifts a refusal.
+    marketing_opt_out = serializers.BooleanField(
+        required=False,
+        default=False,
+        write_only=True,
+        help_text=_(
+            "The buyer refuses the marketing email the store may send to "
+            "its customers without asking first (a review request, a "
+            "checkout reminder). Recorded for the order's email address. A "
+            "newsletter they confirmed goes on. false, or no value, changes "
+            "nothing: it does not lift an earlier refusal."
+        ),
+    )
+
     def validate_terms_accepted(self, value: bool) -> bool:
         if not value:
             raise serializers.ValidationError(

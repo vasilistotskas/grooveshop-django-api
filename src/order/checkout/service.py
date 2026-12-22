@@ -11,6 +11,7 @@ from djmoney.money import Money
 from b2b.services import B2BPricingService
 from cart.checkout_reminder import end_reminders
 from cart.models import Cart
+from emails.models import EmailOptOut
 from giftcard.services import GiftCardService
 from loyalty.services import LoyaltyService
 from order.checkout.agent_checkout import AgentCheckout
@@ -71,6 +72,7 @@ from pay_way.enum.settlement import PaySettlement
 from promotion.coupons import CouponService
 from promotion.engine.redemptions import record_redemptions
 from shipping.services import ShippingService
+from user.services.subscription import refuse_marketing_without_consent
 
 logger = logging.getLogger(__name__)
 
@@ -197,6 +199,15 @@ class CheckoutService:
                 "the order's rows do not add up to the total it was quoted at"
             )
 
+    @staticmethod
+    def _refuse_marketing(order: Order) -> None:
+        """The buyer refused, on this checkout, the marketing mail sent
+        without consent. Recorded in the order's transaction, so an order
+        that is refused or rolled back records nothing."""
+        refuse_marketing_without_consent(
+            order.email, source=EmailOptOut.Source.CHECKOUT
+        )
+
     @classmethod
     def create_order_from_cart(
         cls,
@@ -212,6 +223,7 @@ class CheckoutService:
         google_ads_context: GoogleAdsContext | None = None,
         attribution: AttributionInput | None = None,
         legal_acceptance: LegalAcceptance,
+        marketing_opt_out: bool = False,
         expected_total: ExpectedTotal,
         expected_cart_digest: str,
         agent_checkout: UUID | None = None,
@@ -242,6 +254,8 @@ class CheckoutService:
             shipping_address: Dictionary with shipping address fields
             pay_way: PayWay object for payment method
             user: Optional UserAccount (None for guest orders)
+            marketing_opt_out: The buyer refuses the marketing email sent
+                without consent; recorded for the order's email
 
         Returns:
             Order: Created order in PENDING status
@@ -293,6 +307,7 @@ class CheckoutService:
                 google_ads_context=google_ads_context,
                 attribution=attribution,
                 legal_acceptance=legal_acceptance,
+                marketing_opt_out=marketing_opt_out,
                 expected_total=expected_total,
                 expected_cart_digest=expected_cart_digest,
                 agent_checkout=agent_checkout,
@@ -323,6 +338,7 @@ class CheckoutService:
         google_ads_context: GoogleAdsContext | None,
         attribution: AttributionInput | None,
         legal_acceptance: LegalAcceptance,
+        marketing_opt_out: bool,
         expected_total: ExpectedTotal,
         expected_cart_digest: str,
         agent_checkout: UUID | None,
@@ -378,6 +394,8 @@ class CheckoutService:
             )
             if resumed is not None:
                 end_reminders(cart)
+                if marketing_opt_out:
+                    cls._refuse_marketing(resumed)
                 return resumed
 
             # Step 1: Validate cart for checkout
@@ -848,6 +866,11 @@ class CheckoutService:
                 or fully_covered
             ):
                 ShippingService.dispatch_create_shipment_task(order)
+
+            # Last: its unique index makes another order of the same address
+            # wait, so nothing is locked after it.
+            if marketing_opt_out:
+                cls._refuse_marketing(order)
 
             # Step 9: Return order in PENDING status
             logger.info(

@@ -100,9 +100,8 @@ PRIVACY_COMPLAINTS: dict[str, str] = {
 }
 
 # The email log, in the retention list. Its number of days is a store setting,
-# so the sentence is a generated block (``legal_disclosures``). The note is
-# one a shopper may read as it is: a release that does not know the block yet
-# serves it while the migration that writes it runs.
+# so the sentence is a generated block (``legal_disclosures``). Its note tells
+# the merchant what the page says there.
 PRIVACY_EMAIL_LOG: dict[str, str] = {
     "el": '<li><div id="email-log">Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email): για όσες ημέρες ορίζουν οι ρυθμίσεις του καταστήματος. Ο αριθμός τους συμπληρώνεται εδώ αυτόματα.</div></li>',
     "en": '<li><div id="email-log">The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email): for the days the store\'s settings say. Their number is filled in here automatically.</div></li>',

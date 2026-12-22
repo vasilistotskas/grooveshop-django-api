@@ -12,12 +12,13 @@ body, as ``seed_content_pages`` and the admin store them.
 """
 
 import importlib
+from collections.abc import Callable
 from datetime import timedelta
 from unittest import mock
 
 import pytest
 from django.apps import apps as live_apps
-from django.db import connection
+from django.db import connection, transaction
 from django.test import TestCase
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
@@ -33,6 +34,7 @@ from page_config.legal_texts import (
 )
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
+from tests.utils.concurrency import in_thread
 
 migration_module = importlib.import_module(
     "page_config.migrations.0045_privacy_checkout_reminders"
@@ -276,6 +278,59 @@ class TestPrivacyCheckoutReminders(TestCase):
         _run()
 
         assert not ContentPage.objects.filter(slug="privacy").exists()
+
+
+@pytest.mark.django_db(transaction=True)
+class TestAMerchantSavesWhileTheMigrationRuns:
+    """The previous release serves meanwhile, its admin too: the migration
+    waits for a save already under way and reads what it wrote."""
+
+    @staticmethod
+    def _run_during(save: Callable[[], object]) -> None:
+        def migrate() -> None:
+            with transaction.atomic():
+                _run()
+
+        failures: list[BaseException] = []
+        with transaction.atomic():
+            save()
+            migration = in_thread(migrate, failures)
+            waited = migration.blocked_within(20)
+        migration.finish(30)
+        assert (failures, waited) == ([], True)
+
+    def test_an_edit_of_the_text_is_kept_and_left_to_the_merchant(self):
+        _make_tenant()
+        page = _seed(_previous("el"))
+        _stamp(5)
+        edited = _previous("el").replace("Εισαγωγή", "Σκοπός")
+
+        self._run_during(
+            lambda: ContentPageTranslation.objects.filter(master=page).update(
+                body=edited
+            )
+        )
+
+        assert (_body(), _page().legal_text_revision) == (edited, 5)
+
+    def test_a_language_being_added_keeps_the_page_flagged(self):
+        _make_tenant()
+        _seed(_previous("el"))
+        _stamp(5)
+        english = "<p>Our own privacy policy.</p>"
+
+        def save() -> None:
+            # The admin writes the page, then its translation.
+            _page().save()
+            _seed(english, language="en")
+
+        self._run_during(save)
+
+        assert (_body(), _body("en"), _page().legal_text_revision) == (
+            _current("el"),
+            english,
+            5,
+        )
 
 
 class TestPrivacyCheckoutRemindersPurgesTheStorefront(TestCase):

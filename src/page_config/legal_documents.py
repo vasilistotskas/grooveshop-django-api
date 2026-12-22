@@ -180,8 +180,8 @@ rewrite and ``0045_privacy_checkout_reminders.py`` for changes inside the
 document, in both languages). A text that marks a new generated block
 (``legal_disclosures.GENERATED_BLOCKS``) ships one release after the block:
 the release still serving while the migration runs shows a marker it does
-not know as it stands, note and all. The exception is a note a shopper may
-read, as ``legal_texts.PRIVACY_EMAIL_LOG``'s.
+not know as it stands, note and all, and gives the page another version than
+the new release's checkout asks for, which refuses the order.
 """
 
 

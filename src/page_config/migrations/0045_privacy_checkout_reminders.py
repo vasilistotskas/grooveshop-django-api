@@ -8,17 +8,18 @@ moved to, 8 states the whole condition of ν. 3471/2006 art. 11(3) for
 messages to customers without their prior consent, and 9 adds the log of
 the store's emails to the retention list.
 
-The release before this one already fills the reminders' block in
+The release before this one already fills both blocks in
 (``page_config.legal_disclosures``). The migration runs while that release
-serves, and one that did not know the marker would show its note to
-shoppers. It does not know the email log's: that note is a sentence a
-shopper may read, without the number of days, until this release serves.
+serves, and one that did not know a marker would show its note to shoppers,
+in a version of the text this release's checkout refuses.
 
 The rule 0032, 0042 and 0043 follow: a merchant's text is never rewritten.
 A translation is replaced only when it is the platform's revision 5 text in
 its language, as rendered for this tenant under any identity the seed or
 the admin may have used, compared on the sanitised form of both sides. Any
-other translation is the merchant's.
+other translation is the merchant's. The page and its translations are
+locked before they are read, so an edit saved meanwhile is the text
+compared, never one written over.
 
 A page is stamped 9 only when the platform owns every non-empty
 translation of it. Any other page keeps its revision, and the admin shows
@@ -78,7 +79,9 @@ def add_checkout_reminders(apps, schema_editor):
     ContentPageTranslation = apps.get_model(
         "page_config", "ContentPageTranslation"
     )
-    page = ContentPage.objects.filter(slug=SLUG).first()
+    # The serving release's admin may be saving the page. The page first, as
+    # the admin writes it: a save that adds a language has its row too.
+    page = ContentPage.objects.select_for_update().filter(slug=SLUG).first()
     if page is None or (page.legal_text_revision or 0) >= REVISION:
         return
 
@@ -94,7 +97,9 @@ def add_checkout_reminders(apps, schema_editor):
     render = _SERVER_LOGS._render
     platform_owned = merchant_owned = rewritten = False
 
-    for translation in ContentPageTranslation.objects.filter(master=page):
+    for translation in ContentPageTranslation.objects.select_for_update().filter(
+        master=page
+    ):
         body = (translation.body or "").strip()
         if not body:
             continue

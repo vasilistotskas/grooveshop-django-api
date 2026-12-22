@@ -10,6 +10,7 @@ it reviewed.
 
 import re
 from io import StringIO
+from unittest import mock
 
 import pytest
 from django.conf import settings
@@ -18,6 +19,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.management import call_command
 from django.test import RequestFactory, TestCase
+from django.utils import translation
 from django.utils.html import escape
 
 from admin.dashboard.store.alerts import StoreAlerts
@@ -148,10 +150,11 @@ class TestBackupsRetention:
         paragraph = PRIVACY_BACKUPS_RETENTION[language]
         assert sanitize_html(paragraph) == paragraph
 
+    @pytest.mark.django_db
     def test_admin_shows_the_paragraph_to_a_page_at_the_rewrite(self):
         """A merchant who reviewed revision 3 is shown what came after it
         alone, in both languages, to add to their own text."""
-        page = ContentPage(slug="privacy", legal_text_revision=3)
+        page = _privacy("<p>Δική μας.</p>", revision=3)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
 
         html = str(model_admin.legal_update_text(page))
@@ -185,11 +188,12 @@ class TestCheckoutReminders:
         marker = PRIVACY_CHECKOUT_REMINDERS[language]
         assert sanitize_html(marker) == marker
 
+    @pytest.mark.django_db
     def test_admin_shows_the_code_of_the_boxes_and_of_nothing_else(self):
         """Copying a box's text alone would leave the box behind and show
         its note to shoppers, so a merchant is given its code. The updates
         between the two are plain text, copied as they are shown."""
-        page = ContentPage(slug="privacy", legal_text_revision=5)
+        page = _privacy("<p>Δική μας.</p>", revision=5)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
 
         html = str(model_admin.legal_update_text(page))
@@ -200,8 +204,9 @@ class TestCheckoutReminders:
             for language in ("el", "en")
         ]
 
+    @pytest.mark.django_db
     def test_admin_shows_a_whole_document_without_its_code(self):
-        page = ContentPage(slug="privacy", legal_text_revision=None)
+        page = _privacy("<p>Δική μας.</p>", revision=None)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
 
         assert "<code>" not in str(model_admin.legal_update_text(page))
@@ -271,6 +276,7 @@ class TestEmailLog:
         assert sanitize_html(item) == item
 
 
+@pytest.mark.django_db
 class TestAdminShowsEachParagraphOnce:
     """What the admin offers a privacy page at each revision: the rewrite
     already holds the backups paragraph, so it is not shown a second
@@ -278,7 +284,7 @@ class TestAdminShowsEachParagraphOnce:
 
     @staticmethod
     def _shown(revision: int | None) -> str:
-        page = ContentPage(slug="privacy", legal_text_revision=revision)
+        page = _privacy("<p>Δική μας.</p>", revision=revision)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
         return str(model_admin.legal_update_text(page))
 
@@ -464,6 +470,55 @@ class TestSeedAndReview(TestCase):
         assert "Αρχεία καταγραφής διακομιστή" in html
         assert "Server logs" in html
         assert "{store_name}" not in html
+
+    def test_admin_offers_a_language_only_what_it_lacks(self):
+        """A rollout rewrote the Greek text and left the merchant's English:
+        the Greek one is named as done, whatever the store is called."""
+        site_host, _name = page_admin.tenant_document_context()
+        page = _privacy(
+            render_legal_document(
+                "privacy", site_host=site_host, store_name="Α & Β"
+            ),
+            revision=5,
+        )
+        ContentPageTranslation.objects.create(
+            master=page,
+            language_code="en",
+            title="T",
+            body=f"<p>Ours.</p>{PRIVACY_COMPLAINTS['en']}",
+        )
+        model_admin = ContentPageAdmin(ContentPage, django_admin.site)
+
+        with (
+            mock.patch.object(
+                page_admin,
+                "tenant_document_context",
+                return_value=(site_host, "Α & Β"),
+            ),
+            translation.override("en"),
+        ):
+            later = str(model_admin.legal_update_text(page))
+            page.legal_text_revision = None
+            rewrite = str(model_admin.legal_update_text(page))
+
+        updates = (
+            PRIVACY_CHECKOUT_REMINDERS,
+            PRIVACY_COMPLAINTS,
+            PRIVACY_CUSTOMER_MESSAGES,
+            PRIVACY_EMAIL_LOG,
+        )
+        assert [
+            (text["el"] in later, text["en"] in later) for text in updates
+        ] == [(False, True), (False, False), (False, True), (False, True)]
+        assert (
+            later.count("Greek: your page already has this text."),
+            later.count("English: your page already has this text."),
+        ) == (4, 1)
+        assert (
+            rewrite.count("Greek: your page already has this text."),
+            "Εισαγωγή" in rewrite,
+            "Introduction" in rewrite,
+        ) == (1, False, True)
 
     def test_admin_escapes_the_store_name_it_substitutes(self):
         page = _privacy("<p>Δική μας.</p>")

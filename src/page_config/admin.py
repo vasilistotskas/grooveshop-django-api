@@ -195,6 +195,16 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         if not updates:
             return "-"
         site_host, store_name = tenant_document_context()
+        bodies = {
+            translation.language_code: sanitize_html(translation.body or "")
+            for translation in obj.translations.all()
+        }
+
+        def held(language: str, html: str) -> bool:
+            text = render_legal_fragment(
+                html, site_host=site_host, store_name=store_name
+            )
+            return sanitize_html(text).strip() in bodies.get(language, "")
 
         def shown(update: LegalTextUpdate, html: str) -> tuple[str, str]:
             # Platform-authored HTML, trusted; the two tenant values going
@@ -220,15 +230,29 @@ class ContentPageAdmin(BaseTranslatableAdmin):
             )
             return mark_safe(text), code
 
+        def block(update: LegalTextUpdate, language: str, html: str) -> str:
+            name = dict(settings.LANGUAGES).get(language, language)
+            # A rollout rewrites the languages still on the platform's text
+            # and leaves the merchant's: offered again, the text would be
+            # added to a language that has it.
+            if held(language, html):
+                return format_html(
+                    '<p class="font-semibold mb-6">{}</p>',
+                    LEGAL_TEXT_HELD % {"language": name},
+                )
+            return format_html(
+                '<div class="mb-6"><p class="font-semibold mb-2">{}</p>'
+                '<div class="prose dark:prose-invert max-w-none">{}</div>{}'
+                "</div>",
+                name,
+                *shown(update, html),
+            )
+
         return format_html_join(
             "",
-            '<div class="mb-6"><p class="font-semibold mb-2">{}</p>'
-            '<div class="prose dark:prose-invert max-w-none">{}</div>{}</div>',
+            "{}",
             (
-                (
-                    dict(settings.LANGUAGES).get(language, language),
-                    *shown(update, html),
-                )
+                (block(update, language, html),)
                 for update in updates
                 for language, html in update.sections.items()
             ),
@@ -323,6 +347,8 @@ LEGAL_REWRITE_HELP = _(
     'reviewed".'
 )
 
+LEGAL_TEXT_HELD = _("%(language)s: your page already has this text.")
+
 LEGAL_BOX_HELP = _(
     "This is a box the store fills in, so copying its text is not enough. "
     "Copy the code below, open Source code in the editor's View menu and "
@@ -333,8 +359,9 @@ LEGAL_UPDATE_HELP = _(
     "The platform added the text below to its own version of this "
     "document, or corrected it there. Your page was not changed "
     "automatically, because its text (or a translation of it) is yours. In "
-    "every language your store serves, add the text, or put it in place of "
-    "yours on the same matter, adjusting it if your store works differently, "
+    "every language your store serves that does not have the text yet, add "
+    "it, or put it in place of yours on the same matter, adjusting it if your "
+    "store works differently, "
     'then select this page in the list and run "Mark platform legal '
     'update as reviewed".'
 )

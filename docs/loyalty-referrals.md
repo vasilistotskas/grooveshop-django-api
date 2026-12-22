@@ -28,9 +28,8 @@ the terms to a visitor. They are served as the store set them: a client shows an
 invitation, or keeps a code, only while the `loyalty` feature is on and
 `loyaltyReferralFriendPoints` is above 0.
 
-`validate_referral_setting` (`src/loyalty/setting_validators.py`) is not named
-by the settings yet: a validator ships one release before its path is attached
-(`docs/store-features.md`). Until then a negative amount reads as off.
+A save takes whole numbers from 0 up
+(`loyalty.setting_validators.validate_referral_setting`).
 
 ## From the link to the points
 

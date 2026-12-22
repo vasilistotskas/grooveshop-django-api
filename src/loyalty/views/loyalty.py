@@ -17,6 +17,7 @@ from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
+from cart.services import replaceable_orders
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -60,6 +61,11 @@ serializers_config: SerializersConfig = {
         response=LoyaltySummarySerializer,
         operation_id="getLoyaltySummary",
         summary=_("Get loyalty summary"),
+        description=_(
+            "The shopper's points, level and tier. The points include the "
+            "ones the unpaid orders of the shopper's own cart hold, because "
+            "its next order replaces them."
+        ),
         tags=["Loyalty"],
     ),
     "transactions": ActionConfig(
@@ -185,8 +191,14 @@ class LoyaltyViewSet(BaseModelViewSet):
 
     @action(detail=False, methods=["GET"])
     def summary(self, request):
-        """GET /api/v1/loyalty/summary - User's loyalty summary."""
-        data = LoyaltyService.get_user_summary(request.user)
+        """GET /api/v1/loyalty/summary - User's loyalty summary.
+
+        The balance includes the points the shopper's cart's own unpaid
+        orders hold: its next checkout replaces them
+        (``cart.services.replaceable_orders``)."""
+        data = LoyaltyService.get_user_summary(
+            request.user, without=replaceable_orders(request).ids
+        )
 
         response_serializer_class = self.get_response_serializer()
         serializer = response_serializer_class(

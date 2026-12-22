@@ -18,11 +18,16 @@ Two regressions, both invisible in any single run:
   suite actually uses.
 
 The tests below run in file order on one xdist worker (``--dist
-loadfile``), which the last one relies on.
+loadfile``), which the last ones rely on.
 """
 
 from __future__ import annotations
 
+import threading
+
+import pytest
+from celery import Celery
+from celery.result import EagerResult
 from django.conf import settings
 from django.core.cache import caches
 from django.db.models.signals import post_delete, post_save
@@ -110,3 +115,33 @@ def test_the_first_test_after_a_class_override_is_back_on_redis():
 
     assert type(backend) is WorkerScopedCache
     assert backend.key_prefix == f"test_{settings.TEST_NAMESPACE}"
+
+
+def test_eager_tasks_overlapping_on_two_threads_leave_celery_in_a_task():
+    """What a race test leaves behind."""
+    app = Celery("overlapping_tasks", set_as_current=False)
+    app.conf.task_always_eager = True
+    first_runs, second_runs = threading.Event(), threading.Event()
+
+    @app.task
+    def first() -> None:
+        first_runs.set()
+        assert second_runs.wait(5)
+
+    @app.task
+    def second() -> None:
+        second_runs.set()
+        thread.join(5)
+
+    thread = threading.Thread(target=first.delay, daemon=True)
+    thread.start()
+    assert first_runs.wait(5), "the first task did not start"
+    second.delay()
+    assert not thread.is_alive(), "the first task did not end"
+
+    with pytest.raises(RuntimeError, match="within a task"):
+        EagerResult("id", "done", "SUCCESS").get()
+
+
+def test_the_test_after_them_can_read_a_task_result():
+    assert EagerResult("id", "done", "SUCCESS").get() == "done"

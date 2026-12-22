@@ -24,7 +24,8 @@ from typing import Any
 from uuid import UUID
 
 from cart.models import Cart
-from order.models.order import Order
+from order.models.order import CART_LINES_TAKEN_KEY, Order
+from promotion.coupons import CouponService
 
 logger = logging.getLogger(__name__)
 
@@ -175,14 +176,20 @@ def clear_locked_cart_for_order(order: Order, cart: Cart | None) -> None:
     Lines the order has but the cart does not (promotion gifts injected at
     creation) are excluded when ``checkout_fingerprint.lines`` is recorded,
     and otherwise simply find nothing to remove.
+
+    The coupon the order used leaves with its lines. An order whose lines
+    were taken already, when its slow payment was submitted
+    (``CART_LINES_TAKEN_KEY``), takes nothing: what the cart holds now was
+    added since.
     """
-    if cart is None:
+    if cart is None or CART_LINES_TAKEN_KEY in (order.metadata or {}):
         return
 
     if cart.take_lines(ordered_cart_quantities(order)):
         logger.debug("Cleared cart %s after order %s", cart.uuid, order.id)
         return
 
+    CouponService.clear_used(cart, order)
     logger.info(
         "Cart %s kept after order %s — it holds items the order "
         "did not include",

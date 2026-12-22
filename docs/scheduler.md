@@ -74,7 +74,8 @@ switches an entry off or on, and runs one by hand. `enabled` survives a restart.
 Switching on sends no slot missed while off (`resumed_at`). A run by hand is not
 recorded as a run, so it does not move the next slot.
 
-`emails.gates.ScheduleGate` and `paymentDecidedBy` (`docs/order/cancel.md`) ask
+`emails.gates.ScheduleGate`, `paymentDecidedBy` (`docs/order/cancel.md`) and
+`payment_hold.answer_overdue` (`docs/order/creation-repeats.md`) ask
 `PeriodicTask.objects.is_on`: the settings declare the entry and its row is
 enabled. An entry a deploy removed is off at once, though its row stays until
 beat restarts. "Did it run?" is `last_run_at`.

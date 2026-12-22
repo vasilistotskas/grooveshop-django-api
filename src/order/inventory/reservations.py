@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from cart.models import Cart
 from core import store_settings
-from order.checkout.resume import lines_of_an_unpaid_order
 from order.exceptions import (
     CartStockUnavailableError,
     InsufficientStockError,
@@ -19,6 +18,7 @@ from order.exceptions import (
 from order.inventory.stock import StockManager
 from order.models import StockLog, StockReservation
 from product.models import Product
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
 def validate_reservation_ttl_minutes_setting(value: object) -> bool:
@@ -203,17 +203,12 @@ class StockReservations:
         same step. Holds of other sessions count as before, so two carts
         still exclude each other for the last unit.
 
-        Any checkout places a new order unless it is one already placed,
-        and only the order's creation can tell (the resume compares the
-        whole checkout): so it is held in full against the stock as it is,
-        the earlier order keeping its own units, and nobody takes what a
-        new order needs before it is created. A cart placed for exactly
-        these lines by one of its unpaid orders
-        (``order.checkout.resume.lines_of_an_unpaid_order``) is never
-        refused for the units that order took: it holds what is free, up
-        to its lines, so the repeat that resumes the order goes through on
-        the last unit, and a changed checkout of the same lines is still
-        held as far as the stock allows.
+        The units the cart's own unpaid orders took are the cart's too
+        (``ReplaceableOrders.units``): the checkout that follows either
+        resumes such an order or replaces it. So a line they cover in part
+        is not refused: it holds what is free, up to its quantity, and the
+        order's creation takes the rest from the order it replaces. Nobody
+        takes what a new order needs before it is created.
 
         The first statement locks the ``Cart`` row (``select_for_update``),
         the lock checkout takes first, so the order is cart, then products,
@@ -267,9 +262,7 @@ class StockReservations:
         ):
             cls.release_reservation(reservation_id)
 
-        repeat = bool(quantities) and lines_of_an_unpaid_order(
-            locked_cart, quantities
-        )
+        coming_back = ReplaceableOrders(locked_cart).units if quantities else {}
         now = timezone.now()
         reservations: list[StockReservation] = []
         shortfalls: list[InsufficientStockError] = []
@@ -277,11 +270,22 @@ class StockReservations:
             quantity = wanted
             product = (
                 Product.objects.filter(pk=product_id).first()
-                if repeat
+                if coming_back.get(product_id)
                 else None
             )
             if product is not None:
-                quantity = min(wanted, cls._free_units(product, now))
+                free = cls._free_units(product, now)
+                available = free + coming_back[product_id]
+                if available < wanted:
+                    shortfalls.append(
+                        InsufficientStockError(
+                            product_id=product_id,
+                            available=available,
+                            requested=wanted,
+                        )
+                    )
+                    continue
+                quantity = min(wanted, free)
                 if quantity <= 0:
                     continue
             try:

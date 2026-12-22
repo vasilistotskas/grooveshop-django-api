@@ -25,6 +25,7 @@ from promotion.engine.teasers import bxgy_shortfall, worthless_code_reason
 from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
 from promotion.managers.promotion import publishable_code_q
 from promotion.models import CartPromotionCode, Promotion, PromotionCode
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
 @dataclass
@@ -105,8 +106,10 @@ class CouponPickerService:
             )
         )
 
+        replaceable = ReplaceableOrders(cart)
         baseline_monetary, baseline_shipping = cls._automatic_baseline(
             cart,
+            replaceable=replaceable,
             cart_items=cart_items,
             items_total=items_total,
             currency=currency,
@@ -129,6 +132,7 @@ class CouponPickerService:
                 currency=currency,
                 user=user,
                 email=email,
+                replaceable=replaceable,
                 baseline_monetary=baseline_monetary,
                 baseline_total=baseline_total,
                 baseline_shipping=baseline_shipping,
@@ -216,6 +220,7 @@ class CouponPickerService:
         currency: str,
         user,
         email: str,
+        replaceable: ReplaceableOrders,
     ) -> tuple[list[AppliedPromotion], bool]:
         """What the cart already earns with no coupon attached.
 
@@ -235,6 +240,7 @@ class CouponPickerService:
             currency=currency,
             user=user,
             email=email,
+            replaceable=replaceable,
             result=CartDiscountResult(),
         )
 
@@ -281,6 +287,7 @@ class CouponPickerService:
         currency: str,
         user,
         email: str,
+        replaceable: ReplaceableOrders,
         baseline_monetary: list[AppliedPromotion],
         baseline_total: Decimal,
         baseline_shipping: bool,
@@ -308,6 +315,7 @@ class CouponPickerService:
             currency=currency,
             user=user,
             email=email,
+            replaceable=replaceable,
         )
         if reason is not None or not cart_items:
             return CouponOption(
@@ -333,7 +341,7 @@ class CouponPickerService:
                 applied=applied,
             )
         if promotion.benefit_type == BenefitType.FREE_GIFT:
-            entitlement = gift_entitlement(promotion)
+            entitlement = gift_entitlement(promotion, replaceable=replaceable)
             return CouponOption(
                 promotion=promotion,
                 code=code,

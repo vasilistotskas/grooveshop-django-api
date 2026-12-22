@@ -9,6 +9,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from core.utils.email import fold_mailbox
+from order.closed_unpaid import closed_unpaid_q
 from order.models.order import Order
 from promotion.engine.scope import attach_category_scopes, matching_items
 from promotion.enum import CouponRejectionReason
@@ -18,6 +19,7 @@ from promotion.models import (
     PromotionCode,
     PromotionRedemption,
 )
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
 def collect_candidates(
@@ -114,7 +116,13 @@ def check_eligibility(
     currency: str,
     user,
     email: str,
+    replaceable: ReplaceableOrders,
 ) -> str | None:
+    """Why the promotion does not apply to these lines, or ``None``.
+
+    *replaceable* are the cart's unpaid orders a checkout of it would
+    replace: what they used is judged as not used.
+    """
     if (
         code is not None
         and (code.assigned_to_id or code.assigned_to_email)
@@ -142,7 +150,12 @@ def check_eligibility(
     if promotion.first_order_only:
         identity = _identity_q(user, email)
         if identity is not None:
-            has_orders = Order.objects.filter(identity).exists()
+            has_orders = (
+                Order.objects.filter(identity)
+                .exclude(closed_unpaid_q())
+                .exclude(pk__in=replaceable.ids)
+                .exists()
+            )
         else:
             # Identity unknown (anonymous cart stage). An applied
             # CODE is accepted optimistically — checkout always
@@ -154,17 +167,23 @@ def check_eligibility(
         if has_orders:
             return str(CouponRejectionReason.USER_INELIGIBLE)
 
-    redemptions = PromotionRedemption.objects.filter(promotion=promotion)
     if (
         promotion.usage_limit_total is not None
-        and redemptions.count() >= promotion.usage_limit_total
+        and PromotionRedemption.objects.counted(without=replaceable.ids)
+        .filter(promotion=promotion)
+        .count()
+        >= promotion.usage_limit_total
     ):
         return str(CouponRejectionReason.USAGE_LIMIT_REACHED)
 
     if promotion.usage_limit_per_customer is not None:
         identity = _identity_q(user, email)
         used = (
-            redemptions.filter(identity).count() if identity is not None else 0
+            PromotionRedemption.objects.counted(without=replaceable.ids)
+            .filter(identity, promotion=promotion)
+            .count()
+            if identity is not None
+            else 0
         )
         if used >= promotion.usage_limit_per_customer:
             return str(CouponRejectionReason.USAGE_LIMIT_REACHED)
@@ -172,7 +191,10 @@ def check_eligibility(
     if (
         code is not None
         and code.usage_limit is not None
-        and code.redemptions.count() >= code.usage_limit
+        and PromotionRedemption.objects.counted(without=replaceable.ids)
+        .filter(code=code)
+        .count()
+        >= code.usage_limit
     ):
         return str(CouponRejectionReason.USAGE_LIMIT_REACHED)
 

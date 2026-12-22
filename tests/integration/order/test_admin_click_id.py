@@ -183,10 +183,11 @@ class TestExport:
         response = _export(client, [_order(CONSENT_ONLY)])
 
         assert response.status_code == 302
-        assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        [message] = get_messages(response.wsgi_request)
+        assert str(message) == (
             "Καμία από τις επιλεγμένες παραγγελίες δεν έχει αναγνωριστικό "
             "κλικ διαφήμισης."
-        ]
+        )
 
     def test_the_query_count_does_not_grow_with_the_orders(self, client):
         orders = [_order(CLICK)]

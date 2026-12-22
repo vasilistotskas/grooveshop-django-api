@@ -91,9 +91,9 @@ class OrderAdmin(
 
     # Actions a GET may run: downloads and a redirect. The voucher
     # download is not a pure read for ACS: on a cache miss
-    # ``AcsDocuments.fetch_label_bytes`` asks ACS to print the voucher and
-    # stamps ``label_printed_at``. It stays a GET so the browser can
-    # download the file.
+    # ``AcsDocuments.fetch_label_bytes`` asks ACS to print the voucher, and
+    # unless the store turned that off it stamps ``label_printed_at``. It
+    # stays a GET so the browser can download the file.
     read_actions = frozenset(
         {"download_shipping_voucher", "view_customer_orders_row"}
     )

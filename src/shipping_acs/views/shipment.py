@@ -31,6 +31,7 @@ from shipping_acs.models import AcsShipment
 from shipping_acs.serializers import AcsShipmentDetailSerializer
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
+from tenant.membership import is_store_staff
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +81,9 @@ class AcsLabelView(APIView):
 
         self.check_object_permissions(request, shipment.order)
 
-        pdf_bytes = AcsDocuments.fetch_label_bytes(shipment)
+        pdf_bytes = AcsDocuments.fetch_label_bytes(
+            shipment, by_store_staff=is_store_staff(request.user)
+        )
         return FileResponse(
             io.BytesIO(pdf_bytes),
             content_type="application/pdf",

@@ -60,7 +60,12 @@ from order.models.refund_attempt import (
 )
 from order.models.retail_credit import CreditReason
 from order.refunds.service import RefundService
-from order.tasks.fiscal import generate_order_invoice, send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
+from order.tasks.receipts import (
+    generate_order_invoice,
+)
 from order.webhooks.stripe.refunds import handle_stripe_refund_made
 from order.webhooks.viva.reversals import _handle_reversal_created
 from pay_way.factories import PayWayFactory

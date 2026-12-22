@@ -41,7 +41,9 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice as _Invoice
 from order.models.invoice import MyDataStatus
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from product.factories.product import ProductFactory
 from tests.utils.dispatch import assert_published_once
 from tests.utils.mydata import issuable, mydata_enabled
@@ -148,7 +150,7 @@ class MarkRecoveryTestCase(TestCase):
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_success_confirms_invoice(
         self, mock_email, mock_send, _mock_render
     ):
@@ -210,7 +212,7 @@ class MarkRecoveryTestCase(TestCase):
         return_value=_TRANSMITTED_EMPTY,
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_zero_matches_stays_rejected(
         self, mock_email, mock_send, _mock_query, _mock_render
     ):
@@ -242,7 +244,7 @@ class MarkRecoveryTestCase(TestCase):
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_multiple_matches_safety_guard(
         self, mock_email, mock_send, _mock_render
     ):
@@ -298,7 +300,7 @@ class MarkRecoveryTestCase(TestCase):
         side_effect=MyDataTransportError("network timeout"),
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_transport_error_no_crash(
         self, mock_email, mock_send, mock_query, _mock_render
     ):
@@ -335,7 +337,7 @@ class MarkRecoveryTestCase(TestCase):
         return_value=b"%PDF-1.4 test",
     )
     @patch("order.accounting.mydata.client.MyDataClient.send_invoices")
-    @patch("order.tasks.fiscal.send_invoice_email.apply_async")
+    @patch("order.tasks.receipts.send_invoice_email.apply_async")
     def test_228_recovery_follows_continuation_token_pagination(
         self, mock_email, mock_send, _mock_render
     ):

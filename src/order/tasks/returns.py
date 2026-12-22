@@ -37,7 +37,8 @@ from order.models.history import OrderHistory
 from order.models.invoice import MyDataStatus
 from order.models.return_receipt import ReturnReceipt
 from tenant import celery as tenant_celery
-lazy from order.tasks import fiscal
+lazy from order.tasks import credit_receipts as credit_tasks
+lazy from order.tasks import mydata as mydata_tasks
 
 logger = logging.getLogger(__name__)
 
@@ -105,7 +106,7 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
         )
         return False
     claim = django_cache.cache.lock(
-        fiscal.receipt_claim_key(order_id),
+        credit_tasks.receipt_claim_key(order_id),
         timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
     )
     if not claim.acquire():
@@ -131,7 +132,7 @@ def _send_return_receipt(task: Any, receipt_id: int) -> bool:
         if not _withdraw(receipt):
             return False
     elif receipt.mydata_mark is None:
-        response = fiscal.submit_document_to_mydata(
+        response = mydata_tasks.submit_document_to_mydata(
             task, receipt.order, receipt
         )
         if response is None:
@@ -416,7 +417,7 @@ def cancel_mydata_return(self, receipt_id: int) -> bool:
     )
     if receipt is None:
         return False
-    return fiscal.cancel_registered_document(self, receipt.order, receipt)
+    return mydata_tasks.cancel_registered_document(self, receipt.order, receipt)
 
 
 def queue_unfinished_returns(*, untouched_since: datetime, batch: int) -> int:

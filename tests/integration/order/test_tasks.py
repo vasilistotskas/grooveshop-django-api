@@ -28,7 +28,10 @@ from order.tasks.email import (
     send_order_status_update_email,
     send_shipping_notification_email,
 )
-from order.tasks.fiscal import generate_order_invoice, send_invoice_email
+from order.tasks.receipts import (
+    generate_order_invoice,
+    send_invoice_email,
+)
 from pay_way.factories import PayWayFactory
 from tests.utils.dispatch import assert_published_once
 from tests.utils.mydata import issuable, mydata_enabled, registered
@@ -667,7 +670,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertFalse(result)
         mock_logger.assert_called_once()
 
-    @patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async")
+    @patch("order.tasks.mydata.send_invoice_to_mydata.apply_async")
     @patch(
         "order.accounting.receipt_render.render_pdf_bytes",
         return_value=b"%PDF-1.4 test",
@@ -710,7 +713,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.order.refresh_from_db()
         self.assertFalse(hasattr(self.order, "invoice"))
 
-    @patch("order.tasks.fiscal.logger.error")
+    @patch("order.tasks.receipts.logger.error")
     def test_generate_order_invoice_order_not_found(self, mock_logger):
         result = generate_order_invoice(999999)
 
@@ -855,7 +858,7 @@ class OrderTasksIntegrationTestCase(DjangoTestCase):
         original_status = self.order.status
         _sell_something(self.order)
 
-        with patch("order.tasks.fiscal.send_invoice_to_mydata.apply_async"):
+        with patch("order.tasks.mydata.send_invoice_to_mydata.apply_async"):
             with mydata_enabled():
                 result = generate_order_invoice(self.order.id)
         self.assertTrue(result)

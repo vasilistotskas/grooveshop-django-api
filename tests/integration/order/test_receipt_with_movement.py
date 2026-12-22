@@ -90,18 +90,22 @@ from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import CreditReason
-from order.tasks.fiscal import (
+from order.tasks.credit_receipts import (
     _credit_receipt_instead,
-    generate_order_invoice,
     issue_pending_credits,
-    issue_receipt_for_pickup,
-    retry_receipts_with_mydata,
-    send_credit_to_mydata,
-    send_invoice_email,
-    send_invoice_to_mydata,
     settle_canceled_receipt,
 )
+from order.tasks.mydata import (
+    retry_receipts_with_mydata,
+    send_credit_to_mydata,
+    send_invoice_to_mydata,
+)
 from order.tasks.periodic import finish_pending_shipment_cancels
+from order.tasks.receipts import (
+    generate_order_invoice,
+    issue_receipt_for_pickup,
+    send_invoice_email,
+)
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from shipping.enum import ShippingKind
@@ -440,7 +444,9 @@ class TestIssuedWhenTheShipmentIsLive:
     def test_a_store_that_issues_by_itself_gets_the_receipt_queued(self):
         with (
             mydata_enabled(),
-            patch("order.tasks.fiscal.dispatch_on_commit") as dispatch,
+            patch(
+                "order.tasks.receipts.tenant_celery.dispatch_on_commit"
+            ) as dispatch,
         ):
             issue_receipt_for_pickup(42)
 
@@ -454,7 +460,9 @@ class TestIssuedWhenTheShipmentIsLive:
     def test_any_other_store_sees_nothing(self, kwargs):
         with (
             mydata_enabled(**kwargs),
-            patch("order.tasks.fiscal.dispatch_on_commit") as dispatch,
+            patch(
+                "order.tasks.receipts.tenant_celery.dispatch_on_commit"
+            ) as dispatch,
         ):
             issue_receipt_for_pickup(42)
 
@@ -1915,7 +1923,7 @@ class TestCodeRabbitReview:
             )
             _untouched_for_a_while(invoice)
             with patch(
-                "order.tasks.fiscal.settle_canceled_receipt.apply_async"
+                "order.tasks.credit_receipts.settle_canceled_receipt.apply_async"
             ):
                 assert retry_receipts_with_mydata() == 1
                 # Touched: not taken again ahead of newer ones next run.
@@ -1937,7 +1945,9 @@ class TestCodeRabbitReview:
         before_its_mark = Invoice.objects.get(pk=invoice.pk)
         before_its_mark.mydata_mark = None
 
-        with patch("order.tasks.fiscal.dispatch_on_commit") as dispatch:
+        with patch(
+            "order.tasks.credit_receipts.tenant_celery.dispatch_on_commit"
+        ) as dispatch:
             _credit_receipt_instead(order, before_its_mark, "a reason")
 
         queued = [call.args[0] for call in dispatch.call_args_list]
@@ -3095,7 +3105,7 @@ class TestCodeRabbitSecondReview:
         with (
             mydata_enabled(),
             patch(
-                "order.tasks.fiscal.send_invoice_to_mydata.apply_async"
+                "order.tasks.mydata.send_invoice_to_mydata.apply_async"
             ) as send,
         ):
             assert retry_receipts_with_mydata() == 1
@@ -3128,7 +3138,7 @@ class TestCodeRabbitSecondReview:
             )
             taken = []
             with patch(
-                "order.tasks.fiscal.settle_canceled_receipt.apply_async"
+                "order.tasks.credit_receipts.settle_canceled_receipt.apply_async"
             ) as settle:
                 for _ in range(3):
                     Invoice.objects.filter(pk=first.pk).update(

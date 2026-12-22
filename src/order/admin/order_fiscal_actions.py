@@ -24,14 +24,12 @@ from order.admin.order_helpers import OrderAdminHelpers
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.return_receipt import ReturnReceipt
-from order.tasks.fiscal import (
-    cancel_mydata_invoice,
+from order.tasks.credit_receipts import (
     credit_receipt_held_for_staff,
-    generate_order_invoice,
     issue_pending_credits,
-    send_invoice_to_mydata,
-    set_receipt_deferred,
 )
+from order.tasks.mydata import cancel_mydata_invoice, send_invoice_to_mydata
+from order.tasks.receipts import generate_order_invoice, set_receipt_deferred
 from order.tasks.returns import issue_return_receipt
 
 logger = logging.getLogger(__name__)
@@ -146,7 +144,7 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         the receipt is registered); this is for a store that issues by
         hand and for a credit that was refused or never answered, and it
         releases a canceled order's receipt myDATA could not see, held for
-        staff (``order.tasks.fiscal.credit_receipt_held_for_staff``), to the
+        staff (``order.tasks.credit_receipts.credit_receipt_held_for_staff``), to the
         credit path.
         """
 

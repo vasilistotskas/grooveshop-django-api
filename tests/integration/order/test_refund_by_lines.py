@@ -68,7 +68,9 @@ from order.payments.payment_ledger import PaymentLedger
 from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import held_shipping, paid_units, plan_pieces
 from order.refunds.service import RefundService
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.mydata import FakeAade, mydata_enabled

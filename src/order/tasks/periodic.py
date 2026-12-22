@@ -57,7 +57,7 @@ from order.payments import payment_hold, settlement
 from order.payments.payment import get_payment_provider_class
 from order.payments.provider import OpenPayment
 from order.refunds import refund_reconciliation
-from order.tasks.fiscal import (
+from order.tasks.receipts import (
     RECEIPT_DEFERRED_FLAG,
     generate_order_invoice,
     set_receipt_deferred,

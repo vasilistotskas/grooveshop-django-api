@@ -26,7 +26,7 @@ from order.admin.order_filters import ReturnReceiptOwedFilter
 from order.enum.status import OrderStatus
 from order.models import Invoice, Order, ReturnReceipt
 from order.models.invoice import MyDataStatus
-from order.tasks.fiscal import (
+from order.tasks.mydata import (
     _cancel_claim_key,
     cancel_mydata_invoice,
     retry_receipts_with_mydata,

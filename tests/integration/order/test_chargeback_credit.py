@@ -52,7 +52,9 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
-from order.tasks.fiscal import send_invoice_to_mydata
+from order.tasks.mydata import (
+    send_invoice_to_mydata,
+)
 from tests.integration.order.test_mydata_lifecycle import (
     _credits,
     _eur,

@@ -5,9 +5,12 @@ and says which file holds each § number used here.
 
 ## 7.4 Retail tax documents (myDATA): a receipt at shipment, a credit per refund
 
-`src/order/accounting/mydata/` (builder, client, parser, service),
-`src/order/accounting/invoicing.py`, `src/order/accounting/movement.py`,
-`src/order/accounting/credit_documents.py`,
+`src/order/accounting/mydata/` (builder, client, parser; `service` sends and
+cancels, `lookup` asks AADE what it holds, `persistence` writes the row),
+`src/order/accounting/invoicing.py` (issuing), `receipt_rules.py` (whether it
+may), `receipt_render.py` (the PDF), `src/order/accounting/movement.py`,
+`src/order/accounting/credit_documents.py`, the tasks in
+`src/order/tasks/` (`receipts.py`, `mydata.py`, `credit_receipts.py`),
 `src/order/models/invoice.py` and `retail_credit.py`. The platform issues
 **retail** documents only, over the ERP `SendInvoices` channel, with the
 tenant's own credentials (`tenant.credentials.mydata_credentials()`):
@@ -59,8 +62,8 @@ through `bound_tenant()`) cannot show a customer a real receipt: it holds no
 ΦΗΜ ground, so a platform receipt exists only when it issues to the AADE
 sandbox, and a sandbox "receipt" is a test registration. Instead
 `GET /order/{id}/specimen/download` renders, on demand, the same
-`invoices/invoice.html` through the same `_build_context` and
-`_render_pdf_bytes` as the real receipt, from an unsaved `Invoice` and the live
+`invoices/invoice.html` through the same
+`receipt_render.build_context` and `receipt_render.render_pdf_bytes` as the real receipt, from an unsaved `Invoice` and the live
 order, with a «ΔΕΙΓΜΑ» watermark (a `position: fixed` box, which WeasyPrint
 repeats on every page), the title line "SPECIMEN - not a tax document", and no
 QR code (nothing is registered, so nothing to verify).
@@ -132,7 +135,7 @@ email (`send_invoice_email`, "Receipt ...") goes out only after AADE registered
 it and the PDF carries the MARK; staff resubmit with "Send receipt to myDATA".
 A 228 duplicate-uid answer is recovered through `RequestTransmittedDocs`.
 The PDF rendered before the registration prints no MARK, so the
-save that records the MARK clears it (`service._drop_the_unregistered_pdf`)
+save that records the MARK clears it (`persistence._drop_the_unregistered_pdf`)
 and `send_invoice_to_mydata` renders the registered one: until then the
 receipt is not deliverable (no stored PDF), and a render that fails leaves
 a row without a PDF, which that task renders first when it runs again,
@@ -155,7 +158,7 @@ receipt canceled in myDATA, credited, or held for staff).
 BEFORE it.** A retail receipt (11.1) documents the sale at shipment; a credit
 document (11.4) only corrects a receipt that exists (it relates to its MARK).
 So money returned before the receipt is issued reduces the receipt and gets NO
-credit document: `order.accounting.invoicing.refunded_before_receipt` adds up the
+credit document: `order.accounting.receipt_rules.refunded_before_receipt` adds up the
 allocations (`CreditAllocation`) that moved before the receipt: the REFUND
 rows on the payment ledger (less REFUND_REVERSAL, a refund the provider
 reported failed), the value returned onto gift cards, and a chargeback staff
@@ -194,7 +197,7 @@ receipt row's creation like a provider refund's: before it the receipt was
 netted (no credit). `order_stored_value_returned` triggers the reconciliation.
 A chargeback still has none. What was refunded before it nets the receipt at
 the rates its allocation stored when it was claimed
-(`invoicing._returned_before_receipt` adds up the `CreditAllocation` rows that
+(`receipt_rules.returned_before_receipt` adds up the `CreditAllocation` rows that
 moved before the receipt, a refund by lines at its lines' own rates and a
 goodwill amount at the rates it was spread over), and `invoicing._net_of` takes
 each rate's gross off, capped per rate at what the rate holds: it never spills
@@ -301,7 +304,7 @@ credit would answer the click with a bare 403. Both cancel actions (the
 receipt's and the credit's) confirm through an Unfold dialog first, so the
 irreversible `CancelInvoice` runs only on a CSRF-protected POST, never on a
 GET of the action link. The task takes one claim per document before it reads
-the document again and sends (`order.tasks.fiscal.cancel_registered_document`; a
+the document again and sends (`order.tasks.mydata.cancel_registered_document`; a
 receipt's claim is the one `settle_canceled_receipt` takes, so a staff cancel
 and the automatic settle exclude each other): a second click, or a cancel racing
 the settle, sends nothing, and one that finds the document already canceled

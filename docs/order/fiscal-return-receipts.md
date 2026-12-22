@@ -170,7 +170,7 @@ document for the customer. AADE's page of it is linked in its admin.
 ## When AADE refuses or does not answer
 
 The submission is the one every document goes through
-(`service.submit_document`, `tasks.fiscal.submit_document_to_mydata`): retried
+(`service.submit_document`, `tasks.mydata.submit_document_to_mydata`): retried
 under the same uid, its MARK looked up after a lost answer, taken up by
 `retry_receipts_with_mydata`. A refusal leaves it REJECTED with AADE's code on
 the row and in an order note.
@@ -190,7 +190,7 @@ time (a `cache.lock` claim), and its answer is kept on the row
 
 A receipt whose row has no QR address (its MARK was recovered from a listing
 that carried none) is looked up in `RequestTransmittedDocs` again before each
-ask (`service.recover_qr_url`). `NO_QR` means that AADE lists none either.
+ask (`lookup.recover_qr_url`). `NO_QR` means that AADE lists none either.
 
 Staff see each answer once in the order's notes. The dashboard's "Returned
 parcels to check in myDATA" counts the ones AADE refused, refused credentials

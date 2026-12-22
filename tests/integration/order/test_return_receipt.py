@@ -36,7 +36,7 @@ from order.models import (
 )
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
-from order.tasks.fiscal import (
+from order.tasks.mydata import (
     retry_receipts_with_mydata,
     send_invoice_to_mydata,
 )

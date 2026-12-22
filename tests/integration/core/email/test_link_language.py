@@ -44,8 +44,10 @@ from order.tasks.email import (
     send_order_status_update_email,
     send_refund_confirmation_email,
 )
-from order.tasks.fiscal import send_invoice_email
 from order.tasks.periodic import send_checkout_abandonment_emails
+from order.tasks.receipts import (
+    send_invoice_email,
+)
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.tasks import (

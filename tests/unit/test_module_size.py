@@ -33,7 +33,6 @@ _WAITING = frozenset(
         "src/order/emails.py",
         "src/order/lifecycle/service.py",
         "src/order/refunds/service.py",
-        "src/order/tasks/fiscal.py",
         "src/shipping/services.py",
         "tests/integration/admin/test_action_permissions.py",
         "tests/integration/builder/test_agent_writes.py",

@@ -57,8 +57,11 @@ from order.models.refund_attempt import (
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.overcharge import Overcharge
 from order.refunds.service import RefundService
-from order.tasks.fiscal import RECEIPT_DEFERRED_FLAG, generate_order_invoice
 from order.tasks.periodic import allocate_credit_sources
+from order.tasks.receipts import (
+    RECEIPT_DEFERRED_FLAG,
+    generate_order_invoice,
+)
 from tests.integration.order.test_admin_retail_documents import (
     _messages,
     _request,

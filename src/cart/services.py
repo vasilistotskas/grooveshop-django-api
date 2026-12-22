@@ -397,6 +397,24 @@ class CartService:
         self.merge_carts(own, claimed)
         return self._go_on_with(claimed), False
 
+    def lock_cart(self) -> Cart | None:
+        """Lock the row of the cart this request writes to, before any of its
+        lines (``Cart.lock_row``), and return the cart. ``None`` when it is
+        gone and the request names no other.
+
+        The request resolved its cart without a lock, so a sign-in can have
+        merged and deleted it since, or an order taken it. A request that
+        names the account goes on with the cart the account has now. A guest
+        cart's lines are in a cart the request does not name: the caller
+        refuses, and writes nothing.
+        """
+        if self.cart is None or self.cart.lock_row():
+            return self.cart
+        if self.owner is None:
+            return None
+        cart = self.get_or_create_cart()
+        return self._go_on_with(cart) if cart.lock_row() else None
+
     def _own_cart_with_lines(
         self, *, added: bool = False
     ) -> tuple[Cart, bool] | None:

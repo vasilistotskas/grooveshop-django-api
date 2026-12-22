@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.db import transaction
 from django.http import Http404
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.openapi import OpenApiTypes
@@ -8,6 +9,7 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 from rest_framework import status
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
@@ -237,6 +239,17 @@ class CartItemViewSet(BaseModelViewSet):
         except CartItem.DoesNotExist:
             raise Http404(str(_("No CartItem matches the given query.")))
 
+    def _lock_cart(self) -> None:
+        if self.cart_service.lock_cart() is None:
+            raise NotFound(_("Cart not found"), code="cart_not_found")
+
+    def get_object_for_update(self):
+        # The cart's row before the line's, as every writer of its lines.
+        # A request without a cart addresses no line: get_object refuses it.
+        if self.cart_service.cart is not None:
+            self._lock_cart()
+        return super().get_object_for_update()
+
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["cart"] = self.cart_service.cart
@@ -298,7 +311,10 @@ class CartItemViewSet(BaseModelViewSet):
                 else []
             )
 
-        return super().create(request, *args, **kwargs)
+        # Before the stock check reads the line this adds to.
+        with transaction.atomic():
+            self._lock_cart()
+            return super().create(request, *args, **kwargs)
 
     def update(self, request, *args, **kwargs):
         return super().update(request, *args, **kwargs)

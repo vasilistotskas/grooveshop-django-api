@@ -507,10 +507,7 @@ caller:
     same locks (`SameCheckout._resume_same_checkout`), whatever its payment
     state: the cart holds the order's lines again, and its settlement takes
     them. Two unpaid orders of one cart each count its units as theirs.
-    Removing a line (`Cart.remove_line`) takes the cart's row lock, as the
-    merge does, so it comes before the whole merge or after it; a line the
-    merge added to the other cart's is answered `cart_item_forbidden`, never
-    204. A product both carts hold
+    A product both carts hold
     adds up, while it is in stock to at most the stock and the units of the kept
     cart's own unpaid orders (their units left the stock already); one only the
     other cart holds moves as it is. The merged cart
@@ -518,6 +515,17 @@ caller:
     or with none, takes the other cart's if that one would not
     (`CouponService.merge`: `blocking_rejections` on the merged lines, for the
     kept cart's owner).
+  - **Writes to the cart meanwhile.** Whatever writes a shopper's cart lines
+    takes the cart's row before any line (`Cart.lock_row`), as the merge does,
+    so it comes before the whole merge or after it: adding a line, changing
+    its quantity and emptying the cart through `CartService.lock_cart`,
+    removing a line through `Cart.remove_line`, and a delete of carts (the
+    sweeps' too) through `Cart.delete` and `CartQuerySet.delete`, which judges
+    its filters again once it holds the rows. When a merge deleted the cart
+    meanwhile, an add, a change or an emptying goes on with the account's cart
+    if the request names the account, and otherwise writes nothing and is
+    refused, 404 `cart_not_found`. A removed line the merge added to the other
+    cart's is answered `cart_item_forbidden`, never 204.
   - **The stock.** The storefront reserves before every order
     (`StockReservations.reserve_cart_stock`), and only the creation can tell a
     repeat from a new order, so every checkout is held against the stock as it

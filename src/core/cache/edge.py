@@ -362,14 +362,23 @@ def purge_media_files(tenant: Tenant, names: Sequence[str]) -> list[str]:
     dropped them (``purge_media``, whose errors it raises).
 
     Returns the hosts that serve the tenant's images and could not be asked:
-    no zone holds them, or its token is missing. Each may still serve its
-    copies.
+    no zone holds the shared one, or a zone's credentials are not complete.
+    Each may still serve its copies. A host of the store's own, outside the
+    platform's zone, is behind no Cloudflare of ours when the store sets no
+    zone (``validate_cloudflare_credentials``: both or neither), so it has
+    nothing to purge.
     """
     purges = file_media_purges(tenant, names)
     skipped = purge_media(tenant.schema_name, purges)
-    unplanned = {host for host in _media_hosts(tenant) if host} - set(
-        _purge_hosts(purges)
-    )
+    shared_host, own_host = _media_hosts(tenant)
+    expected = {shared_host}
+    if own_host and (
+        _on_platform_zone(own_host)
+        or tenant.cloudflare_zone_id
+        or tenant.cloudflare_api_token
+    ):
+        expected.add(own_host)
+    unplanned = expected - {"", *_purge_hosts(purges)}
     return sorted({*unplanned, *skipped})
 
 

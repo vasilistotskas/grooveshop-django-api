@@ -10,7 +10,9 @@ at once after an erasure and daily otherwise: each run drops every image the
 store has cached, and any customer can change a photo at will.
 
 A record goes only once its file is gone and media-stream and Cloudflare
-dropped their copies, so whatever fails is tried again by the next run.
+dropped their copies, so whatever fails is tried again by the next run. What
+media-stream dropped is kept on the record (``media_flushed_at``): a run that
+only has Cloudflare left does not drop the store's cached images once more.
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django import db
+from django.db.models import QuerySet
 from django.utils import timezone
 
 from core import retention
@@ -62,14 +65,46 @@ def record_photo_removal(name: str) -> bool:
     if not name.startswith(f"{USER_PHOTO_FOLDER}/"):
         return False
     # A photo recorded again moves ``updated_at``, which tells a run that read
-    # the record before that it is not the one to delete.
-    PhotoRemoval.objects.update_or_create(name=name)
+    # the record before that it is not the one to delete. It may have been
+    # shown, and cached, since the flush.
+    PhotoRemoval.objects.update_or_create(
+        name=name, defaults={"media_flushed_at": None}
+    )
     return True
 
 
-def _drop_cached_copies(names: Sequence[str]) -> list[str]:
-    """Drop the copies the caches made of *names*; what could not be told to,
-    and may still serve them.
+def _as_read(removal: PhotoRemoval) -> QuerySet[PhotoRemoval]:
+    """The record as this run read it: nothing when it was written again
+    since (the last account showing the photo went meanwhile), as it is then
+    still to be done."""
+    return PhotoRemoval.objects.filter(
+        pk=removal.pk, updated_at=removal.updated_at
+    )
+
+
+def _flush_media_service(
+    schema_name: str, removals: Sequence[PhotoRemoval]
+) -> bool:
+    """Have media-stream drop its copies of *removals*, whose files are gone;
+    whether it did, now or for an earlier run."""
+    waiting = [
+        removal for removal in removals if removal.media_flushed_at is None
+    ]
+    if not waiting:
+        return True
+    if not media_flush.flush_tenant_media(schema_name):
+        return False
+    # At once, before the purge that may fail. ``update`` leaves
+    # ``updated_at``, by which the record is still the one read.
+    flushed_at = timezone.now()
+    for removal in waiting:
+        _as_read(removal).update(media_flushed_at=flushed_at)
+    return True
+
+
+def _drop_cached_copies(removals: Sequence[PhotoRemoval]) -> list[str]:
+    """Drop the copies the caches made of *removals*; what could not be told
+    to, and may still serve them.
 
     A cache nobody configured is one the environment does not have
     (``edge.is_configured``). Where Cloudflare is, the media service behind
@@ -77,25 +112,22 @@ def _drop_cached_copies(names: Sequence[str]) -> list[str]:
     """
     schema_name = db.connection.schema_name
     tenant = Tenant.objects.filter(schema_name=schema_name).first()
-    flushed = media_flush.flush_tenant_media(schema_name)
+    flushed = _flush_media_service(schema_name, removals)
     if not edge.is_configured(tenant):
         return []
     if tenant is None:
         raise edge.EdgePurgeError(f"No tenant row for {schema_name}")
     # After the flush, never before: see edge.purge_media.
-    missed = edge.purge_media_files(tenant, names)
+    missed = edge.purge_media_files(
+        tenant, [removal.name for removal in removals]
+    )
     return missed if flushed else ["the media service", *missed]
 
 
 def _forget(removals: Sequence[PhotoRemoval]) -> None:
-    """Delete the records as this run read them: one written again since (the
-    last account showing the photo went meanwhile) is still to be done."""
+    """Delete the records, but one written again since it was read."""
     for removal in removals:
-        retention.delete_in_batches(
-            PhotoRemoval.objects.filter(
-                pk=removal.pk, updated_at=removal.updated_at
-            )
-        )
+        retention.delete_in_batches(_as_read(removal))
 
 
 def remove_recorded_photos() -> dict[str, int]:
@@ -131,9 +163,7 @@ def remove_recorded_photos() -> dict[str, int]:
             continue
         removed.append(removal)
     _forget(shared)
-    if removed and (
-        missed := _drop_cached_copies([removal.name for removal in removed])
-    ):
+    if removed and (missed := _drop_cached_copies(removed)):
         logger.error(
             "Profile photo removals %s are kept for the next run: the files "
             "are gone, but their images could not be purged from %s",

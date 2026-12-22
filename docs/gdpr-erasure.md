@@ -129,7 +129,9 @@ Django deletes rows, never files, so a photo is removed by
   it was not written again meanwhile (the last account that showed a shared
   photo went during the run). The task retries a media service or
   Cloudflare that fails, and the next daily run takes up whatever is left, a
-  file that could not be deleted included. With photos to remove, the task
+  file that could not be deleted included. Once the media service was flushed
+  the record says so (`media_flushed_at`): a later try purges Cloudflare and
+  does not flush the store's images again. With photos to remove, the task
   fails when the store's media folder is missing: that is a volume that is not
   mounted, not a store without files.
 
@@ -150,12 +152,17 @@ A cache is one of two things:
   when its internal URL and secret are set. As in every other purge, a service
   that is not configured is skipped, and the record goes.
 - **Configured, but out of reach.** Once any `CLOUDFLARE_PLATFORM_*` setting or the
-  store's own zone or token is set, every host that serves the store's images
-  has to be purged: the shared assets host and the store's own. The record stays
-  when one has no zone or token, or when the media service is not configured.
-  The run logs one error (logger `user.services.photo_removal`) with the ids of
+  store's own zone or token is set, the hosts that serve the store's images have
+  to be purged: the shared assets host, and the store's own when it is on the
+  platform's zone or the store has a zone. The record stays when the zone or the
+  token of one is missing, or when the media service is not configured. The
+  run logs one error (logger `user.services.photo_removal`) with the ids of
   the records and what was not purged. Set the missing zone, token or secret:
   the next daily run finishes and the records go.
+
+A store's own assets host outside the platform's zone, where the store sets
+neither zone nor token, is not behind our Cloudflare. There is nothing to purge
+on it, so it keeps no record.
 
 No log holds a photo's name, since an old one can hold a person's: look a record
 up by its id (`user.PhotoRemoval`).

@@ -235,8 +235,69 @@ def test_the_record_stays_until_the_cached_copies_are_dropped(
     photo_removal.remove_recorded_photos()
 
     assert not storage.exists(name)
-    assert services.calls == _removed(name)
+    # The media service is not asked for what it dropped already.
+    assert services.calls == (
+        _removed(name) if unreachable == FLUSH else [_purged(name)]
+    )
     assert not PhotoRemoval.objects.exists()
+
+
+def test_a_later_photo_is_flushed_and_an_earlier_one_is_not_flushed_alone(
+    services, committed
+):
+    """A flush drops every image the store has cached, so only a photo the
+    media service was not asked for yet costs one."""
+    first, second = _account(), _account()
+    services.down.add(PURGE)
+    anonymise_and_delete_user(first)
+    with pytest.raises(edge.EdgePurgeError):
+        photo_removal.remove_recorded_photos()
+    with pytest.raises(edge.EdgePurgeError):
+        photo_removal.remove_recorded_photos()
+    assert services.calls == [(FLUSH, {"tenantSchema": "public"})]
+
+    services.down.clear()
+    services.calls.clear()
+    anonymise_and_delete_user(second)
+    photo_removal.remove_recorded_photos()
+
+    assert services.calls == _removed(first.image.name, second.image.name)
+    assert _recorded() == set()
+
+
+def test_a_photo_recorded_again_is_flushed_again(services, storage):
+    name = "uploads/users/a.jpg"
+    photo_removal.record_photo_removal(name)
+    services.down.add(PURGE)
+    with pytest.raises(edge.EdgePurgeError):
+        photo_removal.remove_recorded_photos()
+    assert PhotoRemoval.objects.get().media_flushed_at is not None
+
+    photo_removal.record_photo_removal(name)
+    services.down.clear()
+    services.calls.clear()
+    photo_removal.remove_recorded_photos()
+
+    assert services.calls == _removed(name)
+    assert _recorded() == set()
+
+
+def test_a_photo_recorded_again_during_the_flush_is_not_marked_flushed(
+    services,
+):
+    name = "uploads/users/a.jpg"
+    photo_removal.record_photo_removal(name)
+
+    def recorded_again(schema_name):
+        photo_removal.record_photo_removal(name)
+        return True
+
+    with patch(
+        "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
+    ):
+        photo_removal.remove_recorded_photos()
+
+    assert PhotoRemoval.objects.get().media_flushed_at is None
 
 
 def test_replaced_and_cleared_photos_wait_for_the_daily_run(
@@ -566,6 +627,14 @@ def _unset(settings, *names: str) -> None:
         setattr(settings, name, "")
 
 
+def _own_assets_host(domain: str) -> None:
+    TenantDomain.objects.create(
+        tenant=Tenant.objects.get(schema_name="public"),
+        domain=domain,
+        is_primary=False,
+    )
+
+
 _CLOUDFLARE = (
     "CLOUDFLARE_PLATFORM_ZONE_ID",
     "CLOUDFLARE_PLATFORM_API_TOKEN",
@@ -578,17 +647,16 @@ _CLOUDFLARE = (
     [
         ("MEDIA_STREAM_INTERNAL_SECRET", "the media service"),
         ("CLOUDFLARE_PLATFORM_API_TOKEN", "assets.example.shop"),
-        ("own assets host", "assets.own.example"),
+        ("own zone's token", "assets.own.example"),
     ],
 )
 def test_the_record_stays_while_a_copy_could_not_be_purged(
     services, storage, committed, settings, caplog, unset, missed
 ):
-    if unset == "own assets host":
-        TenantDomain.objects.create(
-            tenant=Tenant.objects.get(schema_name="public"),
-            domain=missed,
-            is_primary=False,
+    if unset == "own zone's token":
+        _own_assets_host(missed)
+        Tenant.objects.filter(schema_name="public").update(
+            cloudflare_zone_id="b" * 32
         )
     else:
         _unset(settings, unset)
@@ -612,6 +680,21 @@ def test_the_record_stays_while_a_copy_could_not_be_purged(
     assert f"removals {record.pk} " in error
     assert missed in error
     assert name not in error
+
+
+def test_an_own_assets_host_without_a_zone_has_nothing_to_purge(
+    services, storage, committed
+):
+    """The store's host is then not behind our Cloudflare."""
+    _own_assets_host("assets.own.example")
+    user = _account()
+
+    with committed():
+        anonymise_and_delete_user(user)
+
+    assert not storage.exists(user.image.name)
+    assert services.calls == _removed(user.image.name)
+    assert _recorded() == set()
 
 
 @pytest.mark.parametrize(

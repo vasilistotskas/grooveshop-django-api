@@ -47,7 +47,7 @@ def test_acs_validation_passes_for_home_delivery():
 @pytest.mark.django_db
 def test_live_quote_returns_none_when_dynamic_pricing_disabled():
     """Default (``ACS_DYNAMIC_PRICING_ENABLED`` unset/False): the
-    carrier has no live pricing of its own, so ``ShippingService.quote``
+    carrier has no live pricing of its own, so ``ShippingRates.quote``
     falls back to the resolved ``ShippingRate.price`` unchanged.
     """
     adapter = get_provider("acs")
@@ -66,7 +66,7 @@ def test_live_quote_returns_none_when_dynamic_pricing_disabled():
 def test_live_quote_uses_the_live_api_when_dynamic_pricing_enabled():
     """Flipping the toggle asks ``_fetch_live_quote``, and its
     ``(amount, currency)`` tuple becomes a bare ``Decimal`` amount —
-    ``ShippingService`` supplies the currency from the order itself.
+    ``ShippingRates`` supplies the currency from the order itself.
     """
 
     Setting.objects.update_or_create(

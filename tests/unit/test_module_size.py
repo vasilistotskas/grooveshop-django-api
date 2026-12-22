@@ -31,7 +31,6 @@ _WAITING = frozenset(
     {
         "src/order/lifecycle/service.py",
         "src/order/refunds/service.py",
-        "src/shipping/services.py",
     }
 )
 

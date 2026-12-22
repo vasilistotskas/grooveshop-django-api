@@ -2,7 +2,7 @@
 
 The product page's "shipping from X" line: what the cheapest delivery
 of that one product costs, priced as checkout would price it
-(``ShippingService.product_shipping_from``), and the day it is expected
+(``ShippingPolicy.product_shipping_from``), and the day it is expected
 by for a parcel sent now.
 """
 

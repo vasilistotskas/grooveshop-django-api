@@ -91,7 +91,7 @@ def enable_rate(
     one the app ships (``flat_rate``, ``boxnow``, ``acs``) — that row
     already has the right ``supports_home_delivery`` /
     ``supports_pickup_point`` flags and a registered adapter, both of
-    which ``ShippingRate.clean()`` and ``ShippingService.active_rate``
+    which ``ShippingRate.clean()`` and ``ShippingRates.active_rate``
     check. Falls back to a fresh ``ShippingProviderFactory`` row for a
     test that wants a made-up provider code.
 

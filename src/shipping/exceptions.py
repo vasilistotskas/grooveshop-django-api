@@ -20,7 +20,7 @@ class ShippingProviderNotFoundError(ShippingError):
 class ShippingUnavailableError(ShippingError):
     """No active ``ShippingRate`` matches (provider, kind, country).
 
-    Raised by :meth:`shipping.services.ShippingService.active_rate` —
+    Raised by :meth:`shipping.rates.ShippingRates.active_rate` —
     the single gate every quote and every order-creation path goes
     through. Covers every reason a combination can be unavailable: the
     provider is inactive or unconfigured, the kind is disabled, or
@@ -71,7 +71,7 @@ class ShippingRegionUnavailableError(ShippingUnavailableError):
 class ShippingWeightExceededError(ShippingError):
     """The cart's weight exceeds the resolved rate's ``max_weight_grams``.
 
-    Raised by :meth:`shipping.services.ShippingService.assert_available`
+    Raised by :meth:`shipping.rates.ShippingRates.assert_available`
     once a rate has been found but the parcel is too heavy for it —
     e.g. a Cyprus BoxNow rate capped at 4 kg.
     """
@@ -89,8 +89,8 @@ class ShippingParcelTooLargeError(ShippingError):
     """The cart's items do not fit the carrier's largest parcel.
 
     Raised through :meth:`shipping.interfaces.ShippingCarrierInterface.
-    assert_parcel_fits` by :meth:`shipping.services.ShippingService.
-    assert_available`, next to the weight cap: a locker carrier with
+    assert_parcel_fits` by
+    :meth:`shipping.rates.ShippingRates.assert_available`, next to the weight cap: a locker carrier with
     fixed compartments cannot take an order whose items, packed, exceed
     its biggest one.
     """
@@ -187,7 +187,7 @@ class ShippingLivePriceUnresolvedError(ShippingError):
 class PickupPointCheckUnavailableError(Exception):
     """A pickup point the catalogue misses could not be looked for again:
     the cache that holds the resync guard is down
-    (``ShippingService.pickup_point_address``). Nothing is known about the
+    (``pickup_points.pickup_point_address``). Nothing is known about the
     point, so it is not refused as unknown; the same order may succeed
     once the cache is back."""
 

@@ -134,7 +134,7 @@ def _counting_order_throttles():
 
 
 # The resync runs on a thread with a connection of its own
-# (``ShippingService._resync_within_deadline``), which sees only committed
+# (``pickup_points._resync_within_deadline``), which sees only committed
 # rows: these tests run outside the test's transaction.
 RESYNC = pytest.mark.django_db(transaction=True)
 RESYNC_THREAD = "pickup-point-resync"
@@ -232,7 +232,9 @@ class TestALockerTheCatalogueDoesNotHoldYet:
 
         try:
             with (
-                caplog.at_level(logging.WARNING, logger="shipping.services"),
+                caplog.at_level(
+                    logging.WARNING, logger="shipping.pickup_points"
+                ),
                 patch.object(threading.Thread, "join", recorded_join),
             ):
                 response = post_locker_order(
@@ -351,7 +353,7 @@ class TestALockerTheCatalogueDoesNotHoldYet:
 
         # A store on BOX NOW's live network, on every thread: the resync
         # runs on one of its own under the store's schema
-        # (``ShippingService._resync_within_deadline``), where a stand-in
+        # (``pickup_points._resync_within_deadline``), where a stand-in
         # tenant bound on the test's connection is not seen.
         with patch(
             "shipping_boxnow.catalogue.box_now_credentials",
@@ -454,7 +456,7 @@ class TestALockerTheCatalogueDoesNotHoldYet:
         resync.side_effect = late_failure
         with (
             patch.object(BaseDatabaseWrapper, "close", recording_close),
-            caplog.at_level(logging.ERROR, logger="shipping.services"),
+            caplog.at_level(logging.ERROR, logger="shipping.pickup_points"),
         ):
             response = post_locker_order(locker_checkout, boxnow_locker_id="77")
             release.set()
@@ -473,7 +475,7 @@ class TestALockerTheCatalogueDoesNotHoldYet:
     ):
         resync.side_effect = BoxNowAPIError(503, message="down")
 
-        with caplog.at_level(logging.ERROR, logger="shipping.services"):
+        with caplog.at_level(logging.ERROR, logger="shipping.pickup_points"):
             response = post_locker_order(locker_checkout, boxnow_locker_id="77")
 
         assert response.status_code == 400, response.content
@@ -498,7 +500,7 @@ class TestALockerTheCatalogueDoesNotHoldYet:
                 "django.core.cache.cache.add",
                 side_effect=RedisConnectionError("down"),
             ),
-            caplog.at_level(logging.WARNING, logger="shipping.services"),
+            caplog.at_level(logging.WARNING, logger="shipping.pickup_points"),
         ):
             response = post_locker_order(locker_checkout, boxnow_locker_id="77")
 

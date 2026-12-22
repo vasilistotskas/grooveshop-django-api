@@ -87,7 +87,7 @@ address it cannot place (prod order #316: street "1", street number
   `pickup_point_in_another_country`, which no resync can change. A point
   the catalogue misses or holds withdrawn (BOX NOW's widget is live data,
   the catalogue syncs daily at 02:00) is looked for once more:
-  `ShippingService.pickup_point_address` resyncs that carrier's catalogue
+  `pickup_points.pickup_point_address` resyncs that carrier's catalogue
   through its scheduled sync's own path (`refresh_pickup_points`:
   `sync_lockers`, `sync_stations` for the order's country). It runs last in
   `OrderCreateFromCartSerializer.validate`, after every cheaper refusal and

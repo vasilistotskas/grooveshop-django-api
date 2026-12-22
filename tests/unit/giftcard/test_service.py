@@ -73,7 +73,7 @@ class TestPlanRedemption:
         )
 
         plan = GiftCardService.plan_redemption(
-            ["gc-aaaa-aaaa-aaaa"], Money(Decimal(100), "EUR")
+            ["gc-aaaa-aaaa-aaaa"], Money(Decimal(100), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal(30)
@@ -89,7 +89,7 @@ class TestPlanRedemption:
         )
 
         plan = GiftCardService.plan_redemption(
-            [large.code, small.code], Money(Decimal(40), "EUR")
+            [large.code, small.code], Money(Decimal(40), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal(40)
@@ -101,7 +101,7 @@ class TestPlanRedemption:
         card = GiftCardFactory(initial_value=Money(Decimal(100), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal(80), "EUR")
+            [card.code], Money(Decimal(80), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal(80)
@@ -112,7 +112,7 @@ class TestPlanRedemption:
         card = GiftCardFactory(initial_value=Money(Decimal("99.70"), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal(100), "EUR")
+            [card.code], Money(Decimal(100), "EUR"), without=()
         )
 
         assert plan.amount.amount == Decimal("99.50")
@@ -131,7 +131,9 @@ class TestPlanRedemption:
         card_big = GiftCardFactory(initial_value=Money(Decimal("0.35"), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card_small.code, card_big.code], Money(Decimal("0.60"), "EUR")
+            [card_small.code, card_big.code],
+            Money(Decimal("0.60"), "EUR"),
+            without=(),
         )
 
         per_card_sum = sum(
@@ -148,7 +150,7 @@ class TestPlanRedemption:
         card = GiftCardFactory(initial_value=Money(Decimal("0.05"), "EUR"))
 
         plan = GiftCardService.plan_redemption(
-            [card.code], Money(Decimal("0.40"), "EUR")
+            [card.code], Money(Decimal("0.40"), "EUR"), without=()
         )
 
         assert plan.per_card == []
@@ -157,7 +159,7 @@ class TestPlanRedemption:
     def test_unknown_code_rejected(self, enable_gift_cards):
         with pytest.raises(GiftCardError) as excinfo:
             GiftCardService.plan_redemption(
-                ["GC-NOPE-NOPE-NOPE"], Money(Decimal(50), "EUR")
+                ["GC-NOPE-NOPE-NOPE"], Money(Decimal(50), "EUR"), without=()
             )
         assert excinfo.value.reason == "gift_card_invalid"
 
@@ -166,7 +168,7 @@ class TestPlanRedemption:
 
         with pytest.raises(GiftCardError) as excinfo:
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal(50), "EUR")
+                [card.code], Money(Decimal(50), "EUR"), without=()
             )
         assert excinfo.value.reason == "gift_card_not_redeemable"
 
@@ -177,7 +179,7 @@ class TestPlanRedemption:
 
         with pytest.raises(GiftCardError):
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal(50), "EUR")
+                [card.code], Money(Decimal(50), "EUR"), without=()
             )
 
     def test_too_many_cards_rejected(self, enable_gift_cards):
@@ -187,6 +189,7 @@ class TestPlanRedemption:
             GiftCardService.plan_redemption(
                 [card.code for card in cards],
                 Money(Decimal(500), "EUR"),
+                without=(),
             )
         assert excinfo.value.reason == "gift_card_too_many"
 
@@ -195,7 +198,7 @@ class TestPlanRedemption:
 
         with pytest.raises(GiftCardError):
             GiftCardService.plan_redemption(
-                [card.code], Money(Decimal(50), "EUR")
+                [card.code], Money(Decimal(50), "EUR"), without=()
             )
 
 

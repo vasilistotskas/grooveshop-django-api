@@ -14,9 +14,11 @@ import moneyed
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
+from order.enum.payment_standing import PaymentStanding
 from order.enum.status import PaymentStatus
 from order.models.order import Order
 from order.models.order import Order as OrderModel
+from order.payments.call_budget import CallBudget
 lazy from order.payments import payment_hold
 
 #: The ``metadata`` key a Stripe refund carries the refund attempt's
@@ -59,6 +61,17 @@ class LiveCheckoutSession:
     session_id: str
     checkout_url: str
     expires_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentReading:
+    """An unpaid order's payment as its provider reports it now
+    (:meth:`PaymentProvider.read_payment`)."""
+
+    standing: PaymentStanding
+    #: The provider's references of what can still be paid, when ``PAYABLE``:
+    #: what :meth:`PaymentProvider.end_payment` ends.
+    payable: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -159,6 +172,11 @@ class PaymentProvider(ABC):
     #: already holds must not be handed to a second attempt.
     refunds_carry_attempt: ClassVar[bool] = False
 
+    #: The time the calls of :meth:`read_payment` and :meth:`end_payment`
+    #: share, when the caller bounds them. ``None``: each call has the
+    #: provider's own timeout.
+    budget: CallBudget | None = None
+
     @classmethod
     def is_configured_for_tenant(cls) -> bool:
         """True when the ACTIVE tenant holds the credentials this PSP needs.
@@ -246,21 +264,32 @@ class PaymentProvider(ABC):
 
         return payment_hold.hold_ended(order)
 
-    def end_payment(self, order: Order) -> bool:
-        """End every way to pay *order* now, and read the provider back;
-        True once it confirms none can be paid.
+    def read_payment(self, order: Order) -> PaymentReading:
+        """Where the payment of the unpaid *order* stands now, for a
+        changed checkout that would replace the order
+        (``order.checkout.supersede``). Changes nothing.
 
-        For an unpaid order that a changed checkout replaces
-        (``order.checkout.supersede``). :meth:`close_payment` waits for a
-        link's own expiry; this does not. False means that it was paid,
-        that a payment may be on its way, or that the provider does not
-        confirm the end. Raises ``PaymentInProgressError`` or
-        ``PaymentStatusUnavailableError`` as :meth:`live_checkout_session`
-        does. Safe to repeat. A provider that cannot end a payment early
-        keeps the wait. Never call it with a row locked.
+        Raises ``PaymentStatusUnavailableError`` when the provider cannot
+        say. Never call it, nor :meth:`end_payment`, with a row locked. A
+        provider that cannot end a payment early keeps the wait of
+        :meth:`close_payment`: nothing of it is ever ``PAYABLE`` here.
         """
 
-        return self.close_payment(order)
+        return PaymentReading(
+            PaymentStanding.ENDED
+            if payment_hold.hold_ended(order)
+            else PaymentStanding.IN_PROGRESS
+        )
+
+    def end_payment(
+        self, order: Order, payable: tuple[str, ...]
+    ) -> PaymentReading:
+        """End *payable* (:meth:`read_payment`) now, and read the provider
+        back: only ``ENDED`` says nobody can pay the order any more.
+        :meth:`close_payment` waits for a link's own expiry; this does not.
+        Safe to repeat. Raises as :meth:`read_payment` does."""
+
+        return self.read_payment(order)
 
     @abstractmethod
     def refund_payment(

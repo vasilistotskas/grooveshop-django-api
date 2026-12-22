@@ -21,6 +21,7 @@ from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Prefetch
+from django.utils import timezone
 from djmoney.money import Money
 
 from cart.models import Cart
@@ -31,7 +32,11 @@ from order.enum.status import (
 )
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
-from order.models.order import Order
+from order.models.order import (
+    CART_LINES_TAKEN_KEY,
+    PAYMENT_SUBMITTED_KEY,
+    Order,
+)
 from order.payments.cart_clear import (
     clear_locked_cart_for_order,
     lock_cart_for_order_id,
@@ -402,6 +407,46 @@ class PaymentSettlementService:
         )
         return PaymentEventOutcome(
             order, previous, applied=result is SettleResult.APPLIED
+        )
+
+    @classmethod
+    @transaction.atomic
+    def note_payment_submitted(cls, order_id: int) -> None:
+        """:meth:`record_payment_submitted` for a payment read back from
+        the provider: locks the cart, then the order, and leaves an order
+        that was paid or closed meanwhile as it is."""
+        cart = lock_cart_for_order_id(order_id)
+        order = Order.objects.select_for_update().get(pk=order_id)
+        if (
+            order.status == OrderStatus.PENDING
+            and order.payment_status not in SETTLED_PAYMENT_STATUSES
+        ):
+            cls.record_payment_submitted(order, cart)
+
+    @staticmethod
+    def record_payment_submitted(order: Order, cart: Cart | None) -> None:
+        """The buyer of the unpaid *order* submitted a payment that takes
+        days to land or fail (a bank debit). Both rows are locked, the cart
+        first (``lock_cart_for_order_id``).
+
+        The order stays PENDING: its webhook settles it, and the sweep
+        reads it until then and cancels it if the payment fails. Its lines
+        leave the cart now, since the shopper is done with them, and the
+        next checkout of the cart leaves the order alone
+        (``unpaid_orders.left_alone``). Recording it again changes nothing.
+        """
+        if PAYMENT_SUBMITTED_KEY in order.metadata:
+            return
+        clear_locked_cart_for_order(order, cart)
+        order.metadata[CART_LINES_TAKEN_KEY] = True
+        order.metadata[PAYMENT_SUBMITTED_KEY] = timezone.now().isoformat()
+        order.save(update_fields=["metadata"])
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                "The customer submitted a payment that takes days to be "
+                "confirmed. The order is kept until it is paid or fails."
+            ),
         )
 
     @classmethod

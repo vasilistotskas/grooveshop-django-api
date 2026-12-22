@@ -26,6 +26,7 @@ from admin.responses import hx_redirect
 from core.cache.invalidation import mark_surface_stale
 from core.utils.codes import random_code
 from promotion.enum import BenefitType, TargetScope
+from promotion.managers.redemption import counted_redemption_q
 from promotion.models import (
     Promotion,
     PromotionCode,
@@ -247,7 +248,13 @@ class PromotionAdmin(BaseTranslatableAdmin):
         return (
             super()
             .get_queryset(request)
-            .annotate(redemptions_total=Count("redemptions", distinct=True))
+            .annotate(
+                redemptions_total=Count(
+                    "redemptions",
+                    filter=counted_redemption_q("redemptions__"),
+                    distinct=True,
+                )
+            )
             .prefetch_related(
                 "translations",
                 # The redemptions section, newest first, with the page.

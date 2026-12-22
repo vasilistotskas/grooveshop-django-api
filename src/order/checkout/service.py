@@ -32,7 +32,6 @@ from order.checkout.order_fields import (
 from order.checkout.quote import OrderQuoteService
 from order.checkout.quote_types import CheckoutQuote, ExpectedTotal
 from order.checkout.resume import (
-    FINGERPRINT_KEY,
     address_fingerprint,
     cart_lines,
     checkout_fingerprint,
@@ -67,11 +66,12 @@ from order.models.order import (
     Order,
 )
 from order.models.stock_reservation import StockReservation
+from order.payments.call_budget import CallBudget
 from order.payments.cart_clear import clear_locked_cart_for_order
 from order.payments.provider import OpenPayment
+from order.payments.unpaid_orders import FINGERPRINT_KEY
 from order.vat_snapshot import write_vat_lines
 from pay_way.enum.settlement import PaySettlement
-from promotion.coupons import CouponService
 from promotion.engine.redemptions import record_redemptions
 from shipping.services import ShippingService
 
@@ -291,6 +291,7 @@ class CheckoutService:
             cart, user=user, shipping_address=shipping_address
         )
         ended: dict[int, OpenPayment] = {}
+        budget: CallBudget | None = None
         rounds = 0
         while True:
             try:
@@ -311,17 +312,18 @@ class CheckoutService:
                     agent_checkout=agent_checkout,
                     ended=ended,
                 )
-            except supersede.EarlierPaymentOpenError as still_open:
+            except supersede.AnotherRoundError as another:
                 # Rolled back, so nothing is locked while a provider answers.
                 rounds += 1
                 if rounds > supersede.MAX_ROUNDS:
                     raise PaymentInProgressError(
                         f"cart {cart.uuid} keeps getting new payments"
-                    ) from still_open
-                for order_id in still_open.order_ids:
-                    payment = supersede.end_payment(order_id)
-                    if payment is not None:
-                        ended[order_id] = payment
+                    ) from another
+                if another.to_end:
+                    budget = budget or CallBudget(supersede.PROVIDER_SECONDS)
+                    ended |= supersede.end_payments(
+                        another.to_end, budget=budget
+                    )
             except ShippingPriceUnresolvedError:
                 CheckoutValidation._refuse_unpriced(
                     cart,
@@ -358,7 +360,7 @@ class CheckoutService:
         it opened; one the cache does not hold raises
         ``ShippingPriceUnresolvedError``) and no provider call (an earlier
         order whose payment is not in *ended* raises
-        ``supersede.EarlierPaymentOpenError``)."""
+        ``supersede.AnotherRoundError``)."""
         try:
             # Lock the Cart row immediately so concurrent checkouts on the
             # same cart are serialised.  Must happen before any reads so
@@ -475,11 +477,12 @@ class CheckoutService:
             promo_result = quote.promotion
 
             # Step 2.6: The cart's earlier unpaid orders, which this one
-            # replaces (#694). After every refusal above, so no payment is
-            # ended for an order that is not placed; after the quote, which
-            # prices the cart as the shopper was shown it, before the
-            # canceled order gives anything back.
-            replaced = supersede.orders_to_replace(cart, ended=ended)
+            # replaces (#694), the very ones the quote was priced without.
+            # After every refusal above, so no payment is ended for an
+            # order that is not placed.
+            earlier = supersede.orders_to_replace(
+                cart, ended=ended, priced_without=quote.replaceable.ids
+            )
 
             # Step 3: Get stock reservations for cart session
             # Reservations are identified by cart.uuid (session_id)
@@ -504,9 +507,9 @@ class CheckoutService:
                 cart_items=cart_items,
                 reservations=reservations,
                 promo_result=promo_result,
-                replaced=replaced,
+                replaced=earlier.replaced,
             )
-            supersede.replace(replaced)
+            supersede.replace(earlier.replaced)
 
             # Reservations (active, expired, or duplicated) are reconciled
             # against the cart in Step 6 via _consume_stock_for_order, which
@@ -827,10 +830,6 @@ class CheckoutService:
             # (order.vat_snapshot).
             write_vat_lines(order)
 
-            # The coupon's durable record is the redemption row — the
-            # cart attachment has served its purpose.
-            CouponService.clear_after_order(cart)
-
             # Step 6.8: Deductions covering the FULL total settle the
             # order right here — no provider ever gets involved (a
             # zero-amount PaymentIntent would be rejected anyway).
@@ -887,7 +886,7 @@ class CheckoutService:
             ):
                 ShippingService.dispatch_create_shipment_task(order)
 
-            supersede.note_replacement(replaced, order)
+            supersede.note_earlier_orders(earlier, order)
 
             # Step 9: Return order in PENDING status
             logger.info(
@@ -909,7 +908,7 @@ class CheckoutService:
             OrderTotalChangedError,
             OrderCartChangedError,
             PaymentInProgressError,
-            supersede.EarlierPaymentOpenError,
+            supersede.AnotherRoundError,
         ):
             raise
         except Exception as e:

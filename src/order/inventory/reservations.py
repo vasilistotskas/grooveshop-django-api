@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from cart.models import Cart
 from core import store_settings
-from order.checkout.resume import unpaid_orders_of_cart
 from order.exceptions import (
     CartStockUnavailableError,
     InsufficientStockError,
@@ -19,6 +18,7 @@ from order.exceptions import (
 from order.inventory.stock import StockManager
 from order.models import StockLog, StockReservation
 from product.models import Product
+lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
 def validate_reservation_ttl_minutes_setting(value: object) -> bool:
@@ -171,15 +171,6 @@ class StockReservations:
         return reservation
 
     @staticmethod
-    def units_of_unpaid_orders(cart: Cart) -> dict[int, int]:
-        """Product id -> units the cart's unpaid orders hold, which come
-        back when a changed checkout replaces them
-        (``order.checkout.supersede``)."""
-        return StockManager.units_held_by(
-            unpaid_orders_of_cart(cart).values_list("pk", flat=True)
-        )
-
-    @staticmethod
     def _free_units(product: Product, now: datetime) -> int:
         """The product's stock no live hold takes, read with the holds
         locked: PostgreSQL drops FOR UPDATE from an aggregate, so they are
@@ -213,7 +204,7 @@ class StockReservations:
         still exclude each other for the last unit.
 
         The units the cart's own unpaid orders took are the cart's too
-        (:meth:`units_of_unpaid_orders`): the checkout that follows either
+        (``ReplaceableOrders.units``): the checkout that follows either
         resumes such an order or replaces it. So a line they cover in part
         is not refused: it holds what is free, up to its quantity, and the
         order's creation takes the rest from the order it replaces. Nobody
@@ -271,9 +262,7 @@ class StockReservations:
         ):
             cls.release_reservation(reservation_id)
 
-        coming_back = (
-            cls.units_of_unpaid_orders(locked_cart) if quantities else {}
-        )
+        coming_back = ReplaceableOrders(locked_cart).units if quantities else {}
         now = timezone.now()
         reservations: list[StockReservation] = []
         shortfalls: list[InsufficientStockError] = []

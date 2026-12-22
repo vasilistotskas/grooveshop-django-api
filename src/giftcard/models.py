@@ -9,6 +9,7 @@ VAT is due at redemption on the goods, the card sale itself is not a
 goods sale and is never submitted to myDATA).
 """
 
+from collections.abc import Collection
 from decimal import Decimal
 
 from django.contrib.postgres.indexes import BTreeIndex
@@ -249,8 +250,18 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
             total = self.transactions.aggregate(total=Sum("amount"))[
                 "total"
             ] or Decimal(0)
-        currency = self.initial_value.currency
-        return Money(max(total, Decimal(0)), currency)
+        return self._floored(total)
+
+    def balance_without(self, order_ids: Collection[int]) -> Money:
+        """:attr:`balance` as if the orders *order_ids* had never been
+        paid with the card: what they hold is there again."""
+        total = self.transactions.exclude(order_id__in=order_ids).aggregate(
+            total=Sum("amount")
+        )["total"]
+        return self._floored(total or Decimal(0))
+
+    def _floored(self, total: Decimal) -> Money:
+        return Money(max(total, Decimal(0)), self.initial_value.currency)
 
     @property
     def is_expired(self) -> bool:
@@ -258,10 +269,14 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
 
     @property
     def is_redeemable(self) -> bool:
+        return self.redeems(self.balance)
+
+    def redeems(self, balance: Money) -> bool:
+        """Whether the card can pay from *balance*."""
         return (
             self.status == GiftCardStatus.ACTIVE
             and not self.is_expired
-            and self.balance.amount > 0
+            and balance.amount > 0
         )
 
 

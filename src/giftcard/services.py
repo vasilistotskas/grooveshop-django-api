@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import zlib
+from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal
@@ -289,6 +290,7 @@ class GiftCardService:
         codes,
         amount_due: Money,
         *,
+        without: Collection[int],
         lock: bool = False,
     ) -> RedemptionPlan:
         """Compute how much the given cards can settle of ``amount_due``.
@@ -298,6 +300,10 @@ class GiftCardService:
         SAME math runs in the checkout quote and, locked, at order
         creation, which records this plan — so the order is created at
         the total the shopper was quoted.
+
+        ``without`` are the unpaid orders the one being priced replaces:
+        what they hold of a card is there to spend again. The creation
+        credits it back (``credit_refund``) before it records the plan.
         """
         currency = amount_due.currency
         empty = RedemptionPlan(Money(0, currency), [])
@@ -312,8 +318,10 @@ class GiftCardService:
         if not cards:
             return empty
 
+        balances = {card.pk: card.balance_without(without) for card in cards}
         for card in cards:
-            if not card.is_redeemable:
+            balance = balances[card.pk]
+            if not card.redeems(balance):
                 raise GiftCardError(
                     "gift_card_not_redeemable",
                     _(
@@ -329,7 +337,7 @@ class GiftCardService:
             # There is no FX rate anywhere in this codebase to convert
             # with, and inventing 1:1 silently is the worst of the
             # options — so refuse, and say which card.
-            if card.balance.currency != currency:
+            if balance.currency != currency:
                 raise GiftCardError(
                     "gift_card_currency_mismatch",
                     _(
@@ -338,7 +346,7 @@ class GiftCardService:
                     )
                     % {
                         "code": card.code,
-                        "card_currency": card.balance.currency,
+                        "card_currency": balance.currency,
                         "order_currency": currency,
                     },
                 )
@@ -347,13 +355,13 @@ class GiftCardService:
         if due <= 0:
             return empty
 
-        ordered = sorted(cards, key=lambda card: card.balance.amount)
+        ordered = sorted(cards, key=lambda card: balances[card.pk].amount)
         per_card: list[tuple[GiftCard, Decimal]] = []
         remaining = due
         for card in ordered:
             if remaining <= 0:
                 break
-            take = min(Decimal(card.balance.amount), remaining)
+            take = min(Decimal(balances[card.pk].amount), remaining)
             if take <= 0:
                 continue
             per_card.append((card, take))

@@ -73,7 +73,13 @@ class CouponService:
         CartPromotionCode.objects.filter(cart=cart).delete()
 
     @classmethod
-    def clear_after_order(cls, cart) -> None:
-        """Detach codes once the order is placed (the redemption rows
-        are the durable record)."""
-        CartPromotionCode.objects.filter(cart=cart).delete()
+    def clear_used(cls, cart, order) -> None:
+        """Detach the codes *order* used from the *cart* it left standing:
+        their redemption rows are the durable record.
+
+        Called once the order's lines leave the cart. Until then an unpaid
+        order's codes stay on it, for the checkout that replaces the order.
+        """
+        CartPromotionCode.objects.filter(
+            cart=cart, code__redemptions__order=order
+        ).delete()

@@ -17,6 +17,7 @@ from order.payments.cart_clear import (
     lock_cart_for_order_id,
 )
 from order.payments.provider import money_from_minor_units
+from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_paid_checkout_session
 from order.webhooks.idempotency import already_processed, mark_processed
 from order.webhooks.stripe_tenant import with_tenant_schema_from_event
@@ -79,8 +80,10 @@ def handle_stripe_checkout_completed(sender, **kwargs):
     # inside the same transaction so the paid order and its cleared cart
     # commit together.
     with transaction.atomic():
-        settling = payment_status == "paid" and bool(payment_intent_id)
-        cart = lock_cart_for_order_id(order_id) if settling else None
+        takes_lines = payment_status == "unpaid" or (
+            payment_status == "paid" and bool(payment_intent_id)
+        )
+        cart = lock_cart_for_order_id(order_id) if takes_lines else None
         try:
             order = Order.objects.select_for_update().get(id=order_id)
         except Order.DoesNotExist:
@@ -128,11 +131,7 @@ def handle_stripe_checkout_completed(sender, **kwargs):
 
             order.payment_status = PaymentStatus.PENDING
             order.save(update_fields=["payment_status", "metadata"])
-
-            OrderHistory.log_note(
-                order=order,
-                note=f"Checkout session completed but payment is unpaid: {session_id}",
-            )
+            PaymentSettlementService.record_payment_submitted(order, cart)
 
             logger.warning(
                 "Checkout session completed but payment is unpaid: %s",

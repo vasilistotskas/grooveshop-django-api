@@ -9,7 +9,6 @@ from core import store_settings
 from order.checkout.attribution import (
     AttributionInput,
 )
-from order.checkout.resume import unpaid_orders_of_cart
 from order.exceptions import (
     CartHasUnpaidOrderError,
     UnpaidOrderLimitError,
@@ -17,6 +16,7 @@ from order.exceptions import (
 from order.models.order import (
     Order,
 )
+from order.payments.unpaid_orders import ReplaceableOrders
 from pay_way.enum.settlement import PaySettlement
 
 logger = logging.getLogger(__name__)
@@ -59,8 +59,8 @@ class AgentCheckout:
         is the account, or the email for a guest. Per store: the setting
         is a tenant ``Setting``. Offline methods are not counted (they are
         expected to sit PENDING until the carrier remits). ``0`` turns it
-        off. The cart's own unpaid orders are not counted: the new one
-        replaces them (``order.checkout.supersede``). Counted under the cart lock, so two carts of one customer
+        off. The cart's own orders that the new one replaces are not
+        counted (``order.checkout.supersede``). Counted under the cart lock, so two carts of one customer
         racing can overshoot by the number in flight, not without bound.
         """
         if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
@@ -71,7 +71,7 @@ class AgentCheckout:
         if limit <= 0:
             return
         waiting = Order.objects.holding_stock_for_online_payment().exclude(
-            pk__in=unpaid_orders_of_cart(cart).values("pk")
+            pk__in=ReplaceableOrders(cart).ids
         )
         if user is not None and user.is_authenticated:
             waiting = waiting.filter(user=user)

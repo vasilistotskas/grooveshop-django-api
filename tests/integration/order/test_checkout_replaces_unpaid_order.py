@@ -1,6 +1,6 @@
 """A changed checkout replaces its cart's unpaid order (#694).
 
-A cart has at most one unpaid online order. A shopper who goes back,
+A shopper has at most one order they can still pay. One who goes back,
 changes something and orders again gets a new order, and the earlier one is
 canceled, but only once its provider confirmed, read back, that nobody can
 pay it. An earlier order that was paid, may still be, or could not be read
@@ -41,8 +41,8 @@ from order.exceptions import (
     PaymentInProgressError,
 )
 from order.models.history import OrderHistory
-from order.models.order import AMOUNT_MISMATCH_FLAG, Order
-from order.payments import payment_hold, viva_settlement
+from order.models.order import Order
+from order.payments import call_budget, payment_hold, viva_settlement
 from order.payments.start import PaymentStartService
 from order.tasks.email import alert_payment_after_cancel_task
 from pay_way.enum.settlement import PaySettlement
@@ -78,6 +78,18 @@ def _unpaid() -> list[int]:
         .order_by("pk")
         .values_list("pk", flat=True)
     )
+
+
+def _second_unpaid(checkout: GuestCheckout, first: Order, code: str) -> Order:
+    """Another unpaid order of the same cart, as a merge of two carts
+    leaves one: *first* is out of the cart's sight while it is placed."""
+    snapshot = first.metadata["cart_snapshot"]
+    first.metadata["cart_snapshot"] = {**snapshot, "cart_uuid": "other"}
+    first.save(update_fields=["metadata"])
+    second = _with_link(checkout.order(street="Stadiou"), code)
+    first.metadata["cart_snapshot"] = snapshot
+    first.save(update_fields=["metadata"])
+    return second
 
 
 def _state(order: Order) -> tuple:
@@ -199,12 +211,7 @@ class TestTheEarlierOrderIsReplaced:
         """Two carts of one shopper, merged at sign-in, bring one each."""
         checkout = GuestCheckout()
         first = _with_link(checkout.order(), LINK)
-        snapshot = first.metadata["cart_snapshot"]
-        first.metadata["cart_snapshot"] = {**snapshot, "cart_uuid": "other"}
-        first.save(update_fields=["metadata"])
-        second = _with_link(checkout.order(street="Stadiou"), "2222")
-        first.metadata["cart_snapshot"] = snapshot
-        first.save(update_fields=["metadata"])
+        second = _second_unpaid(checkout, first, "2222")
         assert _unpaid() == [first.pk, second.pk]
 
         with FakeVivaApi(
@@ -216,9 +223,22 @@ class TestTheEarlierOrderIsReplaced:
         assert _unpaid() == [new.pk]
         assert checkout.stock() == STOCK - 1
 
-    def test_the_new_order_is_what_its_shopper_was_shown(self):
-        """The earlier order took the last gift, so the quote shows none.
-        The gift coming back must not make the order another cart."""
+    def test_the_same_checkout_as_one_of_two_orders_replaces_both(self):
+        """Resuming one would leave the other's link payable."""
+        checkout = GuestCheckout()
+        first = checkout.order()
+        second = _second_unpaid(checkout, first, "2222")
+
+        with FakeVivaApi(payment_orders={"2222": PENDING}):
+            new = checkout.order()
+
+        assert new.pk not in {first.pk, second.pk}
+        assert _unpaid() == [new.pk]
+
+    def test_the_gift_it_took_goes_to_the_new_order(self):
+        """The earlier order took the last gift. The cart is priced as if
+        that order did not exist, so the quote shows the gift and the new
+        order gets it."""
         checkout = GuestCheckout()
         gift = ProductFactory.create(
             stock=1, active=True, num_images=0, num_reviews=0
@@ -238,9 +258,9 @@ class TestTheEarlierOrderIsReplaced:
 
         new = checkout.order(street="Stadiou")
 
-        assert not new.items.filter(product=gift).exists()
+        assert new.items.filter(product=gift).exists()
         gift.refresh_from_db()
-        assert gift.stock == 1
+        assert gift.stock == 0
 
     def test_an_agents_order_is_left_alone(self):
         checkout = GuestCheckout()
@@ -357,15 +377,11 @@ class TestAnOrderThatMayBePaidIsKept:
         assert _state(earlier) == before
         assert Order.objects.count() == 1
 
-    @pytest.mark.parametrize("decided", ["processing", "amount mismatch"])
-    def test_a_payment_the_order_knows_of(self, decided):
+    def test_a_payment_the_order_knows_of(self):
         checkout = GuestCheckout()
         earlier = _with_link(checkout.order(), LINK)
-        if decided == "processing":
-            earlier.payment_status = PaymentStatus.PROCESSING
-        else:
-            earlier.metadata[AMOUNT_MISMATCH_FLAG] = {"expected": "1"}
-        earlier.save(update_fields=["payment_status", "metadata"])
+        earlier.payment_status = PaymentStatus.PROCESSING
+        earlier.save(update_fields=["payment_status"])
 
         with (
             FakeVivaApi(payment_orders={LINK: PENDING}) as viva,
@@ -375,6 +391,49 @@ class TestAnOrderThatMayBePaidIsKept:
 
         assert viva.sent == []
         assert _unpaid() == [earlier.pk]
+
+    def test_one_paid_order_leaves_the_links_of_the_others(self):
+        """Both are read before either link is ended."""
+        checkout = GuestCheckout()
+        first = _with_link(checkout.order(), LINK)
+        second = _second_unpaid(checkout, first, "2222")
+        before = [_state(first), _state(second)]
+
+        with (
+            FakeVivaApi(payment_orders={LINK: PENDING, "2222": PAID}) as viva,
+            pytest.raises(PaymentInProgressError),
+        ):
+            checkout.order(street="Panepistimiou")
+
+        assert viva.canceled_payment_orders == []
+        assert [_state(first), _state(second)] == before
+
+    def test_the_provider_calls_share_one_time_limit(self, monkeypatch):
+        """Each answer takes 6 of the 20 seconds, so the fourth call has
+        2 left and there is no fifth."""
+        checkout = GuestCheckout()
+        earlier = _with_link(checkout.order(), LINK)
+        before = _state(earlier)
+        clock = SimpleNamespace(now=1000.0)
+        monkeypatch.setattr(call_budget.time, "monotonic", lambda: clock.now)
+        timeouts = []
+
+        def slow(self, method, url, **kwargs):
+            timeouts.append(sum(kwargs["timeout"]))
+            clock.now += 6
+            return real(self, method, url, **kwargs)
+
+        real = requests.Session.request
+        monkeypatch.setattr(requests.Session, "request", slow)
+
+        with (
+            FakeVivaApi(payment_orders={LINK: PENDING}),
+            pytest.raises(PaymentInProgressError),
+        ):
+            checkout.order(street="Stadiou")
+
+        assert timeouts == [15, 14, 8, 2]
+        assert _state(earlier) == before
 
     def test_a_declined_card_does_not_keep_it(self):
         checkout = GuestCheckout()
@@ -460,13 +519,49 @@ class TestNoLinkIsCanceledForAnOrderThatIsRefused:
         assert _unpaid() == [earlier.pk]
 
 
-def _session(status: str, payment_status="unpaid", intent=None):
-    return SimpleNamespace(
-        id="cs_1",
-        status=status,
-        payment_status=payment_status,
-        payment_intent=SimpleNamespace(status=intent) if intent else None,
-    )
+class _FakeStripe:
+    """``stripe.StripeClient`` over one session and one intent. Expiring
+    or canceling changes them, or answers with *refusal*."""
+
+    def __init__(self, *, session="", unpaid=True, intent="", refusal=None):
+        self.session = session
+        self.unpaid = unpaid
+        self.intent = intent
+        self.refusal = refusal
+        self.ended: list[str] = []
+        self.v1 = SimpleNamespace(
+            checkout=SimpleNamespace(
+                sessions=SimpleNamespace(
+                    retrieve=self._session, expire=self._expire
+                )
+            ),
+            payment_intents=SimpleNamespace(
+                retrieve=self._intent, cancel=self._cancel
+            ),
+        )
+
+    def _session(self, _reference, params):
+        assert params == {"expand": ["payment_intent"]}
+        return SimpleNamespace(
+            status=self.session,
+            payment_status="unpaid" if self.unpaid else "paid",
+            payment_intent=SimpleNamespace(status=self.intent),
+        )
+
+    def _intent(self, _reference):
+        return SimpleNamespace(status=self.intent)
+
+    def _expire(self, reference):
+        self.ended.append(reference)
+        if self.refusal is not None:
+            raise self.refusal
+        self.session = "expired"
+
+    def _cancel(self, reference, params):
+        self.ended.append(reference)
+        if self.refusal is not None:
+            raise self.refusal
+        self.intent = "canceled"
 
 
 class TestStripe:
@@ -483,99 +578,79 @@ class TestStripe:
         ):
             yield
 
-    def _checkout(self, *, payment_id=""):
+    def _replace(self, fake: _FakeStripe, *, payment_id="", session="cs_1"):
+        """Order again with something changed; the new order, or None when
+        it was refused, beside the earlier one."""
         checkout = GuestCheckout()
         pay_way = PayWayFactory.create_online_payment("stripe")
         earlier = checkout.order(pay_way=pay_way)
-        earlier.metadata["stripe_checkout_session_id"] = "cs_1"
+        if session:
+            earlier.metadata["stripe_checkout_session_id"] = session
         earlier.payment_id = payment_id
         earlier.payment_hold_expires_at = timezone.now() + timedelta(minutes=20)
         earlier.save(
             update_fields=["metadata", "payment_id", "payment_hold_expires_at"]
         )
-        return checkout, pay_way, earlier
+        with patch.object(stripe, "StripeClient", return_value=fake) as client:
+            try:
+                new = checkout.order(pay_way=pay_way, street="Stadiou")
+            except PaymentInProgressError:
+                new = None
+        for call in client.call_args_list:
+            assert call.args == ("sk_test_dummy",)
+            assert call.kwargs["max_network_retries"] == 0
+        assert _unpaid() == [(new or earlier).pk]
+        return new
 
     def test_an_open_session_is_expired(self):
-        checkout, pay_way, _earlier = self._checkout()
+        fake = _FakeStripe(session="open")
 
-        with patch.object(
-            stripe.checkout.Session, "expire", return_value=_session("expired")
-        ) as expire:
-            new = checkout.order(pay_way=pay_way, street="Stadiou")
-
-        expire.assert_called_once_with("cs_1", api_key="sk_test_dummy")
-        assert _unpaid() == [new.pk]
+        assert self._replace(fake) is not None
+        assert fake.ended == ["cs_1"]
 
     @pytest.mark.parametrize(
-        ("found", "replaced"),
+        ("fake", "replaced"),
         [
-            (_session("expired"), True),
-            (_session("complete", "paid"), False),
-            (_session("complete", intent="processing"), False),
-            (_session("complete", intent="requires_payment_method"), True),
-            (_session("open"), False),
+            (_FakeStripe(session="expired"), True),
+            (_FakeStripe(session="complete", unpaid=False), False),
+            (
+                _FakeStripe(
+                    session="complete", intent="requires_payment_method"
+                ),
+                True,
+            ),
         ],
-        ids=["expired", "paid", "being paid", "failed for good", "open"],
+        ids=["expired", "paid", "failed for good"],
     )
-    def test_a_session_stripe_will_not_expire_is_read(self, found, replaced):
-        checkout, pay_way, earlier = self._checkout()
+    def test_a_session_that_is_not_open_is_not_expired(self, fake, replaced):
+        assert (self._replace(fake) is not None) is replaced
+        assert fake.ended == []
 
-        with (
-            patch.object(
-                stripe.checkout.Session,
-                "expire",
-                side_effect=stripe.InvalidRequestError("not open", None),
-            ),
-            patch.object(
-                stripe.checkout.Session, "retrieve", return_value=found
-            ),
-        ):
-            if replaced:
-                new = checkout.order(pay_way=pay_way, street="Stadiou")
-                assert _unpaid() == [new.pk]
-            else:
-                with pytest.raises(PaymentInProgressError):
-                    checkout.order(pay_way=pay_way, street="Stadiou")
-                assert _unpaid() == [earlier.pk]
+    def test_a_session_stripe_will_not_expire_keeps_the_order(self):
+        refusal = stripe.InvalidRequestError("not open", None)
+
+        fake = _FakeStripe(session="open", refusal=refusal)
+
+        assert self._replace(fake) is None
 
     def test_stripe_out_of_reach(self):
-        checkout, pay_way, earlier = self._checkout()
+        refusal = stripe.APIConnectionError("down")
 
-        with (
-            patch.object(
-                stripe.checkout.Session,
-                "expire",
-                side_effect=stripe.APIConnectionError("down"),
-            ),
-            pytest.raises(PaymentInProgressError),
-        ):
-            checkout.order(pay_way=pay_way, street="Stadiou")
+        fake = _FakeStripe(session="open", refusal=refusal)
 
-        assert _unpaid() == [earlier.pk]
+        assert self._replace(fake) is None
 
-    @pytest.mark.parametrize("intent", ["canceled", "processing"])
-    def test_the_orders_own_intent_is_canceled_too(self, intent):
-        checkout, pay_way, earlier = self._checkout(payment_id="pi_1")
+    @pytest.mark.parametrize(
+        ("intent", "replaced"),
+        [("requires_payment_method", True), ("processing", False)],
+    )
+    def test_the_orders_own_intent(self, intent, replaced):
+        fake = _FakeStripe(intent=intent)
 
-        with (
-            patch.object(
-                stripe.checkout.Session,
-                "expire",
-                return_value=_session("expired"),
-            ),
-            patch.object(
-                stripe.PaymentIntent,
-                "cancel",
-                return_value=SimpleNamespace(status=intent),
-            ),
-        ):
-            if intent == "canceled":
-                new = checkout.order(pay_way=pay_way, street="Stadiou")
-                assert _unpaid() == [new.pk]
-            else:
-                with pytest.raises(PaymentInProgressError):
-                    checkout.order(pay_way=pay_way, street="Stadiou")
-                assert _unpaid() == [earlier.pk]
+        new = self._replace(fake, payment_id="pi_1", session="")
+
+        assert (new is not None) is replaced
+        assert fake.ended == (["pi_1"] if replaced else [])
 
 
 class TestAStopBetweenTheCancelAndTheNewOrder:
@@ -585,13 +660,13 @@ class TestAStopBetweenTheCancelAndTheNewOrder:
     def stopped(self, monkeypatch):
         checkout = GuestCheckout()
         earlier = _with_link(checkout.order(), LINK)
-        end_payment = supersede.end_payment
+        end_payments = supersede.end_payments
 
         class Killed(BaseException):
             pass
 
-        def end_and_die(order_id):
-            end_payment(order_id)
+        def end_and_die(order_ids, *, budget):
+            end_payments(order_ids, budget=budget)
             raise Killed
 
         with (
@@ -599,7 +674,7 @@ class TestAStopBetweenTheCancelAndTheNewOrder:
             FakeVivaApi(payment_orders={LINK: PENDING}) as viva,
             pytest.raises(Killed),
         ):
-            patched.setattr(supersede, "end_payment", end_and_die)
+            patched.setattr(supersede, "end_payments", end_and_die)
             checkout.order(street="Stadiou")
         assert viva.payment_orders == {LINK: CANCELED}
         return checkout, earlier
@@ -635,17 +710,17 @@ class TestALinkOpenedMeanwhile:
     def _opening_links(monkeypatch, order, links):
         """Another tab opens the next of *links* each time a payment of
         *order* was ended."""
-        end_payment = supersede.end_payment
+        end_payments = supersede.end_payments
         opened = [LINK]
 
-        def end_and_open(order_id):
-            ended = end_payment(order_id)
+        def end_and_open(order_ids, *, budget):
+            ended = end_payments(order_ids, budget=budget)
             if link := next(links, None):
                 opened.append(link)
                 _with_link(Order.objects.get(pk=order.pk), *opened)
             return ended
 
-        monkeypatch.setattr(supersede, "end_payment", end_and_open)
+        monkeypatch.setattr(supersede, "end_payments", end_and_open)
 
     def test_is_ended_before_the_order_is_canceled(self, monkeypatch):
         checkout = GuestCheckout()

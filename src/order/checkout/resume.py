@@ -14,10 +14,9 @@ field of the shipping address). Stored on the order at creation as
 ``metadata["checkout_fingerprint"]``, with :func:`address_fingerprint`
 beside it. Both are HMACs: they reveal nothing of the checkout.
 
-A checkout that spent something is not the same the second time, since the
-order spent it: a drained gift card is refused, a single-use coupon is gone
-from the cart (another total), and points are there only with a balance that
-covers them twice.
+A checkout that spent something (a coupon, a gift card, points) is the same
+the second time: the cart is priced as if the order it made did not exist
+(``order.payments.unpaid_orders.ReplaceableOrders``).
 """
 
 from __future__ import annotations
@@ -26,23 +25,26 @@ import json
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 
 from cart.models import Cart, CartItem
 from order.checkout.quote_types import CheckoutQuote
-from order.enum.attribution import OrderSourceType
-from order.enum.status import OrderStatus, PaymentStatus
-from order.models.order import AMOUNT_MISMATCH_FLAG, Order
+from order.enum.status import SETTLED_PAYMENT_STATUSES, OrderStatus
+from order.models.order import Order
 from order.payments import payment as payment_module
 from order.payments import payment_hold
+from order.payments.unpaid_orders import (
+    FINGERPRINT_KEY,
+    left_alone,
+    payment_undecided,
+    unpaid_orders_of_cart,
+)
 from pay_way.models import PayWay
 
 # The HMAC key salt of :func:`checkout_fingerprint`: its own, so the
 # fingerprint is no other HMAC the ``SECRET_KEY`` signs.
 CHECKOUT_FINGERPRINT_SALT = "order.checkout.resume.checkout_fingerprint"
-FINGERPRINT_KEY = "checkout_fingerprint"
 
 #: What :func:`address_fingerprint` covers beside ``Order.PERSONAL_FIELDS``.
 ADDRESS_COLUMNS = ("country_id", "region_id", "document_type")
@@ -92,30 +94,6 @@ def address_fingerprint(order: Order) -> str:
     return _hmac({name: _plain(value) for name, value in row.items()})
 
 
-def unpaid_orders_of_cart(
-    cart: Cart, *, pay_way: PayWay | None = None
-) -> QuerySet[Order]:
-    """The cart's orders that hold their stock for an online payment and
-    are not an agent's. With ``pay_way``, those made with it.
-
-    An agent's order is the gateway's: a repeat of it is answered by its
-    agent checkout, a second one refused (#692), never handed to another
-    caller of the same cart.
-    """
-
-    orders = (
-        Order.objects.holding_stock_for_online_payment()
-        .filter(
-            metadata__contains={"cart_snapshot": {"cart_uuid": str(cart.uuid)}},
-            metadata__has_key=FINGERPRINT_KEY,
-        )
-        .exclude(attribution__source_type=OrderSourceType.AGENT)
-    )
-    if pay_way is not None:
-        orders = orders.filter(pay_way=pay_way)
-    return orders
-
-
 def order_to_resume(
     cart: Cart, *, pay_way: PayWay, fingerprint: str
 ) -> Order | None:
@@ -124,10 +102,12 @@ def order_to_resume(
     it can no longer be paid (no link it has is payable, and no new link of
     the pay way's provider fits in its payment window).
 
-    One whose payment is being decided (processing, another amount taken,
-    or paid while this waited for its lock) is returned whatever its
-    window: asking for its link answers that a payment is in progress, and
-    a second order would ask the shopper to pay twice.
+    One whose payment is about to be decided (processing, or paid while
+    this waited for its lock) is returned whatever its window: asking for
+    its link answers that a payment is in progress, and a second order
+    would ask the shopper to pay twice. One that no answer is due for soon
+    (``unpaid_orders.left_alone``) is not: the checkout would come back to
+    it for days.
 
     Read under the cart row lock, so a checkout sent twice at once is judged
     after the first one committed, and under the order's own, so a cancel
@@ -153,7 +133,12 @@ def order_to_resume(
         stored = order.metadata.get(FINGERPRINT_KEY)
         if stored is None or stored["address"] != address_fingerprint(order):
             continue
-        if payment_undecided(order) and not _still_payable(order, provider):
+        if order.payment_status not in SETTLED_PAYMENT_STATUSES and (
+            left_alone(order)
+            or (
+                payment_undecided(order) and not _still_payable(order, provider)
+            )
+        ):
             continue
         return order
     return None
@@ -169,16 +154,6 @@ def _still_payable(order: Order, provider) -> bool:
     if opened is not None and opened > timezone.now():
         return True
     return not payment_hold.window_closed(order, provider.min_hosted_session)
-
-
-def payment_undecided(order: Order) -> bool:
-    """Whether nothing was taken for the order yet: its payment is pending
-    or failed, and no other amount arrived for it."""
-
-    return (
-        order.payment_status in {PaymentStatus.PENDING, PaymentStatus.FAILED}
-        and AMOUNT_MISMATCH_FLAG not in order.metadata
-    )
 
 
 def quantities_of(items: Iterable[CartItem]) -> dict[int, int]:

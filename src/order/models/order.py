@@ -88,6 +88,17 @@ MISMATCH_ALERTED_PAYMENTS_KEY = "payment_mismatch_alerted_ids"
 # them is told from a new charge by this list.
 PAYMENTS_AFTER_CANCEL_KEY = "payments_after_cancel"
 
+# ``Order.metadata`` key set when the buyer submitted a payment that takes
+# days to land or fail (a bank debit, ``PaymentSettlementService.
+# record_payment_submitted``), with its time; taken off when a new payment
+# link is opened. The order stays PENDING, so the sweep keeps reading it.
+PAYMENT_SUBMITTED_KEY = "payment_submitted_at"
+
+# ``Order.metadata`` key set once the order's lines were taken out of its
+# cart before it was paid, so its settlement does not take them again from
+# a cart the shopper filled since (``order.payments.cart_clear``).
+CART_LINES_TAKEN_KEY = "cart_lines_taken"
+
 # Prefix of the ``Order.metadata`` key that claims a status-update email.
 # Lives here for the same reason: the email task claims it
 # (``order.tasks``) and ``CheckoutService`` stamps it ahead of a transition

@@ -16,6 +16,7 @@ from order.exceptions import (
     OrderTotalChangedError,
 )
 from order.inventory.reservations import StockReservations
+from order.payments.unpaid_orders import ReplaceableOrders
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
     ShippingProviderNotFoundError,
@@ -112,7 +113,7 @@ class CheckoutValidation:
             }
 
         # What the order this checkout replaces gives back is the cart's.
-        coming_back = StockReservations.units_of_unpaid_orders(cart)
+        coming_back = ReplaceableOrders(cart).units
 
         # Check 2: All products exist, are active, and are in stock
         for cart_item in cart_items:

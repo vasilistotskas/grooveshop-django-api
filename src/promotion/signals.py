@@ -29,6 +29,8 @@ from django.db.models.signals import (
 )
 from django.dispatch import receiver
 
+from order.signals import order_canceled
+from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionRedemption
 from promotion.offer_sync import queue_refresh
 from promotion.offers import scope_product_ids
@@ -85,13 +87,20 @@ def _crossed_usage_limit(promotion_id: int, *, created: bool) -> bool:
 
     ``publicly_listable`` stops advertising a promotion once redemptions
     reach ``usage_limit_total``; only the redemption that makes them equal
-    (or the deletion that drops them back below) changes the answer.
+    (or the deletion, or the cancel of its unpaid order, that drops them
+    back below) changes the answer.
     """
     row = (
         Promotion.objects.filter(
             pk=promotion_id, usage_limit_total__isnull=False
         )
-        .annotate(used=Count("redemptions", distinct=True))
+        .annotate(
+            used=Count(
+                "redemptions",
+                filter=counted_redemption_q("redemptions__"),
+                distinct=True,
+            )
+        )
         .values_list("usage_limit_total", "used")
         .first()
     )
@@ -121,6 +130,18 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
 def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
     if _crossed_usage_limit(instance.promotion_id, created=False):
         queue_refresh(promotion_ids=[instance.promotion_id])
+
+
+@receiver(
+    order_canceled, dispatch_uid="promotion.reindex_offer_on_order_canceled"
+)
+def reindex_offer_on_order_canceled(sender, order, **kwargs):
+    """An unpaid order gives the uses it took back when it is canceled."""
+    for promotion_id in PromotionRedemption.objects.filter(
+        order=order
+    ).values_list("promotion_id", flat=True):
+        if _crossed_usage_limit(promotion_id, created=False):
+            queue_refresh(promotion_ids=[promotion_id])
 
 
 # Switching promotions off or on moves every promoted price at once, so it

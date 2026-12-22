@@ -186,6 +186,7 @@ def settle_landed_payment(order: Order) -> LandedPayment:
             session_id,
             order.id,
         )
+        PaymentSettlementService.note_payment_submitted(order.pk)
         return LandedPayment.UNSETTLED
     if session.amount_total is None or not session.currency:
         # A paid session states what it collected; one that does not is

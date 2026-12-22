@@ -9,6 +9,8 @@ from drf_spectacular.utils import (
 from cart.agent_token import CART_TOKEN_PARAMETER
 from cart.serializers.cart import (
     CartAgentTokenResponseSerializer,
+    CartClaimRequestSerializer,
+    CartClaimSerializer,
     CartQuoteRequestSerializer,
     CartSerializer,
     CartWriteSerializer,
@@ -177,7 +179,7 @@ serializers_config: SerializersConfig = {
             "composed by the storefront's server, never sent by the browser. "
             "The address is deleted with the order, after the last "
             "reminder, or when the reminders' time is over. Answers 204 "
-            "whatever the address, also when nothing is kept because its "
+            "whatever the address, also when it is not kept because its "
             "owner opted out, it was reminded in the last 30 days, or the "
             "store sends no reminders. A signed-in shopper is refused "
             "(``guest_cart_required``)."
@@ -192,6 +194,30 @@ serializers_config: SerializersConfig = {
         description=_(
             "The guest unticked the marketing box: the address and the "
             "consent are deleted. Answers 204 also when there was none."
+        ),
+        tags=["Cart"],
+        parameters=GUEST_CART_HEADERS,
+    ),
+    "claim": ActionConfig(
+        request=CartClaimRequestSerializer,
+        response=CartClaimSerializer,
+        operation_id="claimCart",
+        summary=_("Take over the guest cart a link names"),
+        description=_(
+            "For a link that opens a guest's cart: the checkout reminder's, "
+            "or the one the shopping assistant hands out. Send the link's "
+            "cart in the body and the shopper's own, when they have one, in "
+            "X-Cart-Id as always. A shopper who has products keeps their own "
+            "cart: the link's products are added to it, as at sign-in, and "
+            "the link's cart is gone. A product both carts hold adds up, while "
+            "it is in stock to at most the stock and the units of the "
+            "shopper's unpaid orders from that cart; one only the link's cart "
+            "holds moves as it is. The link's coupon comes along when the "
+            "shopper's cart has none that can be used, and only if this one "
+            "can. A guest with none goes on with the link's cart. A link whose "
+            "cart is gone (ordered, or already added) adds nothing and answers "
+            "the shopper's own cart while it holds products, else 404 "
+            "(``cart_not_found``)."
         ),
         tags=["Cart"],
         parameters=GUEST_CART_HEADERS,

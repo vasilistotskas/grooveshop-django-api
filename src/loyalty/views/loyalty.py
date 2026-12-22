@@ -75,8 +75,8 @@ serializers_config: SerializersConfig = {
         summary=_("Get the shopper's referral code"),
         description=_(
             "The signed-in shopper's code, the link to share and what it has "
-            "earned. 404 with the code referral_off while the store pays "
-            "nothing for referrals."
+            "earned. 404 with the code referral_off while the store gives "
+            "the invited friend no points."
         ),
         tags=["Loyalty"],
     ),

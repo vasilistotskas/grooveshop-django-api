@@ -25,9 +25,9 @@ from rest_framework.test import APIClient
 
 from cart import checkout_reminder
 from cart.agent_token import mint_cart_token
-from cart.checkout_reminder import HOURS_SETTING
 from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart, CheckoutVisit
+from cart.reminder_switch import HOURS_SETTING
 from cart.tasks import purge_ended_checkout_visits
 from emails.models import EmailLog, EmailProvider
 from emails.transport import Receipt

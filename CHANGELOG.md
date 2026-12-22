@@ -3,6 +3,26 @@
 
 
 
+## v3.323.0 (2026-12-22)
+
+### Features
+
+* feat(cart): the storefront knows about reminders, and the shopper's own cart takes in a link's (#1193)
+
+Closes #1197 ([`46f3a70`](https://github.com/vasilistotskas/grooveshop-django-api/commit/46f3a70938317289f524693f4af07cfae82b02af))
+
+## v3.322.0 (2026-12-22)
+
+### Features
+
+* feat(shipping): a store decides whether downloading a voucher marks it printed (#1201)
+
+Closes #1198 ([`7e8277f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7e8277fb2ed2f04d147d10397954c40a5a9a7a31))
+
+### Testing
+
+* test(core): split the large test modules no other batch covers (#1200) ([`628f25a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/628f25a550014630f6d1fef5878619c951bc068b))
+
 ## v3.321.1 (2026-12-22)
 
 ### Bug fixes

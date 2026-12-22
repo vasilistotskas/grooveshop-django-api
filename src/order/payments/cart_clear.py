@@ -58,6 +58,11 @@ def _cart_queryset(*, user_id: int | None, metadata: Mapping[str, Any] | None):
     return Cart.objects.filter(uuid=cart_uuid)
 
 
+#: How often merges can move one order: a link's cart into the guest's own,
+#: and that into the account's.
+MAX_CART_MOVES = 2
+
+
 def _lock_cart_named_by(
     user_id: int | None, metadata: Mapping[str, Any] | None
 ) -> Cart | None:
@@ -86,8 +91,9 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
     the merged cart (``CartService.merge_carts``). The wait then ends with
     no row. So the order is read again once its cart is locked (READ
     COMMITTED: the read sees the merge's commit), and the lock follows a cart
-    that moved. A merge moves an order once, from the guest's cart to the
-    shopper's, which no later merge deletes; a cart that moves again is an
+    that moved. An order can move more than once: from the cart a link names
+    to the guest's own (``CartService.claim``), then to the account's at
+    sign-in, which no merge deletes. A cart still moving after that is an
     error, never a settlement without its cart.
     """
 
@@ -102,7 +108,7 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
             return None
 
     row = read()
-    for _ in range(2):
+    for _ in range(1 + MAX_CART_MOVES):
         if row is None:
             return None
         cart = _lock_cart_named_by(row["user_id"], row["metadata"])
@@ -111,7 +117,8 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
         if row is None or _cart_key(row) == locked_key:
             return cart
     raise RuntimeError(
-        f"order {order_id}'s cart moved more than once while settling"
+        f"order {order_id}'s cart moved more than {MAX_CART_MOVES} times "
+        "while settling"
     )
 
 

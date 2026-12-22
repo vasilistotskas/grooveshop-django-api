@@ -23,14 +23,16 @@
 | `log.py`, `tasks.py` | The `EmailLog` writes of `send_email`, and the retention sweep. |
 | `models.py`, `services.py` | `EmailSwitch`, `EmailOptOut`, `EmailLog`, `EmailEvent`, `EmailSuppression`; `set_switch`, the only writer of switches. |
 | `admin.py`, `switches.py`, `throttles.py` | The store's and the platform's email pages, the grouping of types on them, and the throttles of the emails endpoints. |
+| `customers.py` | Who has bought from the store: the one rule for mail sent without consent (`recipients_of`, `accounts_that_bought`). |
 | `preferences.py` | `offered_types`: the marketing types a customer can choose to receive. |
 | `events.py`, `webhooks.py`, `suppression.py` | The Resend webhook, the application of a provider event to its log row, and the suppression list (see [`delivery.md`](delivery.md)). |
 | `inboxes.py`, `inbox_check.py`, `emails.py` | The store's own inboxes on the suppression list: the store admin's warnings, the owners' and the platform operators' notices, the store profile's send test, and the two store types they send (see Store inboxes on the suppression list in [`delivery.md`](delivery.md)). |
 | `checks.py`, `setup.py` | The deploy guard and the check that a store's email setup is complete for the transport in use. |
 
 `emails` is in both `SHARED_APPS` and `TENANT_APPS`: a store's switches and
-opt-outs live in its schema, the platform's own in `public`. It imports no
-domain app: each app declares its types in `src/<app>/emails.py`, next to the
+opt-outs live in its schema, the platform's own in `public`. Its pipeline reads
+one thing of a domain app, whether an address has bought (`customers.py`, a lazy
+import of `Order`): each app declares its types in `src/<app>/emails.py`, next to the
 data its builder reads. `EmailsConfig.ready` imports every app's `emails`
 module (`autodiscover_modules`), then freezes the registry.
 
@@ -48,9 +50,11 @@ module (`autodiscover_modules`), then freezes the registry.
   allows the store to send it (Law 3471/2006 art. 11). `consent`: the
   recipient asked for this mail. `existing_customer` (art. 11(3)): a customer
   may be written to about similar products without being asked, as long as they
-  could refuse when their address was collected and in every message. It decides
-  what a refusal at the checkout or the sign-up covers (see Opt-out in
-  [`sending.md`](sending.md)).
+  could refuse when their address was collected and in every message. Such a type
+  goes only to an address or account with a completed purchase, whatever its
+  `recipients` answers (see Mail sent without consent in
+  [`sending.md`](sending.md)). It also decides what a refusal at the checkout or
+  the sign-up covers (see Opt-out in [`sending.md`](sending.md)).
 - `required`: legally or functionally required. Never switchable, and it
   cannot be marketing.
 - `templates`: `emails/order/order_shipped`, with `.html` and `.txt` beside it.
@@ -164,7 +168,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 | `user.data_export_ready` | the `UserDataExport` | required (GDPR); `FeatureGate("customer_accounts")` |
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |
-| `user.reengagement` | the `UserAccount` | **marketing**, `existing_customer`; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
+| `user.reengagement` | the `UserAccount`, inactive and with a completed purchase | **marketing**, `existing_customer`; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
 | `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.8 | **marketing**, `existing_customer` (a guest's recipient is `consented`: they ticked the box); `FeatureGate("cart")` (a store without accounts reminds its guests) |
 | `account.*` (12), `mfa.*` (5), `social.*` (2) | an `AllauthMail` | required; `FeatureGate("customer_accounts")`; see allauth mail in [`sending.md`](sending.md) |
 

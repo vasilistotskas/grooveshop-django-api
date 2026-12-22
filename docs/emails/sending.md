@@ -14,8 +14,9 @@ skip. `was_sent(deliveries)` says whether any recipient was sent. In order:
    `SKIPPED_FEATURE_OFF` with its label as `reason`.
 4. **Switch.** A switchable type the store turned off gives
    `SKIPPED_SWITCHED_OFF`. A required type never reads the switch.
-5. **Recipients**: `recipient`, else `email_type.recipients(obj)`. None
-   gives `SKIPPED_NO_RECIPIENT`.
+5. **Recipients**: `recipient`, else `email_type.recipients(obj)`, less those
+   the type may not be sent to without their consent (see Mail sent without
+   consent). None left gives `SKIPPED_NO_RECIPIENT`.
 6. Per recipient: **opt-out** (marketing only, `SKIPPED_OPTED_OUT`), the
    **suppression list** (`SKIPPED_SUPPRESSED`; a required mail that is blocked
    is logged as a warning), then
@@ -251,6 +252,31 @@ sends each order email and compares): from a chosen order for the order types
 the type's own `sample`. An order that does not exist, or that has no record
 the email is about (no refund, no receipt, no shipment), is reported and never
 replaced by sample data.
+
+## Mail sent without consent (`customers.py`)
+
+Law 3471/2006 art. 11(3) lets a store write unasked only to somebody whose
+address it was given in a sale. An account is no sale. So a type whose `basis` is
+`existing_customer` goes only to an address, or the account that has it, with a
+completed purchase: `OrderQuerySet.purchased`, paid or handed over and neither
+canceled nor given back. A guest's purchase with the address counts, and so does
+an account's order that names another address.
+
+- `customers.recipients_of(email_type, recipients)` is the one place that holds
+  the rule. `send_email` asks it on every send, for the type's own `recipients`
+  and for a `recipient` the caller names, so a type added later cannot be sent
+  without it (`test_every_type.py` runs each such type against an address that
+  never bought).
+- A `Recipient` with `consented=True` asked for the mail and is not checked: a
+  guest who ticked the checkout's reminder box.
+- A review request follows a delivered order, which is the purchase. An order
+  whose money all went back since is none, so its request is skipped unless the
+  buyer has another.
+- `customers.accounts_that_bought(accounts)` is the same rule as a filter, for a
+  task that walks the accounts (`send_inactive_user_notifications`): without it
+  every run would try, and log a skip for, each account that never bought.
+- The admin's Send test goes to the staff member who asks for it, so neither this
+  rule nor the opt-out is asked.
 
 ## Opt-out (`optout.py`)
 

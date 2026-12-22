@@ -349,7 +349,9 @@ in the list.
 Marketing mail is the mail a customer did not ask for in the moment:
 the re-engagement email (`send_inactive_user_notifications`, `src/user/tasks.py`)
 and the abandoned-cart reminder
-(`order.tasks.send_checkout_abandonment_emails`). Neither belongs to a
+(`order.tasks.send_checkout_abandonment_emails`). An account gets either only
+after a completed purchase, which `send_email` checks (Mail sent without consent
+in [`sending.md`](../emails/sending.md)). Neither belongs to a
 subscription topic, so there is no `UserSubscription` row for the
 unsubscribe link to end. The customer's refusal is therefore kept on the
 **account**: `UserAccount.marketing_opted_out_at` (nullable timestamp; the
@@ -387,9 +389,7 @@ the gate.
   account's checkout reminder stop; a newsletter, a product alert and a guest's
   ticked reminder go on. Sign-up takes the same refusal, from its form or, through a
   provider, from the header `X-Marketing-Opt-Out`. The rules are in Opt-out
-  in [`sending.md`](../emails/sending.md). A signed-in buyer's refusal holds for
-  the order's address and the account's, and correcting the order's email takes
-  the refusals of the old address along.
+  in [`sending.md`](../emails/sending.md).
 - A checkout reminder skipped (opt-out, or the type OFF) has its step spent
   (`CheckoutVisit.last_step_hours`), so the next run does not find it again and a
   lifted opt-out never sends an old reminder (§6.8).

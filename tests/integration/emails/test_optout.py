@@ -116,8 +116,16 @@ class TestRefusingMailSentWithoutConsent:
             probe(
                 "asked.for", kind=Kind.MARKETING, basis=MarketingBasis.CONSENT
             ),
-            probe("not.asked_for", kind=Kind.MARKETING),
-            probe("added.later", kind=Kind.MARKETING),
+            probe(
+                "not.asked_for",
+                kind=Kind.MARKETING,
+                basis=MarketingBasis.EXISTING_CUSTOMER,
+            ),
+            probe(
+                "added.later",
+                kind=Kind.MARKETING,
+                basis=MarketingBasis.EXISTING_CUSTOMER,
+            ),
             probe(TRANSACTIONAL),
         )
 

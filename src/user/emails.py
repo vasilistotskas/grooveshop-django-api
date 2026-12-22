@@ -222,8 +222,8 @@ REENGAGEMENT = marketing_email(
     basis=MarketingBasis.EXISTING_CUSTOMER,
     title=_("We miss you"),
     description=_(
-        "Sent to a customer who has not signed in for a long while, a few "
-        "times at most."
+        "Sent to a customer who has bought from the store and has not "
+        "signed in for a long while, a few times at most."
     ),
     area="account",
     templates=f"{TEMPLATE_DIR}/inactive_user_email_template",

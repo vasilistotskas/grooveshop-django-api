@@ -14380,8 +14380,8 @@ msgstr "Στέλνεται μία φορά, λίγες ημέρες μετά τ�
 msgid "Sent once, shortly before an unused gift card expires."
 msgstr "Αποστέλλεται μία φορά, λίγο πριν λήξει μια αχρησιμοποίητη δωροκάρτα."
 
-msgid "Sent to a customer who has not signed in for a long while, a few times at most."
-msgstr "Αποστέλλεται σε πελάτη που δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
+msgid "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
+msgstr "Αποστέλλεται σε πελάτη που έχει αγοράσει από το κατάστημα και δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
 
 msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 msgstr "Αποστέλλεται σε όποιον άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή σε επισκέπτη που σημείωσε το πλαίσιο στην ολοκλήρωση αγοράς."

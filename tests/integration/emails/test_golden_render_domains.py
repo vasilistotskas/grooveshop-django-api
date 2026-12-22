@@ -486,6 +486,7 @@ class TestMarketingEmails:
             reengagement_email_count=0,
             last_reengagement_email_at=None,
         )
+        bought_before(user)
         mail.outbox.clear()
 
         send_inactive_user_notifications.run()

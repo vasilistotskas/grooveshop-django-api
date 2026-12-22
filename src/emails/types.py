@@ -73,7 +73,8 @@ class MarketingBasis(StrEnum):
     #: The recipient asked for this very mail.
     CONSENT = "consent"
     #: Art. 11(3): a customer may be written to about similar products
-    #: without being asked first, as long as they can refuse.
+    #: without being asked first, as long as they can refuse. The pipeline
+    #: sends it only to who has bought (``emails.customers``).
     EXISTING_CUSTOMER = "existing_customer"
 
 

@@ -14373,8 +14373,8 @@ msgstr "Sent once, a few days after an order was delivered, to ask for a review 
 msgid "Sent once, shortly before an unused gift card expires."
 msgstr "Sent once, shortly before an unused gift card expires."
 
-msgid "Sent to a customer who has not signed in for a long while, a few times at most."
-msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
+msgid "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
+msgstr "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
 
 msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."

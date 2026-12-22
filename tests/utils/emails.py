@@ -67,7 +67,7 @@ def probe(key: str = "probe.notice", **overrides) -> EmailType:
         **overrides,
     }
     if fields["kind"] is Kind.MARKETING:
-        fields.setdefault("basis", MarketingBasis.EXISTING_CUSTOMER)
+        fields.setdefault("basis", MarketingBasis.CONSENT)
     return EmailType(**fields)
 
 

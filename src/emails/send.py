@@ -1,9 +1,10 @@
 """``send_email``: one entry point that owns the whole envelope.
 
 A caller names a type and the object the mail is about; this decides
-whether to send (gates, the store's switch, recipients, opt-out), renders,
-builds the headers and hands the message to ``emails.transport``. The caller
-keeps its own idempotency claim and its bookkeeping after the send.
+whether to send (gates, the store's switch, recipients, whether they are
+customers when the type needs it, opt-out), renders, builds the headers and
+hands the message to ``emails.transport``. The caller keeps its own
+idempotency claim and its bookkeeping after the send.
 """
 
 from __future__ import annotations
@@ -19,7 +20,15 @@ from django.utils import translation
 from django.utils.translation import gettext
 
 from core.retry import MAIL_TRANSIENT_ERRORS, is_permanent_failure
-from emails import inboxes, log, optout, sender, suppression, transport
+from emails import (
+    customers,
+    inboxes,
+    log,
+    optout,
+    sender,
+    suppression,
+    transport,
+)
 from emails.headers import build_headers
 from emails.models import EmailSwitch
 from emails.recipients import Recipient
@@ -99,7 +108,8 @@ def send_email(
     *recipient* overrides the type's own resolver (allauth names its
     address itself). *attachments* go to every recipient. Returns one
     :class:`Delivery` per recipient, or a single skip when the type is off
-    or has nobody to write to. A transport failure is logged and re-raised.
+    or has nobody to write to; a recipient the store may not write to
+    without consent is none (``emails.customers``). A transport failure is logged and re-raised.
 
     *ref* names the delivery of a mail to one recipient that another run of
     the caller may attempt again, under another task id
@@ -136,7 +146,10 @@ def _send(
         ]
     if email_type.switchable and email_type.key in switched_off_keys():
         return [_skip(email_type, Status.SKIPPED_SWITCHED_OFF)]
-    recipients = [recipient] if recipient else email_type.recipients(obj)
+    recipients = customers.recipients_of(
+        email_type,
+        [recipient] if recipient else email_type.recipients(obj),
+    )
     if not recipients:
         return [_skip(email_type, Status.SKIPPED_NO_RECIPIENT)]
     if ref is not None and len(recipients) > 1:

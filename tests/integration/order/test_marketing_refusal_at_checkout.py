@@ -38,6 +38,7 @@ from product.models.alert import ProductAlert, ProductAlertKind
 from tests.utils.checkout_quote import _checkout, _post_order
 from tests.utils.checkout_reminders import (
     bought_before,
+    guest_bought,
     left_checkout,
     set_reminder_hours,
 )
@@ -132,6 +133,7 @@ class TestWhatItStops:
     )
     def test_the_re_engagement_email(self, refuses, sent):
         checkout = account_checkout()
+        bought_before(checkout.user)
         place(checkout, marketing_opt_out=refuses)
         mail.outbox.clear()
 
@@ -215,6 +217,7 @@ class TestWhatItLeaves:
 
     def test_another_address(self):
         place(_checkout(user=False), marketing_opt_out=True)
+        guest_bought("other@example.com")
 
         [delivery] = send_email(
             "user.reengagement",

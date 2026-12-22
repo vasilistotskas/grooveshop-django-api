@@ -22,7 +22,7 @@ from emails.models import (
 )
 from emails.recipients import Recipient
 from emails.registry import registry
-from emails.types import Kind
+from emails.types import Kind, MarketingBasis
 from tests.utils.concurrency import in_thread
 from tests.utils.emails import open_email_gates, probe  # noqa: F401
 from user.factories.account import UserAccountFactory
@@ -181,7 +181,11 @@ def test_a_type_added_after_one_came_back_is_refused(
     optout.opt_out(user.email, scope, source=EmailOptOut.Source.LINK)
     _patch(client, **{REVIEW: True})
 
-    later = probe("added.later", kind=Kind.MARKETING)
+    later = probe(
+        "added.later",
+        kind=Kind.MARKETING,
+        basis=MarketingBasis.EXISTING_CUSTOMER,
+    )
     types = registry.all_types()
     monkeypatch.setattr(registry, "all_types", lambda: (*types, later))
 

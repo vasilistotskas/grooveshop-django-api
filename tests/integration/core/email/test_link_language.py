@@ -438,6 +438,7 @@ class TestAccountEmails:
             reengagement_email_count=0,
             last_reengagement_email_at=None,
         )
+        bought_before(user)
 
         send_inactive_user_notifications()
 

@@ -125,7 +125,7 @@ counts whole.
 **A past month never moves.** Each figure is read from append-only ledger rows
 (`created_at`, a refund and its one reversal per provider reference) and the fixed
 `goods_claimed`. The allocation rows themselves are rewritten in place when a
-refund is reversed (`credit_allocation.scale`), so nothing reads their amounts or
+refund is reversed (`credit_allocation.records.scale`), so nothing reads their amounts or
 rates per month. Known limit: a refund that is *undecided* when a month closes
 (booked while another claim is still PENDING) counts whole until it is decided,
 and then drops its duplicate part in the month it was booked.

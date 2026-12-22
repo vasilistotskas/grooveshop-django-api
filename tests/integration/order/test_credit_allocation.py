@@ -23,8 +23,12 @@ from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
-from order.accounting import credit_allocation
 from order.accounting.chargebacks import decide_chargebacks
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import blockers as credit_blockers
+from order.accounting.credit_allocation import records as credit_records
+from order.accounting.credit_allocation import reversals as credit_reversals
+from order.accounting.credit_allocation import room as credit_room
 from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )
@@ -111,16 +115,16 @@ class TestTheSplitIsFixedWhenClaimed:
             RefundService.refund_order(order, amount=_eur("20.00"))
 
         first, second = order.refund_attempts.order_by("id")
-        assert credit_allocation.allocation_of(refund_attempt=first) == {
+        assert credit_records.allocation_of(refund_attempt=first) == {
             Decimal(24): Decimal("18.00"),
             Decimal(13): Decimal("12.00"),
         }
         # Pro rata over what was left after the first, to the cent.
-        assert credit_allocation.allocation_of(refund_attempt=second) == {
+        assert credit_records.allocation_of(refund_attempt=second) == {
             Decimal(24): Decimal("12.00"),
             Decimal(13): Decimal("8.00"),
         }
-        assert credit_allocation.headroom(order) == {
+        assert credit_room.headroom(order) == {
             Decimal(24): Decimal("30.00"),
             Decimal(13): Decimal("20.00"),
         }
@@ -202,14 +206,14 @@ class TestAClaimBeforeTheReceiptBookedAfter:
                 RefundService.refund_order(order, amount=_eur("30.00"))
             [attempt] = order.refund_attempts.all()
             # Allocated against the order's lines: no receipt yet.
-            assert credit_allocation.allocation_of(refund_attempt=attempt) == {
+            assert credit_records.allocation_of(refund_attempt=attempt) == {
                 Decimal(24): Decimal("18.00"),
                 Decimal(13): Decimal("12.00"),
             }
             invoice = _receipt(order)
             # The receipt is not net of money still in flight.
             assert invoice.total.amount == Decimal("100.00")
-            assert credit_allocation.headroom(order) == {
+            assert credit_room.headroom(order) == {
                 Decimal("24.0"): Decimal("42.00"),
                 Decimal("13.0"): Decimal("28.00"),
             }
@@ -242,14 +246,14 @@ class TestAReversalFreesTheAllocation:
 
     def test_a_failed_refund_gives_its_room_back_unless_credited(self):
         order, charge = self._booked(auto_submit=False)
-        assert credit_allocation.headroom_total(order) == Decimal("70.00")
+        assert credit_room.headroom_total(order) == Decimal("70.00")
 
         RefundService.book_refund_reversal(
             order, charge=charge, amount=_eur("10.00"), reference="re_1"
         )
 
         # Scaled by what was reversed.
-        assert credit_allocation.headroom_total(order) == Decimal("80.00")
+        assert credit_room.headroom_total(order) == Decimal("80.00")
 
     def test_a_refund_reversed_in_full_is_not_allocated_again(self):
         order, charge = self._booked(auto_submit=False)
@@ -259,7 +263,7 @@ class TestAReversalFreesTheAllocation:
         )
         assert backfill_credit_allocations() == 0
 
-        assert credit_allocation.headroom_total(order) == Decimal("100.00")
+        assert credit_room.headroom_total(order) == Decimal("100.00")
 
     def test_a_refund_that_was_credited_keeps_its_room(self):
         order, charge = self._booked(auto_submit=True)
@@ -270,7 +274,7 @@ class TestAReversalFreesTheAllocation:
         )
 
         # The credit document stays: it records what the merchant owes.
-        assert credit_allocation.headroom_total(order) == Decimal("70.00")
+        assert credit_room.headroom_total(order) == Decimal("70.00")
 
 
 class TestUnclaimedMoneyIsAllocatedWhenBooked:
@@ -287,7 +291,7 @@ class TestUnclaimedMoneyIsAllocatedWhenBooked:
             )
             create_pending_credits(order.id)
 
-        assert credit_allocation.allocation_of(refund=row) == {
+        assert credit_records.allocation_of(refund=row) == {
             Decimal(24): Decimal("30.00"),
             Decimal(13): Decimal("20.00"),
         }
@@ -356,7 +360,7 @@ class TestTheBackfill:
 
         assert not CreditAllocation.objects.exists()
         # The document itself holds the room.
-        assert credit_allocation.headroom_total(order) == Decimal("70.00")
+        assert credit_room.headroom_total(order) == Decimal("70.00")
 
     def test_a_chargeback_decision_gets_what_deciding_it_gave(self):
 
@@ -423,7 +427,7 @@ class TestAnAttemptStatesItsStatus:
                 RefundService.refund_order(order, amount=_eur("30.00"))
         [attempt] = order.refund_attempts.all()
         assert attempt.status == RefundAttemptStatus.DECLINED
-        assert credit_allocation.headroom_total(order) == Decimal("100.00")
+        assert credit_room.headroom_total(order) == Decimal("100.00")
 
 
 def _points_order(*, gift: str = "0.00"):
@@ -481,13 +485,13 @@ class TestPointsOweNoCredit:
         assert result.refunded.amount == Decimal("90.00")
         assert result.stored.amount == Decimal("10.00")
         provider, stored = order.refund_attempts.order_by("id")
-        assert credit_allocation.allocation_of(refund_attempt=provider) == {
+        assert credit_records.allocation_of(refund_attempt=provider) == {
             Decimal(24): Decimal("90.00")
         }
-        assert credit_allocation.allocation_of(refund_attempt=stored) == {}
+        assert credit_records.allocation_of(refund_attempt=stored) == {}
         [credit] = _credits(order)
         assert credit.total.amount == Decimal("90.00")
-        assert credit_allocation.headroom_total(order) == Decimal("0.00")
+        assert credit_room.headroom_total(order) == Decimal("0.00")
 
     def test_a_gift_card_is_payment_and_stays_in_the_allocation(self):
         order = _points_order(gift="20.00")
@@ -503,7 +507,7 @@ class TestPointsOweNoCredit:
             (c.total.amount for c in _credits(order)), Decimal(0)
         ) == Decimal("90.00")
         assert _credits(order).count() == 2
-        assert credit_allocation.headroom_total(order) == Decimal("0.00")
+        assert credit_room.headroom_total(order) == Decimal("0.00")
 
     def test_points_restored_before_the_receipt_are_not_paid_back(self):
 
@@ -560,7 +564,7 @@ class TestCreditsAreIssuedNetOfReversals:
             # Decided, and owing nothing: one row of amount zero.
             [zero] = CreditAllocation.objects.all()
             assert zero.amount.amount == 0
-            assert credit_allocation.headroom_total(order) == Decimal("100.00")
+            assert credit_room.headroom_total(order) == Decimal("100.00")
             # The room is real: a later refund is credited in full.
             RefundService.book_refund(
                 order, charge=charge, amount=_eur("100.00"), reference="re_2"
@@ -582,10 +586,10 @@ class TestCreditsAreIssuedNetOfReversals:
 
         credit.refresh_from_db()
         assert credit.total.amount == Decimal("30.00")
-        assert credit_allocation.headroom_total(order) == Decimal("70.00")
+        assert credit_room.headroom_total(order) == Decimal("70.00")
         note = OrderHistory.objects.filter(order=order, change_type="NOTE")
         assert "re_1 failed" in note.latest("id").new_value["note"]
-        assert list(credit_allocation.reversed_credits()) == [credit]
+        assert list(credit_reversals.reversed_credits()) == [credit]
 
         titles = [
             str(alert["title"])
@@ -657,10 +661,10 @@ class TestEveryWritePathAllocatesFirst:
 
         assert api.calls
         old = order.payment_transactions.get(provider_reference="re_old")
-        assert credit_allocation.allocation_of(refund=old) == {
+        assert credit_records.allocation_of(refund=old) == {
             Decimal(24): Decimal("60.00")
         }
-        assert credit_allocation.headroom_total(order) == Decimal("0.00")
+        assert credit_room.headroom_total(order) == Decimal("0.00")
 
 
 class TestTheHeadroomCountsTheCreditsThemselves:
@@ -675,13 +679,13 @@ class TestTheHeadroomCountsTheCreditsThemselves:
                 order, charge=charge, amount=_eur("30.00"), reference="re_1"
             )
             create_pending_credits(order.id)
-        assert credit_allocation.headroom_total(order) == Decimal("70.00")
+        assert credit_room.headroom_total(order) == Decimal("70.00")
 
         # Whatever the source's allocation says, the document is what was
         # sent to AADE: the headroom reads it.
         CreditAllocation.objects.filter(refund=row).update(amount=_eur("1.00"))
 
-        assert credit_allocation.headroom(order) == {
+        assert credit_room.headroom(order) == {
             Decimal("24.0"): Decimal("42.00"),
             Decimal("13.0"): Decimal("28.00"),
         }
@@ -703,7 +707,7 @@ class TestALinkedBookedRefundKeepsOneAllocation:
             row, _ = RefundService.book_refund(
                 order, charge=charge, amount=_eur("29.00"), reference="re_w"
             )
-            assert credit_allocation.allocation_of(refund=row)
+            assert credit_records.allocation_of(refund=row)
             # The answer to the call arrives: the same refund id.
             RefundService.book_refund(
                 order,
@@ -713,12 +717,12 @@ class TestALinkedBookedRefundKeepsOneAllocation:
                 attempt=attempt,
             )
 
-        assert credit_allocation.allocation_of(refund=row) == {}
+        assert credit_records.allocation_of(refund=row) == {}
         assert sum(
-            credit_allocation.allocation_of(refund_attempt=attempt).values(),
+            credit_records.allocation_of(refund_attempt=attempt).values(),
             Decimal(0),
         ) == Decimal("29.00")
-        assert credit_allocation.headroom_total(order) == Decimal("71.00")
+        assert credit_room.headroom_total(order) == Decimal("71.00")
 
 
 class TestSmallCentsDoNotDependOnTheSettlementOrder:
@@ -791,9 +795,9 @@ class TestADuplicatePaymentOwesNoCredit:
         assert second.complete
         a_first, a_second = order.refund_attempts.order_by("id")
         # The first 100.00 gave the duplicate back: nothing owed.
-        assert credit_allocation.allocation_of(refund_attempt=a_first) == {}
-        assert credit_allocation.is_allocated(refund_attempt=a_first)
-        assert credit_allocation.allocation_of(refund_attempt=a_second) == {
+        assert credit_records.allocation_of(refund_attempt=a_first) == {}
+        assert credit_records.is_allocated(refund_attempt=a_first)
+        assert credit_records.allocation_of(refund_attempt=a_second) == {
             Decimal(24): Decimal("100.00")
         }
         [credit] = _credits(order)
@@ -813,10 +817,10 @@ class TestADuplicatePaymentOwesNoCredit:
             )
             create_pending_credits(order.id)
 
-        assert credit_allocation.allocation_of(refund=row) == {}
-        assert credit_allocation.is_allocated(refund=row)
+        assert credit_records.allocation_of(refund=row) == {}
+        assert credit_records.is_allocated(refund=row)
         assert not _credits(order).exists()
-        assert credit_allocation.headroom_total(order) == Decimal("100.00")
+        assert credit_room.headroom_total(order) == Decimal("100.00")
         # Allocated to nothing is not "never allocated": no alarm, and the
         # backfill leaves it alone.
         assert not OrderHistory.objects.filter(
@@ -841,7 +845,7 @@ class TestASettledAttemptWithoutItsRefundHoldsNothing:
         )
         RefundService._allocate_claim(order, [first])
         RefundService._allocate_claim(order, [second])
-        assert credit_allocation.headroom_total(order) == Decimal("40.00")
+        assert credit_room.headroom_total(order) == Decimal("40.00")
         RefundService.book_refund(
             order,
             charge=charge,
@@ -866,7 +870,7 @@ class TestASettledAttemptWithoutItsRefundHoldsNothing:
         assert not CreditAllocation.objects.filter(
             refund_attempt=second
         ).exists()
-        assert credit_allocation.headroom_total(order) == Decimal("70.00")
+        assert credit_room.headroom_total(order) == Decimal("70.00")
 
     def test_the_backfill_gives_a_settled_attempt_with_no_refund_nothing(self):
 
@@ -883,7 +887,7 @@ class TestASettledAttemptWithoutItsRefundHoldsNothing:
 
         assert backfill_credit_allocations() == 0
 
-        assert credit_allocation.headroom_total(order) == Decimal("100.00")
+        assert credit_room.headroom_total(order) == Decimal("100.00")
 
 
 class TestSourcesBookedByTheOldReleaseAreAllocatedAfterwards:
@@ -943,7 +947,7 @@ class TestTheBackfillUsesTheLiveRules:
 
         # 100.00 less the 30.00 document leaves 70.00 of room: the 65.00 fits
         # whole (the credited refund's own rows are not counted twice).
-        assert sum(credit_allocation.allocation_of(refund=late).values()) == (
+        assert sum(credit_records.allocation_of(refund=late).values()) == (
             Decimal("65.00")
         )
 
@@ -962,9 +966,9 @@ class TestTheBackfillUsesTheLiveRules:
 
             assert backfill_credit_allocations() == 1
 
-        assert credit_allocation.allocation_of(refund=row) == {}
-        assert credit_allocation.is_allocated(refund=row)
-        assert credit_allocation.headroom_total(order) == Decimal("100.00")
+        assert credit_records.allocation_of(refund=row) == {}
+        assert credit_records.is_allocated(refund=row)
+        assert credit_room.headroom_total(order) == Decimal("100.00")
 
 
 class TestASourceTheReceiptCannotHoldIsMarkedOnce:
@@ -983,8 +987,8 @@ class TestASourceTheReceiptCannotHoldIsMarkedOnce:
                 order, charge=charge, amount=_eur("5.00"), reference="re_2"
             )
 
-            assert credit_allocation.is_allocated(refund=late)
-            assert credit_allocation.allocation_of(refund=late) == {}
+            assert credit_records.is_allocated(refund=late)
+            assert credit_records.allocation_of(refund=late) == {}
             assert backfill_credit_allocations() == 0
             create_pending_credits(order.id)
             create_pending_credits(order.id)
@@ -1024,14 +1028,14 @@ class TestRoomHeldByAClaimInFlightIsOnlyTemporary:
             )
 
             # Not decided: no row says "owes nothing".
-            assert not credit_allocation.is_allocated(refund=late)
+            assert not credit_records.is_allocated(refund=late)
             assert allocate_credit_sources() == 0
 
             claim.status = RefundAttemptStatus.DECLINED
             claim.save(update_fields=["status"])
             assert allocate_credit_sources() == 1
 
-        assert sum(credit_allocation.allocation_of(refund=late).values()) == (
+        assert sum(credit_records.allocation_of(refund=late).values()) == (
             Decimal("30.00")
         )
         [credit] = _credits(order)
@@ -1051,8 +1055,8 @@ class TestRoomHeldByAClaimInFlightIsOnlyTemporary:
                 order, charge=charge, amount=_eur("5.00"), reference="re_2"
             )
 
-        assert credit_allocation.is_allocated(refund=late)
-        assert credit_allocation.allocation_of(refund=late) == {}
+        assert credit_records.is_allocated(refund=late)
+        assert credit_records.allocation_of(refund=late) == {}
 
 
 class TestTheExcessIsReadAtTheSourcesOwnMoment:
@@ -1078,8 +1082,8 @@ class TestTheExcessIsReadAtTheSourcesOwnMoment:
 
             assert backfill_credit_allocations() == 2
 
-        assert credit_allocation.allocation_of(refund=first) == {}
-        assert sum(credit_allocation.allocation_of(refund=second).values()) == (
+        assert credit_records.allocation_of(refund=first) == {}
+        assert sum(credit_records.allocation_of(refund=second).values()) == (
             Decimal("50.00")
         )
 
@@ -1131,7 +1135,7 @@ class TestAReceiptWaitsForUndecidedMoney:
         assert invoice.total.amount == Decimal("70.00")
         order.refresh_from_db()
         assert "receipt_deferred" not in order.metadata
-        assert credit_allocation.is_allocated(refund=late)
+        assert credit_records.is_allocated(refund=late)
 
     def test_a_duplicate_given_back_before_the_receipt_is_not_a_return(self):
 
@@ -1162,14 +1166,14 @@ class TestOneRuleForUndecided:
                 order, charge=charge, amount=_eur("50.00"), reference="re_50"
             )
 
-            assert not credit_allocation.is_allocated(refund=row)
+            assert not credit_records.is_allocated(refund=row)
 
             # The claim never moved money: the duplicate is still there to
             # be given back first, so the 50.00 is not the sale.
             _decline(claim)
             create_pending_credits(order.id)
 
-        assert credit_allocation.allocation_of(refund=row) == {}
+        assert credit_records.allocation_of(refund=row) == {}
         assert not _credits(order).exists()
 
     def test_a_younger_source_never_takes_the_room_an_older_one_waits_for(
@@ -1189,8 +1193,8 @@ class TestOneRuleForUndecided:
                 order, charge=charge, amount=_eur("40.00"), reference="re_40"
             )
 
-            assert not credit_allocation.is_allocated(refund=older)
-            assert not credit_allocation.is_allocated(refund=younger)
+            assert not credit_records.is_allocated(refund=older)
+            assert not credit_records.is_allocated(refund=younger)
 
             # The claim settles: the 60.00 took its room, then the older
             # refund gets what is left, and the younger finds none.
@@ -1198,10 +1202,10 @@ class TestOneRuleForUndecided:
                 order, charge=charge, amount=_eur("60.00"), reference="re_60"
             )
 
-        assert sum(credit_allocation.allocation_of(refund=older).values()) == (
+        assert sum(credit_records.allocation_of(refund=older).values()) == (
             Decimal("40.00")
         )
-        assert credit_allocation.allocation_of(refund=younger) == {}
+        assert credit_records.allocation_of(refund=younger) == {}
 
     def test_a_new_claim_is_refused_while_an_older_source_waits(self):
         order = _order(lines=(("24", "100.00"),))
@@ -1215,7 +1219,7 @@ class TestOneRuleForUndecided:
             row, _ = RefundService.book_refund(
                 order, charge=charge, amount=_eur("50.00"), reference="re_50"
             )
-            assert not credit_allocation.is_allocated(refund=row)
+            assert not credit_records.is_allocated(refund=row)
             calls = len(api.calls)
 
             with pytest.raises(PaymentError, match="waiting for"):
@@ -1284,7 +1288,7 @@ class TestMoneyBeyondTheReceiptIsAnAlert:
                 order, charge=charge, amount=_eur("150.00"), reference="re_150"
             )
 
-        [uncovered] = credit_allocation.uncovered_orders()
+        [uncovered] = credit_blockers.uncovered_orders()
         assert uncovered.uncovered == Decimal("50.00")
         titles = [
             str(alert["title"])
@@ -1311,7 +1315,7 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
             row, _ = RefundService.book_refund(
                 order, charge=charge, amount=_eur("60.00"), reference="re_60"
             )
-            assert not credit_allocation.is_allocated(refund=row)
+            assert not credit_records.is_allocated(refund=row)
 
             # The claim settles: its refund row is written AFTER the
             # dashboard refund, and the claim is no longer live.
@@ -1323,7 +1327,7 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
                 attempt=claim,
             )
 
-        assert sum(credit_allocation.allocation_of(refund=row).values()) == (
+        assert sum(credit_records.allocation_of(refund=row).values()) == (
             Decimal("60.00")
         )
 
@@ -1372,7 +1376,7 @@ class TestUncoveredFollowsWhatStands:
             RefundService.book_refund(
                 order, charge=charge, amount=_eur("150.00"), reference="re_150"
             )
-            [row] = credit_allocation.uncovered_orders()
+            [row] = credit_blockers.uncovered_orders()
             assert row.uncovered == Decimal("50.00")
 
             RefundService.book_refund_reversal(
@@ -1382,7 +1386,7 @@ class TestUncoveredFollowsWhatStands:
                 reference="re_150",
             )
 
-        rows = list(credit_allocation.uncovered_orders().filter(order=order))
+        rows = list(credit_blockers.uncovered_orders().filter(order=order))
         if left is None:
             assert rows == []
         else:
@@ -1402,9 +1406,9 @@ class TestUncoveredFollowsWhatStands:
             )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
 
-        assert credit_allocation.acknowledge_uncovered(order, user=staff) == 1
+        assert credit_blockers.acknowledge_uncovered(order, user=staff) == 1
 
-        assert not credit_allocation.uncovered_orders().exists()
+        assert not credit_blockers.uncovered_orders().exists()
         titles = [
             str(alert["title"])
             for alert in _context(alerts.StoreAlerts, _superuser())["alerts"]
@@ -1617,8 +1621,8 @@ class TestOnlyTheClaimsThatBlockAreNamed:
         )
 
         assert credit_allocation.undecided(order)
-        assert credit_allocation.blocking_claims(order) == [blocker]
-        said = credit_allocation.describe_blockers(order)
+        assert credit_blockers.blocking_claims(order) == [blocker]
+        said = credit_blockers.describe_blockers(order)
         assert "payment provider" in said
         assert "gift card" not in said
 
@@ -1865,15 +1869,15 @@ class TestEachKindOfDifferenceIsAcknowledgedOnItsOwn:
         )
         staff = UserAccountFactory(is_staff=True, is_superuser=True)
 
-        assert not credit_allocation.beyond_receipt_orders().exists()
-        assert credit_allocation.understated_orders().filter(pk=row.pk)
+        assert not credit_blockers.beyond_receipt_orders().exists()
+        assert credit_blockers.understated_orders().filter(pk=row.pk)
 
-        assert credit_allocation.acknowledge_uncovered(order, user=staff) == 1
+        assert credit_blockers.acknowledge_uncovered(order, user=staff) == 1
 
         row.refresh_from_db()
         assert row.uncovered_acknowledged_at == stamp
         assert row.understated_acknowledged_at is not None
-        assert not credit_allocation.uncovered_orders().exists()
+        assert not credit_blockers.uncovered_orders().exists()
 
 
 def _legacy_gift_return(order):
@@ -1949,7 +1953,7 @@ class TestAClaimDeclinedWhileTheProviderWasAsked:
         row = order.payment_transactions.get(
             kind=PaymentTransactionKind.REFUND, provider_reference="re_late"
         )
-        assert credit_allocation.is_allocated(refund=row)
+        assert credit_records.is_allocated(refund=row)
 
 
 class TestTheDeferredFlagMeansWaitingForUndecidedSources:

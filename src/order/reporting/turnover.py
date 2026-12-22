@@ -464,7 +464,7 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     reference``) counts the drop. Every figure is read from append-only
     ledger rows and the fixed ``goods_claimed``, so a past month never
     moves: the allocation rows themselves are rewritten
-    in place when a refund is reversed (``credit_allocation.scale``) and
+    in place when a refund is reversed (``credit_allocation.records.scale``) and
     are never read per month. A reversal with no refund row to belong to
     counts whole."""
 

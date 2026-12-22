@@ -28,7 +28,9 @@ from djmoney.money import Money
 
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import pieces as credit_pieces
+from order.accounting.credit_allocation import records as credit_records
+from order.accounting.credit_allocation import room as credit_room
 from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
     create_pending_credits,
@@ -1196,10 +1198,10 @@ class TestCreditForValueReturnedOntoGiftCardsAndPoints:
             )
             # The claim fixed its share of the receipt's rates.
 
-            credit_allocation.store(
+            credit_records.store(
                 order,
-                credit_allocation.pieces_of(
-                    credit_allocation.allocate_pro_rata(order, Decimal(50))
+                credit_pieces.pieces_of(
+                    credit_room.allocate_pro_rata(order, Decimal(50))
                 ),
                 refund_attempt=attempt,
             )

@@ -26,7 +26,7 @@ from core.retry import (
 from core.store_settings import store_setting
 from emails.log import describe_failure
 from emails.send import send_email, was_sent
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )

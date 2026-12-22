@@ -55,7 +55,8 @@ lazy from weasyprint import HTML
 from core.store_settings import store_settings
 from core.utils.i18n import get_order_language
 from core.utils.qr import qr_svg
-from order.accounting import credit_allocation
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.credit_documents import credit_breakdown
 from order.accounting.movement import ReceiptMovement, movement_receipts_on
 from order.accounting.mydata.config import load_config as load_mydata_config
@@ -434,7 +435,7 @@ def receipt_blockers(order: Order) -> str:
         credit_allocation.allocate_order(locked)
         waiting = credit_allocation.undecided(locked)
     if waiting:
-        return credit_allocation.describe_blockers(order)
+        return credit_blockers.describe_blockers(order)
     return ""
 
 

@@ -32,8 +32,9 @@ from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
-from order.accounting import credit_allocation
-from order.accounting.credit_allocation import Piece, split_over_shares
+from order.accounting.credit_allocation import records as credit_records
+from order.accounting.credit_allocation import room as credit_room
+from order.accounting.credit_allocation.pieces import Piece, split_over_shares
 from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
     credit_breakdown,
@@ -1374,7 +1375,7 @@ class TestAStoredShareThatReturnedLess:
         stored = order.refund_attempts.get(kind="STORED_VALUE")
         assert stored.allocations.get().amount == _eur("60.00")
 
-        credit_allocation.scale(Decimal("50.00"), refund_attempt=stored)
+        credit_records.scale(Decimal("50.00"), refund_attempt=stored)
 
         assert stored.allocations.get().amount == _eur("50.00")
         # The unreturned 10.00 is refundable again, not held.
@@ -1386,7 +1387,7 @@ class TestAStoredShareThatReturnedLess:
             RefundService.refund_order(order, lines=[(_item(order, "13"), 1)])
         stored = order.refund_attempts.get(kind="STORED_VALUE")
 
-        credit_allocation.scale(Decimal(0), refund_attempt=stored)
+        credit_records.scale(Decimal(0), refund_attempt=stored)
 
         assert not stored.allocations.filter(amount__gt=0).exists()
 
@@ -1493,7 +1494,7 @@ class TestTheLinesWriteTheirOwnAllocation:
 
     def test_a_goodwill_amount_waits_for_the_claim_that_holds_its_room(self):
         order = _order(lines=(("24", "60.00", 1), ("13", "40.00", 1)))
-        real = credit_allocation.allocate_pro_rata
+        real = credit_room.allocate_pro_rata
 
         def short_unless_released(order, amount, **kwargs):
             if kwargs.get("settled_only") or kwargs.get("released"):
@@ -1506,7 +1507,7 @@ class TestTheLinesWriteTheirOwnAllocation:
             api.fail_with = None
             with (
                 patch.object(
-                    credit_allocation,
+                    credit_room,
                     "allocate_pro_rata",
                     short_unless_released,
                 ),
@@ -1516,7 +1517,7 @@ class TestTheLinesWriteTheirOwnAllocation:
             # Short with every claim released too: a final refusal.
             with (
                 patch.object(
-                    credit_allocation,
+                    credit_room,
                     "allocate_pro_rata",
                     lambda *_a, **_k: {},
                 ),

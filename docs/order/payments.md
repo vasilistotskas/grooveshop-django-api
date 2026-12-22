@@ -391,7 +391,7 @@ and the merchant must pay the customer another way: docs.stripe.com/refunds).
   never counted (nothing to reverse) is logged and ignored. The refund row it
   reverses is found by the same refund id (`handle_stripe_refund_made` books
   under it), so the credit it would have owed is freed
-  (`credit_allocation.free_reversed`) and the overcharge flag re-derived, both
+  (`credit_allocation.reversals.free_reversed`) and the overcharge flag re-derived, both
   in `book_refund_reversal`.
 - `refunded`, `refunded_on`, `balances` and `left_on` subtract a reversal, so
   the money is refundable again, and `refund_status` derives `payment_status`

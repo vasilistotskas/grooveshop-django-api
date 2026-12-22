@@ -97,11 +97,13 @@ from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from loyalty.enum import TransactionType
 from loyalty.models.transaction import PointsTransaction
-from order.accounting import credit_allocation
 from order.accounting.chargebacks import (
     ChargebackDecisionError,
     decide_chargebacks,
 )
+from order.accounting.credit_allocation import allocation as credit_allocation
+from order.accounting.credit_allocation import blockers as credit_blockers
+from order.accounting.credit_allocation import records as credit_records
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.taxation import ChargeKind, order_vat_lines
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -1444,7 +1446,7 @@ def test_a_refund_reversed_after_the_receipt_netted_it_is_flagged():
 
     assert Invoice.objects.get(order=order).total.amount == Decimal("60.00")
     assert _credited_total(order) == ZERO
-    [row] = credit_allocation.understated_orders()
+    [row] = credit_blockers.understated_orders()
     assert row.understated == Decimal("40.00")
     assert OrderHistory.objects.filter(
         order=order, new_value__note__icontains="short of the goods"
@@ -1462,9 +1464,9 @@ def test_staff_acknowledge_a_receipt_left_short():
     order = _receipt_netted_then_reversed()
     staff = UserAccountFactory(is_staff=True, is_superuser=True)
 
-    assert credit_allocation.acknowledge_uncovered(order, user=staff) == 1
+    assert credit_blockers.acknowledge_uncovered(order, user=staff) == 1
 
-    assert not credit_allocation.uncovered_orders().exists()
+    assert not credit_blockers.uncovered_orders().exists()
     assert (
         OrderHistory.objects.filter(
             order=order, new_value__note__icontains="short of"
@@ -1490,7 +1492,7 @@ def test_a_reversal_inside_the_duplicate_leaves_the_receipt_alone():
             order, charge=dup, amount=_eur("100.00"), reference="re_d5"
         )
 
-    assert not credit_allocation.uncovered_orders().exists()
+    assert not credit_blockers.uncovered_orders().exists()
     assert Invoice.objects.get(order=order).total.amount == Decimal("100.00")
 
 
@@ -1530,7 +1532,7 @@ def test_a_claim_made_before_the_duplicate_leaves_the_duplicate_whole():
         provider_reference="re_dash", kind=PaymentTransactionKind.REFUND
     )
     assert not credit_allocation.undecided(order)
-    assert credit_allocation.allocation_of(refund=dash) == {}
+    assert credit_records.allocation_of(refund=dash) == {}
     assert CreditAllocation.objects.filter(refund=dash).count() == 1
 
 
@@ -1573,7 +1575,7 @@ def test_a_reversal_comes_off_the_duplicate_part_of_a_refund_first():
         provider_reference="re_dash", kind=PaymentTransactionKind.REFUND
     )
     assert not credit_allocation.undecided(order)
-    assert credit_allocation.allocation_of(refund=dash) == {
+    assert credit_records.allocation_of(refund=dash) == {
         Decimal(24): Decimal("10.00")
     }
 

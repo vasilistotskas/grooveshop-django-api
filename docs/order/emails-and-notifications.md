@@ -435,8 +435,8 @@ store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`: a JSON list of hours after the
 visit, up to five rising whole numbers from 1 to 168
 (`cart.setting_validators.validate_reminder_hours_setting`). **`[]`, the default,
 is off**: a store switches the reminder on by saving a list (`[1, 24]`: one email
-after an hour, one after a day), and until then no visit and no address is
-recorded. `src/cart/reminder_switch.py` says whether the store sends any, and
+after an hour, one after a day). Until then no visit is recorded by itself, and a
+guest's tick (below) is kept with its time alone, never the address. `src/cart/reminder_switch.py` says whether the store sends any, and
 `src/cart/checkout_reminder.py` holds every other rule;
 `order.tasks.send_checkout_abandonment_emails` sends what is due, hourly.
 

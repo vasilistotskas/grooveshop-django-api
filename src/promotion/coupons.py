@@ -85,7 +85,11 @@ class CouponService:
         is not brought along. The caller holds the row lock of both carts.
         """
         offered = CartPromotionCode.objects.filter(cart=source)
-        if not PromotionEngine.is_enabled() or not offered.exists():
+        if (
+            not PromotionEngine.is_enabled()
+            or not offered.exists()
+            or not target.items.exists()
+        ):
             return
         own = CartPromotionCode.objects.filter(cart=target)
         # The prices its owner pays, as every other reader of the cart.
@@ -100,10 +104,9 @@ class CouponService:
 
     @staticmethod
     def _refuses_order(cart: Cart) -> bool:
-        """Whether an order of *cart* would be refused for its code, or that
-        cannot be said."""
+        """Whether an order of *cart* would be refused for its code."""
         result = PromotionEngine.evaluate(cart, user=cart.user)
-        return bool(result.blocking_rejections) or not result.codes
+        return bool(result.blocking_rejections)
 
     @classmethod
     def remove(cls, cart) -> None:

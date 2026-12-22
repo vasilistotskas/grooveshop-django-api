@@ -42,7 +42,6 @@ from shipping_acs.models import AcsShipment
 from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.models import BoxNowShipment
-from tests.integration.order.test_receipt_with_movement import _notes
 from tests.integration.order.test_return_receipt import (
     _a_while_ago,
     _acs_reports,
@@ -52,6 +51,9 @@ from tests.integration.order.test_return_receipt import (
     _shipped_boxnow,
 )
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.receipt_movement import (
+    order_notes,
+)
 
 pytestmark = [
     pytest.mark.django_db,
@@ -118,7 +120,7 @@ class TestItsRetailReceiptIsCanceled:
             f"Return receipt {receipt.return_number} was not sent to myDATA: "
             f"receipt {invoice.invoice_number}, whose parcel it returns, was "
             "canceled there first."
-        ) in _notes(order)
+        ) in order_notes(order)
         assert not ReturnReceipt.objects.to_check().exists()
         _a_while_ago(receipt, hours=48)
         with commit():
@@ -157,7 +159,7 @@ class TestItsRetailReceiptIsCanceled:
         assert receipt.mydata_mark == 400000000000999
         assert receipt.movement_close_code == "RECEIPT"
         assert aade.close_asked == []
-        [note] = [n for n in _notes(order) if "did not close" in n]
+        [note] = [n for n in order_notes(order) if "did not close" in n]
         assert note.endswith(
             f"Cancel return receipt {receipt.return_number} in myDATA too, "
             "from its own page under Return Receipts."
@@ -252,7 +254,7 @@ class TestCancelingTheRetailReceipt:
             f"{invoice.invoice_number} was not canceled in myDATA: return "
             f"receipt {receipt.return_number} names it. Cancel the return "
             "receipt in myDATA first."
-        ) in _notes(order)
+        ) in order_notes(order)
 
     def test_one_aade_may_hold_refuses_it_too(self, aade, unanswered):
         order, _invoice, _receipt = unanswered
@@ -331,7 +333,7 @@ class TestCancelingAReturnReceipt:
         assert (
             f"{receipt.return_number} cancelled in myDATA (cancellation "
             f"MARK={receipt.mydata_cancellation_mark})"
-        ) in _notes(order)
+        ) in order_notes(order)
 
     def test_a_lost_answer_does_not_lock_the_retail_receipt(
         self, aade, returned
@@ -342,7 +344,7 @@ class TestCancelingAReturnReceipt:
         aade.lose_cancel_answers = True
         with patch.object(cancel_mydata_return, "max_retries", 0):
             assert cancel_mydata_return(receipt.pk) is False
-        assert any("Cancel it again" in note for note in _notes(order))
+        assert any("Cancel it again" in note for note in order_notes(order))
         aade.lose_cancel_answers = False
 
         assert cancel_mydata_return(receipt.pk) is True
@@ -370,7 +372,7 @@ class TestCancelingAReturnReceipt:
             assert issue_return_receipt(order.pk) is None
 
         assert len(aade.returns) == 1
-        [note] = [n for n in _notes(order) if "To issue another" in n]
+        [note] = [n for n in order_notes(order) if "To issue another" in n]
         assert "was canceled in myDATA" in note
 
         with commit():
@@ -446,7 +448,7 @@ class TestOneThatIsOwed:
                 else:
                     _mark(order, OrderStatus.RETURNED)
 
-            [note] = [n for n in _notes(order) if "eturn receipt" in n]
+            [note] = [n for n in order_notes(order) if "eturn receipt" in n]
             assert "This store issues its documents by hand" in note
             assert [o.pk for o in self._owed()] == [order.pk]
 

@@ -116,6 +116,27 @@ def returns_in_force(db, settings):
 
 
 @pytest.fixture
+def no_weasyprint():
+    """For tests where the PDF's bytes are not under test."""
+    with patch(
+        "order.accounting.receipt_render.render_pdf_bytes",
+        return_value=b"%PDF-1.4 test",
+    ):
+        yield
+
+
+@pytest.fixture
+def dispatch_point():
+    """The store's dispatch point and its seller's details, written as its
+    setting rows."""
+    for name, value in (LOADING | SELLER).items():
+        Setting.objects.update_or_create(
+            name=name,
+            defaults={"value_type": "string", "value_string": value},
+        )
+
+
+@pytest.fixture
 def receipt_render_and_site(settings):
     """The platform's addresses a receipt and its emails print, with the
     PDF render stubbed."""

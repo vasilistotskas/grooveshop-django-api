@@ -53,17 +53,17 @@ from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.services.tracking import AcsTracking
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
 from shipping_boxnow.services.tracking import BoxNowTracking
-from tests.integration.order.test_receipt_with_movement import (
-    _acs_order,
-    _issue,
-    _notes,
-    _paid_order,
-    _registered_cod_receipt,
-    _staff_cancel,
-    _unanswered,
-)
 from tests.utils.concurrency import race
 from tests.utils.mydata import LOADING, FakeAade, mydata_enabled
+from tests.utils.receipt_movement import (
+    acs_order,
+    issue_receipt_of,
+    order_notes,
+    paid_order,
+    registered_cod_receipt,
+    staff_cancel,
+    unanswered_with_movement,
+)
 
 pytestmark = [
     pytest.mark.django_db,
@@ -135,8 +135,8 @@ def _boxnow_poll(shipment, event: str) -> None:
 
 def _shipped_acs(django_capture_on_commit_callbacks):
     """A paid ACS order on its way, its receipt registered with movement."""
-    order = _acs_order()
-    invoice = _issue(order, django_capture_on_commit_callbacks)
+    order = acs_order()
+    invoice = issue_receipt_of(order, django_capture_on_commit_callbacks)
     assert invoice.mydata_mark is not None
     with django_capture_on_commit_callbacks(execute=True):
         OrderLifecycleService.update_order_status(order, OrderStatus.SHIPPED)
@@ -144,7 +144,7 @@ def _shipped_acs(django_capture_on_commit_callbacks):
 
 
 def _shipped_boxnow(django_capture_on_commit_callbacks):
-    order = _paid_order("boxnow")
+    order = paid_order("boxnow")
     BoxNowLockerFactory(
         external_id=LOCKER,
         address_line_1="ΛΕΩΦΟΡΟΣ ΚΗΦΙΣΙΑΣ 155",
@@ -154,7 +154,7 @@ def _shipped_boxnow(django_capture_on_commit_callbacks):
     shipment = BoxNowShipmentFactory(
         order=order, with_parcel=True, locker_external_id=LOCKER
     )
-    invoice = _issue(
+    invoice = issue_receipt_of(
         Order.objects.get(pk=order.pk), django_capture_on_commit_callbacks
     )
     assert invoice.mydata_mark is not None
@@ -210,7 +210,7 @@ class TestTheCarrierBringsTheParcelBack:
         assert receipt.movement_closed_at is not None
         order.refresh_from_db()
         assert order.status == OrderStatus.RETURNED
-        [note] = [n for n in _notes(order) if "eturn receipt" in n]
+        [note] = [n for n in order_notes(order) if "eturn receipt" in n]
         assert note == (
             f"Return receipt {receipt.return_number} registered with myDATA "
             f"(MARK={receipt.mydata_mark}, for the parcel of receipt "
@@ -251,7 +251,7 @@ class TestTheCarrierBringsTheParcelBack:
         assert order.status == OrderStatus.RETURNED
         assert aade.returns == []
         assert not ReturnReceipt.objects.exists()
-        [note] = [n for n in _notes(order) if "No return receipt" in n]
+        [note] = [n for n in order_notes(order) if "No return receipt" in n]
         assert "does not report the parcel as back" in note
 
     def test_an_expired_parcel_is_receipted_when_it_arrives(
@@ -280,7 +280,7 @@ class TestTheCarrierBringsTheParcelBack:
             _mark(order, OrderStatus.RETURNED)
 
         assert aade.returns == []
-        assert any("No return receipt" in note for note in _notes(order))
+        assert any("No return receipt" in note for note in order_notes(order))
 
 
 class TestStaffSayTheParcelIsBack:
@@ -329,7 +329,7 @@ class TestAReturnAfterTheDelivery:
             _mark(order, OrderStatus.RETURNED)
 
         assert aade.returns == []
-        assert not any("eturn receipt" in note for note in _notes(order))
+        assert not any("eturn receipt" in note for note in order_notes(order))
 
     def test_an_order_whose_carrier_alone_knows_of_the_delivery(
         self, aade, commit, django_capture_on_commit_callbacks
@@ -356,7 +356,7 @@ class TestAReturnAfterTheDelivery:
             _boxnow_webhook(shipment, "returned")
 
         assert aade.returns == []
-        [note] = [n for n in _notes(order) if "return receipt" in n]
+        [note] = [n for n in order_notes(order) if "return receipt" in n]
         assert "marked as delivered" in note
 
 
@@ -367,7 +367,7 @@ class TestBesideTheCreditDocument:
     def test_the_return_first_then_the_settlement_credit(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
-        order, invoice = _registered_cod_receipt(
+        order, invoice = registered_cod_receipt(
             django_capture_on_commit_callbacks
         )
         with commit():
@@ -411,7 +411,7 @@ class TestBesideTheCreditDocument:
     def test_a_refused_return_receipt_never_holds_the_credit(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
-        order, _invoice = _registered_cod_receipt(
+        order, _invoice = registered_cod_receipt(
             django_capture_on_commit_callbacks
         )
         with commit():
@@ -495,7 +495,7 @@ class TestWhoOwesOne:
         """One issued before the store set its dispatch point declares no
         movement, so there is none to return."""
         Setting.objects.filter(name__in=LOADING).delete()
-        order = _acs_order()
+        order = acs_order()
         with commit():
             _mark(order, OrderStatus.SHIPPED)
         invoice = Invoice.objects.get(order=order)
@@ -511,10 +511,10 @@ class TestWhoOwesOne:
         self, aade, commit, django_capture_on_commit_callbacks
     ):
         """The order stays CANCELED; the parcel comes back all the same."""
-        order, invoice = _registered_cod_receipt(
+        order, invoice = registered_cod_receipt(
             django_capture_on_commit_callbacks
         )
-        _staff_cancel(
+        staff_cancel(
             order,
             django_capture_on_commit_callbacks,
             side_effect=CarrierError("voucher on a pickup list"),
@@ -534,10 +534,10 @@ class TestWhoOwesOne:
         """While the cancel is undecided the receipt may still be canceled in
         myDATA. Once the courier says it could not stop the parcel, the
         receipt stands and the return that came in meanwhile is issued."""
-        order, invoice = _registered_cod_receipt(
+        order, invoice = registered_cod_receipt(
             django_capture_on_commit_callbacks
         )
-        _staff_cancel(
+        staff_cancel(
             order,
             django_capture_on_commit_callbacks,
             side_effect=CarrierUnavailableError("ACS is down"),
@@ -574,8 +574,8 @@ class TestWhoOwesOne:
     ):
         """myDATA was unreachable from the pickup until after the return: the
         return waits for the MARK it names, then goes at once."""
-        order = _acs_order()
-        _unanswered(order, django_capture_on_commit_callbacks)
+        order = acs_order()
+        unanswered_with_movement(order, django_capture_on_commit_callbacks)
         down = patch(
             "order.accounting.mydata.client.MyDataClient.send_invoices",
             side_effect=MyDataTransportError("connection refused"),
@@ -600,7 +600,7 @@ class TestOncePerParcel:
     @pytest.mark.django_db(transaction=True)
     def test_racing_reports_create_one_row_and_one_number(self, settings):
         with mydata_enabled(), FakeAade():
-            order = _acs_order()
+            order = acs_order()
             invoice = Invoice.objects.create(
                 order=order,
                 invoice_number="INV-2027-000001",
@@ -694,7 +694,7 @@ class TestWhenAadeRefusesOrDoesNotAnswer:
         assert (
             f"myDATA rejected {receipt.return_number}: 205 movePurpose is "
             "forbidden for this invoice type"
-        ) in _notes(order)
+        ) in order_notes(order)
         assert aade.close_asked == []
 
         # Staff press the order's action again, once it is dealt with.
@@ -762,7 +762,7 @@ class TestClosingTheMovement:
         receipt = ReturnReceipt.objects.get(order=order)
         assert receipt.movement_closed_at is None
         assert receipt.movement_close_code == code
-        told = [n for n in _notes(order) if "did not close" in n]
+        told = [n for n in order_notes(order) if "did not close" in n]
         assert len(told) == 1
         assert "asked again automatically" in told[0]
         # Not asked at every sweep: the courier needs hours, not minutes.
@@ -776,7 +776,7 @@ class TestClosingTheMovement:
         receipt.refresh_from_db()
         assert receipt.movement_closed_at is None
         # The same answer again is no news.
-        assert [n for n in _notes(order) if "did not close" in n] == told
+        assert [n for n in order_notes(order) if "did not close" in n] == told
 
         _a_while_ago(receipt, hours=7)
         with commit():
@@ -803,7 +803,7 @@ class TestClosingTheMovement:
         assert (
             f"The movement of receipt {invoice.invoice_number} was closed in "
             "myDATA already when its return was declared (826)."
-        ) in _notes(order)
+        ) in order_notes(order)
 
     @pytest.mark.parametrize(
         ("refusal", "code"),
@@ -821,7 +821,7 @@ class TestClosingTheMovement:
 
         receipt = ReturnReceipt.objects.get(order=order)
         assert receipt.movement_close_code == code
-        [note] = [n for n in _notes(order) if "did not close" in n]
+        [note] = [n for n in order_notes(order) if "did not close" in n]
         assert "It is not asked again automatically" in note
         assert list(ReturnReceipt.objects.to_check()) == [receipt]
         _a_while_ago(receipt, hours=48)
@@ -874,7 +874,9 @@ class TestClosingTheMovement:
         receipt = ReturnReceipt.objects.get(order=order)
         assert receipt.movement_close_code == "NO_QR"
         assert aade.close_asked == []
-        assert any("no myDATA QR address" in note for note in _notes(order))
+        assert any(
+            "no myDATA QR address" in note for note in order_notes(order)
+        )
         assert list(ReturnReceipt.objects.to_check()) == [receipt]
 
     def test_a_missing_qr_address_is_read_from_aades_listing(

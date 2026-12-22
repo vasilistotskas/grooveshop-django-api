@@ -12437,6 +12437,12 @@ msgstr "Προϊόντα προς εμφάνιση δίπλα στο προϊό�
 msgid "Profile"
 msgstr "Προφίλ"
 
+msgid "Profile photo removal"
+msgstr "Αφαίρεση φωτογραφίας προφίλ"
+
+msgid "Profile photo removals"
+msgstr "Αφαιρέσεις φωτογραφιών προφίλ"
+
 msgid "Profit"
 msgstr "Κέρδος"
 

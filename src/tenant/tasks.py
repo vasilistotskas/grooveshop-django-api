@@ -317,6 +317,15 @@ def fanout_erase_late_carrier_data():
     )
 
 
+# Erasure is owed by every store, so it reaches SUSPENDED tenants too.
+@celery_app.task(base=TenantTask)
+def fanout_remove_profile_photos():
+    return run_for_all_tenants(
+        "user.tasks.remove_profile_photos",
+        include_suspended=True,
+    )
+
+
 # A retention sweep like the ones above, so it reaches SUSPENDED tenants
 # too: an unconfirmed signup past its window is personal data kept
 # without consent, whatever the store's billing state.

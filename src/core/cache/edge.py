@@ -40,7 +40,7 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import NotRequired, TypedDict
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import requests
 from django.conf import settings
@@ -75,6 +75,8 @@ PURGE_DELAY_SECONDS = 30
 
 _API = "https://api.cloudflare.com/client/v4/zones/{zone_id}/purge_cache"
 _TIMEOUT_SECONDS = 10
+#: Cloudflare's cap on the prefixes of one purge request.
+_MAX_PREFIXES_PER_PURGE = 100
 
 
 def tenant_tag(schema_name: str) -> str:
@@ -220,6 +222,26 @@ def tenant_media_purges(tenant) -> list[MediaPurge]:
                 "token_ciphertext": encrypt_value(tenant.cloudflare_api_token),
             }
         )
+    return purges
+
+
+def file_media_purges(tenant, names: Sequence[str]) -> list[MediaPurge]:
+    """``tenant_media_purges`` narrowed to the images made from *names*
+    (storage names, ``uploads/...``).
+
+    An image's URL goes on past its file's path, so that path is the prefix
+    of all its sizes; it is encoded as the storefront writes it
+    (``encodeURIComponent``). Each zone takes one request: more files than
+    one holds purge all of the store's images there instead.
+    """
+    paths = [quote(name, safe="/!*'()") for name in names]
+    purges = tenant_media_purges(tenant)
+    for purge in purges:
+        narrowed = [
+            f"{store}{path}" for store in purge["prefixes"] for path in paths
+        ]
+        if len(narrowed) <= _MAX_PREFIXES_PER_PURGE:
+            purge["prefixes"] = narrowed
     return purges
 
 

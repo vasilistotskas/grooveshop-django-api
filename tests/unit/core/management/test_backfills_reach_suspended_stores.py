@@ -109,6 +109,8 @@ INCLUDE_SUSPENDED_STORES = {
     # Its rows are the store's own data: activation re-syncs the indexes
     # from them, so a store suspended through the backfill needs them.
     "rebuild_page_text": True,
+    # Erasure of the store's own files, owed by every store.
+    "remove_orphaned_profile_photos": True,
     # Meilisearch is a service called per store.
     "meilisearch_apply_settings": False,
     "meilisearch_drop": False,

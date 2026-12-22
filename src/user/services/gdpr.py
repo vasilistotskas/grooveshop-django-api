@@ -14,9 +14,9 @@ Two responsibilities:
   severed. Everything else cascades naturally when the ``UserAccount``
   row is hard-deleted.
 
-Both functions are side-effect pure in isolation: no emails, no
-Celery, no request-layer concerns. The tasks in ``src/user/tasks.py``
-orchestrate those.
+Neither function sends mail or touches the request layer; the tasks in
+``src/user/tasks.py`` orchestrate those. Deleting the account records its
+profile photo for removal after the commit (``user.services.photo_removal``).
 """
 
 from __future__ import annotations
@@ -90,11 +90,9 @@ def get_export_location() -> str:
     """Return the filesystem directory where GDPR export JSONs live.
 
     Uses the private-media tree (``PRIVATE_MEDIA_ROOT`` or
-    ``MEDIA_ROOT + "_private"``) so the celery worker and backend pods
-    share a writable volume — in the K8s deployment ``mediafiles_private``
-    is the only PVC mounted into both containers. Using the public
-    ``MEDIA_ROOT`` would fail: that path is a container-local, read-only
-    directory on the worker.
+    ``MEDIA_ROOT + "_private"``): a bundle must never be under the public
+    ``MEDIA_ROOT``, which is served. The celery worker and backend pods
+    share that volume.
 
     Matches the pattern used by ``order.models.invoice`` for PDFs.
 
@@ -580,7 +578,7 @@ def remove_bundle(rel_path: str) -> bool:
     return True
 
 
-def _lock_account(user_id: int) -> bool:
+def lock_account(user_id: int) -> bool:
     """Lock the account until the transaction ends; whether it is still there.
 
     Which of a user's exports is wanted is decided in two places, the request
@@ -615,7 +613,7 @@ def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
         .values_list("user_id", flat=True)
         .first()
     )
-    if user_id is None or not _lock_account(user_id):
+    if user_id is None or not lock_account(user_id):
         return None
     export = UserDataExport.objects.select_related("user").get(pk=export_id)
     if UserDataExport.objects.filter(
@@ -759,7 +757,7 @@ def request_export(user) -> tuple[UserDataExport, bool]:
     """The export *user* gets for asking now, and whether it is a new one
     whose task is still to be queued: the one in progress answers a second
     request. A dead one is marked ``FAILED`` first and never blocks."""
-    _lock_account(user.pk)
+    lock_account(user.pk)
     # One limit for both: every unfinished export is dead or in flight.
     limit = stuck_before()
     fail_stuck_exports(limit, user=user)
@@ -782,7 +780,7 @@ def _delete_export_files(user) -> int:
     unreferenced personal data behind.
     """
     removed = 0
-    _lock_account(user.pk)
+    lock_account(user.pk)
     # Locked until the erasure commits: a task compiling an export right now
     # then finds the row gone and writes nothing (``store_export``).
     for export in UserDataExport.objects.select_for_update().filter(user=user):

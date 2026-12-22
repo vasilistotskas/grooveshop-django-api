@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import uuid
+from pathlib import PurePosixPath
+
 from django.conf import settings
 from django.contrib.auth.models import (
     AbstractBaseUser,
@@ -23,6 +26,19 @@ from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
+
+#: Where a store keeps the photos uploaded for its accounts. A file here
+#: belongs to the account that shows it and to nothing else, so it is removed
+#: with it (``user.services.photo_removal``).
+USER_PHOTO_FOLDER = "uploads/users"
+
+
+def user_photo_upload_to(instance: UserAccount, filename: str) -> str:
+    """A random name: one freed by a removal is never taken by another
+    person's photo, which caches holding the old URL would confuse, and no
+    name of a person is written into a URL."""
+    suffix = PurePosixPath(filename).suffix.lower()
+    return f"{USER_PHOTO_FOLDER}/{uuid.uuid4().hex}{suffix}"
 
 
 class UserAccount(
@@ -109,7 +125,7 @@ class UserAccount(
     )
     image = ImageAndSvgField(
         _("Image"),
-        upload_to="uploads/users/",
+        upload_to=user_photo_upload_to,
         blank=True,
         null=True,
         width_field="image_width",

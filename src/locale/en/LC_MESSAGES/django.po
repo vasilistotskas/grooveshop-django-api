@@ -19478,8 +19478,8 @@ msgstr "Wrong item sent"
 msgid "XML export successful."
 msgstr "XML export successful."
 
-msgid "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
-msgstr "XML sitemap, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgid "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
+msgstr "XML sitemaps, RSS, llms.txt and the OG image cache. Purged when a post, product, category or content page changes or goes live."
 
 msgid "Xpress Point"
 msgstr "Xpress Point"

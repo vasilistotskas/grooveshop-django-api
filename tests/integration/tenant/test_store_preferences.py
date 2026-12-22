@@ -9,8 +9,10 @@ a default of its own for one.
 from __future__ import annotations
 
 import pytest
+from django.contrib import admin
 from extra_settings.models import Setting
 
+from admin.system import SettingAdmin
 from core.store_settings import declared_default
 from tenant.features import (
     CHECKOUT_REMINDERS,
@@ -91,3 +93,22 @@ def test_blog_faq_first_open_is_off_by_default():
     data = TenantConfigSerializer(store_tenant("preference_store")).data
 
     assert data["preferences"]["blog_faq_first_open"] is False
+
+
+def test_news_sitemap_is_off_by_default():
+    Setting.objects.filter(name="NEWS_SITEMAP_ENABLED").delete()
+    data = TenantConfigSerializer(store_tenant("news_store")).data
+    assert data["preferences"]["news_sitemap"] is False
+
+
+def test_news_sitemap_follows_the_blog_plan(bind_tenant_and_schema, rf):
+    tenant = store_tenant("news_store", blog_enabled=False)
+    bind_tenant_and_schema(tenant)
+    switch_store_settings(NEWS_SITEMAP_ENABLED=True)
+    model_admin = SettingAdmin(Setting, admin.site)
+    for enabled in (False, True):
+        tenant.blog_enabled = enabled
+        rows = model_admin.get_queryset(rf.get("/"))
+        assert rows.filter(name="NEWS_SITEMAP_ENABLED").exists() is enabled
+        data = TenantConfigSerializer(tenant).data
+        assert data["preferences"]["news_sitemap"] is enabled

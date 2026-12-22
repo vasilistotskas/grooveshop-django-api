@@ -17,6 +17,7 @@ from unfold.contrib.filters.admin import DropdownFilter
 from unfold.decorators import display
 
 from admin.base import BaseModelAdmin
+from admin.features import store_features
 from admin.mixins import (
     IsSuperuserOnlyModelAdmin,
     StripeMirrorModelAdmin,
@@ -108,6 +109,7 @@ SETTING_CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
             "ACCOUNT_REVIEWS_",
             "PRODUCT_REVIEWS_",
             "BLOG_",
+            "NEWS_SITEMAP_",
             "FAVOURITES_",
             "NEWSLETTER_",
             "FEEDBACK_",
@@ -226,6 +228,12 @@ class SettingAdmin(BaseModelAdmin):
     list_display_links = ["name_display"]
     list_filter = [SettingCategoryFilter, "value_type"]
     search_fields = ["name", "description"]
+
+    def get_queryset(self, request):
+        rows = super().get_queryset(request)
+        if not store_features(request).live("blog"):
+            return rows.exclude(name="NEWS_SITEMAP_ENABLED")
+        return rows
 
     def has_delete_permission(self, request, obj=None):
         """A setting the platform declares is not the merchant's to delete:

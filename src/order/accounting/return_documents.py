@@ -27,8 +27,8 @@ receipt still in force. A canceled order cannot be marked as returned.
 * A return after the delivery. An order that was ever delivered, by its
   history or by its carrier, moves goods back in a movement of its own, not
   the receipt's, and its money side is the credit document alone.
-* A parcel that is not with the store: lost, missing, or expired at its
-  pickup point and still to be brought back. The order is RETURNED by then,
+* A parcel that is not with the store: on its way back, lost, missing, or
+  expired at its pickup point. The order is RETURNED by then,
   so its notes say why no return receipt was issued. The carrier's report
   that the parcel is back issues it, or staff do once they have it.
 * A parcel that never left: BOX NOW cancels one only before the pickup. For a
@@ -223,9 +223,9 @@ def request_return_receipt(order_id: int) -> None:
 #: not issued, by where its parcel is.
 _WHY_NONE = {
     _Parcel.NOT_WITH_THE_STORE: (
-        "No return receipt (10.2) was issued in myDATA: the carrier reports "
-        "the parcel as lost, missing or not collected, not as back in the "
-        "store. It is issued when the carrier reports the return. If the "
+        "No return receipt (10.2) was issued in myDATA yet: the carrier does "
+        "not report the parcel as back in the store (it is on its way back, "
+        "or lost or missing). It is issued when the carrier does. If the "
         'parcel is already in the store, press "Record returned parcel '
         '(myDATA)".'
     ),
@@ -325,7 +325,9 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
     :func:`return_receipt_refusal` as a query, for the dashboard and the
     order list. In a store that issues by hand it is how they are found; in
     any other, one means that something was missed. One that staff canceled
-    in myDATA is not owed."""
+    in myDATA is not owed. None before the duty starts."""
+    if timezone.localdate() < settings.MYDATA_RETURN_RECEIPTS_FROM:
+        return Order.objects.none()
     marked_returned = Q(status__in=_RETURNED_STATUSES) & Exists(
         OrderHistory.objects.status_changes().filter(
             order=OuterRef("pk"),

@@ -28,6 +28,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from core.models import TimeStampMixinModel, UUIDModel
 from order.models.invoice import MyDataRegistration, MyDataStatus
 lazy from order.accounting.mydata.types import (
+    ERROR_DUPLICATE_UID,
     ERROR_NO_ANSWER,
     ERRORS_COURIER_HAS_NOT_DECLARED,
 )
@@ -72,7 +73,8 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
 
     def held_by_aade(self):
         """The live ones AADE registered, or may have: a send of theirs has
-        no answer that decides it."""
+        no answer that decides it, or AADE answered that it holds the uid
+        (228) and its MARK was not found."""
         return self.live().filter(
             models.Q(mydata_mark__isnull=False)
             | models.Q(mydata_unanswered_since__isnull=False)
@@ -80,6 +82,7 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
                 mydata_status=MyDataStatus.SUBMITTED,
                 mydata_error_code__in=["", ERROR_NO_ANSWER],
             )
+            | models.Q(mydata_error_code=ERROR_DUPLICATE_UID)
         )
 
     def movement_open(self):

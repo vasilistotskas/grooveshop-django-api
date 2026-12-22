@@ -26,9 +26,9 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason, RetailCredit
 from order.tasks.fiscal import (
     _cancel_claim_key,
-    _settle_claim_key,
     cancel_mydata_credit,
     cancel_mydata_invoice,
+    receipt_claim_key,
 )
 from tests.utils.mydata import FakeAade, issuable, mydata_enabled, registered
 
@@ -107,8 +107,8 @@ class TestTheClaim:
 
     def test_the_receipt_cancel_and_the_settle_share_the_claim(self):
         order, invoice = _receipt()
-        assert _cancel_claim_key(order, invoice) == _settle_claim_key(order.id)
-        claim = _held(_settle_claim_key(order.id))
+        assert _cancel_claim_key(order, invoice) == receipt_claim_key(order.id)
+        claim = _held(receipt_claim_key(order.id))
 
         try:
             with mydata_enabled(), FakeAade() as aade:
@@ -122,7 +122,7 @@ class TestTheClaim:
     def test_a_credit_has_a_claim_of_its_own(self):
         credit = _credit()
 
-        assert _cancel_claim_key(credit.order, credit) != _settle_claim_key(
+        assert _cancel_claim_key(credit.order, credit) != receipt_claim_key(
             credit.order.id
         )
 

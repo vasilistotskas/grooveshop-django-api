@@ -201,7 +201,10 @@ class ReturnReceiptAdmin(BaseModelAdmin):
     def movement_label(self, obj):
         if obj.movement_closed_at is not None:
             return "closed", _("Closed")
-        return "open", _("Open")
+        if obj.mydata_status == MyDataStatus.CONFIRMED:
+            return "open", _("Open")
+        # Not registered, or canceled: there is no movement to close.
+        return None
 
     def has_cancel_in_mydata_permission(self, request, object_id=None) -> bool:
         """Who may cancel a return receipt in myDATA: the rule of the credit

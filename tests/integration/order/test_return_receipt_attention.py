@@ -9,6 +9,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from celery.exceptions import Retry
 from django.contrib.admin.sites import AdminSite
 from django.utils import timezone
 
@@ -160,6 +161,27 @@ class TestItsRetailReceiptIsCanceled:
         )
         assert list(ReturnReceipt.objects.to_check()) == [receipt]
 
+    def test_one_aade_says_it_holds_is_never_withdrawn(
+        self, aade, commit, unanswered
+    ):
+        """228 without its MARK in AADE's listing: only staff can settle it."""
+        order, invoice, receipt = unanswered
+        ReturnReceipt.objects.filter(pk=receipt.pk).update(
+            mydata_status=MyDataStatus.REJECTED,
+            mydata_error_code="228",
+            mydata_unanswered_since=None,
+        )
+        assert cancel_mydata_invoice(order.pk) is False
+        assert aade.cancelled == []
+        _canceled_in_mydata(invoice)
+        _a_while_ago(receipt)
+
+        assert send_return_receipt_to_mydata(receipt.pk) is False
+
+        receipt.refresh_from_db()
+        assert receipt.mydata_status == MyDataStatus.REJECTED
+        assert list(ReturnReceipt.objects.to_check()) == [receipt]
+
     def test_a_movement_still_open_is_not_asked_about(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
@@ -197,6 +219,48 @@ class TestCancelingTheRetailReceipt:
         assert cancel_mydata_invoice(order.pk) is False
 
         assert aade.cancelled == []
+
+    def test_it_waits_for_a_return_receipt_being_sent(
+        self, aade, django_capture_on_commit_callbacks
+    ):
+        order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        receipt = _never_sent(order)
+        send, canceled = aade._send, []
+
+        def cancel_meanwhile(xml_bytes):
+            canceled.append(cancel_mydata_invoice(order.pk))
+            return send(xml_bytes)
+
+        with patch(SEND, side_effect=cancel_meanwhile):
+            assert send_return_receipt_to_mydata(receipt.pk) is True
+
+        assert canceled == [False]
+        assert aade.cancelled == []
+
+    def test_a_return_receipt_waits_for_a_cancel_being_sent(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        receipt = _never_sent(order)
+        cancel = aade._cancel
+
+        def send_meanwhile(mark, entity_vat_number=None):
+            with pytest.raises(Retry):
+                send_return_receipt_to_mydata(receipt.pk)
+            return cancel(mark, entity_vat_number)
+
+        with patch(
+            "order.accounting.mydata.client.MyDataClient.cancel_invoice",
+            side_effect=send_meanwhile,
+        ):
+            assert cancel_mydata_invoice(order.pk) is True
+
+        assert aade.returns == []
+        with commit():
+            assert send_return_receipt_to_mydata(receipt.pk) is False
+        receipt.refresh_from_db()
+        assert receipt.mydata_status == MyDataStatus.CANCELED
+        assert aade.cancelled == [invoice.mydata_mark]
 
     def test_it_goes_through_once_the_return_receipt_is_canceled(
         self, aade, returned
@@ -334,6 +398,34 @@ class TestOneThatIsOwed:
             cancel_mydata_return(ReturnReceipt.objects.get(order=order).pk)
             assert self._owed() == []
 
+    def test_nothing_is_owed_before_the_day_it_starts(
+        self, settings, commit, django_capture_on_commit_callbacks
+    ):
+        with mydata_enabled(auto_submit=False), FakeAade():
+            with mydata_enabled():
+                order, _invoice = _shipped_acs(
+                    django_capture_on_commit_callbacks
+                )
+            with commit():
+                _acs_reports(order.acs_shipment, returned=True)
+            assert [o.pk for o in self._owed()] == [order.pk]
+
+            settings.MYDATA_RETURN_RECEIPTS_FROM += timedelta(days=1)
+
+            assert self._owed() == []
+
+    def test_a_parcel_on_its_way_back_is_not_counted_yet(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
+
+        with commit():
+            _acs_reports(order.acs_shipment, returned=True, delivered=False)
+
+        order.refresh_from_db()
+        assert order.status == OrderStatus.RETURNED
+        assert self._owed() == []
+
     @pytest.mark.parametrize(
         "state",
         [
@@ -353,6 +445,20 @@ class TestOneThatIsOwed:
 
         assert not ReturnReceipt.objects.exists()
         assert self._owed() == []
+
+    def test_a_box_now_parcel_staff_marked_as_returned_is_counted(
+        self, commit, django_capture_on_commit_callbacks
+    ):
+        """BOX NOW has said nothing of how it ended."""
+        with mydata_enabled(auto_submit=False), FakeAade():
+            with mydata_enabled():
+                shipment, _invoice = _shipped_boxnow(
+                    django_capture_on_commit_callbacks
+                )
+            with commit():
+                _mark(shipment.order, OrderStatus.RETURNED)
+
+            assert [o.pk for o in self._owed()] == [shipment.order_id]
 
     def test_an_expired_one_is_counted_only_once_it_is_back(
         self, commit, django_capture_on_commit_callbacks

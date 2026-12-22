@@ -658,7 +658,7 @@ def retry_receipts_with_mydata() -> int:
     return len(to_send) + len(to_cancel) + len(credits_to_send) + returns
 
 
-def _settle_claim_key(order_id: int) -> str:
+def receipt_claim_key(order_id: int) -> str:
     return f"mydata:settle_canceled_receipt:{order_id}"
 
 
@@ -710,7 +710,7 @@ def settle_canceled_receipt(order_id: int) -> str:
     Returns what became of the receipt.
     """
     claim = cache.lock(
-        _settle_claim_key(order_id),
+        receipt_claim_key(order_id),
         timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
     )
     if not claim.acquire():
@@ -1115,7 +1115,7 @@ def _cancel_claim_key(order: Order, document) -> str:
     other document has a key of its own, by its kind and id."""
 
     if isinstance(document, Invoice):
-        return _settle_claim_key(order.id)
+        return receipt_claim_key(order.id)
     return f"mydata:cancel:{document._meta.model_name}:{document.pk}"
 
 
@@ -1137,8 +1137,8 @@ def cancel_registered_document(task, order: Order, document) -> bool:
     )
     if not claim.acquire():
         logger.warning(
-            "myDATA cancellation of %s (order #%s) skipped - a cancel is "
-            "already running",
+            "myDATA cancellation of %s (order #%s) skipped - a cancel, or "
+            "the send of its return receipt, is running",
             document.document_number,
             order.id,
         )

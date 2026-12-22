@@ -43,9 +43,9 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 
 | Carrier's state | Outcome | Return receipt |
 |---|---|---|
-| ACS `returned`, BOX NOW `returned` | `RETURNED` | issued, whatever the order's status |
+| ACS `returned` with `returned_flag=1` and `delivery_flag=1`, BOX NOW `returned` | `RETURNED` | issued, whatever the order's status |
 | ACS or BOX NOW `delivered` | `DELIVERED` | none |
-| ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost` | `NOT_BACK` | none yet, and an order note says so |
+| ACS `returned` with `returned_flag=1` alone, ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost`, and any scan after one of them | `NOT_BACK` | none yet, and an order note says so |
 | BOX NOW `canceled` | `NEVER_LEFT` | none, and staff cannot issue one: BOX NOW cancels a parcel only before the pickup |
 | ACS `canceled` | `UNCLEAR` | none by itself: a voucher can be retired before the pickup or on the road, so an order note asks staff to decide |
 | anything else | not said | issued when staff mark the order as returned |
@@ -60,15 +60,20 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 - **RETURNED does not mean the parcel is back.** BOX NOW's `expired` makes the
   order RETURNED when nobody collected it in time. The receipt waits for
   `returned`, by webhook or by the poll, which asks about an expired parcel
-  every `BOXNOW_EXPIRED_POLL_HOURS` (6) until `RETURNED_PARCEL_WATCH_DAYS` after
+  every `RETURNING_PARCEL_POLL_HOURS` (6) until `RETURNED_PARCEL_WATCH_DAYS` after
   its last event. Staff issue it from the order if it never comes.
-- **When ACS says `returned`.** Α.1123/2024 art. 7 par. 6 has the 10.2 issued
-  «κατά την επιστροφή» of the goods, so the state is `returned` only with
-  `returned_flag=1` **and** `delivery_flag=1`, the delivery back. **This is our
-  reading**: ACS documents `returned_flag` as "returned to sender" and does not
-  document the pair, which is how it arrived in production. `returned_flag=1`
-  alone is a parcel on its way back: the shipment keeps its state, the poll goes
-  on, and nothing is issued ([§5.1](shipping-acs.md)).
+- **ACS says `returned` when the parcel turns around**, not when the store has
+  it. Its REST manual (April 2026, tracking summary): first `shipment_status` 6,
+  «προς επιστροφή», and at the end 7, «όταν παραδοθεί στον αποστολέα μαζί με
+  "returned_flag": 1 και "delivery_flag": 1». Production agrees on the first
+  step: every return was first reported with status 6, `returned_flag=1` and
+  `delivery_flag=0`. The order becomes RETURNED then, as always. Α.1123/2024
+  art. 7 par. 6 has the 10.2 issued «κατά την επιστροφή» of the goods, which **we
+  read** as their arrival, so it waits for both flags
+  (`AcsShipment.is_back_in_store`). The poll goes on for it every
+  `RETURNING_PARCEL_POLL_HOURS` (6), for `RETURNED_PARCEL_WATCH_DAYS` after the
+  order's last status. An order note says meanwhile that staff can issue the
+  receipt once they have the parcel ([§5.1](shipping-acs.md)).
 
 Three cases have an answer of their own:
 
@@ -117,11 +122,13 @@ was missed.
   included: staff do, from the order.
 - **The retail receipt cannot be canceled under a live return receipt**, one
   AADE registered or may have. The order's action and the cancel task both
-  refuse and say to cancel the return receipt first.
+  refuse and say to cancel the return receipt first. The two sends share one
+  claim (`fiscal.receipt_claim_key`), so neither starts while the other runs.
 - **A return receipt whose retail receipt was canceled first** is never sent: its
   row is closed as canceled with the code `RECEIPT` and an order note. If an
   earlier send of it went unanswered, its MARK is looked up before that; found,
-  it stands, its movement is not asked about, and staff are told to cancel it.
+  it stands, its movement is not asked about, and staff are told to cancel it. One
+  AADE said it holds (error 228) is never withdrawn.
 
 ## The document
 
@@ -194,9 +201,8 @@ open question ends in one of the answers above, never in silence:
   January 2027.** They are planned values in the XSD, both optional. A refusal
   shows like any receipt's
   ([`fiscal-movement-receipts.md`](fiscal-movement-receipts.md)).
-- **Whether `returned_flag` and `delivery_flag` together mean "back in the
-  store"**, our reading of ACS above. If ACS ever sends the first alone for a
-  parcel that is back, the order stays SHIPPED, the staleness watch mails it
-  ([§5.1](shipping-acs.md)), and staff mark it as returned.
+- **ACS's second step, status 7 with both flags**, is documented but not seen
+  yet: the poll used to end at the first. If it does not come, the order keeps
+  its note and staff record the parcel from the order.
 - **What canceling a receipt answers once the courier scanned the parcel.**
   A refusal sends the receipt the credit path, as today.

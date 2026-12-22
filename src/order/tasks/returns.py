@@ -25,6 +25,7 @@ from order.accounting.mydata import config as mydata_config
 from order.accounting.mydata import service as mydata_service
 from order.accounting.mydata.delivery_return import confirm_delivery_return
 from order.accounting.mydata.types import (
+    ERROR_DUPLICATE_UID,
     ERROR_MOVEMENT_COMPLETED,
     ERROR_NO_ANSWER,
     ERROR_RECEIPT_CANCELED,
@@ -85,24 +86,52 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
     Closing waits for the registration, so a refused return receipt leaves
     the movement open in myDATA, where the goods still are on their way for
     all AADE knows. One whose retail receipt was canceled in myDATA
-    meanwhile is withdrawn instead (:func:`_withdraw`)."""
-    receipt = (
-        ReturnReceipt.objects.select_related("order", "invoice")
-        .filter(pk=receipt_id)
+    meanwhile is withdrawn instead (:func:`_withdraw`).
+
+    The claim of the retail receipt's cancel is held from the read of the
+    rows across the send, so AADE never gets the two at once: whichever runs
+    second sees what the first did. While a cancel holds it this is retried,
+    then left to the sweep."""
+    order_id = (
+        ReturnReceipt.objects.filter(pk=receipt_id)
+        .values_list("order_id", flat=True)
         .first()
     )
-    if receipt is None:
+    if order_id is None:
         logger.error(
             "Could not submit return receipt to myDATA - #%s not found",
             receipt_id,
         )
         return False
+    claim = django_cache.cache.lock(
+        fiscal.receipt_claim_key(order_id),
+        timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
+    )
+    if not claim.acquire():
+        if self.request.retries < self.max_retries:
+            raise self.retry()
+        return False
+    try:
+        return _send_return_receipt(self, receipt_id)
+    finally:
+        try:
+            claim.release()
+        except LockError:
+            logger.warning(
+                "Sending return receipt #%s outlasted its claim", receipt_id
+            )
+
+
+def _send_return_receipt(task: Any, receipt_id: int) -> bool:
+    receipt = ReturnReceipt.objects.select_related("order", "invoice").get(
+        pk=receipt_id
+    )
     if receipt.mydata_mark is None and not _receipt_stands(receipt):
         if not _withdraw(receipt):
             return False
     elif receipt.mydata_mark is None:
         response = fiscal.submit_document_to_mydata(
-            self, receipt.order, receipt
+            task, receipt.order, receipt
         )
         if response is None:
             return False
@@ -226,7 +255,8 @@ def _withdraw(receipt: ReturnReceipt) -> bool:
 
     A send of it that AADE did not answer may have registered it, so its MARK
     is looked up first. Found, it stands until staff cancel it (closing its
-    movement says so); not decided yet, the sweep asks again."""
+    movement says so); not decided yet, the sweep asks again. One AADE says
+    it holds (228) is never withdrawn on a lookup that finds nothing."""
     if ReturnReceipt.objects.held_by_aade().filter(pk=receipt.pk).exists():
         asked_at = timezone.now()
         try:
@@ -236,8 +266,10 @@ def _withdraw(receipt: ReturnReceipt) -> bool:
         if verdict is mydata_service.MarkLookup.FOUND:
             return True
         deadline = receipt.mydata_send_deadline
-        if verdict is mydata_service.MarkLookup.UNKNOWN or (
-            deadline is not None and asked_at < deadline
+        if (
+            verdict is mydata_service.MarkLookup.UNKNOWN
+            or receipt.mydata_error_code == ERROR_DUPLICATE_UID
+            or (deadline is not None and asked_at < deadline)
         ):
             # To the back of the sweep.
             receipt.save(update_fields=["updated_at"])

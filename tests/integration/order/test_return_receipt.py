@@ -35,6 +35,7 @@ from order.models import (
     ReturnReceipt,
 )
 from order.models.invoice import MyDataStatus
+from order.models.retail_credit import CreditReason
 from order.tasks.fiscal import (
     retry_receipts_with_mydata,
     send_invoice_to_mydata,
@@ -48,6 +49,7 @@ from order.tasks.returns import (
 from shipping.exceptions import CarrierError, CarrierUnavailableError
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
+from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.services.tracking import AcsTracking
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
 from shipping_boxnow.services.tracking import BoxNowTracking
@@ -244,7 +246,7 @@ class TestTheCarrierBringsTheParcelBack:
         assert aade.returns == []
         assert not ReturnReceipt.objects.exists()
         [note] = [n for n in _notes(order) if "No return receipt" in n]
-        assert "not as back in the store" in note
+        assert "does not report the parcel as back" in note
 
     def test_an_expired_parcel_is_receipted_when_it_arrives(
         self, aade, commit, django_capture_on_commit_callbacks
@@ -383,6 +385,14 @@ class TestBesideTheCreditDocument:
         item = order.items.get()
         item.refunded_quantity = 1
         item.save(update_fields=["refunded_quantity"])
+        RetailCredit.objects.create(
+            order=order,
+            invoice=invoice,
+            reason=CreditReason.SETTLEMENT,
+            credit_number="CRD-2027-000001",
+            mydata_status=MyDataStatus.CONFIRMED,
+            mydata_mark=400000000001104,
+        )
 
         with commit():
             _acs_reports(order.acs_shipment, returned=True)
@@ -538,9 +548,17 @@ class TestWhoOwesOne:
                 "shipping.services.ShippingService.cancel_shipment",
                 side_effect=CarrierError("the parcel is on its way"),
             ),
+            patch.object(send_return_receipt_to_mydata, "max_retries", 0),
             commit(),
         ):
             finish_pending_shipment_cancels()
+
+        # Queued while the settle still held the receipt's claim: a worker
+        # retries it, and the sweep takes up one that ran out of retries.
+        assert aade.returns == []
+        _a_while_ago(ReturnReceipt.objects.get(order=order))
+        with commit():
+            assert retry_receipts_with_mydata() == 1
 
         [sent] = aade.returns
         assert sent.connected == str(invoice.mydata_mark)
@@ -584,9 +602,7 @@ class TestOncePerParcel:
                 mydata_status=MyDataStatus.CONFIRMED,
                 mydata_mark=400000000001103,
             )
-            AcsShipment.objects.filter(order=order).update(
-                shipment_state=AcsShipmentState.RETURNED
-            )
+            AcsShipment.objects.filter(order=order).update(**BACK_IN_STORE)
 
             results, failures = race(
                 lambda: create_return_receipt(order.pk).pk, workers=4

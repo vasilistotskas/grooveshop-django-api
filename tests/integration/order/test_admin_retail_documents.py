@@ -25,6 +25,7 @@ from django.utils import timezone
 from order.accounting.invoicing import generate_invoice
 from order.admin.order import OrderAdmin
 from order.admin.retail_credit import RetailCreditAdmin
+from order.admin.return_receipt import ReturnReceiptAdmin
 from order.enum.status import OrderStatus
 from order.factories import OrderFactory
 from order.models.history import OrderHistory
@@ -339,6 +340,22 @@ class TestTheReturnReceiptRegister:
         assert "900000000000001" in html
         # The movement is "Open"; the link to AADE's page says what it does.
         assert "View in myDATA" in html
+
+    @pytest.mark.parametrize(
+        ("status", "label"),
+        [
+            (MyDataStatus.CONFIRMED, "Open"),
+            (MyDataStatus.REJECTED, None),
+            (MyDataStatus.CANCELED, None),
+        ],
+    )
+    def test_only_a_registered_one_has_an_open_movement(self, status, label):
+        """The rows its "Open" filter lists."""
+        shown = ReturnReceiptAdmin(ReturnReceipt, AdminSite()).movement_label(
+            ReturnReceipt(mydata_status=status)
+        )
+
+        assert (shown and str(shown[1])) == label
 
     def test_the_order_list_shows_the_ones_owed(self):
         order = OrderFactory(num_order_items=0)

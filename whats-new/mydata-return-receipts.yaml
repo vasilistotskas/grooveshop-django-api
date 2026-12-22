@@ -5,7 +5,7 @@ feature: null
 guide: /admin/sales/receipts
 el:
   title: Δελτίο παραλαβής στο myDATA για δέμα που επιστρέφει
-  body: 'Από 1/1/2027, όταν ένα δέμα επιστρέφει χωρίς να παραδοθεί, στέλνεται στο myDATA δελτίο παραλαβής επιστροφής (10.2) και κλείνει η διακίνησή του. Αν εκδίδετε χειροκίνητα, πατήστε Καταγραφή επιστροφής δέματος στην παραγγελία. Χρειάζεται απόδειξη με ένδειξη διακίνησης.'
+  body: 'Από 1/1/2027, όταν ένα δέμα επιστρέφει χωρίς να παραδοθεί, στέλνεται στο myDATA δελτίο παραλαβής επιστροφής (10.2) και κλείνει η διακίνησή του. Αν εκδίδετε χειροκίνητα, πατήστε Καταγραφή επιστροφής δέματος (myDATA) στην παραγγελία. Χρειάζεται απόδειξη με ένδειξη διακίνησης.'
 en:
   title: A myDATA receipt for parcels that come back
-  body: 'From 1 January 2027, when a parcel comes back undelivered, a return receipt (10.2) is sent to myDATA and its movement is closed. If you issue by hand, press Record returned parcel on the order. It needs a receipt with movement of goods.'
+  body: 'From 1 January 2027, when a parcel comes back undelivered, a return receipt (10.2) is sent to myDATA and its movement is closed. If you issue by hand, press Record returned parcel (myDATA) on the order. It needs a receipt with movement of goods.'

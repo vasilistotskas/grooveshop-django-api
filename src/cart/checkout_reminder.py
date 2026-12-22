@@ -49,33 +49,11 @@ from user.models.subscription import SubscriptionTopic, UserSubscription
 REMINDER_EMAIL = "cart.checkout_abandoned"
 HOURS_SETTING = "CHECKOUT_ABANDONMENT_REMINDER_HOURS"
 
-#: A week later the shopper has moved on, and more than a few reminders
-#: about one cart is harassment.
-MAX_REMINDER_HOURS = 7 * 24
-MAX_REMINDERS = 5
-
 #: A shopper who comes back to the checkout within a day of a reminder
 #: continues the sequence it belongs to; only a later visit starts a new one.
 #: Without it a shopper who follows the link and leaves again would be
 #: reminded from the first step each time.
 SEQUENCE_REST = timedelta(days=1)
-
-
-def validate_reminder_hours_setting(value: object) -> bool:
-    """django-extra-settings validator for
-    ``CHECKOUT_ABANDONMENT_REMINDER_HOURS``: whole hours after the checkout,
-    each later than the one before. An empty list sends no reminder."""
-    return (
-        isinstance(value, list)
-        and len(value) <= MAX_REMINDERS
-        and all(
-            isinstance(hours, int)
-            and not isinstance(hours, bool)
-            and 1 <= hours <= MAX_REMINDER_HOURS
-            for hours in value
-        )
-        and value == sorted(set(value))
-    )
 
 
 def reminder_hours() -> list[int]:

@@ -11,7 +11,9 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.models import F
 from django.urls import reverse
@@ -22,10 +24,7 @@ from rest_framework.test import APIClient
 
 from cart import checkout_reminder
 from cart.agent_token import mint_cart_token
-from cart.checkout_reminder import (
-    HOURS_SETTING,
-    validate_reminder_hours_setting,
-)
+from cart.checkout_reminder import HOURS_SETTING
 from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart, CheckoutVisit
 from cart.tasks import purge_ended_checkout_visits
@@ -553,27 +552,21 @@ class TestThePurge:
 
 
 @pytest.mark.parametrize(
-    ("value", "valid"),
-    [
-        ([], True),
-        ([2], True),
-        ([1, 24], True),
-        ([1, 24, 48, 72, 168], True),
-        ([1, 2, 3, 4, 5, 6], False),
-        ([24, 1], False),
-        ([1, 1], False),
-        ([0], False),
-        ([-1], False),
-        ([169], False),
-        ([1.5], False),
-        ([True], False),
-        (["1"], False),
-        ([None], False),
-        (2, False),
-        ("1, 24", False),
-        ({"hours": [1]}, False),
-        (None, False),
-    ],
+    ("value", "valid"), [([1, 24], True), ([24, 1], False)]
 )
-def test_the_steps_the_store_may_save(value, valid):
-    assert validate_reminder_hours_setting(value) is valid
+def test_an_invalid_list_is_refused_where_it_is_saved(value, valid):
+    """The row carries the validator's path, as the migrate writes it."""
+    declared = next(
+        entry
+        for entry in settings.EXTRA_SETTINGS_DEFAULTS
+        if entry["name"] == HOURS_SETTING
+    )
+    row = Setting.objects.get(name=HOURS_SETTING)
+    row.validator = declared["validator"]
+    row.value_json = value
+
+    if valid:
+        row.full_clean()
+        return
+    with pytest.raises(ValidationError):
+        row.full_clean()

@@ -204,7 +204,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
         "type": "json",
         "value": [2],
-        "validator": "cart.checkout_reminder.validate_reminder_hours_setting",
+        "validator": (
+            "cart.setting_validators.validate_reminder_hours_setting"
+        ),
         "description": (
             "When to email a shopper who left the checkout without "
             "ordering, as a JSON list of hours after they left: [1, 24] "

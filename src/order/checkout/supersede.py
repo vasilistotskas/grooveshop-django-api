@@ -29,8 +29,9 @@ answer is not due soon is not replaced and refuses nothing: the new order is
 placed beside it (``unpaid_orders.left_alone``) and staff are told of both.
 
 A process that dies between 2 and 3 leaves an unpaid order with no payable
-link: the same checkout resumes it with a new link, a changed one replaces
-it, and the sweep cancels it otherwise.
+link: the same checkout resumes it with a new link while its payment window
+still fits one, any other one replaces it, and the sweep cancels it
+otherwise.
 
 A payment the bank was still deciding when its link was ended can land
 after the cancel. It is booked on the canceled order and staff are told
@@ -185,8 +186,10 @@ def end_payments(
 
     Raises ``PaymentInProgressError`` when a provider does not confirm that
     nobody can pay an order any more: it was paid, a payment is on its way,
-    or the provider could not be read inside *budget*. The orders are then
-    left as they are.
+    or the provider could not be read inside *budget*. No order is canceled
+    then. Nothing was ended either when that shows as the payments are read;
+    when one of several could not be ended, those before it stay ended with
+    their hold over, and the next try reads them as ended.
 
     Calls providers: never run it inside a transaction.
     """

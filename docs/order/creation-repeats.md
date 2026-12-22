@@ -188,12 +188,26 @@ and says which file holds each § number used here.
     a gift they took is in stock. `supersede.replace` gives the stock, the
     card money and the points back in the creation's own transaction, before
     the new order takes them; the tasks `order_canceled` queues find nothing
-    left. The coupon stays on the cart until its order is paid
-    (`CouponService.clear_used`). The creation replaces exactly the orders its
-    quote was made without, or runs again.
+    left. Units that did not come back undo the whole creation: the cart may
+    hold another product now, and nothing else would notice. The coupon stays
+    on the cart until its order is paid (`CouponService.clear_used`). The
+    creation replaces exactly the orders its quote was made without, or runs
+    again.
+  - **What a shopper reads before the quote** is without them too
+    (`cart.services.replaceable_orders`): `POST /giftcard/check` when the
+    request addresses the cart (`X-Cart-Id`, or the signed-in shopper), and
+    the points of `GET /loyalty/summary` (the signed-in shopper's cart).
+    Without a cart, or on another one, both answer the ledger's balance.
+  - **The gift cards are locked together**: the ones typed and the ones the
+    replaced orders were paid with, in one statement by primary key, when the
+    quote locks them (`GiftCardService.plan_redemption`). Two carts whose
+    cards cross wait in line instead of deadlocking.
   - **An order canceled before it was paid used no coupon**, whoever canceled
     it (`order.closed_unpaid`): its redemption row stays, and no usage limit,
-    first-order rule or offer list counts it.
+    first-order rule or offer list counts it. Paid is what the payment says
+    (a charged `payment_status` that did not come after the cancel,
+    `PAYMENTS_AFTER_CANCEL_KEY`), not whether the order was announced: an
+    empty `confirmed_at` proves nothing.
   - **Only once nobody can pay them.** The provider is asked with nothing
     locked, so a creation that finds an open payment runs in three steps:
     1. The locked half runs every refusal, then `orders_to_replace` finds a
@@ -209,18 +223,22 @@ and says which file holds each § number used here.
        goes back to step 2, `MAX_ROUNDS` times at most. An order no link was
        ever opened for needs no provider and is canceled in the first run.
   - **Refused otherwise.** An earlier order that was paid or is being paid, or
-    whose provider could not be read or did not confirm the end, stays as it
-    is, and the new one answers
+    whose provider could not be read or did not confirm the end, is not
+    canceled, and the new one answers
     **409** `{detail, error: {type}, code: "payment_in_progress"}` with
-    `Retry-After: 10`. Nothing was created. `error.type` is
+    `Retry-After: 10`. Nothing was created. Of several earlier orders, the
+    ones ended before the one that could not be keep their ended payment and
+    hold, and the next try reads them as ended. `error.type` is
     `invalid_order_data`, as for `total_changed`. A store that no longer
     holds the provider's credentials cannot ask: its orders are replaced once
     their hold and the grace have ended.
   - **Only while the answer is due soon** (`unpaid_orders.left_alone`). The
     refusal lasts until the sweep that follows the order's hold limit and
     grace (`payment_hold.answer_overdue`). After it, and at once for a charge
-    of another amount that waits for the store's review and for a submitted
-    slow payment, the earlier order is left alone: no provider is asked, it is
+    of another amount that waits for the store's review, for a submitted
+    slow payment, and for every order while the sweep is switched off or not
+    declared (nothing would ever answer), the earlier order is left alone: no
+    provider is asked, it is
     never canceled, what it used stays used, it counts towards the unpaid
     limit, and the new order is placed beside it, with a staff note on both.
   - **A slow payment** (a bank debit: a Stripe session `complete` with its
@@ -229,16 +247,22 @@ and says which file holds each § number used here.
     (`PaymentSettlementService.record_payment_submitted`). The order stays
     PENDING, so the sweep keeps reading it, and cancels it if the payment
     fails. Its lines and its coupon leave the cart at once, and its settlement
-    takes nothing more (`CART_LINES_TAKEN_KEY`). A new payment link takes the
-    mark off.
+    takes nothing more (`CART_LINES_TAKEN_KEY`). The mark
+    (`PAYMENT_SUBMITTED_KEY`) names its Checkout Session and is written, under
+    the order's lock, only while the order still holds that session: a late
+    answer about an older one says nothing of the link opened since, which can
+    still be paid. One that says the older session was *paid* still settles
+    the order. A new payment link takes the mark off.
   - **Two at once.** Two different checkouts of one cart both end the earlier
     link (the provider's cancel can be repeated); the cart lock orders them,
     and the second replaces the first one's order too. The same changed
     checkout sent twice resumes the order the first one made.
   - **A crash between the provider and the commit** leaves the earlier order
     unpaid, with its stock, no payable link and its hold ended. The same
-    checkout resumes it and gets a new link, a changed one replaces it, and
-    the sweep cancels it after the grace.
+    checkout resumes it and gets a new link while the payment window still
+    fits one (`_still_payable`; a Stripe session needs 31 minutes); after
+    that it replaces it, as a changed one always does. The sweep cancels it
+    after the grace otherwise.
   - **A payment that lands after the cancel**, one the bank was still
     deciding, is booked on the canceled order: its webhook finds the order by
     its code or intent and `record_payment_after_cancel` keeps the order

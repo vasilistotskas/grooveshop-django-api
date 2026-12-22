@@ -50,15 +50,18 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   PROCESSING is in neither sweep bucket: it counts until its final webhook
   lands or the customer cancels it. An order over the
   limit is refused with a plain message. Counted under the cart lock, so two
-  carts of one customer racing can overshoot by the number in flight.
+  carts of one customer racing can overshoot by the number in flight. The
+  cart's orders that the new one replaces (next) are not counted.
   An order the agent gateway places has a second bound, per cart: none while
   an earlier order of that cart awaits its online payment
-  (`cart_has_unpaid_order`, [§3.2](creation-repeats.md)). The cart's
-  orders that the new one replaces (next) are not counted.
+  (`cart_has_unpaid_order`, [§3.2](creation-repeats.md)). It replaces
+  nothing, so that bound leaves no order out.
 - **Replaced**: a changed checkout of the same cart cancels the cart's unpaid
   online orders (`supersede.replace`, `customer_initiated=False`,
   `refund_payment=False`), inside the transaction that creates the new order
   and only once their payment was ended at the provider ([§3.2](creation-repeats.md)).
+  Here alone a product that could not be restocked refuses the cancel: every
+  other caller has it logged and the order canceled.
 - **Carrier-driven (ACS only)**: `OrderLifecycleService.cancel_for_dead_shipment`
   (`customer_initiated=False`, `refund_payment=False`; the shipment is already
   canceled), called by the ACS status sync for a CANCELED shipment of an order

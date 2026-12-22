@@ -84,7 +84,9 @@ If your pipeline nests the JSON under a `log.` prefix, use `log.acs_alias`.
 ## Is voucher V printed and on a list?
 
 ACS Shipments, search the voucher: `Label printed at` is our mirror of a
-print made through us (a label printed in ACS's own portal never reaches it),
+print made through us (a label printed in ACS's own portal never reaches it,
+a customer's own download never counts, and with
+`ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` off only the bulk print does),
 `Pickup list` is the manifest. The Timeline lists the runs that had it as a
 candidate and whether ACS or the local flag called it unprinted. To ask ACS:
 ACS API Calls, search the voucher, alias `ACS_Pickup_List_Display_Voucher`.

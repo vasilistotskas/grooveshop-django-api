@@ -32,7 +32,9 @@ from kombu.exceptions import OperationalError
 
 from order.accounting.invoicing import generate_invoice
 from order.accounting.mydata.exceptions import MyDataTransportError
-from order.accounting.mydata.service import submit_document
+from order.accounting.mydata.service import (
+    submit_document,
+)
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus

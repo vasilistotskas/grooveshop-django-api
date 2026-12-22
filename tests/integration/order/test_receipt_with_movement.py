@@ -55,13 +55,16 @@ from order.accounting.mydata.exceptions import (
     MyDataSendInFlight,
     MyDataTransportError,
 )
-from order.accounting.mydata.parser import ResponseRow, TransmittedDoc
-from order.accounting.mydata.service import (
-    MarkLookup,
-    _persist_recovered_mark,
-    _persist_send_error,
-    _persist_success,
+from order.accounting.mydata.lookup import (
     look_up_mark,
+)
+from order.accounting.mydata.parser import ResponseRow, TransmittedDoc
+from order.accounting.mydata.persistence import (
+    persist_recovered_mark,
+    persist_send_error,
+    persist_success,
+)
+from order.accounting.mydata.service import (
     submit_document,
 )
 from order.accounting.mydata.types import (
@@ -69,6 +72,7 @@ from order.accounting.mydata.types import (
     ERROR_MARK_NOT_FOUND,
     ERROR_NO_ANSWER,
     ERROR_PICKUP_POINT_UNKNOWN,
+    MarkLookup,
 )
 from order.admin.order import OrderAdmin
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -1357,7 +1361,7 @@ class TestWhatHappensBetweenTwoSteps:
             ),
             # AADE cannot say whether it holds it, before the send or after.
             patch(
-                "order.accounting.mydata.service.look_up_mark",
+                "order.accounting.mydata.lookup.look_up_mark",
                 return_value=MarkLookup.UNKNOWN,
             ),
         ):
@@ -1844,10 +1848,10 @@ class TestCodeRabbitReview:
         stale = Invoice.objects.get(pk=invoice.pk)
         stale.mydata_mark = None
 
-        _persist_recovered_mark(
+        persist_recovered_mark(
             stale, TransmittedDoc(uid="u", invoice_mark=invoice.mydata_mark)
         )
-        _persist_success(
+        persist_success(
             Invoice.objects.get(pk=invoice.pk),
             ResponseRow(
                 index=0,
@@ -2610,7 +2614,7 @@ class TestCodeRabbitSecondReview:
             status=OrderStatus.SHIPPED, shipped_at=timezone.now()
         )
 
-        _persist_send_error(send_a, code=ERROR_NO_ANSWER, message="timeout")
+        persist_send_error(send_a, code=ERROR_NO_ANSWER, message="timeout")
 
         invoice.refresh_from_db()
         assert invoice.mydata_sent_at == send_b_start
@@ -2652,7 +2656,7 @@ class TestCodeRabbitSecondReview:
         with (
             mydata_enabled(),
             patch(
-                "order.accounting.mydata.service.look_up_mark",
+                "order.accounting.mydata.lookup.look_up_mark",
                 side_effect=lookup,
             ),
             patch(
@@ -2805,7 +2809,7 @@ class TestCodeRabbitSecondReview:
             status=OrderStatus.SHIPPED, shipped_at=timezone.now()
         )
 
-        _persist_send_error(send_a, code=ERROR_NO_ANSWER, message="timeout")
+        persist_send_error(send_a, code=ERROR_NO_ANSWER, message="timeout")
 
         invoice.refresh_from_db()
         assert invoice.mydata_error_code == "401"
@@ -2823,7 +2827,7 @@ class TestCodeRabbitSecondReview:
             mydata_enabled() as config,
             FakeAade(),
             patch(
-                "order.accounting.mydata.service.look_up_mark",
+                "order.accounting.mydata.lookup.look_up_mark",
                 wraps=look_up_mark,
             ) as lookup,
         ):
@@ -2937,7 +2941,7 @@ class TestCodeRabbitSecondReview:
             mydata_enabled(),
             FakeAade() as aade,
             patch(
-                "order.accounting.mydata.service.look_up_mark",
+                "order.accounting.mydata.lookup.look_up_mark",
                 side_effect=another_worker_claims,
             ),
             pytest.raises(MyDataSendInFlight),

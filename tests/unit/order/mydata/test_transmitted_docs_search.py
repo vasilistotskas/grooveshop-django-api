@@ -11,7 +11,9 @@ from unittest.mock import patch
 import pytest
 
 from order.accounting.mydata.exceptions import MyDataTransportError
-from order.accounting.mydata.service import find_cancellation_mark
+from order.accounting.mydata.lookup import (
+    find_cancellation_mark,
+)
 from tests.utils.mydata import mydata_enabled
 
 MARK = 400000000000500

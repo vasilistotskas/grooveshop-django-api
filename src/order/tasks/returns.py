@@ -22,7 +22,7 @@ from order.accounting.mydata import (
     MyDataValidationError,
 )
 from order.accounting.mydata import config as mydata_config
-from order.accounting.mydata import service as mydata_service
+from order.accounting.mydata import lookup as mydata_lookup
 from order.accounting.mydata.delivery_return import confirm_delivery_return
 from order.accounting.mydata.types import (
     ERROR_DUPLICATE_UID,
@@ -30,6 +30,7 @@ from order.accounting.mydata.types import (
     ERROR_NO_ANSWER,
     ERROR_RECEIPT_CANCELED,
     ERRORS_COURIER_HAS_NOT_DECLARED,
+    MarkLookup,
 )
 from order.accounting.return_documents import create_return_receipt
 from order.models.history import OrderHistory
@@ -215,7 +216,7 @@ def _close_returned_movement(receipt_id: int) -> str:
         )
     try:
         if not receipt.invoice.mydata_qr_url:
-            mydata_service.recover_qr_url(receipt.invoice)
+            mydata_lookup.recover_qr_url(receipt.invoice)
         response = confirm_delivery_return(receipt.invoice, config)
     except MyDataTransportError as exc:
         _record_answer(receipt, code=ERROR_NO_ANSWER, message=exc.message)
@@ -260,14 +261,14 @@ def _withdraw(receipt: ReturnReceipt) -> bool:
     if ReturnReceipt.objects.held_by_aade().filter(pk=receipt.pk).exists():
         asked_at = timezone.now()
         try:
-            verdict = mydata_service.look_up_mark(receipt)
+            verdict = mydata_lookup.look_up_mark(receipt)
         except MyDataAuthError:
-            verdict = mydata_service.MarkLookup.UNKNOWN
-        if verdict is mydata_service.MarkLookup.FOUND:
+            verdict = MarkLookup.UNKNOWN
+        if verdict is MarkLookup.FOUND:
             return True
         deadline = receipt.mydata_send_deadline
         if (
-            verdict is mydata_service.MarkLookup.UNKNOWN
+            verdict is MarkLookup.UNKNOWN
             or receipt.mydata_error_code == ERROR_DUPLICATE_UID
             or (deadline is not None and asked_at < deadline)
         ):

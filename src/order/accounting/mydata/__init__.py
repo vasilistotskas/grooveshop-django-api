@@ -21,6 +21,12 @@ parcel that came back undelivered, 10.2):
 
 Internals:
 
+- :mod:`order.accounting.mydata.service` — submitting and canceling a
+  document.
+- :mod:`order.accounting.mydata.lookup` — asking AADE what it holds of a
+  document we may have sent (``RequestTransmittedDocs``).
+- :mod:`order.accounting.mydata.persistence` — every write to a document's
+  row, under its lock.
 - :mod:`order.accounting.mydata.config` — resolves runtime config from
   ``extra_settings``.
 - :mod:`order.accounting.mydata.uid` — deterministic request UID generation.
@@ -46,9 +52,9 @@ from order.accounting.mydata.exceptions import (
     MyDataTransportError,
     MyDataValidationError,
 )
+from order.accounting.mydata.lookup import recover_mark_for_document
 from order.accounting.mydata.service import (
     cancel_document,
-    recover_mark_for_document,
     submit_document,
 )
 

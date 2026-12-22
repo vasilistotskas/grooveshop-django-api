@@ -35,10 +35,8 @@ from order.accounting.mydata import (
     submit_document,
 )
 from order.accounting.mydata import config as mydata_config
-from order.accounting.mydata.service import (
-    find_cancellation_mark,
-    record_cancellation,
-)
+from order.accounting.mydata.lookup import find_cancellation_mark
+from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import (
     ERROR_MARK_NOT_FOUND,
     ERROR_PICKUP_POINT_UNKNOWN,

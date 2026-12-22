@@ -70,7 +70,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "meta_capi.services",
         "order.accounting.movement",
         "order.accounting.mydata.config",
-        "order.accounting.mydata.service",
         "order.communications.review_request",
         "order.emails",
         "order.payments.payment_hold",

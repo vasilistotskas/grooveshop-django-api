@@ -234,7 +234,7 @@ with the same "Acknowledge receipt differences" action.
 MADE: a claim made before a duplicate payment existed owes goods credit
 whatever arrives while it is in flight; a refund nobody claimed is decided at
 its own ledger row. The randomized invariant test
-`tests/integration/order/test_credit_invariants.py` replays random sequences of
+`tests/integration/order/credit_allocation/test_invariants.py` replays random sequences of
 every event (payments, receipts, claims that succeed, time out or lose their
 answer, settlements by reconciliation, webhook or staff, declines, dashboard
 refunds, reversals, chargebacks and their decisions, gift card and points

@@ -37,8 +37,6 @@ _WAITING = frozenset(
         "src/shipping/services.py",
         "tests/integration/admin/test_action_permissions.py",
         "tests/integration/builder/test_agent_writes.py",
-        "tests/integration/order/test_credit_allocation.py",
-        "tests/integration/order/test_credit_invariants.py",
         "tests/integration/order/test_mydata_lifecycle.py",
         "tests/integration/order/test_receipt_with_movement.py",
         "tests/integration/order/test_refund_by_lines.py",

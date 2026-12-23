@@ -32,7 +32,7 @@ from djmoney.money import Money
 from order.enum.payment_transaction import (
     PaymentTransactionKind,
 )
-from order.enum.status import PaymentStatus
+from order.enum.status import CHARGED_PAYMENT_STATUSES, PaymentStatus
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import (
@@ -301,15 +301,26 @@ class PaymentLedger:
         else returned is back to COMPLETED. Derived from the ledgers' sums
         and nothing else, so it cannot go backwards the way a status
         written by each path could.
+
+        An order whose money was never collected keeps the status it has:
+        giving back the gift card or the points it was partly paid with
+        settles nothing of the cash it still owes, or of the cash nobody
+        will collect any more. REFUNDED there would stop the courier's
+        payout from being recorded, or hide that the order closed unpaid.
+        The status is read fresh, under the order lock the callers hold.
         """
+        captured = cls.captured(order)
+        if captured <= 0 and order.amount_due.amount > 0:
+            current = Order.objects.values_list(
+                "payment_status", flat=True
+            ).get(pk=order.pk)
+            if current not in CHARGED_PAYMENT_STATUSES:
+                return PaymentStatus(current)
         refunded = cls.refunded(order)
         stored = StoredValues.stored_value(order)
         if refunded <= 0 and stored.returned <= 0:
             return PaymentStatus.COMPLETED
-        if (
-            refunded + cls.charged_back(order) >= cls.captured(order)
-            and stored.left <= 0
-        ):
+        if refunded + cls.charged_back(order) >= captured and stored.left <= 0:
             return PaymentStatus.REFUNDED
         return PaymentStatus.PARTIALLY_REFUNDED
 

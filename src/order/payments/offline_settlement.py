@@ -18,6 +18,7 @@ from order.models.order import Order
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
+    PaymentLedger,
 )
 from pay_way.enum.settlement import PaySettlement
 
@@ -148,4 +149,10 @@ class OfflineSettlementService:
         LedgerEntries.record_cod_collection(
             order, amount=amount, provider=provider, reference=reference
         )
+        # A gift card or points given back before the courier paid out: the
+        # order is paid and partly refunded.
+        settled = PaymentLedger.refund_status(order)
+        if settled != order.payment_status:
+            order.payment_status = settled
+            order.save(update_fields=["payment_status"])
         return True

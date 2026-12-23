@@ -24,11 +24,14 @@ source is:
   order with no click id has none of the three fields.
 - The order list's "Export ad click IDs (CSV)" action
   (`src/order/admin/order_click_id_export.py`) writes one row per selected order
-  that holds a click id: the order number, its date, the amount due, the
-  currency, the status, and the three columns above. The number, the amount and
-  the currency are the ones the tag and `build_purchase_body` report; the times
-  are in the store's time zone in a format Google Ads reads from a file. Nothing
-  about the buyer is in it, and it is not an export of orders.
+  that holds a click id and counts as a purchase: the order number, the
+  purchase time, the amount due, the currency, the status, and the three
+  columns above. Which orders, the number, the time, the amount and the
+  currency are the ones "What is sent, and when" describes; the times are in
+  the store's time zone in a format Google Ads reads from a file. A message says
+  how many selected orders were left out and why, and a selection over
+  `admin.export.MAX_EXPORT_ROWS` is refused. Nothing about the buyer is in it,
+  and it is not an export of orders.
 - Only Google's click ids are there. Meta's `fbc` is not: Meta puts `fbclid` on
   organic links too (`order.checkout.attribution`), so it names no ad click.
 
@@ -102,9 +105,16 @@ settlement the order's pay way had when the order was inserted
 switch to bank transfer is still sent when its payment is confirmed, and an
 order placed offline is not sent again if it is later moved to an online pay
 way. The column's rollout and backfill are in
-`docs/ga4-measurement-protocol.md`. The moment is fixed
-there and travels with the task, so a retry or a redelivered copy reports the
-same `eventTimestamp`.
+`docs/ga4-measurement-protocol.md`.
+
+The moment is `OrderQuerySet.with_purchase_time` (`src/order/managers/order.py`),
+which the click ID export reads too: when an order placed offline was placed,
+and when one placed online was paid (the first payment update to `COMPLETED` in
+its history, the courier's collection on the ledger, or its placement when
+discounts and gift cards covered it in full). It is read when the signal is
+sent and travels with the task, so a retry or a redelivered copy reports the
+same `eventTimestamp`. An order whose history holds no payment is not sent, and
+an ERROR log names it.
 
 | Field | Value |
 |---|---|

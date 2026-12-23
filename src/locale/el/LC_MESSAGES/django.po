@@ -173,6 +173,18 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d νομικές σελίδες σημάνθηκαν ως ελεγμένες."
 
 #, python-format
+msgid "%(count)d order was left out: it has no ad click ID."
+msgid_plural "%(count)d orders were left out: they have no ad click ID."
+msgstr[0] "%(count)d παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
+msgstr[1] "%(count)d παραγγελίες έμειναν εκτός: δεν έχουν αναγνωριστικό κλικ διαφήμισης."
+
+#, python-format
+msgid "%(count)d order was left out: its online payment has not been completed."
+msgid_plural "%(count)d orders were left out: their online payment has not been completed."
+msgstr[0] "%(count)d παραγγελία έμεινε εκτός: η online πληρωμή της δεν έχει ολοκληρωθεί."
+msgstr[1] "%(count)d παραγγελίες έμειναν εκτός: η online πληρωμή τους δεν έχει ολοκληρωθεί."
+
+#, python-format
 msgid "%(count)d parcel marked as dealt with."
 msgid_plural "%(count)d parcels marked as dealt with."
 msgstr[0] "%(count)d δέμα σημάνθηκε ως διευθετημένο."
@@ -10289,9 +10301,6 @@ msgstr "Διαδρομή κόμβου"
 msgid "None"
 msgstr "Κανένα"
 
-msgid "None of the selected orders has an ad click ID."
-msgstr "Καμία από τις επιλεγμένες παραγγελίες δεν έχει αναγνωριστικό κλικ διαφήμισης."
-
 msgid "Normal Priority"
 msgstr "Κανονική προτεραιότητα"
 
@@ -12655,6 +12664,9 @@ msgstr "Αγορά"
 
 msgid "Purchase not found."
 msgstr "Η αγορά δεν βρέθηκε."
+
+msgid "Purchase time"
+msgstr "Ώρα αγοράς"
 
 msgid "Purchased in store"
 msgstr "Αγορά στο κατάστημα"

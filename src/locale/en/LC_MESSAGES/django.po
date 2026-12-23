@@ -168,6 +168,18 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d order was left out: it has no ad click ID."
+msgid_plural "%(count)d orders were left out: they have no ad click ID."
+msgstr[0] "%(count)d order was left out: it has no ad click ID."
+msgstr[1] "%(count)d orders were left out: they have no ad click ID."
+
+#, python-format
+msgid "%(count)d order was left out: its online payment has not been completed."
+msgid_plural "%(count)d orders were left out: their online payment has not been completed."
+msgstr[0] "%(count)d order was left out: its online payment has not been completed."
+msgstr[1] "%(count)d orders were left out: their online payment has not been completed."
+
+#, python-format
 msgid "%(count)d parcel marked as dealt with."
 msgid_plural "%(count)d parcels marked as dealt with."
 msgstr[0] "%(count)d parcel marked as dealt with."
@@ -10281,9 +10293,6 @@ msgstr "Node path"
 msgid "None"
 msgstr "None"
 
-msgid "None of the selected orders has an ad click ID."
-msgstr "None of the selected orders has an ad click ID."
-
 msgid "Normal Priority"
 msgstr "Normal Priority"
 
@@ -12647,6 +12656,9 @@ msgstr "Purchase"
 
 msgid "Purchase not found."
 msgstr "Purchase not found."
+
+msgid "Purchase time"
+msgstr "Purchase time"
 
 msgid "Purchased in store"
 msgstr "Purchased in store"

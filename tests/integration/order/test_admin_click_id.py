@@ -17,11 +17,13 @@ from django.urls import reverse
 from django.utils import translation
 from djmoney.money import Money
 
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.models.history import OrderHistory
 from order.models.order import Order
-from pay_way.factories import PayWayFactory
+from pay_way.enum.settlement import PaySettlement
 from tenant.enum import TenantMembershipRole
+from tests.utils.orders import pay_way_for
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -65,16 +67,25 @@ def client():
     )
 
 
-def _order(google_ads=None, **fields):
+def _order(google_ads=None, settlement=PaySettlement.COURIER_CASH, **fields):
     metadata = {"ga4": {"client_id": "111.222"}}
     if google_ads is not None:
         metadata["google_ads"] = google_ads
     return OrderFactory(
         num_order_items=0,
-        pay_way=PayWayFactory(),
+        pay_way=pay_way_for(settlement),
         metadata=metadata,
         **fields,
     )
+
+
+def _pay(order, moment):
+    record = OrderHistory.log_payment_update(
+        order=order,
+        previous_value={"payment_status": PaymentStatus.PENDING},
+        new_value={"payment_status": PaymentStatus.COMPLETED},
+    )
+    OrderHistory.objects.filter(pk=record.pk).update(created_at=moment)
 
 
 def _labels(client, order):
@@ -107,6 +118,10 @@ def _rows(response):
     return list(csv.reader(io.StringIO(text)))
 
 
+def _messages(response):
+    return [str(m) for m in get_messages(response.wsgi_request)]
+
+
 class TestChangeForm:
     def test_shows_the_click_id_its_type_and_when_it_was_saved(self, client):
         shown = _labels(client, _order(CLICK))
@@ -127,20 +142,23 @@ class TestExport:
     def test_a_row_holds_the_click_and_what_matches_it_alone(self, client):
         order = _order(
             CLICK,
+            settlement=PaySettlement.ONLINE,
             amount_due=Money("41.50", "EUR"),
             status=OrderStatus.DELIVERED,
         )
-        # In winter time, two hours ahead of UTC.
+        # Placed before the click, which a resumed checkout brought. In
+        # winter time, two hours ahead of UTC.
         Order.objects.filter(pk=order.pk).update(
-            created_at=datetime(2026, 3, 4, 10, 16, 30, tzinfo=UTC)
+            created_at=datetime(2026, 3, 3, 9, 0, tzinfo=UTC)
         )
+        _pay(order, datetime(2026, 3, 4, 10, 16, 30, tzinfo=UTC))
 
         response = _export(client, [order])
 
         assert _rows(response) == [
             [
                 "Αριθμός Παραγγελίας",
-                "Ημερομηνία παραγγελίας",
+                "Ώρα αγοράς",
                 "Οφειλόμενο ποσό",
                 "Νόμισμα",
                 "Κατάσταση",
@@ -163,14 +181,17 @@ class TestExport:
             'attachment; filename="ad-clicks.csv"'
         )
 
-    def test_only_the_selected_orders_with_a_click_are_written(self, client):
+    def test_only_selected_purchases_with_a_click_are_written(self, client):
         first, second = _order(CLICK), _order(GCLID)
         _order(CLICK)  # not selected
+        unpaid = _order(CLICK, settlement=PaySettlement.ONLINE)
 
-        rows = _rows(
-            _export(client, [second, _order(CONSENT_ONLY), first, _order(None)])
+        response = _export(
+            client,
+            [second, _order(CONSENT_ONLY), first, unpaid, _order(None)],
         )
 
+        rows = _rows(response)
         assert [(row[0], row[5], row[6]) for row in rows[1:]] == [
             (str(first.pk), "0AAAAA-ios_click", "gbraid"),
             # Exactly as stored, or the upload would not match it.
@@ -178,16 +199,35 @@ class TestExport:
         ]
         # Saved before the order kept the time.
         assert rows[2][7] == ""
+        without_click, unpaid_online = _messages(response)
+        assert without_click == (
+            "2 παραγγελίες έμειναν εκτός: δεν έχουν αναγνωριστικό κλικ "
+            "διαφήμισης."
+        )
+        assert unpaid_online == (
+            "1 παραγγελία έμεινε εκτός: η online πληρωμή της δεν έχει "
+            "ολοκληρωθεί."
+        )
 
-    def test_a_selection_without_a_click_says_so(self, client):
+    def test_a_selection_with_nothing_to_write_says_why(self, client):
         response = _export(client, [_order(CONSENT_ONLY)])
 
         assert response.status_code == 302
-        [message] = get_messages(response.wsgi_request)
-        assert str(message) == (
-            "Καμία από τις επιλεγμένες παραγγελίες δεν έχει αναγνωριστικό "
-            "κλικ διαφήμισης."
-        )
+        assert _messages(response) == [
+            "1 παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
+        ]
+
+    def test_it_has_the_row_limit_of_the_other_exports(
+        self, client, monkeypatch
+    ):
+        monkeypatch.setattr("admin.export.MAX_EXPORT_ROWS", 1)
+
+        response = _export(client, [_order(CLICK), _order(CLICK)])
+
+        assert response.status_code == 302
+        assert _messages(response) == [
+            "Η εξαγωγή περιορίστηκε — περιορίστε το φίλτρο σε ≤ 1 γραμμές"
+        ]
 
     def test_the_query_count_does_not_grow_with_the_orders(self, client):
         orders = [_order(CLICK)]

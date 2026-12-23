@@ -41,6 +41,7 @@ class TestFlushTenantMedia:
             captured["endpoint"] = endpoint
             captured["json"] = json
             captured["headers"] = headers
+            captured["timeout"] = timeout
             resp = mock.Mock()
             resp.raise_for_status = mock.Mock()
             return resp
@@ -55,6 +56,9 @@ class TestFlushTenantMedia:
         )
         assert captured["json"] == {"tenantSchema": "acme"}
         assert captured["headers"]["x-internal-secret"] == "internal-secret"
+        # media-stream answers only once it swept the store's images, over a
+        # minute for a large one: a caller that gave up made it start again.
+        assert captured["timeout"] == (5.0, 300.0)
 
     def test_skips_when_unconfigured(self, settings):
         settings.MEDIA_STREAM_INTERNAL_URL = ""

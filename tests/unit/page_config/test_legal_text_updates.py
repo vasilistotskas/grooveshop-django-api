@@ -8,6 +8,7 @@ the rollout could not touch is flagged to its merchant until they mark
 it reviewed.
 """
 
+import importlib
 import json
 import re
 from io import StringIO
@@ -40,6 +41,7 @@ from page_config.legal_documents import (
     current_legal_revision,
     pending_legal_updates,
     render_legal_document,
+    render_legal_fragment,
 )
 from page_config.legal_texts import (
     COOKIES,
@@ -64,6 +66,10 @@ SAVED_IN_THE_EDITOR = json.loads(
         Path(__file__).parents[2] / "fixtures" / "legal-additions-tinymce.json"
     ).read_text(encoding="utf-8")
 )
+#: The platform's privacy policy at revision 5, by language.
+BEFORE_THE_ADDITIONS: dict[str, str] = importlib.import_module(
+    "page_config.migrations.0043_privacy_backups_retention"
+).CURRENT
 LANGUAGE = settings.PARLER_DEFAULT_LANGUAGE_CODE
 
 
@@ -284,8 +290,8 @@ class TestEmailLog:
     @pytest.mark.parametrize(
         ("language", "basis"),
         [
-            ("el", "(άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ).</li>"),
-            ("en", "(Article 6(1)(f) GDPR).</li>"),
+            ("el", "(άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ)."),
+            ("en", "(Article 6(1)(f) GDPR)."),
         ],
     )
     def test_its_purpose_and_legal_basis_stand_among_the_purposes(
@@ -296,8 +302,21 @@ class TestEmailLog:
         item = PRIVACY_EMAIL_LOG_PURPOSE[language]
 
         assert item in purposes.split("</section>")[0]
-        assert item.endswith(basis)
+        assert basis in item
         assert sanitize_html(item) == item
+
+    @pytest.mark.parametrize(
+        ("language", "stays"),
+        [
+            ("el", ("μέχρι να αρθεί ο αποκλεισμός", "πότε άρθηκε")),
+            ("en", ("until the block is lifted", "when it was lifted")),
+        ],
+    )
+    def test_says_what_outlives_the_log(self, language, stays):
+        """``EmailSuppression`` until it is removed, then the time of the
+        removal by the address's hash (``EmailSuppressionRemoval``)."""
+        for fact in stays:
+            assert fact in PRIVACY_EMAIL_LOG_PURPOSE[language], fact
 
     @pytest.mark.parametrize("language", ["el", "en"])
     def test_stands_in_the_retention_list(self, language):
@@ -320,6 +339,32 @@ class TestOrderAttribution:
 
         assert item in categories[1].split("</section>")[0]
         assert sanitize_html(item) == item
+
+    @pytest.mark.parametrize(
+        ("language", "consent", "facts"),
+        [
+            (
+                "el",
+                "Αν έχετε δεχθεί τα cookies",
+                ("άρθρο 6 παρ. 1 στοιχ. στ΄", "άρθρο 21", "μόνο στην καρτέλα"),
+            ),
+            (
+                "en",
+                "If you have accepted statistics",
+                ("Article 6(1)(f)", "Article 21", "only in your browser's tab"),
+            ),
+        ],
+    )
+    def test_the_channel_is_kept_without_consent(
+        self, language, consent, facts
+    ):
+        """``OrderAttribution`` is written for every order, so its basis is
+        no consent; what follows it needs one."""
+        channel, visit = PRIVACY_ORDER_ATTRIBUTION[language].split("</li><li>")
+
+        assert (consent in channel, visit.startswith(consent)) == (False, True)
+        for fact in facts:
+            assert fact in channel, fact
 
 
 @pytest.mark.django_db
@@ -354,6 +399,24 @@ class TestAdminShowsEachParagraphOnce:
             PRIVACY_BACKUPS_RETENTION[language] in html
             for language in ("el", "en")
         )
+
+
+class TestOutdatedWords:
+    """What a correction puts right, by which a page that still says it is
+    known: words of the text before it that the current one has not."""
+
+    @pytest.mark.parametrize("language", ["el", "en"])
+    def test_are_in_the_text_before_and_not_in_the_current_one(self, language):
+        outdated = {
+            update.revision: update.outdated[language]
+            for update in LEGAL_TEXT_UPDATES
+            if update.outdated
+        }
+
+        assert list(outdated) == [7, 8]
+        for words in outdated.values():
+            assert BEFORE_THE_ADDITIONS[language].count(words) == 1
+            assert words not in PRIVACY[language]
 
 
 class TestPendingLegalUpdates:
@@ -602,6 +665,130 @@ class TestSeedAndReview(TestCase):
                 for language in ("Greek", "English"):
                     held = f"{language}: your page already has this text."
                     assert html.count(held) == 6 - len(left)
+
+    def _offered(self, page: ContentPage) -> set[tuple[int, str]]:
+        """The revision and language of each text the page is offered."""
+        html = str(
+            ContentPageAdmin(ContentPage, django_admin.site).legal_update_text(
+                page
+            )
+        )
+        site_host, store_name = page_admin.tenant_document_context()
+        return {
+            (update.revision, language)
+            for update in pending_legal_updates(
+                page.slug, page.legal_text_revision
+            )
+            for language, text in update.sections.items()
+            if render_legal_fragment(
+                text, site_host=site_host, store_name=store_name
+            )
+            in html
+        }
+
+    def test_an_old_passage_left_beside_the_new_one_is_offered_again(self):
+        """Shoppers would read both: the address the Authority left, and the
+        condition for messages to customers without its first half."""
+        for way, old, revisions in (
+            ("alone", "", set()),
+            ("beside the old text", BEFORE_THE_ADDITIONS, {7, 8}),
+        ):
+            with self.subTest(way=way):
+                ContentPage.objects.filter(slug="privacy").delete()
+                page = _privacy(
+                    SAVED_IN_THE_EDITOR["source"]["el"] + (old and old["el"]),
+                    revision=5,
+                )
+                ContentPageTranslation.objects.create(
+                    master=page,
+                    language_code="en",
+                    title="T",
+                    body=SAVED_IN_THE_EDITOR["source"]["en"]
+                    + (old and old["en"]),
+                )
+
+                assert self._offered(page) == {
+                    (revision, language)
+                    for revision in revisions
+                    for language in ("el", "en")
+                }
+
+    def test_a_new_document_beside_the_old_one_is_offered_again(self):
+        """It holds the corrections made since it."""
+        site_host, store_name = page_admin.tenant_document_context()
+        document = render_legal_document(
+            "privacy", site_host=site_host, store_name=store_name
+        )
+        page = _privacy(document)
+        assert self._offered(page) == {(3, "en")}
+
+        page.translations.update(body=document + BEFORE_THE_ADDITIONS["el"])
+
+        assert self._offered(ContentPage.objects.get(pk=page.pk)) == {
+            (3, "el"),
+            (3, "en"),
+        }
+
+    def test_a_boxs_note_may_stand_in_its_box_alone(self):
+        """Outside it, in either language, shoppers read it."""
+        for revision, box in (
+            (6, PRIVACY_CHECKOUT_REMINDERS),
+            (9, PRIVACY_EMAIL_LOG),
+        ):
+            for language in ("el", "en"):
+                with self.subTest(revision=revision, note=language):
+                    ContentPage.objects.filter(slug="privacy").delete()
+                    note = re.sub(r"</?(div|li|p)[^>]*>", "", box[language])
+                    page = _privacy(
+                        f"{SAVED_IN_THE_EDITOR['source']['el']}<p>{note}</p>",
+                        revision=5,
+                    )
+
+                    assert {
+                        offered
+                        for offered, code in self._offered(page)
+                        if code == "el"
+                    } == {revision}
+
+    def test_a_box_counts_whatever_its_note_says(self):
+        """The page shows the store's facts in its place."""
+        for note in (
+            "",
+            "Δική μας σημείωση.",
+            re.sub(r"</?div[^>]*>", "", PRIVACY_CHECKOUT_REMINDERS["en"]),
+        ):
+            with self.subTest(note=note):
+                ContentPage.objects.filter(slug="privacy").delete()
+                page = _privacy(
+                    f'<p>Δική μας.</p><div id="checkout-reminders">{note}</div>'
+                    f'<ul><li><div id="email-log">{note}</div></li></ul>',
+                    revision=5,
+                )
+
+                assert {
+                    revision
+                    for revision, language in self._offered(page)
+                    if language == "el"
+                } == {7, 8, 10, 11}
+
+    def test_the_page_looks_up_the_stores_domain_once(self):
+        """Not once per update and language it compares."""
+        page = _privacy("<p>Δική μας.</p>", revision=5)
+        user = User.objects.create_superuser(
+            email="owner@example.com", password="x"
+        )
+        model_admin = ContentPageAdmin(ContentPage, django_admin.site)
+
+        with mock.patch.object(
+            page_admin,
+            "tenant_document_context",
+            wraps=page_admin.tenant_document_context,
+        ) as looked_up:
+            response = model_admin.changeform_view(_request(user), str(page.pk))
+            response.render()
+
+        assert PRIVACY_COMPLAINTS["el"] in response.content.decode()
+        assert looked_up.call_count == 1
 
     def test_a_box_copied_without_its_code_is_still_offered(self):
         """Shoppers would read its note."""

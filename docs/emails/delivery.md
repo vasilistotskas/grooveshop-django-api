@@ -463,8 +463,9 @@ stay. The `email-log` block of a privacy policy (`src/page_config/legal_disclosu
 `src/core/templates/legal/email_log.html`) states the store's own number of
 days and what a row holds about the recipient, and the policy's purposes say why
 the log is kept (`PRIVACY_EMAIL_LOG_PURPOSE`, `src/page_config/legal_texts.py`),
-so a field added to `EmailLog` about them, or a new use of it, changes that text
-too. Staging anonymisation deletes every one of
+and that a suppression, then the hash and time of its removal, outlive it. So a
+field added to one of these tables about them, a new use of it or another
+retention changes that text too. Staging anonymisation deletes every one of
 these tables, the opt-outs included (`src/devtools/anonymise/rules.py`).
 
 ## Not built yet

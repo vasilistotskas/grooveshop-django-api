@@ -1,7 +1,7 @@
 """The platform's legal documents, in each language it writes them.
 
 The text of the terms of use, the privacy policy and the cookie policy as
-of revisions 2 to 11 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
+of revisions 2 to 12 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
 the 2026-12-18 compliance review (grooveshop-django-api#1131): no
 acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
@@ -12,7 +12,8 @@ adds to the privacy policy what deleted data leave in the backups, 6 the
 section on the checkout reminders, 7 the Authority's new address, 8 the
 whole condition of art. 11(3), which asks for a chance to object at
 collection too, 9 how long the email log is kept and 10 why, and 11 what an
-order keeps of the visit it came from.
+order keeps of the visit it came from. Revision 12 adds to the terms of use
+what YouTube asks of a site that shows its videos.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -142,6 +143,21 @@ PRIVACY_CUSTOMER_MESSAGES: dict[str, str] = {
     "en": "<li><strong>Messages to customers about similar products</strong>: the email address we lawfully obtained in the context of selling products to you may be used for the direct marketing of similar products or services of the store, even without your prior consent (Article 11(3) of Greek Law 3471/2006), on the condition that provision sets: that you are given, clearly and distinctly, the opportunity to object, free of charge and in an easy manner, to the collection of your address and to such use of it, both when it is collected and in every message.</li>",
 }
 
+# The videos, closing the terms' section on the use of the site. YouTube's
+# developer policies (III.A.1,
+# https://developers.google.com/youtube/terms/developer-policies): "API
+# Clients must display a link to YouTube's Terms of Service
+# (https://www.youtube.com/t/terms), and they must also state in their own
+# terms of use that, by using those API Clients, users are agreeing to be
+# bound by the YouTube Terms of Service." It names the use of the videos, not
+# of the site: the terms say that browsing binds a visitor to no term, and no
+# player loads until the visitor plays a video. Every store has it, as one
+# without a video can add one any day, and it says "may".
+TERMS_YOUTUBE_VIDEOS: dict[str, str] = {
+    "el": '<p>Σελίδες του ιστοτόπου μπορεί να δείχνουν βίντεο του YouTube, μέσω των υπηρεσιών YouTube API Services. Χρησιμοποιώντας τα βίντεο αυτά, συμφωνείτε ότι δεσμεύεστε από τους <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">Όρους Παροχής Υπηρεσιών του YouTube</a>.</p>',
+    "en": '<p>Pages of the site may show YouTube videos, through YouTube API Services. By using these videos, you agree to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>',
+}
+
 
 TITLES: dict[str, dict[str, str]] = {
     "terms": {"el": "Όροι Χρήσης", "en": "Terms of Use"},
@@ -187,7 +203,7 @@ TERMS: dict[str, str] = {
 <section id="withdrawal"><h2>Δικαίωμα υπαναχώρησης</h2><p>Ως καταναλωτής, έχετε δικαίωμα να υπαναχωρήσετε από την αγορά χωρίς να δώσετε οποιαδήποτε εξήγηση, εντός προθεσμίας τουλάχιστον 14 ημερών από την παραλαβή των προϊόντων, εκτός από τις περιπτώσεις που εξαιρεί ο νόμος, όπως τα σφραγισμένα προϊόντα που αποσφραγίστηκαν μετά την παράδοση και δεν είναι κατάλληλα για επιστροφή για λόγους προστασίας της υγείας ή υγιεινής. Η προθεσμία που ισχύει για την παραγγελία σας, οι όροι της υπαναχώρησης και το υπόδειγμα εντύπου υπαναχώρησης σας αποστέλλονται με την επιβεβαίωση της παραγγελίας. Μπορείτε να υπαναχωρήσετε και ηλεκτρονικά, με τον σύνδεσμο «Υπαναχώρηση από τη σύμβαση εδώ» στο κάτω μέρος κάθε σελίδας του καταστήματος.</p></section>
 <section id="guarantee"><h2>Νόμιμη εγγύηση</h2><p>Για όλα τα προϊόντα ισχύει η ευθύνη του πωλητή για έλλειψη συμμόρφωσης που προβλέπει ο νόμος. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p></section>
 <section id="modifications"><h2>Αλλαγές των όρων</h2><p>Μπορούμε να αλλάξουμε τους παρόντες όρους για το μέλλον, δημοσιεύοντας τη νέα τους μορφή σε αυτή τη σελίδα, με την ημερομηνία της τελευταίας ενημέρωσης. Μια αλλαγή δεν αφορά παραγγελίες που έχουν ήδη υποβληθεί: κάθε παραγγελία διέπεται από τους όρους που ίσχυαν όταν την υποβάλατε, το κείμενο των οποίων λάβατε με την επιβεβαίωσή της.</p></section>
-<section id="user-obligations"><h2>Χρήση του ιστοτόπου</h2><p>Κατά τη χρήση του ιστοτόπου οφείλετε να τηρείτε τον νόμο και να μην προκαλείτε βλάβη στον ιστότοπο ή σε άλλους χρήστες, για παράδειγμα με απόπειρες μη εξουσιοδοτημένης πρόσβασης ή με την καταχώριση στοιχείων τρίτων χωρίς δικαίωμα.</p></section>
+<section id="user-obligations"><h2>Χρήση του ιστοτόπου</h2><p>Κατά τη χρήση του ιστοτόπου οφείλετε να τηρείτε τον νόμο και να μην προκαλείτε βλάβη στον ιστότοπο ή σε άλλους χρήστες, για παράδειγμα με απόπειρες μη εξουσιοδοτημένης πρόσβασης ή με την καταχώριση στοιχείων τρίτων χωρίς δικαίωμα.</p>{TERMS_YOUTUBE_VIDEOS["el"]}</section>
 <section id="applicable-law"><h2>Εφαρμοστέο δίκαιο</h2><p>Οι παρόντες όροι διέπονται από το δίκαιο της χώρας στην οποία είναι εγκατεστημένος ο πωλητής, με την επιφύλαξη των αναγκαστικού δικαίου διατάξεων προστασίας του καταναλωτή της χώρας της συνήθους διαμονής του (Κανονισμός (ΕΚ) 593/2008, άρθρο 6). Αν κάποιος όρος κριθεί άκυρος, οι υπόλοιποι εξακολουθούν να ισχύουν.</p></section>
 <section id="jurisdiction"><h2>Επίλυση διαφορών</h2><p>Για κάθε παράπονο ή διαφορά μπορείτε να επικοινωνήσετε πρώτα με το κατάστημα, ώστε να βρεθεί φιλική λύση. Μπορείτε επίσης να απευθυνθείτε στον Συνήγορο του Καταναλωτή (www.synigoroskatanaloti.gr), φορέα εξωδικαστικής επίλυσης καταναλωτικών διαφορών.</p><p>Ως προς τη δικαιοδοσία, ο καταναλωτής μπορεί να στραφεί κατά του πωλητή είτε στα δικαστήρια του κράτους μέλους στο οποίο εδρεύει ο πωλητής είτε στα δικαστήρια του τόπου της κατοικίας του ιδίου του καταναλωτή. Αντιθέτως, ο πωλητής μπορεί να στραφεί κατά του καταναλωτή <strong>μόνο</strong> στα δικαστήρια του κράτους μέλους στο οποίο κατοικεί ο καταναλωτής (Κανονισμός (ΕΕ) 1215/2012, άρθρα 17-19).</p></section>
 """,
@@ -199,7 +215,7 @@ TERMS: dict[str, str] = {
 <section id="withdrawal"><h2>Right of withdrawal</h2><p>As a consumer, you have the right to withdraw from the purchase without giving any reason, within at least 14 days of receiving the products, except in the cases the law excludes, such as sealed goods that were unsealed after delivery and are not suitable for return for health protection or hygiene reasons. The period that applies to your order, the conditions of withdrawal and the model withdrawal form are sent to you with the order confirmation. You can also withdraw online, with the "Withdraw from contract here" link at the foot of every page of the store.</p></section>
 <section id="guarantee"><h2>Legal guarantee</h2><p>The seller's liability for a lack of conformity that the law provides applies to every product. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p></section>
 <section id="modifications"><h2>Changes to these terms</h2><p>We may change these terms for the future by publishing their new version on this page, with the date it was last updated. A change does not affect orders already placed: each order is governed by the terms in force when you placed it, whose text you received with its confirmation.</p></section>
-<section id="user-obligations"><h2>Use of the site</h2><p>When you use the site you must comply with the law and must not harm the site or other users, for example by attempting unauthorised access or by entering other people's details without the right to do so.</p></section>
+<section id="user-obligations"><h2>Use of the site</h2><p>When you use the site you must comply with the law and must not harm the site or other users, for example by attempting unauthorised access or by entering other people's details without the right to do so.</p>{TERMS_YOUTUBE_VIDEOS["en"]}</section>
 <section id="applicable-law"><h2>Applicable law</h2><p>These terms are governed by the law of the country where the seller is established, without prejudice to the mandatory consumer protection rules of the country where the consumer habitually resides (Regulation (EC) No 593/2008, Article 6). If a term is held invalid, the others remain in force.</p></section>
 <section id="jurisdiction"><h2>Resolving disputes</h2><p>For any complaint or dispute you can first contact the store, so that an amicable solution is found. You can also turn to the Hellenic Consumer Ombudsman (www.synigoroskatanaloti.gr), a body for the out-of-court resolution of consumer disputes.</p><p>As to jurisdiction, a consumer may bring proceedings against the seller either in the courts of the Member State where the seller is established or in the courts of the place where the consumer is domiciled. The seller may bring proceedings against the consumer <strong>only</strong> in the courts of the Member State where the consumer is domiciled (Regulation (EU) No 1215/2012, Articles 17 to 19).</p></section>
 """,

@@ -4,7 +4,8 @@ A seeded legal document is the merchant's text (``legal_documents``), but
 some of what it must say is a fact of the store's setup, which changes
 after the text is written: which analytics, advertising and AI services it
 has switched on, which payment providers and carriers it uses, who the
-seller is, whether it reminds a shopper who left the checkout. A sentence
+seller is, whether its texts show YouTube videos, whether it reminds a
+shopper who left the checkout. A sentence
 typed once goes stale the day a store switches TikTok on, so those parts
 are a marker in the text,
 ``<div id="cookie-services">`` and its siblings in ``GENERATED_BLOCKS``,
@@ -61,6 +62,7 @@ from tenant.permissions import (
     IsAgentCommerceEnabled,
     IsAgentCommerceRuntimeEnabled,
 )
+from videos.models import EmbeddedVideo
 
 # Lazy: the payment providers and the cart import the order models, which
 # import this app's models, which import this module.
@@ -100,6 +102,14 @@ class BrowserService:
 
 
 @dataclass(frozen=True, slots=True)
+class PolicyLink:
+    """A recipient's own privacy policy, where its terms ask for the link."""
+
+    label: StrOrPromise
+    url: str
+
+
+@dataclass(frozen=True, slots=True)
 class Recipient:
     """Someone the store's personal data is disclosed to (GDPR art.
     13(1)(e)), and whether that takes it outside the EU (art. 13(1)(f))."""
@@ -107,6 +117,7 @@ class Recipient:
     name: StrOrPromise
     receives: StrOrPromise
     outside_eu: StrOrPromise
+    policy: PolicyLink | None = None
 
 
 GOOGLE_ANALYTICS = BrowserService(
@@ -342,6 +353,26 @@ RESEND = Recipient(
     _("Delivers the store's emails: your email address and the message."),
     YES_USA,
 )
+#: YouTube's developer policies (III.A.2,
+#: https://developers.google.com/youtube/terms/developer-policies) ask a
+#: privacy policy to "notify users that the API Client uses YouTube API
+#: Services" and to "reference and link to the Google Privacy Policy".
+#: Nothing is loaded from Google before the visitor acts: the storefront
+#: draws a button, and its picture comes from the platform.
+YOUTUBE = Recipient(
+    "Google (YouTube)",
+    _(
+        "Some of the store's pages show YouTube videos, through YouTube API "
+        "Services. Only when you play a video, or open it on YouTube, does "
+        "Google receive your IP address, your browser's identification, the "
+        "site you came from and which video you watch, and it may store "
+        "data on your device."
+    ),
+    YES_USA,
+    PolicyLink(
+        _("Google Privacy Policy"), "https://policies.google.com/privacy"
+    ),
+)
 TAX_AUTHORITY = Recipient(
     _("Independent Authority for Public Revenue (ΑΑΔΕ)"),
     _("Receives the receipts the store issues (myDATA), as tax law requires."),
@@ -465,6 +496,8 @@ def recipients(tenant: object) -> list[Recipient]:
                 AI_PROVIDER_TRANSFERS[provider],
             )
         )
+    if EmbeddedVideo.objects.exists():
+        found.append(YOUTUBE)
     if store_settings(("MYDATA_ENABLED",))["MYDATA_ENABLED"]:
         found.append(TAX_AUTHORITY)
     return found

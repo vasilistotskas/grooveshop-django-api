@@ -17,6 +17,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+import requests
 from django.core import mail
 from django.core.mail import EmailMultiAlternatives
 from django.db import connection
@@ -32,6 +33,13 @@ PROBE_TEMPLATES = "emails_test/probe"
 #: An existing msgid with a Greek translation, so a render in ``el`` proves
 #: the subject is translated under the recipient's language.
 TRANSLATED_SUBJECT = "Your Order #{order_id} Has Shipped"
+
+
+def resend_answered(status: int) -> requests.HTTPError:
+    """What the Resend transport raises for an answer of *status*."""
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"Resend answered {status}", response=response)
 
 
 def probe_object(**overrides) -> SimpleNamespace:

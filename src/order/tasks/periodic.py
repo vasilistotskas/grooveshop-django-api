@@ -23,6 +23,8 @@ from core.retry import (
     TRANSIENT_DB_ERRORS,
     TRANSIENT_ERRORS,
     is_permanent_failure,
+    is_recipient_refused,
+    is_sending_credentials_refused,
 )
 from core.store_settings import store_setting
 from emails.log import describe_failure
@@ -665,9 +667,10 @@ def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
     store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
     before the email is sent. A step stays spent whether the email left or
     was skipped (an opt-out, the reminder switched off): it must not go out
-    late the day that changes. Only a failure another attempt may cure gives
-    it back, and the next hourly run is that attempt, under the same delivery
-    ``ref``. One cart's failure never keeps the reminder from the next. The
+    late the day that changes. A failure gives it back, and the next hourly run
+    is the next attempt, under the same delivery ``ref``. Only a refusal of the
+    address itself spends it, and a guest's address goes: a store whose own
+    credentials or sender are refused says nothing about its shoppers. One cart's failure never keeps the reminder from the next. The
     task's time limit is no cart's failure: it gives the step back and ends the
     run, before the worker is killed with the step spent.
     """
@@ -693,7 +696,7 @@ def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
             _log_cart_mail_failure("Checkout reminder", cart_id, error)
             if due is None:
                 continue
-            if not is_permanent_failure(error):
+            if not is_recipient_refused(error):
                 due.give_back()
                 continue
             went_out = False
@@ -723,8 +726,8 @@ def send_review_request_emails() -> dict[str, int]:
     cannot both mail it: the one that waits finds it stamped. The stamp is
     set only after the order is settled: mailed, skipped (nothing left to
     review, the customer opted out, the store switched the email off) or
-    failed in a way another attempt cannot fix. A transient failure leaves
-    it unstamped, and the next daily run is the retry for as long as the
+    failed in a way another attempt cannot fix. A transient failure, or one of
+    the store's own credentials, leaves it unstamped, and the next daily run is the retry for as long as the
     order stays in the catch-up window. A stamp set BEFORE the mail would
     lose it with a worker that is cancelled or killed mid-send (a lost
     broker connection, the pod's grace period ending); the lock goes with
@@ -756,7 +759,9 @@ def send_review_request_emails() -> dict[str, int]:
                 logger.exception(
                     "Review request for order #%s failed", order.id
                 )
-                if not is_permanent_failure(error):
+                if not is_permanent_failure(
+                    error
+                ) or is_sending_credentials_refused(error):
                     continue
             Order.objects.filter(pk=order.pk).update(
                 review_request_sent_at=timezone.now()

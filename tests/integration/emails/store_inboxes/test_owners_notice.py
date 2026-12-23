@@ -17,6 +17,7 @@ from django.utils.translation import gettext
 from emails import events, inboxes, optout, suppression
 from emails import tasks as email_tasks
 from emails.emails import CHECK_KEY, SUPPRESSED_KEY
+from emails.log import describe_failure
 from emails.models import EmailInboxNotice, EmailLog, EmailSuppression
 from emails.recipients import Recipient
 from emails.registry import registry
@@ -25,7 +26,7 @@ from emails.types import Audience, Owner, RenderEnv
 from tenant.enum import TenantMembershipRole
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.dispatch import apply_in
-from tests.utils.emails import fails_for
+from tests.utils.emails import fails_for, resend_answered
 from tests.utils.staff import store_staff
 from tests.utils.store_inboxes import (
     OWNER_ACCOUNT,
@@ -405,6 +406,25 @@ class TestEachOwnerIsToldOnItsOwn:
             (optout.address_hash(OWNER_ACCOUNT), Status.FAILED),
             (optout.address_hash(SECOND_OWNER), Status.SENT),
         ]
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            smtplib.SMTPAuthenticationError(535, b"bad credentials"),
+            resend_answered(401),
+        ],
+        ids=describe_failure,
+    )
+    def test_refused_credentials_are_no_refusal_by_the_owner(
+        self, tenant, second, error
+    ):
+        """The next task (another skip's) tells them."""
+        suppressed_row()
+        with fails_for(OWNER_ACCOUNT, error, times=1):
+            assert self._task(tenant, "first").get() == "failed, sent"
+        assert set(_marks()) == {SECOND_OWNER}
+
+        assert self._task(tenant, "second").get() == "sent, told_recently"
 
     def test_two_tasks_for_one_inbox_tell_each_owner_once(self, tenant, second):
         """Two skips queued two tasks. The first told the first owner and

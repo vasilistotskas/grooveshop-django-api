@@ -384,8 +384,9 @@ its addresses are no store's inboxes).
   owner's row and the others are still told. Each owner's outcome is kept in
   `EmailInboxNotice` (inbox hash, owner hash, time) as soon as it is final:
   sent, skipped, or refused for good (`core.retry.is_permanent_failure`),
-  which another attempt inside the interval would not change. A transient
-  failure is left unmarked and raised after the other owners are tried, so
+  which another attempt inside the interval would not change. A refusal of the
+  sending credentials (`is_sending_credentials_refused`) is not the owner's and
+  marks nobody. A transient failure is left unmarked and raised after the other owners are tried, so
   the retry sends it to that owner alone, and a worker stopped mid-run
   leaves the rest due for the next event or skip. The marks belong to the
   inbox, not to a hold: a removal, a refused test or another team's hold

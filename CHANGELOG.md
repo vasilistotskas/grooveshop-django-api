@@ -3,6 +3,14 @@
 
 
 
+## v3.331.0 (2026-12-23)
+
+### Features
+
+* feat(emails): a guest who asks for checkout reminders is told so first (#1233)
+
+Closes #1215 ([`1c2b7a7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c2b7a747bfc86bd76f6c98750deeefd66924048))
+
 ## v3.330.1 (2026-12-23)
 
 ### Bug fixes

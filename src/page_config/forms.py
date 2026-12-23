@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from typing import Any
 
 from django import forms
 from django.contrib.admin import helpers
@@ -18,6 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableModelForm
 from unfold.forms import ActionForm
 
+from core.fields.rich_text import stored_rich_text
 from page_config.legal_documents import LEGAL_TEXT_UPDATES
 
 
@@ -29,6 +31,9 @@ class ContentPageForm(TranslatableModelForm):
     with what the page holds now, so ``ContentPageAdmin.changeform_view``
     locks the row before the page is read. A change to another language is
     none of this form's: it saves its own language alone.
+
+    What the page already holds is saved whatever the form showed: the second
+    of two clicks on Save follows the first, and was not refused for it.
 
     A refused form keeps the digest it was posted with, so saving it again is
     refused again. A form with no digest was opened before the release that
@@ -50,11 +55,26 @@ class ContentPageForm(TranslatableModelForm):
         super().clean()
         if (
             self.instance.pk is not None
-            and self.cleaned_data["shown_version"]
+            and self.cleaned_data.get("shown_version")
             != self.initial["shown_version"]
+            and self._changes_the_page()
         ):
             raise ValidationError(PAGE_CHANGED, code="page_changed")
         return self.cleaned_data
+
+    def _changes_the_page(self) -> bool:
+        """Whether a save would write another value than the page holds."""
+        return any(
+            name not in self.cleaned_data
+            or _as_stored(name, self.cleaned_data[name])
+            != _as_stored(name, self.initial.get(name))
+            for name in self.fields
+            if name != "shown_version"
+        )
+
+
+def _as_stored(name: str, value: Any) -> Any:
+    return stored_rich_text(value) if name == "body" and value else value
 
 
 def newest_legal_revision() -> int:
@@ -65,7 +85,10 @@ def newest_legal_revision() -> int:
 class ContentPageActionForm(ActionForm, helpers.ActionForm):
     """The list's actions, with the newest legal text update there was when
     the list was opened: "reviewed" says so of the updates its reader could
-    see, not of one a release brought since."""
+    see, not of one a release brought since.
+
+    Unfold's form is not Django's, whose type ``ModelAdmin.action_form`` has.
+    """
 
     newest_legal_revision = forms.IntegerField(
         widget=forms.HiddenInput,

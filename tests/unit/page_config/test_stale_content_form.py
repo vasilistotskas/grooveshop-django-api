@@ -193,6 +193,37 @@ def test_two_staff_members_on_one_page():
     assert _texts(page) == {"el": ("Τίτλος", both)}
 
 
+def test_a_second_click_on_save_is_not_refused():
+    """The page holds what it posts: the first click saved it. The markup is
+    the editor's, which the save stores normalised."""
+    page = _page(el="<p>Αρχικό.</p>")
+    client = _signed_in()
+    data = {
+        **_open(client, _url(page)),
+        "title": "Νέος",
+        "body": '<h2></h2><p onclick="x()">Νέο.</p>',
+        "seo_title": "Για μηχανές",
+    }
+
+    answers = [client.post(_url(page), data).status_code for _ in range(2)]
+
+    assert answers == [302, 302]
+    assert _texts(page) == {"el": ("Νέος", "<p>Νέο.</p>")}
+
+
+def test_a_digest_that_is_no_text_is_refused():
+    page = _page(el="<p>Αρχικό.</p>")
+    client = _signed_in()
+    data = _open(client, _url(page))
+
+    response = client.post(
+        _url(page), {**data, "title": "Νέος", "shown_version": "\x00"}
+    )
+
+    assert response.status_code == 200
+    assert _texts(page) == {"el": ("Τίτλος", "<p>Αρχικό.</p>")}
+
+
 def test_a_page_a_colleague_took_down_is_not_published_again():
     page = _page(el="<p>Αρχικό.</p>")
     client = _signed_in()
@@ -359,14 +390,45 @@ def test_a_list_opened_before_an_update_marks_nothing_reviewed(shown):
     assert [p.pk for p, _update in pending_legal_reviews()] == [page.pk]
 
 
-def test_the_lists_published_box_leaves_the_text_and_its_revision():
-    page = _page(el="<p>Αρχικό.</p>")
-    client = _signed_in()
+def _open_list(client: Client) -> tuple[str, dict[str, object]]:
+    """The list's address, and what a browser posts from it as it opened."""
     url = reverse("admin:page_config_contentpage_changelist")
-    formset = client.get(url).context["cl"].formset
+    response = client.get(url)
+    formset = response.context["cl"].formset
     data = form_data(formset.management_form)
     for form in formset.forms:
         data.update(form_data(form))
+        shown = f'name="{form["is_published"].html_initial_name}"'
+        assert shown in response.content.decode()
+    return url, data
+
+
+def test_the_lists_untouched_box_leaves_a_colleagues_change():
+    """One page is unpublished from a list that still shows as published the
+    page a colleague took down."""
+    taken_down, other = _page("about"), _page("faq")
+    client = _signed_in()
+    url, data = _open_list(client)
+    rows = {
+        data[f"form-{index}-id"]: index
+        for index in range(int(str(data["form-TOTAL_FORMS"])))
+    }
+    ContentPage.objects.filter(pk=taken_down.pk).update(is_published=False)
+    del data[f"form-{rows[other.pk]}-is_published"]
+
+    response = client.post(url, {**data, "_save": "Save"})
+
+    assert response.status_code == 302
+    assert dict(ContentPage.objects.values_list("slug", "is_published")) == {
+        "about": False,
+        "faq": False,
+    }
+
+
+def test_the_lists_published_box_leaves_the_text_and_its_revision():
+    page = _page(el="<p>Αρχικό.</p>")
+    client = _signed_in()
+    url, data = _open_list(client)
     ContentPageTranslation.objects.filter(master=page).update(
         body="<p>Νεότερο.</p>"
     )

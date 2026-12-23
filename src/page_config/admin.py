@@ -145,14 +145,15 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         """A save holds the page's row from before it is read to the commit:
         the form compares what it showed with what the page holds
         (``ContentPageForm``), and a platform update that rewrites the text
-        locks the same row first."""
+        locks the same row first. ``no_key``: the checkout that records the
+        page's text as accepted only refers to the row, and never waits."""
         if request.method != "POST" or object_id is None:
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )
         with transaction.atomic():
             try:
-                ContentPage.objects.select_for_update().filter(
+                ContentPage.objects.select_for_update(no_key=True).filter(
                     pk=unquote(object_id)
                 ).first()
             except ValueError:
@@ -160,6 +161,13 @@ class ContentPageAdmin(BaseTranslatableAdmin):
             return super().changeform_view(
                 request, object_id, form_url, extra_context
             )
+
+    def get_changelist_formset(self, request, **kwargs):
+        """The list posts what its published boxes showed as well, so a box
+        nobody touched does not undo a colleague's change."""
+        formset = super().get_changelist_formset(request, **kwargs)
+        formset.form.base_fields["is_published"].show_hidden_initial = True
+        return formset
 
     def has_delete_permission(self, request, obj=None):
         # A legal page, and its translation in a language the store

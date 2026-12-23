@@ -119,8 +119,6 @@ TENANT_APPS = [
     "allauth.usersessions",
     "allauth.socialaccount.providers.facebook",
     "allauth.socialaccount.providers.google",
-    "allauth.socialaccount.providers.discord",
-    "allauth.socialaccount.providers.github",
     "knox",
     # Admin log must be per-schema — mirrored in SHARED_APPS.
     #

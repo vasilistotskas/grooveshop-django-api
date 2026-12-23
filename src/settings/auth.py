@@ -108,17 +108,9 @@ SOCIALACCOUNT_REQUESTS_TIMEOUT = 10
 # No provider sets VERIFIED_EMAIL: allauth would then mark EVERY address
 # the provider returns as verified, overriding the provider's own flag,
 # and SOCIALACCOUNT_EMAIL_AUTHENTICATION would sign whoever added a
-# customer's address, unverified, to a Discord or GitHub account into
-# that customer's account. Each provider's own verified flag decides.
+# customer's address, unverified, to a provider account into that
+# customer's account. Each provider's own verified flag decides.
 SOCIALACCOUNT_PROVIDERS = {
-    "github": {
-        "APP": {
-            "client_id": getenv("SOCIALACCOUNT_GITHUB_CLIENT_ID", ""),
-            "secret": getenv("SOCIALACCOUNT_GITHUB_SECRET", ""),
-            "key": "",
-        },
-        "SCOPE": ["read:user", "user:email"],
-    },
     "google": {
         "APP": {
             "client_id": getenv("SOCIALACCOUNT_GOOGLE_CLIENT_ID", ""),
@@ -127,14 +119,6 @@ SOCIALACCOUNT_PROVIDERS = {
         },
         "SCOPE": ["profile", "email", "openid"],
         "AUTH_PARAMS": {"access_type": "offline" if DEBUG else "online"},
-    },
-    "discord": {
-        "APP": {
-            "client_id": getenv("SOCIALACCOUNT_DISCORD_CLIENT_ID", ""),
-            "secret": getenv("SOCIALACCOUNT_DISCORD_SECRET", ""),
-            "key": getenv("SOCIALACCOUNT_DISCORD_PUBLIC_KEY", ""),
-        },
-        "SCOPE": ["email", "identify"],
     },
     "facebook": {
         "APP": {

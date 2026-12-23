@@ -157,7 +157,7 @@ class TenantAccountAdapter(UserAccountAdapter):
 class TenantSocialAccountAdapter(SocialAccountAdapter):
     """Social-login sibling of ``TenantAccountAdapter``.
 
-    A first-time Google / Facebook / GitHub login creates the shopper in
+    A first-time Google / Facebook login creates the shopper in
     the tenant's own schema, which is what scopes them to this store —
     no membership grant is involved for either signup path.
 

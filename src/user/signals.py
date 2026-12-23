@@ -199,17 +199,6 @@ def populate_profile(
             picture_url = f"https://graph.facebook.com/{sociallogin.account.uid}/picture?type=large"
         case "google":
             picture_url = sociallogin.account.extra_data.get("picture")
-        case "discord":
-            avatar_id = sociallogin.account.extra_data.get("id")
-            avatar_hash = sociallogin.account.extra_data.get("avatar")
-            if avatar_id and avatar_hash:
-                picture_url = f"https://cdn.discordapp.com/avatars/{avatar_id}/{avatar_hash}.png"
-            else:
-                logger.warning(
-                    "Missing avatar_id or avatar_hash for Discord provider"
-                )
-        case "github":
-            picture_url = sociallogin.account.extra_data.get("avatar_url")
         case _:
             logger.warning("Unsupported social provider: %s", provider)
 

@@ -31,12 +31,18 @@ merchant edits it like any other content.
 """
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from page_config.legal_texts import (
     COOKIES,
     PRIVACY,
     PRIVACY_BACKUPS_RETENTION,
+    PRIVACY_CHECKOUT_REMINDERS,
+    PRIVACY_COMPLAINTS,
+    PRIVACY_CUSTOMER_MESSAGES,
+    PRIVACY_EMAIL_LOG,
+    PRIVACY_EMAIL_LOG_PURPOSE,
+    PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TITLES,
@@ -121,12 +127,17 @@ class LegalTextUpdate:
     An update that ``replaces_document`` carries the whole new document
     instead: the merchant replaces their text with it, or brings theirs in
     line with it, and every earlier update to the slug is part of it.
+
+    ``outdated`` maps a language code to the words a correction puts right:
+    a page that still says them has not taken the update, whatever stands
+    beside them.
     """
 
     revision: int
     slug: str
     sections: Mapping[str, str]
     replaces_document: bool = False
+    outdated: Mapping[str, str] = field(default_factory=dict)
 
 
 LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
@@ -152,6 +163,40 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     LegalTextUpdate(
         revision=5, slug="privacy", sections=PRIVACY_BACKUPS_RETENTION
     ),
+    # The reminders to a shopper who left the checkout
+    # (grooveshop-django-api#1092), the Authority's new address, the whole
+    # condition for messages to customers without prior consent, how long the
+    # log of the store's emails is kept and why, and what an order keeps of the
+    # visit it came from. One place of the document each, as the admin tells
+    # a merchant which of them a page already has.
+    LegalTextUpdate(
+        revision=6, slug="privacy", sections=PRIVACY_CHECKOUT_REMINDERS
+    ),
+    LegalTextUpdate(
+        revision=7,
+        slug="privacy",
+        sections=PRIVACY_COMPLAINTS,
+        outdated={
+            "el": "Κηφισίας 1-3, 115 23",
+            "en": "Kifisias 1-3, 115 23",
+        },
+    ),
+    LegalTextUpdate(
+        revision=8,
+        slug="privacy",
+        sections=PRIVACY_CUSTOMER_MESSAGES,
+        outdated={
+            "el": "της διεύθυνσής σας, και αυτό σε κάθε μήνυμα",
+            "en": "use of your address, and this in every message",
+        },
+    ),
+    LegalTextUpdate(revision=9, slug="privacy", sections=PRIVACY_EMAIL_LOG),
+    LegalTextUpdate(
+        revision=10, slug="privacy", sections=PRIVACY_EMAIL_LOG_PURPOSE
+    ),
+    LegalTextUpdate(
+        revision=11, slug="privacy", sections=PRIVACY_ORDER_ATTRIBUTION
+    ),
 )
 """Every platform change to a legal document, oldest first.
 
@@ -160,11 +205,16 @@ with the next revision, and ship a data migration that rewrites and
 stamps the pages still carrying the previous platform text (see
 ``src/page_config/migrations/0032_privacy_server_logs_section.py`` for
 an added section, ``0042_legal_texts_compliance_review.py`` for a
-rewrite and ``0043_privacy_backups_retention.py`` for a change inside a
-section, in both languages). The migration locks the page's row
+rewrite and ``0045_privacy_checkout_reminders.py`` for changes inside the
+document, in both languages). The migration locks the page's row
 (``select_for_update``) before it reads the text, as a save in the admin
 does: the two then wait for each other, and a form that shows the previous
-text is refused (``page_config.forms.ContentPageForm``).
+text is refused (``page_config.forms.ContentPageForm``). A text that marks a
+new generated block (``legal_disclosures.GENERATED_BLOCKS``) ships one
+release after the block: the release still serving while the migration runs
+shows a marker it does not know as it stands, note and all, and gives the
+page another version than the new release's checkout asks for, which refuses
+the order.
 """
 
 

@@ -1,0 +1,11 @@
+kind: improved
+area: content
+audience: staff
+feature: null
+guide: /admin/content/pages
+el:
+  title: Η πολιτική απορρήτου λέει περισσότερα για όσα κρατά το κατάστημα
+  body: 'Περιγράφει τις υπενθυμίσεις καλαθιού όσο τις στέλνετε, το αρχείο των email και όσα κρατά μια παραγγελία από την επίσκεψη, με τη νέα διεύθυνση της Αρχής. Αν το κείμενο είναι δικό σας, δείτε την Ενημέρωση της πλατφόρμας προς έλεγχο πριν ενεργοποιήσετε υπενθυμίσεις.'
+en:
+  title: The privacy policy says more about what the store keeps
+  body: 'It describes cart reminders while you send them, the email log and what an order keeps of the visit, with the Data Protection Authority’s new address. If the text is your own, see Platform update to review before you turn reminders on.'

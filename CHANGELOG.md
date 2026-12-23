@@ -3,6 +3,14 @@
 
 
 
+## v3.330.0 (2026-12-23)
+
+### Features
+
+* feat(page_config): the privacy policy covers checkout reminders, the email log and an order's visit, and the Authority's new address (#1209)
+
+Refs #1092 ([`83e28e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/83e28e75821b45b8e435e5ba11ed13f4518439b8))
+
 ## v3.329.1 (2026-12-23)
 
 ### Bug fixes

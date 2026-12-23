@@ -13,6 +13,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
 from cart.services import replaceable_orders
+from cart.views.cart_schema import GUEST_CART_HEADERS
 from core.api.action_config import (
     ActionConfig,
     SerializersConfig,
@@ -61,6 +62,7 @@ serializers_config: SerializersConfig = {
             "of the card is included, because its next order replaces them. "
             "Without a cart, the card's balance."
         ),
+        parameters=GUEST_CART_HEADERS,
         tags=["Gift Cards"],
     ),
     "purchase": ActionConfig(

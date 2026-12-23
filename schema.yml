@@ -16431,6 +16431,15 @@ paths:
         απλήρωτες παραγγελίες αυτού του καλαθιού, επειδή η επόμενη παραγγελία του
         τις αντικαθιστά. Χωρίς καλάθι, το υπόλοιπο της κάρτας.
       summary: Έλεγχος υπολοίπου δωροκάρτας
+      parameters:
+      - in: header
+        name: X-Cart-Id
+        schema:
+          type: string
+          format: uuid
+        description: Cart UUID for guest users. Used to identify and maintain guest
+          cart sessions. Sequential integer IDs were enumerable metadata, so the public
+          identifier is the UUID inherited from ``UUIDModel``.
       tags:
       - Gift Cards
       requestBody:
@@ -19105,6 +19114,12 @@ paths:
                 $ref: '#/components/schemas/OrderDetail'
           description: ''
         '409':
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+              description: Seconds to wait before trying again. Sent with the code
+                payment_in_progress.
           content:
             application/json:
               schema:

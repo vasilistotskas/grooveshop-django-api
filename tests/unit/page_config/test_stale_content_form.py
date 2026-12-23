@@ -39,12 +39,13 @@ STORE = "A Real Tenant"
 #: Seconds the other connection's save has to end.
 WAIT = 20
 
-SERVER_LOGS, COMPLIANCE, BACKUPS = (
+SERVER_LOGS, COMPLIANCE, BACKUPS, REMINDERS = (
     importlib.import_module(f"page_config.migrations.{name}")
     for name in (
         "0032_privacy_server_logs_section",
         "0042_legal_texts_compliance_review",
         "0043_privacy_backups_retention",
+        "0045_privacy_checkout_reminders",
     )
 )
 
@@ -76,6 +77,12 @@ ROLLOUTS: dict[int, tuple[str, int | None, str, Callable[..., None]]] = {
         COMPLIANCE.rewrite_legal_texts,
     ),
     5: ("privacy", 3, BACKUPS.PREVIOUS["el"], BACKUPS.add_backups_retention),
+    11: (
+        "privacy",
+        5,
+        REMINDERS.PREVIOUS["el"],
+        REMINDERS.add_checkout_reminders,
+    ),
 }
 
 

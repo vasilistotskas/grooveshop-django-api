@@ -138,9 +138,10 @@ class StoreAlerts(DashboardWidget):
                 "gavel",
                 _("Your legal pages need an update"),
                 _(
-                    "The platform has added new text to its legal documents. "
-                    "These pages were not changed automatically because their "
-                    "text is yours. Open each one to see the text to add."
+                    "The platform has changed its legal documents. These "
+                    "pages wait for your review, because their text is yours "
+                    "in at least one language. Open each one to see what to "
+                    "do."
                 ),
                 items=[
                     link_cell(

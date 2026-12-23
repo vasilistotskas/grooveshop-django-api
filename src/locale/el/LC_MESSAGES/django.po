@@ -468,6 +468,10 @@ msgid "%(kind)s — %(recipient)s — product %(product)s"
 msgstr "%(kind)s — %(recipient)s — προϊόν %(product)s"
 
 #, python-format
+msgid "%(language)s: your page already has this text."
+msgstr "%(language)s: η σελίδα σας έχει ήδη αυτό το κείμενο."
+
+#, python-format
 msgid "%(len)d chars — %(pattern)s"
 msgstr "%(len)d χαρακτήρες — %(pattern)s"
 
@@ -5495,6 +5499,9 @@ msgstr "Όλα τα email που στέλνει το κατάστημά σας. 
 
 msgid "Every gift card linked to my account, in one list"
 msgstr "Όλες οι δωροκάρτες που είναι συνδεδεμένες με τον λογαριασμό μου, σε μία λίστα"
+
+msgid "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
+msgstr "Κάθε γλώσσα αυτής της σελίδας έχει ήδη το νέο κείμενο της πλατφόρμας. Επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
 msgid "Every marketing email"
 msgstr "Κάθε email marketing"
@@ -16883,17 +16890,18 @@ msgstr "Η θέση της ενότητας μέσα στο άρθρο πρέπ�
 msgid "The place of the inside-the-article section needs text above and below it. Move it between two paragraphs with text."
 msgstr "Η θέση της ενότητας μέσα στο άρθρο χρειάζεται κείμενο από πάνω και από κάτω. Μετακινήστε την ανάμεσα σε δύο παραγράφους με κείμενο."
 
-msgid "The platform added the text below to its own version of this document. Your page was not changed automatically, because its text (or a translation of it) is yours. Add the text to every language your store serves, adjusting it if your store works differently, then select this page in the list and run \"Mark platform legal update as reviewed\"."
-msgstr "Η πλατφόρμα πρόσθεσε το παρακάτω κείμενο στη δική της εκδοχή αυτού του εγγράφου. Η σελίδα σας δεν άλλαξε αυτόματα, επειδή το κείμενό της (ή μια μετάφρασή της) είναι δικό σας. Προσθέστε το κείμενο σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας, προσαρμόζοντάς το αν το κατάστημά σας λειτουργεί διαφορετικά, και μετά επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
-
-msgid "The platform has added new text to its legal documents. These pages were not changed automatically because their text is yours. Open each one to see the text to add."
-msgstr "Η πλατφόρμα πρόσθεσε νέο κείμενο στα νομικά της έγγραφα. Οι παρακάτω σελίδες δεν άλλαξαν αυτόματα, επειδή το κείμενό τους είναι δικό σας. Ανοίξτε την καθεμία για να δείτε το κείμενο που πρέπει να προσθέσετε."
+#, python-format
+msgid "The platform added the text below to its own version of this document, or corrected it there. A language whose text is yours was not changed automatically. Still without all of the new text: %(languages)s. There, add what is missing, or put it in place of yours on the same matter, adjusting it if your store works differently, then select this page in the list and run \"Mark platform legal update as reviewed\"."
+msgstr "Η πλατφόρμα πρόσθεσε το παρακάτω κείμενο στη δική της εκδοχή αυτού του εγγράφου ή το διόρθωσε εκεί. Όποια γλώσσα έχει δικό σας κείμενο δεν άλλαξε αυτόματα. Δεν έχουν ακόμη όλο το νέο κείμενο: %(languages)s. Εκεί, προσθέστε ό,τι λείπει ή βάλτε το στη θέση του δικού σας για το ίδιο θέμα, προσαρμοσμένο αν το κατάστημά σας λειτουργεί διαφορετικά, και μετά επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
 msgid "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile."
 msgstr "Η πλατφόρμα έχει ενημερωθεί και ξεμπλοκάρει τη διεύθυνση στον πάροχο email. Ελέγξτε ότι το γραμματοκιβώτιο υπάρχει και δέχεται email ή αλλάξτε τη διεύθυνση στο προφίλ του καταστήματος. Μόλις η διεύθυνση ξεμπλοκαριστεί, μπορείτε να της στείλετε μια δοκιμή από το προφίλ του καταστήματος."
 
-msgid "The platform has updated its legal text, and these pages were not changed automatically because their text is yours:"
-msgstr "Η πλατφόρμα ενημέρωσε τα νομικά της κείμενα. Οι παρακάτω σελίδες δεν άλλαξαν αυτόματα, επειδή το κείμενό τους είναι δικό σας:"
+msgid "The platform has changed its legal documents. These pages wait for your review, because their text is yours in at least one language. Open each one to see what to do."
+msgstr "Η πλατφόρμα άλλαξε τα νομικά της έγγραφα. Οι παρακάτω σελίδες περιμένουν τον έλεγχό σας, επειδή σε μία τουλάχιστον γλώσσα το κείμενό τους είναι δικό σας. Ανοίξτε την καθεμία για να δείτε τι χρειάζεται."
+
+msgid "The platform has updated its legal text, and these pages wait for your review, because their text is yours in at least one language:"
+msgstr "Η πλατφόρμα ενημέρωσε το νομικό της κείμενο και αυτές οι σελίδες περιμένουν τον έλεγχό σας, επειδή σε μία τουλάχιστον γλώσσα το κείμενό τους είναι δικό σας:"
 
 msgid "The platform manages this text (legal, consent, cookie or error wording), so it cannot be changed here."
 msgstr "Αυτό το κείμενο διαχειρίζεται η πλατφόρμα (νομική διατύπωση, συναίνεση, cookies ή μηνύματα σφάλματος), οπότε δεν αλλάζει από εδώ."
@@ -16901,8 +16909,9 @@ msgstr "Αυτό το κείμενο διαχειρίζεται η πλατφό�
 msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
 msgstr "Η πλατφόρμα μπορεί να εκδίδει αποδείξεις λιανικής μόνο για επιχείρηση που απαλλάσσεται από τον φορολογικό ηλεκτρονικό μηχανισμό (ΦΗΜ). Καταχωρίστε τη νομική βάση στο MYDATA_FHM_EXEMPTION_GROUND ή απενεργοποιήστε το MYDATA_ENABLED και εκδίδετε τις αποδείξεις από τον ΦΗΜ ή τον πάροχο ηλεκτρονικής τιμολόγησής σας."
 
-msgid "The platform rewrote its own version of this document; the new text is below. Your page was not changed automatically, because its text (or a translation of it) is yours. Replace your text with it in every language your store serves, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
-msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Η σελίδα σας δεν άλλαξε αυτόματα, γιατί το κείμενό της (ή μια μετάφρασή του) είναι δικό σας. Αντικαταστήστε το κείμενό σας με αυτό σε κάθε γλώσσα που εξυπηρετεί το κατάστημά σας ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
+#, python-format
+msgid "The platform rewrote its own version of this document; the new text is below. A language whose text is yours was not changed automatically. Still without the new text: %(languages)s. There, replace your text with it, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
+msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Όποια γλώσσα έχει δικό σας κείμενο δεν άλλαξε αυτόματα. Δεν έχουν ακόμη το νέο κείμενο: %(languages)s. Εκεί, αντικαταστήστε το κείμενό σας με το νέο ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
 msgid "The platform's"
 msgstr "Της πλατφόρμας"
@@ -17552,6 +17561,9 @@ msgstr "Αυτό το αναγνωριστικό χρησιμοποιείται 
 
 msgid "This image is used by a published page."
 msgstr "Αυτή η εικόνα χρησιμοποιείται σε δημοσιευμένη σελίδα."
+
+msgid "This is a box the store fills in, so copying its text is not enough. Copy the code below, open Source code in the editor's View menu and paste it where it should appear in your text."
+msgstr "Αυτό είναι πλαίσιο που συμπληρώνει το κατάστημα, οπότε δεν αρκεί να αντιγράψετε το κείμενό του. Αντιγράψτε τον παρακάτω κώδικα, ανοίξτε το «Πηγαίος κώδικας» από το μενού «Προβολή» του επεξεργαστή κειμένου και επικολλήστε τον στο σημείο του κειμένου σας όπου πρέπει να εμφανίζεται."
 
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "Αυτός είναι ένας μοναδικός σύνδεσμος λήψης. Αποθηκεύστε το αρχείο κάπου ασφαλές — δεν διατηρούμε αντίγραφο μετά τη λήξη του συνδέσμου."

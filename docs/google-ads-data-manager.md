@@ -37,7 +37,8 @@ source is:
 
 A customer's data export and erasure cover the click id and `saved_at` with
 the rest of `metadata['google_ads']` (`Order.PERSONAL_METADATA`,
-`docs/gdpr-erasure.md`).
+`docs/gdpr-erasure.md`). The privacy policy names it among what an order keeps of
+the visit (`PRIVACY_ORDER_ATTRIBUTION`, `src/page_config/legal_texts.py`).
 
 ## The API, as Google's documentation states it
 

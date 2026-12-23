@@ -45,7 +45,11 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from core.store_settings import store_settings
-from core.utils.sanitize import has_visible_content
+from core.utils.sanitize import (
+    VOID_ELEMENTS,
+    has_visible_content,
+    hides_content,
+)
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from shipping.carriers.flat_rate import FlatRateCarrier
@@ -589,6 +593,64 @@ def _marker_spans(body: str) -> list[tuple[int, int, str]]:
     parser.feed(body)
     parser.close()
     return parser.spans
+
+
+class _Shown(_Markers):
+    """``_Markers``, and the elements a shopper never sees. A marker is
+    replaced whole, so what its own tag or its note hides says nothing."""
+
+    def __init__(self, body: str) -> None:
+        super().__init__(body)
+        self._hidden_from: int | None = None
+        self._inside_hidden = 0
+        self.hidden: list[tuple[int, int]] = []
+
+    def handle_starttag(self, tag, attrs):
+        super().handle_starttag(tag, attrs)
+        if self._open is not None or tag in VOID_ELEMENTS:
+            return
+        if self._hidden_from is not None:
+            self._inside_hidden += 1
+        elif hides_content(tag, dict(attrs)):
+            self._hidden_from = self._offset()
+
+    def handle_endtag(self, tag):
+        in_marker = self._open is not None
+        super().handle_endtag(tag)
+        if in_marker or tag in VOID_ELEMENTS or self._hidden_from is None:
+            return
+        if self._inside_hidden:
+            self._inside_hidden -= 1
+            return
+        end = self._body.index(">", self._offset()) + 1
+        self.hidden.append((self._hidden_from, end))
+        self._hidden_from = None
+
+
+def split_boxes(body: str) -> tuple[str, dict[str, str]]:
+    """What a shopper sees of *body*: its text without the markers, and each
+    marker by the block it marks, note included. A marker's code, not only
+    its text, must reach a page it is copied to. Neither counts inside an
+    element that hides it (``hides_content``)."""
+    parser = _Shown(body)
+    parser.feed(body)
+    parser.close()
+    shown = [
+        (start, end, block)
+        for start, end, block in parser.spans
+        if not any(first < start < last for first, last in parser.hidden)
+    ]
+    text: list[str] = []
+    cursor = 0
+    for start, end in sorted(
+        [*parser.hidden, *((start, end) for start, end, _block in shown)]
+    ):
+        text.append(body[cursor:start])
+        cursor = end
+    text.append(body[cursor:])
+    return "".join(text), {
+        block: body[start:end] for start, end, block in shown
+    }
 
 
 def marker(block: str, note: str) -> str:

@@ -386,7 +386,8 @@ class DueReminder:
     sent_before: datetime | None
     #: Whether no step is left after this one.
     last: bool
-    address_hash: str
+    #: Who it was claimed for: the address may be another one by the send.
+    recipient: Recipient
     #: Whether an email of the sequence left, or may have: an earlier step,
     #: or an attempt at this one that was given back. A guest's only.
     may_have_been_sent: bool
@@ -401,7 +402,8 @@ class DueReminder:
         failed attempt and the next one, the step then due is another
         delivery: if the first did leave, the shopper gets both."""
         return uuid.uuid5(
-            self.sequence, f"{self.step_hours}:{self.address_hash}"
+            self.sequence,
+            f"{self.step_hours}:{optout.address_hash(self.recipient.address)}",
         )
 
     def _visit(self) -> QuerySet[CheckoutVisit]:
@@ -410,6 +412,15 @@ class DueReminder:
             sequence=self.sequence,
             last_step_hours=self.step_hours,
             last_sent_at=self.sent_at,
+        )
+
+    def stands(self) -> bool:
+        """Whether a guest's consent is still the one it was claimed under,
+        read as the email is about to leave: not once they ordered, took it
+        back or gave another address, which may know nothing of it yet."""
+        return (
+            self.cart.user_id is not None
+            or self._visit().exclude(email="").exists()
         )
 
     def give_back(self) -> None:
@@ -520,7 +531,7 @@ def claim_due_reminder(
         hours_before=visit.last_step_hours,
         sent_before=visit.last_sent_at,
         last=due[-1] == hours[-1],
-        address_hash=optout.address_hash(recipient.address),
+        recipient=recipient,
         may_have_been_sent=cart.user_id is None
         and ReminderConsent.objects.filter(sequence=visit.sequence).exists(),
     )

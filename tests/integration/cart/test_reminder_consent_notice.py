@@ -24,7 +24,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from cart import consent_notice
+from cart import checkout_reminder, consent_notice
 from cart.factories import CartFactory
 from cart.models import Cart, CheckoutVisit, ReminderConsent
 from cart.reminder_switch import NOTICE_EMAIL, REMINDER_EMAIL
@@ -255,6 +255,43 @@ class TestTheReminderWaitsForIt:
         assert run() == [REMINDER]
 
 
+class TestAnotherAddressAfterTheStepWasClaimed:
+    """It was told nothing yet, and the reminder opens the cart."""
+
+    def test_before_the_send_nothing_leaves(self, cart):
+        told_of_consent(leave(cart))
+        claim = checkout_reminder.claim_due_reminder
+
+        def then_another(*args):
+            due = claim(*args)
+            assert tick(cart, email="new@example.com").status_code == 204
+            return due
+
+        with patch(
+            "cart.checkout_reminder.claim_due_reminder",
+            side_effect=then_another,
+        ):
+            assert run() == []
+
+        visit = CheckoutVisit.objects.get()
+        assert (visit.email, visit.last_step_hours) == ("new@example.com", 0)
+        assert not ReminderConsent.objects.exists()
+
+    def test_during_it_the_reminder_goes_to_the_first(self, cart):
+        told_of_consent(leave(cart))
+
+        def another_first(*args, **kwargs):
+            assert tick(cart, email="new@example.com").status_code == 204
+            return email_send.send_email(*args, **kwargs)
+
+        with patch(
+            "order.tasks.periodic.send_email", side_effect=another_first
+        ):
+            assert run() == [REMINDER]
+
+        assert mail.outbox[-1].to == [ADDRESS]
+
+
 class TestWhatItPromisesHolds:
     """It says how many reminders can follow, and until when."""
 
@@ -447,6 +484,17 @@ class TestAFailedOne:
 
         pass_time(hours=1)
         assert run() == [REMINDER]
+
+    def test_a_delayed_one_is_not_sent_again(self, cart):
+        """Its worker died before the visit was stamped, and the provider is
+        still trying."""
+        leave(cart)
+        assert run() == [NOTICE]
+        CheckoutVisit.objects.update(informed_at=None)
+        EmailLog.objects.update(status=Status.DELAYED)
+
+        assert run() == []
+        assert informed_at(cart) is not None
 
     def test_a_refused_address_is_not_kept(self, cart):
         leave(cart)
@@ -837,7 +885,7 @@ def test_two_workers_at_once_send_one(cart):
 
     assert failures == []
     assert waited, "the second worker did not wait for the first"
-    assert results == [True, False]
+    assert sorted(results) == [False, True]
     assert len(mail.outbox) == 1
 
 

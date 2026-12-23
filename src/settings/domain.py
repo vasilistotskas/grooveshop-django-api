@@ -169,7 +169,9 @@ RETURNING_PARCEL_OVERDUE_DAYS = int(
 REVIEW_REQUEST_CATCH_UP_DAYS = int(getenv("REVIEW_REQUEST_CATCH_UP_DAYS", "3"))
 # The checkout reminders (``order.tasks.send_checkout_abandonment_emails``)
 # run hourly: a step is still sent up to this many hours after it was due, so
-# a run that did not happen costs nothing and an old cart is never mailed.
+# a run that did not happen costs nothing and an old cart is never mailed. The
+# email about a guest's consent tells them the last day by it: raising it breaks
+# what the guests of the last days were told.
 CHECKOUT_REMINDER_CATCH_UP_HOURS = int(
     getenv("CHECKOUT_REMINDER_CATCH_UP_HOURS", "24")
 )

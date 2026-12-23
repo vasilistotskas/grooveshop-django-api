@@ -224,9 +224,7 @@ def _claim(
         return None
     told_hours = visit.told_hours or steps
     since = _last_order_at(visit.email, now) or now - GUEST_SEQUENCE_REST
-    delivery, told_at = _delivery_for(
-        visit.address_hash, told_hours, since, now
-    )
+    delivery, told_at = _delivery_for(visit, told_hours, since, now)
     if told_at is not None:
         visit.told_hours = told_hours
         visit.informed_at = told_at
@@ -279,9 +277,9 @@ def _notices_to(address_hash: str) -> QuerySet[EmailLog]:
 
 
 def _delivery_for(
-    address_hash: str, steps: Sequence[int], since: datetime, now: datetime
+    visit: CheckoutVisit, steps: Sequence[int], since: datetime, now: datetime
 ) -> tuple[uuid.UUID, datetime | None]:
-    """The delivery that tells the address of *steps*, and when it reached it
+    """The delivery that tells the address of *visit* of *steps*, and when it reached it
     if it did lately enough to count for a new tick
     (``CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS``, and after *since*).
 
@@ -289,19 +287,23 @@ def _delivery_for(
     shows which steps an earlier email counted: one of other steps promised
     something else, and does not count. The number is that of the first
     delivery which did not leave (an attempt to make again) or is not made yet.
+
+    One the provider still tries to deliver counts for the visit it was made
+    for (its steps are written), never for a new tick.
     """
+    counts = _REACHED | {Status.DELAYED} if visit.told_hours else _REACHED
     since = max(
         since,
         now - timedelta(days=settings.CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS),
     )
-    rows = {row.uuid: row for row in _notices_to(address_hash)}
-    said = f"{db.connection.schema_name}|{address_hash}|{list(steps)}"
+    rows = {row.uuid: row for row in _notices_to(visit.address_hash)}
+    said = f"{db.connection.schema_name}|{visit.address_hash}|{list(steps)}"
     for number in itertools.count():
         delivery = uuid.uuid5(_DELIVERIES, f"{said}|{number}")
         row = rows.get(delivery)
         if row is None or row.status in NOT_SENT:
             break
-        told_at = row.sent_at if row.status in _REACHED else None
+        told_at = row.sent_at if row.status in counts else None
         if told_at is not None and told_at > since:
             return delivery, told_at
     return delivery, None

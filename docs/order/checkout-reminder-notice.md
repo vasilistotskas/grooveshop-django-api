@@ -81,6 +81,8 @@ made. They are cleared wherever `informed_at` is. A guest who needs no such emai
   reminder (§6.8, Once).
 - The recipient is read again as the email leaves, so an order placed after the
   claim stops it.
+- A reminder leaves only for the address and the consent its step was claimed for
+  (`DueReminder.stands`): one given in between has not been told.
 - Another address is a new consent and is told of it. So is a box ticked more than a
   day after the last reminder (`checkout_reminder.remind_guest`), whether or not the
   first consent was taken back. The same box ticked again before that is not.
@@ -126,7 +128,9 @@ interrupts gets its step back, and the next run is its next attempt.
   reminders off. It is not kept.
 - An address that confirmed a newsletter of the store
   (`user.services.subscription.has_confirmed_newsletter`): it proved that it is
-  theirs, and is reminded at the store's hours, however often it was told before.
+  theirs, and is reminded at the store's hours, however often it was told before. A
+  subscription made from an account names no address of its own, and the account's
+  may have changed since, so a guest at that address is told.
 - An account holder, whose reminder rests on a purchase.
 - An address that got `CHECKOUT_REMINDER_NOTICES_PER_ADDRESS` (3) of them in
   `GUEST_SEQUENCE_REST` (30 days), counted in the email log since it last ordered:

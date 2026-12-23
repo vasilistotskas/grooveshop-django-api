@@ -681,10 +681,11 @@ def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
             due = checkout_reminder.claim_due_reminder(cart_id, hours, now)
             if due is None:
                 continue
-            went_out = was_sent(
+            went_out = due.stands() and was_sent(
                 send_email(
                     reminder_switch.REMINDER_EMAIL,
                     due.cart,
+                    recipient=due.recipient,
                     ref=due.delivery_ref,
                 )
             )

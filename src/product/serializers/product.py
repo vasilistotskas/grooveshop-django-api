@@ -378,7 +378,7 @@ class ProductFeedSerializer(ProductSerializer):
     list. Only the feed prefetches the highlights
     (``ProductQuerySet.for_feed``), so only the feed renders them."""
 
-    has_no_identifiers = serializers.SerializerMethodField()
+    has_no_identifiers = serializers.BooleanField(read_only=True)
     highlights = serializers.SerializerMethodField()
 
     class Meta(ProductSerializer.Meta):
@@ -387,14 +387,6 @@ class ProductFeedSerializer(ProductSerializer):
             "highlights",
             "has_no_identifiers",
         )
-
-    def get_has_no_identifiers(self, obj: Product) -> bool:
-        # A comment, not a docstring: a docstring here becomes the field's
-        # public schema description. The form, API and bulk action refuse
-        # the flag beside a number but the database does not: a pod of the
-        # previous release, which does not know the flag, can write a GTIN
-        # or MPN on a flagged product during a rollout.
-        return obj.has_no_identifiers and not (obj.gtin or obj.mpn)
 
     @extend_schema_field(serializers.ListField(child=serializers.CharField()))
     def get_highlights(self, obj: Product) -> list[str]:

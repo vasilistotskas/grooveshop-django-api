@@ -39,6 +39,7 @@ from django_tenants.utils import get_public_schema_name, schema_exists
 from tenant.models import Tenant, TenantDomain
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
 from tests.db_options import with_test_session_options
+from tests.db_server import pytest_configure  # noqa: F401
 from tests.utils.emails import catalogue, probe_templates  # noqa: F401
 from tests.utils.mock_leaks import (  # noqa: F401
     pytest_runtest_setup,

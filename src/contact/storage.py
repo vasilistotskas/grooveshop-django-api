@@ -31,6 +31,9 @@ from django.utils import timezone
 from tenant.storage import TenantPrivateFileSystemStorage
 lazy from contact.models import ContactAttachment
 
+#: Where a store keeps its attachments, below its private folder.
+ATTACHMENT_FOLDER = "contact"
+
 
 def private_attachment_storage() -> Any:
     """The storage backend for ``ContactAttachment.file``.
@@ -64,7 +67,7 @@ def attachment_upload_to(instance: ContactAttachment, filename: str) -> str:
     stamp = instance.created_at or timezone.now()
     suffix = instance.extension()
     return os.path.join(
-        "contact",
+        ATTACHMENT_FOLDER,
         f"{stamp:%Y}",
         f"{stamp:%m}",
         f"{instance.uuid}{suffix}",

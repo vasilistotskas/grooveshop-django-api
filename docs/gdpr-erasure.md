@@ -161,8 +161,9 @@ Django deletes rows, never files, so a photo is removed by
   minutes: it takes 5 purges a minute for all stores together (after a burst of
   25), whose daily runs come due at one time. The next daily run takes up
   whatever is left, a file that could not be deleted included; such a file does
-  not hold back the photos whose time has come. With files to delete, the task fails when the store's media folder is
-  missing: that is a volume that is not mounted, not a store without files.
+  not hold back the photos whose time has come. With files to delete, the task
+  fails when the store's media folder is missing: that is a volume that is not
+  mounted, not a store without files.
 
 **Rolling back.** The wait is enough only while the media service keeps a
 profile photo for those 5 minutes. A release of it from before that rule (3.15.7

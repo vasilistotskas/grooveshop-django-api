@@ -358,7 +358,7 @@ release changed during the rollout; `--dry-run` lists them and writes nothing.
 Three queries for a range however many orders there are, one per breakdown: the
 sales over `OrderVatLine` joined to `Order` (filtered on `Order.shipped_at`,
 indexed `order_shipped_at_ix`, then the lines through their `order` foreign key),
-the orders and what is awaiting over `Order`, and one `UNION ALL` of the five
+the orders and what is awaiting over `Order`, and one `UNION ALL` of the six
 return sources (`tests/unit/order/test_turnover.py::TestQueries`; the goods of each refund
 are correlated subqueries inside it). The receipts section adds four (one alone
 in a store with no receipts of its own). The figures are not cached on the page: it is opened rarely.

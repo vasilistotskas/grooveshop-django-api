@@ -53,7 +53,8 @@ class Manufacturer(TimeStampMixinModel):
     A store that markets goods under its own name is their manufacturer
     (art. 3(8)). That row (``is_store``) holds no details: they are the
     store's legal identity, read when they are shown (``product.safety``),
-    so the two can never disagree.
+    so the two can never disagree. It has no responsible person, because every
+    store on the platform is established in the Union.
 
     Not translatable: names and addresses are written one way. The name is
     not unique, because one manufacturer outside the Union can have a

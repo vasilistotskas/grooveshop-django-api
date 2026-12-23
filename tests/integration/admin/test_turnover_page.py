@@ -117,6 +117,14 @@ def test_the_report_needs_the_turnover_permission(tenant, role, status, name):
     assert response.status_code == status
 
 
+def test_the_receipts_export_is_not_for_staff(tenant):
+    response = _client(tenant, TenantMembershipRole.STAFF).get(
+        reverse("admin:turnover-receipts-csv")
+    )
+
+    assert response.status_code == 403
+
+
 def test_the_page_lists_the_months_of_the_range_with_a_total(tenant, sale):
     response = _client(tenant, TenantMembershipRole.ADMIN).get(
         reverse("admin:turnover"), YEAR

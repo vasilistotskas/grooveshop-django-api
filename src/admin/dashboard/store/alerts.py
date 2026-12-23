@@ -35,6 +35,7 @@ from order.accounting.credit_allocation.reversals import reversed_credits
 from order.accounting.movement import loading_address
 from order.accounting.mydata.config import (
     CREDENTIALS,
+    REQUEST_TIMEOUT_MAX_SECONDS,
     MyDataRequirement,
     load_config,
 )
@@ -507,6 +508,20 @@ class StoreAlerts(DashboardWidget):
                         "MYDATA_ENABLED off and issue receipts in your "
                         "fiscal device or e-invoicing provider."
                     ),
+                    link=settings_link,
+                )
+            )
+        if MyDataRequirement.REQUEST_TIMEOUT in unmet:
+            alerts.append(
+                alert(
+                    "danger",
+                    "timer_off",
+                    _("myDATA has no valid request timeout"),
+                    _(
+                        "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to "
+                        "%(most)s. Until it is, no receipt is issued."
+                    )
+                    % {"most": REQUEST_TIMEOUT_MAX_SECONDS},
                     link=settings_link,
                 )
             )

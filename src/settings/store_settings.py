@@ -1276,7 +1276,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "MYDATA_REQUEST_TIMEOUT_SECONDS",
         "type": "int",
         "value": 30,
-        "description": "HTTP request timeout in seconds. AADE endpoints are sometimes slow under load — 30s is the usual sweet spot.",
+        "description": "HTTP request timeout in seconds, from 1 to 120. AADE endpoints are sometimes slow under load — 30s is the usual sweet spot. With any other value nothing is issued: past 120 a document myDATA did not answer for could never be sent again.",
     },
     # The dispatch point (Τόπος Φόρτωσης) a courier or locker order's
     # receipt declares as its loading address: the receipt with movement

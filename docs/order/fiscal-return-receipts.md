@@ -149,31 +149,52 @@ still issue it.
 
 `build_return_xml` (`src/order/accounting/mydata/builder.py`), checked against
 the vendored XSD before it is sent like every payload. What a 10.2 takes is
-Table 6 of Annex ΙΙ §14.1:
+Table 6 of Annex ΙΙ §14.1, less what AADE refuses:
 
 - The receipt's MARK goes in `multipleConnectedMarks` (column 47). A 10.2 takes
   **no** `correlatedInvoices`: column 43 is "-" for it, and the one-to-one link
   belongs to the 10.1 (§15.1.1), whose name «Συσχετιζόμενο» AADE's list denies
   the 10.2 («Μη Συσχετιζόμενο»).
 - `receivingNotePurpose` 6, «ΔΠΠ - ΜΗ/ΜΕΡΙΚΗ ΠΑΡΑΔΟΣΗ» (annex 8.24), mandatory on
-  the type; `movePurpose` 5, «Επιστροφή» (annex 8.14).
-- The goods went from the receipt's delivery address to its dispatch point.
-  The parties are the receipt's.
+  the type.
+- **No `movePurpose` and no `otherDeliveryNoteHeader`** (why the goods moved, and
+  from where to where). The table has both for a 10.2 (columns 18, 17 and 27), but
+  AADE refuses each of them on the type (error 205, below).
+- The parties are the receipt's, with their names and addresses.
+- **The issue date is the day it is sent.** AADE takes a 10.2 on no other (error
+  238, below), so one that it never registered is dated anew when it goes later:
+  never sent, refused, or unanswered and then not listed under its uid
+  (`service.return_issue_date`). The date is part of the uid, so one that may be
+  registered keeps its own until a lookup decides. The row's `issue_date` is
+  written with the claim of each send, and with its MARK the date and uid that
+  AADE registered. Its number and series stay, the series of
+  the year the number is from included.
 - Every line has its quantity, SKU and name, and no value: VAT category 8,
   classification `category3` with no E3 type (§11.2, and sheet 10.2 of AADE's
   combinations). No currency, payment, dispatch date, `isDeliveryNote` or
   `nonObligatedRecipient`: the table has them "-", or not at all.
 
 It has no PDF (`MyDataRegistration.keeps_pdf`) and is never emailed: it is no
-document for the customer. AADE's page of it is linked in its admin.
+document for the customer. Its admin page links AADE's page of it when AADE gives
+one; its test environment gives none for this type.
 
 ## When AADE refuses or does not answer
 
 The submission is the one every document goes through
 (`service.submit_document`, `tasks.mydata.submit_document_to_mydata`): retried
-under the same uid, its MARK looked up after a lost answer, taken up by
-`retry_receipts_with_mydata`. A refusal leaves it REJECTED with AADE's code on
-the row and in an order note.
+under the same uid while it may be registered, its MARK looked up after a lost
+answer, taken up by `retry_receipts_with_mydata`. A refusal leaves it REJECTED,
+with the code of AADE's first error on the row (228 when any of them is) and the
+message of every one on the row and in an order note. Two refusals have a rule of their own, because the date
+is part of the uid and a second uid would be a second document:
+
+- **238, another day's date.** Nothing is registered under that uid, so the sweep
+  sends it again by itself, dated anew (`queue_unfinished_returns`). It is noted
+  once.
+- **228, AADE holds it.** It is never sent again (`lookup.held_under_its_uid`).
+  Pressing "Record returned parcel (myDATA)" only looks its MARK up. Until AADE
+  lists it, it stays REJECTED with 228. AADE's message, which names the MARK, is in the
+  order's notes.
 
 Closing the movement (`order.tasks.close_returned_movement`) is one call at a
 time (a `cache.lock` claim), and its answer is kept on the row
@@ -199,26 +220,82 @@ parcels to check in myDATA" counts the ones AADE refused, refused credentials
 (`ReturnReceiptQuerySet.to_check`). Pressing "Record returned parcel (myDATA)"
 again sends or asks again.
 
-## Not tested against AADE
+## Tested against AADE on 23 December 2026
 
-No call of this file has been made to AADE: its sandbox needs credentials. Each
-open question ends in one of the answers above, never in silence:
+Sent to AADE's development environment (`mydataapidev.aade.gr`) by the platform's
+own builder, service, client and tasks, from a scratch database, with made-up
+buyers. The courier's two calls (`RegisterTransfer`, `ConfirmDeliveryOutcome`),
+which the platform never makes, were sent by hand: AADE let the issuer's own
+account name itself as the carrier.
 
-- **Whether the 10.2 closes the movement by itself.** The texts do not say. If it
-  does, the close answers 826 and the note says so.
-- **The shape of the 10.2 beyond the XSD** (the counterpart, `movePurpose` 5, the
-  addresses, no currency). A wrong choice is refused with 204, 205 or 273:
-  REJECTED, with the code in the notes and on the dashboard.
-- **A 10.2 sent again on a later day.** It keeps its issue date. Error 278
-  refuses an issue date before today on some types; if this is one, it is
-  REJECTED as above.
-- **A receipt with movement and no `dispatchTime` or `vehicleNumber` after 1
-  January 2027.** They are planned values in the XSD, both optional. A refusal
-  shows like any receipt's
+| What was sent | What AADE answered |
+|---|---|
+| A 10.2 with `movePurpose` 5 and `otherDeliveryNoteHeader` | refused, 205 twice: `MovePurpose is forbidden for this invoice type`, `otherDeliveryNoteHeader is forbidden for this invoice type` |
+| The same without the two | registered: a MARK, and no `qrUrl` (`RequestTransmittedDocs` lists none either) |
+| `GetDeliveryNoteStatus` of the receipt after its 10.2 | unchanged: `REGISTERED`, or `FAILED_DELIVERY` when the courier had declared it |
+| `ConfirmDeliveryReturn` before the courier took the parcel | 827, `Current status: Registered` |
+| The same while it travels | 828, `InTransit` |
+| The same after the courier declared outcome `NONE` | closed, with a `deliveryReturnMark`; the status becomes `COMPLETED` |
+| The same again | 826 |
+| `CancelInvoice` of the receipt after a transfer, and after the failed delivery | refused, 801: `cannot be cancelled because of its current delivery status: InTransit` (`FailedDelivery`) |
+| `CancelInvoice` of a 10.2, its movement closed | canceled |
+| A 10.2 issued the day before | refused, 238: `IssueDate is invalid, it must be equal with current date` |
+| The same with `transmissionFailure` 3 | registered with its date |
+| That one again, without `transmissionFailure` | refused with both, in this order: 228, naming the MARK it has, and 238 |
+| An 11.4 issued the day before | registered: only the 10.2 has the rule |
+| An 11.1 with movement, no `dispatchTime` and no `vehicleNumber` | registered |
+
+What follows from it:
+
+- **The 10.2 does not close the movement.** `ConfirmDeliveryReturn` is needed
+  beside it, in either order with the courier's report, and only that report makes
+  it possible.
+- **A receipt whose parcel the courier took is never canceled.** AADE's 801 sends
+  it the credit path
   ([`fiscal-movement-receipts.md`](fiscal-movement-receipts.md)).
+- **A late 10.2 is dated anew, not sent with `transmissionFailure`.** AADE takes
+  both, but that indication is for a movement document issued while the connection
+  was lost (Α.1233/2026 annex §12.1). A 10.2 can also be late because AADE refused
+  it or because its worker stopped, and none of those is a loss of connection.
+
+## To test again from 1 January 2027
+
+Phase B1 starts that day, and AADE may check more, or other, elements from then.
+Two answers above are to be asked for again: an 11.1 with movement and no
+`dispatchTime` or `vehicleNumber` (planned values, both optional in the XSD), and
+a 10.2 without `movePurpose` and addresses, which the law's table has.
+
+1. On a development machine, never against a cluster, migrate a database of its own
+   with one store. Give the store AADE's **development** credentials
+   (`Tenant.mydata_user_id`, `mydata_subscription_key`) without printing them, and
+   set `MYDATA_ENABLED`, `MYDATA_ENVIRONMENT` `dev`, `INVOICE_SELLER_VAT_ID` (the
+   credentials' own ΑΦΜ), `INVOICE_SELLER_NAME` and the four `MYDATA_LOADING_*`.
+2. Set series prefixes nobody else uses (`MYDATA_INVOICE_SERIES_PREFIX`,
+   `MYDATA_RETURN_SERIES_PREFIX`). The demo store issues under the same ΑΦΜ, and a
+   new database numbers from 1, so the default prefixes repeat its documents (228).
+3. Take one paid ACS order with a voucher and a made-up buyer. In a shell, inside
+   the store's `tenant_context`, call each task's `run` (calling the task itself
+   moves to the `public` schema):
+
+   ```python
+   config = load_config()
+   assert config.base_url == "https://mydataapidev.aade.gr"
+   generate_order_invoice.run(order.pk)
+   send_invoice_to_mydata.run(order.pk)  # the 11.1
+   Order.objects.filter(pk=order.pk).update(status=OrderStatus.RETURNED)
+   receipt = create_return_receipt(order.pk, by_staff=True)
+   send_return_receipt_to_mydata.run(receipt.pk)  # the 10.2
+   close_returned_movement.run(receipt.pk)  # 827: no courier took it
+   ```
+
+4. Expected: the 11.1 and the 10.2 CONFIRMED with a MARK, and
+   `waiting_for_the_courier`. A refusal is on the row (`mydata_error_code`,
+   `mydata_error_message`) and in an order note. Change the builder to match, with the answer as the test's, and date
+   the result here. Then drop the database.
+
+## Not seen yet
+
 - **ACS's second step, status 7 with both flags**, is documented but not seen
   yet: the poll used to end at the first. If it does not come, the order keeps
   its note, the dashboard counts the parcel after
   `RETURNING_PARCEL_OVERDUE_DAYS`, and staff record it from the order.
-- **What canceling a receipt answers once the courier scanned the parcel.**
-  A refusal sends the receipt the credit path, as today.

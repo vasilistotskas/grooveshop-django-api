@@ -1,0 +1,11 @@
+kind: new
+area: sales
+audience: admin
+feature: null
+guide: /admin/sales/turnover
+el:
+  title: Ο Τζίρος δείχνει ποιες αποδείξεις ανήκουν σε άλλον μήνα στο myDATA
+  body: 'Αν το κατάστημά σας εκδίδει αποδείξεις από την πλατφόρμα, η σελίδα Τζίρος και οι εξαγωγές της δείχνουν όσες αποδείξεις και πιστωτικά το myDATA έχει σε άλλον μήνα από την αναφορά, με MARK, ημερομηνίες και σύνολα, για τη συμφωνία του μήνα με τον λογιστή.'
+en:
+  title: Turnover shows which receipts myDATA has in another month
+  body: 'If your store issues its receipts through the platform, the Turnover page and its exports now list the receipts and credit documents that myDATA has in a different month from the report, with MARK, dates and totals, to reconcile the month with your accountant.'

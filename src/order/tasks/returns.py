@@ -26,6 +26,7 @@ from order.accounting.mydata import lookup as mydata_lookup
 from order.accounting.mydata.delivery_return import confirm_delivery_return
 from order.accounting.mydata.types import (
     ERROR_DUPLICATE_UID,
+    ERROR_ISSUE_DATE_NOT_TODAY,
     ERROR_MOVEMENT_COMPLETED,
     ERROR_NO_ANSWER,
     ERROR_RECEIPT_CANCELED,
@@ -166,9 +167,8 @@ def close_returned_movement(receipt_id: int) -> str:
     then it answers 827 or 828, and the sweep asks again every
     ``MYDATA_RETURN_CLOSE_RETRY_HOURS``. An answer that the movement is
     completed already (826) is the end of it too: an earlier call whose
-    answer was lost, the return receipt itself or the courier closed it.
-    AADE's documentation does not say whether a 10.2 closes the movement by
-    itself, so the note says which of the two answers came.
+    answer was lost, or a close made outside the platform. The return
+    receipt never closes the movement by itself (AADE's sandbox, 2026-12-23).
 
     One call per movement at a time: a claim (``cache.lock``,
     ``MYDATA_SETTLE_CLAIM_SECONDS``) is held from the read of the row across
@@ -426,14 +426,21 @@ def queue_unfinished_returns(*, untouched_since: datetime, batch: int) -> int:
 
     A receipt AADE may hold without having answered, by the rule every
     document follows (``movement.sends_without_an_answer``), and one created
-    but never sent (its worker stopped in between), are sent. A movement
-    still open is asked about again (``ReturnReceiptQuerySet.close_to_ask``).
+    but never sent (its worker stopped in between), are sent. So is one AADE
+    refused for its issue date alone (238: built before midnight and read
+    after, or sent with the date of an earlier send): it is dated anew. A
+    movement still open is asked about again
+    (``ReturnReceiptQuerySet.close_to_ask``).
     """
     untouched = ReturnReceipt.objects.filter(updated_at__lte=untouched_since)
     to_send = list(
         (
             sends_without_an_answer(untouched)
             | untouched.filter(mydata_status=MyDataStatus.NOT_SENT)
+            | untouched.filter(
+                mydata_status=MyDataStatus.REJECTED,
+                mydata_error_code=ERROR_ISSUE_DATE_NOT_TODAY,
+            )
         )
         .order_by("updated_at", "id")
         .values_list("pk", flat=True)[:batch]

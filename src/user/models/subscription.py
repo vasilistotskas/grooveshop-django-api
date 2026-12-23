@@ -11,6 +11,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from parler.models import TranslatableModel, TranslatedFields
 
 from core.models import TimeStampMixinModel, UUIDModel
+from core.utils.email import AsciiLower
 from user.managers.subscription import (
     SubscriptionTopicManager,
     UserSubscriptionManager,
@@ -299,6 +300,14 @@ class UserSubscription(TimeStampMixinModel, UUIDModel):
                 "topic",
                 condition=models.Q(user__isnull=True),
                 name="user_sub_unique_guest_email_topic",
+            ),
+            # One guest row per mailbox and topic, ASCII case aside as
+            # ``email__same_mailbox`` compares.
+            models.UniqueConstraint(
+                AsciiLower("email"),
+                "topic",
+                condition=models.Q(user__isnull=True),
+                name="user_sub_unique_guest_mailbox_topic",
             ),
             models.CheckConstraint(
                 condition=models.Q(user__isnull=False) | ~models.Q(email=""),

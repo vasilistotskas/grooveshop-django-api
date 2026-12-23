@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 
 from core import store_settings
+from core.utils.email import fold_mailbox
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,8 @@ _EMAIL_SETTINGS = ("DEMO_ACCOUNT_EMAIL", "DEMO_ACCOUNT_B2B_EMAIL")
 
 
 def demo_account_emails() -> frozenset[str]:
-    """The current tenant's shared demo logins, lowercased.
+    """The current tenant's shared demo logins, as ``fold_mailbox`` writes
+    them.
 
     Empty unless `DEMO_ACCOUNT_ENABLED` is on for this schema, which is
     the same switch that publishes the credentials to the storefront.
@@ -43,7 +45,7 @@ def demo_account_emails() -> frozenset[str]:
         if not store_settings.store_setting("DEMO_ACCOUNT_ENABLED"):
             return frozenset()
         emails = {
-            str(store_settings.store_setting(name) or "").strip().lower()
+            fold_mailbox(str(store_settings.store_setting(name) or "").strip())
             for name in _EMAIL_SETTINGS
         }
     except Exception:
@@ -57,7 +59,7 @@ def demo_account_emails() -> frozenset[str]:
 
 def is_demo_account(user) -> bool:
     """Is ``user`` one of this tenant's shared demo logins?"""
-    email = str(getattr(user, "email", "") or "").strip().lower()
+    email = fold_mailbox(str(getattr(user, "email", "") or "").strip())
     if not email:
         return False
     return email in demo_account_emails()
@@ -92,7 +94,7 @@ def demo_store_mailboxes() -> frozenset[str]:
 
     try:
         published = {
-            str(store_settings.store_setting(name) or "").strip().lower()
+            fold_mailbox(str(store_settings.store_setting(name) or "").strip())
             for name in _STORE_MAILBOX_SETTINGS
         }
     except Exception:

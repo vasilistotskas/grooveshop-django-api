@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from types import SimpleNamespace
 from unittest import mock
 
@@ -64,6 +66,64 @@ class TestAddressHash:
 
     def test_it_does_not_contain_the_address(self):
         assert "example" not in optout.address_hash(ADDRESS)
+
+    # Keys written by the releases that hashed ``address.strip().lower()``,
+    # under this key: an opt-out stored then must be found now.
+    @pytest.mark.parametrize(
+        ("address", "stored_key"),
+        [
+            (
+                "Customer@Example.test",
+                "9afbdb86b1cd7ffe1c70e897f51990384a8f2a32c02d61c14d290fe4c1ad66fb",
+            ),
+            (
+                "  buyer+Tag@SHOP.GR ",
+                "079b5dd99251e087f2ed86d64e877a4dd32c3700a1d19c9a452398c65e2f44cf",
+            ),
+            (
+                "o'neil.X_y-z@sub.Example.co.uk",
+                "f5fabf63c15f501c1e090db91eefc2168eaadd396e74fa32025f0582f83e7b24",
+            ),
+            (
+                f"name@{chr(0xC9)}xample.gr",
+                "9b2c803d1d9fffb63215e468dcbe8c05fc85ee8a1c6d495cf7f5a1484fbeb98a",
+            ),
+            # Two capital sigmas in one domain: str.lower writes the one
+            # before the hyphen final and the one before ".gr" not.
+            (
+                "name@ΝΕΟΣ-ΚΟΣΜΟΣ.gr",
+                "380ef975e881a10b40cbaa8067ca10cd67846bcf77955971744daf5e922dd99c",
+            ),
+        ],
+        ids=[
+            "mixed-case",
+            "space-and-plus",
+            "punctuation",
+            "idn-domain",
+            "greek-sigma",
+        ],
+    )
+    def test_a_stored_key_is_still_the_key(self, settings, address, stored_key):
+        settings.EMAIL_HASH_KEY = "pinned-key"
+
+        assert optout.address_hash(address) == stored_key
+
+    def test_every_ascii_address_keys_as_it_did(self, settings):
+        settings.EMAIL_HASH_KEY = "pinned-key"
+        address = "".join(map(chr, range(33, 127))) + "@Example.TEST"
+
+        assert (
+            optout.address_hash(address)
+            == hmac.new(
+                b"pinned-key", address.lower().encode(), hashlib.sha256
+            ).hexdigest()
+        )
+
+    @pytest.mark.parametrize("letter", [0x212A, 0x130], ids=["212A", "0130"])
+    def test_another_letter_before_the_at_is_another_key(self, letter):
+        other = f"{chr(letter)}@example.test"
+
+        assert optout.address_hash(other) != optout.address_hash(other.lower())
 
 
 class TestIsOptedOut:

@@ -1,8 +1,8 @@
 """Stored addresses are matched through ``same_mailbox``, never ``iexact``.
 
 ``iexact`` folds case by the database collation's rules;
-``core.utils.email.SameMailbox`` holds the one rule for mailboxes, ASCII
-case aside and nothing more.
+``core.utils.email.SameMailbox`` holds the one rule for mailboxes
+(``fold_mailbox``).
 
 This scans the application source for an ``__iexact`` lookup on a field
 whose name contains ``email``, written out or built in an f-string

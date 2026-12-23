@@ -81,8 +81,9 @@ that index. For a live table:
 - **Existing duplicates abort it, loudly, before anything is built.** A
   concurrent unique build that meets a duplicate fails half way and leaves
   an INVALID index; the operation counts them first and raises an
-  `IntegrityError` naming the duplicated values and the schema, having
-  changed nothing. The PreSync hook stops before the new image rolls, so the
+  `IntegrityError` naming the duplicated values (for a constraint over
+  expressions, the id of one row of each group: the value may be a person's
+  address) and the schema, having changed nothing. The PreSync hook stops before the new image rolls, so the
   old pods keep serving. It never deletes or merges rows: which of two rows is
   the real one is a person's call. Fix the data, then re-run.
 - **A duplicate that arrives after the count still fails the build** (the old

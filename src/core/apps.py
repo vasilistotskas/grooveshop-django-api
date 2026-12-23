@@ -34,6 +34,7 @@ class CoreConfig(AppConfig):
         # not only the ones that remember to say so.
         from rest_framework import serializers
 
+        import core.signals.address
         import core.signals.rosetta  # noqa: F401
         from core.api.image_field import ServableImageField
         from core.api.url_field import WebURLField as WebURLSerializerField

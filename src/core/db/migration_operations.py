@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from django.db import IntegrityError
 from django.db.migrations.operations.base import Operation
 from django.db.migrations.operations.models import AddConstraint, AddIndex
-from django.db.models import Count, UniqueConstraint
+from django.db.models import Count, Min, UniqueConstraint
 
 logger = logging.getLogger(__name__)
 
@@ -507,29 +507,40 @@ class AddUniqueConstraintAdaptively(Operation):
         rows = model._base_manager.using(connection.alias)
         if self.constraint.condition is not None:
             rows = rows.filter(self.constraint.condition)
+        fields = self.constraint.fields
+        # What the index is unique over: its columns, or its expressions.
+        expressions = {
+            f"expression_{position}": expression
+            for position, expression in enumerate(self.constraint.expressions)
+        }
         duplicated = (
             rows.order_by()
-            .values(*self.constraint.fields)
-            .annotate(rows=Count("pk"))
+            .values(*fields, **expressions)
+            .annotate(rows=Count("pk"), first_pk=Min("pk"))
             .filter(rows__gt=1)
         )
         total = duplicated.count()
         if not total:
             return
+        # An expression's value is not listed: it may be a person's address,
+        # and this message reaches the job's log. A row's id finds the group.
         listed = ", ".join(
             "{} on {} rows".format(
-                [group[field] for field in self.constraint.fields],
+                [group[field] for field in fields]
+                if fields
+                else f"the value of row {group['first_pk']}",
                 group["rows"],
             )
-            for group in duplicated.order_by("-rows", *self.constraint.fields)[
+            for group in duplicated.order_by("-rows", "first_pk")[
                 : self.reported_duplicates
             ]
         )
+        over = fields or [str(e) for e in self.constraint.expressions]
         schema = getattr(connection, "schema_name", "public")
         raise IntegrityError(
             f"Cannot add unique constraint {self.constraint.name} on "
             f"{schema}.{model._meta.db_table}: {total} value(s) of "
-            f"({', '.join(self.constraint.fields)}) appear on more than one "
+            f"({', '.join(over)}) appear on more than one "
             f"row (first {self.reported_duplicates}: {listed}). Nothing was "
             "changed. Resolve the duplicates, then re-run the migration."
         )

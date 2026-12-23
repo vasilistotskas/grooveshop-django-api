@@ -301,8 +301,11 @@ something a person can decline.
   `Recipient` with `consented=True` asked for this very mail (a guest who ticked
   the checkout's reminder box), so `*without_consent` does not stop it; its own
   row and `*` do.
-- `address_hash(address)` is HMAC-SHA256 of the stripped, lower-cased
-  address under `settings.EMAIL_HASH_KEY`: the table holds no address.
+- `address_hash(address)` is HMAC-SHA256 of the address's mailbox
+  (`core.utils.email.fold_mailbox` of the stripped address,
+  [core patterns](../core-patterns.md)) under `settings.EMAIL_HASH_KEY`: the
+  table holds no address. The suppressions, the email log, the store-inbox
+  notices and the checkout reminder's proofs key on it too.
 - `make_token(address, type_key)` signs `{schema, h, t}` (plus `a`, the
   account pk, when the address belongs to an account: the hash cannot be
   turned back into an account and the address must not travel in a URL) with

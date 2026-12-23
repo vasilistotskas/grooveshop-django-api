@@ -3,8 +3,8 @@ area: marketing
 audience: staff
 feature: product_alerts
 el:
-  title: Το email «ξανά σε απόθεμα» δεν λέει πια ότι το απόθεμα τελειώνει γρήγορα
-  body: Το email που ειδοποιεί έναν πελάτη ότι ένα προϊόν είναι ξανά διαθέσιμο δεν προσθέτει πια ότι το απόθεμα μπορεί να εξαντληθεί γρήγορα, κάτι που το κατάστημα δεν είχε ελέγξει.
+  title: Οι ειδοποιήσεις «ξανά διαθέσιμο» δεν λένε πια ότι το απόθεμα τελειώνει
+  body: Το email και η ειδοποίηση στον λογαριασμό για ένα προϊόν που είναι ξανά διαθέσιμο δεν προσθέτουν πια ότι το απόθεμα μπορεί να εξαντληθεί, κάτι που το κατάστημα δεν είχε ελέγξει.
 en:
-  title: The back-in-stock email no longer says stock may run out quickly
-  body: The email telling a customer a product is available again no longer adds that stock may run out quickly, a claim the store had not checked.
+  title: Back-in-stock messages no longer say the stock is running out
+  body: The email and the account notification for a product that is available again no longer add that it may sell out, a claim the store had not checked.

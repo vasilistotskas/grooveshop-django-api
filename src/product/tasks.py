@@ -98,17 +98,11 @@ def notify_back_in_stock_favourites_live(product_id: int) -> dict:
             translations={
                 "en": {
                     "title": "Back in stock",
-                    "message": (
-                        f"{product_name} is available again. "
-                        f"Grab it before it sells out."
-                    ),
+                    "message": f"{product_name} is available again.",
                 },
                 "el": {
                     "title": "Ξανά διαθέσιμο",
-                    "message": (
-                        f"Το {product_name} είναι ξανά διαθέσιμο. "
-                        f"Πρόλαβέ το πριν εξαντληθεί."
-                    ),
+                    "message": f"Το {product_name} είναι ξανά διαθέσιμο.",
                 },
             },
         )

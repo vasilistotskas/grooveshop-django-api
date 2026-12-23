@@ -3,6 +3,38 @@
 
 
 
+## v3.335.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(videos): a store whose texts cannot be read no longer stops the refresh of the others ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* fix(pay_way): the description is a rich text, as both checkouts draw it ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Documentation
+
+* docs(videos): the staging dump names the two tables itself, and which privacy policies name YouTube ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Features
+
+* feat(videos): embedded YouTube videos follow YouTube's rules for sites that use its API (#1279) ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* feat(videos): every answer with a rich text says which of its YouTube videos are Made For Kids
+
+YouTube's developer policies (III.E.4.j) ask a site that uses its API to look up the Made For Kids status of every video it embeds. The new videos app finds the videos of every rich text and of the page builder, keeps the status beside the details, and serves both as embeddedVideos. A key Google refuses is an error from the first daily run. ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* feat(page_config): the terms and the privacy policy say what YouTube asks for its videos ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* feat(core): no database dump holds YouTube's data ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Performance improvements
+
+* perf(order): an order's answer reads its lines' products once, whatever the lines ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Testing
+
+* test(migrations): the preflight's serving release leaves out what needs the contract ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
 ## v3.334.0 (2026-12-23)
 
 ### Bug fixes

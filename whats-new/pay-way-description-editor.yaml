@@ -1,0 +1,11 @@
+kind: improved
+area: settings
+audience: staff
+feature: null
+guide: /admin/settings/payment-methods
+el:
+  title: Η περιγραφή ενός τρόπου πληρωμής γράφεται στον επεξεργαστή κειμένου
+  body: 'Η περιγραφή που βλέπει ο πελάτης κάτω από τον τρόπο πληρωμής γράφεται πια με τον ίδιο επεξεργαστή όπως οι οδηγίες πληρωμής, με έντονα και συνδέσμους. Όσες περιγραφές έχετε ήδη μένουν όπως είναι.'
+en:
+  title: A payment method's description is written in the text editor
+  body: 'The description customers see under a payment method is now written in the same editor as the payment instructions, with bold text and links. The descriptions you already have stay as they are.'

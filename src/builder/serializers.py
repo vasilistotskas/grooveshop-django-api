@@ -30,6 +30,7 @@ from builder.services.publishing import release_documents
 from core.api.serializers import ErrorResponseSerializer
 from core.api.url_field import WebURLField
 from tenant.staff_actors import UnknownActor
+from videos.serializers import EmbeddedVideoSerializer
 
 
 class StaffSerializer(serializers.Serializer):
@@ -122,6 +123,7 @@ class PublishedPageSerializer(serializers.Serializer):
     theme = ResolvedDocumentSerializer(allow_null=True)
     groups = serializers.DictField(child=ResolvedDocumentSerializer())
     page = ResolvedDocumentSerializer()
+    embedded_videos = EmbeddedVideoSerializer(many=True)
 
 
 class PublishedPageEntrySerializer(serializers.Serializer):
@@ -138,6 +140,7 @@ class PublishedIndexSerializer(serializers.Serializer):
     theme = ResolvedDocumentSerializer(allow_null=True)
     groups = serializers.DictField(child=ResolvedDocumentSerializer())
     pages = PublishedPageEntrySerializer(many=True)
+    embedded_videos = EmbeddedVideoSerializer(many=True)
 
 
 class PreviewLinkWriteSerializer(serializers.Serializer):

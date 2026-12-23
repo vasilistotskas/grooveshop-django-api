@@ -13,16 +13,17 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from blog import youtube
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
-from blog.models import BlogPost, YouTubeVideo
+from blog.models import BlogPost
 from core.cache.invalidation import (
     _pending_codes,
     connect_surface_invalidation,
     disconnect_surface_invalidation,
 )
 from tests.utils.youtube import OTHER_VIDEO, VIDEO, embed, item, listed
+from videos import youtube
+from videos.models import YouTubeVideo
 
 pytestmark = pytest.mark.django_db
 
@@ -178,7 +179,7 @@ class TestTheArticlesCache:
     def _refresh(self, *items) -> set[str]:
         self.stale.clear()
         with mock.patch(
-            "blog.youtube.requests.get", return_value=listed(*items)
+            "videos.youtube.requests.get", return_value=listed(*items)
         ):
             youtube.refresh_all()
         return set(self.stale)

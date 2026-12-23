@@ -323,8 +323,8 @@ Read `docs/cart-agent-token.md` for the token,
 `BlogPost`, `BlogCategory` (MPTT), `BlogAuthor`, `BlogComment` and
 `BlogTag` under `src/blog/models/`, views per model under
 `src/blog/views/`. Indexed in Meilisearch beside the products. Read
-`docs/blog-related-posts.md`, and `docs/blog-videos.md` for `YouTubeVideo`,
-the details of the YouTube videos the posts embed (`src/blog/youtube.py`).
+`docs/blog-related-posts.md`, and `docs/youtube-videos.md` for the videos a post
+describes to a search engine (`src/blog/videos.py`).
 A category's `icon` is one of the page
 builder's icons, checked against the store's catalogue (`src/blog/icons.py`,
 `docs/builder/documents.md`). A category's translations also hold the SEO
@@ -436,7 +436,8 @@ legal documents: the platform's texts in Greek and English
 overwrites a merchant's edit: a rewrite is offered in the store's update
 review), the guard (`src/page_config/legal_guard.py`), the generated blocks
 that state the store's own setup (the seller, the cookie table, the data
-recipients, the checkout reminders, the email log; `src/page_config/legal_disclosures.py`,
+recipients, YouTube among them while a text embeds a video, the checkout
+reminders, the email log; `src/page_config/legal_disclosures.py`,
 filled in when a page is read and when an order records it, through one
 reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a
@@ -568,6 +569,16 @@ IndexNow notifications to search engines: the receivers
 changed as a `PendingUrl` row, and `submit_pending_urls`
 (`src/indexnow/tasks.py`) sends one POST per store. Read
 `docs/indexnow.md`.
+
+### `videos/`
+
+The YouTube videos any text of the store embeds: which ones
+(`src/videos/texts.py`, over every `RichTextField` and the page builder's
+documents), whether each is Made For Kids (`EmbeddedVideo`) and its public
+details (`YouTubeVideo`), looked up when a text is saved and every day
+(`src/videos/youtube.py`, `src/videos/tasks.py`), and the `embeddedVideos` of
+every answer that carries a text (`src/videos/serializers.py`). Read
+`docs/youtube-videos.md`.
 
 ## Payments have no app
 

@@ -1,6 +1,6 @@
 {% load i18n %}<table>
 <thead><tr><th scope="col">{% trans "Recipient of the data" %}</th><th scope="col">{% trans "What it receives and why" %}</th><th scope="col">{% trans "Transfer outside the EU" %}</th></tr></thead>
 <tbody>{% for recipient in recipients %}
-<tr><td>{{ recipient.name }}</td><td>{{ recipient.receives }}</td><td>{{ recipient.outside_eu }}</td></tr>{% endfor %}
+<tr><td>{{ recipient.name }}</td><td>{{ recipient.receives }}{% if recipient.policy %} <a href="{{ recipient.policy.url }}" target="_blank" rel="noopener noreferrer">{{ recipient.policy.label }}</a>{% endif %}</td><td>{{ recipient.outside_eu }}</td></tr>{% endfor %}
 </tbody>
 </table>

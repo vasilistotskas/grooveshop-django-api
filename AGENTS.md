@@ -130,13 +130,14 @@ App configured in `src/core/celery.py`. Base task class: `MonitoredTask` in `src
 
 Tasks are split by domain:
 - `src/core/tasks.py` — the database dump and old-backup cleanup, cache clearing, session and history cleanup, the weekly sweep of uploaded files nothing uses (`docs/unreferenced-files.md`)
-- `src/tenant/tasks.py` — the per-store fan-outs (a carrier's own, and the blog videos', are in their app's `tasks.py`, under their `tenant.tasks.fanout_*` names), deferred dispatch, and the platform's health monitor and scheduled backup, which alert the operators (`src/tenant/emails.py`)
+- `src/tenant/tasks.py` — the per-store fan-outs (a carrier's own, and the videos', are in their app's `tasks.py`, under their `tenant.tasks.fanout_*` names), deferred dispatch, and the platform's health monitor and scheduled backup, which alert the operators (`src/tenant/emails.py`)
 - `src/cart/tasks.py` — abandoned and old guest cart cleanup, and the purge of checkout visits no reminder can follow
 - `src/user/tasks.py` — account and allauth emails, data export, the inactive-user re-engagement email
 - `src/meili/tasks.py` — document indexing and the daily index sync
 - `src/product/tasks.py` — price drop notifications, price-record reconciliation (`reevaluate_price_episodes`)
 - `src/search/tasks.py` — search analytics
-- `src/blog/tasks.py` — comment liked notifications, the details of the YouTube videos posts embed (`docs/blog-videos.md`)
+- `src/blog/tasks.py` — comment liked notifications
+- `src/videos/tasks.py` — what is known of the YouTube videos the store's texts embed (`docs/youtube-videos.md`)
 - `src/loyalty/tasks.py` — loyalty point award/expiry tasks (all use `MonitoredTask` base class)
 - `src/contact/tasks.py` — notification emails, attachment scanning, and the retention sweeps: `purge_expired_attachment_files` (bytes, `CONTACT_ATTACHMENTS_RETENTION_DAYS`) and `purge_expired_contact_records` (deletes enquiries, their files, and feedback older than the per-store `CONTACT_RETENTION_DAYS`, default 365, `0` keeps). Both run per tenant through `tenant.tasks.fanout_*` with `include_suspended=True`
 

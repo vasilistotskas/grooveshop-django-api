@@ -15,6 +15,7 @@ from core.api.schema import generate_schema_multi_lang
 from core.api.url_field import WebURLField
 from core.utils.serializers import TranslatedFieldExtended
 from user.serializers.account import UserPublicSerializer
+from videos.serializers import EmbeddedVideosMixin
 lazy from blog.serializers.post import BlogPostSerializer
 
 
@@ -24,6 +25,7 @@ class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
 
 
 class BlogAuthorSerializer(
+    EmbeddedVideosMixin,
     TranslatableModelSerializer,
     serializers.ModelSerializer[BlogAuthor],
 ):
@@ -57,6 +59,7 @@ class BlogAuthorSerializer(
         model = BlogAuthor
         fields = (
             "translations",
+            "embedded_videos",
             "id",
             "uuid",
             "user",

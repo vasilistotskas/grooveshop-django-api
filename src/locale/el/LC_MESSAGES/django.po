@@ -3587,6 +3587,9 @@ msgstr "Ελέγξτε το email σας"
 msgid "Check your inbox for a link to confirm your alert."
 msgstr "Θα βρείτε στα εισερχόμενά σας έναν σύνδεσμο για να επιβεβαιώσετε την ειδοποίησή σας."
 
+msgid "Checked at"
+msgstr "Έλεγχος στις"
+
 msgid "Checked by staff"
 msgstr "Ελέγχθηκε από το προσωπικό"
 
@@ -5263,6 +5266,12 @@ msgstr "Τα email δεν μπορούν να σταλούν μέχρι να α�
 msgid "Emails failing"
 msgstr "Email που αποτυγχάνουν"
 
+msgid "Embedded video"
+msgstr "Ενσωματωμένο βίντεο"
+
+msgid "Embedded videos"
+msgstr "Ενσωματωμένα βίντεο"
+
 msgid "Empty cart"
 msgstr "Άδειο καλάθι"
 
@@ -5280,6 +5289,9 @@ msgstr "Κενό σημαίνει παράδοση αμέσως μετά την 
 
 msgid "Empty means deliver right after payment"
 msgstr "Κενό σημαίνει παράδοση αμέσως μετά την πληρωμή"
+
+msgid "Empty means not known, never no."
+msgstr "Κενό σημαίνει άγνωστο, ποτέ όχι."
 
 msgid "Empty when no HTTP response arrived."
 msgstr "Κενό όταν δεν ήρθε απάντηση HTTP."
@@ -7781,6 +7793,9 @@ msgstr "Google Gemini"
 msgid "Google Pay"
 msgstr "Google Pay"
 
+msgid "Google Privacy Policy"
+msgstr "Πολιτική απορρήτου της Google"
+
 msgid "Google Search Console verification token (the content of the google-site-verification meta tag). Empty → not emitted."
 msgstr "Token επαλήθευσης Google Search Console (το περιεχόμενο του meta tag google-site-verification). Κενό → δεν προστίθεται."
 
@@ -9429,6 +9444,9 @@ msgstr "Μηχανικά αναγνώσιμη αιτιολογία, π.χ. no_bu
 
 msgid "Machine-readable rejection reason (ACP discount-extension vocabulary, e.g. discount_code_invalid)"
 msgstr "Αιτία απόρριψης σε μορφή αναγνώσιμη από μηχανή (λεξιλόγιο της επέκτασης εκπτώσεων ACP, π.χ. discount_code_invalid)"
+
+msgid "Made For Kids"
+msgstr "Για παιδιά"
 
 msgid "Mailpit"
 msgstr "Mailpit"
@@ -14476,6 +14494,9 @@ msgstr "Αναγνώστηκε στις"
 msgid "Seen Today"
 msgstr "Αναγνωσμένες σήμερα"
 
+msgid "Seen at"
+msgstr "Εντοπίστηκε στις"
+
 msgid "Select a BOX NOW locker before placing an order with locker delivery."
 msgstr "Επιλέξτε ένα locker BOX NOW πριν την υποβολή παραγγελίας με παράδοση σε locker."
 
@@ -15242,6 +15263,9 @@ msgstr "Λογισμικό και συνδρομές"
 
 msgid "Sold"
 msgstr "Τεμάχια"
+
+msgid "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
+msgstr "Ορισμένες σελίδες του καταστήματος δείχνουν βίντεο του YouTube, μέσω των υπηρεσιών YouTube API Services. Μόνο όταν παίξετε ένα βίντεο ή το ανοίξετε στο YouTube, η Google λαμβάνει τη διεύθυνση IP σας, την ταυτότητα του προγράμματος περιήγησής σας, τον ιστότοπο από τον οποίο ήρθατε και ποιο βίντεο βλέπετε, και μπορεί να αποθηκεύσει στοιχεία στη συσκευή σας."
 
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά δεν έχουν καταχωριστεί: προϊόντα που πουλήθηκαν χωρίς τιμή κόστους ή πληρωμές με κάρτα των οποίων ο πάροχος δεν έχει αναφέρει προμήθεια. Παραλείπονται, δεν θεωρούνται ποτέ δωρεάν, οπότε το κέρδος που εμφανίζεται είναι μεγαλύτερο από το πραγματικό μέχρι να συμπληρωθούν και τα δύο μεγέθη κάλυψης."
@@ -16323,6 +16347,9 @@ msgstr "Τα διαπιστευτήρια Viva Wallet και Stripe κάθε ten
 
 msgid "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
 msgstr "Τα βίντεο YouTube που ενσωματώνει το κείμενο, με τη σειρά που βρίσκονται σε αυτό, στη γλώσσα που ζητήθηκε. Κάθε βίντεο αναφέρεται μία φορά. Ένα βίντεο του οποίου τα στοιχεία δεν είναι γνωστά παραλείπεται."
+
+msgid "The YouTube videos the texts embed, in every language, each once."
+msgstr "Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε γλώσσα, το καθένα μία φορά."
 
 msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 msgstr "Το ``cartDigest`` του ``POST /cart/quote`` που είδε ο αγοραστής. Η παραγγελία δημιουργείται μόνο αν περιέχει ακριβώς ό,τι κοστολόγησε εκείνη η κοστολόγηση (γραμμές, προωθητικές ενέργειες, αποστολή, σημείο παραλαβής)· διαφορετικά η απάντηση είναι 409 ``cart_changed`` με τη νέα κοστολόγηση και δεν δημιουργείται τίποτα."
@@ -19008,6 +19035,9 @@ msgstr "Εκδόσεις"
 msgid "Very High Usage (50+)"
 msgstr "Πολύ Υψηλή Χρήση (50+)"
 
+msgid "Videos"
+msgstr "Βίντεο"
+
 msgid "View Count"
 msgstr "Προβολές"
 
@@ -19515,6 +19545,12 @@ msgstr "Πότε θα ρωτηθεί ξανά η ACS για αυτή την απ
 msgid "When ACS was last asked about this shipment."
 msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυτή την αποστολή."
 
+msgid "When YouTube last answered about the video."
+msgstr "Πότε απάντησε τελευταία φορά το YouTube για το βίντεο."
+
+msgid "When a text was last read that embeds the video."
+msgstr "Πότε διαβάστηκε τελευταία φορά κείμενο που ενσωματώνει το βίντεο."
+
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "Πότε ένας χειριστής κατέγραψε ότι ο έμπορος έλαβε τα χρήματα αντικαταβολής αυτού του δέματος με τρόπο που η ACS δεν ανέφερε ποτέ. Καθαρίζει την ειδοποίηση μη αποδοθείσας αντικαταβολής για το δέμα· οι εγγραφές αποδόσεων της ACS δεν αλλάζουν."
 
@@ -19670,6 +19706,9 @@ msgstr "Πού αναζητήσατε voucher αυτής της παραγγελ
 
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Αν τα ελληνικά κείμενα απευθύνονται στους πελάτες στον πληθυντικό ευγενείας (εσείς) ή στον ενικό (εσύ)."
+
+msgid "Whether YouTube says the video is Made For Kids. Null when that is not known, which is never a no: treat it as one that is."
+msgstr "Αν το YouTube λέει ότι το βίντεο είναι για παιδιά (Made For Kids). Null όταν δεν είναι γνωστό, που δεν σημαίνει ποτέ όχι: αντιμετωπίστε το σαν βίντεο για παιδιά."
 
 msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
 msgstr "Αν ένας επισκέπτης ζήτησε, για αυτό το καλάθι, να λάβει υπενθύμιση της αγοράς και δεν το ανακάλεσε. Δεν λέει αν θα σταλεί υπενθύμιση. Πάντα false για το καλάθι ενός λογαριασμού."

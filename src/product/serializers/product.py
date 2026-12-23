@@ -33,6 +33,7 @@ from product.serializers.product_attribute import ProductAttributeSerializer
 from promotion.enum import OfferKind
 from tenant.features import feature_on
 from vat.models import Vat
+from videos.serializers import EmbeddedVideosMixin
 
 #: The warnings a product page shows, per language: only its own payload
 #: carries them (``ProductSafetySerializer``).
@@ -193,6 +194,7 @@ class ProductMainImageSizeMixin(MainImageSizeMixin):
 
 
 class ProductCardSerializer(
+    EmbeddedVideosMixin,
     ProductMainImageSizeMixin,
     HiddenReviewsMixin,
     PotentialPointsMixin,
@@ -230,6 +232,7 @@ class ProductCardSerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "category",
             "brand_name",
@@ -259,6 +262,7 @@ class ProductCardSerializer(
 # shows ``prior_price`` and ``announced_discount_percent``; the markdown is
 # written through ``ProductWriteSerializer``.
 class ProductSerializer(
+    EmbeddedVideosMixin,
     ProductMainImageSizeMixin,
     HiddenReviewsMixin,
     PotentialPointsMixin,
@@ -316,6 +320,7 @@ class ProductSerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "gtin",
             "mpn",

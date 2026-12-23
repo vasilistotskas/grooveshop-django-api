@@ -1,5 +1,5 @@
 [project]
-version = "3.334.0"
+version = "3.335.0"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -653,6 +653,7 @@ root_packages = [
     "urls",
     "user",
     "vat",
+    "videos",
 ]
 
 [[tool.importlinter.contracts]]
@@ -695,6 +696,7 @@ forbidden_modules = [
     "texts",
     "user",
     "vat",
+    "videos",
 ]
 allow_indirect_imports = true
 
@@ -751,6 +753,7 @@ source_modules = [
     "texts",
     "user",
     "vat",
+    "videos",
 ]
 forbidden_modules = ["shipping_acs", "shipping_boxnow"]
 allow_indirect_imports = true

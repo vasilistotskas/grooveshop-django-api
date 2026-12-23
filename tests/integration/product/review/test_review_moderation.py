@@ -23,7 +23,7 @@ from django.conf import settings
 from django.contrib.admin.sites import site
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
-from django.db import connection
+from django.db import connection, transaction
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -43,6 +43,7 @@ from product.models.product import Product
 from product.models.review import ProductReview
 from product.tasks import send_review_pending_alert
 from tenant.enum import TenantMembershipRole
+from tests.utils.concurrency import in_thread
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -529,6 +530,31 @@ class TestTheStaffEmail:
 
             queue.assert_called_once()
             assert queue.call_args.kwargs["kwargs"] == {"review_id": review.pk}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_overlapping_edits_email_the_staff_once(owner, product):
+    review = _review(owner, product, ReviewStatus.TRUE, rate=6)
+    failures = []
+
+    def edit(rate):
+        client = APIClient()
+        client.force_authenticate(user=owner)
+        response = _patch(client, review, rate=rate)
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+    # The first edit stays uncommitted until the second is waiting on it.
+    with transaction.atomic():
+        edit(5)
+        second = in_thread(lambda: edit(4), failures)
+        blocked = second.blocked_within(timeout=10)
+    second.finish(timeout=10)
+
+    assert failures == []
+    assert blocked
+    stored = _stored(review)
+    assert (stored.rate, stored.status) == (4, ReviewStatus.NEW)
+    assert len(_pending_mails()) == 1
 
 
 class TestTheAdmin:

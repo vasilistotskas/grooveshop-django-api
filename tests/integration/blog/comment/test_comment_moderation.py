@@ -20,6 +20,7 @@ from unittest.mock import patch
 import pytest
 from django.conf import settings
 from django.core import mail
+from django.db import transaction
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -30,6 +31,7 @@ from blog.models.comment import BlogComment
 from blog.tasks import send_comment_pending_alert
 from emails.models import EmailSwitch
 from tenant.enum import TenantMembershipRole
+from tests.utils.concurrency import in_thread
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -298,6 +300,33 @@ class TestModerationOn:
             staff_api.get(url).data["parent_comment"]["content_preview"]
             == "Unread text"
         )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_overlapping_edits_email_the_staff_once(moderated, owner, post):
+    comment = _comment(owner, post, approved=True)
+    url = reverse("blog-comment-detail", args=[comment.pk])
+    answers, failures = [], []
+
+    def edit(text):
+        client = APIClient()
+        client.force_authenticate(user=owner)
+        response = client.patch(url, data=_translations(text), format="json")
+        answers.append(response.status_code)
+
+    # The first edit stays uncommitted until the second is waiting on it.
+    with transaction.atomic():
+        edit("First change")
+        second = in_thread(lambda: edit("Second change"), failures)
+        blocked = second.blocked_within(timeout=10)
+    second.finish(timeout=10)
+
+    assert failures == []
+    assert blocked
+    # The second reads the comment already waiting, out of its author's reach.
+    assert answers == [status.HTTP_200_OK, status.HTTP_404_NOT_FOUND]
+    assert _approved(comment.pk) is False
+    assert len(_alerts()) == 1
 
 
 class TestTurningModerationOff:

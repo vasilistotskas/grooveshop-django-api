@@ -3,6 +3,18 @@
 
 
 
+## v3.329.1 (2026-12-23)
+
+### Bug fixes
+
+* fix: cart quantities, upload names, the data export and a test database of its own (#1232)
+
+Closes #1212
+Closes #1216
+Closes #1220
+Closes #1223
+Closes #1227 ([`5608f61`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5608f61aef59ab84ef8339aae5a588e671fed664))
+
 ## v3.329.0 (2026-12-23)
 
 ### Features

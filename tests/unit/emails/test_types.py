@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 
-from emails.types import Audience, Kind, Owner
+from emails.types import Audience, Kind, MarketingBasis, Owner
 from tests.utils.emails import probe
 
 
@@ -42,6 +42,18 @@ class TestInvariants:
     def test_marketing_mail_cannot_be_required(self):
         with pytest.raises(ImproperlyConfigured, match="marketing"):
             probe(kind=Kind.MARKETING, required=True)
+
+    def test_marketing_mail_states_its_basis(self):
+        with pytest.raises(
+            ImproperlyConfigured, match="marketing mail states its basis"
+        ):
+            probe(kind=Kind.MARKETING, basis=None)
+
+    def test_only_marketing_mail_has_a_basis(self):
+        with pytest.raises(
+            ImproperlyConfigured, match="only marketing mail has a basis"
+        ):
+            probe(kind=Kind.TRANSACTIONAL, basis=MarketingBasis.CONSENT)
 
     def test_a_platform_type_cannot_be_sent_to_customers(self):
         with pytest.raises(ImproperlyConfigured, match="platform"):

@@ -647,6 +647,10 @@ msgid "%(schema)s (destroyed %(date)s)"
 msgstr "%(schema)s (destroyed %(date)s)"
 
 #, python-format
+msgid "%(scope)s, except: %(types)s"
+msgstr "%(scope)s, except: %(types)s"
+
+#, python-format
 msgid "%(seen)d seen, %(unseen)d unseen of %(total)d recipients (%(rate).1f%%)"
 msgstr "%(seen)d seen, %(unseen)d unseen of %(total)d recipients (%(rate).1f%%)"
 
@@ -2010,8 +2014,8 @@ msgstr "An email address is required for guest alerts."
 msgid "An email address was removed from your account"
 msgstr "An email address was removed from your account"
 
-msgid "An email type, or * for every marketing type."
-msgstr "An email type, or * for every marketing type."
+msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
+msgstr "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 
 msgid "An error occurred while processing your request."
 msgstr "An error occurred while processing your request."
@@ -5482,6 +5486,9 @@ msgstr "Every gift card linked to my account, in one list"
 msgid "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
 
+msgid "Every marketing email"
+msgstr "Every marketing email"
+
 msgid "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 msgstr "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 
@@ -5524,6 +5531,9 @@ msgstr "Exactly what the order costs."
 
 msgid "Examples must be a list of strings."
 msgstr "Examples must be a list of strings."
+
+msgid "Except"
+msgstr "Except"
 
 msgid "Exciting new features based on user feedback"
 msgstr "Exciting new features based on user feedback"
@@ -8079,6 +8089,9 @@ msgstr "Human-readable reason for the stock change, when it has no reason code"
 msgid "Hurry — popular items may sell out quickly!"
 msgstr "Hurry — popular items may sell out quickly!"
 
+msgid "I do not want emails about similar products and offers"
+msgstr "I do not want emails about similar products and offers"
+
 msgid "I have saved them, continue"
 msgstr "I have saved them, continue"
 
@@ -9451,6 +9464,12 @@ msgstr "Marketing Opted Out At"
 
 msgid "Marketing email"
 msgstr "Marketing email"
+
+msgid "Marketing emails the customer did not ask for"
+msgstr "Marketing emails the customer did not ask for"
+
+msgid "Marketing refused here"
+msgstr "Marketing refused here"
 
 msgid "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
 msgstr "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
@@ -13276,6 +13295,9 @@ msgstr "Refunds"
 msgid "Refunds with an unknown outcome"
 msgstr "Refunds with an unknown outcome"
 
+msgid "Refused marketing email"
+msgstr "Refused marketing email"
+
 msgid "Refused silently: unprinted labels"
 msgstr "Refused silently: unprinted labels"
 
@@ -14421,8 +14443,8 @@ msgstr "Sent once, a few days after an order was delivered, to ask for a review 
 msgid "Sent once, shortly before an unused gift card expires."
 msgstr "Sent once, shortly before an unused gift card expires."
 
-msgid "Sent to a customer who has not signed in for a long while, a few times at most."
-msgstr "Sent to a customer who has not signed in for a long while, a few times at most."
+msgid "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
+msgstr "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
 
 msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 msgstr "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
@@ -14891,6 +14913,9 @@ msgstr "Sign-in code"
 
 msgid "Sign-in is temporarily unavailable, try again shortly."
 msgstr "Sign-in is temporarily unavailable, try again shortly."
+
+msgid "Sign-up"
+msgstr "Sign-up"
 
 msgid "Signed Data Fingerprint"
 msgstr "Signed Data Fingerprint"
@@ -16154,6 +16179,9 @@ msgstr "The bounce type and sub-type; never an address."
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "The buyer accepts the store's terms of use and privacy policy. Must be true."
 
+msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
+msgstr "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
+
 msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 msgstr "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 
@@ -16361,6 +16389,9 @@ msgstr "The email the order was placed with. Required unless the order's signed-
 
 msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
 msgstr "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
+
+msgid "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
+msgstr "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
 
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
@@ -16795,6 +16826,9 @@ msgstr "The payment this share is refunded against; none for gift cards and poin
 
 msgid "The person kept this change from the editor's AI assistant."
 msgstr "The person kept this change from the editor's AI assistant."
+
+msgid "The person refused marketing email where the store took this address: at this order's checkout, or at this account's sign-up or a checkout made with it. If the address is corrected, the refusal goes along."
+msgstr "The person refused marketing email where the store took this address: at this order's checkout, or at this account's sign-up or a checkout made with it. If the address is corrected, the refusal goes along."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "The pickup point cannot be checked right now. Try again in a moment."

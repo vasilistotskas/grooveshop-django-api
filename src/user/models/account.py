@@ -6,6 +6,7 @@ from functools import partial
 from pathlib import PurePosixPath
 from typing import Any
 
+from django import db
 from django.conf import settings
 from django.contrib.auth.models import (
     AbstractBaseUser,
@@ -18,7 +19,9 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_tenants.utils import get_public_schema_name
 from phonenumber_field.modelfields import PhoneNumberField
+lazy from allauth.account.models import EmailAddress
 
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
@@ -27,6 +30,7 @@ from core.store_settings import store_setting
 from core.utils.image_paths import image_to_media_path
 from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
+from user.models.address_owner import AddressOwnerModel
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
 lazy from user.services import photo_removal
@@ -49,6 +53,7 @@ def user_photo_upload_to(instance: UserAccount, filename: str) -> str:
 
 
 class UserAccount(
+    AddressOwnerModel,
     ImageSizeModelMixin,
     AbstractBaseUser,
     PermissionsMixin,
@@ -256,6 +261,17 @@ class UserAccount(
             BTreeIndex(fields=["total_xp"], name="user_account_total_xp_ix"),
         ]
 
+    def has_proven(self, address: str) -> bool:
+        """Whether *address* is one the account verified. allauth marks it
+        so before it moves the account's email to it. In ``public`` there are
+        platform identities only and no table of verified addresses."""
+        return (
+            db.connection.schema_name != get_public_schema_name()
+            and EmailAddress.objects.filter(
+                user=self, email__same_mailbox=address, verified=True
+            ).exists()
+        )
+
     @classmethod
     def from_db(cls, *args: Any, **kwargs: Any) -> UserAccount:
         account = super().from_db(*args, **kwargs)
@@ -306,13 +322,17 @@ class UserAccount(
     def save(
         self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
     ) -> None:
-        """Save, writing the photo only when this instance changed it.
+        """Save, writing the photo and the address only when this instance
+        changed them.
 
         An instance loaded before another request's upload still names the
         photo that upload replaced. Written back, it would put a removed file
-        on the account and have the one in use removed. So an update names
-        its fields, and it raises ``NotUpdated`` for an account erased
-        meanwhile instead of inserting it again.
+        on the account and have the one in use removed. An address written
+        back would undo a change of it and lose the refusals that went along,
+        and ``recorded_marketing_refusal`` has a writer of its own
+        (``AddressOwnerModel``). So an update names its fields, and it raises
+        ``NotUpdated`` for an account erased meanwhile instead of inserting it
+        again.
 
         The photo an update replaces is recorded for removal in the same
         transaction, read under the row's lock: it is the one the update
@@ -335,7 +355,9 @@ class UserAccount(
                     field.name
                     for field in self._meta.concrete_fields
                     if not field.primary_key and field.attname not in deferred
-                }
+                } - {"recorded_marketing_refusal"}
+                if not self._address_changed():
+                    update_fields.discard("email")
             if not changed:
                 update_fields = set(update_fields) - _PHOTO_FIELDS
         if not changed or (

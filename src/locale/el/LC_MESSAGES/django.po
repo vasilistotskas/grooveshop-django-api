@@ -652,6 +652,10 @@ msgid "%(schema)s (destroyed %(date)s)"
 msgstr "%(schema)s (διαγράφηκε οριστικά %(date)s)"
 
 #, python-format
+msgid "%(scope)s, except: %(types)s"
+msgstr "%(scope)s, εκτός από: %(types)s"
+
+#, python-format
 msgid "%(seen)d seen, %(unseen)d unseen of %(total)d recipients (%(rate).1f%%)"
 msgstr "%(seen)d ορατά, %(unseen)d μη ορατά από %(total)d παραλήπτες (%(rate).1f%%)"
 
@@ -2015,8 +2019,8 @@ msgstr "Απαιτείται διεύθυνση email για ειδοποιήσ�
 msgid "An email address was removed from your account"
 msgstr "Αφαιρέθηκε μια διεύθυνση email από τον λογαριασμό σας"
 
-msgid "An email type, or * for every marketing type."
-msgstr "Ένας τύπος email ή * για κάθε τύπο email marketing."
+msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
+msgstr "Ένας τύπος email, * για κάθε τύπο email marketing ή *without_consent για κάθε τύπο email marketing που στέλνεται χωρίς τη συγκατάθεση του παραλήπτη."
 
 msgid "An error occurred while processing your request."
 msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία του αιτήματός σας."
@@ -5487,6 +5491,9 @@ msgstr "Όλες οι δωροκάρτες που είναι συνδεδεμέ�
 msgid "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Κάθε γλώσσα αυτής της σελίδας έχει ήδη το νέο κείμενο της πλατφόρμας. Επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
+msgid "Every marketing email"
+msgstr "Κάθε email marketing"
+
 msgid "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 msgstr "Κάθε newsletter που στέλνουμε έχει στο κάτω μέρος έναν σύνδεσμο απεγγραφής, αν ποτέ θελήσετε να σταματήσετε να το λαμβάνετε."
 
@@ -5529,6 +5536,9 @@ msgstr "Ακριβώς όσο κοστίζει η παραγγελία."
 
 msgid "Examples must be a list of strings."
 msgstr "Τα παραδείγματα πρέπει να είναι λίστα κειμένων."
+
+msgid "Except"
+msgstr "Εκτός από"
 
 msgid "Exciting new features based on user feedback"
 msgstr "Συναρπαστικές νέες λειτουργίες βάσει των σχολίων σας"
@@ -8087,6 +8097,9 @@ msgstr "Αιτία της αλλαγής αποθέματος σε κείμεν�
 msgid "Hurry — popular items may sell out quickly!"
 msgstr "Βιαστείτε — τα δημοφιλή προϊόντα εξαντλούνται γρήγορα!"
 
+msgid "I do not want emails about similar products and offers"
+msgstr "Δεν θέλω email για παρόμοια προϊόντα και προσφορές"
+
 msgid "I have saved them, continue"
 msgstr "Τους αποθήκευσα, συνέχεια"
 
@@ -9460,6 +9473,12 @@ msgstr "Απεγγραφή από το marketing στις"
 
 msgid "Marketing email"
 msgstr "Email marketing"
+
+msgid "Marketing emails the customer did not ask for"
+msgstr "Email marketing που δεν ζήτησε ο πελάτης"
+
+msgid "Marketing refused here"
+msgstr "Άρνηση marketing εδώ"
 
 msgid "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
 msgstr "Γενικός διακόπτης για αυτόν τον συνδυασμό (πάροχος, ζώνη, τρόπος αποστολής) — όταν είναι κλειστός, δεν εμφανίζεται στην ολοκλήρωση αγοράς, ανεξάρτητα από το ``is_active`` του παρόχου."
@@ -13284,6 +13303,9 @@ msgstr "Επιστροφές χρημάτων"
 msgid "Refunds with an unknown outcome"
 msgstr "Επιστροφές με άγνωστο αποτέλεσμα"
 
+msgid "Refused marketing email"
+msgstr "Email marketing που αρνήθηκε"
+
 msgid "Refused silently: unprinted labels"
 msgstr "Σιωπηλή απόρριψη: ανεκτύπωτες ετικέτες"
 
@@ -14428,8 +14450,8 @@ msgstr "Στέλνεται μία φορά, λίγες ημέρες μετά τ�
 msgid "Sent once, shortly before an unused gift card expires."
 msgstr "Αποστέλλεται μία φορά, λίγο πριν λήξει μια αχρησιμοποίητη δωροκάρτα."
 
-msgid "Sent to a customer who has not signed in for a long while, a few times at most."
-msgstr "Αποστέλλεται σε πελάτη που δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
+msgid "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
+msgstr "Αποστέλλεται σε πελάτη που έχει αγοράσει από το κατάστημα και δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
 
 msgid "Sent to a shopper who left the checkout without ordering, at the hours the store set. Only to a customer who has bought from the store, or to a guest who ticked the box at the checkout."
 msgstr "Αποστέλλεται σε όποιον άφησε την ολοκλήρωση αγοράς χωρίς να παραγγείλει, στις ώρες που όρισε το κατάστημα. Μόνο σε πελάτη που έχει αγοράσει από το κατάστημα ή σε επισκέπτη που σημείωσε το πλαίσιο στην ολοκλήρωση αγοράς."
@@ -14898,6 +14920,9 @@ msgstr "Κωδικός σύνδεσης"
 
 msgid "Sign-in is temporarily unavailable, try again shortly."
 msgstr "Η σύνδεση δεν είναι προσωρινά διαθέσιμη, δοκιμάστε ξανά σε λίγο."
+
+msgid "Sign-up"
+msgstr "Εγγραφή λογαριασμού"
 
 msgid "Signed Data Fingerprint"
 msgstr "Αποτύπωμα Υπογεγραμμένων Δεδομένων"
@@ -16156,6 +16181,9 @@ msgstr "Ο τύπος και ο υποτύπος της αποτυχίας πα�
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "Ο αγοραστής αποδέχεται τους όρους χρήσης και την πολιτική απορρήτου του καταστήματος. Πρέπει να είναι true."
 
+msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
+msgstr "Ο αγοραστής αρνείται τα email marketing που το κατάστημα μπορεί να στέλνει στους πελάτες του χωρίς να ρωτήσει πρώτα (υπενθύμιση κριτικής, υπενθύμιση ολοκλήρωσης αγοράς). Καταγράφεται για τη διεύθυνση email της παραγγελίας. Ένα newsletter που έχει επιβεβαιώσει συνεχίζεται. Με false ή χωρίς τιμή δεν αλλάζει τίποτα: δεν αίρεται προηγούμενη άρνηση."
+
 msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 msgstr "Τα προσωπικά στοιχεία του αγοραστή σε αυτή την παραγγελία διαγράφηκαν, γι' αυτό οι δηλώσεις της δεν δέχονται πλέον σημείωση."
 
@@ -16363,6 +16391,9 @@ msgstr "Το email με το οποίο έγινε η παραγγελία. Απ
 
 msgid "The email the order was placed with. Required unless the request carries the signed-in shopper's X-Cart-Token."
 msgstr "Το email με το οποίο έγινε η παραγγελία. Απαιτείται, εκτός αν το αίτημα φέρει το X-Cart-Token του συνδεδεμένου αγοραστή."
+
+msgid "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
+msgstr "Οι τύποι email που το άτομο ενεργοποίησε ξανά και αυτή η εγγραφή δεν σταματά πλέον. Μόνο εγγραφή για πολλούς τύπους έχει τέτοιους."
 
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "Τα email που στέλνει η ίδια η πλατφόρμα: ειδοποιήσεις χρέωσης προς τους ιδιοκτήτες των καταστημάτων, επαναφορά κωδικού του προσωπικού και ειδοποιήσεις προς τους διαχειριστές της πλατφόρμας. Όλα είναι υποχρεωτικά, οπότε κανένα δεν μπορεί να απενεργοποιηθεί."
@@ -16797,6 +16828,9 @@ msgstr "Η πληρωμή από την οποία επιστρέφεται αυ
 
 msgid "The person kept this change from the editor's AI assistant."
 msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του Page Builder."
+
+msgid "The person refused marketing email where the store took this address: at this order's checkout, or at this account's sign-up or a checkout made with it. If the address is corrected, the refusal goes along."
+msgstr "Το άτομο αρνήθηκε τα email marketing εκεί όπου το κατάστημα πήρε αυτή τη διεύθυνση: στην ολοκλήρωση αυτής της παραγγελίας ή στην εγγραφή αυτού του λογαριασμού ή σε μια αγορά που έγινε με αυτόν. Αν η διεύθυνση διορθωθεί, η άρνηση ισχύει και για τη νέα."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."

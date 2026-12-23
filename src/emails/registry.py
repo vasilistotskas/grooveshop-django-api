@@ -99,3 +99,11 @@ class Registry:
 
 
 registry = Registry()
+
+
+def type_title(type_key: str) -> str:
+    """The email's title, or its key for a type that no longer exists."""
+    try:
+        return str(registry.get(type_key).title)
+    except UnknownEmailType:
+        return type_key

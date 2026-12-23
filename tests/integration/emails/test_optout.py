@@ -9,9 +9,14 @@ import pytest
 from django.core import signing
 
 from emails import optout
-from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
-from emails.registry import UnknownEmailType
-from emails.types import Kind
+from emails.models import (
+    EVERY_MARKETING_TYPE,
+    MARKETING_WITHOUT_CONSENT,
+    EmailOptOut,
+)
+from emails.recipients import Recipient
+from emails.registry import UnknownEmailType, registry
+from emails.types import Kind, MarketingBasis
 from tests.utils.emails import probe
 
 pytestmark = pytest.mark.django_db
@@ -96,6 +101,90 @@ class TestIsOptedOut:
         )
 
         assert optout.is_opted_out(ADDRESS, types[2]) is False
+
+
+class TestRefusingMailSentWithoutConsent:
+    @pytest.fixture
+    def refused(self, catalogue):
+        """An address that refused before one of the types existed."""
+        optout.opt_out(
+            ADDRESS,
+            MARKETING_WITHOUT_CONSENT,
+            source=EmailOptOut.Source.CHECKOUT,
+        )
+        catalogue(
+            probe(
+                "asked.for", kind=Kind.MARKETING, basis=MarketingBasis.CONSENT
+            ),
+            probe(
+                "not.asked_for",
+                kind=Kind.MARKETING,
+                basis=MarketingBasis.EXISTING_CUSTOMER,
+            ),
+            probe(
+                "added.later",
+                kind=Kind.MARKETING,
+                basis=MarketingBasis.EXISTING_CUSTOMER,
+            ),
+            probe(TRANSACTIONAL),
+        )
+
+    @pytest.mark.parametrize(
+        ("key", "stopped"),
+        [
+            ("asked.for", False),
+            ("not.asked_for", True),
+            ("added.later", True),
+            (TRANSACTIONAL, False),
+        ],
+    )
+    def test_it_stops_every_type_nobody_asked_for(self, refused, key, stopped):
+        assert optout.is_opted_out(ADDRESS, registry.get(key)) is stopped
+
+    @pytest.mark.parametrize(
+        ("consented", "stopped"), [(False, True), (True, False)]
+    )
+    def test_a_recipient_who_asked_for_the_mail_still_gets_it(
+        self, refused, consented, stopped
+    ):
+        recipient = Recipient(ADDRESS, "en", consented=consented)
+
+        assert (
+            optout.is_declined_by(recipient, registry.get("not.asked_for"))
+            is stopped
+        )
+
+    @pytest.mark.parametrize(
+        "type_key", ["not.asked_for", EVERY_MARKETING_TYPE]
+    )
+    def test_consent_does_not_outlive_its_withdrawal(self, refused, type_key):
+        optout.opt_out(ADDRESS, type_key, source=EmailOptOut.Source.LINK)
+
+        assert optout.is_declined_by(
+            Recipient(ADDRESS, "en", consented=True),
+            registry.get("not.asked_for"),
+        )
+
+    @pytest.mark.assert_english
+    def test_a_row_reads_as_what_it_stops(self, refused):
+        covers = {
+            key: EmailOptOut(type_key=key).covers
+            for key in (
+                EVERY_MARKETING_TYPE,
+                MARKETING_WITHOUT_CONSENT,
+                "asked.for",
+                "left.the_catalogue",
+            )
+        }
+
+        assert covers == {
+            EVERY_MARKETING_TYPE: "Every marketing email",
+            MARKETING_WITHOUT_CONSENT: (
+                "Marketing emails the customer did not ask for"
+            ),
+            "asked.for": "Probe",
+            "left.the_catalogue": "left.the_catalogue",
+        }
 
 
 class TestOptOut:

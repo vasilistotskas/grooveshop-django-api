@@ -77,7 +77,7 @@ def _one_click(url: str):
 
 
 def _inactive_user(**kwargs):
-    return UserAccountFactory(
+    user = UserAccountFactory(
         num_addresses=0,
         language_code="en",
         last_login=timezone.now() - timedelta(days=400),
@@ -85,6 +85,8 @@ def _inactive_user(**kwargs):
         last_reengagement_email_at=None,
         **kwargs,
     )
+    bought_before(user)
+    return user
 
 
 def _abandoned_cart(user) -> CheckoutVisit:

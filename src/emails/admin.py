@@ -63,7 +63,7 @@ from emails.models import (
 )
 from emails.optout import address_hash
 from emails.preview import EmailPreviewForm, build_preview
-from emails.registry import UnknownEmailType, registry
+from emails.registry import UnknownEmailType, registry, type_title
 from emails.services import CHANGE_PERMISSION, set_switch
 from emails.status import Status
 from emails.types import EmailType, Owner
@@ -93,14 +93,6 @@ def status_variant(status: str) -> str:
     """Success once the provider has it, danger when it did not arrive,
     the neutral colour for a skip (nothing was meant to be sent)."""
     return STATUS_VARIANTS.get(Status(status), "default")
-
-
-def type_title(type_key: str) -> str:
-    """The email's title, or its key for a type that no longer exists."""
-    try:
-        return str(registry.get(type_key).title)
-    except UnknownEmailType:
-        return type_key
 
 
 class EmailPageForm(forms.Form):

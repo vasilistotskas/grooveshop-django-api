@@ -101,7 +101,7 @@ class TestFlush:
         # The sweep of the largest store takes over a minute: a caller that
         # gives up first sweeps it again and never gets to purge Cloudflare.
         (lambda: flush_tenant_media("acme"), 300.0),
-        (lambda: flush_media_files("acme", ["uploads/users/a.png"]), 15.0),
+        (lambda: flush_media_files("acme", ["uploads/users/a.png"]), 20.0),
     ],
     ids=["tenant", "files"],
 )

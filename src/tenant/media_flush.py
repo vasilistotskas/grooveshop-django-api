@@ -13,7 +13,8 @@ Both post to its ``/admin/cache/`` routes, guarded by
   minutes). The cache drop keeps a destroyed tenant's copies from
   outliving it, up to 180 days private, 360 days public.
 * ``flush-files`` drops the copies of the files it names and no other:
-  a removed profile photo's (``user.services.photo_removal``).
+  a removed profile photo's (``user.services.photo_removal``). Once it
+  answered, no replica hands out a copy, so Cloudflare can be purged.
 
 Both are called from a Celery task, so a slow or down media-stream never
 blocks a request and transient failures retry. Fail-open by
@@ -39,9 +40,10 @@ _CONNECT_TIMEOUT_SECONDS = 5.0
 #: A tenant flush answers once it swept the store's stored images: over a
 #: minute for the 56,000 of the largest store.
 _TENANT_FLUSH_TIMEOUT_SECONDS = 300.0
-#: A flush of the most files takes about 4 s; a media-stream whose store of
-#: images hangs answers 503 after 5 to 10 s.
-_FILE_FLUSH_TIMEOUT_SECONDS = 15.0
+#: A flush of the most files takes about 4 s. One that cannot finish answers
+#: 503, within 16 when a replica is silent (6) and the store of images hangs
+#: (10). Giving up on a slower one is safe: the next try asks for it again.
+_FILE_FLUSH_TIMEOUT_SECONDS = 20.0
 
 
 def _post_flush(route: str, body: dict, *, timeout: float) -> bool:

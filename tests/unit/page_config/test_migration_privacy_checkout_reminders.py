@@ -24,6 +24,7 @@ from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
 
 from core.utils.sanitize import sanitize_html
+from page_config.content_pages import pending_legal_reviews
 from page_config.legal_documents import current_legal_revision
 from page_config.legal_texts import (
     PRIVACY,
@@ -128,7 +129,7 @@ def _body(language: str = "el") -> str:
     return _page().translations.get(language_code=language).body
 
 
-def _stamp(revision: int) -> None:
+def _stamp(revision: int | None) -> None:
     ContentPage.objects.filter(slug="privacy").update(
         legal_text_revision=revision
     )
@@ -273,6 +274,66 @@ class TestPrivacyCheckoutReminders(TestCase):
         _run()
 
         assert (_body("el"), _body("en"), _page().legal_text_revision) == once
+
+    def test_every_text_the_platform_ever_seeded_ends_on_the_new_one(self):
+        """Each store went through the rollouts in turn, from the text it
+        was created with. A second run of them all changes nothing."""
+        rollouts = [
+            importlib.import_module(f"page_config.migrations.{name}")
+            for name in (
+                "0032_privacy_server_logs_section",
+                "0042_legal_texts_compliance_review",
+                "0043_privacy_backups_retention",
+            )
+        ]
+        server_logs, compliance, backups = rollouts
+        seeded = {
+            None: server_logs.PREVIOUS_BODY,
+            1: server_logs.CURRENT_BODY,
+            3: backups.PREVIOUS["el"],
+            5: backups.CURRENT["el"],
+        }
+
+        def migrate() -> None:
+            editor = _FakeSchemaEditor(SCHEMA)
+            server_logs.add_server_logs_section(live_apps, editor)
+            compliance.rewrite_legal_texts(live_apps, editor)
+            backups.add_backups_retention(live_apps, editor)
+            _run()
+
+        for revision, text in seeded.items():
+            with self.subTest(revision=revision):
+                ContentPage.objects.filter(slug="privacy").delete()
+                _seed(_render(text))
+                _stamp(revision)
+
+                migrate()
+                once = (_body(), _page().legal_text_revision)
+                updated_at = _page().updated_at
+                migrate()
+
+                assert once == (_current("el"), 9)
+                assert (_body(), _page().legal_text_revision) == once
+                assert _page().updated_at == updated_at
+
+    def test_a_merchants_own_text_is_kept_and_offered_the_changes(self):
+        own = "<p>Η δική μας πολιτική απορρήτου.</p>"
+        _seed(own)
+        _stamp(5)
+
+        for _ in range(2):
+            _run()
+
+            assert (_body(), _page().legal_text_revision) == (own, 5)
+            assert [
+                (page.slug, update.revision)
+                for page, update in pending_legal_reviews()
+            ] == [
+                ("privacy", 6),
+                ("privacy", 7),
+                ("privacy", 8),
+                ("privacy", 9),
+            ]
 
     def test_a_store_without_the_page_is_left_as_it_is(self):
         _run()

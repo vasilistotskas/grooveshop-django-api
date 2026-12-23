@@ -117,7 +117,8 @@ class EmailType:
     subject: str
     #: The ONE reader of the domain for send and preview alike.
     build_context: Callable[[Any, RenderEnv], Mapping[str, object]]
-    #: An unsaved object graph the preview renders.
+    #: What the preview renders: an object graph that is never saved. It may
+    #: hold saved rows of the store (the checkout reminder's products).
     sample: Callable[[RenderEnv], Any]
     recipients: Callable[[Any], Sequence[Recipient]]
     #: Every gate must be open for the type to be sent.

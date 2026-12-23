@@ -25,6 +25,7 @@ from xml.etree.ElementTree import Element, ParseError
 from defusedxml.ElementTree import fromstring
 
 from order.accounting.mydata.exceptions import MyDataTransportError
+from order.accounting.mydata.types import ERROR_DUPLICATE_UID
 
 StatusCode = Literal[
     "Success", "ValidationError", "TechnicalError", "XMLSyntaxError"
@@ -79,6 +80,27 @@ class ResponseRow:
     @property
     def is_success(self) -> bool:
         return self.status_code == "Success"
+
+    @property
+    def refusal(self) -> tuple[str, str]:
+        """The code and message of an answer that is no success: the first
+        error's code, and the message of every one, so whoever corrects the
+        document sees them all at once. Every error after the first keeps its
+        code before its message, and one AADE repeats (once per line) is told
+        once. The status when AADE gave no error.
+
+        Error 228 counts as the first wherever it stands: AADE holds the
+        document, so whatever else it says of it, it is never corrected and
+        sent anew."""
+        if not self.errors:
+            return "", self.status_code
+        first, *others = sorted(
+            dict.fromkeys(self.errors),
+            key=lambda error: error.code != ERROR_DUPLICATE_UID,
+        )
+        return first.code, "; ".join(
+            [first.message, *(f"{e.code} {e.message}" for e in others)]
+        )
 
 
 @dataclass(frozen=True)

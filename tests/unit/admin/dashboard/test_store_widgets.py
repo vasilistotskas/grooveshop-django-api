@@ -584,6 +584,24 @@ class TestAlerts:
         assert "myDATA is on, but no receipt is issued" not in titles
         assert "myDATA is using the AADE sandbox" in titles
 
+    def test_an_invalid_request_timeout_is_a_danger_alert(self, bind_tenant):
+        Setting.objects.update_or_create(
+            name="MYDATA_REQUEST_TIMEOUT_SECONDS",
+            defaults={"value_type": "int", "value_int": 300},
+        )
+
+        titles = self._mydata_titles(
+            store_tenant(
+                "widget_mydata_bad_timeout",
+                mydata_user_id="u",
+                mydata_subscription_key="k",
+            ),
+            bind_tenant,
+            ground="ΠΟΛ.1002/2014 §4, accountant, 2026-10-14",
+        )
+
+        assert "myDATA has no valid request timeout" in titles
+
     def test_an_invalid_environment_is_a_danger_alert(self, bind_tenant):
         titles = self._mydata_titles(
             store_tenant(

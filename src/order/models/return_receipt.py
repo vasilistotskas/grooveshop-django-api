@@ -148,7 +148,7 @@ class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
     (``Invoice.movement``: the goods, the parties and the two addresses,
     which AADE holds), so nothing of it is copied here. It is no document
     for the customer: it has no PDF, and AADE's page of it is
-    ``mydata_qr_url``.
+    ``mydata_qr_url``, when AADE gives one.
     """
 
     keeps_pdf: ClassVar[bool] = False

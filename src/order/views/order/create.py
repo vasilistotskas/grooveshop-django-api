@@ -5,7 +5,6 @@ from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
-from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
@@ -40,7 +39,7 @@ from order.serializers.shown_legal_documents import (
 from order.views.order.create_errors import checkout_error_response
 from pay_way.models import PayWay
 from shipping.interfaces import registered_providers
-from tenant.internal import is_internal_caller
+from tenant.internal import is_gateway_caller
 
 logger = logging.getLogger(__name__)
 
@@ -117,10 +116,7 @@ class OrderCreateMixin:
             # cart, and validation reads rows that can change after it
             # (an active carrier, a country, a region), so any check could
             # refuse the repeat of an order that exists.
-            from_gateway = is_internal_caller(
-                request.headers.get("X-Internal-Gateway", ""),
-                secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
-            )
+            from_gateway = is_gateway_caller(request)
             if not from_gateway:
                 self._refuse_agent_checkout(request)
             agent_checkout = (

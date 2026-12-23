@@ -17,6 +17,8 @@ GitHub Actions (`.github/workflows/ci.yml`). The workflow starts on every pull r
 
 `.github/workflows/whats-new.yml` is also separate: it calls the reusable `.github/workflows/whats-new-check.yml` on every pull request (`opened`, `edited`, `synchronize`, `reopened`) and push to `main`, running `scripts/whats_new_check.py --check-prs` and (on pull requests) `scripts/whats_new_declaration.py`. Keeping it out of `ci.yml` lets an edited PR body re-run the declaration check without cancelling the main test shards, and ensures the check runs on every pull request regardless of changed paths. See `docs/whats-new.md`.
 
+`.github/workflows/docs-claims.yml` is separate too: on every pull request it calls grooveshop-docs' reusable `claims.yml`, which fails a change that moves or deletes something a documentation page cites (a file, an admin screen). Fix the pages in a grooveshop-docs pull request from a branch of the same name, then run the job again.
+
 ## How the shards are balanced
 
 pytest-split cuts the suite into contiguous blocks of equal time, so it needs each test's time on a CI runner. Nothing is committed and nothing has to be refreshed:
@@ -24,7 +26,7 @@ pytest-split cuts the suite into contiguous blocks of equal time, so it needs ea
 1. Each shard records the tests it ran and uploads `test-durations-shard-<n>`. The Coverage Gate job merges them (`.github/scripts/merge_test_durations.py`) into the run's `test-durations` artifact, kept 90 days. It exists only when every shard passed.
 2. The **Test durations** job of the next runs takes the 9 newest of those artifacts and writes each test's median (`.github/scripts/recent_test_durations.py`). Only runs of this repository's own branches count, never a fork's. All shards of a run read that one file: shards that split from different times would run a test twice or not at all.
 
-The cuts move a little from run to run, so a test must not need something another file left behind on the shard (a Meilisearch index, for example).
+**A test may never depend on another.** The cuts move from run to run and can fall inside a file, so a test can run without the tests that used to run before it, of its own file or of any other. Build what the test needs in the test or its fixtures; what outlives a test on the shard (a Meilisearch index, a Redis key, a module's state) counts too.
 
 A test with no recorded time gets the average weight, so a new test costs balance, never correctness. When GitHub's API fails, the job fails and the gate is red: re-run it. When no run stored durations in the last 90 days, the job warns and every shard gets the same number of tests; a shard may then pass the 18 minute limit of its test step, so raise that limit for the one run that records the times again.
 

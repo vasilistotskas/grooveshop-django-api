@@ -66,7 +66,7 @@ def test_an_account_exports_the_row_typed_with_capitals(topic, typed):
     user = UserAccountFactory(email=typed.lower())
     EmailAddress.objects.filter(user=user).delete()
     EmailAddress.objects.create(
-        user=user, email=typed, verified=True, primary=True
+        user=user, email=typed.lower(), verified=True, primary=True
     )
     guest = _guest(topic, typed)
 

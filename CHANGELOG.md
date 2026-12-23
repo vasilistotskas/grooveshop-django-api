@@ -3,6 +3,56 @@
 
 
 
+## v3.336.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(product): the back-in-stock email no longer says stock may run out quickly
+
+The sentence pressed a shopper with a claim the store had not checked. Removed from the HTML and text templates; the recorded emails follow.
+
+Closes #1271 ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* fix(product): the back-in-stock notification no longer says the product may sell out
+
+The account notification for a favourited product made the same claim as the email. It now says only that the product is available again. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* fix(blog,product,user): the review findings on comment moderation
+
+Ownership is compared between customers only: staff are identified by the platform's accounts, so their ids are not a customer's. A reply's parent is quoted only when its approval, read after its text, still holds. The pending-comment and pending-review alerts carry their subject's title or name in the task's arguments, so a retry is the same delivery. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Documentation
+
+* docs(whats-new): hold the comment moderation entry for the storefront's message ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Features
+
+* feat(blog): comment moderation is a store setting, and lists filter on the item's own fields (#1275) ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* feat(blog): comment moderation as a per-store setting
+
+BLOG_COMMENTS_MODERATION_ENABLED (off by default) replaces the BLOG_COMMENT_AUTO_APPROVE environment variable. While it is on, a new comment or reply waits for approval, an owner's change to the text, post or parent of an approved comment sends it back to waiting, and staff are emailed once per entry (ops.comment_pending). A reply's parentComment no longer quotes a parent that is not approved.
+
+Refs #1059 ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Refactoring
+
+* refactor(api): list filters and search take the item's own fields
+
+The comment, post, author and review lists filter, search and order on their own content. Query parameters on account fields are removed from the filtersets and from schema.yml; no client sends them. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* refactor(api): the comment list filters on the comment itself
+
+Removes one more query parameter about an account from the comment list and from schema.yml; no client sends it. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Testing
+
+* test(blog): two stores choose comment moderation on their own ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* test(blog,product): two overlapping edits email the staff once
+
+The update takes the row lock before it reads, so the second edit sees the first one's result. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
 ## v3.335.0 (2026-12-23)
 
 ### Bug fixes

@@ -3,6 +3,42 @@
 
 
 
+## v3.332.2 (2026-12-23)
+
+### Bug fixes
+
+* fix(tenant): the feature-gate refusal line says who called (#1276) ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+* fix(tenant): say who called in the feature-gate refusal line ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+* fix(tenant): say what a missing edge proof means, and test that the client hash is keyed ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+### Continuous integration
+
+* ci: check that a change breaks no documentation page ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+* ci: a test may never depend on another, and a shard can run again for a week (#1272) ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+* ci: say where the shards are cut, and keep what a re-run of one shard needs for a week
+
+A shard boundary can fall inside a file, which the comment denied, so docs/ci.md now says that a test may never depend on another. The split file and the shards' results were kept one day, so a failed shard could not be run again after that. The README counted four shards. ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+### Documentation
+
+* docs(emails): a sample may hold saved rows of the store ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+### Refactoring
+
+* refactor(tenant): one check for the agent gateway's secret ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+### Testing
+
+* test(shipping): put the connection back on the public schema after a BOX NOW order
+
+The class restored connection.tenant alone. Placing an order enters schema_context, whose exit moves schema_name onto the test's store, so a migration test that followed on the same worker found no tables and failed. ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+* test(cart): the reminder ignores the cart's own stock hold, not another's ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
 ## v3.332.1 (2026-12-23)
 
 ### Bug fixes

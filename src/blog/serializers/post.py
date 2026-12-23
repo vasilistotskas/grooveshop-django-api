@@ -197,7 +197,6 @@ class BlogPostFeedQuerySerializer(serializers.Serializer):
 
 class BlogPostDetailSerializer(BlogPostSerializer):
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
-    likes = PrimaryKeyRelatedField(many=True, read_only=True)
     author = serializers.SerializerMethodField()
     category = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
@@ -213,13 +212,8 @@ class BlogPostDetailSerializer(BlogPostSerializer):
     class Meta(BlogPostSerializer.Meta):
         fields = (
             *BlogPostSerializer.Meta.fields,
-            "likes",
             "user_has_liked",
             "videos",
-        )
-        read_only_fields = (
-            *BlogPostSerializer.Meta.read_only_fields,
-            "likes",
         )
 
     @extend_schema_field(

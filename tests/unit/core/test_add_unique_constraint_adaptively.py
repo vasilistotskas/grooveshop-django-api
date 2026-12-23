@@ -29,6 +29,7 @@ from django.test import override_settings
 
 from core.db.migration_operations import AddUniqueConstraintAdaptively
 from order.models.order import Order
+from user.models.subscription import SubscriptionTopic, UserSubscription
 
 INDEX = "order_payment_id_unique"
 
@@ -172,6 +173,37 @@ class TestInsideATransaction:
 
         with pytest.raises(ValueError, match="CREATE UNIQUE INDEX"):
             _run(operation)
+
+
+@pytest.mark.django_db
+def test_duplicates_under_an_expression_fail_without_naming_the_value():
+    """A constraint over expressions has no ``fields`` to count by, and its
+    value may be a person's address, which must not reach the job's log."""
+    name = "user_sub_unique_guest_mailbox_topic"
+    constraint = next(
+        c for c in UserSubscription._meta.constraints if c.name == name
+    )
+    with connection.cursor() as cursor:
+        cursor.execute(f'DROP INDEX "{name}"')
+        cursor.execute('DROP INDEX "user_sub_unique_guest_email_topic"')
+    topic = SubscriptionTopic.objects.create(slug="t", name="T")
+    first, _second = [
+        UserSubscription.objects.create(topic=topic, email=email)
+        for email in ("buyer@example.com", "Buyer@Example.com")
+    ]
+    operation = AddUniqueConstraintAdaptively("usersubscription", constraint)
+    state = ProjectState.from_apps(global_apps)
+
+    with (
+        pytest.raises(IntegrityError) as caught,
+        connection.schema_editor(atomic=False) as editor,
+    ):
+        operation.database_forwards("user", editor, state, state)
+
+    message = str(caught.value)
+    assert "Nothing was changed" in message
+    assert f"the value of row {first.pk} on 2 rows" in message, message
+    assert "buyer" not in message.lower()
 
 
 @pytest.mark.django_db(transaction=True)

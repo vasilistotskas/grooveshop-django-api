@@ -32,6 +32,7 @@ from cart.services import CartService
 from cart.tasks import purge_ended_checkout_visits
 from emails import optout, transport
 from emails import send as email_send
+from emails.log import describe_failure
 from emails.models import (
     EVERY_MARKETING_TYPE,
     MARKETING_WITHOUT_CONSENT,
@@ -56,9 +57,9 @@ from tests.utils.checkout_reminders import (
     set_reminder_hours,
     tick,
     told_of_consent,
-    untick,
 )
 from tests.utils.concurrency import in_thread
+from tests.utils.emails import resend_answered
 from tests.utils.staff import store_staff
 from user.factories import UserAccountFactory
 from user.factories.subscription import SubscriptionTopicFactory
@@ -70,6 +71,14 @@ pytestmark = pytest.mark.django_db
 SHOP = "https://shop.example"
 SECONDS = 30
 HEADER = "List-Unsubscribe"
+#: Refusals that say nothing about the guest's address.
+NOT_THE_ADDRESS = [
+    smtplib.SMTPAuthenticationError(535, b"bad credentials"),
+    smtplib.SMTPSenderRefused(550, b"not yours", "store@example.com"),
+    resend_answered(401),
+    resend_answered(403),
+    resend_answered(422),
+]
 NOTICE = "notice"
 REMINDER = "reminder"
 
@@ -131,6 +140,16 @@ def subscribe(address: str, *, user=None, confirmed=True, **fields) -> None:
         confirmed_at=timezone.now() if confirmed else None,
         **fields,
     )
+
+
+def tell_of_lists(*lists: list[int]) -> None:
+    """The address was told on a cart for each of *lists*, which the store
+    had in turn: an email that promised other steps does not count."""
+    for steps in lists:
+        set_reminder_hours(*steps)
+        leave(Cart.objects.create())
+        assert run() == [NOTICE]
+        CheckoutVisit.objects.all().delete()
 
 
 class TestWhenItLeaves:
@@ -203,11 +222,11 @@ class TestTheReminderWaitsForIt:
         leave(cart)
         assert run() == [NOTICE]
 
-        pass_time(hours=11.9)
+        pass_time(hours=11)
         assert run() == []
         assert CheckoutVisit.objects.get().last_step_hours == 0
 
-        pass_time(hours=0.2)
+        pass_time(hours=1)
         assert run() == [REMINDER]
         pass_time(hours=10)
         assert run() == []
@@ -405,6 +424,30 @@ class TestAFailedOne:
         assert deliver.call_count == 0
         assert informed_at(cart) is not None
 
+    @pytest.mark.parametrize("error", NOT_THE_ADDRESS, ids=describe_failure)
+    def test_a_refusal_of_the_stores_own_mail_keeps_the_address(
+        self, cart, error
+    ):
+        leave(cart)
+        with self._failing(error):
+            assert run() == []
+        assert CheckoutVisit.objects.get().email == ADDRESS
+        assert informed_at(cart) is None
+
+        pass_time(hours=1)
+        assert run() == [NOTICE]
+
+    @pytest.mark.parametrize("error", NOT_THE_ADDRESS, ids=describe_failure)
+    def test_nor_does_it_end_the_reminders(self, cart, error):
+        told_of_consent(leave(cart))
+        with self._failing(error):
+            assert run() == []
+        visit = CheckoutVisit.objects.get()
+        assert (visit.email, visit.last_step_hours) == (ADDRESS, 0)
+
+        pass_time(hours=1)
+        assert run() == [REMINDER]
+
     def test_a_refused_address_is_not_kept(self, cart):
         leave(cart)
         with self._failing(
@@ -542,6 +585,18 @@ class TestAConfirmedNewsletter:
         assert run() == [REMINDER]
         assert informed_at(cart) is None
 
+    def test_though_it_was_told_as_often_as_it_may_be(self, cart):
+        """It needs none, so how many it had does not matter."""
+        tell_of_lists([1], [1, 48], [1, 72])
+        set_reminder_hours(1, 24)
+        subscribe(ADDRESS, status="ACTIVE")
+        leave(cart, hours_ago=0.6)
+
+        assert run() == []
+        assert CheckoutVisit.objects.get(cart=cart).email == ADDRESS
+        pass_time(hours=1)
+        assert run() == [REMINDER]
+
     def test_an_account_took_the_subscription_over(self, cart):
         user = UserAccountFactory(num_addresses=0, email=ADDRESS)
         subscribe(ADDRESS, user=user, status="ACTIVE")
@@ -622,14 +677,28 @@ class TestANewConsent:
         assert run() == []
         assert informed_at(cart) == told
 
-    def test_a_tick_after_a_withdrawal_is_told_again(self, cart):
+    def test_a_box_ticked_again_once_the_reminders_are_over_is_one(self, cart):
+        """Without taking the first back: the storefront sends the same
+        address again."""
         leave(cart)
         assert run() == [NOTICE]
         pass_time(hours=12)
-        untick(cart)
+        assert run() == [REMINDER]
+        before = CheckoutVisit.objects.get()
+        pass_time(hours=1)
+        order = OrderFactory(num_order_items=0, user=None, email=ADDRESS)
+        type(order).objects.update(
+            created_at=timezone.now() - timedelta(hours=24)
+        )
+        mail.outbox.clear()
+        pass_time(hours=24)
 
-        leave(cart, hours_ago=2)
+        leave(cart)
 
+        visit = CheckoutVisit.objects.get()
+        assert visit.sequence != before.sequence
+        assert (visit.last_step_hours, visit.last_sent_at) == (0, None)
+        assert (visit.informed_at, visit.told_hours) == (None, [])
         assert run() == [NOTICE]
 
     def test_another_address_is_told_of_its_own(self, cart):
@@ -643,10 +712,8 @@ class TestANewConsent:
         assert mail.outbox[-1].to == [ADDRESS]
 
     def test_nobody_can_fill_a_strangers_inbox_with_them(self, cart):
-        for _cart in range(3):
-            leave(Cart.objects.create())
-            assert run() == [NOTICE]
-            pass_time(hours=1)
+        tell_of_lists([1], [1, 48], [1, 72])
+        set_reminder_hours(1, 24)
 
         leave(cart)
         assert run() == []
@@ -657,9 +724,8 @@ class TestANewConsent:
         assert run() == [NOTICE]
 
     def test_a_shopper_who_orders_is_not_taken_for_one(self, cart):
-        for _cart in range(3):
-            leave(Cart.objects.create())
-            assert run() == [NOTICE]
+        tell_of_lists([1], [1, 48], [1, 72])
+        set_reminder_hours(1, 24)
         pass_time(days=9)
         order = OrderFactory(num_order_items=0, user=None, email=ADDRESS)
         type(order).objects.update(
@@ -669,6 +735,20 @@ class TestANewConsent:
 
         leave(cart)
         assert run() == [NOTICE]
+
+    def test_the_last_one_it_may_get_is_not_taken_for_one_more(self, cart):
+        """Its worker died with the email sent and the visit not stamped."""
+        tell_of_lists([1], [1, 48])
+        set_reminder_hours(1, 24)
+        leave(cart)
+        assert run() == [NOTICE]
+        CheckoutVisit.objects.filter(cart=cart).update(informed_at=None)
+
+        assert run() == []
+
+        visit = CheckoutVisit.objects.get(cart=cart)
+        assert visit.email == ADDRESS
+        assert visit.informed_at is not None
 
 
 class TestAnOrderBetweenTheClaimAndTheSend:

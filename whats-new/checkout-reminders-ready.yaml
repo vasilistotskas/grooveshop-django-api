@@ -4,7 +4,7 @@ audience: admin
 feature: cart
 el:
   title: Οι υπενθυμίσεις καλαθιού είναι έτοιμες
-  body: Μπορείτε πλέον να ορίσετε ώρες στις Ρυθμίσεις. Ο πελάτης μπορεί να αρνηθεί αυτά τα email. Όποιος τα ζήτησε χωρίς λογαριασμό λαμβάνει πρώτα ένα email που τον ενημερώνει, και υπενθύμιση το νωρίτερο 12 ώρες μετά. Ελέγξτε πρώτα την Πολιτική Απορρήτου σας.
+  body: Μπορείτε πλέον να ορίσετε ώρες στις Ρυθμίσεις. Ο πελάτης μπορεί να αρνηθεί αυτά τα email. Όποιος τα ζήτησε χωρίς λογαριασμό λαμβάνει πρώτα ένα email που τον ενημερώνει, και υπενθύμιση περίπου 12 ώρες μετά ή αργότερα. Ελέγξτε πρώτα την Πολιτική Απορρήτου σας.
 en:
   title: Cart reminders are ready
-  body: You can now enter hours in Settings. Shoppers can refuse these emails when they give their address. Someone who buys without an account and asked for them first gets an email that tells them so, and a reminder no earlier than 12 hours after it. Check your Privacy Policy first.
+  body: You can now enter hours in Settings. Shoppers can refuse these emails when they give their address. Someone who buys without an account and asked for them first gets an email that tells them so, and a reminder about 12 hours after it or later. Check your Privacy Policy first.

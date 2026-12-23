@@ -82,6 +82,11 @@ SEQUENCE_REST = timedelta(days=1)
 #: often at most, so a step can be this much early.
 VISIT_RESOLUTION = timedelta(minutes=5)
 
+#: The run is hourly, and two runs a number of hours apart start a little more
+#: or less than that apart (the queue): a wait of hours is counted in runs, to
+#: the nearest. Else one that ended seconds after a run started took an hour more.
+HALF_A_RUN = timedelta(minutes=30)
+
 #: The longest a quote may wait for the visit's row.
 VISIT_LOCK_TIMEOUT_MS = 100
 
@@ -172,8 +177,9 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
     visit, _created = CheckoutVisit.objects.update_or_create(
         cart=locked, defaults={"checkout_at": now, "consented_at": now}
     )
-    if visit.address_hash != hashed:
-        # Another address starts a sequence of its own.
+    if visit.address_hash != hashed or _sequence_is_over(visit, now):
+        # Another address starts a sequence of its own, and a box ticked once
+        # the reminders are over is a new consent.
         visit.address_hash = hashed
         visit.sequence = uuid.uuid4()
         visit.last_step_hours = 0
@@ -199,6 +205,15 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
     ]
     visit.save()
     return True
+
+
+def _sequence_is_over(visit: CheckoutVisit, at: datetime) -> bool:
+    """Whether a visit to the checkout at *at* no longer continues the sequence
+    of the last reminder sent for *visit*."""
+    return (
+        visit.last_sent_at is not None
+        and at > visit.last_sent_at + SEQUENCE_REST
+    )
 
 
 def end_reminders(cart: Cart) -> None:
@@ -275,13 +290,14 @@ def reminder_recipient(cart: Cart) -> Recipient | None:
 
 def may_be_reminded(visit: CheckoutVisit, now: datetime) -> bool:
     """Whether the guest of *visit* knows of the consent it holds: the email
-    that says so left ``CHECKOUT_REMINDER_AFTER_NOTICE_HOURS`` ago, or the
-    address proved before that it is theirs by confirming a newsletter
+    that says so left ``CHECKOUT_REMINDER_AFTER_NOTICE_HOURS`` hourly runs ago
+    (``HALF_A_RUN``), or the address proved before that it is theirs by confirming a newsletter
     (Directive 2/2011 of the Greek data protection authority, art. 4(2)(a) and
     (b)(dd))."""
     wait = timedelta(hours=settings.CHECKOUT_REMINDER_AFTER_NOTICE_HOURS)
     return (
-        visit.informed_at is not None and visit.informed_at + wait <= now
+        visit.informed_at is not None
+        and visit.informed_at + wait <= now + HALF_A_RUN
     ) or has_confirmed_newsletter(visit.email)
 
 
@@ -458,10 +474,7 @@ def claim_due_reminder(
         return None
 
     hours = steps_for(visit, hours)
-    if (
-        visit.last_sent_at is not None
-        and visit.checkout_at > visit.last_sent_at + SEQUENCE_REST
-    ):
+    if _sequence_is_over(visit, visit.checkout_at):
         if visit.told_hours:
             # The email about the consent counted one sequence.
             stop_reminding(cart)
@@ -530,11 +543,21 @@ def claim_due_reminder(
 def _spend_guest_sequence(visit: CheckoutVisit, now: datetime) -> bool:
     """Write the proof of the consent the reminder goes out under, unless
     the address had its sequence. One address at a time: two carts can hold
-    it, and two workers can reach them together."""
+    it, and two workers can reach them together. One email about the consent
+    can count for both, so a reminder sent for another since it was told ends
+    this one, also when the address ordered in between."""
     with held_across_calls(
         f"cart.guest_reminder:{db.connection.schema_name}:{visit.address_hash}"
     ):
-        if had_its_sequence(visit.email, visit.sequence, now):
+        if had_its_sequence(visit.email, visit.sequence, now) or (
+            visit.informed_at is not None
+            and ReminderConsent.objects.filter(
+                address_hash=visit.address_hash,
+                last_sent_at__gt=visit.informed_at,
+            )
+            .exclude(sequence=visit.sequence)
+            .exists()
+        ):
             return False
         ReminderConsent.objects.update_or_create(
             sequence=visit.sequence,

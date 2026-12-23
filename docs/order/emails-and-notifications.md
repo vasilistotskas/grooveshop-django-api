@@ -170,11 +170,12 @@ store, `tenant.tasks.fanout_send_review_request_emails`) takes the orders
 still DELIVERED or COMPLETED whose delivery fell between the delay and
 the delay plus `REVIEW_REQUEST_CATCH_UP_DAYS` (so a store that switches it
 on does not mail its whole history, and a missed run costs nothing).
-Each order is claimed by stamping `Order.review_request_sent_at` where it
-is empty, then mailed: the stamp stays when the order is settled without
-a mail (nothing left to review, the customer opted out, the store
-switched the type off, reviews are off) or after a failure no retry can
-fix, and is released after a transient failure so the next run retries.
+Each order is read and mailed under an advisory lock on it, then stamped
+(`Order.review_request_sent_at`): once it was mailed, was settled without a
+mail (nothing left to review, the customer opted out, the store switched the
+type off, reviews are off) or failed in a way no retry can fix. A transient
+failure, and a refusal of the store's own credentials, leaves it unstamped, so
+the next run retries.
 `order.emails.customer.unreviewed_products` is the one definition of what is
 left to ask for (the delivered and completed mails use it too): a product
 the customer has a review of, in any status, is not asked again. The
@@ -488,7 +489,7 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   too: Django cannot tell that caller from another one, so a record proves what
   the storefront showed only as far as the request came through it.
 - **A guest is told of the consent first**, by an email of its own
-  (`cart.reminder_consent_notice`), gets no reminder until 12 hours after it, and
+  (`cart.reminder_consent_notice`), gets no reminder until about 12 hours after it, and
   only those of the store's steps it was written with:
   [`checkout-reminder-notice.md`](checkout-reminder-notice.md), which holds the law
   behind the reminders too.
@@ -520,7 +521,7 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   `CHECKOUT_REMINDER_CATCH_UP_HOURS` (24) after it was due.
 - **Once.** `claim_due_reminder` spends the step under the cart's row lock and
   commits before the email is sent, so two workers never send it twice. A
-  failure another attempt may cure gives the step back, and the next run's
+  failure gives the step back, unless the address itself was refused, and the next run's
   attempt is the same delivery (`DueReminder.delivery_ref`, made of the visit's
   `sequence`, the step's hours and the address's hash), so Resend drops the second
   copy of one it took. SMTP has no such key. When the store changes its list

@@ -23,13 +23,25 @@ cart holds nothing to order.
 
 ## The reminder waits
 
-A guest gets no reminder until `CHECKOUT_REMINDER_AFTER_NOTICE_HOURS` (12) after
-that email was really sent (`checkout_reminder.may_be_reminded`). The step is not
-spent meanwhile: with `[1, 24]` a guest's reminders leave about 13 and 24 hours
-after the checkout, and with `[1, 3, 6]` the 6-hour one alone does. Only the first
-waits, so two can leave close together: with `[1, 14]` they do about 13 and 14
-hours after the checkout. The catch-up time and how long the address is kept do
-not grow.
+A guest gets no reminder until `CHECKOUT_REMINDER_AFTER_NOTICE_HOURS` (12) hourly
+runs after the one that really sent that email (`checkout_reminder.may_be_reminded`).
+The wait is counted from the start of that run (`CheckoutVisit.informed_at`) and to
+the nearest run (`HALF_A_RUN`): a send takes seconds and a run starts seconds early
+or late, and a wait measured to the second took a thirteenth run.
+
+The step is not spent meanwhile. In hours after the guest was last at the checkout,
+whatever the minute they left at (`test_reminder_consent_hours.py` measures it):
+
+| The store's list | First reminder | Second |
+|---|---|---|
+| `[1, 24]` | 12.5 to 13.5 | 24 to 25 |
+| `[1, 14]` | 12.5 to 13.5 | 14 to 15 |
+| `[1, 3, 6]` | 12.5 to 13.5, the 6-hour one | none |
+
+Only the first waits, so two can leave an hour or two apart, as with `[1, 14]`. 14 is
+the earliest second step that always leaves two: an earlier one can be due when the
+first may go, and of the steps due the latest goes out alone. The catch-up time and
+how long the address is kept do not grow.
 
 The Authority's directive names no wait: 12 hours is the platform's choice, a night
 to read the email in. Both waits are platform settings (`src/settings/domain.py`),
@@ -59,19 +71,46 @@ made. They are cleared wherever `informed_at` is. A guest who needs no such emai
 
 ## Once per consent
 
-- `CheckoutVisit.informed_at` is written when the email was sent, never before,
+- `CheckoutVisit.informed_at` is written once the email was sent, never before,
   because a reminder rests on it. The claim is an advisory lock on the cart, held
   across the send: a second worker waits, then finds the visit stamped.
-- Another attempt is the same delivery (`ConsentNotice.delivery_ref`), so an email
-  whose worker died before the stamp is not sent twice.
+- Another attempt is the same delivery (`consent_notice._delivery_for`), so an email
+  whose worker died after the log's row and before the stamp is not sent twice. One
+  whose worker died between the mail server's acceptance and the log's row is sent
+  again over SMTP; Resend drops the second copy by the delivery's id, as for the
+  reminder (§6.8, Once).
 - The recipient is read again as the email leaves, so an order placed after the
   claim stops it.
-- Another address, or a tick after a withdrawal, is a new consent and is told
-  again. The same box ticked again is not.
+- Another address is a new consent and is told of it. So is a box ticked more than a
+  day after the last reminder (`checkout_reminder.remind_guest`), whether or not the
+  first consent was taken back. The same box ticked again before that is not.
 
-A failure another attempt may cure leaves the consent untold, and the next hourly
-run tries again. A refused or suppressed address is deleted. No reminder goes out
-in either case.
+A failure leaves the consent untold, and the next hourly run tries again. Only a
+refusal of the address itself (`core.retry.is_recipient_refused`) deletes it, as does
+a suppression: a store whose own credentials or sender are refused, or whose request
+Resend refuses, says nothing about its guests. The reminders follow the same rule. No
+reminder goes out untold.
+
+## An email that told the address already
+
+A guest who comes back finds an empty address field, so the storefront takes the
+consent back (`DELETE`) and asks for a new tick. The same address is not told again
+when an email reached it (the log says sent or delivered) in the last
+`CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS` (7), since it last ordered, and counted the
+very steps the store has now. Its owner knows and could withdraw: whoever did gets
+neither, for an opt-out outlives the tick. The visit then takes that email's time and
+steps, at the first run that would have told it, so a first step of an hour can leave
+one run later.
+
+Nothing is kept for this after a `DELETE`. The log holds the address's keyed hash and
+the time anyway, and the id of the delivery is made of that hash, the steps and a
+number, so the steps are recomputed, not stored. An email that counted other steps, a
+longer list included, does not match and does not count: the address is told again.
+
+A week is one purchase being decided. Later the tick is another occasion, and the
+email said that the address would be deleted by then. One email can count for two
+carts, so a reminder that left for one of them ends the other's consent, also when the
+address ordered in between (`_spend_guest_sequence`).
 
 The run sends the reminders first and these emails after them: a reminder's time
 runs out, while one of these only leaves an hour later, so however many are slow,
@@ -86,13 +125,14 @@ interrupts gets its step back, and the next run is its next attempt.
   reminders off. It is not kept.
 - An address that confirmed a newsletter of the store
   (`user.services.subscription.has_confirmed_newsletter`): it proved that it is
-  theirs, and is reminded at the store's hours.
+  theirs, and is reminded at the store's hours, however often it was told before.
 - An account holder, whose reminder rests on a purchase.
 - An address that got `CHECKOUT_REMINDER_NOTICES_PER_ADDRESS` (3) of them in
   `GUEST_SEQUENCE_REST` (30 days), counted in the email log since it last ordered:
   somebody else may be typing it into carts. It is not kept. A store that keeps its
   log for less (`EMAIL_LOG_RETENTION_DAYS` under 30, default 90) weakens the limit to
-  what the log still holds, which that setting's text says.
+  what the log still holds, which that setting's text says. The email an attempt is
+  made for again is not one of the three.
 
 ## Withdrawing it
 

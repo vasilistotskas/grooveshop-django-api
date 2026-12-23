@@ -180,9 +180,9 @@ CHECKOUT_REMINDER_CATCH_UP_HOURS = int(
 CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES = int(
     getenv("CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES", "30")
 )
-# The least time between that email and the guest's first reminder, to read it
-# and withdraw: 12 hours, so an email of the evening is there the next morning
-# before a reminder is. Less than CHECKOUT_REMINDER_CATCH_UP_HOURS, or a store
+# The hourly runs between that email and the guest's first reminder, to read it
+# and withdraw: 12, so an email of the evening is there the next morning before
+# a reminder is. Less than CHECKOUT_REMINDER_CATCH_UP_HOURS, or a store
 # whose only step is an early one could never remind a guest.
 CHECKOUT_REMINDER_AFTER_NOTICE_HOURS = int(
     getenv("CHECKOUT_REMINDER_AFTER_NOTICE_HOURS", "12")
@@ -192,6 +192,13 @@ CHECKOUT_REMINDER_AFTER_NOTICE_HOURS = int(
 # nobody confirmed the address, and it can be typed into any number of carts.
 CHECKOUT_REMINDER_NOTICES_PER_ADDRESS = int(
     getenv("CHECKOUT_REMINDER_NOTICES_PER_ADDRESS", "3")
+)
+# How many days that email counts for the same address, so that a guest who comes
+# back and ticks the box again is not told again: its owner could withdraw, and
+# still knows of it. A week is one purchase being decided; later the box is
+# another occasion, and the email said that the address would be deleted by then.
+CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS = int(
+    getenv("CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS", "7")
 )
 # How long a guest order's uuid opens it (``Order.opens_for_guest``): long
 # enough to pay, see the confirmation and follow a delivery. Store staff and a

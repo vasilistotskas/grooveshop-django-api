@@ -7,8 +7,10 @@ failures are automatically retried.
 """
 
 import logging
+from contextlib import suppress
 from datetime import timedelta
 from pathlib import Path
+from stat import S_ISREG
 
 from django.conf import settings
 from django.utils import timezone
@@ -35,9 +37,10 @@ from emails.send import send_email, was_sent
 
 logger = logging.getLogger(__name__)
 
-#: A file younger than this may belong to an upload still saving its row: the
-#: file is written before the row that names it commits.
-UPLOAD_GRACE = timedelta(days=1)
+#: How long a file no row names is kept: an upload writes its file before the
+#: row that names it commits, and after a restore of an older dump there is time
+#: to restore a newer one, whose rows name the files written since.
+UPLOAD_GRACE = timedelta(days=7)
 
 
 @celery_app.task(
@@ -244,14 +247,16 @@ def _remove_files_without_a_row() -> None:
     storage = ContactAttachment._meta.get_field("file").storage
     location = Path(storage.location)
     written_before = (timezone.now() - UPLOAD_GRACE).timestamp()
-    files = {
-        str((folder / name).relative_to(location))
-        for folder, _folders, names in (location / ATTACHMENT_FOLDER).walk(
-            on_error=_raise_unless_missing
-        )
-        for name in names
-        if (folder / name).stat().st_mtime < written_before
-    }
+    files = set()
+    for folder, _folders, names in (location / ATTACHMENT_FOLDER).walk(
+        on_error=_raise_unless_missing
+    ):
+        for path in (folder / name for name in names):
+            # Another sweep may have removed it since the folder was read.
+            with suppress(FileNotFoundError):
+                found = path.lstat()
+                if S_ISREG(found.st_mode) and found.st_mtime < written_before:
+                    files.add(path.relative_to(location).as_posix())
     named = ContactAttachment.objects.filter(file__in=files)
     without_a_row = files.difference(named.values_list("file", flat=True))
     for name in without_a_row:

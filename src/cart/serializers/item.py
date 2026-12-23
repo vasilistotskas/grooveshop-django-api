@@ -32,7 +32,11 @@ def _refuse_beyond_stock(
     unreserved = StockReservations.get_available_stock(
         product.pk, exclude_session_id=None if cart is None else str(cart.uuid)
     )
-    available = unreserved + ReplaceableOrders(cart).units.get(product.pk, 0)
+    # Never less than the stock, up to which nothing is refused here.
+    available = max(
+        product.stock,
+        unreserved + ReplaceableOrders(cart).units.get(product.pk, 0),
+    )
     if quantity <= available:
         return
     raise serializers.ValidationError(

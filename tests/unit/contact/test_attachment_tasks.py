@@ -78,7 +78,7 @@ def make_attachment(
     return attachment
 
 
-def _written_a_day_ago(path: Path) -> None:
+def _written_long_ago(path: Path) -> None:
     then = (timezone.now() - UPLOAD_GRACE).timestamp() - 1
     os.utime(path, (then, then))
 
@@ -296,7 +296,7 @@ class TestTheFileOfADeletedRow:
         (left,) = private_tree.rglob("*.pdf")
         reap_unclaimed_attachments()
         assert left.exists()
-        _written_a_day_ago(left)
+        _written_long_ago(left)
         reap_unclaimed_attachments()
         assert not left.exists()
 
@@ -305,7 +305,7 @@ class TestFilesWithoutARow:
     def test_a_file_its_row_names_is_kept(self, private_tree):
         make_attachment(contact=ContactFactory())
         (kept,) = private_tree.rglob("*.pdf")
-        _written_a_day_ago(kept)
+        _written_long_ago(kept)
 
         reap_unclaimed_attachments()
 
@@ -317,11 +317,42 @@ class TestFilesWithoutARow:
         receipt = stored.parents[3] / "receipts" / "1.pdf"
         receipt.parent.mkdir()
         receipt.write_bytes(b"x")
-        _written_a_day_ago(receipt)
+        _written_long_ago(receipt)
 
         reap_unclaimed_attachments()
 
         assert receipt.exists()
+
+    def test_a_link_is_no_file_of_ours(self, private_tree, tmp_path):
+        make_attachment(contact=ContactFactory())
+        (stored,) = private_tree.rglob("*.pdf")
+        target = tmp_path / "elsewhere"
+        target.mkdir()
+        _written_long_ago(target)
+        (stored.parent / "folder").symlink_to(target)
+        (stored.parent / "dangling").symlink_to(tmp_path / "nothing")
+
+        reap_unclaimed_attachments()
+
+        assert target.is_dir()
+
+    def test_a_file_removed_meanwhile_does_not_end_the_run(self, private_tree):
+        make_attachment(contact=ContactFactory())
+        (stored,) = private_tree.rglob("*.pdf")
+        orphan = stored.with_name("orphan.pdf")
+        orphan.write_bytes(b"x")
+        _written_long_ago(orphan)
+        real = Path.lstat
+
+        def lstat(path: Path) -> os.stat_result:
+            if path == stored:
+                raise FileNotFoundError(path)
+            return real(path)
+
+        with mock.patch.object(Path, "lstat", lstat):
+            reap_unclaimed_attachments()
+
+        assert not orphan.exists()
 
     def test_a_store_without_attachments_has_nothing_to_remove(
         self, private_tree

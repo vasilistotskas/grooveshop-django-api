@@ -79,7 +79,7 @@ def delete_attachment_file(sender, instance, **kwargs):
     After the commit, because a file does not come back with a rollback:
     a row that stays would name bytes that are gone. What a crash or a storage
     failure leaves at that moment goes with the hourly
-    ``contact.tasks.reap_unclaimed_attachments``, a day after it was written.
+    ``contact.tasks.reap_unclaimed_attachments``, a week after it was written.
 
     The reverse ("bytes go, row stays") is deliberate and explicit
     instead: an INFECTED verdict and the retention sweep both keep the

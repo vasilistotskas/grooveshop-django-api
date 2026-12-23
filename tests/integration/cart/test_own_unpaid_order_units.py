@@ -115,6 +115,18 @@ class TestChangingALine:
 
         _assert_refused(refused, _refusal(checkout, STOCK - 2, STOCK))
 
+    def test_a_refusal_never_names_less_than_it_accepts(self):
+        checkout = GuestCheckout()
+        StockReservations.reserve_stock(
+            checkout.product.pk, STOCK, session_id="another-cart"
+        )
+
+        accepted = _set(checkout.item, STOCK)
+        refused = _set(checkout.item, STOCK + 1)
+
+        assert accepted.status_code == status.HTTP_200_OK
+        _assert_refused(refused, _refusal(checkout, STOCK, STOCK + 1))
+
     def test_an_order_the_checkout_leaves_alone_gives_nothing(self):
         checkout, order = _checkout(STOCK)
         order.metadata[AMOUNT_MISMATCH_FLAG] = {"received": "1.00"}

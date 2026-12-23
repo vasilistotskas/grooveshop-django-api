@@ -55,7 +55,7 @@ with their attachment rows, and each file goes right after the erasure commits
 is deleted). An erasure that rolls back therefore keeps both the rows and the
 files. A crash or a storage failure at that moment leaves a file no row names:
 the hourly `contact.tasks.reap_unclaimed_attachments` removes every such file a
-day after it was written.
+week after it was written.
 
 ## Checkout reminders
 

@@ -376,6 +376,7 @@ whether the person proved that the new address is theirs:
   the save names it (`UserAccount.save`): a copy read before a change does not write
   the old address back. An order needs no such rule: the only saves of a whole
   order, the API's `PUT`/`PATCH` and the admin form, read it under its row lock.
+  A save of the whole row, of either, leaves the column as the row holds it.
 - A queryset `update()` carries nothing: erasing a person's data uses it.
 - A sign-up corrected to an address that has an account carries nothing: allauth
   changes nothing then, and answers the same.

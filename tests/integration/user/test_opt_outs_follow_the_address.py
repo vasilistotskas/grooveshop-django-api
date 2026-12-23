@@ -536,6 +536,21 @@ class TestAnOrdersAddressIsCorrected:
             with django_assert_num_queries(1):
                 order.save(update_fields=fields)
 
+    def test_a_copy_read_before_the_refusal_leaves_it(self):
+        order = order_with_voucher("acs", None, email=TYPED)
+        copy = type(order).objects.get(pk=order.pk)
+        refuse_marketing_without_consent(order, source=Source.CHECKOUT)
+
+        copy.customer_notes = "Ring twice"
+        copy.save()
+
+        assert copy.recorded_marketing_refusal is True
+        order.refresh_from_db()
+        assert order.customer_notes == "Ring twice"
+        order.email = RIGHT
+        order.save(update_fields=["email"])
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
+
     def test_the_address_and_the_refusals_change_together(self, order):
         with patch(
             "user.models.address_owner.carry_refusal",

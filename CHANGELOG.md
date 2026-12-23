@@ -3,6 +3,17 @@
 
 
 
+## v3.328.0 (2026-12-23)
+
+### Features
+
+* feat(order): staff see and export the ad click ID of an order (#1229)
+
+Closes #1221
+Closes #1186
+
+Also: referral settings refuse a negative amount when saved, the admin's exports keep text as text in every cell, and the XML export names its elements by the model. ([`8a6c82b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8a6c82bdc922806e22e6045ce7cec3f6fb576b75))
+
 ## v3.327.3 (2026-12-23)
 
 ### Bug fixes

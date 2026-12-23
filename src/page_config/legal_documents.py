@@ -161,7 +161,10 @@ stamps the pages still carrying the previous platform text (see
 ``src/page_config/migrations/0032_privacy_server_logs_section.py`` for
 an added section, ``0042_legal_texts_compliance_review.py`` for a
 rewrite and ``0043_privacy_backups_retention.py`` for a change inside a
-section, in both languages).
+section, in both languages). The migration locks the page's row
+(``select_for_update``) before it reads the text, as a save in the admin
+does: the two then wait for each other, and a form that shows the previous
+text is refused (``page_config.forms.ContentPageForm``).
 """
 
 

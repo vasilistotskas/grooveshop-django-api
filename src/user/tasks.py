@@ -29,7 +29,7 @@ from emails.customers import accounts_that_bought
 from emails.send import Status, send_email, was_sent
 from notification.groups import send_to_user_group
 from order import privacy as order_privacy
-from tenant.celery import dispatch_on_commit
+from tenant import celery as tenant_celery
 from user.emails import AllauthMail
 from user.models.account import UserAccount
 from user.models.data_export import UserDataExport
@@ -515,7 +515,7 @@ def remove_recorded_photos() -> dict[str, int]:
     that may fail."""
     files = photo_removal.remove_files()
     if files["waiting"]:
-        dispatch_on_commit(
+        tenant_celery.dispatch_on_commit(
             remove_profile_photos,
             countdown=photo_removal.PURGE_RUN_DELAY.total_seconds(),
         )

@@ -27,6 +27,7 @@ from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
 from core.store_settings import store_setting
+from core.utils.email import normalise_address
 from core.utils.image_paths import image_to_media_path
 from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
@@ -271,6 +272,12 @@ class UserAccount(
                 user=self, email__same_mailbox=address, verified=True
             ).exists()
         )
+
+    def clean(self) -> None:
+        super().clean()
+        # The form the row is saved in, before anything asks the database
+        # whether the address is taken.
+        self.email = normalise_address(self.email)
 
     @classmethod
     def from_db(cls, *args: Any, **kwargs: Any) -> UserAccount:

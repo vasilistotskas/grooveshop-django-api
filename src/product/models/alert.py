@@ -19,6 +19,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from djmoney.models.fields import MoneyField
 
 from core.models import TimeStampMixinModel, UUIDModel
+from core.utils.email import normalise_address
 from core.utils.i18n import get_user_language, store_language
 
 
@@ -153,6 +154,9 @@ class ProductAlert(TimeStampMixinModel, UUIDModel):
 
     def clean(self) -> None:
         super().clean()
+        # The form the row is saved in, before anything asks the database
+        # whether the address is taken.
+        self.email = normalise_address(self.email)
         if not self.user_id and not self.email:
             raise ValidationError(
                 _("Either a user or an email must be provided.")

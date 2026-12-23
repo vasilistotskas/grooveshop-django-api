@@ -9,8 +9,8 @@ _ASCII_LOWER = str.maketrans(string.ascii_uppercase, string.ascii_lowercase)
 
 
 def normalise_address(address: str) -> str:
-    """*address* as it is stored: the non-ASCII letters of its domain
-    lower-cased, every other character kept as it is.
+    """*address* as it is stored: a domain with a non-ASCII letter is
+    lower-cased, and everything else is kept as it is.
 
     DNS does not tell a domain's letter case apart, and allauth and
     Django store an account's domain lower-cased, so a guest row written
@@ -18,7 +18,12 @@ def normalise_address(address: str) -> str:
     ``core.signals.address`` applies this to every ``EmailField`` a model
     saves."""
     local, at, domain = address.rpartition("@")
-    return local + at + "".join(c if c.isascii() else c.lower() for c in domain)
+    if domain.isascii():
+        return address
+    # ``str.lower`` on the domain as one string, never letter by letter:
+    # which small sigma a capital one becomes depends on the letters
+    # around it, and it has to be the one allauth stored.
+    return local + at + domain.lower()
 
 
 def fold_mailbox(address: str) -> str:

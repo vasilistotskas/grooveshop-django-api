@@ -88,8 +88,20 @@ class TestAddressHash:
                 f"name@{chr(0xC9)}xample.gr",
                 "9b2c803d1d9fffb63215e468dcbe8c05fc85ee8a1c6d495cf7f5a1484fbeb98a",
             ),
+            # Two capital sigmas in one domain: str.lower writes the one
+            # before the hyphen final and the one before ".gr" not.
+            (
+                "name@ΝΕΟΣ-ΚΟΣΜΟΣ.gr",
+                "380ef975e881a10b40cbaa8067ca10cd67846bcf77955971744daf5e922dd99c",
+            ),
         ],
-        ids=["mixed-case", "space-and-plus", "punctuation", "idn-domain"],
+        ids=[
+            "mixed-case",
+            "space-and-plus",
+            "punctuation",
+            "idn-domain",
+            "greek-sigma",
+        ],
     )
     def test_a_stored_key_is_still_the_key(self, settings, address, stored_key):
         settings.EMAIL_HASH_KEY = "pinned-key"

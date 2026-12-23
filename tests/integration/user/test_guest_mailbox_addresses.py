@@ -60,13 +60,15 @@ def test_one_domain_in_two_cases_is_one_row(topic):
     ]
 
 
-def test_an_account_exports_the_row_typed_with_a_capital(topic):
-    user = UserAccountFactory(email="name@éxample.gr")
+@pytest.mark.parametrize("typed", ["name@Éxample.gr", "name@ΝΕΟΣ-ΚΟΣΜΟΣ.gr"])
+def test_an_account_exports_the_row_typed_with_capitals(topic, typed):
+    # allauth stores an account's address as ``str.lower`` writes it.
+    user = UserAccountFactory(email=typed.lower())
     EmailAddress.objects.filter(user=user).delete()
     EmailAddress.objects.create(
-        user=user, email="name@éxample.gr", verified=True, primary=True
+        user=user, email=typed, verified=True, primary=True
     )
-    guest = _guest(topic, "name@Éxample.gr")
+    guest = _guest(topic, typed)
 
     exported = compile_user_data(user)["subscriptions"]
 

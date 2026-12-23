@@ -50,14 +50,41 @@ class TestFoldMailbox:
 
 
 class TestNormaliseAddress:
-    def test_only_a_domain_s_non_ascii_letters_change(self):
+    def test_only_the_domain_changes(self):
         assert (
             normalise_address("Éva.Buyer@ShOp.Éxample.ΕΛ")
-            == "Éva.Buyer@ShOp.éxample.ελ"
+            == "Éva.Buyer@shop.éxample.ελ"
         )
 
     def test_an_ascii_address_is_kept_as_written(self):
         assert normalise_address("Buyer@Example.COM") == "Buyer@Example.COM"
+
+    def test_a_final_sigma_is_the_one_allauth_stores(self):
+        assert normalise_address("name@ΝΕΟΣ-ΚΟΣΜΟΣ.gr") == (
+            "name@ΝΕΟΣ-ΚΟΣΜΟΣ.gr".lower()
+        )
+
+    def test_an_ascii_local_part_folds_as_str_lower_did(self):
+        """The keys stored before were made with ``str.lower``: with an ASCII
+        local part the mailbox is that same string, whatever the domain
+        holds. Every code point of the two planes that carry case rules,
+        where its neighbours can change them."""
+        templates = (
+            "Name@{}.GR",
+            "Name@ΟΔΟΣ{}.GR",
+            "Name@ΟΔΟΣ{}ΑΛΦΑ.GR",
+            "Name@{}Σ.GR",
+        )
+        differ = [
+            address
+            for code in range(0x20000)
+            if not 0xD800 <= code <= 0xDFFF and code != ord("@")
+            for template in templates
+            if fold_mailbox(address := template.format(chr(code)))
+            != address.lower()
+        ]
+
+        assert differ == []
 
 
 class TestIsSameMailbox:

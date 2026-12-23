@@ -14,6 +14,7 @@ MAX_FILENAME_LENGTH = 50
 #: ``max_length`` of a ``FileField`` that sets none, the shortest there is.
 MAX_STORED_NAME_LENGTH = 100
 
+_RANDOM_PART_RE = re.compile(r"-[0-9a-f]{32}$")
 _UNSAFE_STEM_RE = re.compile(r"[^A-Za-z0-9_.-]")
 _UNSAFE_EXTENSION_RE = re.compile(r"[^A-Za-z0-9]")
 _DOTS_RE = re.compile(r"\.+")
@@ -50,6 +51,13 @@ def sanitize_filename(filename: str) -> str:
     return f"{stem or uuid.uuid4().hex[:12]}{suffix}"
 
 
+def readable_file_name(name: str) -> str:
+    """What a person reads of a stored file's name: without its folder and
+    without the random part ``unique_upload_name`` gave it."""
+    path = PurePosixPath(name)
+    return f"{_RANDOM_PART_RE.sub('', path.stem)}{path.suffix}"
+
+
 def unique_upload_name(folder: str, filename: str) -> str:
     """``<folder>/<readable part>-<random><extension>`` for a new upload.
 
@@ -58,9 +66,11 @@ def unique_upload_name(folder: str, filename: str) -> str:
     that holds the old image (media-stream, the CDN, a browser) would go on
     showing it under the new one's address. A name too long for its column
     loses the end of its readable part, never the random one, which the
-    storage would cut (``Storage.get_available_name``).
+    storage would cut (``Storage.get_available_name``). A copy of a stored
+    file (a library image used as a post's cover) gets a random part of its
+    own, not a second one.
     """
-    path = PurePosixPath(filename)
+    path = PurePosixPath(readable_file_name(filename))
     unique = f"-{uuid.uuid4().hex}{path.suffix}"
     room = MAX_STORED_NAME_LENGTH - len(f"{folder}/{unique}")
     return f"{folder}/{path.stem[: max(room, 0)]}{unique}"

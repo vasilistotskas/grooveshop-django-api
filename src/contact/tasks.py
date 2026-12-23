@@ -6,11 +6,8 @@ HTTP response is never blocked by an SMTP round-trip and transient mail
 failures are automatically retried.
 """
 
-import errno
 import logging
-import os
 from datetime import timedelta
-from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
@@ -33,6 +30,7 @@ from core.retry import (
 )
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
+from tenant.storage import ensure_mounted
 
 logger = logging.getLogger(__name__)
 
@@ -247,10 +245,7 @@ def remove_attachment_file(name: str) -> None:
     that is not mounted, where every file would look gone.
     """
     storage = ContactAttachment._meta.get_field("file").storage
-    if not Path(storage.location).is_dir():
-        raise FileNotFoundError(
-            errno.ENOENT, os.strerror(errno.ENOENT), storage.location
-        )
+    ensure_mounted(storage)
     storage.delete(name)
 
 

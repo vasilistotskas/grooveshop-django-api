@@ -74,6 +74,7 @@ from promotion.models.code import PromotionCode
 from promotion.models.redemption import PromotionRedemption
 from search.models import SearchQuery
 from tenant.credentials import tenant_site_name
+from tenant.storage import ensure_mounted
 from user.models.data_export import UserDataExport
 from user.models.subscription import UserSubscription
 
@@ -243,10 +244,12 @@ def _profile_photo(user) -> dict[str, Any] | None:
     """The account's photo, in the bundle itself: the bundle is one JSON
     file, so the picture is base64 text (at most the few megabytes an upload
     may have, ``core.uploads``). One whose file is missing is named without
-    its content. Any other failure to read it raises, so the task tries again
-    rather than handing over an export that left it out."""
+    its content. Any other failure to read it raises, a media volume that is
+    not mounted included, so the task tries again rather than handing over an
+    export that left it out."""
     if not user.image:
         return None
+    ensure_mounted(user.image.storage)
     name = user.image.name
     content = None
     try:

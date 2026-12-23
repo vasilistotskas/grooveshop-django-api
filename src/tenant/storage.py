@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import os
 
 from django.conf import settings
@@ -21,6 +22,15 @@ class TenantFileSystemStorage(FileSystemStorage):
     @property
     def base_url(self):
         return f"{settings.MEDIA_URL}{connection.schema_name}/"
+
+
+def ensure_mounted(storage: FileSystemStorage) -> None:
+    """Raise ``FileNotFoundError`` when *storage* has no folder: a volume that
+    is not mounted, where every file of the store would read as gone."""
+    if not os.path.isdir(storage.location):
+        raise FileNotFoundError(
+            errno.ENOENT, os.strerror(errno.ENOENT), storage.location
+        )
 
 
 def private_media_root() -> str:

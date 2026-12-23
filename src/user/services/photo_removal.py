@@ -17,12 +17,9 @@ only has Cloudflare left does not drop the store's cached images once more.
 
 from __future__ import annotations
 
-import errno
 import logging
-import os
 from collections.abc import Sequence
 from datetime import timedelta
-from pathlib import Path
 
 from django import db
 from django.db.models import QuerySet
@@ -32,6 +29,7 @@ from core import retention
 from core.cache import edge
 from tenant import media_flush
 from tenant.models import Tenant
+from tenant.storage import ensure_mounted
 from user.models.account import USER_PHOTO_FOLDER, UserAccount
 from user.models.photo_removal import PhotoRemoval
 
@@ -49,10 +47,7 @@ def _storage():
     otherwise read as a store whose files are all gone.
     """
     storage = UserAccount._meta.get_field("image").storage
-    if not Path(storage.location).is_dir():
-        raise FileNotFoundError(
-            errno.ENOENT, os.strerror(errno.ENOENT), storage.location
-        )
+    ensure_mounted(storage)
     return storage
 
 

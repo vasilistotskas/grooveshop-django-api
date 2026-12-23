@@ -37,7 +37,11 @@ from core.models import (
     SoftDeleteModel,
     TimeStampMixinModel,
 )
-from core.utils.files import sanitize_filename, unique_upload_name
+from core.utils.files import (
+    readable_file_name,
+    sanitize_filename,
+    unique_upload_name,
+)
 from meili.models import IndexMixin
 from search.transliteration import (
     greeklish_shadow,
@@ -718,7 +722,7 @@ class MediaAsset(TranslatableModel, TimeStampMixinModel):
         ]
 
     def __str__(self) -> str:
-        return self.file.name.rsplit("/", 1)[-1]
+        return readable_file_name(str(self.file))
 
 
 class FormOfAddress(models.TextChoices):

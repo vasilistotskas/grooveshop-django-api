@@ -44,8 +44,8 @@ services:
   # The server the test suites run on (tests/settings.py), apart from the
   # development one: a run builds one database per worker and drops them, and
   # nothing in them is worth a disk flush. A crash may cost it its data:
-  # recreate it, and the next run builds its databases again. No named
-  # volume, for the same reason.
+  # remove it with its volume (docs/testing.md), and the next run builds its
+  # databases again. No named volume, for the same reason.
   test_db:
     container_name: grooveshop_test_db
     image: postgres:18.7-alpine3.23

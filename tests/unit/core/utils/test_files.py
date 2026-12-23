@@ -3,6 +3,7 @@ import unittest
 from core.utils.files import (
     MAX_FILENAME_LENGTH,
     MAX_STORED_NAME_LENGTH,
+    readable_file_name,
     sanitize_filename,
     unique_upload_name,
 )
@@ -104,6 +105,28 @@ class TestUniqueUploadName(unittest.TestCase):
                     unique_upload_name("uploads/x", given),
                     rf"^uploads/x/{expected}$",
                 )
+
+    def test_a_copy_of_a_stored_file_gets_one_random_part(self):
+        stored = unique_upload_name("uploads/x", "shoes.png")
+
+        copy = unique_upload_name("uploads/y", stored)
+
+        self.assertRegex(copy, r"^uploads/y/shoes-[0-9a-f]{32}\.png$")
+        self.assertNotEqual(copy[-36:], stored[-36:])
+
+    def test_a_person_reads_the_name_without_the_random_part(self):
+        cases = [
+            (unique_upload_name("uploads/x", "κόκκινα.jpg"), "κόκκινα.jpg"),
+            (unique_upload_name("uploads/x", "blob"), "blob"),
+            ("uploads/builder/hero.jpg", "hero.jpg"),
+            (
+                "uploads/x/order-0123456789abcdef.png",
+                "order-0123456789abcdef.png",
+            ),
+        ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(readable_file_name(stored), read)
 
     def test_the_same_file_name_never_comes_back(self):
         names = {unique_upload_name("uploads/x", "a.png") for _ in range(50)}

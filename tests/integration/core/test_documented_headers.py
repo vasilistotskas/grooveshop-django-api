@@ -27,12 +27,15 @@ def test_an_order_refused_for_a_payment_in_progress_says_when_to_retry(
 def test_the_gift_card_check_takes_the_cart_it_is_checked_for(openapi_schema):
     operation = openapi_schema["paths"]["/api/v1/giftcard/check"]["post"]
 
-    (cart,) = [
-        parameter
+    headers = {
+        parameter["name"]: parameter
         for parameter in operation["parameters"]
         if parameter["in"] == "header"
-    ]
+    }
 
-    assert cart["name"] == "X-Cart-Id"
-    assert cart["schema"] == {"type": "string", "format": "uuid"}
-    assert not cart.get("required", False)
+    assert set(headers) == {"X-Cart-Id", "X-Cart-Token"}
+    assert headers["X-Cart-Id"]["schema"] == {
+        "type": "string",
+        "format": "uuid",
+    }
+    assert not any(header.get("required") for header in headers.values())

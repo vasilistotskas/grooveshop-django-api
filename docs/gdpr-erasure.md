@@ -62,6 +62,10 @@ row names the file any more. Remove it by that name below
 and the publish is the one gap ([`docs/deferred-dispatch.md`](deferred-dispatch.md),
 "What the table cannot see"): the file then stays with nothing recorded.
 
+While the release that added this task rolls out, a worker still on the one
+before it does not know the name: it logs "unregistered task" and stores the
+failure with the file's name, and that file is removed by hand the same way.
+
 ## Checkout reminders
 
 A guest who ticked the checkout's marketing box left an address and a consent on

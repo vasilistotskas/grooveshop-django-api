@@ -164,6 +164,14 @@ class TestTheProfilePhotoIsExported:
         ):
             compile_user_data(user)
 
+    def test_a_volume_that_is_not_mounted_fails_the_export(self, tmp_path):
+        """Every photo of the store would read as missing."""
+        user = self._with_photo()
+        (tmp_path / "media").rename(tmp_path / "unmounted")
+
+        with pytest.raises(FileNotFoundError):
+            compile_user_data(user)
+
     def test_an_account_without_one_says_so(self):
         user = UserAccountFactory(image=None)
 

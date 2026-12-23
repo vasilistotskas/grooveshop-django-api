@@ -404,8 +404,9 @@ jobs:
     # runs (.github/scripts/recent_test_durations.py). A job of its own, so
     # that every shard reads the same file: two shards that split from
     # different times would run a test twice or not at all. A re-run of one
-    # failed shard reads this run's file again, for the same reason. When
-    # this job fails the shards are skipped, and ``gate`` is red.
+    # failed shard reads this run's file again, for the same reason, so it
+    # is kept 7 days, as long as the other shards' results it is combined
+    # with. When this job fails the shards are skipped, and ``gate`` is red.
     needs: [changes, tested-in-pr]
     if: needs.changes.outputs.code == 'true' && needs.tested-in-pr.outputs.tested != 'true'
     runs-on: ubuntu-latest
@@ -434,7 +435,7 @@ jobs:
           path: split-durations.json
           if-no-files-found: error
           overwrite: true
-          retention-days: 1
+          retention-days: 7
 
   testing:
     name: Testing
@@ -585,10 +586,11 @@ jobs:
         # The suite is split into duration-balanced shards by
         # pytest-split, from the times the ``test-durations`` job wrote.
         # The default ``duration_based_chunks`` algorithm is the ONLY
-        # one this suite supports: it splits contiguous blocks, so a
-        # file's tests stay in one shard. ``least_duration`` balances
-        # better on paper but assigns tests individually, scattering a
-        # file across shards — validated 2026-08-29 (run 33245930085):
+        # one this suite supports: it splits contiguous blocks, so at most
+        # one file is cut at each boundary, into two blocks in their own
+        # order. ``least_duration`` balances better on paper but assigns
+        # tests individually, scattering every file across the shards.
+        # Validated 2026-08-29 (run 33245930085):
         # it split test_dynamic_pricing.py 11/6/4/11 across the four
         # shards and three of its tests failed from worker-pollution,
         # the same class of leak ``--dist loadfile`` exists to prevent.
@@ -650,7 +652,7 @@ jobs:
           name: test-durations-shard-${{ matrix.group }}
           path: test-durations-shard-${{ matrix.group }}.json
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
       - name: Stage coverage data for upload
         # upload-artifact excludes dotfiles by default; a visible,
@@ -664,7 +666,7 @@ jobs:
           name: coverage-shard-${{ matrix.group }}
           path: coverage-shard-${{ matrix.group }}
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   test-mt:
     name: Testing (multi-tenant lane)

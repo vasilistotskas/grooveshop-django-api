@@ -36,6 +36,7 @@ from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models import Order
+from order.models.stock_reservation import StockReservation
 from order.tasks.periodic import send_checkout_abandonment_emails
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -348,6 +349,24 @@ class TestWhatTheEmailOffers:
 
         type(product).objects.filter(pk=product.pk).update(stock=1)
         assert run() == 1
+
+    @pytest.mark.parametrize("own_hold", [True, False])
+    def test_only_another_carts_hold_takes_a_line_away(self, cart, own_hold):
+        product = ProductFactory(
+            active=True, stock=1, num_images=0, num_reviews=0
+        )
+        line = CartItemFactory(cart=cart, product=product, quantity=1)
+        holder = cart if own_hold else Cart.objects.create()
+        StockReservation.objects.create(
+            product=product,
+            quantity=1,
+            session_id=str(holder.uuid),
+            expires_at=timezone.now() + timedelta(minutes=15),
+        )
+
+        offered = checkout_reminder.offered_lines(cart)
+
+        assert offered == ([line] if own_hold else [])
 
     def test_an_emptied_cart_sends_nothing(self, cart):
         left_checkout(cart)

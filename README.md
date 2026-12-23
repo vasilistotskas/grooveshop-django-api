@@ -153,7 +153,7 @@ detail.
 ## Deployment and release
 
 - CI (`.github/workflows/ci.yml`) runs a Trivy scan, Ruff, `ty`, a check that
-  the committed `schema.yml` matches the code, a migration replay, four test
+  the committed `schema.yml` matches the code, a migration replay, five test
   shards, the multi-tenant lane and a coverage gate.
 - A separate API contract workflow fails a pull request that breaks the
   schema's clients that are live in production or staging; an accepted break

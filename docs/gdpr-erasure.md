@@ -151,7 +151,9 @@ Django deletes rows, never files, so a photo is removed by
   Cloudflare could fetch such a copy again and keep it. The other 5 minutes are
   margin for the clocks of the two services, which have to agree to well within
   it, and for an answer already on its way. No request to the media service is
-  needed: its copies expire there. A longer lifetime is raised here first
+  needed: its copies expire there. Cloudflare keeps a photo for an hour at most
+  (`PROFILE_PHOTO_CACHE_SECONDS` in the same file); the purge makes a removal
+  quicker than that. A longer lifetime is raised here first
   (`_MEDIA_COPY_LIFETIME`), and there only once this runs in production.
 - **Until it is done.** The record says from when its images may be purged
   (`purge_from`, empty while the file is there), and it is deleted only once
@@ -161,14 +163,18 @@ Django deletes rows, never files, so a photo is removed by
   minutes: it takes 5 purges a minute for all stores together (after a burst of
   25), whose daily runs come due at one time. The next daily run takes up
   whatever is left, a file that could not be deleted included; such a file does
-  not hold back the photos whose time has come. With files to delete, the task
+  not hold back the photos whose time has come. A worker of a release that does
+  not know the purge task, during a rollout or after a rollback, drops its
+  message, and the photo waits for the next run too. With files to delete, the task
   fails when the store's media folder is missing: that is a volume that is not
   mounted, not a store without files.
 
 **Rolling back.** The wait is enough only while the media service keeps a
 profile photo for those 5 minutes. A release of it from before that rule (3.15.7
 and older) stores photos like any image, and nothing here asks it to drop them.
-So roll Django back first, or both together, never the media service alone.
+So roll Django back first, and the media service only once that rollout has
+finished. The release of Django before this one flushes the store's images at the
+media service for every record it finds, the waiting ones included.
 
 A save writes the photo only when that instance changed it. A request that
 loaded the account before another one uploaded a photo leaves the new photo

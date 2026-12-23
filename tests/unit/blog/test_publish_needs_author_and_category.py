@@ -204,10 +204,12 @@ class TestDeletingAuthorOrCategory:
     def test_a_live_post_leaves_search_when_it_returns_to_draft(self, settings):
         """Saved, not updated in bulk: the post's own receivers run, so its
         search documents are removed as for any unpublished post."""
-        settings.MEILISEARCH = {**settings.MEILISEARCH, "OFFLINE": False}
         author = BlogAuthorFactory()
         live = BlogPostFactory(author=author, is_published=True)
         pks = set(live.translations.values_list("pk", flat=True))
+        # Only now: with search on, saving the live post would index it on
+        # the real engine, which has no index until another test makes one.
+        settings.MEILISEARCH = {**settings.MEILISEARCH, "OFFLINE": False}
 
         with (
             mock.patch("blog.signals.dispatch_on_commit") as dispatched,

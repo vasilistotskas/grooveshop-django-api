@@ -24,6 +24,8 @@ pytest-split cuts the suite into contiguous blocks of equal time, so it needs ea
 1. Each shard records the tests it ran and uploads `test-durations-shard-<n>`. The Coverage Gate job merges them (`.github/scripts/merge_test_durations.py`) into the run's `test-durations` artifact, kept 90 days. It exists only when every shard passed.
 2. The **Test durations** job of the next runs takes the 9 newest of those artifacts and writes each test's median (`.github/scripts/recent_test_durations.py`). Only runs of this repository's own branches count, never a fork's. All shards of a run read that one file: shards that split from different times would run a test twice or not at all.
 
+The cuts move a little from run to run, so a test must not need something another file left behind on the shard (a Meilisearch index, for example).
+
 A test with no recorded time gets the average weight, so a new test costs balance, never correctness. When GitHub's API fails, the job fails and the gate is red: re-run it. When no run stored durations in the last 90 days, the job warns and every shard gets the same number of tests; a shard may then pass the 18 minute limit of its test step, so raise that limit for the one run that records the times again.
 
 Until December 2026 the times were a committed `.test_durations`, refreshed by hand. It was last refreshed on 11 November and on 23 December knew 15,615 of 25,826 tests. A bot commit would have kept it fresh too, but every refresh would be a 2.5 MB change on `main` that needs the ruleset's bypass and starts a run.

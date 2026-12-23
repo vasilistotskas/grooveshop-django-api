@@ -102,7 +102,8 @@ neither, for an opt-out outlives the tick. The visit then takes that email's tim
 steps, at the first run that would have told it, so a first step of an hour can leave
 one run later.
 
-Nothing is kept for this after a `DELETE`. The log holds the address's keyed hash and
+Nothing is kept for this after a `DELETE`, and the policy's section on the reminders
+says that the log is read for it (`legal/checkout_reminders.html`). The log holds the address's keyed hash and
 the time anyway, and the id of the delivery is made of that hash, the steps and a
 number, so the steps are recomputed, not stored. An email that counted other steps, a
 longer list included, does not match and does not count: the address is told again.

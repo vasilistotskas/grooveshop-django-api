@@ -5,7 +5,7 @@ from typing import Any, cast
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models, transaction
-from django.utils.timezone import now
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from django_stubs_ext.db.models import TypedModelMeta
@@ -64,7 +64,7 @@ class Cart(TimeStampMixinModel, UUIDModel):
     def refresh_last_activity(self):
         # Use UPDATE to touch only last_activity — avoids triggering
         # pre_save/post_save signals and saves all other fields.
-        stamp = now()
+        stamp = timezone.now()
         Cart.objects.filter(pk=self.pk).update(last_activity=stamp)
         self.last_activity = stamp
 

@@ -7146,6 +7146,12 @@ msgstr "From now on, your wholesale prices apply automatically while you are sig
 msgid "From product"
 msgstr "From product"
 
+#, python-format
+msgid "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s day, so that it does not repeat it, and limits how many it sends."
+msgid_plural "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s days, so that it does not repeat it, and limits how many it sends."
+msgstr[0] "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s day, so that it does not repeat it, and limits how many it sends."
+msgstr[1] "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s days, so that it does not repeat it, and limits how many it sends."
+
 msgid "Fulfilment kind of the chosen delivery; omit while none is chosen."
 msgstr "Fulfilment kind of the chosen delivery; omit while none is chosen."
 

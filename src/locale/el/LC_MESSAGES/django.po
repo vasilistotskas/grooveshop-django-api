@@ -7151,6 +7151,12 @@ msgstr "Από εδώ και πέρα, οι τιμές χονδρικής σας
 msgid "From product"
 msgstr "Από προϊόν"
 
+#, python-format
+msgid "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s day, so that it does not repeat it, and limits how many it sends."
+msgid_plural "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s days, so that it does not repeat it, and limits how many it sends."
+msgstr[0] "Από το αρχείο των email του, το κατάστημα βλέπει αν έστειλε το email αυτό στη διεύθυνσή σας την τελευταία %(days)s ημέρα, ώστε να μην το επαναλάβει, και περιορίζει πόσα στέλνει."
+msgstr[1] "Από το αρχείο των email του, το κατάστημα βλέπει αν έστειλε το email αυτό στη διεύθυνσή σας τις τελευταίες %(days)s ημέρες, ώστε να μην το επαναλάβει, και περιορίζει πόσα στέλνει."
+
 msgid "Fulfilment kind of the chosen delivery; omit while none is chosen."
 msgstr "Είδος εκπλήρωσης της επιλεγμένης παράδοσης· παραλείψτε το όσο δεν έχει επιλεγεί καμία."
 

@@ -177,3 +177,58 @@ def test_a_closed_movement_answers_with_its_own_mark():
     assert row.is_success
     assert row.delivery_return_mark == 700000000000001
     assert row.invoice_mark is None
+
+
+_TWO_ERRORS_XML = b"""<?xml version="1.0" encoding="utf-8"?>
+<ResponseDoc>
+  <response>
+    <index>1</index>
+    <statusCode>ValidationError</statusCode>
+    <errors>
+      <error>
+        <message>The invoice with UID: E76F3DE8 is invalid , it has already \
+been sent for another invoice (MARK: 400001978474950 )</message>
+        <code>228</code>
+      </error>
+      <error>
+        <message>IssueDate is invalid, it must be equal with current date\
+</message>
+        <code>238</code>
+      </error>
+      <error>
+        <message>IssueDate is invalid, it must be equal with current date\
+</message>
+        <code>238</code>
+      </error>
+    </errors>
+  </response>
+</ResponseDoc>
+"""
+
+
+@pytest.mark.parametrize("before", ["238", "205"])
+def test_a_document_aade_holds_is_held_wherever_it_says_so(before):
+    """228 after another error is 228 still: corrected and sent anew, the
+    document would be registered twice."""
+    row = parse_response_doc(
+        "<ResponseDoc><response><statusCode>ValidationError</statusCode>"
+        f"<errors><error><message>first</message><code>{before}</code></error>"
+        "<error><message>held</message><code>228</code></error></errors>"
+        "</response></ResponseDoc>".encode()
+    ).first()
+
+    assert row.refusal == ("228", f"held; {before} first")
+
+
+def test_a_refusal_tells_every_error_once_under_the_first_ones_code():
+    """AADE's sandbox to a return receipt it holds, sent again a day later
+    (2026-12-23), its second error repeated as AADE repeats one per line."""
+    row = parse_response_doc(_TWO_ERRORS_XML).first()
+
+    code, message = row.refusal
+    assert code == "228"
+    assert message == (
+        "The invoice with UID: E76F3DE8 is invalid , it has already been sent "
+        "for another invoice (MARK: 400001978474950 ); 238 IssueDate is "
+        "invalid, it must be equal with current date"
+    )

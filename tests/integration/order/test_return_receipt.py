@@ -54,7 +54,12 @@ from shipping_acs.services.tracking import AcsTracking
 from shipping_boxnow.factories import BoxNowLockerFactory, BoxNowShipmentFactory
 from shipping_boxnow.services.tracking import BoxNowTracking
 from tests.utils.concurrency import race
-from tests.utils.mydata import LOADING, FakeAade, mydata_enabled
+from tests.utils.mydata import (
+    LOADING,
+    RETURN_WITH_A_MOVEMENT_REFUSED,
+    FakeAade,
+    mydata_enabled,
+)
 from tests.utils.receipt_movement import (
     acs_order,
     issue_receipt_of,
@@ -420,7 +425,7 @@ class TestBesideTheCreditDocument:
 
         def refuse_returns(xml_bytes):
             if b"<invoiceType>10.2<" in xml_bytes:
-                return REFUSAL
+                return RETURN_WITH_A_MOVEMENT_REFUSED
             return send(xml_bytes)
 
         with (
@@ -434,14 +439,6 @@ class TestBesideTheCreditDocument:
 
         assert len(aade.credits) == 1
         assert RetailCredit.objects.get(order=order).mydata_mark is not None
-
-
-REFUSAL = (
-    b'<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
-    b"<index>1</index><statusCode>ValidationError</statusCode><errors><error>"
-    b"<message>movePurpose is forbidden for this invoice type</message>"
-    b"<code>205</code></error></errors></response></ResponseDoc>"
-)
 
 
 class TestWhoOwesOne:
@@ -682,7 +679,7 @@ class TestWhenAadeRefusesOrDoesNotAnswer:
         with (
             patch(
                 "order.accounting.mydata.client.MyDataClient.send_invoices",
-                return_value=REFUSAL,
+                return_value=RETURN_WITH_A_MOVEMENT_REFUSED,
             ),
             commit(),
         ):
@@ -692,9 +689,14 @@ class TestWhenAadeRefusesOrDoesNotAnswer:
         assert receipt.mydata_status == MyDataStatus.REJECTED
         assert receipt.mydata_error_code == "205"
         assert (
-            f"myDATA rejected {receipt.return_number}: 205 movePurpose is "
+            f"myDATA rejected {receipt.return_number}: 205 MovePurpose is "
+            "forbidden for this invoice type; 205 otherDeliveryNoteHeader is "
             "forbidden for this invoice type"
         ) in order_notes(order)
+        assert receipt.mydata_error_message == (
+            "MovePurpose is forbidden for this invoice type; 205 "
+            "otherDeliveryNoteHeader is forbidden for this invoice type"
+        )
         assert aade.close_asked == []
 
         # Staff press the order's action again, once it is dealt with.
@@ -789,8 +791,8 @@ class TestClosingTheMovement:
     def test_a_movement_closed_already_is_closed_and_the_note_says_so(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
-        """Whether a 10.2 closes the movement by itself is not in AADE's
-        documentation: the note tells the two answers apart."""
+        """An earlier close whose answer was lost, or one made outside the
+        platform: the note tells the two answers apart."""
         order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
         aade.close_refusals = ["826"]
 

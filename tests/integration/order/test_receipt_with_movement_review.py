@@ -253,6 +253,8 @@ class TestCodeRabbitReview:
                 status_code="Success",
                 invoice_mark=invoice.mydata_mark,
             ),
+            uid=invoice.mydata_uid,
+            issue_date=invoice.issue_date,
         )
 
         invoice.refresh_from_db()

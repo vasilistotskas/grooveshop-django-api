@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import dataclasses
 import itertools
+from datetime import timedelta
 
 import pytest
 from django.conf import settings as django_settings
 from extra_settings.models import Setting
 
 from order.accounting.mydata.config import (
+    REQUEST_TIMEOUT_MAX_SECONDS,
     MyDataConfig,
     MyDataRequirement,
     load_config,
 )
 from order.setting_validators import validate_series_prefix_setting
+from tests.utils.mydata import READY_CONFIG
 from tests.utils.staff import store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -252,6 +256,49 @@ def test_an_unknown_environment_is_refused_not_guessed(
     assert not config.is_ready()
     with pytest.raises(ValueError, match="MYDATA_ENVIRONMENT"):
         _ = config.base_url
+
+
+@pytest.mark.parametrize(
+    ("seconds", "ready"), [(0, False), (1, True), (120, True), (121, False)]
+)
+def test_a_timeout_the_sweep_could_never_outlast_is_refused(
+    bind_tenant, seconds, ready
+):
+    _store(
+        bind_tenant,
+        "mydata_cfg_timeout",
+        MYDATA_ENABLED=("bool", "value_bool", True),
+        MYDATA_FHM_EXEMPTION_GROUND=("string", "value_string", _GROUND),
+        MYDATA_ENVIRONMENT=("string", "value_string", "prod"),
+        MYDATA_REQUEST_TIMEOUT_SECONDS=("int", "value_int", seconds),
+    )
+
+    config = load_config()
+
+    assert config.is_ready() is ready
+    assert config.unmet() == (
+        [] if ready else [MyDataRequirement.REQUEST_TIMEOUT]
+    )
+
+
+def test_the_longest_timeout_ends_before_the_sweeps_next_try():
+    """The sweep sends an undecided document again
+    ``MYDATA_RETRY_AFTER_MINUTES`` after its last try, at its next run: the
+    deadline of that try must have passed by then, or no lookup decides it."""
+    config = dataclasses.replace(
+        READY_CONFIG, request_timeout_seconds=REQUEST_TIMEOUT_MAX_SECONDS
+    )
+    sweep = django_settings.CELERY_BEAT_SCHEDULE["retry-receipts-with-mydata"]
+    [every] = {
+        later - earlier
+        for earlier, later in itertools.pairwise(
+            sorted(sweep["schedule"].minute)
+        )
+    }
+
+    assert config.send_window < timedelta(
+        minutes=django_settings.MYDATA_RETRY_AFTER_MINUTES + every
+    )
 
 
 def test_the_exemption_ground_is_a_store_setting_that_ships_blank():

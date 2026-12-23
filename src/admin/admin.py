@@ -25,6 +25,7 @@ from admin.profit import ProfitCsvView, ProfitView, ProfitXlsxView
 from admin.search import CommandSearchMixin
 from admin.turnover import (
     TurnoverCsvView,
+    TurnoverReceiptsCsvView,
     TurnoverView,
     TurnoverXlsxView,
 )
@@ -237,6 +238,13 @@ class MyAdminSite(
                 "turnover/export.csv",
                 self.admin_view(TurnoverCsvView.as_view(admin_site=self)),
                 name="turnover-csv",
+            ),
+            path(
+                "turnover/receipts.csv",
+                self.admin_view(
+                    TurnoverReceiptsCsvView.as_view(admin_site=self)
+                ),
+                name="turnover-receipts-csv",
             ),
             path(
                 "turnover/export.xlsx",

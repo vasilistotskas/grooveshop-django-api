@@ -83,6 +83,15 @@ class IsInternalCaller(BasePermission):
         return True
 
 
+def is_gateway_caller(request: HttpRequest) -> bool:
+    """True when the agent gateway sent *request*: it presents the secret
+    the two share in ``X-Internal-Gateway``, on every call it makes."""
+    return is_internal_caller(
+        request.headers.get("X-Internal-Gateway", ""),
+        secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
+    )
+
+
 def is_storefront_caller(request: HttpRequest) -> bool:
     """True when the storefront's server sent *request*: it presents the
     secret the two share, ``NUXT_CACHE_PURGE_TOKEN``, in

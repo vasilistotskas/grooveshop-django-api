@@ -36,6 +36,7 @@ from emails.models import EmailSwitch
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from product.emails import alert_product_name
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
@@ -485,6 +486,37 @@ class TestTheStaffEmail:
 
         assert mail.outbox == []
 
+    def test_a_staff_edit_of_a_customer_sharing_its_key_changes_nothing(
+        self, staff_api, product
+    ):
+        # Staff ids come from the platform's accounts, so a store's
+        # customer can hold the same one.
+        same_key = staff_api.handler._force_user
+        review = _review(same_key, product, ReviewStatus.TRUE, rate=6)
+
+        _patch(staff_api, review, rate=2)
+
+        assert _stored(review).status == ReviewStatus.TRUE
+        assert mail.outbox == []
+
+    def test_a_retry_after_the_product_is_renamed_sends_no_second_mail(
+        self, owner, product
+    ):
+        review = _review(owner, product, ReviewStatus.NEW)
+        dispatch = {
+            "args": [review.pk, alert_product_name(product)],
+            "task_id": "review-alert-retry",
+        }
+        send_review_pending_alert.apply(**dispatch).get()
+        for code, _name in settings.LANGUAGES:
+            product.set_current_language(code)
+            product.name = "Renamed"
+            product.save()
+
+        send_review_pending_alert.apply(**dispatch).get()
+
+        assert len(_pending_mails()) == 1
+
     def test_a_staff_edit_sends_nothing(self, staff_api, owner, product):
         review = _review(owner, product, ReviewStatus.TRUE, rate=6)
         _patch(staff_api, review, rate=2)
@@ -529,7 +561,10 @@ class TestTheStaffEmail:
                 dispatch()
 
             queue.assert_called_once()
-            assert queue.call_args.kwargs["kwargs"] == {"review_id": review.pk}
+            assert queue.call_args.kwargs["kwargs"] == {
+                "review_id": review.pk,
+                "product_name": alert_product_name(review.product),
+            }
 
 
 @pytest.mark.django_db(transaction=True)

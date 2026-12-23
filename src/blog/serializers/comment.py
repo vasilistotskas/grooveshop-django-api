@@ -15,6 +15,7 @@ from rest_framework.relations import (
 )
 
 from blog import tasks as blog_tasks
+from blog.emails import alert_post_title
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
 from blog.serializers.post import BlogPostSerializer
@@ -180,14 +181,17 @@ class BlogCommentDetailSerializer(BlogCommentSerializer):
         parent = obj.parent
         if parent is None:
             return None
+        preview = self.get_content_preview(parent)
         request = self.context.get("request")
-        if not parent.approved and not (
-            request and is_store_staff(request.user)
+        # Approval is read after the text: an edit that commits between the
+        # two reads then hides the parent instead of showing its new text.
+        if not (request and is_store_staff(request.user)) and not (
+            BlogComment.objects.filter(pk=parent.pk, approved=True).exists()
         ):
             return None
         return {
             "id": parent.id,
-            "content_preview": self.get_content_preview(parent),
+            "content_preview": preview,
             "user": _author(parent),
             "created_at": parent.created_at,
         }
@@ -364,15 +368,20 @@ class BlogCommentWriteSerializer(
         if held:
             tenant_celery.dispatch_on_commit(
                 blog_tasks.send_comment_pending_alert,
-                kwargs={"comment_id": comment.pk},
+                kwargs={
+                    "comment_id": comment.pk,
+                    "post_title": alert_post_title(comment),
+                },
             )
         return comment
 
     def _owner_changed_the_comment(self) -> bool:
         comment = self.instance
-        if not comment.approved:
-            return False
-        if comment.user_id != self.context["request"].user.pk:
+        user = self.context["request"].user
+        # Staff first: their ids come from the platform's accounts, so one
+        # can equal a customer's without being that person. A customer only
+        # ever reaches an approved comment here (the view's queryset).
+        if is_store_staff(user) or comment.user_id != user.pk:
             return False
         data = self.validated_data
         # Moving it to another post or thread is a change too: it was

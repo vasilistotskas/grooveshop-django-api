@@ -246,8 +246,8 @@ the order note, whatever the switch says.
 | `ops.refund_failed` | a `RefundFailed` | `src/order/emails/ops.py` | |
 | `ops.builder_schedule_failed` | a `ScheduleFailed` (a failed scheduled page publish) | `src/builder/emails.py` | |
 | `ops.gift_card_reversal` | a `GiftCardReversal` (the purchase, and what was already spent, or none when only disputed) | `src/giftcard/emails.py` | none |
-| `ops.review_pending` | the `ProductReview` | `src/product/emails.py` | `FeatureGate("product_reviews")` |
-| `ops.comment_pending` | the `BlogComment` | `src/blog/emails.py` | `FeatureGate("blog_comments")` |
+| `ops.review_pending` | a `PendingReview` (the review and its product's name as queued) | `src/product/emails.py` | `FeatureGate("product_reviews")` |
+| `ops.comment_pending` | a `PendingComment` (the comment and its post's title as queued) | `src/blog/emails.py` | `FeatureGate("blog_comments")` |
 
 `ops.gift_card_reversal` is not behind the gift cards feature, unlike the
 other gift card mail: a store that switched the feature off can still have a

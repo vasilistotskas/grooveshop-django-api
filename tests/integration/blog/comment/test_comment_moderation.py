@@ -25,9 +25,11 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from blog.emails import alert_post_title
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.post import BlogPostFactory
 from blog.models.comment import BlogComment
+from blog.serializers.comment import BlogCommentDetailSerializer
 from blog.tasks import send_comment_pending_alert
 from emails.models import EmailSwitch
 from tenant.enum import TenantMembershipRole
@@ -250,19 +252,6 @@ class TestModerationOn:
         assert _approved(comment.pk) is False
         assert len(_alerts()) == 1
 
-    def test_a_second_change_of_a_waiting_comment_sends_no_second_mail(
-        self, staff_api, post
-    ):
-        # Staff editing their own: the one author who can reach a waiting
-        # comment through the API.
-        comment = _comment(staff_api.handler._force_user, post, approved=True)
-
-        _patch(staff_api, comment, **_translations("Changed"))
-        _patch(staff_api, comment, **_translations("Changed again"))
-
-        assert _approved(comment.pk) is False
-        assert len(_alerts()) == 1
-
     def test_an_update_that_changes_nothing_changes_nothing(
         self, api, owner, post
     ):
@@ -286,6 +275,34 @@ class TestModerationOn:
 
         assert data["approved"] is True
         assert _alerts() == []
+
+    def test_a_parent_edited_while_its_reply_is_read_is_not_quoted(
+        self, reader, owner, post
+    ):
+        parent = _comment(owner, post, approved=True)
+        reply = _comment(owner, post, approved=True, parent=parent)
+        preview = BlogCommentDetailSerializer.get_content_preview
+
+        def edited_before_the_text_is_read(serializer, obj):
+            if obj.pk == parent.pk:
+                # The owner's edit commits after the reply and its parent
+                # were loaded: new text, waiting for approval.
+                BlogComment.objects.filter(pk=parent.pk).update(approved=False)
+                parent.translations.model.objects.filter(
+                    master_id=parent.pk
+                ).update(content="Unread text")
+            return preview(serializer, obj)
+
+        with patch.object(
+            BlogCommentDetailSerializer,
+            "get_content_preview",
+            edited_before_the_text_is_read,
+        ):
+            data = reader.get(
+                reverse("blog-comment-detail", args=[reply.pk])
+            ).data
+
+        assert data["parent_comment"] is None
 
     def test_a_reply_does_not_quote_its_waiting_parent(
         self, api, reader, staff_api, owner, post
@@ -330,10 +347,10 @@ def test_two_overlapping_edits_email_the_staff_once(moderated, owner, post):
 
 
 class TestTurningModerationOff:
-    def test_a_waiting_comment_stays_waiting_when_edited(self, staff_api, post):
-        # Staff editing their own: the one author who can reach a waiting
-        # comment through the API.
-        comment = _comment(staff_api.handler._force_user, post, approved=False)
+    def test_a_waiting_comment_stays_waiting_when_edited(
+        self, staff_api, owner, post
+    ):
+        comment = _comment(owner, post, approved=False)
 
         data = _patch(staff_api, comment, **_translations("Changed"))
 
@@ -347,7 +364,9 @@ class TestTheStaffEmail:
     ):
         comment = _comment(owner, post, approved=False, text="word " * 400)
 
-        result = send_comment_pending_alert.run(comment.pk)
+        result = send_comment_pending_alert.run(
+            comment.pk, alert_post_title(comment)
+        )
 
         assert result == {"status": "sent", "comment_id": comment.pk}
         [message] = mail.outbox
@@ -365,10 +384,28 @@ class TestTheStaffEmail:
         assert owner.email not in message.body
         assert len(message.body) < 1500
 
+    def test_a_retry_after_the_post_is_retitled_sends_no_second_mail(
+        self, owner, post
+    ):
+        comment = _comment(owner, post, approved=False)
+        dispatch = {
+            "args": [comment.pk, alert_post_title(comment)],
+            "task_id": "comment-alert-retry",
+        }
+        send_comment_pending_alert.apply(**dispatch).get()
+        for code, _name in settings.LANGUAGES:
+            post.set_current_language(code)
+            post.title = "Retitled"
+            post.save()
+
+        send_comment_pending_alert.apply(**dispatch).get()
+
+        assert len(_alerts()) == 1
+
     def test_an_approved_comment_is_skipped(self, owner, post):
         comment = _comment(owner, post, approved=True)
 
-        assert send_comment_pending_alert.run(comment.pk) == {
+        assert send_comment_pending_alert.run(comment.pk, "Title") == {
             "status": "skipped",
             "reason": "not_waiting",
         }

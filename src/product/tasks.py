@@ -26,7 +26,13 @@ from product.alerts import (
     purge_unconfirmed_guest_alerts as _purge_unconfirmed_guest_alerts,
 )
 from product.alerts import request_guest_alert
-from product.emails import ALERTS_GATE, LowStock, PriceDrop
+from product.emails import (
+    ALERTS_GATE,
+    LowStock,
+    PendingReview,
+    PriceDrop,
+    alert_product_name,
+)
 from product.enum.review import ReviewStatus
 from product.enum.search_text import SearchTextSource
 from product.enum.stock import RESTOCK_STATES, StockState
@@ -553,7 +559,9 @@ def reevaluate_price_episodes() -> dict[str, int]:
     retry_backoff=True,
     retry_jitter=True,
 )
-def send_review_pending_alert(review_id: int) -> dict:
+def send_review_pending_alert(
+    review_id: int, product_name: str | None = None
+) -> dict:
     """Email the store's operators that a review waits for approval.
 
     One mail per entry into ``NEW`` (see
@@ -561,7 +569,10 @@ def send_review_pending_alert(review_id: int) -> dict:
     email type, so the store's switch and recipients apply. A review that
     was moderated before this ran is skipped: there is nothing left to
     approve. The pipeline renders it in the store's own language, not the
-    customer's, because staff read it.
+    customer's, because staff read it. ``product_name`` is the subject's
+    input, fixed when the alert was queued, so a retry is the same delivery
+    and no inbox gets it twice; a message queued by the previous release
+    carries none, since the broker outlives the rollout.
     """
     review = (
         ProductReview.objects.with_translations()
@@ -573,5 +584,12 @@ def send_review_pending_alert(review_id: int) -> dict:
     if review is None:
         return {"status": "skipped", "reason": "not_waiting"}
 
-    sent = was_sent(send_email("ops.review_pending", review))
+    sent = was_sent(
+        send_email(
+            "ops.review_pending",
+            PendingReview(
+                review, product_name or alert_product_name(review.product)
+            ),
+        )
+    )
     return {"status": "sent" if sent else "skipped", "review_id": review.pk}

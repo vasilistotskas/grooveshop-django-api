@@ -11,6 +11,13 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from tenant.enum import TenantMembershipRole
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 from user.factories.account import UserAccountFactory
 from user.models.data_export import UserDataExport
 from user.tasks import cleanup_expired_data_exports
@@ -24,6 +31,17 @@ def export_dir(tmp_path, monkeypatch):
         "user.services.gdpr.get_export_location", lambda: str(tmp_path)
     )
     return tmp_path
+
+
+@pytest.fixture
+def tenant_staff():
+    """A staff member of the store the request is on."""
+    tenant = store_tenant("export_staff")
+    previous = bind_store_tenant(tenant)
+    try:
+        yield store_staff(tenant, role=TenantMembershipRole.STAFF)
+    finally:
+        unbind_store_tenant(previous)
 
 
 def make_export(owner, export_dir, **overrides) -> UserDataExport:
@@ -118,6 +136,17 @@ def test_store_staff_and_superusers_are_refused(export_dir):
     assert response.status_code == 404
     assert response.data["code"] == "export_not_found"
     assert not getattr(response, "streaming", False)
+
+
+def test_staff_sharing_the_owners_key_are_refused(export_dir, tenant_staff):
+    # Staff ids come from the platform's accounts, so a store's customer can
+    # hold the same one.
+    export = make_export(tenant_staff, export_dir)
+
+    response = client_of(tenant_staff).get(download_url(tenant_staff, export))
+
+    assert response.status_code == 404
+    assert response.data["code"] == "export_not_found"
 
 
 def test_owner_cannot_reach_another_accounts_export_through_their_own(

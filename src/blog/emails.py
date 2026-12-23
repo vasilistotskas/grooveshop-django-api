@@ -7,6 +7,7 @@ approval (``blog.tasks.send_comment_pending_alert``).
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 from django import urls
@@ -17,6 +18,7 @@ from django.utils.translation import gettext_lazy as _
 
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
+from core.utils.i18n import store_language
 from core.utils.tenant_urls import get_tenant_api_base_url
 from emails.declare import staff_email
 from emails.gates import FeatureGate
@@ -31,17 +33,31 @@ SAMPLE_POST_ID = 987
 COMMENT_ALERT_CHARS = 300
 
 
-def _comment_pending(comment: BlogComment, env: RenderEnv) -> dict[str, Any]:
+@dataclass(frozen=True, slots=True)
+class PendingComment:
+    """What the pending-comment alert is about: the comment, and its post's
+    title as it was queued. The subject carries the title, and a subject that
+    changed between a send and its retry would be a second delivery."""
+
+    comment: BlogComment
+    post_title: str
+
+
+def alert_post_title(comment: BlogComment) -> str:
+    """The title the staff alert carries, in the store's language."""
+    return comment.post.safe_translation_getter(
+        "title", language_code=store_language(), any_language=True
+    ) or str(comment.post_id)
+
+
+def _comment_pending(pending: PendingComment, env: RenderEnv) -> dict[str, Any]:
+    comment = pending.comment
     # parler fixes a row's language when it is loaded: state it here.
     comment.set_current_language(env.language)
-    comment.post.set_current_language(env.language)
     content = comment.safe_translation_getter("content", any_language=True)
     return {
         "site": tenant_site_name(),
-        "post_title": comment.post.safe_translation_getter(
-            "title", any_language=True
-        )
-        or str(comment.post_id),
+        "post_title": pending.post_title,
         "commenter": comment.user.staff_label
         if comment.user
         else gettext("Anonymous"),
@@ -51,21 +67,17 @@ def _comment_pending(comment: BlogComment, env: RenderEnv) -> dict[str, Any]:
     }
 
 
-def _sample_comment(env: RenderEnv) -> BlogComment:
-    post = BlogPost(id=SAMPLE_POST_ID, slug="sample-post")
+def _sample_comment(env: RenderEnv) -> PendingComment:
     comment = BlogComment(
         id=SAMPLE_COMMENT_ID,
-        post=post,
+        post=BlogPost(id=SAMPLE_POST_ID, slug="sample-post"),
         user=UserAccount(first_name="Maria", last_name="Papadopoulou"),
     )
     for code, _label in settings.LANGUAGES:
-        post.set_current_language(code)
-        post.title = "How to choose headphones"
         comment.set_current_language(code)
         comment.content = "Thank you, this helped me decide."
-    post.set_current_language(env.language)
     comment.set_current_language(env.language)
-    return comment
+    return PendingComment(comment, post_title="How to choose headphones")
 
 
 staff_email(

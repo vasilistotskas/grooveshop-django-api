@@ -249,13 +249,13 @@ def _profile_photo(user) -> dict[str, Any] | None:
     export that left it out."""
     if not user.image:
         return None
-    ensure_mounted(user.image.storage)
     name = user.image.name
     content = None
     try:
         with user.image.storage.open(name) as photo:
             content = base64.b64encode(photo.read()).decode("ascii")
     except FileNotFoundError:
+        ensure_mounted(user.image.storage)
         logger.warning("GDPR export: the photo of user %s has no file", user.pk)
     return {
         "file_name": PurePosixPath(name).name,

@@ -640,7 +640,11 @@ class BuilderReference(models.Model):
 def asset_upload_path(instance: MediaAsset, filename: str) -> str:
     """A name of its own under ``uploads/builder/`` in the store's media
     directory, which media-stream serves like every other upload."""
-    return unique_upload_name("uploads/builder", sanitize_filename(filename))
+    # The random part of a copied file goes first: cut short, it is not known
+    # for one.
+    return unique_upload_name(
+        "uploads/builder", sanitize_filename(readable_file_name(filename))
+    )
 
 
 class MediaAsset(TranslatableModel, TimeStampMixinModel):

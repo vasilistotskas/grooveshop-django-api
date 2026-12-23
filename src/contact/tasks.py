@@ -8,6 +8,7 @@ failures are automatically retried.
 
 import logging
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
@@ -19,6 +20,7 @@ from contact.scanners import (
     AttachmentScannerError,
     get_scanner,
 )
+from contact.storage import ATTACHMENT_FOLDER
 from contact.utils import contact_retention_days
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -30,9 +32,12 @@ from core.retry import (
 )
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
-from tenant.storage import ensure_mounted
 
 logger = logging.getLogger(__name__)
+
+#: A file younger than this may belong to an upload still saving its row: the
+#: file is written before the row that names it commits.
+UPLOAD_GRACE = timedelta(days=1)
 
 
 @celery_app.task(
@@ -212,7 +217,8 @@ def reap_unclaimed_attachments() -> int:
 
     The bytes go with the row through
     ``contact.signals.delete_attachment_file``, so this only has to
-    decide WHICH rows are abandoned.
+    decide WHICH rows are abandoned. What that left behind goes here too
+    (:func:`_remove_files_without_a_row`).
     """
     stale = ContactAttachment.objects.filter(
         contact__isnull=True, claim_deadline__lt=timezone.now()
@@ -223,30 +229,43 @@ def reap_unclaimed_attachments() -> int:
         reaped += 1
     if reaped:
         logger.info("Reaped %s unclaimed contact attachments", reaped)
+    _remove_files_without_a_row()
     return reaped
 
 
-@celery_app.task(
-    base=MonitoredTask,
-    # Goes on for up to 75 minutes, for a volume that is away a while.
-    max_retries=10,
-    autoretry_for=(*TRANSIENT_ERRORS, OSError),
-    retry_backoff=60,
-    retry_jitter=True,
-)
-def remove_attachment_file(name: str) -> None:
-    """Remove the file of an attachment whose row is gone
-    (``contact.signals.delete_attachment_file``).
+def _remove_files_without_a_row() -> None:
+    """Remove the attachment files no row names any more.
 
-    This message is the only thing that still names the file, so a failure
-    raises: it is tried again, and the last one is logged at ERROR and stored
-    with the name (``docs/celery-results.md``). A file already gone is the
-    second copy of the message, but a store without its folder is a volume
-    that is not mounted, where every file would look gone.
+    A deleted row's file goes right after the commit, which a crash or a
+    storage failure at that moment can miss, and then nothing names it. A
+    folder that cannot be read raises; one that is not there holds nothing to
+    remove.
     """
     storage = ContactAttachment._meta.get_field("file").storage
-    ensure_mounted(storage)
-    storage.delete(name)
+    location = Path(storage.location)
+    written_before = (timezone.now() - UPLOAD_GRACE).timestamp()
+    files = {
+        str((folder / name).relative_to(location))
+        for folder, _folders, names in (location / ATTACHMENT_FOLDER).walk(
+            on_error=_raise_unless_missing
+        )
+        for name in names
+        if (folder / name).stat().st_mtime < written_before
+    }
+    named = ContactAttachment.objects.filter(file__in=files)
+    without_a_row = files.difference(named.values_list("file", flat=True))
+    for name in without_a_row:
+        storage.delete(name)
+    if without_a_row:
+        logger.info(
+            "Removed %s contact attachment files without a row",
+            len(without_a_row),
+        )
+
+
+def _raise_unless_missing(error: OSError) -> None:
+    if not isinstance(error, FileNotFoundError):
+        raise error
 
 
 @celery_app.task(

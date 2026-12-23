@@ -25,6 +25,7 @@ def pytest_configure(config: pytest.Config) -> None:
             port=server["PORT"],
             user=server["USER"],
             password=server["PASSWORD"],
+            sslmode=server["OPTIONS"]["sslmode"],
             # The database every server has, which the test databases are
             # created from.
             dbname="postgres",

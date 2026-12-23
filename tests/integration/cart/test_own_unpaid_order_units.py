@@ -11,6 +11,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from cart.models import Cart, CartItem
+from order.inventory.reservations import StockReservations
 from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from tests.utils.guest_checkout import STOCK, GuestCheckout
 
@@ -104,6 +105,16 @@ class TestChangingALine:
 
         _assert_refused(_set(line, 2), _refusal(checkout, 0, 2))
 
+    def test_what_another_cart_holds_is_not_offered(self):
+        checkout, _order = _checkout(STOCK - 2)
+        StockReservations.reserve_stock(
+            checkout.product.pk, 2, session_id="another-cart"
+        )
+
+        refused = _set(checkout.item, STOCK)
+
+        _assert_refused(refused, _refusal(checkout, STOCK - 2, STOCK))
+
     def test_an_order_the_checkout_leaves_alone_gives_nothing(self):
         checkout, order = _checkout(STOCK)
         order.metadata[AMOUNT_MISMATCH_FLAG] = {"received": "1.00"}
@@ -131,7 +142,7 @@ class TestTheOrdersAreReadOnlyWhenTheStockIsShort:
         checkout = GuestCheckout()
 
         with CaptureQueriesContext(connection) as captured:
-            assert _set(checkout.item, STOCK).status_code == 200
+            assert _set(checkout.item, STOCK).status_code == status.HTTP_200_OK
 
         assert _order_reads(captured) == 0
 
@@ -139,6 +150,9 @@ class TestTheOrdersAreReadOnlyWhenTheStockIsShort:
         checkout = GuestCheckout()
 
         with CaptureQueriesContext(connection) as captured:
-            assert _set(checkout.item, STOCK + 1).status_code == 400
+            assert (
+                _set(checkout.item, STOCK + 1).status_code
+                == status.HTTP_400_BAD_REQUEST
+            )
 
         assert _order_reads(captured) == 1

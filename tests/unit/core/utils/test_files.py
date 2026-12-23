@@ -128,6 +128,11 @@ class TestUniqueUploadName(unittest.TestCase):
             with self.subTest(stored=stored):
                 self.assertEqual(readable_file_name(stored), read)
 
+    def test_what_is_too_long_for_an_extension_is_none(self):
+        name = unique_upload_name("uploads/products", "a." + "b" * 80)
+
+        self.assertRegex(name, r"^uploads/products/a-[0-9a-f]{32}$")
+
     def test_the_same_file_name_never_comes_back(self):
         names = {unique_upload_name("uploads/x", "a.png") for _ in range(50)}
         self.assertEqual(len(names), 50)

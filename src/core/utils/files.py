@@ -15,6 +15,9 @@ MAX_FILENAME_LENGTH = 50
 MAX_STORED_NAME_LENGTH = 100
 
 _RANDOM_PART_RE = re.compile(r"-[0-9a-f]{32}$")
+#: The dot and the longest extension a stored image has reason to carry.
+MAX_SUFFIX_LENGTH = 10
+
 _UNSAFE_STEM_RE = re.compile(r"[^A-Za-z0-9_.-]")
 _UNSAFE_EXTENSION_RE = re.compile(r"[^A-Za-z0-9]")
 _DOTS_RE = re.compile(r"\.+")
@@ -71,7 +74,9 @@ def unique_upload_name(folder: str, filename: str) -> str:
     own, not a second one.
     """
     path = PurePosixPath(readable_file_name(filename))
-    unique = f"-{uuid.uuid4().hex}{path.suffix}"
+    # What follows a dot in a longer name is no extension.
+    suffix = path.suffix if len(path.suffix) <= MAX_SUFFIX_LENGTH else ""
+    unique = f"-{uuid.uuid4().hex}{suffix}"
     room = MAX_STORED_NAME_LENGTH - len(f"{folder}/{unique}")
     return f"{folder}/{path.stem[: max(room, 0)]}{unique}"
 

@@ -57,7 +57,7 @@ def _environment(**server: str) -> dict[str, str]:
     kept = {name: v for name, v in os.environ.items() if name not in own}
     return {
         **kept,
-        "PYTHONPATH": f"{ROOT / 'src'}:{ROOT}",
+        "PYTHONPATH": os.pathsep.join([str(ROOT / "src"), str(ROOT)]),
         "DB_NAME": "db_server_probe",
         **server,
     }

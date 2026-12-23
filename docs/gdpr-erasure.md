@@ -50,21 +50,12 @@ other failure to read it fails the attempt, and the task tries again.
 ## Contact attachments
 
 The enquiries sent from one of the account's verified addresses are deleted
-with their attachment rows, and the files go after the erasure commits
-(`contact.signals.delete_attachment_file` queues
-`contact.tasks.remove_attachment_file`, as for every other way an attachment is
-deleted). An erasure that rolls back therefore keeps both the rows and the
-files. A file the storage cannot remove is tried again for up to 75 minutes;
-the last failure is logged at `ERROR` and kept with the file's name in the
-stored task failures ([`docs/celery-results.md`](celery-results.md)), since no
-row names the file any more. Remove it by that name below
-`tenant.storage.private_media_root()`. A process killed between the commit
-and the publish is the one gap ([`docs/deferred-dispatch.md`](deferred-dispatch.md),
-"What the table cannot see"): the file then stays with nothing recorded.
-
-While the release that added this task rolls out, a worker still on the one
-before it does not know the name: it logs "unregistered task" and stores the
-failure with the file's name, and that file is removed by hand the same way.
+with their attachment rows, and each file goes right after the erasure commits
+(`contact.signals.delete_attachment_file`, as for every other way an attachment
+is deleted). An erasure that rolls back therefore keeps both the rows and the
+files. A crash or a storage failure at that moment leaves a file no row names:
+the hourly `contact.tasks.reap_unclaimed_attachments` removes every such file a
+day after it was written.
 
 ## Checkout reminders
 

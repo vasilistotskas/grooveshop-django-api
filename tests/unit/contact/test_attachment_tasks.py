@@ -11,7 +11,9 @@ The invariants worth protecting here:
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 import pytest
@@ -33,9 +35,9 @@ from contact.scanners import (
     AttachmentScannerInterface,
 )
 from contact.tasks import (
+    UPLOAD_GRACE,
     purge_expired_attachment_files,
     reap_unclaimed_attachments,
-    remove_attachment_file,
     rescan_pending_attachments,
     scan_contact_attachment,
     send_contact_notification_email_task,
@@ -74,6 +76,11 @@ def make_attachment(
         )
         attachment.refresh_from_db()
     return attachment
+
+
+def _written_a_day_ago(path: Path) -> None:
+    then = (timezone.now() - UPLOAD_GRACE).timestamp() - 1
+    os.utime(path, (then, then))
 
 
 class _Verdict(AttachmentScannerInterface):
@@ -274,46 +281,61 @@ class TestTheFileOfADeletedRow:
         kept = ContactAttachment.objects.get()
         assert kept.file.storage.exists(kept.file.name)
 
-    def test_a_storage_that_fails_is_tried_again(self, private_tree):
-        name = make_attachment().file.name
-        storage = ContactAttachment._meta.get_field("file").storage
+    def test_a_storage_that_fails_leaves_it_to_the_hourly_run(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
+        attachment = make_attachment()
 
         with (
-            mock.patch.object(
-                type(storage), "delete", side_effect=PermissionError
-            ),
-            mock.patch.object(
-                remove_attachment_file, "retry", side_effect=Retry
-            ) as retry,
-            pytest.raises(Retry),
+            mock.patch.object(Path, "unlink", side_effect=PermissionError),
+            django_capture_on_commit_callbacks(execute=True),
         ):
-            remove_attachment_file(name)
+            attachment.delete()
 
-        assert isinstance(retry.call_args.kwargs["exc"], PermissionError)
+        assert ContactAttachment.objects.count() == 0
+        (left,) = private_tree.rglob("*.pdf")
+        reap_unclaimed_attachments()
+        assert left.exists()
+        _written_a_day_ago(left)
+        reap_unclaimed_attachments()
+        assert not left.exists()
 
-    def test_a_volume_that_is_not_mounted_is_no_deleted_file(
+
+class TestFilesWithoutARow:
+    def test_a_file_its_row_names_is_kept(self, private_tree):
+        make_attachment(contact=ContactFactory())
+        (kept,) = private_tree.rglob("*.pdf")
+        _written_a_day_ago(kept)
+
+        reap_unclaimed_attachments()
+
+        assert kept.exists()
+
+    def test_nothing_outside_the_attachments_is_touched(self, private_tree):
+        make_attachment(contact=ContactFactory())
+        (stored,) = private_tree.rglob("*.pdf")
+        receipt = stored.parents[3] / "receipts" / "1.pdf"
+        receipt.parent.mkdir()
+        receipt.write_bytes(b"x")
+        _written_a_day_ago(receipt)
+
+        reap_unclaimed_attachments()
+
+        assert receipt.exists()
+
+    def test_a_store_without_attachments_has_nothing_to_remove(
         self, private_tree
     ):
-        name = make_attachment().file.name
-        private_tree.rename(private_tree.with_name("unmounted"))
+        assert reap_unclaimed_attachments() == 0
+
+    def test_a_folder_that_cannot_be_read_fails_the_run(self, private_tree):
+        make_attachment(contact=ContactFactory())
 
         with (
-            mock.patch.object(
-                remove_attachment_file, "retry", side_effect=Retry
-            ) as retry,
-            pytest.raises(Retry),
+            mock.patch("os.scandir", side_effect=PermissionError),
+            pytest.raises(PermissionError),
         ):
-            remove_attachment_file(name)
-
-        assert isinstance(retry.call_args.kwargs["exc"], FileNotFoundError)
-
-    def test_a_second_copy_of_the_message_changes_nothing(self, private_tree):
-        name = make_attachment().file.name
-
-        remove_attachment_file(name)
-        remove_attachment_file(name)
-
-        assert list(private_tree.rglob("*.pdf")) == []
+            reap_unclaimed_attachments()
 
 
 class TestPurgeExpiredAttachmentFiles:

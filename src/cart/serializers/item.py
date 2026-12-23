@@ -7,6 +7,7 @@ from rest_framework import serializers
 from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
 from order.checkout.attribution_service import OrderAttributionService
+from order.inventory.reservations import StockReservations
 from order.payments.unpaid_orders import ReplaceableOrders
 from order.serializers.order_create import OrderAttributionInputSerializer
 from product.models.product import Product
@@ -20,13 +21,18 @@ def _refuse_beyond_stock(
 
     What the cart's own unpaid orders took is the cart's again, by the
     checkout's rule (``ReplaceableOrders``): the next checkout replaces
-    them. Read only when the stock alone does not suffice. Best-effort UX
+    them. What other carts hold is not
+    (``CheckoutValidator.validate_cart_for_checkout``). Both are read only
+    when the stock alone does not suffice. Best-effort UX
     gate; the authoritative oversell guard is
     ``StockReservations.reserve_stock``.
     """
     if quantity <= product.stock:
         return
-    available = product.stock + ReplaceableOrders(cart).units.get(product.pk, 0)
+    unreserved = StockReservations.get_available_stock(
+        product.pk, exclude_session_id=None if cart is None else str(cart.uuid)
+    )
+    available = unreserved + ReplaceableOrders(cart).units.get(product.pk, 0)
     if quantity <= available:
         return
     raise serializers.ValidationError(

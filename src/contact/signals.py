@@ -1,12 +1,13 @@
 import logging
 import re
+from pathlib import Path
 
+from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
 from contact.models import Contact, ContactAttachment, Feedback
 from contact.tasks import (
-    remove_attachment_file,
     send_contact_notification_email_task,
     send_feedback_notification_email_task,
 )
@@ -76,13 +77,15 @@ def delete_attachment_file(sender, instance, **kwargs):
     something four callers must each remember.
 
     After the commit, because a file does not come back with a rollback:
-    a row that stays would name bytes that are gone. By then no row names
-    the file, so its name goes to a task that tries again when the storage
-    fails, and ends as a recorded failure when it keeps failing.
+    a row that stays would name bytes that are gone. What a crash or a storage
+    failure leaves at that moment goes with the hourly
+    ``contact.tasks.reap_unclaimed_attachments``, a day after it was written.
 
     The reverse ("bytes go, row stays") is deliberate and explicit
     instead: an INFECTED verdict and the retention sweep both keep the
     row as the record.
     """
     if instance.file:
-        dispatch_on_commit(remove_attachment_file, [instance.file.name])
+        # The path now: the store's schema may no longer be bound then.
+        path = Path(instance.file.path)
+        transaction.on_commit(lambda: path.unlink(missing_ok=True), robust=True)

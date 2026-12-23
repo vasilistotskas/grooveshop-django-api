@@ -15,7 +15,11 @@ from django.views import View
 from django.views.i18n import set_language as django_set_language
 
 from core.forms import ImageUploadForm
-from core.utils.files import sanitize_filename, unique_upload_name
+from core.utils.files import (
+    readable_file_name,
+    sanitize_filename,
+    unique_upload_name,
+)
 from tenant import membership
 from tenant.storage import TenantFileSystemStorage
 
@@ -153,7 +157,10 @@ def upload_image(request):
     # must take its editor images with it.
     storage = TenantFileSystemStorage()
     saved_path = storage.save(
-        unique_upload_name("uploads/tinymce", sanitize_filename(file_obj.name)),
+        unique_upload_name(
+            "uploads/tinymce",
+            sanitize_filename(readable_file_name(file_obj.name)),
+        ),
         file_obj,
     )
 

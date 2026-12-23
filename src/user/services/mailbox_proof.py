@@ -253,7 +253,8 @@ def on_address_verified(
             ),
             keep_links=keep_links,
         )
-        if pending is not None and pending.user.pk == user.pk:
+        # One started by a code for an address no account has names no user.
+        if pending is not None and pending.user == user:
             # This request's own sign-in is the one proving the address:
             # it goes on, under the password as it now stands.
             pending.user = user

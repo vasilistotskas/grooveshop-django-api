@@ -90,6 +90,32 @@ def test_a_reset_finishing_a_provider_sign_in_keeps_its_link(
     ) == ["mailbox-owner"]
 
 
+def test_a_reset_finishes_after_a_code_was_asked_for_an_unknown_address():
+    """A mistyped address in the same browser leaves a sign-in in progress
+    that belongs to no account; the reset has nothing to carry over."""
+    account, _ = _unproven_account()
+    mail.outbox.clear()
+    mistyped = _call(
+        "post", "/auth/code/request", {"email": "nobody@example.com"}
+    )
+    mail.outbox.clear()
+    _call("post", "/auth/password/request", {"email": MAILBOX})
+    key = re.search(
+        r"/password/reset/key/([^\s/]+)", _only_mail_to(MAILBOX).body
+    )[1]
+
+    _call(
+        "post",
+        "/auth/password/reset",
+        {"key": key, "password": NEW_PASSWORD},
+        token=mistyped.json()["meta"]["session_token"],
+    )
+
+    account.refresh_from_db()
+    assert account.check_password(NEW_PASSWORD)
+    assert EmailAddress.objects.get(user=account).verified
+
+
 def test_a_first_sign_in_by_code_removes_its_signups_password():
     """allauth's rule, in the signup's own session too: a code asked for
     proves the address alone, not who chose the password."""

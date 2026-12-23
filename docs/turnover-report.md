@@ -4,13 +4,16 @@ A store's turnover for any range of days: the goods **and** the shipping and
 payment-method fee it invoices, net of VAT, an order counted when it left the
 store, less what went back. One definition serves the turnover page, its CSV and
 XLSX, and the store dashboard's revenue and best sellers. Source:
-`src/order/reporting/turnover.py` (the definition and every query), `src/order/vat_snapshot.py`
+`src/order/reporting/turnover.py` (the definition and every query),
+`src/order/reporting/month_edges.py` (the documents myDATA has in another month,
+"Receipts and months" below), `src/order/vat_snapshot.py`
 (what it reads and how existing orders are filled in), `src/order/models/vat_line.py`
 (`OrderVatLine`), `src/order/models/order.py` (`Order.shipped_at`, stamped in
-`Order.save`), `src/admin/turnover.py` (the page and the two exports),
+`Order.save`), `src/admin/turnover.py` (the page and the exports),
+`src/admin/turnover_receipts.py` (how the receipts section is laid out),
 `src/core/templates/admin/turnover.html`, `src/admin/dashboard/store/queries.py` (the
 dashboard reads `figures_between`), `src/admin/admin.py: MyAdminSite.get_urls` (the
-three routes), `src/admin/navigation.py: store_sidebar` (the entry). The code wins
+four routes), `src/admin/navigation.py: store_sidebar` (the entry). The code wins
 over this page.
 
 ## The definition
@@ -32,10 +35,30 @@ Why dispatch and not payment or placement. A Greek store keeps accrual books
 (ν.4308/2014): a sale is earned when the goods go, not on the day a courier
 pays a cash-on-delivery order out, nor on the day an online payment cleared
 before the parcel left. Counting a sale by its collection would restate past
-months, since a cash-on-delivery payout can land weeks after the order. The
-statute's own wording of the tax point was not checked against the law text, so
-confirm the rule with the store's accountant before relying on the page for a
-filing.
+months, since a cash-on-delivery payout can land weeks after the order.
+
+It is also the VAT tax point. The VAT code (ν.5144/2024, ΦΕΚ Α' 162/11.10.2024)
+art. 21 par. 1: «Όταν ο προμηθευτής των αγαθών αναλαμβάνει την υποχρέωση
+αποστολής τους, η παράδοση συντελείται κατά τον χρόνο κατά τον οποίο αρχίζει η
+αποστολή, εκτός αν […]» ([text](https://www.aade.gr/sites/default/files/2024-10/kodikas_fpa.pdf)).
+What is cut is the exception for a supplier who also assembles or installs the
+goods, where the delivery is when that work is finished.
+The exception of par. 2(α) ties the tax to an invoice's issue date; a retail
+receipt is not an invoice. When the receipt itself is issued is ΕΛΠ
+(ν.4308/2014, ΦΕΚ Α' 251/24.11.2014) art. 13(α): «Σε περίπτωση πώλησης αγαθών,
+κατά το χρόνο παράδοσης ή την έναρξη της αποστολής. Όταν η παράδοση των
+πωλούμενων αγαθών γίνεται από τρίτο, το στοιχείο λιανικής πώλησης εκδίδεται μέχρι
+το τέλος του επόμενου μήνα από την παράδοση.»
+([text](https://www.e-nomothesia.gr/kat-forologikh-nomothesia/n-4308-2014.html)).
+The article does not say who a third party is. Read by its words alone, a courier
+who hands the parcel to the customer is one, and the receipt may then be issued up
+to the end of the month after the delivery. That moves the date of the document,
+not the tax point above, so the sale stays in the month the parcel left; such a
+receipt is one of a later month in "Receipts and months" below. The platform does
+not use that time: it issues the receipt when the parcel ships or, with movement
+indication, before the pickup, which the rules for goods in movement ask for
+(`docs/order/fiscal-movement-receipts.md`).
+Both were read at those addresses on 23 December 2026.
 
 Why dispatch and not the receipt's date. Most receipts are issued when the
 parcel ships (`order.accounting.receipt_rules.receipt_issuable`), but a courier or
@@ -50,8 +73,8 @@ to nothing for that order. Counting the sale from
 the receipt's date would put it in a month before it was certain and take it
 out again after that month closed. So when a voucher is created in the last
 days of a month and the parcel leaves in the next, myDATA holds the receipt in
-the earlier month and this report counts the sale in the later one; read the
-two months together to reconcile them.
+the earlier month and this report counts the sale in the later one. "Receipts
+and months" below names each such order.
 
 - An order that never shipped is not a sale: a pending one is not yet, a
   canceled one (paid and refunded, or unpaid) never is.
@@ -170,6 +193,72 @@ method is the order's `pay_way_key` snapshot, channel its `OrderAttribution.sour
 `units` is the quantity of goods lines that have a row (a free gift has none).
 `average_order_value` is gross sales per order.
 
+## Receipts and months
+
+myDATA groups a document by its issue date, this report by the day the parcel
+left or the money went back. `order.reporting.month_edges.month_edges(start, end)`
+names the documents the two put in different months, as seven lists:
+
+| List (`Edge`) | Which | Counted in that month by |
+|---|---|---|
+| `NOT_LEFT` | receipts issued in the month for parcels that had not left by its end | myDATA |
+| `EARLIER_RECEIPT` | parcels that left in the month on a receipt from an earlier one | the report |
+| `NO_RECEIPT` | parcels that left in the month whose receipt is from a later one, or that have none | the report |
+| `LATE_RECEIPT` | receipts issued in the month for parcels that left in an earlier one | myDATA |
+| `CANCELED` | receipts issued in the month and canceled in myDATA, their parcel never sent | neither |
+| `CREDIT` | credit documents issued in the month for a return of another | myDATA |
+| `RETURN` | returns of the month whose credit document is from another | the report |
+
+Take off the month's total in myDATA what only myDATA counts, add what only the
+report counts, and the result is the report's month
+(`tests/integration/order/test_month_edges.py` holds it to that). A credit
+document works the other way round: it lowers a total.
+
+- **The month** is the calendar month in the store's timezone, cut to the range
+  asked for. In a range of several months each is compared on its own, so an
+  order whose receipt is from February and whose parcel left in March is in
+  February's `NOT_LEFT` and in March's `EARLIER_RECEIPT`: it is a difference in
+  both, and over the whole range the two cancel out. Of a month the range cuts,
+  only the days inside it are compared, although a list's name says "month".
+- **The dates** are `Invoice.issue_date` and `RetailCredit.issue_date` (already
+  dates), the local day of `Order.shipped_at`, and for a credit document the
+  moment this report counts its return: the refund's `created_at`, the gift
+  card's `REFUND_CREDIT` row, the chargeback's `decided_at`, and for the
+  settlement of a closed order `status_updated_at` (closed unpaid) or its last
+  refund. A credit document of an order that never left has no such moment: the
+  report counts neither the sale nor its return.
+- **The documents** are the ones the platform issues for an order that carry a
+  value: the retail receipt (11.1) and its credit document (11.4), once
+  registered and while not canceled in myDATA. A receipt myDATA has not
+  registered counts as none. The return receipt (10.2) carries quantities
+  only and is in no list. An invoice order has no document here (the store
+  issues its invoice outside the platform), so it never waits for a receipt.
+- **The amounts** are the document's own, except for the two lists of parcels,
+  which sum the sale as this report counts it.
+- **A sale refunded in full before its receipt** never gets one
+  (`receipt_rules.fully_refunded_before_receipt`). When the money went back in
+  the month the parcel left, the report counts nothing for it there either, and
+  it is in no list. When it went back in another month, the parcel is in
+  `NO_RECEIPT` for the month it left, where the report does count the sale.
+- **When it shows.** Only when the store has a receipt of its own in the range,
+  or a list names one of its documents. A receipt is the store's own once myDATA
+  registered it, also if it was canceled since. A store that issues its receipts
+  outside the platform sees nothing, even if it holds receipts that were never
+  sent. Parcels without a receipt are listed from the day of the store's first
+  registered receipt, and, once it no longer issues through the platform
+  (`MyDataConfig.is_ready`), up to its last.
+
+What the lists do not name, and the sums above therefore miss: an order removed
+from the store (soft-deleted) whose receipt or credit document myDATA still
+holds, since the report leaves such an order out in every month; the return
+itself of a refund made before the receipt was issued (the receipt is issued for
+the rest, or not at all, and there is no credit document), when it is not in the
+same month as the sale; a return whose credit document is not issued
+or not registered yet, and a refund the provider reversed. A return's net and
+VAT can also differ from its credit document's, though its gross does not: this
+report spreads a refund over the whole order, a credit document for a refund by
+lines carries those lines' rates ("Returns" above).
+
 ## Where it shows
 
 Store admin, `Sales -> Turnover` (`admin:turnover`, `admin/turnover/`). Query
@@ -191,7 +280,15 @@ they answer 400 where the form refuses, and have no row cap:
   byte-order mark so a spreadsheet reads the Greek headings.
 - `admin:turnover-xlsx` (`admin/turnover/export.xlsx`): the same on sheet one and
   the breakdown on a second sheet, written with `openpyxl` in write-only mode;
-  money cells are numbers with a `#,##0.00` format.
+  money cells are numbers with a `#,##0.00` format. When the range has receipts
+  to compare, a last sheet holds the seven lists.
+- `admin:turnover-receipts-csv` (`admin/turnover/receipts.csv`): the seven lists
+  in long form, each document with its order, MARK, dates and amounts, and a
+  closing row per list with its count and sums. 404 when there is nothing to
+  compare.
+
+The page shows the lists below the breakdown: a summary of all seven, then a
+table for each that is not empty, cut at `MAX_PAGE_ROWS` with its full total.
 
 The permission is `order.view_turnover_report`, declared on `Order.Meta` and
 granted by `tenant.auth_backends` to store ADMIN and OWNER (a custom permission
@@ -236,12 +333,16 @@ sales over `OrderVatLine` joined to `Order` (filtered on `Order.shipped_at`,
 indexed `order_shipped_at_ix`, then the lines through their `order` foreign key),
 the orders and what is awaiting over `Order`, and one `UNION ALL` of the four
 return sources (`tests/unit/order/test_turnover.py::TestQueries`; the goods of each refund
-are correlated subqueries inside it). The figures are not cached on the page: it is opened rarely.
+are correlated subqueries inside it). The receipts section adds four (one alone
+in a store with no receipts of its own). The figures are not cached on the page: it is opened rarely.
 
 ## Tests
 
 `tests/integration/order/test_turnover_returns.py` (duplicate payments, reversals, month stability through the real ledger paths), `tests/unit/order/test_turnover.py` (definition, rounding, basis, returns,
 buckets, prior year, breakdowns, timezone edges, query count),
+`tests/integration/order/test_month_edges.py` (the seven lists at a month's edge),
+`tests/integration/admin/test_turnover_receipts.py` (how the page and the exports
+show them),
 `tests/integration/order/test_vat_snapshot.py` (the snapshots, both creation
 paths, the backfills), `tests/integration/order/test_migration_turnover_snapshots.py`,
 `tests/integration/admin/test_turnover_page.py` (permission, form, page, CSV,

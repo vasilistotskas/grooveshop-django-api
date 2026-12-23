@@ -2,6 +2,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
+from core.fields.url import WebURLField
 from core.utils.embeds import YOUTUBE_PLAYER_ORIGIN, YOUTUBE_VIDEO_ID_LENGTH
 
 
@@ -20,7 +21,7 @@ class YouTubeVideo(models.Model):
     )
     name = models.TextField(_("Name"))
     description = models.TextField(_("Description"), blank=True, default="")
-    thumbnail_url = models.URLField(_("Thumbnail URL"), max_length=500)
+    thumbnail_url = WebURLField(_("Thumbnail URL"), max_length=500)
     published_at = models.DateTimeField(_("Published at"))
     # ISO 8601, as YouTube gives it (``PT4M13S``).
     duration = models.CharField(_("Duration"), max_length=32)

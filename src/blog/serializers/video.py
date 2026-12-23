@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from blog.models.video import YouTubeVideo
+from core.api.url_field import WebURLField
 
 
 class BlogPostVideoSerializer(serializers.ModelSerializer[YouTubeVideo]):
@@ -10,7 +11,7 @@ class BlogPostVideoSerializer(serializers.ModelSerializer[YouTubeVideo]):
     upload_date = serializers.DateTimeField(
         source="published_at", read_only=True
     )
-    embed_url = serializers.URLField(read_only=True)
+    embed_url = WebURLField(read_only=True)
 
     class Meta:
         model = YouTubeVideo

@@ -35,13 +35,17 @@ from videos.serializers import EmbeddedVideosMixin
 
 pytestmark = pytest.mark.django_db
 
-#: Every rich text the storefront draws, by its translation model.
+#: Every column the storefront draws as HTML, by its translation model.
 COLUMNS = {
     "blog.BlogAuthorTranslation": ("bio",),
     "blog.BlogCategoryTranslation": ("intro_text", "footer_text"),
     "blog.BlogPostTranslation": ("body",),
     "page_config.ContentPageTranslation": ("body",),
-    "pay_way.PayWayTranslation": ("instructions", "confirmation_note"),
+    "pay_way.PayWayTranslation": (
+        "description",
+        "instructions",
+        "confirmation_note",
+    ),
     "product.ProductCategoryTranslation": ("description", "footer_text"),
     "product.ProductTranslation": ("description",),
 }

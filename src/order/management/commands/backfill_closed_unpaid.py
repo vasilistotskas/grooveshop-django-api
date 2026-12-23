@@ -22,7 +22,9 @@ from order.closed_unpaid_backfill import (
 class Command(TenantCommandMixin, BaseCommand):
     help = (
         "Write when each order closed unpaid, for the orders that closed "
-        "before the platform stored it."
+        "before the platform stored it, and put the payment of an open "
+        "order back to PENDING when it was marked refunded although its "
+        "money was never collected."
     )
 
     require_tenant_scope = True

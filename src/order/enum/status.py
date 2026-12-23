@@ -115,15 +115,6 @@ Defined here, beside the enum, because all three enforcement points
 need it: the Viva webhook, ``PaymentSettlementService`` and ``PayWayService``.
 """
 
-HELD_PAYMENT_STATUSES: frozenset[str] = frozenset(
-    {PaymentStatus.COMPLETED, PaymentStatus.PARTIALLY_REFUNDED}
-)
-"""The payment states in which the order was paid and the store still holds
-money of it. A payment that arrives after part of the order's gift card or
-points went back is PARTIALLY_REFUNDED from its first moment
-(``LedgerEntries.mark_paid``), so what follows a payment asks for these.
-"""
-
 CHARGED_PAYMENT_STATUSES: frozenset[str] = frozenset(
     {
         PaymentStatus.COMPLETED,

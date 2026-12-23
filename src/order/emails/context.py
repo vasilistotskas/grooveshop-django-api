@@ -11,7 +11,8 @@ from dataclasses import dataclass
 
 from django.utils import translation
 
-from order.enum.status import HELD_PAYMENT_STATUSES, OrderStatus
+from order.enum.status import OrderStatus
+from order.lifecycle.confirmation import payment_went_through
 from order.models import Order
 from pay_way.enum.settlement import PaySettlement
 from recommendation.order_email import EmailStrip
@@ -69,7 +70,7 @@ def is_paid_online(order: Order) -> bool:
     return bool(
         pay_way
         and PaySettlement(pay_way.settlement) == PaySettlement.ONLINE
-        and order.payment_status in HELD_PAYMENT_STATUSES
+        and payment_went_through(order)
     )
 
 

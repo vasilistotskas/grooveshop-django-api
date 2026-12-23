@@ -29,11 +29,10 @@ from order.communications.notifications import (
     notify_payment_confirmed_live,
 )
 from order.enum.status import (
-    HELD_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
 )
-from order.lifecycle.confirmation import paid_online
+from order.lifecycle.confirmation import paid_online, payment_went_through
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
@@ -311,7 +310,7 @@ def handle_order_status_changed(
 
     elif (
         new_status == OrderStatus.PROCESSING.value
-        and order.payment_status in HELD_PAYMENT_STATUSES
+        and payment_went_through(order)
         and not hasattr(order, "_paid_signal_sent")
     ):
         order_paid.send(sender=sender, order=order)

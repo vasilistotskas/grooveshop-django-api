@@ -53,6 +53,7 @@ def _rendered(*, settlement, is_paid=False) -> str:
         "items": order.items.all(),
         "pay_way": pay_way,
         "is_paid": is_paid,
+        "settled": is_paid,
         "expects_payment_confirmation": expects,
         "SITE_NAME": "Webside",
         "payment_instructions": "",

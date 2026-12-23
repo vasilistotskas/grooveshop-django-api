@@ -30,9 +30,11 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import handle_payment_created
+from order.refunds.service import RefundService
 from order.webhooks.stripe.payments import announce_stripe_payment_applied
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
+from tests.utils.stripe_refunds import FakeStripeRefunds
 from tests.utils.viva import verified_payment
 
 pytestmark = pytest.mark.django_db
@@ -373,6 +375,44 @@ class TestWhatTheOldPathsDidDifferently:
             kind=PaymentTransactionKind.CHARGE
         )
         assert booked.amount == short
+
+
+class TestAMismatchedChargeRefundedInPart:
+    """It is under review and never paid the order, although the refund
+    leaves its payment PARTIALLY_REFUNDED."""
+
+    def test_it_is_not_announced_as_paid(self):
+        order = _order(
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            confirmed_at=None,
+            payment_method="",
+        )
+        short = order.calculate_order_total_amount() - Money(1, "EUR")
+
+        with (
+            patch(DISPATCH),
+            patch("emails.send.send_email"),
+            patch("order.signals.handlers.order_paid.send") as paid,
+            FakeStripeRefunds(),
+        ):
+            PaymentSettlementService.handle_payment_succeeded(
+                PAYMENT_ID, captured=short
+            )
+            RefundService.refund_order(
+                Order.objects.get(pk=order.pk), Money(1, "EUR"), reason="part"
+            )
+            order = Order.objects.get(pk=order.pk)
+            assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+            assert order.payment_method == ""
+
+            assert OrderLifecycleService.confirm(order) is False
+            assert not is_paid_online(order)
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.PROCESSING
+            )
+
+        paid.assert_not_called()
+        assert Order.objects.get(pk=order.pk).confirmed_at is None
 
 
 class TestAChargeInAnotherCurrency:

@@ -52,11 +52,8 @@ from order.emails.previews import (
     shipment_of,
 )
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import (
-    HELD_PAYMENT_STATUSES,
-    OrderStatus,
-    PaymentStatus,
-)
+from order.enum.status import OrderStatus, PaymentStatus
+from order.lifecycle.confirmation import payment_went_through
 from order.models import (
     Order,
     OrderWithdrawal,
@@ -134,7 +131,7 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     # owes the payment: a transfer the store already marked
     # received gets neither, nor a promise of
     # a confirmation that has happened.
-    settled = order.payment_status in HELD_PAYMENT_STATUSES
+    settled = payment_went_through(order)
     settlement = PaySettlement(pay_way.settlement) if pay_way else None
     payment_reference_needed = (
         not settled and settlement == PaySettlement.OFFLINE_TRANSFER
@@ -200,6 +197,7 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
         "confirmation_note": confirmation_note,
         "confirmation_note_text": confirmation_note_text,
         "is_paid": is_paid_online(order),
+        "settled": settled,
         "expects_payment_confirmation": expects_payment_confirmation,
         "collected_on_delivery": bool(
             pay_way and pay_way.is_collected_on_delivery

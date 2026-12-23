@@ -21,7 +21,17 @@ a plan flag with a setting, copies a setting's default, or keeps a
 fallback for a setting it could not fetch.
 
 - Off is a bare **404**, indistinguishable from a route that was never
-  registered. Each refusal is logged as `feature_gate:refused`.
+  registered. Each refusal is logged as `feature_gate:refused`
+  (`tenant.permissions.log_refusal`), with the `gate`, `switch`, `route`
+  and `method`, and what the API can verify of the caller: `caller`
+  (`gateway` for the agent gateway's secret, `storefront` for the
+  storefront server's, which it sends with Meta's events only, else
+  `unverified`), `edge` (whether the request came through our Cloudflare,
+  proxied by the storefront or not; `false` from inside the cluster) and
+  `client_hash` (a keyed hash of the client's address, an IPv6 one by its
+  /64, to count distinct clients by; never the address). The
+  `GrooveShopFeatureGateRefused` alert in grooveshop-infrastructure reads
+  this line.
 - The platform host is not a store: `effective_features` is all `false`
   there, and the gates never refuse (`feature_on` answers as the gates do).
 - A dependency is expressed by listing the parent's gates in the child's

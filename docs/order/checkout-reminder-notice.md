@@ -42,9 +42,14 @@ to the checkout the last one can. So the visit keeps the steps it was written wi
 (`CheckoutVisit.told_hours`), and a guest gets only the steps that are in that list
 and in the store's list now (`checkout_reminder.steps_for`): a store that makes its
 list longer reaches the guests it tells afterwards, one that makes it shorter
-reaches everybody. The address goes at the end the email gave, too: after the last
-of those steps, and otherwise by the hourly purge
-(`checkout_reminder.forget_told_guests`), whatever the store's list is by then.
+reaches everybody. They get each step once: a visit more than a day after a
+reminder, which starts a new sequence for an account, ends a told guest's consent
+instead, also when they ordered elsewhere since. The box ticked again is a new
+consent, told of again.
+
+The address goes at the end the email gave, too: after the last of those steps, and
+otherwise by the hourly purge (`checkout_reminder.forget_told_guests`), whatever
+the store's list is by then.
 
 The steps are written with the claim, before the email leaves, and only once per
 consent: another attempt may be the second copy of an email that arrived, so it says

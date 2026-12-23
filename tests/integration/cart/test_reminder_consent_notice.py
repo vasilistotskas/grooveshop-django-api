@@ -298,6 +298,30 @@ class TestWhatItPromisesHolds:
         assert run() == [REMINDER]
         assert self._later() == [REMINDER]
 
+    def test_an_order_elsewhere_opens_no_second_sequence(self, cart):
+        """An address that ordered may be reminded again, but of a consent it
+        was told of again: this one's reminders are counted."""
+        set_reminder_hours(1, 24, 72)
+        leave(cart)
+        assert run() == [NOTICE]
+        pass_time(hours=12)
+        assert run() == [REMINDER]
+        pass_time(hours=11)
+        assert run() == [REMINDER]
+        pass_time(hours=6)
+        order = OrderFactory(num_order_items=0, user=None, email=ADDRESS)
+        type(order).objects.update(
+            created_at=timezone.now() - timedelta(hours=20)
+        )
+        mail.outbox.clear()
+        pass_time(hours=20)
+        CheckoutVisit.objects.update(
+            checkout_at=timezone.now() - timedelta(hours=2)
+        )
+
+        assert self._later() == []
+        assert_only_the_tick_is_kept(cart)
+
     def test_a_new_consent_is_told_of_the_list_by_then(self, cart):
         set_reminder_hours(1)
         leave(cart, email="typo@example.com")

@@ -536,7 +536,8 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   email goes out.
 - **Coming back.** An account's new visit within a day of a reminder
   (`SEQUENCE_REST`) goes on from the next step; after that it starts again from
-  the first.
+  the first. A guest's goes on the same way within the day, and later ends the
+  consent they were told of ([`checkout-reminder-notice.md`](checkout-reminder-notice.md)).
 - **The sweep** (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended
   stores included, whether or not the store still sends reminders) deletes the
   visits no step can follow, the addresses of guests who were told of an earlier

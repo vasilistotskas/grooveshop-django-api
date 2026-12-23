@@ -443,7 +443,8 @@ def claim_due_reminder(
     because the cart is empty or sold out, its owner may not be written to or a
     guest does not know of their consent yet (:func:`may_be_reminded`) is not
     spent: it goes out when that changes within its catch-up time. A guest is
-    reminded only at the steps they were told of (:func:`steps_for`). An order
+    reminded only at the steps they were told of (:func:`steps_for`), once each:
+    a visit that would start a new sequence ends the consent instead. An order
     ends the reminders, one that waits for its payment too.
     """
     cart = (
@@ -461,6 +462,10 @@ def claim_due_reminder(
         visit.last_sent_at is not None
         and visit.checkout_at > visit.last_sent_at + SEQUENCE_REST
     ):
+        if visit.told_hours:
+            # The email about the consent counted one sequence.
+            stop_reminding(cart)
+            return None
         visit.sequence = uuid.uuid4()
         visit.last_step_hours = 0
         visit.last_sent_at = None

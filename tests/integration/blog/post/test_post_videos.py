@@ -3,7 +3,7 @@ engine about the YouTube videos of the body it shows."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -129,6 +129,15 @@ def test_a_text_without_a_video_does_not_borrow_another_languages():
 def test_nothing_known_is_an_empty_list():
     assert _videos(_post(el=embed(VIDEO))) == []
     assert _videos(_post(slug="plain", el="<p>text</p>")) == []
+
+
+def test_details_past_their_time_are_not_shown_even_before_the_purge():
+    _known(VIDEO, fetched_at=timezone.now() - timedelta(days=29))
+    _known(OTHER_VIDEO, fetched_at=timezone.now() - timedelta(days=27))
+
+    post = _post(el=embed(VIDEO) + embed(OTHER_VIDEO))
+
+    assert _video_ids(post) == [OTHER_VIDEO]
 
 
 def test_only_the_detail_asks_and_once():

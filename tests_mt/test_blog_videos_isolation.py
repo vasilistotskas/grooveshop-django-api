@@ -1,18 +1,26 @@
 """YouTube video details, in two real store schemas: they are fetched into the
 store whose post was saved, whatever the connection is on by the commit, and
-one store's refresh neither reads nor drops another's."""
+one store's refresh neither reads nor drops another's. A key or quota problem,
+the same for both, is reported once."""
 
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
-from django_tenants.utils import tenant_context
+from django.core.cache import cache
+from django_tenants.utils import (
+    get_public_schema_name,
+    schema_context,
+    tenant_context,
+)
 
 from blog.models import BlogPost, YouTubeVideo
 from blog.tasks import refresh_youtube_videos
-from tests.utils.youtube import OTHER_VIDEO, VIDEO, embed, item, listed
+from blog.youtube import _PROBLEM_REPORTED_KEY
+from tests.utils.youtube import OTHER_VIDEO, VIDEO, embed, item, listed, refused
 
 pytestmark = pytest.mark.django_db
 
@@ -86,3 +94,29 @@ def test_one_stores_refresh_leaves_the_others_alone(
     assert _ids(other) == [OTHER_VIDEO]
     with tenant_context(other):
         assert YouTubeVideo.objects.get().fetched_at == long_ago
+
+
+def test_a_refused_key_is_reported_once_for_all_stores(
+    two_stores, youtube, caplog, django_capture_on_commit_callbacks
+):
+    caplog.set_level(logging.INFO, logger="blog.youtube")
+    with schema_context(get_public_schema_name()):
+        cache.delete(_PROBLEM_REPORTED_KEY)
+    with django_capture_on_commit_callbacks(execute=False):
+        for tenant in two_stores:
+            with tenant_context(tenant):
+                _save_post(embed(VIDEO))
+    youtube.side_effect = lambda *args, **kwargs: refused(403, "forbidden")
+
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            refresh_youtube_videos.apply_async()
+
+    with schema_context(get_public_schema_name()):
+        cache.delete(_PROBLEM_REPORTED_KEY)
+    assert youtube.call_count == 2
+    assert [
+        record.levelno
+        for record in caplog.records
+        if record.name == "blog.youtube"
+    ] == [logging.WARNING, logging.INFO]

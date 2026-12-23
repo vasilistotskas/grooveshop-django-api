@@ -69,8 +69,8 @@ posts. The price is one quota unit a day per store and 50 videos.
 | Moment | What happens |
 |---|---|
 | A post's text is saved | `blog.signals.fetch_videos_of_saved_post` queues `fetch_new_youtube_videos` after the commit with the ids of the body; the task asks for those the store does not know. Drafts and scheduled posts too, so the details are there when they go live. |
-| Every day, 03:00 | `refresh-youtube-videos` (every active store): drops the rows of videos no post embeds any more, then asks again for every video that is embedded, known or not, 50 to a request. |
-| Every day, 04:00 | `purge-expired-youtube-videos` (every store, suspended ones too): deletes what was last fetched more than `YOUTUBE_DETAILS_MAX_AGE_DAYS` (28) ago, two days inside YouTube's 30. |
+| Every day, 03:00 | `refresh-youtube-videos` (every active store): drops the rows of videos no post embeds any more (only rows older than the run, so a post saved meanwhile keeps its own), then asks again for every video that is embedded, known or not, 50 to a request. |
+| Every day, 04:00 | `purge-expired-youtube-videos` (every store, suspended ones too): deletes what was last fetched more than `YOUTUBE_DETAILS_MAX_AGE_DAYS` (28) ago, two days inside YouTube's 30. The answer leaves such a row out too, so none is shown even while the purge does not run. |
 
 The daily refresh is also what fills a store whose posts were there before: there is no
 separate command. To fill a store at once, run the schedule entry by hand from the
@@ -80,6 +80,14 @@ A video gives nothing, and its row goes, when YouTube leaves it out of the answe
 (private, removed), when its owner does not let other sites play it
 (`status.embeddable`), while it is a live broadcast or a premiere that has not ended (no
 duration yet), and when it has no thumbnail.
+
+**Each video is judged by itself, before anything is written.** `_usable` runs the
+model's validators on every item: the thumbnail an `https` address a browser can read,
+the duration ISO 8601 and not zero, the date with its offset, the title not empty, no
+character PostgreSQL cannot hold. They are what the storefront's schema asks, and a value
+it refused would take the whole post's page down. An item that fails, or lacks a field,
+gives nothing: one `WARNING` names its id and what is wrong with it, never YouTube's own
+text, and the other videos and requests go on.
 
 **The page's caches.** `blog.YouTubeVideo` is in the `blog` surface's `invalidated_by`,
 so details that arrive, change or go purge the store's blog pages as a post's save does.
@@ -93,13 +101,16 @@ a redirect.
 
 | Problem | What happens |
 |---|---|
-| No key | One `WARNING` per task, no request. What is kept stays until it runs out of time. |
-| Refused (401, 403, or 400 `API_KEY_INVALID`) | One `ERROR` with Google's reason, no retry. |
-| Quota spent (403 `quotaExceeded`, `dailyLimitExceeded`) | One `WARNING`, no retry; the next daily run asks again. |
+| No key | No request. What is kept stays until it runs out of time. |
+| Refused (401, 403, or 400 `API_KEY_INVALID`, `keyInvalid`, `keyExpired`) | No retry. |
+| Quota spent (`quotaExceeded`, `dailyLimitExceeded`, or a 429 that does not say it is the rate) | No retry; the next daily run asks again. |
 | Too fast (403 `rateLimitExceeded`, 429), 5xx, no connection | Retried three times, from 60 s (`core.retry`). The next daily run covers a fetch that gave up. |
 | Any other 4xx | Raised at once: the request is wrong. |
 
-None of them reaches the person saving the post.
+None of them reaches the person saving the post. The first three are the same for every
+store and need no one today, so they are never an `ERROR`: the daily run says them in one
+`WARNING` a day for the whole platform (`_report_once`, a flag in the public schema's
+cache), with Google's reason, and a save says them at `INFO`.
 
 ## Personal data, export, staging
 
@@ -107,6 +118,11 @@ The rows hold a video's public details and no customer's data, so a customer's e
 and data export do not touch them, and the staging anonymiser keeps them
 (`NOT_PERSONAL`). A staging copy with no key never refreshes them, and its own daily
 purge deletes them when their time is up.
+
+A database backup keeps what was deleted after it was taken: the nightly dumps for a week
+and the weekly off-site copies for four, so a video's details stay in the backups for
+about five weeks after they left the table. A database restored from one serves none past
+their time, and its daily purge deletes them.
 
 ## Tests
 

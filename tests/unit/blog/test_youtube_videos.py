@@ -11,6 +11,7 @@ import pytest
 import requests
 from celery.exceptions import Retry
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
@@ -20,6 +21,7 @@ from blog.tasks import (
     purge_expired_youtube_videos,
     refresh_youtube_videos,
 )
+from blog.youtube import _PROBLEM_REPORTED_KEY
 from core.retry import is_permanent_failure
 from tests.utils.youtube import (
     OTHER_VIDEO,
@@ -116,6 +118,16 @@ class TestSavedPost:
 
         assert _asked(youtube) == [[OTHER_VIDEO]]
 
+    def test_a_video_whose_details_ran_out_of_time_is(self, youtube):
+        _known(VIDEO, fetched_at=timezone.now() - timedelta(days=29))
+
+        _post(el=embed(VIDEO))
+
+        assert _asked(youtube) == [[VIDEO]]
+        assert YouTubeVideo.objects.get().fetched_at > (
+            timezone.now() - timedelta(minutes=5)
+        )
+
     def test_a_body_without_a_video_queues_nothing(self):
         with patch("blog.signals.fetch_new_youtube_videos") as task:
             _post(el="<p>text</p>")
@@ -207,6 +219,113 @@ class TestVideosNotDescribed:
         )
 
 
+class TestUnusableItem:
+    """One odd item is left out and named; everything else goes on."""
+
+    IDS = [f"{n:011d}" for n in range(120)]
+    BAD = IDS[7]
+
+    @pytest.mark.parametrize(
+        ("changes", "why"),
+        [
+            ({"snippet__description": None}, "KeyError"),
+            ({"status__embeddable": None}, "KeyError"),
+            (
+                {
+                    "snippet__thumbnails": {
+                        "high": {"url": "https://i.ytimg.com/vi/x/h.jpg"}
+                    }
+                },
+                "KeyError",
+            ),
+            ({"snippet__title": f"a{chr(0)}b"}, "ValueError"),
+            # Half of a surrogate pair, which JSON can carry.
+            ({"snippet__description": chr(0xD800)}, "UnicodeEncodeError"),
+            ({"snippet__title": ""}, "name"),
+            ({"snippet__title": 7}, "TypeError"),
+            ({"snippet__publishedAt": "yesterday"}, "ValueError"),
+            ({"snippet__publishedAt": "2024-13-05T14:00:12Z"}, "ValueError"),
+            ({"snippet__publishedAt": "2024-03-05T14:00:12"}, "ValueError"),
+            ({"contentDetails__duration": "4:13"}, "duration"),
+            ({"contentDetails__duration": "PT0S"}, "duration"),
+            ({"contentDetails__duration": "PT"}, "duration"),
+        ],
+        ids=lambda value: (
+            value if isinstance(value, str) else next(iter(value))
+        ),
+    )
+    def test_the_other_videos_and_batches_go_on(
+        self, youtube, caplog, changes, why
+    ):
+        self._answer_oddly(youtube, item(self.BAD, **changes))
+
+        fetch_new_youtube_videos(self.IDS)
+
+        self._only_it_is_missing(youtube, caplog, why)
+
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "//i.ytimg.com/a.jpg",
+            "http://i.ytimg.com/a.jpg",
+            "https://i.ytimg.com:65536/a.jpg",
+            "https://i.ytimg.com/" + "a" * 500,
+            "",
+        ],
+    )
+    def test_a_thumbnail_the_storefront_would_refuse(
+        self, youtube, caplog, url
+    ):
+        thumbnails = {"high": {"url": url, "width": 480, "height": 360}}
+        self._answer_oddly(
+            youtube, item(self.BAD, snippet__thumbnails=thumbnails)
+        )
+
+        fetch_new_youtube_videos(self.IDS)
+
+        self._only_it_is_missing(youtube, caplog, "thumbnail_url")
+
+    def test_what_was_kept_of_it_goes(self, youtube):
+        _known(VIDEO)
+        youtube.side_effect = [listed(item(VIDEO, snippet__title=""))]
+        _post(slug="kept", el=embed(VIDEO))
+
+        refresh_youtube_videos()
+
+        assert _ids() == set()
+
+    @pytest.mark.parametrize("duration", ["PT1S", "P1D", "P1DT2H3M4S", "PT2H"])
+    def test_every_length_youtube_writes_is_kept(self, youtube, duration):
+        youtube.side_effect = [
+            listed(item(VIDEO, contentDetails__duration=duration))
+        ]
+
+        fetch_new_youtube_videos([VIDEO])
+
+        assert YouTubeVideo.objects.get().duration == duration
+
+    def _answer_oddly(self, youtube, odd) -> None:
+        def answers(url, *, params, **kwargs):
+            return listed(
+                *(
+                    odd if video_id == self.BAD else item(video_id)
+                    for video_id in params["id"].split(",")
+                )
+            )
+
+        youtube.side_effect = answers
+
+    def _only_it_is_missing(self, youtube, caplog, why) -> None:
+        assert len(_asked(youtube)) == 3
+        assert _ids() == set(self.IDS) - {self.BAD}
+        (record,) = [r for r in caplog.records if r.name == "blog.youtube"]
+        assert record.levelno == logging.WARNING
+        assert record.getMessage() == (
+            f"YouTube's details of video '{self.BAD}' are not usable, it is "
+            f"left out ({why})"
+        )
+
+
 class TestDailyRefresh:
     def test_it_fills_a_store_whose_posts_were_there_before(self, youtube):
         with patch("blog.signals.fetch_new_youtube_videos"):
@@ -248,6 +367,21 @@ class TestDailyRefresh:
         refresh_youtube_videos()
         assert _ids() == set()
 
+    def test_a_video_fetched_while_it_runs_stays(self, youtube):
+        """A post saved after the bodies were read: its video is in none of
+        them, and its details are newer than the run."""
+
+        def bodies_then_a_save():
+            _known(VIDEO)
+            return set()
+
+        with patch(
+            "blog.youtube._embedded_video_ids", side_effect=bodies_then_a_save
+        ):
+            refresh_youtube_videos()
+
+        assert _ids() == {VIDEO}
+
 
 class TestPurge:
     @pytest.mark.parametrize(("age_days", "kept"), [(29, False), (27, True)])
@@ -263,78 +397,132 @@ class TestPurge:
 
 
 class TestFailures:
-    """A key or a quota problem is one log line and ends the run; the rest is
-    raised for the task's retry rules. Neither loses what is kept, nor fails
-    the save."""
+    """A key or a quota problem ends the run: said quietly by a save, and once
+    a day by the daily run, whatever the number of stores. The rest is raised
+    for the task's retry rules. Neither loses what is kept, nor fails the
+    save."""
 
     IDS = [f"{n:011d}" for n in range(60)]
+    PROBLEMS = [
+        (
+            refused(400, "badRequest", "API_KEY_INVALID"),
+            (
+                "Google refused YOUTUBE_DATA_API_KEY "
+                "(400 API_KEY_INVALID badRequest)"
+            ),
+        ),
+        (
+            refused(400, "keyInvalid"),
+            "Google refused YOUTUBE_DATA_API_KEY (400 keyInvalid)",
+        ),
+        (
+            refused(400, "keyExpired"),
+            "Google refused YOUTUBE_DATA_API_KEY (400 keyExpired)",
+        ),
+        (
+            refused(403, "forbidden", "SERVICE_DISABLED"),
+            (
+                "Google refused YOUTUBE_DATA_API_KEY "
+                "(403 SERVICE_DISABLED forbidden)"
+            ),
+        ),
+        (
+            refused(401, "authError"),
+            "Google refused YOUTUBE_DATA_API_KEY (401 authError)",
+        ),
+        (
+            answer(403, b"<html>a proxy</html>"),
+            "Google refused YOUTUBE_DATA_API_KEY (403)",
+        ),
+        (
+            refused(403, "quotaExceeded"),
+            "the quota for today is spent (403 quotaExceeded)",
+        ),
+        (
+            refused(403, "dailyLimitExceeded"),
+            "the quota for today is spent (403 dailyLimitExceeded)",
+        ),
+        (answer(429, b""), "the quota for today is spent (429)"),
+    ]
 
     @pytest.fixture(autouse=True)
-    def _what_is_kept(self):
+    def _what_is_kept(self, caplog):
+        caplog.set_level(logging.INFO, logger="blog.youtube")
+        cache.delete(_PROBLEM_REPORTED_KEY)
         _known(VIDEO)
+        yield
+        cache.delete(_PROBLEM_REPORTED_KEY)
 
-    def _one_line(self, caplog) -> logging.LogRecord:
-        records = [r for r in caplog.records if r.name == "blog.youtube"]
-        assert len(records) == 1
-        assert KEY not in records[0].getMessage()
-        return records[0]
+    def _said(self, caplog) -> list[tuple[int, str]]:
+        assert KEY not in caplog.text
+        return [
+            (record.levelno, record.getMessage())
+            for record in caplog.records
+            if record.name == "blog.youtube"
+        ]
 
-    def test_no_key_asks_nothing(self, youtube, settings, caplog):
-        settings.YOUTUBE_DATA_API_KEY = ""
-
-        fetch_new_youtube_videos(self.IDS)
-
-        assert youtube.call_count == 0
-        record = self._one_line(caplog)
-        assert record.levelno == logging.WARNING
-        assert "YOUTUBE_DATA_API_KEY is not set" in record.getMessage()
-        assert _ids() == {VIDEO}
-
-    @pytest.mark.parametrize(
-        ("response", "said"),
-        [
-            (
-                refused(400, "badRequest", "API_KEY_INVALID"),
-                "(400 API_KEY_INVALID badRequest)",
-            ),
-            (
-                refused(403, "forbidden", "SERVICE_DISABLED"),
-                "(403 SERVICE_DISABLED forbidden)",
-            ),
-            (refused(401, "authError"), "(401 authError)"),
-            (answer(403, b"<html>a proxy</html>"), "(403)"),
-        ],
-    )
-    def test_a_refused_key(self, youtube, caplog, response, said):
+    @pytest.mark.parametrize(("response", "problem"), PROBLEMS)
+    def test_a_save_says_it_quietly(self, youtube, caplog, response, problem):
         youtube.side_effect = [response]
 
         fetch_new_youtube_videos(self.IDS)
 
         assert youtube.call_count == 1
-        record = self._one_line(caplog)
-        assert record.levelno == logging.ERROR
-        assert said in record.getMessage()
+        assert self._said(caplog) == [
+            (logging.INFO, f"YouTube video details not fetched: {problem}")
+        ]
+        assert _ids() == {VIDEO}
+
+    @pytest.mark.parametrize(("response", "problem"), PROBLEMS)
+    def test_the_daily_run_says_it_once(
+        self, youtube, caplog, response, problem
+    ):
+        with patch("blog.signals.fetch_new_youtube_videos"):
+            _post(el=embed(VIDEO) + embed(OTHER_VIDEO))
+        youtube.side_effect = [response, response]
+
+        # Two stores' runs: the main suite has one schema, so the same twice.
+        refresh_youtube_videos()
+        refresh_youtube_videos()
+
+        said = f"YouTube video details not refreshed: {problem}"
+        assert self._said(caplog) == [
+            (logging.WARNING, said),
+            (logging.INFO, said),
+        ]
+        assert _ids() == {VIDEO}
+
+    def test_without_a_key_nothing_is_asked(self, youtube, settings, caplog):
+        settings.YOUTUBE_DATA_API_KEY = ""
+
+        _post(el=embed(OTHER_VIDEO) + embed(VIDEO))
+        refresh_youtube_videos()
+
+        assert youtube.call_count == 0
+        problem = "YOUTUBE_DATA_API_KEY is not set"
+        assert self._said(caplog) == [
+            (logging.INFO, f"YouTube video details not fetched: {problem}"),
+            (
+                logging.WARNING,
+                f"YouTube video details not refreshed: {problem}",
+            ),
+        ]
         assert _ids() == {VIDEO}
 
     def test_a_key_no_header_can_carry_is_not_quoted(self, settings, caplog):
-        settings.YOUTUBE_DATA_API_KEY = f"{KEY}\n"
+        settings.YOUTUBE_DATA_API_KEY = f"{KEY}{chr(10)}"
 
         fetch_new_youtube_videos(self.IDS)
 
-        assert self._one_line(caplog).levelno == logging.ERROR
-        assert KEY not in caplog.text
-
-    @pytest.mark.parametrize("reason", ["quotaExceeded", "dailyLimitExceeded"])
-    def test_a_spent_quota(self, youtube, caplog, reason):
-        youtube.side_effect = [refused(403, reason)]
-
-        fetch_new_youtube_videos(self.IDS)
-
-        assert youtube.call_count == 1
-        record = self._one_line(caplog)
-        assert record.levelno == logging.WARNING
-        assert "quota" in record.getMessage()
-        assert _ids() == {VIDEO}
+        assert self._said(caplog) == [
+            (
+                logging.INFO,
+                (
+                    "YouTube video details not fetched: YOUTUBE_DATA_API_KEY "
+                    "holds characters no header can carry"
+                ),
+            )
+        ]
 
     @pytest.mark.parametrize(
         "response",

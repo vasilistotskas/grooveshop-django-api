@@ -17,15 +17,19 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import timedelta
+from datetime import datetime, timedelta
 from http import HTTPStatus
 from itertools import batched
 from typing import Any
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django_tenants.utils import get_public_schema_name, schema_context
 
 from blog.models.post import BlogPost, BlogPostTranslation
 from blog.models.video import YouTubeVideo
@@ -46,48 +50,85 @@ MAX_IDS_PER_REQUEST = 50
 _REASON = re.compile(r"\w{1,64}", re.ASCII)
 _QUOTA_REASONS = frozenset({"quotaExceeded", "dailyLimitExceeded"})
 _RATE_REASONS = frozenset({"rateLimitExceeded", "userRateLimitExceeded"})
-# The one refusal of a key that comes as a 400.
-_INVALID_KEY_REASON = "API_KEY_INVALID"
+# The refusals of a key that come as a 400: the first is what the API answers
+# (read on 23 December 2026), the others what its reference lists.
+_KEY_REASONS = frozenset({"API_KEY_INVALID", "keyInvalid", "keyExpired"})
 
 # A live broadcast's length until it ends. There is no video to describe yet.
 _NO_DURATION = "P0D"
 
+_PROBLEM_REPORTED_KEY = "blog:youtube-problem-reported"
+# Longer than the daily run takes to reach every store, shorter than the time
+# to the next one.
+_PROBLEM_REPORTED_SECONDS = 12 * 60 * 60
 
-class KeyRefused(Exception):
-    """Google does not accept the key for this API. No retry helps."""
 
-
-class QuotaExhausted(Exception):
-    """The project's units for the day are spent (they return at midnight
-    Pacific Time). No retry helps before then."""
+class NotFetched(Exception):
+    """YouTube gives nothing to anybody for now: no key, a key Google
+    refuses, or the day's quota spent. No retry helps, and no other request
+    would do better."""
 
 
 def fetch_unknown(video_ids: Iterable[str]) -> None:
-    """Fetch the videos of a saved post that this store knows nothing about."""
+    """Fetch the videos of a saved post that this store knows nothing about.
+
+    A key or quota problem is not the news of whoever saves a post, and
+    would be said again at every save: the daily run reports it.
+    """
     wanted = dict.fromkeys(video_ids)
-    known = YouTubeVideo.objects.filter(video_id__in=wanted).values_list(
-        "video_id", flat=True
-    )
-    for video_id in known:
+    known = _in_time().filter(video_id__in=wanted)
+    for video_id in known.values_list("video_id", flat=True):
         del wanted[video_id]
-    _update(list(wanted))
+    try:
+        _update(list(wanted))
+    except NotFetched as problem:
+        logger.info("YouTube video details not fetched: %s", problem)
 
 
 def refresh_all() -> None:
     """Bring the store's details up to date: drop those of a video no post
     embeds any more, and read every other one again, known or not."""
+    began = timezone.now()
     embedded = _embedded_video_ids()
-    YouTubeVideo.objects.exclude(video_id__in=embedded).delete()
-    _update(sorted(embedded))
+    # A row newer than the run is of a post saved since the bodies were read.
+    YouTubeVideo.objects.exclude(video_id__in=embedded).filter(
+        fetched_at__lt=began
+    ).delete()
+    try:
+        _update(sorted(embedded))
+    except NotFetched as problem:
+        _report_once(problem)
 
 
 def purge_expired() -> int:
     """Delete the details no run could refresh in time."""
     return delete_in_batches(
-        YouTubeVideo.objects.filter(
-            fetched_at__lt=timezone.now()
-            - timedelta(days=settings.YOUTUBE_DETAILS_MAX_AGE_DAYS)
+        YouTubeVideo.objects.filter(fetched_at__lt=_oldest_allowed())
+    )
+
+
+def _oldest_allowed() -> datetime:
+    return timezone.now() - timedelta(
+        days=settings.YOUTUBE_DETAILS_MAX_AGE_DAYS
+    )
+
+
+def _in_time() -> QuerySet[YouTubeVideo]:
+    """The details that may still be used, whether or not the purge ran."""
+    return YouTubeVideo.objects.filter(fetched_at__gte=_oldest_allowed())
+
+
+def _report_once(problem: NotFetched) -> None:
+    """One WARNING for the platform a day: the key and the quota are the
+    same for every store, and each store's run meets the same problem."""
+    with schema_context(get_public_schema_name()):
+        first = cache.add(
+            _PROBLEM_REPORTED_KEY, True, timeout=_PROBLEM_REPORTED_SECONDS
         )
+    logger.log(
+        logging.WARNING if first else logging.INFO,
+        "YouTube video details not refreshed: %s",
+        problem,
     )
 
 
@@ -97,7 +138,7 @@ def videos_of(post: BlogPost) -> list[YouTubeVideo]:
     video_ids = youtube_video_ids(_body_shown(post))
     if not video_ids:
         return []
-    known = YouTubeVideo.objects.in_bulk(video_ids)
+    known = _in_time().in_bulk(video_ids)
     return [known[video_id] for video_id in video_ids if video_id in known]
 
 
@@ -135,32 +176,16 @@ def _embedded_video_ids() -> set[str]:
 def _update(video_ids: Sequence[str]) -> None:
     """Ask YouTube about ``video_ids`` and keep what it answers.
 
-    A key that is missing or refused, and a quota that is spent, are one log
-    line and end the run: every further call would meet the same answer. Any
-    other failure is raised, for the task's retry rules (``core.retry``).
+    Raises ``NotFetched`` for a key or quota problem. Any other failure is
+    raised as it is, for the task's retry rules (``core.retry``).
     """
     if not video_ids:
         return
     if not settings.YOUTUBE_DATA_API_KEY:
-        logger.warning(
-            "YouTube video details not fetched: YOUTUBE_DATA_API_KEY is not set"
-        )
-        return
-    try:
-        for batch in batched(video_ids, MAX_IDS_PER_REQUEST, strict=False):
-            asked_at = timezone.now()
-            _keep(batch, _fetch(batch), asked_at)
-    except KeyRefused as refusal:
-        logger.error(
-            "YouTube video details not fetched: Google refused "
-            "YOUTUBE_DATA_API_KEY (%s)",
-            refusal,
-        )
-    except QuotaExhausted:
-        logger.warning(
-            "YouTube video details not fetched: the YouTube Data API quota "
-            "for today is spent"
-        )
+        raise NotFetched("YOUTUBE_DATA_API_KEY is not set")
+    for batch in batched(video_ids, MAX_IDS_PER_REQUEST, strict=False):
+        asked_at = timezone.now()
+        _keep(batch, _fetch(batch), asked_at)
 
 
 def _fetch(video_ids: Sequence[str]) -> list[dict[str, Any]]:
@@ -181,7 +206,9 @@ def _fetch(video_ids: Sequence[str]) -> list[dict[str, Any]]:
         )
     except requests.exceptions.InvalidHeader:
         # Its message quotes the value.
-        raise KeyRefused("it holds characters no header can carry") from None
+        raise NotFetched(
+            "YOUTUBE_DATA_API_KEY holds characters no header can carry"
+        ) from None
     if response.status_code != HTTPStatus.OK:
         raise _failure(response)
     return response.json()["items"]
@@ -191,17 +218,19 @@ def _failure(response: requests.Response) -> Exception:
     status = response.status_code
     reasons = _reasons(response)
     summary = " ".join([str(status), *sorted(reasons)])
-    if reasons & _QUOTA_REASONS:
-        return QuotaExhausted(summary)
     if reasons & _RATE_REASONS:
-        # A 403 that asks us to wait and try again. Without a response, so
-        # that ``core.retry`` does not read the 403 as final.
+        # It asks us to wait and try again. Without a response, so that
+        # ``core.retry`` does not read a 403 as final.
         return requests.HTTPError(f"YouTube answered {summary}")
+    # A 429 that does not say it is the rate is the day's quota: retrying it
+    # within minutes would only fail.
+    if reasons & _QUOTA_REASONS or status == HTTPStatus.TOO_MANY_REQUESTS:
+        return NotFetched(f"the quota for today is spent ({summary})")
     if (
         status in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN)
-        or _INVALID_KEY_REASON in reasons
+        or reasons & _KEY_REASONS
     ):
-        return KeyRefused(summary)
+        return NotFetched(f"Google refused YOUTUBE_DATA_API_KEY ({summary})")
     return requests.HTTPError(f"YouTube answered {summary}", response=response)
 
 
@@ -231,11 +260,7 @@ def _keep(
     store's blog pages stale (``blog.cache_surfaces``), and a daily run that
     finds nothing new must not. An unchanged row only moves its date.
     """
-    answered = {
-        item["id"]: details
-        for item in items
-        if (details := _details(item)) is not None
-    }
+    answered = _usable(items)
     stored = YouTubeVideo.objects.in_bulk(asked)
     unchanged = []
     for video_id, details in answered.items():
@@ -259,6 +284,55 @@ def _keep(
     ).delete()
 
 
+def _usable(items: Iterable[Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The columns of each answered video a page may describe, by id.
+
+    Each item is judged by itself: one that lacks a field or holds a value
+    the model refuses is left out with a WARNING, and the others are kept.
+    """
+    usable = {}
+    for item in items:
+        video_id = None
+        try:
+            video_id = item["id"]
+            details = _details(item)
+            if details is None:
+                continue
+            YouTubeVideo(
+                video_id=video_id, fetched_at=timezone.now(), **details
+            ).full_clean(validate_unique=False)
+        except ValidationError as error:
+            why = ", ".join(sorted(error.message_dict))
+        except (LookupError, TypeError, ValueError, AttributeError) as error:
+            why = type(error).__name__
+        else:
+            usable[video_id] = details
+            continue
+        # Never YouTube's own text: the names of our columns, or the error's.
+        logger.warning(
+            "YouTube's details of video %r are not usable, it is left out (%s)",
+            video_id,
+            why,
+        )
+    return usable
+
+
+def _storable(text: str) -> str:
+    """``text``, refused with a ``ValueError`` when PostgreSQL cannot hold
+    it: a NUL, or half of a surrogate pair."""
+    if "\0" in text:
+        raise ValueError("a NUL character")
+    text.encode()
+    return text
+
+
+def _instant(value: str) -> datetime:
+    moment = parse_datetime(value)
+    if moment is None or timezone.is_naive(moment):
+        raise ValueError("not a date with its offset")
+    return moment
+
+
 def _details(item: Mapping[str, Any]) -> dict[str, Any] | None:
     """The columns of one answered video, or ``None`` for one a page must not
     describe: its owner does not let other sites play it, it is a broadcast
@@ -274,12 +348,14 @@ def _details(item: Mapping[str, Any]) -> dict[str, Any] | None:
     ):
         return None
     return {
-        "name": snippet["title"],
-        "description": snippet["description"],
+        "name": _storable(snippet["title"]),
+        "description": _storable(snippet["description"]),
         # The largest one: which sizes exist differs per video.
-        "thumbnail_url": max(
-            thumbnails.values(), key=lambda thumbnail: thumbnail["width"]
-        )["url"],
-        "published_at": parse_datetime(snippet["publishedAt"]),
+        "thumbnail_url": _storable(
+            max(thumbnails.values(), key=lambda thumbnail: thumbnail["width"])[
+                "url"
+            ]
+        ),
+        "published_at": _instant(snippet["publishedAt"]),
         "duration": duration,
     }

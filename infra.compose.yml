@@ -11,10 +11,10 @@ services:
     # EVERY database. On 2026-11-02 854 leftover test databases grew
     # the statistics area until a 256 MB segment no longer fit in
     # 512m and a backend crashed ("could not resize shared memory
-    # segment ... No space left on device"). tests/db_lifecycle.py
-    # stops the pile-up; 1g is headroom for the databases that stay.
-    # tmpfs: only what Postgres writes takes memory. Applies on the
-    # next recreate: docker compose up -d --force-recreate db
+    # segment ... No space left on device"). The tests have their own
+    # server since (``test_db`` below); a store is a schema here, with
+    # every table again. tmpfs: only what Postgres writes takes memory.
+    # Applies on the next recreate: docker compose up -d --force-recreate db
     shm_size: 1g
     restart: no
     volumes:
@@ -32,6 +32,41 @@ services:
       POSTGRES_DB: postgres
     ports:
       - "5432:5432"
+    healthcheck:
+      test: [ "CMD-SHELL", "sh -c 'pg_isready -U postgres -d postgres'" ]
+      start_period: 60s
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - grooveshop-backbone
+
+  # The server the test suites run on (tests/settings.py), apart from the
+  # development one: a run builds one database per worker and drops them, and
+  # nothing in them is worth a disk flush. A crash may cost it its data:
+  # recreate it, and the next run builds its databases again. No named
+  # volume, for the same reason.
+  test_db:
+    container_name: grooveshop_test_db
+    image: postgres:18.7-alpine3.23
+    command: >-
+      postgres
+      -c max_locks_per_transaction=256
+      -c fsync=off
+      -c synchronous_commit=off
+      -c full_page_writes=off
+      -c max_connections=200
+      -c shared_buffers=256MB
+    # As for ``db``: a run has a database per worker, each with every table.
+    # tests/db_lifecycle.py stops them from piling up.
+    shm_size: 1g
+    restart: no
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    ports:
+      - "127.0.0.1:5433:5432"
     healthcheck:
       test: [ "CMD-SHELL", "sh -c 'pg_isready -U postgres -d postgres'" ]
       start_period: 60s

@@ -224,6 +224,8 @@ def test_no_identifiers_form(
         assert form.errors["has_no_identifiers"] == [
             "Clear the GTIN and MPN before you tick this box."
         ]
+        # The form's own words alone, never the database constraint's.
+        assert form.non_field_errors() == []
 
 
 def test_no_identifiers_action(product_admin, operator, request_factory):

@@ -395,6 +395,14 @@ class Product(
                 fields=["points_coefficient"], name="product_points_coeff_ix"
             ),
         ]
+        constraints = [
+            # ``clean``, the API and the bulk action refuse this in words.
+            models.CheckConstraint(
+                condition=models.Q(has_no_identifiers=False)
+                | models.Q(gtin="", mpn=""),
+                name="product_no_identifiers_empty",
+            ),
+        ]
 
     def __str__(self):
         return self.safe_translation_getter("name", any_language=True) or ""

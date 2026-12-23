@@ -8107,9 +8107,6 @@ msgstr "Human-readable name for the topic"
 msgid "Human-readable reason for the stock change, when it has no reason code"
 msgstr "Human-readable reason for the stock change, when it has no reason code"
 
-msgid "Hurry — popular items may sell out quickly!"
-msgstr "Hurry — popular items may sell out quickly!"
-
 msgid "I do not want emails about similar products and offers"
 msgstr "I do not want emails about similar products and offers"
 
@@ -21209,6 +21206,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "High Stock (>50)"
 #~ msgstr "High Stock (>50)"
+
+#~ msgid "Hurry — popular items may sell out quickly!"
+#~ msgstr "Hurry — popular items may sell out quickly!"
 
 #~ msgid "ID of the selected PayWay (must be online Stripe)."
 #~ msgstr "ID of the selected PayWay (must be online Stripe)."

@@ -269,6 +269,57 @@ class TestAvailableStockExcludesReservations:
             f"Product2 should have 150 available (200 - 50), got {available2}"
         )
 
+    def test_several_products_at_once_match_one_by_one(
+        self, django_assert_num_queries
+    ):
+        """
+        Test that get_available_stocks answers for each product what
+        get_available_stock does, in one query.
+
+        A cart's own hold is left out only where the caller names it, and an
+        id that names no product is left out of the answer.
+        """
+        held = ProductFactory(stock=10)
+        free = ProductFactory(stock=7)
+        oversold = ProductFactory(stock=1)
+        missing_id = max(held.id, free.id, oversold.id) + 1
+        now = timezone.now()
+        for product, quantity, session_id, minutes, consumed in (
+            (held, 3, "own-cart", 10, False),
+            (held, 2, "another-cart", 10, False),
+            (held, 4, "expired-cart", -10, False),
+            (held, 5, "consumed-cart", 10, True),
+            (oversold, 2, "another-cart", 10, False),
+        ):
+            StockReservation.objects.create(
+                product=product,
+                quantity=quantity,
+                session_id=session_id,
+                expires_at=now + timedelta(minutes=minutes),
+                consumed=consumed,
+            )
+        ids = [held.id, free.id, oversold.id, missing_id]
+
+        with django_assert_num_queries(1):
+            available = StockReservations.get_available_stocks(ids)
+        with django_assert_num_queries(1):
+            for_the_cart = StockReservations.get_available_stocks(
+                ids, exclude_session_id="own-cart"
+            )
+
+        assert available == {held.id: 5, free.id: 7, oversold.id: 0}
+        assert for_the_cart == {held.id: 8, free.id: 7, oversold.id: 0}
+        for session_id, expected in (
+            (None, available),
+            ("own-cart", for_the_cart),
+        ):
+            assert {
+                product_id: StockReservations.get_available_stock(
+                    product_id, exclude_session_id=session_id
+                )
+                for product_id in expected
+            } == expected
+
     def test_available_stock_is_read_only_operation(self):
         """
         Test that get_available_stock does not modify any data.

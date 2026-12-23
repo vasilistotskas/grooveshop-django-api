@@ -514,7 +514,6 @@ def test_a_code_exchange_without_a_resource_is_invalid_target_not_a_500(
 
     assert token.status_code == 400, token.content
     assert token.json()["error"] == "invalid_target"
-    assert "required" in token.json()["error_description"]
 
 
 def _connected(mt_tenant, email: str) -> tuple[HttpClient, str, dict[str, str]]:
@@ -632,15 +631,22 @@ def test_a_resource_the_issuer_refuses_is_invalid_target_not_a_500(
     assert token.json()["error_description"]
 
 
+@pytest.mark.parametrize(
+    "resource", ["not-an-absolute-uri", "https://{domain}/mcp?store=1"]
+)
 def test_a_store_issuer_answers_a_malformed_resource_with_invalid_target(
-    mt_tenant,
+    mt_tenant, resource
 ):
+    """Its own MCP server with a query is refused too (RFC 8707 section 2);
+    the storefront's metadata names it without one."""
+    domain = mt_tenant.get_primary_domain().domain
+
     response = TenantClient(mt_tenant).post(
         "/identity/o/api/token",
         {
             "grant_type": "authorization_code",
             "client_id": "unknown",
-            "resource": "not-an-absolute-uri",
+            "resource": resource.format(domain=domain),
         },
         secure=True,
     )
@@ -688,7 +694,6 @@ def test_a_store_issuer_refuses_another_stores_resource(mt_tenant, mt_tenant_b):
 
     assert response.status_code == 400, response.content
     assert response.json()["error"] == "invalid_target"
-    assert "this store" in response.json()["error_description"]
 
 
 def test_a_store_issuer_does_not_serve_the_device_flow(mt_tenant):

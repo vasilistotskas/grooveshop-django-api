@@ -337,16 +337,20 @@ def offered_lines(cart: Cart) -> list[CartItem]:
     """The lines of *cart* the shopper could order now, in the active
     language (parler fixes a product's language when it is loaded): a
     product withdrawn or short of stock is not offered back."""
-    return [
+    lines = [
         line
         for line in cart.items.select_related("product").prefetch_related(
             "product__translations"
         )
         if line.product.is_purchasable
-        and StockReservations.get_available_stock(
-            line.product_id, exclude_session_id=str(cart.uuid)
-        )
-        >= line.quantity
+    ]
+    available = StockReservations.get_available_stocks(
+        [line.product_id for line in lines], exclude_session_id=str(cart.uuid)
+    )
+    return [
+        line
+        for line in lines
+        if available.get(line.product_id, 0) >= line.quantity
     ]
 
 

@@ -166,9 +166,8 @@ def close_returned_movement(receipt_id: int) -> str:
     then it answers 827 or 828, and the sweep asks again every
     ``MYDATA_RETURN_CLOSE_RETRY_HOURS``. An answer that the movement is
     completed already (826) is the end of it too: an earlier call whose
-    answer was lost, the return receipt itself or the courier closed it.
-    AADE's documentation does not say whether a 10.2 closes the movement by
-    itself, so the note says which of the two answers came.
+    answer was lost, or a close made outside the platform. The return
+    receipt never closes the movement by itself (AADE's sandbox, 2026-12-23).
 
     One call per movement at a time: a claim (``cache.lock``,
     ``MYDATA_SETTLE_CLAIM_SECONDS``) is held from the read of the row across

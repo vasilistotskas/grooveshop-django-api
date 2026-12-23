@@ -14,12 +14,15 @@ from __future__ import annotations
 
 import dataclasses
 from contextlib import ExitStack, contextmanager
+from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 from typing import Self
 from unittest import mock
 from xml.etree.ElementTree import fromstring
+from xml.sax.saxutils import escape
 
+from django.utils import timezone
 from extra_settings.models import Setting
 
 from order.accounting.mydata.config import MyDataConfig
@@ -133,6 +136,53 @@ def registered(invoice):
     return invoice
 
 
+def _refusal(*errors: str) -> bytes:
+    """A refusal of ``SendInvoices`` in the shape AADE's sandbox sends it:
+    the ``ResponseDoc`` escaped inside a ``<string>``."""
+    inner = (
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<ResponseDoc xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+        'xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n'
+        "  <response>\n    <index>1</index>\n"
+        "    <statusCode>ValidationError</statusCode>\n    <errors>\n"
+        f"{''.join(errors)}    </errors>\n  </response>\n</ResponseDoc>"
+    )
+    return (
+        '<string xmlns="http://schemas.microsoft.com/2003/10/Serialization/">'
+        f"{escape(inner)}</string>"
+    ).encode()
+
+
+def _error(code: str, message: str) -> str:
+    return (
+        f"      <error>\n        <message>{message}</message>\n"
+        f"        <code>{code}</code>\n      </error>\n"
+    )
+
+
+#: What AADE's sandbox answered on 2026-12-23 to a 10.2 that said why and
+#: between which addresses the goods moved, and to one issued the day before.
+RETURN_WITH_A_MOVEMENT_REFUSED = _refusal(
+    _error("205", "MovePurpose is forbidden for this invoice type "),
+    _error(
+        "205", "otherDeliveryNoteHeader is forbidden for this invoice type "
+    ),
+)
+RETURN_ISSUED_ON_ANOTHER_DAY_REFUSED = _refusal(
+    _error("238", "IssueDate is invalid, it must be equal with current date")
+)
+
+
+def _refusal_of_a_return(sent: SimpleNamespace) -> bytes | None:
+    if sent.invoice_type != "10.2":
+        return None
+    if sent.move_purpose is not None or sent.has_places:
+        return RETURN_WITH_A_MOVEMENT_REFUSED
+    if sent.issue_date != timezone.localdate():
+        return RETURN_ISSUED_ON_ANOTHER_DAY_REFUSED
+    return None
+
+
 def _doc(xml_bytes: bytes) -> SimpleNamespace:
     root = fromstring(xml_bytes)
     invoice = root.find(f"{AADE_NS}invoice")
@@ -145,6 +195,9 @@ def _doc(xml_bytes: bytes) -> SimpleNamespace:
     summary = invoice.find(f"{AADE_NS}invoiceSummary")
     return SimpleNamespace(
         xml=xml_bytes,
+        issue_date=date.fromisoformat(text(header, "issueDate")),
+        move_purpose=text(header, "movePurpose"),
+        has_places=header.find(f"{AADE_NS}otherDeliveryNoteHeader") is not None,
         is_delivery_note=text(header, "isDeliveryNote") == "true",
         transmission_failure=text(invoice, "transmissionFailure"),
         invoice_type=text(header, "invoiceType"),
@@ -183,6 +236,9 @@ class FakeAade:
 
     ``lose_cancel_answers=True`` registers each cancel and then loses the
     answer (a ``MyDataTransportError``), as a dropped connection does.
+
+    A return receipt (10.2) is refused for what AADE's sandbox refused it
+    for on 2026-12-23 (:func:`_refusal_of_a_return`), in the same words.
 
     ``ConfirmDeliveryReturn`` closes the movement of the QR address it is
     given, and answers a second one with error 826, as AADE documents.
@@ -238,7 +294,11 @@ class FakeAade:
             patch.stop()
 
     def _send(self, xml_bytes: bytes) -> bytes:
-        self.sent.append(_doc(xml_bytes))
+        sent = _doc(xml_bytes)
+        refusal = _refusal_of_a_return(sent)
+        if refusal is not None:
+            return refusal
+        self.sent.append(sent)
         mark = self._next
         self._next += 1
         self.marks.append(mark)

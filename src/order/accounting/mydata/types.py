@@ -81,8 +81,6 @@ CLASSIFICATION_CATEGORY_MOVEMENT = "category3"
 # 1 = «Τεμάχια»). The address lengths AADE's ``AddressType`` allows are
 # applied where the block is built (``order.accounting.movement``).
 MOVE_PURPOSE_SALE = 1
-# «Επιστροφή» (annex 8.14): the goods of a parcel that came back.
-MOVE_PURPOSE_RETURN = 5
 # Why a 10.2 is issued (annex 8.24): «ΔΠΠ - ΜΗ/ΜΕΡΙΚΗ ΠΑΡΑΔΟΣΗ». Mandatory on
 # the type (§5.3, note 20).
 RECEIVING_NOTE_PURPOSE_NOT_DELIVERED = 6

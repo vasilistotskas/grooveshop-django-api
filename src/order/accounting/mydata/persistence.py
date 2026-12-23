@@ -6,6 +6,7 @@ silence, and its cancellation. Every write re-reads the row under its lock.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 from enum import Enum
 from typing import Any
 
@@ -176,11 +177,13 @@ def persist_submission_intent(
     invoice_type: str,
     series: str,
     aa: int,
+    issue_date: date,
     config: MyDataConfig,
     movement: dict[str, Any] | None = None,
     verdict: MarkLookup | None = None,
 ) -> SendClaim:
-    """Lock + save the identity fields before the HTTP round-trip, and a
+    """Lock + save the identity fields before the HTTP round-trip (the issue
+    date among them: the uid holds it, and a return receipt's moves), and a
     receipt's movement indication with them (``Invoice.movement``, ``{}``
     for one sent plain), so the PDF registered after it prints what AADE
     received.
@@ -240,6 +243,7 @@ def persist_submission_intent(
         locked.mydata_invoice_type = invoice_type
         locked.mydata_series = series
         locked.mydata_aa = aa
+        locked.issue_date = issue_date
         locked.mydata_status = MyDataStatus.SUBMITTED
         if locked.mydata_submitted_at is None:
             locked.mydata_submitted_at = now
@@ -259,6 +263,7 @@ def persist_submission_intent(
             "mydata_invoice_type",
             "mydata_series",
             "mydata_aa",
+            "issue_date",
             "mydata_status",
             "mydata_submitted_at",
             "mydata_sent_at",
@@ -278,6 +283,7 @@ def persist_submission_intent(
     invoice.mydata_invoice_type = invoice_type
     invoice.mydata_series = series
     invoice.mydata_aa = aa
+    invoice.issue_date = issue_date
     invoice.mydata_status = MyDataStatus.SUBMITTED
     invoice.mydata_sent_at = locked.mydata_sent_at
     invoice.mydata_send_deadline = locked.mydata_send_deadline

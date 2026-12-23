@@ -27,14 +27,17 @@ Error handling:
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from django.conf import settings
 from django.utils import timezone
 from xmlschema import XMLSchemaValidationError
 
-from order.accounting.movement import receipt_movement
+from order.accounting.movement import (
+    receipt_movement,
+    refused_for_its_content,
+)
 from order.accounting.mydata import config as mydata_config
 from order.accounting.mydata.builder import (
     build_credit_xml,
@@ -72,7 +75,7 @@ from order.accounting.mydata.types import (
     MarkLookup,
 )
 from order.accounting.mydata.validator import validate_invoice_doc
-from order.models.invoice import Invoice
+from order.models.invoice import Invoice, MyDataStatus
 from order.models.retail_credit import RetailCredit
 from order.models.return_receipt import ReturnReceipt
 from shipping.interfaces import PickupPointUnknown
@@ -197,6 +200,7 @@ def submit_document(invoice: Any) -> ResponseRow | None:
             invoice_type=built.invoice_type,
             series=built.series,
             aa=built.aa,
+            issue_date=built.issue_date,
             movement=movement,
             verdict=verdict,
             config=config,
@@ -350,6 +354,27 @@ def _registered_moments_ago(document: Any) -> bool:
     )
 
 
+def return_issue_date(
+    receipt: ReturnReceipt, *, nothing_registered: bool
+) -> date:
+    """The issue date *receipt* is sent with: today, for AADE takes a 10.2
+    only on its issue date (error 238, its sandbox, 2026-12-23), and one it
+    never registered was issued to nobody.
+
+    The date is part of the uid, so one that may be registered as it was
+    sent keeps its own until AADE answers or lists nothing under it
+    (*nothing_registered*): the rule a receipt's movement date follows
+    (``movement.receipt_movement``). Sent with a past date meanwhile it is
+    refused, and stays undecided for the sweep's next lookup."""
+    if (
+        receipt.mydata_status == MyDataStatus.NOT_SENT
+        or nothing_registered
+        or refused_for_its_content(receipt)
+    ):
+        return timezone.localdate()
+    return receipt.issue_date
+
+
 def _build_document(
     invoice: Any, *, config: Any, issuer_vat: str, nothing_registered: bool
 ):
@@ -370,6 +395,9 @@ def _build_document(
     if isinstance(invoice, ReturnReceipt):
         return build_return_xml(
             invoice,
+            issue_date=return_issue_date(
+                invoice, nothing_registered=nothing_registered
+            ),
             issuer_vat=issuer_vat,
             issuer_country="GR",
             branch=config.issuer_branch,

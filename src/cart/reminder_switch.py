@@ -18,6 +18,8 @@ from core import store_settings
 from emails import send
 
 REMINDER_EMAIL = "cart.checkout_abandoned"
+#: The email that tells a guest of their consent before any reminder.
+NOTICE_EMAIL = "cart.reminder_consent_notice"
 HOURS_SETTING = "CHECKOUT_ABANDONMENT_REMINDER_HOURS"
 
 #: How long an address a guest typed waits for another sequence, unless it

@@ -228,7 +228,11 @@ EXTRA_SETTINGS_DEFAULTS = [
             "recorded for it until it does. The emails go out once an hour "
             "and stop when the shopper orders. Only an account with an "
             "earlier purchase gets them, or a guest who ticked the box at "
-            "the checkout, and nobody who opted out of marketing email."
+            "the checkout, and nobody who opted out of marketing email. That "
+            "guest is first sent an email that tells them so, about an hour "
+            "after they left, and gets no reminder in the 12 hours after it: "
+            "an earlier step waits, and of the steps that waited the latest "
+            "goes out alone."
         ),
     },
     {

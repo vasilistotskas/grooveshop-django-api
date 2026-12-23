@@ -599,6 +599,28 @@ def holds_active_newsletter_subscription(
     )
 
 
+def has_confirmed_newsletter(address: str) -> bool:
+    """Whether *address* holds a newsletter subscription it confirmed by the
+    link emailed to it: the proof that whoever reads it asked.
+
+    The row names the address its form was given. One that an account took
+    over counts while the account still has that address: confirmed again, its
+    link went to the account's."""
+    return (
+        UserSubscription.objects.filter(
+            email__same_mailbox=address,
+            topic__category=SubscriptionTopic.TopicCategory.NEWSLETTER,
+            status=Status.ACTIVE,
+            confirmed_at__isnull=False,
+        )
+        .filter(
+            models.Q(user__isnull=True)
+            | models.Q(user__email__same_mailbox=address)
+        )
+        .exists()
+    )
+
+
 #: The topic a store starts with, so the newsletter band that the
 #: default page layout carries has something to subscribe to. Written in
 #: every storefront language; the merchant renames or retires it in the

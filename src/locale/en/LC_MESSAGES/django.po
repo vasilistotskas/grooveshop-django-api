@@ -2213,6 +2213,12 @@ msgstr "At most %(max)d gift cards per order."
 msgid "At most %(n)s items per event."
 msgstr "At most %(n)s items per event."
 
+#, python-format
+msgid "At most %(n)s reminder is sent."
+msgid_plural "At most %(n)s reminders are sent."
+msgstr[0] "At most %(n)s reminder is sent."
+msgstr[1] "At most %(n)s reminders are sent."
+
 msgid "Attach"
 msgstr "Attach"
 
@@ -2466,6 +2472,9 @@ msgstr "Bearer token the agent platform uses on this tenant's /acp/* checkout su
 
 msgid "Before"
 msgstr "Before"
+
+msgid "Before the first reminder, the store sends you an email that tells you of this consent and has a link for withdrawing it at once. It is not sent if you have already confirmed a newsletter subscription with the same address."
+msgstr "Before the first reminder, the store sends you an email that tells you of this consent and has a link for withdrawing it at once. It is not sent if you have already confirmed a newsletter subscription with the same address."
 
 msgid "Benefit"
 msgstr "Benefit"
@@ -3582,6 +3591,9 @@ msgstr "Checkout reminder consent"
 
 msgid "Checkout reminder consents"
 msgstr "Checkout reminder consents"
+
+msgid "Checkout reminders"
+msgstr "Checkout reminders"
 
 msgid "Checkout started, awaiting payment"
 msgstr "Checkout started, awaiting payment"
@@ -8046,6 +8058,9 @@ msgstr "How the payout was accounted for (the off-system sale, the invoice, the 
 msgid "How the payout was accounted for (the off-system sale, the invoice, the line of the ACS report). Kept on the payout."
 msgstr "How the payout was accounted for (the off-system sale, the invoice, the line of the ACS report). Kept on the payout."
 
+msgid "How the store uses personal data:"
+msgstr "How the store uses personal data:"
+
 msgid "How to complete your payment"
 msgstr "How to complete your payment"
 
@@ -8199,6 +8214,9 @@ msgstr "Idle for 7+ days"
 msgid "Idle for up to 7 days"
 msgstr "Idle for up to 7 days"
 
+msgid "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
+msgstr "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
+
 msgid "If it was you, you can sign up for an account using the link below."
 msgstr "If it was you, you can sign up for an account using the link below."
 
@@ -8275,6 +8293,9 @@ msgstr "If you shop without an account and a reminder was sent to you, the proof
 
 msgid "If you shop without an account: only if you tick the box for these reminders at the checkout, that is only with your consent (Article 6(1)(a) GDPR and Article 11(1) of Greek Law 3471/2006). The box is optional, you find it unticked, and your order does not depend on it."
 msgstr "If you shop without an account: only if you tick the box for these reminders at the checkout, that is only with your consent (Article 6(1)(a) GDPR and Article 11(1) of Greek Law 3471/2006). The box is optional, you find it unticked, and your order does not depend on it."
+
+msgid "If you ticked the box yourself and want the reminders, you do not need to do anything."
+msgstr "If you ticked the box yourself and want the reminders, you do not need to do anything."
 
 msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 msgstr "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
@@ -10315,6 +10336,12 @@ msgstr "Node path"
 msgid "None"
 msgstr "None"
 
+#, python-format
+msgid "None is sent later than %(days)s day after the last visit to the checkout, and the store then deletes the address it kept for them."
+msgid_plural "None is sent later than %(days)s days after the last visit to the checkout, and the store then deletes the address it kept for them."
+msgstr[0] "None is sent later than %(days)s day after the last visit to the checkout, and the store then deletes the address it kept for them."
+msgstr[1] "None is sent later than %(days)s days after the last visit to the checkout, and the store then deletes the address it kept for them."
+
 msgid "Normal Priority"
 msgstr "Normal Priority"
 
@@ -10439,6 +10466,9 @@ msgstr "Nothing to issue"
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Nothing was saved. Fix the marked texts."
+
+msgid "Notice of consent to checkout reminders"
+msgstr "Notice of consent to checkout reminders"
 
 msgid "Notification"
 msgstr "Notification"
@@ -10588,6 +10618,10 @@ msgstr "Office"
 
 msgid "On"
 msgstr "On"
+
+#, python-format
+msgid "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
+msgstr "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
 
 msgid "On Sale (>0%)"
 msgstr "On Sale (>0%)"
@@ -12331,6 +12365,9 @@ msgstr "Prior Price"
 msgid "Priority"
 msgstr "Priority"
 
+msgid "Privacy Policy"
+msgstr "Privacy Policy"
+
 msgid "Private Metadata"
 msgstr "Private Metadata"
 
@@ -12801,6 +12838,9 @@ msgstr "RATE YOUR PURCHASE"
 
 msgid "RECEIPT (Α.Λ.Π., Tier A — retail) or INVOICE (Τιμολόγιο Πώλησης, Tier B — B2B). Selecting INVOICE requires a valid ``billing_vat_id``."
 msgstr "RECEIPT (Α.Λ.Π., Tier A — retail) or INVOICE (Τιμολόγιο Πώλησης, Tier B — B2B). Selecting INVOICE requires a valid ``billing_vat_id``."
+
+msgid "REMINDERS ABOUT YOUR CART"
+msgstr "REMINDERS ABOUT YOUR CART"
 
 msgid "RETAIL CREDIT RECEIPT"
 msgstr "RETAIL CREDIT RECEIPT"
@@ -14429,6 +14469,9 @@ msgstr "Sent once to a customer who asked to hear when a product is available ag
 
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Sent once to a customer who asked to hear when a product reaches their target price."
+
+msgid "Sent once to a guest who ticked the box for reminders at the checkout and left without ordering, before any reminder. It says that this consent was given and has a link that withdraws it. The law asks for it, so it cannot be switched off while the store sends reminders."
+msgstr "Sent once to a guest who ticked the box for reminders at the checkout and left without ordering, before any reminder. It says that this consent was given and has a link that withdraws it. The law asks for it, so it cannot be switched off while the store sends reminders."
 
 msgid "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 msgstr "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
@@ -17126,6 +17169,9 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
 
+msgid "The store also keeps when it sent you the email about your consent."
+msgstr "The store also keeps when it sent you the email about your consent."
+
 msgid "The store does not use cookies or similar technologies of third parties at the moment."
 msgstr "The store does not use cookies or similar technologies of third parties at the moment."
 
@@ -17420,6 +17466,10 @@ msgstr "This action is temporarily unavailable. Try again shortly."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "This address has unsubscribed from these emails, so the alert could not be delivered."
+
+#, python-brace-format
+msgid "This address was given for cart reminders — {site_name}"
+msgstr "This address was given for cart reminders — {site_name}"
 
 msgid "This app did not name a store you can connect it to."
 msgstr "This app did not name a store you can connect it to."
@@ -17896,6 +17946,9 @@ msgstr "Token hash"
 
 msgid "Told at"
 msgstr "Told at"
+
+msgid "Told of the consent at"
+msgstr "Told of the consent at"
 
 msgid "Tone is required for every language the store serves."
 msgstr "Tone is required for every language the store serves."
@@ -18991,6 +19044,9 @@ msgstr "Voucher request with an unknown outcome"
 msgid "WE MISS YOU! - %(site_name)s"
 msgstr "WE MISS YOU! - %(site_name)s"
 
+msgid "WHAT THE CONSENT IS FOR"
+msgstr "WHAT THE CONSENT IS FOR"
+
 msgid "WHAT YOU'LL RECEIVE"
 msgstr "WHAT YOU'LL RECEIVE"
 
@@ -19180,6 +19236,9 @@ msgstr "What the AI app asked for, kept while the proposal waits for a decision 
 msgid "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
 msgstr "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
 
+msgid "What the consent is for"
+msgstr "What the consent is for"
+
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 
@@ -19252,6 +19311,9 @@ msgstr "When ACS was last asked about this shipment."
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 
+msgid "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
+msgstr "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
+
 msgid "When enabled, customers can subscribe to a one-time email when this product's price drops below a target. Disabled by default — admins opt products in per SKU."
 msgstr "When enabled, customers can subscribe to a one-time email when this product's price drops below a target. Disabled by default — admins opt products in per SKU."
 
@@ -19305,6 +19367,9 @@ msgstr "When the decision last took its current value. A receipt issued after it
 
 msgid "When the earliest send AADE has not decided began: it may hold the document from then on. Kept through later errors, cleared when AADE answers a send (registered, or 228) or a lookup finds the document or finds nothing."
 msgstr "When the earliest send AADE has not decided began: it may hold the document from then on. Kept through later errors, cleared when AADE answers a send (registered, or 228) or a lookup finds the document or finds nothing."
+
+msgid "When the email that tells the guest of this consent was sent. No reminder goes out before it."
+msgstr "When the email that tells the guest of this consent was sent. No reminder goes out before it."
 
 msgid "When the export can no longer be downloaded."
 msgstr "When the export can no longer be downloaded."
@@ -19569,6 +19634,9 @@ msgstr "With your consent: the pages you view, an identifier of your device and,
 
 msgid "Withdraw from an order"
 msgstr "Withdraw from an order"
+
+msgid "Withdraw the consent"
+msgstr "Withdraw the consent"
 
 msgid "Withdrawal"
 msgstr "Withdrawal"

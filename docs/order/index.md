@@ -27,6 +27,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 5.2 | [`shipping-boxnow.md`](shipping-boxnow.md) | `src/shipping_boxnow/`: parcels, the webhook, the cancel rule, compartment sizes |
 | 5.5 | [`shipping-zones.md`](shipping-zones.md) | where a store delivers: `ShippingZone` (a whole country or some regions), which zone prices a destination, the served regions and the refusals, the admin rules |
 | 6 | [`emails-and-notifications.md`](emails-and-notifications.md) | an order email or a live toast: triggers, locale, suppression, marketing unsubscribe, account emails |
+| 6 | [`checkout-reminder-notice.md`](checkout-reminder-notice.md) | the email that tells a guest they agreed to checkout reminders, before any of them (§6.8): when it leaves, how long the reminder waits, who gets none; the law behind the reminders |
 | 7, 7.1, 7.1.0 to 7.1.2 | [`cancel.md`](cancel.md) | cancelling an order: every path, the payment hold and its sweep, asking the courier first (a customer) or after the commit (staff) |
 | 7.2, first half | [`refunds.md`](refunds.md) | what a refund returns: the paths, value-based refunds, refund by lines, restock, cash on delivery |
 | 7.2, second half | [`refund-execution.md`](refund-execution.md) | how `refund_order` runs: the plan from the ledger, attempts and idempotency keys, reconciliation, provider statuses, the `order_refunded` contract |

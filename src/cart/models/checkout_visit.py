@@ -75,6 +75,7 @@ class CheckoutVisitQuerySet(models.QuerySet["CheckoutVisit"]):
             sequence=UUID4(),
             last_step_hours=0,
             last_sent_at=None,
+            informed_at=None,
             updated_at=timezone.now(),
         )
 
@@ -145,6 +146,15 @@ class CheckoutVisit(ReminderConsentModel):
     )
     address_hash = models.CharField(
         _("Address hash"), max_length=64, blank=True, default="", db_default=""
+    )
+    informed_at = models.DateTimeField(
+        _("Told of the consent at"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the email that tells the guest of this consent was sent. "
+            "No reminder goes out before it."
+        ),
     )
 
     objects = CheckoutVisitQuerySet.as_manager()

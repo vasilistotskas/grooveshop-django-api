@@ -499,6 +499,7 @@ def compile_user_data(user) -> dict[str, Any]:
         {
             "checkout_at": _iso(visit.checkout_at),
             "last_reminder_at": _iso(visit.last_sent_at),
+            "told_of_consent_at": _iso(visit.informed_at),
             "email": visit.email,
             **_reminder_consent(visit),
         }

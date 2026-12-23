@@ -1,8 +1,8 @@
 """Beat-driven order sweeps, fanned out per store."""
 
 import logging
-from collections.abc import Callable
-from datetime import timedelta
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from smtplib import SMTPException
 from typing import Literal
 
@@ -12,7 +12,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from requests import RequestException
 
-from cart import checkout_reminder, reminder_switch
+from cart import checkout_reminder, consent_notice, reminder_switch
 from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
@@ -601,6 +601,33 @@ def finish_pending_shipment_cancels(
     return {"finished": finished, "still_pending": still_pending}
 
 
+def _log_cart_mail_failure(what: str, cart_id: int, error: Exception) -> None:
+    """A relay's refusal quotes the address, and ``send_email`` has logged it
+    without: a traceback only for our own failure."""
+    logger.error(
+        "%s for cart %s failed: %s",
+        what,
+        cart_id,
+        describe_failure(error),
+        exc_info=not isinstance(error, (SMTPException, RequestException)),
+    )
+
+
+def _tell_guests_of_their_consent(hours: Sequence[int], now: datetime) -> int:
+    """Send the emails of ``cart.consent_notice`` due now; how many left. One
+    cart's failure never keeps the email from the next: the next hourly run is
+    its next attempt."""
+    told = 0
+    for cart_id in consent_notice.carts_to_tell(hours, now):
+        try:
+            told += consent_notice.tell_guest(cart_id, hours, now)
+        except Exception as error:
+            _log_cart_mail_failure("Consent notice", cart_id, error)
+    if told:
+        logger.info("Told %s guests of their consent to reminders", told)
+    return told
+
+
 @celery_app.task(
     name="order.tasks.send_checkout_abandonment_emails",
     base=MonitoredTask,
@@ -610,7 +637,9 @@ def finish_pending_shipment_cancels(
     retry_jitter=True,
 )
 def send_checkout_abandonment_emails() -> int:
-    """Send the checkout reminders due now; returns how many went out.
+    """Send the checkout reminders due now, after the emails that tell guests
+    of the consent a reminder needs (:func:`_tell_guests_of_their_consent`);
+    returns how many emails went out.
 
     ``cart.checkout_reminder`` decides which cart is due which of the
     store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
@@ -624,6 +653,7 @@ def send_checkout_abandonment_emails() -> int:
     if not hours:
         return 0
     now = timezone.now()
+    told = _tell_guests_of_their_consent(hours, now)
     sent = 0
     for cart_id in checkout_reminder.carts_to_check(hours, now):
         due = None
@@ -639,16 +669,7 @@ def send_checkout_abandonment_emails() -> int:
                 )
             )
         except Exception as error:
-            # A relay's refusal quotes the address, and ``send_email`` has
-            # logged it without: a traceback only for our own failure.
-            logger.error(
-                "Checkout reminder for cart %s failed: %s",
-                cart_id,
-                describe_failure(error),
-                exc_info=not isinstance(
-                    error, (SMTPException, RequestException)
-                ),
-            )
+            _log_cart_mail_failure("Checkout reminder", cart_id, error)
             if due is None:
                 continue
             if not is_permanent_failure(error):
@@ -659,7 +680,7 @@ def send_checkout_abandonment_emails() -> int:
         sent += went_out
     if sent:
         logger.info("Sent %s checkout-abandonment emails", sent)
-    return sent
+    return told + sent
 
 
 @celery_app.task(

@@ -1,0 +1,17 @@
+{% load i18n %}{% trans "REMINDERS ABOUT YOUR CART" %}
+
+{% blocktrans with when=consented_at|date:"DATETIME_FORMAT" site_name=SITE_NAME %}On {{ when }}, on the checkout page of {{ site_name }}, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it.{% endblocktrans %}
+
+{% trans "WHAT THE CONSENT IS FOR" %}
+{% trans "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart." %}
+{% blocktrans count n=reminders %}At most {{ n }} reminder is sent.{% plural %}At most {{ n }} reminders are sent.{% endblocktrans %} {% blocktrans count days=days %}None is sent later than {{ days }} day after the last visit to the checkout, and the store then deletes the address it kept for them.{% plural %}None is sent later than {{ days }} days after the last visit to the checkout, and the store then deletes the address it kept for them.{% endblocktrans %}
+
+{% trans "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address." %}
+{% trans "Withdraw the consent" %}: {{ withdraw_url }}
+
+{% trans "If you ticked the box yourself and want the reminders, you do not need to do anything." %}
+
+{{ SITE_NAME }}
+{% if INFO_EMAIL %}{{ INFO_EMAIL }}
+{% endif %}
+{% trans "How the store uses personal data:" %} {{ privacy_url }}

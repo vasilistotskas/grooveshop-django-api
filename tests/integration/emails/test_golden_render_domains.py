@@ -36,6 +36,7 @@ from b2b.tasks import (
 )
 from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
+from cart.models import CheckoutVisit
 from contact.factories import ContactFactory, FeedbackFactory
 from contact.models import FeedbackCategory
 from contact.tasks import (
@@ -64,6 +65,7 @@ from tests.utils.checkout_reminders import (
     bought_before,
     left_checkout,
     set_reminder_hours,
+    tick,
 )
 from tests.utils.golden import assert_golden, snapshot
 from tests.utils.staff import (
@@ -512,6 +514,20 @@ class TestMarketingEmails:
         assert send_checkout_abandonment_emails.run() == 1
 
         assert_sent("cart_checkout_abandoned", language)
+
+    def test_reminder_consent_notice(self, language):
+        set_reminder_hours(1, 24)
+        cart = CartFactory(user=None, num_cart_items=0)
+        assert tick(cart, email=CUSTOMER_INBOX).status_code == 204
+        visit = left_checkout(cart, hours_ago=1)
+        CheckoutVisit.objects.filter(pk=visit.pk).update(
+            consented_at=NOW, language=language
+        )
+        mail.outbox.clear()
+
+        assert send_checkout_abandonment_emails.run() == 1
+
+        assert_sent("cart_reminder_consent_notice", language)
 
 
 def timezone_ago(*, hours: int) -> datetime:

@@ -28,7 +28,6 @@ from cart.tasks import purge_ended_checkout_visits
 from cart.throttles import CheckoutReminderThrottle
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailLog, EmailOptOut
-from emails.services import set_switch
 from order.checkout.service import CheckoutService
 from order.factories.order import OrderFactory
 from order.tasks.periodic import send_checkout_abandonment_emails
@@ -42,18 +41,18 @@ from tests.utils.checkout_quote import (
     _post_quote,
 )
 from tests.utils.checkout_reminders import (
+    ADDRESS,
+    SENTENCE,
+    URL,
     assert_only_the_tick_is_kept,
     left_checkout,
     set_reminder_hours,
+    tick,
+    told_of_consent,
+    untick,
 )
 from tests.utils.concurrency import in_thread, race
 from tests.utils.legal import checkout_acceptance
-from tests.utils.staff import (
-    bind_store_tenant,
-    store_staff,
-    store_tenant,
-    unbind_store_tenant,
-)
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
@@ -61,9 +60,6 @@ from user.services.subscription import set_address_preferences
 
 pytestmark = pytest.mark.django_db
 
-URL = "/api/v1/cart/checkout-reminder"
-ADDRESS = "guest@example.com"
-SENTENCE = "Send me news, offers and a reminder about my cart by email."
 SHOP = "https://shop.example"
 SECONDS = 30
 
@@ -80,53 +76,14 @@ def cart():
     return Cart.objects.create()
 
 
-@pytest.fixture
-def store():
-    """A store of its own: this suite's schema is ``public``, where an
-    opt-out is the platform's and touches no cart."""
-    tenant = store_tenant("reminder_store", default_locale="en")
-    previous = bind_store_tenant(tenant)
-    yield tenant
-    unbind_store_tenant(previous)
-
-
-@pytest.fixture
-def switch_reminders_off(store):
-    """Turn the reminder off on the store's emails page: the switches are
-    cached per the store row's generation."""
-    staff = store_staff(store, is_superuser=True)
-
-    def switch_off() -> None:
-        set_switch(staff, REMINDER_EMAIL, enabled=False)
-        # The next request or task reads the store anew.
-        store.refresh_from_db()
-
-    return switch_off
-
-
-def tick(cart: Cart, client: APIClient | None = None, **changes):
-    return (client or APIClient()).post(
-        URL,
-        {
-            "email": ADDRESS,
-            "consent": True,
-            "consentText": SENTENCE,
-            **changes,
-        },
-        format="json",
-        HTTP_X_CART_ID=str(cart.uuid),
-        HTTP_X_LANGUAGE="en",
-    )
-
-
-def untick(cart: Cart, client: APIClient | None = None):
-    return (client or APIClient()).delete(URL, HTTP_X_CART_ID=str(cart.uuid))
-
-
 def leave(cart: Cart, *, hours_ago: float = 2, **changes) -> CheckoutVisit:
-    """The guest ticks the box and leaves."""
+    """The guest ticks the box, leaves and was told of the consent
+    (``test_reminder_consent_notice.py``) long enough ago."""
     assert tick(cart, **changes).status_code == 204
-    return left_checkout(cart, hours_ago=hours_ago)
+    visit = left_checkout(cart, hours_ago=hours_ago)
+    if visit.email:
+        told_of_consent(visit)
+    return visit
 
 
 def run() -> int:
@@ -459,6 +416,7 @@ class TestTheReminders:
         visit = CheckoutVisit.objects.get()
         assert visit.sequence != before
         assert (visit.last_step_hours, visit.last_sent_at) == (0, None)
+        assert visit.informed_at is None
 
     @pytest.mark.parametrize("type_key", [REMINDER_EMAIL, EVERY_MARKETING_TYPE])
     def test_an_opt_out_deletes_the_address_at_once(

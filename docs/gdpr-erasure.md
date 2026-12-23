@@ -46,7 +46,8 @@ A guest who ticked the checkout's marketing box left an address and a consent on
 their cart's `cart.CheckoutVisit`
 ([§6.8](order/emails-and-notifications.md)). The export lists the visits of the
 account's cart and of guest carts that hold one of its verified addresses
-(`checkout_visits`), and the erasure deletes them. Both cover the proof kept of a
+(`checkout_visits`, with when the guest was told of the consent), and the erasure
+deletes them. Both cover the proof kept of a
 consent a reminder went out under too (`checkout_reminder_consents`), found by
 the address's keyed hash.
 

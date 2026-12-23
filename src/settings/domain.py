@@ -173,6 +173,26 @@ REVIEW_REQUEST_CATCH_UP_DAYS = int(getenv("REVIEW_REQUEST_CATCH_UP_DAYS", "3"))
 CHECKOUT_REMINDER_CATCH_UP_HOURS = int(
     getenv("CHECKOUT_REMINDER_CATCH_UP_HOURS", "24")
 )
+# A guest who ticked the checkout's reminder box is first told so by email
+# (``cart.consent_notice``): once this long passed since they were last at the
+# checkout, so that whoever orders within minutes never gets it. The task runs
+# hourly, so it leaves up to an hour later.
+CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES = int(
+    getenv("CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES", "30")
+)
+# The least time between that email and the guest's first reminder, to read it
+# and withdraw: 12 hours, so an email of the evening is there the next morning
+# before a reminder is. Less than CHECKOUT_REMINDER_CATCH_UP_HOURS, or a store
+# whose only step is an early one could never remind a guest.
+CHECKOUT_REMINDER_AFTER_NOTICE_HOURS = int(
+    getenv("CHECKOUT_REMINDER_AFTER_NOTICE_HOURS", "12")
+)
+# How many of those emails one address gets in the time it rests between two
+# sequences of reminders (``GUEST_SEQUENCE_REST``), unless it ordered since:
+# nobody confirmed the address, and it can be typed into any number of carts.
+CHECKOUT_REMINDER_NOTICES_PER_ADDRESS = int(
+    getenv("CHECKOUT_REMINDER_NOTICES_PER_ADDRESS", "3")
+)
 # How long a guest order's uuid opens it (``Order.opens_for_guest``): long
 # enough to pay, see the confirmation and follow a delivery. Store staff and a
 # signed-in owner are not limited by it.

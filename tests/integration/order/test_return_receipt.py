@@ -690,8 +690,13 @@ class TestWhenAadeRefusesOrDoesNotAnswer:
         assert receipt.mydata_error_code == "205"
         assert (
             f"myDATA rejected {receipt.return_number}: 205 MovePurpose is "
+            "forbidden for this invoice type; 205 otherDeliveryNoteHeader is "
             "forbidden for this invoice type"
         ) in order_notes(order)
+        assert receipt.mydata_error_message == (
+            "MovePurpose is forbidden for this invoice type; 205 "
+            "otherDeliveryNoteHeader is forbidden for this invoice type"
+        )
         assert aade.close_asked == []
 
         # Staff press the order's action again, once it is dealt with.
@@ -786,8 +791,8 @@ class TestClosingTheMovement:
     def test_a_movement_closed_already_is_closed_and_the_note_says_so(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
-        """Whether a 10.2 closes the movement by itself is not in AADE's
-        documentation: the note tells the two answers apart."""
+        """An earlier close whose answer was lost, or one made outside the
+        platform: the note tells the two answers apart."""
         order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
         aade.close_refusals = ["826"]
 

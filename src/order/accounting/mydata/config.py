@@ -149,18 +149,23 @@ class MyDataConfig:
         return not self.unmet()
 
     @property
+    def request_window(self) -> timedelta:
+        """How long one request to AADE lasts at most: :class:`MyDataClient`
+        gives up after ``request_timeout_seconds`` to connect and as long
+        again for AADE's answer to start."""
+        return timedelta(seconds=2 * self.request_timeout_seconds)
+
+    @property
     def send_window(self) -> timedelta:
         """How long after it began a send to AADE may still register: the
-        one rule for whether a send has ended. :class:`MyDataClient` gives
-        up after ``request_timeout_seconds`` to connect and as long again
-        for AADE's answer to start, and ``MYDATA_RETRY_AFTER_MINUTES``
-        past that is the margin in which nothing is concluded of it (AADE
+        one rule for whether a send has ended. The request itself takes
+        :attr:`request_window`, and ``MYDATA_RETRY_AFTER_MINUTES`` past
+        that is the margin in which nothing is concluded of it (AADE
         may finish a request whose client gave up, and its worker may still
         be recording the answer). Within it a send with no answer on record
         is in flight, and a lookup that finds nothing does not decide it."""
-        return timedelta(
-            seconds=2 * self.request_timeout_seconds,
-            minutes=settings.MYDATA_RETRY_AFTER_MINUTES,
+        return self.request_window + timedelta(
+            minutes=settings.MYDATA_RETRY_AFTER_MINUTES
         )
 
     def issues_automatically(self) -> bool:

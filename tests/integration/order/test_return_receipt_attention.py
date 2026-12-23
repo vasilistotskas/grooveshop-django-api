@@ -187,11 +187,18 @@ class TestItsRetailReceiptIsCanceled:
         assert receipt.mydata_status == MyDataStatus.REJECTED
         assert list(ReturnReceipt.objects.to_check()) == [receipt]
 
-    @pytest.mark.parametrize("then", ["credentials", "build"])
+    @pytest.mark.parametrize(
+        "error",
+        [
+            MyDataTransportError("timeout"),
+            MyDataAuthError("denied", code="401"),
+        ],
+        ids=["no answer", "credentials"],
+    )
     def test_a_later_error_does_not_hide_that_aade_holds_it(
-        self, aade, commit, unanswered, then
+        self, aade, commit, unanswered, error
     ):
-        """228, its MARK not found, and then an error that says nothing of
+        """228, its MARK not found, and then a lookup that says nothing of
         that send."""
         order, _invoice, receipt = unanswered
         sent_at = receipt.mydata_sent_at - timedelta(hours=1)
@@ -202,26 +209,19 @@ class TestItsRetailReceiptIsCanceled:
             mydata_sent_at=sent_at,
             mydata_send_deadline=sent_at,
         )
-        error = (
-            patch(SEND, side_effect=MyDataAuthError("denied", code="401"))
-            if then == "credentials"
-            else patch(
-                "order.accounting.mydata.service._build_document",
-                side_effect=ValueError("no VAT category"),
-            )
-        )
         listing = patch(
             "order.accounting.mydata.client.MyDataClient."
             "request_transmitted_docs",
-            side_effect=MyDataTransportError("timeout"),
+            side_effect=error,
         )
 
-        with error, listing, commit():
+        with listing, commit():
             issue_return_receipt(order.pk, by_staff=True)
 
         receipt.refresh_from_db()
-        assert receipt.mydata_error_code != "228"
-        assert receipt.mydata_unanswered_since == sent_at
+        assert receipt.mydata_status == MyDataStatus.REJECTED
+        assert receipt.mydata_error_code == "228"
+        assert aade.returns == []
         assert cancel_mydata_invoice(order.pk) is False
         assert aade.cancelled == []
 

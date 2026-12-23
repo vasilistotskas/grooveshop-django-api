@@ -60,9 +60,7 @@ def confirm_delivery_return(invoice: Any, config: MyDataConfig) -> ResponseRow:
     ).first()
     if row.is_success:
         return row
-    first_error = row.errors[0] if row.errors else None
-    code = first_error.code if first_error else ""
-    message = first_error.message if first_error else row.status_code
+    code, message = row.refusal
     if row.status_code == "TechnicalError":
         raise MyDataTransportError(message, code=code)
     raise MyDataValidationError(message, code=code or row.status_code)

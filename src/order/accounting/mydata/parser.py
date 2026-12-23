@@ -80,6 +80,20 @@ class ResponseRow:
     def is_success(self) -> bool:
         return self.status_code == "Success"
 
+    @property
+    def refusal(self) -> tuple[str, str]:
+        """The code and message of an answer that is no success: the first
+        error's code, and the message of every one, so whoever corrects the
+        document sees them all at once. Every error after the first keeps its
+        code before its message, and one AADE repeats (once per line) is told
+        once. The status when AADE gave no error."""
+        if not self.errors:
+            return "", self.status_code
+        first, *others = dict.fromkeys(self.errors)
+        return first.code, "; ".join(
+            [first.message, *(f"{e.code} {e.message}" for e in others)]
+        )
+
 
 @dataclass(frozen=True)
 class ResponseDoc:

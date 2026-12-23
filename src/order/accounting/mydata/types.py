@@ -122,6 +122,11 @@ ERROR_DUPLICATE_UID = "228"  # uid already registered under another MARK
 # hold the MARK for the credentials asking (a VAT or credentials change,
 # sandbox against production), and it is a refusal like any other.
 ERROR_MARK_NOT_FOUND = "301"
+# "IssueDate is invalid, it must be equal with current date": a return receipt
+# (10.2) dated another day than the one AADE reads it on (its sandbox,
+# 2026-12-23). For a uid AADE holds it answers 228 first and this one second,
+# so on its own it says that nothing is registered under the uid.
+ERROR_ISSUE_DATE_NOT_TODAY = "238"
 
 # What ``ConfirmDeliveryReturn`` answers when it does not close a movement
 # (DeliveryNote API v2.0.2, §6.2). 826: the movement is completed already,

@@ -262,6 +262,9 @@ class FakeAade:
         self.close_refusals: list[str | Exception] = []
         #: Whether the listing carries the QR address of what it sent.
         self.lists_qr = True
+        #: The return receipts, for which its sandbox gives no QR address,
+        #: neither in the answer nor in the listing (2026-12-23).
+        self.without_qr: set[int] = set()
         self._next = FIRST_MARK
         self._patches = [
             mock.patch(
@@ -302,13 +305,20 @@ class FakeAade:
         mark = self._next
         self._next += 1
         self.marks.append(mark)
+        qr_url = self._qr("qrUrl", mark)
+        if sent.invoice_type == "10.2":
+            self.without_qr.add(mark)
+            qr_url = ""
         return (
             '<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
             "<index>1</index><statusCode>Success</statusCode>"
             f"<invoiceUid>uid{mark}</invoiceUid><invoiceMark>{mark}"
-            "</invoiceMark><qrUrl>https://www1.aade.gr/mydata/qr/"
-            f"{mark}</qrUrl></response></ResponseDoc>"
+            f"</invoiceMark>{qr_url}</response></ResponseDoc>"
         ).encode()
+
+    @staticmethod
+    def _qr(tag: str, mark: int) -> str:
+        return f"<{tag}>https://www1.aade.gr/mydata/qr/{mark}</{tag}>"
 
     def _cancel(self, mark: int, entity_vat_number: str | None = None) -> bytes:
 
@@ -375,8 +385,10 @@ class FakeAade:
         invoices = "".join(
             f"<invoice><uid>{uid}</uid><mark>{mark}</mark>"
             + (
-                f"<qrCodeUrl>https://www1.aade.gr/mydata/qr/{mark}</qrCodeUrl>"
-                if self.lists_qr and mark in self.marks
+                self._qr("qrCodeUrl", mark)
+                if self.lists_qr
+                and mark in self.marks
+                and mark not in self.without_qr
                 else ""
             )
             + (

@@ -49,10 +49,12 @@ from order.accounting.mydata.config import resolve_issuer_vat
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
     MyDataDuplicateError,
+    MyDataSendInFlight,
     MyDataTransportError,
     MyDataValidationError,
 )
 from order.accounting.mydata.lookup import (
+    held_under_its_uid,
     look_up_before_sending,
     recover_mark_for_document,
 )
@@ -136,6 +138,10 @@ def submit_document(invoice: Any) -> ResponseRow | None:
             )
             if verdict is MarkLookup.FOUND:
                 return _registered_row(invoice)
+            if held_under_its_uid(invoice):
+                raise MyDataDuplicateError(
+                    invoice.mydata_error_message, code=ERROR_DUPLICATE_UID
+                )
             look_up = False
         try:
             built = _build_document(
@@ -224,6 +230,17 @@ def submit_document(invoice: Any) -> ResponseRow | None:
         # The stamp is set once, so it is built again at most once.
 
     client = MyDataClient(config)
+    if timezone.now() - invoice.mydata_sent_at > config.request_window:
+        # This sender stalled between its claim and here. Its deadline
+        # counts from the claim, and once it passed another sender may find
+        # nothing registered and send the document anew, a return receipt
+        # under another uid: a request begun late could register beside it.
+        # Not sent, the row stays as a stopped sender leaves it.
+        raise MyDataSendInFlight(
+            f"The send of {invoice.document_number} to myDATA was claimed at "
+            f"{invoice.mydata_sent_at:%Y-%m-%d %H:%M:%S} and never started; "
+            "nothing is sent this late."
+        )
     try:
         response = parse_response_doc(client.send_invoices(built.xml_bytes))
     except MyDataTransportError as exc:
@@ -239,16 +256,20 @@ def submit_document(invoice: Any) -> ResponseRow | None:
     row = response.first()
 
     if row.is_success:
-        persist_success(invoice, row, movement=movement)
+        persist_success(
+            invoice,
+            row,
+            uid=built.uid,
+            issue_date=built.issue_date,
+            movement=movement,
+        )
         return row
 
     # AADE explicitly distinguishes ``XMLSyntaxError`` from
     # ``ValidationError`` but both are terminal for our flow — we
     # collapse them into a single rejected state with the first
     # error code preserved.
-    first_error = row.errors[0] if row.errors else None
-    code = first_error.code if first_error else ""
-    message = first_error.message if first_error else row.status_code
+    code, message = row.refusal
 
     if code == ERROR_DUPLICATE_UID:
         # Tier A.5 recovery: AADE already has this uid registered under
@@ -323,9 +344,7 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
         record_cancellation(invoice, cancellation_mark=row.cancellation_mark)
         return row
 
-    first_error = row.errors[0] if row.errors else None
-    code = first_error.code if first_error else ""
-    message = first_error.message if first_error else row.status_code
+    code, message = row.refusal
 
     if row.status_code == "TechnicalError" or (
         code == ERROR_MARK_NOT_FOUND and _registered_moments_ago(invoice)
@@ -365,7 +384,8 @@ def return_issue_date(
     sent keeps its own until AADE answers or lists nothing under it
     (*nothing_registered*): the rule a receipt's movement date follows
     (``movement.receipt_movement``). Sent with a past date meanwhile it is
-    refused, and stays undecided for the sweep's next lookup."""
+    answered 238, or 228 when AADE holds it, and the sweep takes one answered
+    238 up again (``returns.queue_unfinished_returns``)."""
     if (
         receipt.mydata_status == MyDataStatus.NOT_SENT
         or nothing_registered

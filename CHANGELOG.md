@@ -3,6 +3,20 @@
 
 
 
+## v3.332.0 (2026-12-23)
+
+### Documentation
+
+* docs(order): what Viva's payment orders do, measured on its demo site (#1241)
+
+Closes #643 ([`4f50d66`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4f50d66dfadea8e034076577a101f570bcf70974))
+
+### Features
+
+* feat(blog): an article with a YouTube video describes it to search engines (#1242)
+
+Refs #1239 ([`90ee1f0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90ee1f0352436736ea0553e479efa8aa1655896b))
+
 ## v3.331.2 (2026-12-23)
 
 ### Bug fixes

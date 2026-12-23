@@ -1,7 +1,7 @@
 from allauth.socialaccount.providers import registry
 
 
-def test_every_installed_provider_signs_a_shopper_in_with_a_token():
+def test_installed_providers_support_token_authentication():
     """A provider without the token flow is one no shopper can use.
 
     Only allauth's app client is mounted (``HEADLESS_CLIENTS``): the

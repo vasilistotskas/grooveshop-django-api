@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: admin
+feature: null
+guide: /admin/sales/turnover
+el:
+  title: Σωστός τζίρος όταν επιστρέφει δέμα που πληρώθηκε και με δωροκάρτα ή πόντους
+  body: 'Όταν δίνατε πίσω δωροκάρτα ή πόντους για δέμα με αντικαταβολή που δεν παραλήφθηκε, η πώληση ξαναμετρούσε στον τζίρο. Τώρα μένει εκτός, στον μήνα που επέστρεψε το δέμα. Αν είχατε τέτοιες παραγγελίες, ένας παλιός μήνας μπορεί να αλλάξει μία φορά.'
+en:
+  title: Turnover is right when a refused parcel was part paid with a gift card or points
+  body: 'Giving back the gift card or points of a cash on delivery parcel the customer refused made its sale count in turnover again. It now stays out, in the month the parcel came back. If you had such orders, a past month can change once.'

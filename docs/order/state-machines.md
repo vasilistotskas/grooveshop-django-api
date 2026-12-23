@@ -137,7 +137,10 @@ times.
 owes nothing, so its financial state is final too: a canceled order
 (`0057_settle_canceled_unpaid_orders` backfilled 78 rows) and a refused or
 uncollected COD parcel that came back RETURNED
-(`0058_settle_returned_unpaid_orders` backfilled 34). A PAID return keeps
+(`0058_settle_returned_unpaid_orders` backfilled 34). The same save stamps
+`Order.closed_unpaid_at`, once: when the order closed, for the turnover report.
+Giving back a gift card or points later leaves the payment CANCELED
+(`PaymentLedger.refund_status`). A PAID return keeps
 COMPLETED until the refund moves it to REFUNDED.
 
 **`CANCELED → COMPLETED` on a CANCELED order.** Checked **before** the

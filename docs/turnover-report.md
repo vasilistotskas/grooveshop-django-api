@@ -72,11 +72,14 @@ and months" below names each such order.
   shipped order is cash on delivery in transit. Its `amount_due` is reported
   apart as `awaiting_collection` and falls out of it when the courier pays.
   Collecting changes no past bucket.
-- A parcel the customer refused closes the order unpaid: `Order.save` settles
-  `payment_status` to `CANCELED` on `RETURNED` (`Order.settle_unpaid_payment`).
+- A parcel the customer refused closes the order unpaid: on `RETURNED`,
+  `Order.save` settles `payment_status` to `CANCELED`
+  (`Order.settle_unpaid_payment`) and stamps `Order.closed_unpaid_at`, once.
   The sale stands in the month it shipped and is reversed, whole, in the month of
-  the closure (`status_updated_at`, which on such an order is the `RETURNED`
-  transition).
+  that moment. A gift card or points the order was partly paid with change
+  neither the total nor the month: what went back before the parcel counts in
+  its own month and is left out of the reversal, and what is given back later is
+  already in it.
 
 ### What a sale is worth
 
@@ -112,7 +115,10 @@ Money that went back, in the month it went back:
 | `PaymentTransaction` kind `REFUND_REVERSAL` (a refund the provider reported failed), its goods part only | `created_at` | - |
 | `GiftCardTransaction` kind `REFUND_CREDIT` | `created_at` | + |
 | `PaymentTransaction` kind `CHARGEBACK` with a `ChargebackDecision` `goods_returned` | `decided_at` | + |
-| A shipped order that closed unpaid (`payment_status` `CANCELED`), whole | `status_updated_at` | + |
+| A shipped order that closed unpaid (`closed_unpaid_at`), whole | `closed_unpaid_at` | + |
+| Of that, the `REFUND_CREDIT` rows from before it closed | `closed_unpaid_at` | - |
+
+The first four count for an order that closed unpaid only up to that moment.
 
 These are the facts the myDATA credit documents are created from
 (`order.accounting.credit_documents.create_pending_credits`). A chargeback is a return only
@@ -211,8 +217,9 @@ document works the other way round: it lowers a total.
   dates), the local day of `Order.shipped_at`, and for a credit document the
   moment this report counts its return: the refund's `created_at`, the gift
   card's `REFUND_CREDIT` row, the chargeback's `decided_at`, and for the
-  settlement of a closed order `status_updated_at` (closed unpaid) or its last
-  refund. A credit document of an order that never left has no such moment: the
+  settlement of a closed order `closed_unpaid_at` or, for one that was paid, its
+  last refund. A credit document for value given back after an order closed unpaid
+  has `closed_unpaid_at` too, when the report took the whole sale back. A credit document of an order that never left has no such moment: the
   report counts neither the sale nor its return.
 - **The documents** are the ones the platform issues for an order that carry a
   value: the retail receipt (11.1) and its credit document (11.4), once
@@ -303,19 +310,33 @@ order that still lacks a snapshot; it is idempotent. The seeded demo orders
 order gets its charge and refund ledger rows
 (`src/devtools/demo_account/seeding.py: _seed_refund`).
 
+`Order.closed_unpaid_at` was added by `order` 0139, and 0140 filled the orders
+that had closed before it (`src/order/closed_unpaid_backfill.py`): every order
+whose payment is `CANCELED`, and every parcel that came back with cash to collect,
+no money on the ledger and a settled refund onto gift cards and points. Until
+then the report told such an order by its payment status, and giving back the
+card or the points changed that status, so its sale was counted again. **The
+report of a month from before the fix can therefore change once**: the month the
+parcel came back shows the whole sale taken back, as it did before the card or
+the points were returned, and the month they were returned no longer shows the
+gift card's amount. An order nothing decides (no money on the ledger and no such
+refund) is named and left as it is. `manage.py backfill_closed_unpaid
+--all-tenants` stamps the orders the previous release closed during the rollout;
+`--dry-run` lists them and writes nothing.
+
 ## Performance
 
 Three queries for a range however many orders there are, one per breakdown: the
 sales over `OrderVatLine` joined to `Order` (filtered on `Order.shipped_at`,
 indexed `order_shipped_at_ix`, then the lines through their `order` foreign key),
-the orders and what is awaiting over `Order`, and one `UNION ALL` of the four
+the orders and what is awaiting over `Order`, and one `UNION ALL` of the five
 return sources (`tests/unit/order/test_turnover.py::TestQueries`; the goods of each refund
 are correlated subqueries inside it). The receipts section adds four (one alone
 in a store with no receipts of its own). The figures are not cached on the page: it is opened rarely.
 
 ## Tests
 
-`tests/integration/order/test_turnover_returns.py` (duplicate payments, reversals, month stability through the real ledger paths), `tests/unit/order/test_turnover.py` (definition, rounding, basis, returns,
+`tests/integration/order/test_closed_unpaid.py` (refused parcels with gift cards and points, both orders of events, the backfill), `tests/integration/order/test_turnover_returns.py` (duplicate payments, reversals, month stability through the real ledger paths), `tests/unit/order/test_turnover.py` (definition, rounding, basis, returns,
 buckets, prior year, breakdowns, timezone edges, query count),
 `tests/integration/order/test_month_edges.py` (the seven lists at a month's edge),
 `tests/integration/admin/test_turnover_receipts.py` (how the page and the exports

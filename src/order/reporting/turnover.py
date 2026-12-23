@@ -29,7 +29,7 @@ When a sale is earned
     after the month closed. So such a receipt can sit in myDATA's month
     before the one this report counts its sale in, when the voucher is
     created in the last days of a month and the parcel leaves in the next;
-    the two agree once both months are read together.
+    ``order.reporting.month_edges`` names each such order.
 
     An order canceled or refunded before it shipped is never a sale; one
     that is still being prepared is not one yet.

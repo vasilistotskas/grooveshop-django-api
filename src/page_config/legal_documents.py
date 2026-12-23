@@ -31,7 +31,7 @@ merchant edits it like any other content.
 """
 
 from collections.abc import Collection, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from page_config.legal_texts import (
     COOKIES,
@@ -127,12 +127,17 @@ class LegalTextUpdate:
     An update that ``replaces_document`` carries the whole new document
     instead: the merchant replaces their text with it, or brings theirs in
     line with it, and every earlier update to the slug is part of it.
+
+    ``outdated`` maps a language code to the words a correction puts right:
+    a page that still says them has not taken the update, whatever stands
+    beside them.
     """
 
     revision: int
     slug: str
     sections: Mapping[str, str]
     replaces_document: bool = False
+    outdated: Mapping[str, str] = field(default_factory=dict)
 
 
 LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
@@ -167,9 +172,23 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     LegalTextUpdate(
         revision=6, slug="privacy", sections=PRIVACY_CHECKOUT_REMINDERS
     ),
-    LegalTextUpdate(revision=7, slug="privacy", sections=PRIVACY_COMPLAINTS),
     LegalTextUpdate(
-        revision=8, slug="privacy", sections=PRIVACY_CUSTOMER_MESSAGES
+        revision=7,
+        slug="privacy",
+        sections=PRIVACY_COMPLAINTS,
+        outdated={
+            "el": "Κηφισίας 1-3, 115 23",
+            "en": "Kifisias 1-3, 115 23",
+        },
+    ),
+    LegalTextUpdate(
+        revision=8,
+        slug="privacy",
+        sections=PRIVACY_CUSTOMER_MESSAGES,
+        outdated={
+            "el": "της διεύθυνσής σας, και αυτό σε κάθε μήνυμα",
+            "en": "use of your address, and this in every message",
+        },
     ),
     LegalTextUpdate(revision=9, slug="privacy", sections=PRIVACY_EMAIL_LOG),
     LegalTextUpdate(

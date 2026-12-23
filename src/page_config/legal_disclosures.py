@@ -591,10 +591,19 @@ def _marker_spans(body: str) -> list[tuple[int, int, str]]:
     return parser.spans
 
 
-def marked_blocks(body: str) -> frozenset[str]:
-    """The generated blocks *body* marks. With one, its code, not only its
-    text, must reach a page it is copied to."""
-    return frozenset(block for _start, _end, block in _marker_spans(body))
+def split_boxes(body: str) -> tuple[str, dict[str, str]]:
+    """*body* without its markers, and each marker by the block it marks,
+    note included. A marker's code, not only its text, must reach a page it
+    is copied to."""
+    text: list[str] = []
+    boxes: dict[str, str] = {}
+    cursor = 0
+    for start, end, block in _marker_spans(body):
+        text.append(body[cursor:start])
+        boxes[block] = body[start:end]
+        cursor = end
+    text.append(body[cursor:])
+    return "".join(text), boxes
 
 
 def marker(block: str, note: str) -> str:

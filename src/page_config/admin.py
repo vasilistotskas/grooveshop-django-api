@@ -25,7 +25,7 @@ from page_config.forms import (
     ContentPageForm,
     newest_legal_revision,
 )
-from page_config.legal_disclosures import marked_blocks
+from page_config.legal_disclosures import split_boxes
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_TEXT_UPDATES,
@@ -230,7 +230,7 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         updates = pending_legal_updates(obj.slug, obj.legal_text_revision)
         if not updates:
             return "-"
-        site_host, store_name = tenant_document_context()
+        site_host, store_name = _document_context(obj)
 
         def shown(update: LegalTextUpdate, html: str) -> tuple[str, str]:
             # Platform-authored HTML, trusted; the two tenant values going
@@ -251,7 +251,7 @@ class ContentPageAdmin(BaseTranslatableAdmin):
                     LEGAL_BOX_HELP,
                     text,
                 )
-                if not update.replaces_document and marked_blocks(html)
+                if not update.replaces_document and split_boxes(html)[1]
                 else ""
             )
             return mark_safe(text), code
@@ -348,38 +348,79 @@ def _language_name(code: str) -> str:
     return str(dict(settings.LANGUAGES).get(code, code))
 
 
+def _document_context(page: ContentPage) -> tuple[str, str]:
+    """``tenant_document_context``, a query, once for the page shown: its
+    help and its texts are made apart (``get_fieldsets``,
+    ``legal_update_text``)."""
+    kept = page.__dict__
+    if "legal_document_context" not in kept:
+        kept["legal_document_context"] = tenant_document_context()
+    return kept["legal_document_context"]
+
+
 def _languages_holding(page: ContentPage, update: LegalTextUpdate) -> set[str]:
     """The languages of *page* whose text has what *update* brings: a rollout
     rewrites those still on the platform's text and leaves the merchant's,
     and a merchant adds it to one after the other."""
-    site_host, store_name = tenant_document_context()
-    bodies = {
-        translation.language_code: translation.body or ""
-        for translation in page.translations.all()
-    }
     return {
-        language
-        for language, html in update.sections.items()
-        if _holds(
-            bodies.get(language, ""),
-            render_legal_fragment(
-                html, site_host=site_host, store_name=store_name
-            ),
+        translation.language_code
+        for translation in page.translations.all()
+        if translation.language_code in update.sections
+        and _holds(
+            translation.body or "",
+            update,
+            translation.language_code,
+            _document_context(page),
         )
     }
 
 
-def _holds(body: str, added: str) -> bool:
-    """Whether *body* has the words of *added* and its boxes. The markup
-    around them is the editor's: it lays every block out on lines of its own,
-    and a paste can put a list's item in a paragraph."""
+def _words(html: str) -> str:
+    return "".join((visible_text(html) or "").split())
 
-    def words(html: str) -> str:
-        return "".join((visible_text(html) or "").split())
 
-    return words(added) in words(body) and marked_blocks(
-        added
-    ) <= marked_blocks(body)
+def _holds(
+    body: str,
+    update: LegalTextUpdate,
+    language: str,
+    context: tuple[str, str],
+) -> bool:
+    """Whether *body* has what *update* brings to *language*, by its words:
+    the markup is the editor's, which lays every block out on lines of its
+    own, and a paste can put a list's item in a paragraph.
+
+    A box counts by itself, whatever its note says. Its note anywhere else,
+    in either language, is what shoppers would read, and the words the update
+    puts right must be gone.
+    """
+    site_host, store_name = context
+    text, boxes = split_boxes(body)
+    added, added_boxes = split_boxes(
+        render_legal_fragment(
+            update.sections[language],
+            site_host=site_host,
+            store_name=store_name,
+        )
+    )
+    unwanted = {
+        _words(box)
+        for html in update.sections.values()
+        for box in split_boxes(html)[1].values()
+    }
+    unwanted |= {
+        _words(correction.outdated[language])
+        for correction in LEGAL_TEXT_UPDATES
+        # A new document holds the corrections made since.
+        if correction == update
+        or (update.replaces_document and correction.slug == update.slug)
+        if language in correction.outdated
+    }
+    said = _words(text)
+    return (
+        added_boxes.keys() <= boxes.keys()
+        and _words(added) in said
+        and not any(words in said for words in unwanted)
+    )
 
 
 def _update_help(page: ContentPage, updates: list[LegalTextUpdate]) -> str:

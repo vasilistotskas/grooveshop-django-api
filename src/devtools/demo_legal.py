@@ -80,11 +80,14 @@ def render(slug: str, *, site_host: str, store_name: str) -> str:
 def seed_english_legal_documents() -> dict[str, int]:
     """Give the three legal documents this module's English body.
 
-    The demo store is the platform's, reset every night, so its English
-    is restored to the current text on every run rather than kept once
-    written: keeping it left the demo's English privacy policy without
-    the server-log section added after it was first seeded. A re-run
-    with the text already current is a no-op.
+    The demo store is the platform's, so its English is restored to the
+    current text on every run rather than kept once written: keeping it left
+    the demo's English privacy policy without the server-log section added
+    after it was first seeded. A run is
+    ``manage.py seed_demo_store --schema demo``, by hand: the nightly reset
+    (``devtools.tasks.reset_demo_store_task``) restores the demo's accounts
+    alone, so after a change to the platform's legal texts the demo needs one. A re-run with the text already current
+    is a no-op.
 
     Then the page is stamped with ``current_legal_revision`` when its other
     languages are the platform's current document too, the same test

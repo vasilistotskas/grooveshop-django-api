@@ -121,7 +121,10 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   record, and its attribution row stays with it, `source`,
   `landing_path` and the copied `cart_source_type` / `cart_source`
   alike (`test_the_cart_source_goes_with_the_cart_and_the_order_keeps_its_own`
-  pins this). Neither row is in the data export.
+  pins this). Neither row is in the data export. The privacy policy says
+  what the two rows hold, why, on what basis and for how long
+  (`PRIVACY_ORDER_ATTRIBUTION`, `src/page_config/legal_texts.py`): a change
+  here changes that text too.
 
 Adding a known channel is one `KnownSource` entry (and, for a new
 click-id parameter, one `CLICK_ID_PARAMS` entry, which changes the

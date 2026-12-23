@@ -7,8 +7,12 @@ voucher/parcel request payload (name, address, phone) outside the order row.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from allauth.account.models import EmailAddress
+from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 
 from cart.factories.cart import CartFactory
@@ -28,6 +32,7 @@ from shipping_boxnow.factories import (
     BoxNowParcelEventFactory,
     BoxNowShipmentFactory,
 )
+from tests.utils.receipt_movement import deferred_on_commit
 from user.factories.account import UserAccountFactory
 from user.factories.address import UserAddressFactory
 from user.services.gdpr import (
@@ -373,25 +378,73 @@ class TestErasureMatchesTheExport:
         assert not Contact.objects.filter(pk=mine.pk).exists()
         assert Contact.objects.filter(pk=stranger.pk).exists()
 
-    def test_their_attachments_go_with_the_message(self):
-        user = UserAccountFactory()
-        self._verified(user, "me@example.com")
-        contact = Contact.objects.create(
-            name="Me", email="me@example.com", message="See the photo"
-        )
-        attachment = ContactAttachment.objects.create(
+    def _attachment(self, contact: Contact) -> ContactAttachment:
+        attachment = ContactAttachment(
             contact=contact,
-            file="x/photo.png",
             original_name="photo.png",
             content_type="image/png",
             size=1,
             checksum="a" * 64,
             claim_deadline=timezone.now(),
         )
+        attachment.file.save("photo.png", ContentFile(b"x"), save=False)
+        attachment.save()
+        return attachment
 
-        anonymise_and_delete_user(user)
+    def test_their_attachments_go_with_the_message(
+        self,
+        tmp_path,
+        settings,
+        monkeypatch,
+        django_capture_on_commit_callbacks,
+    ):
+        monkeypatch.setattr(transaction, "on_commit", deferred_on_commit)
+        settings.PRIVATE_MEDIA_ROOT = str(tmp_path)
+        user = UserAccountFactory()
+        self._verified(user, "me@example.com")
+        contact = Contact.objects.create(
+            name="Me", email="me@example.com", message="See the photo"
+        )
+        attachment = self._attachment(contact)
+        file = attachment.file
+        assert file.storage.exists(file.name)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            anonymise_and_delete_user(user)
+            assert file.storage.exists(file.name)
 
         assert not ContactAttachment.objects.filter(pk=attachment.pk).exists()
+        assert not file.storage.exists(file.name)
+
+    def test_an_erasure_that_fails_later_keeps_their_files(
+        self,
+        tmp_path,
+        settings,
+        monkeypatch,
+        django_capture_on_commit_callbacks,
+    ):
+        """The rollback brings the row back, and nothing could bring back
+        its file."""
+        monkeypatch.setattr(transaction, "on_commit", deferred_on_commit)
+        settings.PRIVATE_MEDIA_ROOT = str(tmp_path)
+        user = UserAccountFactory()
+        self._verified(user, "me@example.com")
+        contact = Contact.objects.create(
+            name="Me", email="me@example.com", message="See the photo"
+        )
+        file = self._attachment(contact).file
+
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            patch(
+                "user.services.gdpr._delete_export_files", side_effect=OSError
+            ),
+            pytest.raises(OSError),
+        ):
+            anonymise_and_delete_user(user)
+
+        assert ContactAttachment.objects.filter(contact=contact).exists()
+        assert file.storage.exists(file.name)
 
     def test_an_unverified_address_erases_nothing_of_a_stranger(self):
         user = UserAccountFactory()

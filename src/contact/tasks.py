@@ -6,8 +6,11 @@ HTTP response is never blocked by an SMTP round-trip and transient mail
 failures are automatically retried.
 """
 
+import errno
 import logging
+import os
 from datetime import timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.utils import timezone
@@ -223,6 +226,32 @@ def reap_unclaimed_attachments() -> int:
     if reaped:
         logger.info("Reaped %s unclaimed contact attachments", reaped)
     return reaped
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    # Goes on for up to 75 minutes, for a volume that is away a while.
+    max_retries=10,
+    autoretry_for=(*TRANSIENT_ERRORS, OSError),
+    retry_backoff=60,
+    retry_jitter=True,
+)
+def remove_attachment_file(name: str) -> None:
+    """Remove the file of an attachment whose row is gone
+    (``contact.signals.delete_attachment_file``).
+
+    This message is the only thing that still names the file, so a failure
+    raises: it is tried again, and the last one is logged at ERROR and stored
+    with the name (``docs/celery-results.md``). A file already gone is the
+    second copy of the message, but a store without its folder is a volume
+    that is not mounted, where every file would look gone.
+    """
+    storage = ContactAttachment._meta.get_field("file").storage
+    if not Path(storage.location).is_dir():
+        raise FileNotFoundError(
+            errno.ENOENT, os.strerror(errno.ENOENT), storage.location
+        )
+    storage.delete(name)
 
 
 @celery_app.task(

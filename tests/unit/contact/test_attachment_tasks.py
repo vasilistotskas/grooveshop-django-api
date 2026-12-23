@@ -18,6 +18,7 @@ import pytest
 from celery.exceptions import Retry
 from django.core import mail
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from extra_settings.models import Setting
 
@@ -34,11 +35,13 @@ from contact.scanners import (
 from contact.tasks import (
     purge_expired_attachment_files,
     reap_unclaimed_attachments,
+    remove_attachment_file,
     rescan_pending_attachments,
     scan_contact_attachment,
     send_contact_notification_email_task,
 )
 from tests.unit.contact.conftest import pdf_bytes
+from tests.utils.receipt_movement import deferred_on_commit
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -222,17 +225,94 @@ class TestReapUnclaimedAttachments:
         assert reap_unclaimed_attachments() == 0
         assert ContactAttachment.objects.count() == 1
 
-    def test_deleting_a_row_anywhere_drops_its_bytes(self, private_tree):
-        """The invariant the reaper leans on, asserted on its own."""
+
+class TestTheFileOfADeletedRow:
+    """The invariant the reaper, the retention sweep, an erasure and a staff
+    delete all lean on, asserted on its own."""
+
+    @pytest.fixture(autouse=True)
+    def _real_commits(self, monkeypatch):
+        monkeypatch.setattr(transaction, "on_commit", deferred_on_commit)
+
+    def test_it_goes_once_the_deletion_committed(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
         attachment = make_attachment()
-        attachment.delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            attachment.delete()
+            assert len(list(private_tree.rglob("*.pdf"))) == 1
+
         assert list(private_tree.rglob("*.pdf")) == []
 
-    def test_deleting_the_enquiry_cascades_to_the_bytes(self, private_tree):
+    def test_deleting_the_enquiry_cascades_to_it(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
         contact = ContactFactory()
         make_attachment(contact=contact)
-        contact.delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            contact.delete()
+
         assert ContactAttachment.objects.count() == 0
+        assert list(private_tree.rglob("*.pdf")) == []
+
+    def test_a_deletion_that_rolls_back_keeps_it(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
+        attachment = make_attachment()
+
+        with (
+            django_capture_on_commit_callbacks(execute=True) as callbacks,
+            pytest.raises(RuntimeError),
+            transaction.atomic(),
+        ):
+            attachment.delete()
+            raise RuntimeError
+
+        assert callbacks == []
+        kept = ContactAttachment.objects.get()
+        assert kept.file.storage.exists(kept.file.name)
+
+    def test_a_storage_that_fails_is_tried_again(self, private_tree):
+        name = make_attachment().file.name
+        storage = ContactAttachment._meta.get_field("file").storage
+
+        with (
+            mock.patch.object(
+                type(storage), "delete", side_effect=PermissionError
+            ),
+            mock.patch.object(
+                remove_attachment_file, "retry", side_effect=Retry
+            ) as retry,
+            pytest.raises(Retry),
+        ):
+            remove_attachment_file(name)
+
+        assert isinstance(retry.call_args.kwargs["exc"], PermissionError)
+
+    def test_a_volume_that_is_not_mounted_is_no_deleted_file(
+        self, private_tree
+    ):
+        name = make_attachment().file.name
+        private_tree.rename(private_tree.with_name("unmounted"))
+
+        with (
+            mock.patch.object(
+                remove_attachment_file, "retry", side_effect=Retry
+            ) as retry,
+            pytest.raises(Retry),
+        ):
+            remove_attachment_file(name)
+
+        assert isinstance(retry.call_args.kwargs["exc"], FileNotFoundError)
+
+    def test_a_second_copy_of_the_message_changes_nothing(self, private_tree):
+        name = make_attachment().file.name
+
+        remove_attachment_file(name)
+        remove_attachment_file(name)
+
         assert list(private_tree.rglob("*.pdf")) == []
 
 

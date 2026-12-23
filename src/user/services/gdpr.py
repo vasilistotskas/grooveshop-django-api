@@ -854,7 +854,8 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # Contact-form messages carry no account link, only the address the
     # sender typed, and the export includes the ones from a verified
     # address. Deleted through the ORM so the attachment rows cascade and
-    # ``contact.signals.delete_attachment_file`` removes their bytes.
+    # ``contact.signals.delete_attachment_file`` has their bytes removed once
+    # this commits.
     counts["contact_messages"] = _subject_contact_messages(user).delete()[0]
 
     # The account's own subscriptions cascade with the user row; guest

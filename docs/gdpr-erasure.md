@@ -40,6 +40,19 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## Contact attachments
+
+The enquiries sent from one of the account's verified addresses are deleted
+with their attachment rows, and the files go after the erasure commits
+(`contact.signals.delete_attachment_file` queues
+`contact.tasks.remove_attachment_file`, as for every other way an attachment is
+deleted). An erasure that rolls back therefore keeps both the rows and the
+files. A file the storage cannot remove is tried again for up to 75 minutes;
+the last failure is logged at `ERROR` and kept with the file's name in the
+stored task failures ([`docs/celery-results.md`](celery-results.md)), since no
+row names the file any more. Remove it by that name below
+`tenant.storage.private_media_root()`.
+
 ## Checkout reminders
 
 A guest who ticked the checkout's marketing box left an address and a consent on

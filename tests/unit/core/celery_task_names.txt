@@ -13,6 +13,7 @@ cart.tasks.purge_ended_checkout_visits
 contact.tasks.purge_expired_attachment_files
 contact.tasks.purge_expired_contact_records
 contact.tasks.reap_unclaimed_attachments
+contact.tasks.remove_attachment_file
 contact.tasks.rescan_pending_attachments
 contact.tasks.scan_contact_attachment
 contact.tasks.send_contact_notification_email_task

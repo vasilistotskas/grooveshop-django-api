@@ -165,8 +165,9 @@ Table 6 of Annex ΙΙ §14.1, less what AADE refuses:
   238, below), so one that it never registered is dated anew when it goes later:
   never sent, refused, or unanswered and then not listed under its uid
   (`service.return_issue_date`). The date is part of the uid, so one that may be
-  registered keeps its own until a lookup decides, and the row's `issue_date` is
-  written with the claim of each send. Its number and series stay, the series of
+  registered keeps its own until a lookup decides. The row's `issue_date` is
+  written with the claim of each send, and with its MARK the date and uid that
+  AADE registered. Its number and series stay, the series of
   the year the number is from included.
 - Every line has its quantity, SKU and name, and no value: VAT category 8,
   classification `category3` with no E3 type (§11.2, and sheet 10.2 of AADE's
@@ -181,9 +182,19 @@ one; its test environment gives none for this type.
 
 The submission is the one every document goes through
 (`service.submit_document`, `tasks.mydata.submit_document_to_mydata`): retried
-under the same uid while it may be registered, its MARK looked up after a lost answer, taken up by
-`retry_receipts_with_mydata`. A refusal leaves it REJECTED with AADE's code on
-the row and in an order note.
+under the same uid while it may be registered, its MARK looked up after a lost
+answer, taken up by `retry_receipts_with_mydata`. A refusal leaves it REJECTED,
+with the code of AADE's first error on the row and the message of every one on the
+row and in an order note. Two refusals have a rule of their own, because the date
+is part of the uid and a second uid would be a second document:
+
+- **238, another day's date.** Nothing is registered under that uid, so the sweep
+  sends it again by itself, dated anew (`queue_unfinished_returns`). It is noted
+  once.
+- **228, AADE holds it.** It is never sent again (`lookup.held_under_its_uid`).
+  Pressing "Record returned parcel (myDATA)" only looks its MARK up. Until AADE
+  lists it, it stays REJECTED with 228. AADE's message, which names the MARK, is in the
+  order's notes.
 
 Closing the movement (`order.tasks.close_returned_movement`) is one call at a
 time (a `cache.lock` claim), and its answer is kept on the row
@@ -230,6 +241,7 @@ account name itself as the carrier.
 | `CancelInvoice` of a 10.2, its movement closed | canceled |
 | A 10.2 issued the day before | refused, 238: `IssueDate is invalid, it must be equal with current date` |
 | The same with `transmissionFailure` 3 | registered with its date |
+| That one again, without `transmissionFailure` | refused with both, in this order: 228, naming the MARK it has, and 238 |
 | An 11.4 issued the day before | registered: only the 10.2 has the rule |
 | An 11.1 with movement, no `dispatchTime` and no `vehicleNumber` | registered |
 
@@ -278,8 +290,7 @@ a 10.2 without `movePurpose` and addresses, which the law's table has.
 
 4. Expected: the 11.1 and the 10.2 CONFIRMED with a MARK, and
    `waiting_for_the_courier`. A refusal is on the row (`mydata_error_code`,
-   `mydata_error_message`, which hold the first error of the answer only) and in an
-   order note. Change the builder to match, with the answer as the test's, and date
+   `mydata_error_message`) and in an order note. Change the builder to match, with the answer as the test's, and date
    the result here. Then drop the database.
 
 ## Not seen yet

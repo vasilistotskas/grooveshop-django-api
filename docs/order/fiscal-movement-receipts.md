@@ -159,8 +159,12 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   again for AADE's answer to start, plus `MYDATA_RETRY_AFTER_MINUTES` as
   the margin in which AADE may still finish a request whose client gave
   up), and never moves it back, so a timeout changed later never shortens a
-  send already made. Before it, a send with no answer on record at all
-  (SUBMITTED with an empty `mydata_error_code`: its sender is still
+  send already made. A sender that stalled for longer than one request takes
+  (`MyDataConfig.request_window`) between its claim and its request sends
+  nothing: begun that late, the request could still register after the
+  deadline, when another sender may have built the document anew. The sweep
+  takes it up like one that stopped. Before the deadline, a send with no
+  answer on record at all (SUBMITTED with an empty `mydata_error_code`: its sender is still
   waiting, or stopped mid-request) is in flight: never sent over or
   replaced, by the sweep or any other sender (a claim over it, or a
   refusal of a document built to replace it, raises `MyDataSendInFlight`,

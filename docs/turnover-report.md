@@ -231,8 +231,10 @@ document works the other way round: it lowers a total.
 What the lists do not name, because no document stands in another month: a
 refund made before the receipt was issued (the receipt is issued for the rest,
 and there is no credit document), a return whose credit document is not issued
-or not registered yet, a refund the provider reversed, and the cent a returned
-amount can differ by from its credit document ("Returns" above).
+or not registered yet, and a refund the provider reversed. A return's net and
+VAT can also differ from its credit document's, though its gross does not: this
+report spreads a refund over the whole order, a credit document for a refund by
+lines carries those lines' rates ("Returns" above).
 
 ## Where it shows
 

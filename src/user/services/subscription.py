@@ -530,14 +530,14 @@ def subscribe_email_to_newsletter(
         .values_list("user_id", flat=True)
         .first()
     )
+    rows = UserSubscription.objects.filter(topic=topic)
+    if owner is not None:
+        rows = rows.filter(user_id=owner)
+    else:
+        rows = rows.filter(user__isnull=True, email__same_mailbox=email)
     try:
         with transaction.atomic():
-            rows = UserSubscription.objects.select_for_update()
-            if owner is not None:
-                rows = rows.filter(user_id=owner)
-            else:
-                rows = rows.filter(user__isnull=True, email__same_mailbox=email)
-            subscription = rows.filter(topic=topic).first()
+            subscription = rows.select_for_update().first()
 
             if subscription is not None:
                 outcome = _resolve_submission(subscription)
@@ -561,11 +561,23 @@ def subscribe_email_to_newsletter(
                 NewsletterFormOutcome.ARMED, subscription
             )
     except IntegrityError:
-        # A concurrent submission for the same address created the row
-        # between our read and our insert; its email covers this one.
-        logger.info(
-            "newsletter: concurrent signup for topic %s collapsed", topic.pk
-        )
+        if rows.exists():
+            # A concurrent submission for the same address created the row
+            # between our read and our insert; its email covers this one.
+            logger.info(
+                "newsletter: concurrent signup for topic %s collapsed",
+                topic.pk,
+            )
+        else:
+            # ``user_sub_unique_guest_email_topic`` folds more letters than a
+            # mailbox does, so another mailbox's row can hold this one's
+            # place. The form gave its one answer already, so no mail goes
+            # out and only this line says it. No address: it reaches logs.
+            logger.error(
+                "newsletter: signup for topic %s refused by a unique index "
+                "although no row holds its mailbox",
+                topic.pk,
+            )
         return None
 
 

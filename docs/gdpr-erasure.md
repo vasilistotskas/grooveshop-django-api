@@ -151,10 +151,10 @@ Django deletes rows, never files, so a photo is removed by
   Cloudflare could fetch such a copy again and keep it. The other 5 minutes are
   margin for the clocks of the two services, which have to agree to well within
   it, and for an answer already on its way. No request to the media service is
-  needed: its copies expire there. Cloudflare keeps a photo for an hour at most
-  (`PROFILE_PHOTO_CACHE_SECONDS` in the same file); the purge makes a removal
-  quicker than that. A longer lifetime is raised here first
+  needed: its copies expire there. More than those 5 minutes is raised here first
   (`_MEDIA_COPY_LIFETIME`), and there only once this runs in production.
+  Cloudflare keeps a photo for an hour at most (`PROFILE_PHOTO_CACHE_SECONDS` in
+  the same file), and the purge makes a removal quicker than that.
 - **Until it is done.** The record says from when its images may be purged
   (`purge_from`, empty while the file is there), and it is deleted only once
   Cloudflare purged them: a photo with a record is not removed yet. A photo

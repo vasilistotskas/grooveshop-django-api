@@ -232,3 +232,9 @@ DEFERRED_DISPATCH_BROKER_DOWN_SECONDS = int(
 DEFERRED_DISPATCH_RETENTION_DAYS = int(
     getenv("DEFERRED_DISPATCH_RETENTION_DAYS", "7")
 )
+# How long a Redis set that hands work to a task lives after its last write
+# (the cache purge, the offer refresh, the builder page purge). The task's
+# message carries no work, and a row kept in a broker outage may publish it as
+# late as the retention above, so the set outlives the row; the extra day is
+# for that last message to be consumed.
+DEFERRED_WORK_SET_TTL_SECONDS = (DEFERRED_DISPATCH_RETENTION_DAYS + 1) * 86400

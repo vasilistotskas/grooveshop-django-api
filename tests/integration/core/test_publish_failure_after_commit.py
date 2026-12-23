@@ -12,14 +12,17 @@ hook fires.
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import ANY, patch
 
 import pytest
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from django.test import override_settings
 from kombu.exceptions import OperationalError
 
+from builder import data_purge
 from core.cache import edge, invalidation
 from core.tasks import invalidate_cache_surfaces_task, purge_edge_cache_task
 from loyalty.signals import notify_tier_up_live
@@ -49,6 +52,25 @@ def broker_down(task):
     )
 
 
+def _outage_lasts(seconds, *keys):
+    """Let *seconds* pass for the Redis keys, as ``EXPIRE`` counts them: a
+    key with less life left is gone."""
+    client = cache._cache.get_client(None, write=True)
+    for key in keys:
+        name = cache.make_key(key)
+        for each in (name, f"{name}:in-flight"):
+            ttl = client.ttl(each)
+            if 0 <= ttl <= seconds:
+                client.delete(each)
+            elif ttl > 0:
+                client.expire(each, ttl - seconds)
+
+
+def _longest_wait():
+    """The age at which the sweep gives a kept row up."""
+    return settings.DEFERRED_DISPATCH_RETENTION_DAYS * 86400
+
+
 @pytest.fixture(autouse=True)
 def _clean_cache():
     cache.clear()
@@ -69,6 +91,55 @@ def test_a_cache_flush_keeps_its_purge_and_the_schema_it_was_registered_in():
         "countdown": invalidation.PURGE_DELAY_SECONDS,
         "task_id": ANY,
     }
+
+
+def test_a_purge_replayed_after_a_long_outage_loses_no_surface():
+    """The kept row carries no surfaces: the pending set does, for a write
+    that queued the task and for one that found it queued."""
+    for code in ("pay_way", "regions_countries"):
+        invalidation._pending_codes(connection.schema_name).add(code)
+        with broker_down(invalidate_cache_surfaces_task):
+            invalidation._flush(connection.schema_name)
+    assert DeferredDispatch.objects.count() == 1
+
+    _outage_lasts(
+        _longest_wait(), invalidation._PENDING_KEY, invalidation._SCHEDULED_KEY
+    )
+
+    with patch(
+        "core.cache.invalidation.CacheService.purge",
+        return_value=SimpleNamespace(
+            failed_surfaces=[], django_headline=0, nuxt_headline=0
+        ),
+    ):
+        assert invalidation.run_queued_purge() == [
+            "pay_way",
+            "regions_countries",
+        ]
+
+
+def test_an_offer_refresh_replayed_after_a_long_outage_keeps_its_marks():
+    with broker_down(reindex_offer_products_task):
+        offer_sync._enqueue(connection.schema_name, ["7"], ["1"])
+        offer_sync._enqueue(connection.schema_name, [], ["2"])
+
+    _outage_lasts(
+        _longest_wait(),
+        offer_sync._PENDING_PROMOTIONS_KEY,
+        offer_sync._PENDING_PRODUCTS_KEY,
+    )
+
+    claimed = offer_sync.claim_pending()
+    assert claimed.promotions == {"7"}
+    assert claimed.products == {"1", "2"}
+
+
+def test_a_builder_purge_replayed_after_a_long_outage_keeps_its_documents():
+    data_purge.record(["page:1", "page:2"])
+
+    _outage_lasts(_longest_wait(), data_purge.KEY)
+
+    assert data_purge.claim() == ["page:1", "page:2"]
 
 
 def test_an_edge_purge_is_kept_when_the_broker_is_down():

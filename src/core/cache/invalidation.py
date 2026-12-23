@@ -115,7 +115,6 @@ PURGE_DELAY_SECONDS = 10
 # Both keys go through the cache's ``make_key``, so they are per schema.
 _PENDING_KEY = "cache-invalidate:pending"
 _SCHEDULED_KEY = "cache-invalidate:scheduled"
-_PENDING_TIMEOUT = PURGE_DELAY_SECONDS * 30
 
 
 def _flush(schema_name: str) -> None:
@@ -159,7 +158,11 @@ def _flush_everywhere() -> None:
 
 def _queue(ordered: list[str], schema_name: str) -> None:
     try:
-        cache.add_to_set(_PENDING_KEY, ordered, timeout=_PENDING_TIMEOUT)
+        cache.add_to_set(
+            _PENDING_KEY,
+            ordered,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+        )
         # The flag outlives the delay so a slow worker is not raced by a
         # second task; it is cleared the moment the task starts.
         if cache.add(_SCHEDULED_KEY, True, timeout=PURGE_DELAY_SECONDS * 6):
@@ -191,7 +194,11 @@ def run_queued_purge() -> list[str]:
     redelivery, or the next run, to purge. Returns the purged surface codes.
     """
     cache.delete(_SCHEDULED_KEY)
-    ordered = sorted(cache.claim_set(_PENDING_KEY, timeout=_PENDING_TIMEOUT))
+    ordered = sorted(
+        cache.claim_set(
+            _PENDING_KEY, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
+        )
+    )
     if not ordered:
         return []
     schema_name = connection.schema_name

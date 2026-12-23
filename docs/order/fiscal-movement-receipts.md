@@ -349,8 +349,9 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     the sweep sent it for.
   - **myDATA's answers.** Only AADE refusing the cancel
     (`MyDataValidationError`) sends the receipt the credit path too, with the
-    reason in an order note. Credentials AADE refuses keep it set aside with
-    a note for staff; no answer is retried (`autoretry_for` the transient
+    reason in an order note: 801 once the courier registered the transfer
+    (verified against the myDATA sandbox on 2026-12-23). Credentials AADE
+    refuses keep it set aside with a note for staff; no answer is retried (`autoretry_for` the transient
     network set, which `MyDataTransportError`, a `ConnectionError`, is in),
     then by the sweep. Before any receipt goes the credit path, AADE is
     asked whether it already holds a cancellation of it

@@ -158,9 +158,11 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
             ):
                 user.language_code = resolve_request_language(request)
                 user.save(update_fields=["language_code"])
+            mailbox_proof.claim_on_signup(user)
+            # After the claim, which takes the guest orders: a guest's
+            # repeated checkout holds one of them when it refuses.
             if form is None:
                 record_marketing_refusal(request, user)
-            mailbox_proof.claim_on_signup(user)
         return user
 
     def authenticate_by_email(self, sociallogin):

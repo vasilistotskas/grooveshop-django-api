@@ -1,7 +1,7 @@
 """A signed-in buyer's refusal of marketing email holds for the address their
 account has when the order is placed, read under the account's row lock.
 
-The checkout takes that lock right after the cart's and before any order's
+Every writer takes the cart, the account, the orders and last the opt-outs
 (``docs/order/creation.md``). Real commits on real connections: each test puts
 another writer of the same rows between the checkout's steps and asserts who
 waited for whom, that nobody failed, and the exact refusals left.
@@ -13,17 +13,22 @@ from collections.abc import Callable
 from unittest.mock import patch
 
 import pytest
+from allauth.account.models import EmailAddress
+from allauth.socialaccount.models import SocialAccount, SocialLogin
+from django.contrib.sessions.middleware import SessionMiddleware
 from django.db import connection, transaction
 from django_tenants.utils import schema_context
 
 from cart.models.cart import Cart
 from emails import optout
 from emails.models import MARKETING_WITHOUT_CONSENT, EmailOptOut
+from order.checkout.service import CheckoutService
 from order.guest_claim import claim_guest_orders
 from order.models.history import OrderHistory
 from order.models.order import Order
 from tests.utils.concurrency import Worker, in_thread
 from tests.utils.guest_checkout import GuestCheckout
+from user.adapter import SocialAccountAdapter
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 from user.services.gdpr import anonymise_and_delete_user
@@ -174,6 +179,56 @@ def test_an_erasure_begun_meanwhile_waits_and_erases_the_order(buyer, beside):
     assert placed.user_id is None
     assert placed.email.endswith("@deleted.invalid")
     assert not UserAccount.objects.filter(pk=buyer.pk).exists()
+
+
+def sign_up_through_google(rf) -> None:
+    """A new account of the buyer's own address, which refuses in the
+    header: the provider vouches for the address, so the account takes its
+    guest orders."""
+    request = rf.post("/", headers={"X-Marketing-Opt-Out": "1"})
+    SessionMiddleware(lambda _: None).process_request(request)
+    SocialAccountAdapter(request).save_user(
+        request,
+        SocialLogin(
+            user=UserAccount(email=SHIPPED_TO),
+            account=SocialAccount(provider="google", uid="google-user-1"),
+            email_addresses=[
+                EmailAddress(email=SHIPPED_TO, verified=True, primary=True)
+            ],
+        ),
+    )
+
+
+def test_a_provider_sign_up_meanwhile_waits_for_the_guests_order(beside, rf):
+    """The guest's repeat holds the order and then refuses; the sign-up takes
+    the guest's orders before it refuses, so it holds nothing the repeat
+    asks for."""
+    checkout = GuestCheckout()
+    placed = checkout.order()
+    refuse_marketing = CheckoutService._refuse_marketing
+    signing_up: list[Worker] = []
+    waited: list[bool] = []
+
+    def sign_up_then_refuse(order, **kwargs) -> None:
+        signing_up.append(beside.start(lambda: sign_up_through_google(rf)))
+        waited.append(signing_up[0].blocked_within(WAIT))
+        refuse_marketing(order, **kwargs)
+
+    with patch.object(
+        CheckoutService, "_refuse_marketing", side_effect=sign_up_then_refuse
+    ):
+        repeated = checkout.order(extra={"marketing_opt_out": True})
+    signing_up[0].finish(WAIT)
+
+    assert beside.failures == []
+    assert waited == [True]
+    assert repeated.pk == placed.pk
+    account = UserAccount.objects.get(email=SHIPPED_TO)
+    placed.refresh_from_db()
+    assert placed.user_id == account.pk
+    assert placed.recorded_marketing_refusal is True
+    assert account.recorded_marketing_refusal is True
+    assert refused() == {SHIPPED_TO}
 
 
 def test_whoever_holds_the_order_can_still_refer_to_the_account(buyer, beside):

@@ -52,8 +52,10 @@ from giftcard.tasks import (
     send_gift_card_purchase_receipt,
 )
 from order.tasks.periodic import send_checkout_abandonment_emails
+from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
+from product.models.image import ProductImage
 from product.tasks import (
     check_low_stock_products,
     send_product_alert_confirmation,
@@ -119,6 +121,7 @@ def _store(settings, language):
     re-engagement beat entry enabled, and a clock the signed tokens read."""
     settings.NUXT_BASE_URL = "https://shop.example"
     settings.API_BASE_URL = "https://api.shop.example"
+    settings.MEDIA_STREAM_BASE_URL = "https://assets.shop.example"
     settings.DEFAULT_FROM_EMAIL = "noreply@platform.test"
     settings.SECRET_KEY = "golden-secret-key-not-used-anywhere-else"
     settings.EMAIL_HASH_KEY = "golden-hash-key-not-used-anywhere-else"
@@ -504,6 +507,10 @@ class TestMarketingEmails:
             active=True,
             stock=5,
             price=Money(Decimal("20.00"), "EUR"),
+        )
+        photo = ProductImageFactory(product=product, is_main=True)
+        ProductImage.objects.filter(pk=photo.pk).update(
+            image="uploads/products/wireless-earbuds.jpg"
         )
         CartItemFactory(cart=cart, product=product, quantity=2)
         bought_before(user)

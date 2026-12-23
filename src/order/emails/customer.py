@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from decimal import Decimal
 from html import unescape
 from typing import Any
@@ -21,8 +21,6 @@ from core import store_settings
 from core.utils.i18n import get_order_language
 from core.utils.sanitize import has_visible_content, resolve_relative_urls
 from core.utils.tenant_urls import (
-    email_product_thumbnail_url,
-    get_tenant_assets_base_url,
     get_tenant_base_url,
     get_tenant_frontend_url,
 )
@@ -65,8 +63,8 @@ from order.payments.payment_ledger import PaymentLedger
 from order.storefront_links import withdrawal_function_url
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
+from product.email_photos import email_photo_urls
 from product.models import Product
-from product.models.image import ProductImage
 from product.models.review import ProductReview
 from recommendation.order_email import order_email_strip
 from tenant import features, legal_identity
@@ -287,24 +285,6 @@ def unreviewed_products(order: Order) -> dict[int, Product]:
     return products
 
 
-def _thumbnail_urls(product_ids: Iterable[int]) -> dict[int, str | None]:
-    """The email thumbnail URL of each product in *product_ids* that has a
-    main image, by product id: one query for the images and one lookup of
-    the store's assets host for all of them."""
-    main_images = list(
-        ProductImage.objects.filter(product_id__in=product_ids, is_main=True)
-    )
-    if not main_images:
-        return {}
-    assets_base_url = get_tenant_assets_base_url()
-    return {
-        image.product_id: email_product_thumbnail_url(
-            image.main_image_path, assets_base_url=assets_base_url
-        )
-        for image in main_images
-    }
-
-
 def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
     """One "write a review" link per product of *order* still to review
     (``unreviewed_products``), to the storefront page that opens the review
@@ -315,7 +295,7 @@ def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
     products = unreviewed_products(order)
     if not products:
         return []
-    thumbnails = {} if is_sample(order) else _thumbnail_urls(products)
+    thumbnails = {} if is_sample(order) else email_photo_urls(products)
     return [
         {
             "name": product.safe_translation_getter("name", any_language=True)

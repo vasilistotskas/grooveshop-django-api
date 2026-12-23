@@ -8,8 +8,6 @@
 {% if cart_url %}{% trans "Return to your cart:" %}
 {{ cart_url }}
 {% endif %}
-{% trans "Hurry — popular items may sell out quickly!" %}
-
 {{ SITE_NAME }}
 {% if INFO_EMAIL %}{{ INFO_EMAIL }}
 {% endif %}{{ SITE_URL }}

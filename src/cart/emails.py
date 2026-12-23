@@ -15,6 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from django.conf import settings
+from django.db.models import Exists, OuterRef
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
@@ -34,14 +35,18 @@ from emails.recipients import Recipient
 from emails.registry import registry
 from emails.types import MarketingBasis, RenderEnv
 from page_config.legal_documents import LEGAL_ROUTE_BY_SLUG
+from product.email_photos import email_photo_urls
 from product.models import Product
+from product.models.image import ProductImage
 from tenant.credentials import tenant_site_name
 from user.models import UserAccount
 
 SAMPLE_CART_UUID = UUID("00000000-0000-4000-8000-000000000001")
+SAMPLE_NAMES = ("Wireless headphones", "USB-C cable")
+SAMPLE_QUANTITIES = (1, 2)
 
 
-def _lines(cart: Cart):
+def _lines(cart: Cart) -> list[CartItem]:
     """The lines the shopper can still order, read NOW, in the active
     language. A sample carries its own lines."""
     if cart._state.adding:
@@ -49,11 +54,28 @@ def _lines(cart: Cart):
     return offered_lines(cart)
 
 
+def _items(cart: Cart) -> list[dict[str, Any]]:
+    """What the email prints of each line. ``image_url`` is ``None`` for a
+    product without a main image, and for a sample's made-up one."""
+    lines = _lines(cart)
+    photos = email_photo_urls(
+        [line.product_id for line in lines if line.product_id is not None]
+    )
+    return [
+        {
+            "product": line.product,
+            "quantity": line.quantity,
+            "image_url": photos.get(line.product_id),
+        }
+        for line in lines
+    ]
+
+
 def _checkout_abandoned(cart: Cart, env: RenderEnv) -> dict[str, Any]:
     return {
         "site_name": tenant_site_name(),
         "cart": cart,
-        "items": _lines(cart),
+        "items": _items(cart),
         **(
             _account_links(cart, env)
             if cart.user_id is not None
@@ -98,13 +120,33 @@ def _recipients(cart: Cart) -> list[Recipient]:
     return [] if recipient is None else [recipient]
 
 
+def _made_up_product(name: str) -> Product:
+    product = Product()
+    for code, _label in settings.LANGUAGES:
+        product.set_current_language(code)
+        product.name = name
+    return product
+
+
+def _sample_products() -> list[Product]:
+    """Up to two active products of the store, so its owner sees the email
+    with their own: those with a main image first, then the newest. Made-up
+    ones for a store that has none."""
+    main_images = ProductImage.objects.filter(
+        product=OuterRef("pk"), is_main=True
+    )
+    return list(
+        Product.objects.active()
+        .with_translations()
+        .order_by(Exists(main_images).desc(), "-pk")[: len(SAMPLE_QUANTITIES)]
+    ) or [_made_up_product(name) for name in SAMPLE_NAMES]
+
+
 def _sample_cart(env: RenderEnv) -> Cart:
     lines = []
-    for name, quantity in (("Wireless headphones", 1), ("USB-C cable", 2)):
-        product = Product()
-        for code, _label in settings.LANGUAGES:
-            product.set_current_language(code)
-            product.name = name
+    for product, quantity in zip(
+        _sample_products(), SAMPLE_QUANTITIES, strict=False
+    ):
         product.set_current_language(env.language)
         lines.append(CartItem(product=product, quantity=quantity))
     cart = Cart(

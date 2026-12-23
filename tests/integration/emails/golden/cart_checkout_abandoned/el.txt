@@ -8,8 +8,6 @@
 Επιστροφή στο καλάθι:
 https://shop.example/cart/recover/00000000-0000-4000-8000-0000000000c1
 
-Βιαστείτε — τα δημοφιλή προϊόντα εξαντλούνται γρήγορα!
-
 Acme Gadgets
 owner@store.test
 https://shop.example

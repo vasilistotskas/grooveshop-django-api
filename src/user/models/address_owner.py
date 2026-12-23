@@ -67,6 +67,8 @@ class AddressOwnerModel(models.Model):
             self.recorded_marketing_refusal = models.F(
                 "recorded_marketing_refusal"
             )
+            # A row deleted meanwhile is ``NotUpdated``, never inserted again.
+            kwargs["force_update"] = True
         # A save that names the address is compared with the row even when
         # this instance did not change it: the row may hold a later one.
         if (

@@ -36,6 +36,7 @@ from emails.models import (
 )
 from emails.recipients import Recipient
 from emails.registry import registry
+from order.factories.order import OrderFactory
 from tests.utils.admin_forms import submit_change_page
 from tests.utils.concurrency import Worker, in_thread
 from tests.utils.emails import open_email_gates  # noqa: F401
@@ -550,6 +551,15 @@ class TestAnOrdersAddressIsCorrected:
         order.email = RIGHT
         order.save(update_fields=["email"])
         assert rows(RIGHT) == REFUSED_AT_CHECKOUT
+
+    def test_a_copy_of_an_order_that_is_gone_is_not_saved(self):
+        """As for an account (``UserAccount.save``)."""
+        order = OrderFactory(num_order_items=0)
+        copy = type(order).objects.get(pk=order.pk)
+        type(order)._base_manager.filter(pk=order.pk).delete()
+
+        with pytest.raises(type(order).NotUpdated):
+            copy.save()
 
     def test_the_address_and_the_refusals_change_together(self, order):
         with patch(

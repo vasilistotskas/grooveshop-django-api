@@ -37,7 +37,11 @@ from core.models import (
     SoftDeleteModel,
     TimeStampMixinModel,
 )
-from core.utils.files import sanitize_filename
+from core.utils.files import (
+    readable_file_name,
+    sanitize_filename,
+    unique_upload_name,
+)
 from meili.models import IndexMixin
 from search.transliteration import (
     greeklish_shadow,
@@ -634,9 +638,13 @@ class BuilderReference(models.Model):
 
 
 def asset_upload_path(instance: MediaAsset, filename: str) -> str:
-    """``uploads/builder/<name>`` in the store's media directory, which
-    media-stream serves like every other upload."""
-    return f"uploads/builder/{sanitize_filename(filename)}"
+    """A name of its own under ``uploads/builder/`` in the store's media
+    directory, which media-stream serves like every other upload."""
+    # The random part of a copied file goes first: cut short, it is not known
+    # for one.
+    return unique_upload_name(
+        "uploads/builder", sanitize_filename(readable_file_name(filename))
+    )
 
 
 class MediaAsset(TranslatableModel, TimeStampMixinModel):
@@ -718,7 +726,7 @@ class MediaAsset(TranslatableModel, TimeStampMixinModel):
         ]
 
     def __str__(self) -> str:
-        return self.file.name.rsplit("/", 1)[-1]
+        return readable_file_name(str(self.file))
 
 
 class FormOfAddress(models.TextChoices):

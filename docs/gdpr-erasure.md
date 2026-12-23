@@ -40,6 +40,23 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## The profile photo in the export
+
+The bundle is one JSON file, so the photo is inside it: `profile.photo` holds
+the file's name and its content as base64 text. A photo whose file is missing
+is listed with `content_base64: null`, and the rest of the export goes on. Any
+other failure to read it fails the attempt, and the task tries again.
+
+## Contact attachments
+
+The enquiries sent from one of the account's verified addresses are deleted
+with their attachment rows, and each file goes right after the erasure commits
+(`contact.signals.delete_attachment_file`, as for every other way an attachment
+is deleted). An erasure that rolls back therefore keeps both the rows and the
+files. A crash or a storage failure at that moment leaves a file no row names:
+the hourly `contact.tasks.reap_unclaimed_attachments` removes every such file a
+week after it was written.
+
 ## Checkout reminders
 
 A guest who ticked the checkout's marketing box left an address and a consent on

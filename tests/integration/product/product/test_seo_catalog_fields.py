@@ -4,6 +4,7 @@ in the admin."""
 from __future__ import annotations
 
 import pytest
+from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
 from rest_framework import status
@@ -13,6 +14,7 @@ from product.admin.category import ProductCategoryAdmin
 from product.admin.product import ProductAdmin
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
+from product.models.product import Product
 from product.serializers.category import ProductCategorySerializer
 from product.serializers.product import (
     ProductDetailSerializer,
@@ -150,11 +152,18 @@ def test_no_identifiers_only_in_feed():
 
 
 @pytest.mark.parametrize("identifier", [{"gtin": VALID_GTIN}, {"mpn": "X"}])
-def test_feed_never_declares_no_identifiers_beside_a_number(identifier):
-    product = ProductFactory(
-        has_no_identifiers=True, num_images=0, num_reviews=0, **identifier
-    )
-    assert ProductFeedSerializer(product).data["has_no_identifiers"] is False
+def test_the_database_refuses_the_declaration_beside_a_number(identifier):
+    """Whatever the write path: a queryset update asks no form or API."""
+    product = ProductFactory(num_images=0, num_reviews=0, **identifier)
+    rows = Product.objects.filter(pk=product.pk)
+
+    with (
+        pytest.raises(IntegrityError, match="product_no_identifiers_empty"),
+        transaction.atomic(),
+    ):
+        rows.update(has_no_identifiers=True)
+
+    rows.update(has_no_identifiers=True, gtin="", mpn="")
 
 
 @pytest.mark.parametrize("identifier", [{"gtin": VALID_GTIN}, {"mpn": "X"}])

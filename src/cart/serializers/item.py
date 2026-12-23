@@ -4,11 +4,53 @@ from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from cart.models import CartItem
+from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
 from order.checkout.attribution_service import OrderAttributionService
+from order.inventory.reservations import StockReservations
+from order.payments.unpaid_orders import ReplaceableOrders
 from order.serializers.order_create import OrderAttributionInputSerializer
+from product.models.product import Product
 from product.serializers.product import ProductSerializer
+
+
+def _refuse_beyond_stock(
+    cart: Cart | None, product: Product, quantity: int
+) -> None:
+    """Refuse a line of *quantity* units the shopper cannot have.
+
+    What the cart's own unpaid orders took is the cart's again, by the
+    checkout's rule (``ReplaceableOrders``): the next checkout replaces
+    them. What other carts hold is not
+    (``CheckoutValidator.validate_cart_for_checkout``). Both are read only
+    when the stock alone does not suffice. Best-effort UX
+    gate; the authoritative oversell guard is
+    ``StockReservations.reserve_stock``.
+    """
+    if quantity <= product.stock:
+        return
+    unreserved = StockReservations.get_available_stock(
+        product.pk, exclude_session_id=None if cart is None else str(cart.uuid)
+    )
+    # Never less than the stock, up to which nothing is refused here.
+    available = max(
+        product.stock,
+        unreserved + ReplaceableOrders(cart).units.get(product.pk, 0),
+    )
+    if quantity <= available:
+        return
+    raise serializers.ValidationError(
+        _(
+            "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
+        ).format(
+            product_name=product.safe_translation_getter(
+                "name", any_language=True
+            ),
+            product_stock=available,
+            quantity=quantity,
+        ),
+        code="insufficient_stock",
+    )
 
 
 class CartItemSerializer(serializers.ModelSerializer[CartItem]):
@@ -149,9 +191,7 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
             # (create() does an F()-increment), so validate the RESULTING
             # total against stock — not just the incoming delta. Otherwise
             # a cart already holding N units silently exceeds available
-            # stock and the shopper only finds out at checkout-time stock
-            # reservation. Best-effort UX gate; the authoritative oversell
-            # guard remains StockReservations.reserve_stock.
+            # stock and the shopper only finds out at checkout.
             cart = self.context.get("cart")
             existing_quantity = 0
             if cart is not None:
@@ -161,21 +201,7 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
                     .first()
                     or 0
                 )
-            requested_total = existing_quantity + quantity
-
-            if product.stock < requested_total:
-                raise serializers.ValidationError(
-                    _(
-                        "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
-                    ).format(
-                        product_name=product.safe_translation_getter(
-                            "name", any_language=True
-                        ),
-                        product_stock=product.stock,
-                        quantity=requested_total,
-                    ),
-                    code="insufficient_stock",
-                )
+            _refuse_beyond_stock(cart, product, existing_quantity + quantity)
         return attrs
 
     def create(self, validated_data: dict) -> CartItem:
@@ -247,24 +273,11 @@ class CartItemUpdateSerializer(serializers.ModelSerializer[CartItem]):
         return value
 
     def validate(self, attrs: dict) -> dict:
-        instance = self.instance
-        if instance:
-            product = instance.product
-            quantity = attrs.get("quantity", instance.quantity)
-
-            if product and product.stock < quantity:
-                raise serializers.ValidationError(
-                    _(
-                        "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
-                    ).format(
-                        product_name=product.safe_translation_getter(
-                            "name", any_language=True
-                        ),
-                        product_stock=product.stock,
-                        quantity=quantity,
-                    ),
-                    code="insufficient_stock",
-                )
+        line = self.instance
+        # Keeping or lowering a quantity asks for no unit the line did not
+        # already have, so it is never refused for stock.
+        if line is not None and attrs.get("quantity", 0) > line.quantity:
+            _refuse_beyond_stock(line.cart, line.product, attrs["quantity"])
         return attrs
 
     def update(self, instance: CartItem, validated_data: dict) -> CartItem:

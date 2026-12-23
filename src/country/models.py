@@ -7,6 +7,7 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from core.fields.image import ImageAndSvgField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from country.address import validate_postal_code_pattern
 from country.managers import CountryManager
@@ -48,7 +49,10 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         null=True,
     )
     image_flag = ImageAndSvgField(
-        _("Image Flag"), blank=True, null=True, upload_to="uploads/country/"
+        _("Image Flag"),
+        blank=True,
+        null=True,
+        upload_to=UniqueUploadTo("uploads/country"),
     )
     # The country's postcode format, verbatim from Google's Address Data
     # Service (``zip`` and the first ``zipex`` of

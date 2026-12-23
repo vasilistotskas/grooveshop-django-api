@@ -30,6 +30,7 @@ from meili.tasks import sync_meilisearch_indexes
 from shipping_acs.factories import AcsStationFactory
 from tests.db_lifecycle import django_db_keepdb  # noqa: F401
 from tests.db_options import with_test_session_options
+from tests.db_server import pytest_configure  # noqa: F401
 from tests.response_contract import (  # noqa: F401
     known_schema_drifts,
     pytest_runtest_makereport,

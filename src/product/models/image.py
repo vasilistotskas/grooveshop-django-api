@@ -10,6 +10,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.managers.image import ProductImageManager
 
@@ -30,7 +31,7 @@ class ProductImage(
     )
     image = ImageAndSvgField(
         _("Image"),
-        upload_to="uploads/products/",
+        upload_to=UniqueUploadTo("uploads/products"),
         width_field="image_width",
         height_field="image_height",
     )

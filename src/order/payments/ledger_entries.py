@@ -43,6 +43,7 @@ from order.payments.payment_ledger import (
     PaymentLedger,
 )
 from order.payments.provider import provider_amount
+from order.payments.stored_value import StoredValues
 from order.signals import order_charged_back, refund_attempt_settled
 
 logger = logging.getLogger(__name__)
@@ -239,6 +240,25 @@ class LedgerEntries:
             reference=reference,
             description=description[:255],
         )
+
+    @staticmethod
+    def mark_paid(
+        order: Order, *, payment_method: str, payment_id: str | None = None
+    ) -> None:
+        """The payment of *order* arrived, and its row is on the ledger: the
+        one step every path that settles an open order ends with.
+
+        COMPLETED, or PARTIALLY_REFUNDED when some of the gift card or the
+        points it was partly paid with had already gone back: that return
+        left the payment as it was (``PaymentLedger.refund_status``), and it
+        counts from the moment the rest is paid. Nothing of the money that
+        just arrived can be back yet, so REFUNDED it never is. The payment
+        history keeps saying COMPLETED: it records that the order was paid,
+        and ``OrderHistoryQuerySet.settlements`` finds the payment by it."""
+        order.mark_as_paid(payment_id=payment_id, payment_method=payment_method)
+        if StoredValues.stored_value(order).returned > 0:
+            order.payment_status = PaymentStatus.PARTIALLY_REFUNDED
+            order.save(update_fields=["payment_status"])
 
     @classmethod
     def record_refund(

@@ -32,7 +32,11 @@ from djmoney.money import Money
 from order.enum.payment_transaction import (
     PaymentTransactionKind,
 )
-from order.enum.status import CHARGED_PAYMENT_STATUSES, PaymentStatus
+from order.enum.status import (
+    CHARGED_PAYMENT_STATUSES,
+    HELD_PAYMENT_STATUSES,
+    PaymentStatus,
+)
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import (
@@ -67,12 +71,6 @@ MANUAL_REFUND_PROVIDER = "manual"
 #: The longest "how was it paid back" reference accepted; the ledger prefixes
 #: it with the order and the collection it refunds.
 REPAYMENT_REFERENCE_MAX_LENGTH = 100
-
-#: Payment statuses of an order money is still held for, and so one whose
-#: capture a refund may have to read from the provider.
-_HELD_PAYMENT_STATUSES = frozenset(
-    {PaymentStatus.COMPLETED, PaymentStatus.PARTIALLY_REFUNDED}
-)
 
 
 class ChargeBalance(NamedTuple):
@@ -283,7 +281,7 @@ class PaymentLedger:
             and pay_way is not None
             and pay_way.provider_code
             in payment_module.registered_provider_codes()
-            and order.payment_status in _HELD_PAYMENT_STATUSES
+            and order.payment_status in HELD_PAYMENT_STATUSES
             and not cls.captured(order)
         )
 

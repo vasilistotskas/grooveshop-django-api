@@ -12,11 +12,15 @@ provider against the same order and asserts the same outcome.
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 from djmoney.money import Money
 
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
+from order.emails.context import is_paid_online
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -122,6 +126,37 @@ class TestTheSameOutcomeForEveryProvider:
         assert order.payment_method == method
         assert order.amount_due == owed
         assert order.confirmed_at is not None
+
+    def test_a_payment_after_part_of_the_gift_card_went_back(self, provider):
+        """It is paid and partly refunded, and everything that follows a
+        payment still happens."""
+        order = _order()
+        card = GiftCardFactory(initial_value=Money("20.00", "EUR"))
+        for kind, amount in (
+            (GiftCardTransactionKind.REDEEM, "-20.00"),
+            (GiftCardTransactionKind.REFUND_CREDIT, "5.00"),
+        ):
+            GiftCardTransaction.objects.create(
+                gift_card=card, kind=kind, amount=Decimal(amount), order=order
+            )
+        order.gift_card_amount = Money("20.00", "EUR")
+        order.pay_way = PayWayFactory.create_online_payment()
+        order.save(update_fields=["gift_card_amount", "pay_way"])
+
+        with (
+            patch(DISPATCH) as dispatch,
+            patch("order.signals.handlers.order_paid.send") as paid,
+        ):
+            SETTLE[provider](order)
+
+        order = Order.objects.get(pk=order.pk)
+        assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        assert order.status == OrderStatus.PROCESSING
+        assert order.confirmed_at is not None
+        assert is_paid_online(order)
+        dispatch.assert_called_once()
+        paid.assert_called_once()
+        assert OrderHistory.objects.settlements().filter(order=order).exists()
 
     def test_the_charge_is_on_the_ledger_once(self, provider):
         order = _order()

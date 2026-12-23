@@ -10,7 +10,7 @@ from __future__ import annotations
 from django.apps.registry import Apps
 from django.db.models import F, Q
 
-from order.enum.status import CHARGED_PAYMENT_STATUSES, PaymentStatus
+from order.enum.status import CHARGED_PAYMENT_STATUSES, HELD_PAYMENT_STATUSES
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 
@@ -22,7 +22,7 @@ CONFIRMATION_EMAIL_SENT_AT_KEY = "confirmation_email_sent_at"
 
 def due_for_confirmation() -> Q:
     """The orders due to be confirmed (``OrderLifecycleService.confirm``):
-    nothing is left to pay online, or the online payment is COMPLETED. Cash
+    nothing is left to pay online, or the online payment went through. Cash
     or card on delivery, BOX NOW pay on the go and bank transfer are paid
     later, offline, so they are due as they are placed; a card order is due
     once its payment went through. An order whose pay way was deleted is
@@ -30,7 +30,7 @@ def due_for_confirmation() -> Q:
     return (
         Q(pay_way__isnull=True)
         | ~Q(pay_way__settlement=PaySettlement.ONLINE)
-        | Q(payment_status=PaymentStatus.COMPLETED)
+        | Q(payment_status__in=HELD_PAYMENT_STATUSES)
     )
 
 

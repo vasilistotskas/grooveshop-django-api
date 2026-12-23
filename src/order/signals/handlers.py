@@ -29,6 +29,7 @@ from order.communications.notifications import (
     notify_payment_confirmed_live,
 )
 from order.enum.status import (
+    HELD_PAYMENT_STATUSES,
     OrderStatus,
     PaymentStatus,
 )
@@ -310,7 +311,7 @@ def handle_order_status_changed(
 
     elif (
         new_status == OrderStatus.PROCESSING.value
-        and order.is_paid
+        and order.payment_status in HELD_PAYMENT_STATUSES
         and not hasattr(order, "_paid_signal_sent")
     ):
         order_paid.send(sender=sender, order=order)
@@ -675,8 +676,10 @@ def handle_order_stored_value_returned(
     """Handle a refund share that went back onto gift cards and points: no
     provider moved money, so there is no ledger row and no refund email,
     only the order's history. The refund that returns the last of it
-    completes the order (REFUNDED), and the retail credit document for what
-    the receipt still holds follows, as for any completed refund."""
+    completes a paid order (REFUNDED), and the retail credit document for what
+    the receipt still holds follows, as for any completed refund. An order
+    whose money was never collected keeps its payment status, and is credited
+    for the rest when it closes unpaid (CANCELED)."""
     try:
         OrderHistory.log_note(
             order=order,

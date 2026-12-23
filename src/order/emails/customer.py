@@ -52,7 +52,11 @@ from order.emails.previews import (
     shipment_of,
 )
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import (
+    HELD_PAYMENT_STATUSES,
+    OrderStatus,
+    PaymentStatus,
+)
 from order.models import (
     Order,
     OrderWithdrawal,
@@ -128,9 +132,9 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     # belongs to the transfer alone: nobody writes a reference
     # for the others. All of it only while the shopper still
     # owes the payment: a transfer the store already marked
-    # received (``order.is_paid``) gets neither, nor a promise of
+    # received gets neither, nor a promise of
     # a confirmation that has happened.
-    settled = order.is_paid
+    settled = order.payment_status in HELD_PAYMENT_STATUSES
     settlement = PaySettlement(pay_way.settlement) if pay_way else None
     payment_reference_needed = (
         not settled and settlement == PaySettlement.OFFLINE_TRANSFER

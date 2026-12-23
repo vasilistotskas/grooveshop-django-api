@@ -172,7 +172,7 @@ class OrderLifecycleService:
         bought from its suggestions.
 
         An order is due when nothing is left to pay online, or its online
-        payment is COMPLETED (``confirmation.due_for_confirmation``), and it
+        payment went through (``confirmation.due_for_confirmation``), and it
         is not canceled. ``confirmed_at`` is claimed with one ``UPDATE ...
         WHERE confirmed_at IS NULL`` on those terms, so any path may call
         this whenever it sees the order: its creation, and every

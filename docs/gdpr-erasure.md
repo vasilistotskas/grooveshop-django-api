@@ -40,6 +40,13 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## The profile photo in the export
+
+The bundle is one JSON file, so the photo is inside it: `profile.photo` holds
+the file's name and its content as base64 text. A photo whose file is missing
+is listed with `content_base64: null`, and the rest of the export goes on. Any
+other failure to read it fails the attempt, and the task tries again.
+
 ## Contact attachments
 
 The enquiries sent from one of the account's verified addresses are deleted

@@ -7,11 +7,14 @@ voucher/parcel request payload (name, address, phone) outside the order row.
 
 from __future__ import annotations
 
+import json
+from base64 import b64decode
 from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
 from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import transaction
 from django.utils import timezone
 
@@ -32,6 +35,8 @@ from shipping_boxnow.factories import (
     BoxNowParcelEventFactory,
     BoxNowShipmentFactory,
 )
+from tenant.storage import TenantFileSystemStorage
+from tests.integration.builder.test_media import image_bytes
 from tests.utils.receipt_movement import deferred_on_commit
 from user.factories.account import UserAccountFactory
 from user.factories.address import UserAddressFactory
@@ -108,6 +113,61 @@ class TestAnonymiseAndDeleteUserCarrierPII:
         assert counts["carrier_pii_scrubbed"] == 0
         acs.refresh_from_db()
         assert acs.metadata == {"billing_code": "TEST_BILLING"}
+
+
+@pytest.mark.django_db
+class TestTheProfilePhotoIsExported:
+    @pytest.fixture(autouse=True)
+    def media(self, tmp_path, settings) -> None:
+        settings.MEDIA_ROOT = str(tmp_path / "media")
+
+    def _with_photo(self):
+        user = UserAccountFactory(image=None)
+        user.image = SimpleUploadedFile("me.png", image_bytes(), "image/png")
+        user.save()
+        return user
+
+    def test_the_bundle_holds_its_name_and_content(self):
+        user = self._with_photo()
+
+        photo = compile_user_data(user)["profile"]["photo"]
+
+        assert photo == {
+            "file_name": user.image.name.removeprefix("uploads/users/"),
+            "content_base64": photo["content_base64"],
+        }
+        with user.image.storage.open(user.image.name) as stored:
+            assert b64decode(photo["content_base64"]) == stored.read()
+        json.dumps(photo)
+
+    def test_a_missing_file_leaves_the_rest_of_the_export(self):
+        user = self._with_photo()
+        user.image.storage.delete(user.image.name)
+
+        profile = compile_user_data(user)["profile"]
+
+        assert profile["email"] == user.email
+        assert profile["photo"] == {
+            "file_name": user.image.name.removeprefix("uploads/users/"),
+            "content_base64": None,
+        }
+
+    def test_a_photo_that_cannot_be_read_now_fails_the_export(self):
+        """A volume error is not a missing file: the task tries again."""
+        user = self._with_photo()
+
+        with (
+            patch.object(
+                TenantFileSystemStorage, "_open", side_effect=PermissionError
+            ),
+            pytest.raises(PermissionError),
+        ):
+            compile_user_data(user)
+
+    def test_an_account_without_one_says_so(self):
+        user = UserAccountFactory(image=None)
+
+        assert compile_user_data(user)["profile"]["photo"] is None
 
 
 @pytest.mark.django_db

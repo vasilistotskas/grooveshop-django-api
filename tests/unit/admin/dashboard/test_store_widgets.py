@@ -22,6 +22,8 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice, MyDataStatus
 from product.enum.review import ReviewStatus
+from product.factories.brand import BrandFactory
+from product.factories.manufacturer import ManufacturerFactory
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
 from shipping.models import ShippingProvider
@@ -299,6 +301,78 @@ class TestAlerts:
                 str(alert["title"]): alert
                 for alert in _context(StoreAlerts, user)["alerts"]
             }
+
+    def test_products_without_a_manufacturer_are_counted(self):
+        """The ones on sale whose brand names none either."""
+        ProductFactory(active=True, brand=None)
+        ProductFactory(active=True, brand=BrandFactory())
+        ProductFactory(active=False, brand=None)
+        ProductFactory(active=True, manufacturer=ManufacturerFactory())
+        ProductFactory(
+            active=True,
+            brand=BrandFactory(manufacturer=ManufacturerFactory()),
+        )
+
+        alert = self._alerts(UserAccountFactory(admin=True))[
+            "Products without a manufacturer"
+        ]
+
+        assert alert["variant"] == "info"
+        assert alert["text"].startswith(
+            "2 active products have no manufacturer. For the ones the "
+            "European product safety rules cover, "
+        )
+        assert alert["link"]["href"].endswith(
+            "/product/product/?manufacturer=missing&active__exact=1"
+        )
+
+    def test_a_store_with_no_manufacturer_recorded_is_not_told(self):
+        """The rules leave out food, plants and others: a store that sells
+        only those would otherwise see the line for ever."""
+        ProductFactory(active=True, brand=None)
+
+        alerts = self._alerts(UserAccountFactory(admin=True))
+
+        assert "Products without a manufacturer" not in alerts
+
+    @pytest.mark.parametrize(
+        ("role", "sees"),
+        [
+            (TenantMembershipRole.OWNER, True),
+            (TenantMembershipRole.STAFF, False),
+        ],
+    )
+    def test_with_the_catalogue_off_only_who_can_open_it_is_told(
+        self, bind_tenant, role, sees
+    ):
+        tenant = store_tenant(f"widget_manufacturer_{role}")
+        bind_tenant(tenant)
+        self._set("CATALOGUE_ENABLED", False)
+        ManufacturerFactory()
+        ProductFactory(active=True, brand=None)
+
+        alerts = self._alerts(store_staff(tenant, role))
+
+        assert ("Products without a manufacturer" in alerts) is sees
+
+    def test_staff_are_told_while_the_catalogue_is_on(self, bind_tenant):
+        tenant = store_tenant("widget_manufacturer_on")
+        bind_tenant(tenant)
+        self._set("CATALOGUE_ENABLED", True)
+        ManufacturerFactory()
+        ProductFactory(active=True, brand=None)
+
+        alerts = self._alerts(store_staff(tenant, TenantMembershipRole.STAFF))
+
+        assert "Products without a manufacturer" in alerts
+
+    def test_no_line_while_every_product_on_sale_has_a_manufacturer(self):
+        ProductFactory(active=False, brand=None)
+        ProductFactory(active=True, manufacturer=ManufacturerFactory())
+
+        alerts = self._alerts(UserAccountFactory(admin=True))
+
+        assert "Products without a manufacturer" not in alerts
 
     def test_a_store_that_issues_no_tax_documents_gets_only_the_notice(self):
         """webside: myDATA off and only the company name filled in."""

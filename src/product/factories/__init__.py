@@ -8,6 +8,7 @@ from .category import ProductCategoryFactory
 from .category_image import ProductCategoryImageFactory
 from .favourite import ProductFavouriteFactory
 from .image import ProductImageFactory
+from .manufacturer import ManufacturerFactory
 from .product import ProductFactory
 from .product_attribute import ProductAttributeFactory
 from .review import ProductReviewFactory
@@ -22,6 +23,7 @@ __all__ = [
     "AttributeValueFactory",
     "AttributeValueTranslationFactory",
     "BrandFactory",
+    "ManufacturerFactory",
     "ProductAttributeFactory",
     "ProductCategoryFactory",
     "ProductCategoryImageFactory",

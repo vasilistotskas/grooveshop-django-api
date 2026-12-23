@@ -5881,12 +5881,6 @@ msgstr "Φίλτρο ανά κατάσταση έγκρισης"
 msgid "Filter by author ID"
 msgstr "Φίλτρο ανά ID συντάκτη"
 
-msgid "Filter by author email (case-insensitive)"
-msgstr "Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
-
-msgid "Filter by author full name (case-insensitive)"
-msgstr "Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
-
 msgid "Filter by bio content (partial match)"
 msgstr "Φίλτρο ανά περιεχόμενο βιογραφικού (μερική αντιστοίχιση)"
 
@@ -6463,9 +6457,6 @@ msgstr "Φίλτρο ανά ID λογαριασμού χρήστη"
 msgid "Filter by user active status"
 msgstr "Φίλτρο ανά ενεργή κατάσταση χρήστη"
 
-msgid "Filter by user email"
-msgstr "Φίλτρο ανά email χρήστη"
-
 msgid "Filter by user email (case-insensitive)"
 msgstr "Φίλτρο ανά email χρήστη (χωρίς διάκριση πεζών/κεφαλαίων)"
 
@@ -6475,17 +6466,11 @@ msgstr "Φίλτρο ανά email χρήστη (μερική αντιστοίχ�
 msgid "Filter by user first name (case-insensitive)"
 msgstr "Φίλτρο ανά όνομα χρήστη (χωρίς διάκριση πεζών/κεφαλαίων)"
 
-msgid "Filter by user first name (partial match)"
-msgstr "Φίλτρο ανά όνομα χρήστη (μερική αντιστοίχιση)"
-
 msgid "Filter by user full name (first or last name)"
 msgstr "Φίλτρο ανά πλήρες όνομα χρήστη (όνομα ή επώνυμο)"
 
 msgid "Filter by user last name (case-insensitive)"
 msgstr "Φίλτρο ανά επώνυμο χρήστη (χωρίς διάκριση πεζών/κεφαλαίων)"
-
-msgid "Filter by user last name (partial match)"
-msgstr "Φίλτρο ανά επώνυμο χρήστη (μερική αντιστοίχιση)"
 
 msgid "Filter by user staff status"
 msgstr "Φίλτρο ανά staff status χρήστη"
@@ -6579,12 +6564,6 @@ msgstr "Φίλτρο σχολίων σε αυτό το επίπεδο ένθεσ
 
 msgid "Filter comments at or below this nesting level"
 msgstr "Φίλτρο σχολίων σε αυτό το επίπεδο ένθεσης ή χαμηλότερα"
-
-msgid "Filter comments by active users"
-msgstr "Φίλτρο σχολίων από ενεργούς χρήστες"
-
-msgid "Filter comments by staff users"
-msgstr "Φίλτρο σχολίων από staff"
 
 msgid "Filter comments liked by specific user ID"
 msgstr "Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη"
@@ -21433,6 +21412,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Filter active/abandoned carts (based on 30-day inactivity)"
 #~ msgstr "Φίλτρο ενεργών/εγκαταλελειμμένων καλαθιών (βάσει 30 ημερών αδράνειας)"
 
+#~ msgid "Filter by author email (case-insensitive)"
+#~ msgstr "Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
+
+#~ msgid "Filter by author full name (case-insensitive)"
+#~ msgstr "Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
+
 #~ msgid "Filter by deleted status (staff only)"
 #~ msgstr "Φίλτρο ανά κατάσταση διαγραφής (μόνο για προσωπικό)"
 
@@ -21444,6 +21429,21 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Filter by place (case-insensitive)"
 #~ msgstr "Φίλτρο ανά τοποθεσία (χωρίς διάκριση πεζών/κεφαλαίων)"
+
+#~ msgid "Filter by user email"
+#~ msgstr "Φίλτρο ανά email χρήστη"
+
+#~ msgid "Filter by user first name (partial match)"
+#~ msgstr "Φίλτρο ανά όνομα χρήστη (μερική αντιστοίχιση)"
+
+#~ msgid "Filter by user last name (partial match)"
+#~ msgstr "Φίλτρο ανά επώνυμο χρήστη (μερική αντιστοίχιση)"
+
+#~ msgid "Filter comments by active users"
+#~ msgstr "Φίλτρο σχολίων από ενεργούς χρήστες"
+
+#~ msgid "Filter comments by staff users"
+#~ msgstr "Φίλτρο σχολίων από staff"
 
 #~ msgid "Filter items deleted after this date"
 #~ msgstr "Φίλτρο αντικειμένων που διαγράφηκαν μετά από αυτή την ημερομηνία"

@@ -106,11 +106,6 @@ class BlogAuthorFilterTest(TestCase):
             ({"created_before": self.now - timedelta(days=14)}, {john, jane}),
             ({"uuid": str(self.jane.uuid)}, {jane}),
             ({"user": self.john.user_id}, {john}),
-            ({"user_email": "jane"}, {jane}),
-            ({"first_name": "ob"}, {bob}),
-            ({"last_name": "williams"}, {alice}),
-            ({"full_name": "John"}, {john, bob}),
-            ({"full_name": "Jane Smith"}, {jane}),
             ({"has_website": "true"}, {john, bob}),
             ({"has_website": "false"}, {jane, alice}),
             ({"website": "johnson"}, {bob}),
@@ -124,7 +119,6 @@ class BlogAuthorFilterTest(TestCase):
             ({"has_likes": "false"}, {bob, alice}),
             # The camelCase spelling the storefront sends.
             ({"hasWebsite": "true", "minPosts": 1}, {john, bob}),
-            ({"userEmail": "alice"}, {alice}),
             (
                 {
                     "createdAfter": self.now - timedelta(days=35),

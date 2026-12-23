@@ -13,26 +13,6 @@ class BlogAuthorFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
         lookup_expr="exact",
         help_text=_("Filter by user ID"),
     )
-    user_email = filters.CharFilter(
-        field_name="user__email",
-        lookup_expr="icontains",
-        help_text=_("Filter by user email (partial match)"),
-    )
-    first_name = filters.CharFilter(
-        field_name="user__first_name",
-        lookup_expr="icontains",
-        help_text=_("Filter by first name (partial match)"),
-    )
-    last_name = filters.CharFilter(
-        field_name="user__last_name",
-        lookup_expr="icontains",
-        help_text=_("Filter by last name (partial match)"),
-    )
-    full_name = filters.CharFilter(
-        method="filter_full_name",
-        help_text=_("Filter by full name (first + last name)"),
-    )
-
     has_website = filters.BooleanFilter(
         method="filter_has_website",
         help_text=_("Filter authors who have/don't have a website"),
@@ -82,28 +62,7 @@ class BlogAuthorFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
             "id": ["exact", "in"],
             "website": ["exact", "icontains"],
             "user": ["exact"],
-            "user__email": ["exact", "icontains"],
-            "user__first_name": ["exact", "icontains"],
-            "user__last_name": ["exact", "icontains"],
         }
-
-    def filter_full_name(self, queryset, name, value):
-        """Filter by full name (supports first name, last name, or both)"""
-        if not value:
-            return queryset
-
-        names = value.strip().split()
-        if len(names) == 1:
-            return queryset.filter(
-                Q(user__first_name__icontains=names[0])
-                | Q(user__last_name__icontains=names[0])
-            )
-        elif len(names) >= 2:
-            return queryset.filter(
-                user__first_name__icontains=names[0],
-                user__last_name__icontains=names[-1],
-            )
-        return queryset
 
     def filter_has_website(self, queryset, name, value):
         """Filter authors who have/don't have a website"""

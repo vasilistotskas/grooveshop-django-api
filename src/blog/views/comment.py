@@ -149,9 +149,6 @@ class BlogCommentViewSet(BlogLikeViewSet):
     ordering = ["-created_at"]
     search_fields = [
         "translations__content",
-        "user__email",
-        "user__first_name",
-        "user__last_name",
         "post__translations__title",
     ]
 

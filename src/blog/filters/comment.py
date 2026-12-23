@@ -72,19 +72,6 @@ class BlogCommentFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
     user = filters.NumberFilter(
         field_name="user__id", help_text=_("Filter by user ID")
     )
-    user__email = filters.CharFilter(
-        field_name="user__email",
-        lookup_expr="icontains",
-        help_text=_("Filter by user email"),
-    )
-    user__is_staff = filters.BooleanFilter(
-        field_name="user__is_staff",
-        help_text=_("Filter comments by staff users"),
-    )
-    user__is_active = filters.BooleanFilter(
-        field_name="user__is_active",
-        help_text=_("Filter comments by active users"),
-    )
     is_anonymous = filters.BooleanFilter(
         method="filter_is_anonymous",
         help_text=_("Filter anonymous comments (no user)"),

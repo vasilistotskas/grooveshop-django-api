@@ -5876,12 +5876,6 @@ msgstr "Filter by approval status"
 msgid "Filter by author ID"
 msgstr "Filter by author ID"
 
-msgid "Filter by author email (case-insensitive)"
-msgstr "Filter by author email (case-insensitive)"
-
-msgid "Filter by author full name (case-insensitive)"
-msgstr "Filter by author full name (case-insensitive)"
-
 msgid "Filter by bio content (partial match)"
 msgstr "Filter by bio content (partial match)"
 
@@ -6458,9 +6452,6 @@ msgstr "Filter by user account ID"
 msgid "Filter by user active status"
 msgstr "Filter by user active status"
 
-msgid "Filter by user email"
-msgstr "Filter by user email"
-
 msgid "Filter by user email (case-insensitive)"
 msgstr "Filter by user email (case-insensitive)"
 
@@ -6470,17 +6461,11 @@ msgstr "Filter by user email (partial match)"
 msgid "Filter by user first name (case-insensitive)"
 msgstr "Filter by user first name (case-insensitive)"
 
-msgid "Filter by user first name (partial match)"
-msgstr "Filter by user first name (partial match)"
-
 msgid "Filter by user full name (first or last name)"
 msgstr "Filter by user full name (first or last name)"
 
 msgid "Filter by user last name (case-insensitive)"
 msgstr "Filter by user last name (case-insensitive)"
-
-msgid "Filter by user last name (partial match)"
-msgstr "Filter by user last name (partial match)"
 
 msgid "Filter by user staff status"
 msgstr "Filter by user staff status"
@@ -6574,12 +6559,6 @@ msgstr "Filter comments at or above this nesting level"
 
 msgid "Filter comments at or below this nesting level"
 msgstr "Filter comments at or below this nesting level"
-
-msgid "Filter comments by active users"
-msgstr "Filter comments by active users"
-
-msgid "Filter comments by staff users"
-msgstr "Filter comments by staff users"
 
 msgid "Filter comments liked by specific user ID"
 msgstr "Filter comments liked by specific user ID"
@@ -21183,11 +21162,32 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Federated search across products and blog posts"
 #~ msgstr "Federated search across products and blog posts"
 
+#~ msgid "Filter by author email (case-insensitive)"
+#~ msgstr "Filter by author email (case-insensitive)"
+
+#~ msgid "Filter by author full name (case-insensitive)"
+#~ msgstr "Filter by author full name (case-insensitive)"
+
 #~ msgid "Filter by online payment methods"
 #~ msgstr "Filter by online payment methods"
 
 #~ msgid "Filter by place (case-insensitive)"
 #~ msgstr "Filter by place (case-insensitive)"
+
+#~ msgid "Filter by user email"
+#~ msgstr "Filter by user email"
+
+#~ msgid "Filter by user first name (partial match)"
+#~ msgstr "Filter by user first name (partial match)"
+
+#~ msgid "Filter by user last name (partial match)"
+#~ msgstr "Filter by user last name (partial match)"
+
+#~ msgid "Filter comments by active users"
+#~ msgstr "Filter comments by active users"
+
+#~ msgid "Filter comments by staff users"
+#~ msgstr "Filter comments by staff users"
 
 #~ msgid "Flow Steps"
 #~ msgstr "Flow Steps"

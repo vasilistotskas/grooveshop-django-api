@@ -219,7 +219,7 @@ class BlogAuthorViewSetTestCase(TestURLFixerMixin, APITestCase):
     def test_search_functionality(self):
         url = self.get_blog_author_list_url()
 
-        response = self.client.get(url, {"search": self.author_user.first_name})
+        response = self.client.get(url, {"search": self.blog_author.website})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
 
     def test_validation_errors_consistent(self):

@@ -24,12 +24,12 @@ from typing import Any
 
 import requests
 from django.conf import settings
-from django.core.cache import cache
+from django.core import cache as django_cache
 from django.core.exceptions import ValidationError
 from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from django_tenants.utils import get_public_schema_name, schema_context
+from django_tenants import utils as tenant_utils
 
 from blog.models.post import BlogPost, BlogPostTranslation
 from blog.models.video import YouTubeVideo
@@ -121,8 +121,8 @@ def _in_time() -> QuerySet[YouTubeVideo]:
 def _report_once(problem: NotFetched) -> None:
     """One WARNING for the platform a day: the key and the quota are the
     same for every store, and each store's run meets the same problem."""
-    with schema_context(get_public_schema_name()):
-        first = cache.add(
+    with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
+        first = django_cache.cache.add(
             _PROBLEM_REPORTED_KEY, True, timeout=_PROBLEM_REPORTED_SECONDS
         )
     logger.log(

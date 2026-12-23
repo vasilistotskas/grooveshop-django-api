@@ -36,6 +36,7 @@ from page_config.legal_disclosures import (
     browser_services,
     expand_generated_blocks,
     recipients,
+    split_boxes,
 )
 from page_config.legal_texts import COOKIES, PRIVACY, TERMS
 from page_config.models import (
@@ -348,6 +349,52 @@ def test_the_recipients_name_where_the_backups_are_stored(store, language, row):
     )
 
     assert row in expanded
+
+
+class TestSplitBoxes:
+    """What the review of a legal update reads: what shoppers see."""
+
+    BOX = '<div id="email-log">Note.</div>'
+
+    @pytest.mark.parametrize(
+        ("body", "text", "boxes"),
+        [
+            (f"<p>a</p>{BOX}<p>b</p>", "<p>a</p><p>b</p>", {"email-log": BOX}),
+            (f"<p>a</p><div hidden><p>x</p>{BOX}</div>b", "<p>a</p>b", {}),
+            (
+                f'<ul class="hidden"><li>x<br>x</li><li>{BOX}</li></ul><p>b</p>',
+                "<p>b</p>",
+                {},
+            ),
+            (
+                f'<div style="display:none"><section>{BOX}</section></div>{BOX}',
+                "",
+                {"email-log": BOX},
+            ),
+        ],
+        ids=["shown", "ancestor", "list", "one hidden, one shown"],
+    )
+    def test_what_an_element_hides_is_left_out(self, body, text, boxes):
+        assert split_boxes(body) == (text, boxes)
+
+    @pytest.mark.parametrize(
+        "box",
+        [
+            '<div hidden id="email-log">Note.</div>',
+            '<div id="email-log"><p class="hidden">Note.</p></div>',
+        ],
+        ids=["its own tag", "its note"],
+    )
+    def test_a_box_that_hides_itself_is_shown(self, store, box):
+        """The page has the store's facts in its place, all of it replaced."""
+        body = f"<p>a</p>{box}<p>b</p>"
+
+        assert split_boxes(body) == ("<p>a</p><p>b</p>", {"email-log": box})
+        assert expand_generated_blocks(body, language="en") == (
+            expand_generated_blocks(
+                f"<p>a</p>{self.BOX}<p>b</p>", language="en"
+            )
+        )
 
 
 class TestTheSeededTexts:

@@ -1,4 +1,5 @@
 import unittest
+from html.parser import HTMLParser
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -9,6 +10,7 @@ from core.utils.sanitize import (
     drop_empty_headings,
     empty_builder_slots,
     has_visible_content,
+    hides_content,
     is_allowed_embed_url,
     lost_content,
     sanitize_html,
@@ -306,6 +308,22 @@ class TestSanitizeHtmlIsAFixedPoint(unittest.TestCase):
         self.assertEqual(sanitize_html(once), once)
 
 
+class _StartTag(HTMLParser):
+    """The first element of a fragment: its tag and its attributes."""
+
+    found: tuple[str, dict[str, str | None]] | None = None
+
+    @classmethod
+    def of(cls, html: str) -> tuple[str, dict[str, str | None]]:
+        parser = cls()
+        parser.feed(html)
+        assert parser.found is not None
+        return parser.found
+
+    def handle_starttag(self, tag, attrs):
+        self.found = self.found or (tag, dict(attrs))
+
+
 class TestHasVisibleContent(unittest.TestCase):
     def test_empty_markup_shows_nothing(self):
         for html in (
@@ -382,6 +400,50 @@ class TestHasVisibleContent(unittest.TestCase):
 
 
 _MARKER = f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}"></div>'
+
+
+class TestHidesContent(unittest.TestCase):
+    def test_what_hides_an_element_and_is_kept_on_save(self):
+        for tag, attributes in (
+            ("div", 'hidden=""'),
+            ("div", 'hidden="until-found"'),
+            ("p", 'style="display:none"'),
+            ("p", 'style="color: red; DISPLAY : None !important"'),
+            ("p", 'style="display/**/:none"'),
+            ("p", 'style="visibility:hidden"'),
+            ("p", 'style="visibility:collapse"'),
+            ("p", 'style="content-visibility:hidden"'),
+            ("p", 'style="opacity:0"'),
+            ("p", 'style="opacity:.0"'),
+            ("p", 'style="opacity: 0.0%"'),
+            ("p", 'class="note hidden"'),
+            ("p", 'class="invisible"'),
+            ("p", 'class="collapse"'),
+            ("p", 'class="opacity-0"'),
+            ("p", 'class="sr-only"'),
+            ("iframe", 'src="https://www.youtube.com/embed/x"'),
+        ):
+            with self.subTest(tag=tag, attributes=attributes):
+                stored = _StartTag.of(
+                    sanitize_html(f"<{tag} {attributes}>a</{tag}>")
+                )
+
+                self.assertTrue(hides_content(*stored))
+
+    def test_what_a_reader_still_sees(self):
+        for attributes in (
+            "",
+            'style="display:block; visibility:visible"',
+            'style="opacity:0.5"',
+            'style="opacity:1"',
+            "style=\"background:url('display:none')\"",
+            'class="overflow-hidden hidden-title"',
+            'title="hidden"',
+        ):
+            with self.subTest(attributes=attributes):
+                self.assertFalse(
+                    hides_content(*_StartTag.of(f"<p {attributes}>a</p>"))
+                )
 
 
 class TestBuilderSlotMarker(unittest.TestCase):

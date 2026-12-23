@@ -42,6 +42,7 @@ belong to the blog body alone (``src/blog/validators.py``).
 
 import re
 from collections import Counter
+from collections.abc import Mapping
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
@@ -350,6 +351,39 @@ _SOURCE_ATTRIBUTES = {
     "source": "src",
     "object": "data",
 }
+
+
+# What hides an element from a reader and the policy keeps: declarations of
+# its ``style``, and the storefront's own utility classes, which its
+# stylesheet defines (Tailwind's) and its sanitiser keeps.
+_HIDING_STYLE = re.compile(
+    r"display:none|visibility:(hidden|collapse)|content-visibility:hidden"
+    r"|opacity:(0+(\.0*)?|\.0+)%?",
+)
+_HIDING_CLASSES = frozenset(
+    {"collapse", "hidden", "invisible", "opacity-0", "sr-only"}
+)
+
+
+def hides_content(tag: str, attributes: Mapping[str, str | None]) -> bool:
+    """Whether a reader never sees what this element holds: the ``hidden``
+    attribute, a hiding style or class, or an ``<iframe>``, whose own text
+    no browser shows. Text moved off the page or drawn in its background's
+    colour is not looked for: no editor writes it by itself."""
+    declarations = (
+        "".join(declaration.lower().split()).removesuffix("!important")
+        for declaration in _declarations(
+            _without_comments(attributes.get("style") or "")
+        )
+    )
+    return (
+        tag == "iframe"
+        or "hidden" in attributes
+        or not _HIDING_CLASSES.isdisjoint(
+            (attributes.get("class") or "").split()
+        )
+        or any(map(_HIDING_STYLE.fullmatch, declarations))
+    )
 
 
 class _VisibleContent(HTMLParser):

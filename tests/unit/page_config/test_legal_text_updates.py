@@ -346,12 +346,22 @@ class TestOrderAttribution:
             (
                 "el",
                 "Αν έχετε δεχθεί τα cookies",
-                ("άρθρο 6 παρ. 1 στοιχ. στ΄", "άρθρο 21", "μόνο στην καρτέλα"),
+                (
+                    "άρθρο 6 παρ. 1 στοιχ. στ΄",
+                    "άρθρο 21",
+                    "μόνο στην καρτέλα",
+                    "μπορεί να περιέχει και κάτι που σας προσδιορίζει",
+                ),
             ),
             (
                 "en",
                 "If you have accepted statistics",
-                ("Article 6(1)(f)", "Article 21", "only in your browser's tab"),
+                (
+                    "Article 6(1)(f)",
+                    "Article 21",
+                    "only in your browser's tab",
+                    "may contain something that identifies you",
+                ),
             ),
         ],
     )
@@ -770,6 +780,24 @@ class TestSeedAndReview(TestCase):
                     for revision, language in self._offered(page)
                     if language == "el"
                 } == {7, 8, 10, 11}
+
+    def test_what_the_page_hides_is_offered_again(self):
+        """Shoppers read neither the words nor the boxes there, an old
+        passage included."""
+        added = SAVED_IN_THE_EDITOR["source"]["el"]
+        for body, offered in (
+            (f"<p>Δική μας.</p><div hidden>{added}</div>", set(range(6, 12))),
+            (f"{added}<div hidden>{BEFORE_THE_ADDITIONS['el']}</div>", set()),
+        ):
+            with self.subTest(offered=offered):
+                ContentPage.objects.filter(slug="privacy").delete()
+                page = _privacy(body, revision=5)
+
+                assert {
+                    revision
+                    for revision, language in self._offered(page)
+                    if language == "el"
+                } == offered
 
     def test_the_page_looks_up_the_stores_domain_once(self):
         """Not once per update and language it compares."""

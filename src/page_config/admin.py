@@ -391,7 +391,8 @@ def _holds(
 
     A box counts by itself, whatever its note says. Its note anywhere else,
     in either language, is what shoppers would read, and the words the update
-    puts right must be gone.
+    puts right must be gone. What the page hides from shoppers is not there
+    (``split_boxes``).
     """
     site_host, store_name = context
     text, boxes = split_boxes(body)

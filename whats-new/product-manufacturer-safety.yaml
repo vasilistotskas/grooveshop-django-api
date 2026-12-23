@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Κατασκευαστής και ασφάλεια προϊόντος
+  body: Ο νόμος ζητά κάθε σελίδα προϊόντος να δείχνει τον κατασκευαστή και τις προειδοποιήσεις. Δηλώστε κάθε κατασκευαστή μία φορά και ορίστε τον στη μάρκα ή στο προϊόν. Αν ο κατασκευαστής είναι το κατάστημά σας, εμφανίζονται τα δικά σας στοιχεία.
+en:
+  title: Manufacturer and product safety
+  body: The law asks every product page to show the manufacturer and the product's warnings. Add each manufacturer once and set it on the brand or on the product. If your store is the manufacturer, your own business details are shown.

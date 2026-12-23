@@ -5,7 +5,7 @@ The two paginated product listings and who reads each.
 **Source of truth:** `src/product/views/product.py` (`ProductViewSet`:
 `list`, `feed`, `get_queryset`, `action_ordering`), `src/product/urls.py`,
 `src/product/serializers/product.py` (`ProductCardSerializer`,
-`ProductSerializer`, `ProductFeedSerializer`), `src/product/managers/product.py`
+`ProductSerializer`, `ProductFeedSerializer`, `ProductRetrieveSerializer`), `src/product/managers/product.py`
 (`for_list`, `for_full_list`, `for_feed`), `src/product/filters/product.py`, and the generated
 `schema.yml`. Where this page and the code disagree, the code wins.
 
@@ -65,6 +65,61 @@ Removing a field from a response follows the storefront-first rule in
 no longer requires the field reaches production first, then Django drops it.
 `tests/integration/product/product/test_view_product_feed.py` pins that a
 list row is the feed row cut down to the card's fields.
+
+## Product safety: the manufacturer and the warnings
+
+Regulation (EU) 2023/988 (general product safety), art. 19, asks an offer made
+at a distance to show who makes the product, who answers for it in the Union
+when the maker is outside it, what identifies it, and its warnings. Only the
+product page's own payload (`GET /api/v1/product/{id}`,
+`ProductRetrieveSerializer`) carries them, as `productSafety`; no list, feed,
+favourite or variant grows. It is `null` when there is nothing at all to show:
+
+```json
+{
+  "manufacturer": {
+    "name": "Maker Ltd",
+    "postalAddress": "1 Factory Road\nShenzhen 518000, China",
+    "email": null,
+    "website": "https://maker.example/"
+  },
+  "responsiblePerson": {
+    "name": "Importer IKE",
+    "postalAddress": "Peiraios 1\n10552 Athens, Greece",
+    "email": "safety@importer.example",
+    "website": null
+  },
+  "translations": {
+    "el": { "safetyInformation": "<p>Κίνδυνος πνιγμού.</p>" }
+  }
+}
+```
+
+| Article | Where it comes from |
+|---|---|
+| 19(a), the manufacturer | `Manufacturer` (`src/product/models/manufacturer.py`): the product's own, else its brand's (`Product.effective_manufacturer`; `ProductQuerySet.without_manufacturer` is the same rule as a filter) |
+| 19(b), the responsible person of art. 16(1) | the same row's `responsible_*` fields, required when `established_in_eu` is false and refused otherwise |
+| 19(c), what identifies the product | already in the payload: the images, `mpn` (its model or type) and `gtin` |
+| 19(d), warnings | `ProductTranslation.safety_information`, rich text; a language whose text shows nothing is left out of `translations` |
+
+- **A store that is the manufacturer** (art. 3(8): it markets the goods under
+  its own name) has one row with `is_store`, which holds no details.
+  `product.safety.store_contact` reads the store's legal identity
+  (`tenant.legal_identity`, the one its legal pages and invoices print) each
+  time. A detail the store has not filled in is `null`, and an address missing
+  its street, city, postcode or country is `null` as a whole. The row's admin
+  page says what is missing.
+- **A manufacturer is complete or it is not saved**: a name, a postal address
+  and an email or a web address. `Manufacturer.clean` says so field by field,
+  and check constraints hold every other write path to it. One in use cannot be
+  deleted (`PROTECT`).
+- **Caches**: a manufacturer, a brand and each `INVOICE_SELLER_*` setting purge
+  the `products` surface (`src/product/cache_surfaces.py`,
+  `product.signals.purge_products_on_seller_setting`).
+- **The admin** counts the active products without one on the dashboard and
+  lists them with the product list's "Manufacturer" filter.
+- The write API (`ProductWriteSerializer`) takes neither the manufacturer nor
+  the safety information: the admin is the only place that writes them.
 
 ## Products without identifiers
 

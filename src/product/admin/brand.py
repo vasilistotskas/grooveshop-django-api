@@ -21,10 +21,13 @@ class BrandAdmin(BaseModelAdmin):
 
     list_display = (
         "name",
+        "manufacturer",
         "products_count_display",
         "created_at",
     )
     search_fields = ["name"]
+    list_select_related = ["manufacturer"]
+    autocomplete_fields = ["manufacturer"]
     list_filter = [
         ("created_at", RangeDateTimeFilter),
     ]
@@ -39,7 +42,7 @@ class BrandAdmin(BaseModelAdmin):
         (
             _("Brand"),
             {
-                "fields": ("name",),
+                "fields": ("name", "manufacturer"),
             },
         ),
         (

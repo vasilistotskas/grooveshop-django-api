@@ -113,6 +113,7 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
             "product.Product",
             "product.ProductCategory",
             "product.Brand",
+            "product.Manufacturer",
             "product.Attribute",
             "product.AttributeValue",
             "product.ProductVariantGroup",

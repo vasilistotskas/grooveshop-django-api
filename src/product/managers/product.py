@@ -188,6 +188,13 @@ class ProductQuerySet(
             reduce(or_, (STOCK_STATE_FILTERS[state] for state in states))
         )
 
+    def without_manufacturer(self) -> Self:
+        """Products whose page can name no manufacturer: neither theirs nor
+        their brand's (``Product.effective_manufacturer``)."""
+        return self.filter(
+            manufacturer__isnull=True, brand__manufacturer__isnull=True
+        )
+
     def low_stock(self) -> Self:
         return self.by_stock_state(StockState.LOW_STOCK)
 
@@ -197,6 +204,10 @@ class ProductQuerySet(
     def with_category(self) -> Self:
         """Select related category, VAT and brand."""
         return self.select_related("category", "vat", "brand")
+
+    def with_manufacturer(self) -> Self:
+        """Select what ``Product.effective_manufacturer`` reads."""
+        return self.select_related("manufacturer", "brand__manufacturer")
 
     def with_main_image(self) -> Self:
         """Prefetch only the main image to avoid N+1 in main_image_path."""
@@ -388,13 +399,14 @@ class ProductQuerySet(
         """
         Optimized queryset for detail views.
 
-        Includes translations, category, counts, images, attributes and tags.
+        Includes translations, category, manufacturer, counts, images, attributes and tags.
         Does NOT filter by active status - allows viewing/editing any product by ID.
         """
         return (
             self.exclude_deleted()
             .with_translations()
             .with_category()
+            .with_manufacturer()
             .with_counts()
             .with_ordered_images()
             .with_variant_group()

@@ -7,6 +7,7 @@ from .category_image import ProductCategoryImage
 from .favourite import ProductFavourite
 from .highlight import ProductHighlight
 from .image import ProductImage
+from .manufacturer import Manufacturer
 from .price_spell import ProductPriceSpell
 from .product import Product
 from .product_attribute import ProductAttribute
@@ -19,6 +20,7 @@ __all__ = [
     "Attribute",
     "AttributeValue",
     "Brand",
+    "Manufacturer",
     "Product",
     "ProductAlert",
     "ProductAlertKind",

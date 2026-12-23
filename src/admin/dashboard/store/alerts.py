@@ -15,7 +15,7 @@ from typing import Any
 
 from django.db.models import Max, Min
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext, pgettext_lazy
+from django.utils.translation import ngettext
 from unfold.components import register_component
 
 from admin.dashboard.alert import alert, inbox_alerts
@@ -42,27 +42,10 @@ from order.models import Order
 from order.models.invoice import Invoice
 from order.models.refund_attempt import RefundAttempt
 from page_config.content_pages import pending_legal_reviews
+from product.admin.filters import ManufacturerFilter
+from product.models.product import Product
 from tenant import legal_identity
 from tenant.membership import bound_tenant
-
-# Owner-facing name of each field of the merchant's legal identity
-# (``tenant.legal_identity``), which decides what is required and when.
-_IDENTITY_FIELD_LABELS = {
-    "name": pgettext_lazy("legal details alert", "Company name"),
-    "legal_form": pgettext_lazy(
-        "legal details alert", "Legal form (e.g. sole trader, IKE, AE)"
-    ),
-    "registration_number": pgettext_lazy("legal details alert", "GEMI number"),
-    "vat_id": pgettext_lazy("legal details alert", "VAT ID (ΑΦΜ)"),
-    "tax_office": pgettext_lazy("legal details alert", "Tax office (ΔΟΥ)"),
-    "address_line_1": pgettext_lazy(
-        "legal details alert", "Address (street and number)"
-    ),
-    "city": pgettext_lazy("legal details alert", "City"),
-    "postal_code": pgettext_lazy("legal details alert", "Postal code"),
-    "country": pgettext_lazy("legal details alert", "Country"),
-    "email": pgettext_lazy("legal details alert", "Contact email"),
-}
 
 
 @register_component
@@ -94,7 +77,43 @@ class StoreAlerts(DashboardWidget):
             alerts += self._email_setup()
         if self.request.user.has_perm("emails.view_emailsuppression"):
             alerts += self._suppressed_inboxes()
+        if self.request.user.has_perm("product.change_product"):
+            alerts += self._products_without_manufacturer()
         return {"alerts": alerts}
+
+    def _products_without_manufacturer(self) -> list[dict[str, Any]]:
+        """Products on sale whose page cannot say who makes them, which
+        Regulation (EU) 2023/988 art. 19 asks of every offer."""
+        count = Product.objects.active().without_manufacturer().count()
+        if not count:
+            return []
+        return [
+            alert(
+                "info",
+                "factory",
+                _("Products without a manufacturer"),
+                ngettext(
+                    "The law requires every product page to name who makes "
+                    "the product. %(count)s active product has no "
+                    "manufacturer yet: set it on the brand or on the "
+                    "product.",
+                    "The law requires every product page to name who makes "
+                    "the product. %(count)s active products have no "
+                    "manufacturer yet: set it on their brand or on the "
+                    "product.",
+                    count,
+                )
+                % {"count": count},
+                link=(
+                    self.changelist_url(
+                        "product.Product",
+                        f"{ManufacturerFilter.parameter_name}="
+                        f"{ManufacturerFilter.MISSING}&active__exact=1",
+                    ),
+                    _("Open the products"),
+                ),
+            )
+        ]
 
     def _suppressed_inboxes(self) -> list[dict[str, Any]]:
         """The store's inboxes on the suppression list: its alerts to them
@@ -216,7 +235,9 @@ class StoreAlerts(DashboardWidget):
                         "The law requires your online store to show your "
                         "business details. Please fill in what is missing:"
                     ),
-                    items=[_IDENTITY_FIELD_LABELS[f] for f in missing],
+                    items=[
+                        legal_identity.IDENTITY_FIELD_LABELS[f] for f in missing
+                    ],
                     link=self._settings_link(_("Fill in details")),
                 )
             )
@@ -234,7 +255,9 @@ class StoreAlerts(DashboardWidget):
                         "myDATA is on, but receipts cannot be sent to AADE "
                         "without the following:"
                     ),
-                    items=[_IDENTITY_FIELD_LABELS[f] for f in missing],
+                    items=[
+                        legal_identity.IDENTITY_FIELD_LABELS[f] for f in missing
+                    ],
                     link=self._settings_link(_("Fill in details")),
                 )
             )

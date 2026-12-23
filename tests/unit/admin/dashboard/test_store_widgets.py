@@ -22,6 +22,8 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice, MyDataStatus
 from product.enum.review import ReviewStatus
+from product.factories.brand import BrandFactory
+from product.factories.manufacturer import ManufacturerFactory
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
 from shipping.models import ShippingProvider
@@ -299,6 +301,34 @@ class TestAlerts:
                 str(alert["title"]): alert
                 for alert in _context(StoreAlerts, user)["alerts"]
             }
+
+    def test_products_without_a_manufacturer_are_counted(self):
+        """The ones on sale whose brand names none either."""
+        ProductFactory(active=True, brand=None)
+        ProductFactory(active=True, brand=BrandFactory())
+        ProductFactory(active=False, brand=None)
+        ProductFactory(active=True, manufacturer=ManufacturerFactory())
+        ProductFactory(
+            active=True,
+            brand=BrandFactory(manufacturer=ManufacturerFactory()),
+        )
+
+        alert = self._alerts(UserAccountFactory(admin=True))[
+            "Products without a manufacturer"
+        ]
+
+        assert "2 active products have no manufacturer yet" in alert["text"]
+        assert alert["link"]["href"].endswith(
+            "/product/product/?manufacturer=missing&active__exact=1"
+        )
+
+    def test_no_line_while_every_product_on_sale_has_a_manufacturer(self):
+        ProductFactory(active=False, brand=None)
+        ProductFactory(active=True, manufacturer=ManufacturerFactory())
+
+        alerts = self._alerts(UserAccountFactory(admin=True))
+
+        assert "Products without a manufacturer" not in alerts
 
     def test_a_store_that_issues_no_tax_documents_gets_only_the_notice(self):
         """webside: myDATA off and only the company name filled in."""

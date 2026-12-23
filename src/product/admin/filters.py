@@ -28,6 +28,23 @@ class StockStatusFilter(DropdownFilter):
         return queryset.by_stock_state(StockState(value))
 
 
+class ManufacturerFilter(DropdownFilter):
+    """The products whose page can name no manufacturer, theirs or their
+    brand's."""
+
+    title = _("Manufacturer")
+    parameter_name = "manufacturer"
+    MISSING = "missing"
+
+    def lookups(self, request, model_admin):
+        return [(self.MISSING, _("No manufacturer"))]
+
+    def queryset(self, request, queryset):
+        if self.value() == self.MISSING:
+            return queryset.without_manufacturer()
+        return queryset
+
+
 class PriceRangeFilter(DropdownFilter):
     title = _("Price Range")
     parameter_name = "price_range"

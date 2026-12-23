@@ -44,6 +44,7 @@ from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
 from product.admin.filters import (
     DiscountStatusFilter,
+    ManufacturerFilter,
     PopularityFilter,
     PriceRangeFilter,
     ReviewAverageFilter,
@@ -145,6 +146,7 @@ class ProductAdmin(
         ("category", RelatedDropdownFilter),
         ("variant_group", RelatedDropdownFilter),
         ("brand", RelatedDropdownFilter),
+        ManufacturerFilter,
         ("vat", RelatedDropdownFilter),
         ("stock", RangeNumericFilter),
         ("price", RangeNumericFilter),
@@ -183,7 +185,13 @@ class ProductAdmin(
         "changed_by",
     )
     list_select_related = ["category", "vat", "brand"]
-    autocomplete_fields = ["category", "vat", "variant_group", "brand"]
+    autocomplete_fields = [
+        "category",
+        "vat",
+        "variant_group",
+        "brand",
+        "manufacturer",
+    ]
     search_help_text = _(
         "Search by ID, SKU, name, description, or category name."
     )
@@ -246,6 +254,19 @@ class ProductAdmin(
                     "low_stock_threshold",
                 ),
                 "classes": ("tab",),
+            },
+        ),
+        (
+            _("Product Safety"),
+            {
+                "fields": ("manufacturer", "safety_information"),
+                "classes": ("tab",),
+                "description": _(
+                    "The law requires the product page to show who makes the "
+                    "product, how to reach them and the product's warnings. "
+                    "Also fill in the GTIN or MPN, if the product has one: "
+                    "they say exactly which product it is."
+                ),
             },
         ),
         (

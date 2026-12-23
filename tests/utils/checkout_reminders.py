@@ -50,6 +50,19 @@ def bought_before(user) -> None:
     )
 
 
+def guest_bought(address: str) -> None:
+    """A guest made a completed purchase with *address*."""
+    OrderFactory(
+        num_order_items=0,
+        user=None,
+        email=address,
+        pay_way=PayWayFactory(settlement=PaySettlement.COURIER_CASH),
+        status=OrderStatus.COMPLETED,
+        payment_status=PaymentStatus.COMPLETED,
+    )
+    mail.outbox.clear()
+
+
 def left_checkout(
     cart: Cart,
     *,

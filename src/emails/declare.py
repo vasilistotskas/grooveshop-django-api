@@ -16,7 +16,14 @@ from django_stubs_ext import StrOrPromise
 from emails.gates import Gate
 from emails.recipients import Recipient, platform_operators, store_operators
 from emails.registry import registry
-from emails.types import Audience, EmailType, Kind, Owner, RenderEnv
+from emails.types import (
+    Audience,
+    EmailType,
+    Kind,
+    MarketingBasis,
+    Owner,
+    RenderEnv,
+)
 
 BuildContext = Callable[[Any, RenderEnv], Mapping[str, object]]
 
@@ -35,11 +42,13 @@ def customer_email(
     list_id: str = "",
     required: bool = True,
     kind: Kind = Kind.TRANSACTIONAL,
+    basis: MarketingBasis | None = None,
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
-    ``Kind.MARKETING`` mail (never required) honours the recipient's
-    opt-out and carries the one-click unsubscribe headers."""
+    ``Kind.MARKETING`` mail (never required) states its *basis*, honours
+    the recipient's opt-out and carries the one-click unsubscribe
+    headers."""
     return registry.register(
         EmailType(
             key=key,
@@ -48,6 +57,7 @@ def customer_email(
             area=area,
             audience=Audience.CUSTOMER,
             kind=kind,
+            basis=basis,
             required=required,
             templates=templates,
             subject=subject,
@@ -60,10 +70,14 @@ def customer_email(
     )
 
 
-def marketing_email(key: str, **fields: Any) -> EmailType:
-    """Mail a customer did not ask for in the moment (or asked for once):
-    switchable, with an opt-out."""
-    return customer_email(key, kind=Kind.MARKETING, required=False, **fields)
+def marketing_email(
+    key: str, *, basis: MarketingBasis, **fields: Any
+) -> EmailType:
+    """Mail a customer did not ask for in the moment (or asked for once,
+    which *basis* says): switchable, with an opt-out."""
+    return customer_email(
+        key, kind=Kind.MARKETING, basis=basis, required=False, **fields
+    )
 
 
 def staff_email(

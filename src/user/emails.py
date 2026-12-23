@@ -28,7 +28,7 @@ from emails import optout
 from emails.declare import customer_email, marketing_email
 from emails.gates import FeatureGate, ScheduleGate
 from emails.recipients import Recipient, customer_of
-from emails.types import RenderEnv
+from emails.types import MarketingBasis, RenderEnv
 from tenant.customer_accounts import customer_accounts_on
 from user.models import (
     SubscriptionTopic,
@@ -219,10 +219,11 @@ customer_email(
 )
 REENGAGEMENT = marketing_email(
     "user.reengagement",
+    basis=MarketingBasis.EXISTING_CUSTOMER,
     title=_("We miss you"),
     description=_(
-        "Sent to a customer who has not signed in for a long while, a few "
-        "times at most."
+        "Sent to a customer who has bought from the store and has not "
+        "signed in for a long while, a few times at most."
     ),
     area="account",
     templates=f"{TEMPLATE_DIR}/inactive_user_email_template",

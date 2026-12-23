@@ -14,8 +14,9 @@ skip. `was_sent(deliveries)` says whether any recipient was sent. In order:
    `SKIPPED_FEATURE_OFF` with its label as `reason`.
 4. **Switch.** A switchable type the store turned off gives
    `SKIPPED_SWITCHED_OFF`. A required type never reads the switch.
-5. **Recipients**: `recipient`, else `email_type.recipients(obj)`. None
-   gives `SKIPPED_NO_RECIPIENT`.
+5. **Recipients**: `recipient`, else `email_type.recipients(obj)`, less those
+   the type may not be sent to without their consent (see Mail sent without
+   consent). None left gives `SKIPPED_NO_RECIPIENT`.
 6. Per recipient: **opt-out** (marketing only, `SKIPPED_OPTED_OUT`), the
    **suppression list** (`SKIPPED_SUPPRESSED`; a required mail that is blocked
    is logged as a warning), then
@@ -252,14 +253,53 @@ the type's own `sample`. An order that does not exist, or that has no record
 the email is about (no refund, no receipt, no shipment), is reported and never
 replaced by sample data.
 
+## Mail sent without consent (`customers.py`)
+
+Law 3471/2006 art. 11(3) lets a store write unasked only to somebody whose
+address it was given in a sale. An account is no sale. So a type whose `basis` is
+`existing_customer` goes only to an address, or the account that has it, with a
+completed purchase: `OrderQuerySet.purchased`, paid or handed over and neither
+canceled nor given back. A guest's purchase with the address counts, and so does
+an account's order that names another address.
+
+- `customers.recipients_of(email_type, recipients)` is the one place that holds
+  the rule. `send_email` asks it on every send, for the type's own `recipients`
+  and for a `recipient` the caller names, so a type added later cannot be sent
+  without it (`test_every_type.py` runs each such type against an address that
+  never bought).
+- A `Recipient` with `consented=True` asked for the mail and is not checked: a
+  guest who ticked the checkout's reminder box.
+- A review request follows a delivered order, which is the purchase. An order
+  whose money all went back since is none, so its request is skipped unless the
+  buyer has another.
+- `customers.accounts_that_bought(accounts)` is the same rule as a filter, for a
+  task that walks the accounts (`send_inactive_user_notifications`): without it
+  every run would try, and log a skip for, each account that never bought.
+- The admin's Send test goes to the staff member who asks for it, so neither this
+  rule nor the opt-out is asked.
+
 ## Opt-out (`optout.py`)
 
 Only marketing types honour an opt-out; a receipt or a security mail is not
 something a person can decline.
 
-- `EmailOptOut(address_hash, type_key, source)` is unique per
-  `(address_hash, type_key)`. `type_key` is a marketing type's key, or `*`
-  for every marketing type.
+- `EmailOptOut(address_hash, type_key, except_types, source)` is unique per
+  `(address_hash, type_key)`. `type_key` is a marketing type's key, `*`
+  for every marketing type, or `*without_consent`
+  (`MARKETING_WITHOUT_CONSENT`) for every one sent without the recipient's
+  consent (`basis` `existing_customer`), types added later included.
+  `optout.covering_keys(email_type)` says which keys cover a type.
+- `except_types` holds the types the person turned back on under a row for
+  several types. The row stays, so it still covers the others and the types
+  added later. `optout.stops(row, email_type)` is the one rule (the row covers
+  the type and does not except it); the send, the preferences and the cart's
+  receiver read it or the same column. Declining the whole scope again (an
+  unsubscribe from everything, a refusal at a later checkout) replaces a row
+  that has exceptions with a new one, dated and sourced as the new choice.
+- `is_declined_by(recipient, email_type)` is what `send_email` asks. A
+  `Recipient` with `consented=True` asked for this very mail (a guest who ticked
+  the checkout's reminder box), so `*without_consent` does not stop it; its own
+  row and `*` do.
 - `address_hash(address)` is HMAC-SHA256 of the stripped, lower-cased
   address under `settings.EMAIL_HASH_KEY`: the table holds no address.
 - `make_token(address, type_key)` signs `{schema, h, t}` (plus `a`, the
@@ -280,6 +320,125 @@ something a person can decline.
   (through the storefront proxy). `confirm_url_for_token` is the same URL for
   a token already in hand. A body link never points at the API URL: a link
   scanner would follow it.
+
+### While the release before `except_types` still serves
+
+The column is additive (`emails` `0012`, `db_default` an empty list), and the
+old pods do not know it. Until the last one exits:
+
+- they read a `*` row as covering every type, so a type turned back on is not
+  sent by an old pod, and the preferences page one answers shows it off;
+- one that lifts a type replaces the `*` row with a row per other type, the
+  excepted ones included. Such rows, like all the ones split that way before,
+  stay as they are and still work: each stops its own type, and a type added
+  later is not covered;
+- they do not know `*without_consent` either, and go on sending what it
+  refuses. No refusal can be made before the storefront that offers it ships,
+  which is after this release has replaced every worker; so on a rollback, roll
+  back the storefront first.
+
+### When the address changes
+
+`AddressOwnerModel.save` (`src/user/models/address_owner.py`), the base of
+`UserAccount` and `Order`, gives the new address what goes along, in the
+transaction that changes it, so every path comes through it. How much depends on
+whether the person proved that the new address is theirs:
+
+| The change | What goes along | By |
+|---|---|---|
+| An account's email moves to an address the account verified (allauth's change of email, once its code is answered) | every row of the old address | `subscription.carry_opt_outs` |
+| Any other: a sign-up's address corrected before its code is answered (`POST /_allauth/app/v1/account/email`), an account's edited by a superuser, an order's edited by its buyer or by staff | only `*without_consent`, and only when that order or account recorded such a refusal itself | `subscription.carry_refusal` |
+
+- **Recorded itself** is a column of the order and of the account,
+  `recorded_marketing_refusal`. `subscription.refuse_marketing_without_consent`
+  sets it with the refusal: a checkout on the order and on the signed-in buyer's
+  account, a sign-up on the account, also when the address already refused. The
+  row of the address cannot say it: a second refusal leaves the first one's date
+  and source, and another order's refusal is the same row.
+- Nothing clears the column. What goes along is what the old address refuses at
+  that moment, its `except_types` included, so a type its owner turned back on
+  since stays on. No API answer, form or admin export shows it, because "no" there
+  does not mean that the customer may be written to.
+- An edited address proves nothing about either mailbox. A wider carry would show
+  one person's choices in another's preferences (type a stranger's address, then
+  correct it to yours), and would withdraw a consent the owner of the new address
+  gave elsewhere, such as a guest's tick for the checkout reminder: so never `*`
+  and never a type's own row.
+- It only adds. A row the new address has stands, and of two rows of one scope
+  only the types both except stay excepted.
+- The old address keeps its rows: a mistyped one may be somebody else's, and a
+  refusal only stops mail. A carried row keeps the date and the source.
+- The old address and the column are the ones the row holds once it is locked, not
+  the ones the instance was read with, so of two saves at once the second leaves the
+  address the first one wrote.
+- A save of an account writes the address only when that copy changed it, or when
+  the save names it (`UserAccount.save`): a copy read before a change does not write
+  the old address back. An order needs no such rule: the only saves of a whole
+  order, the API's `PUT`/`PATCH` and the admin form, read it under its row lock.
+- A queryset `update()` carries nothing: erasing a person's data uses it.
+- A sign-up corrected to an address that has an account carries nothing: allauth
+  changes nothing then, and answers the same.
+
+### Lock order
+
+The cart, the account, the orders, and last the opt-outs of an address: the
+preferences, an unsubscribe from everything, a refusal at the checkout and a change
+of address all take the account's row first (`subscription.lock_account`), and use
+the address it has once locked. At the checkout the account comes right after the
+cart ([`creation.md`](../order/creation.md)). A first sign-up through a provider
+claims the guest orders of its address before it records its refusal
+(`user.adapter.SocialAccountAdapter.save_user`), because a guest's repeated
+checkout holds one of them when it refuses.
+
+### Refusing where the address is collected
+
+Law 3471/2006 art. 11(3) allows marketing mail without consent only to a buyer
+who could refuse it, free of charge, when their address was collected as well as
+in every message. Order creation and every sign-up take that refusal:
+
+| Where | Field | Written by | `source` |
+|---|---|---|---|
+| `POST /api/v1/order` | `marketingOptOut` (optional boolean, default `false`) | `CheckoutService._refuse_marketing`, for the order's email and, signed in, the buyer's account's too, whoever the order belongs to | `checkout` |
+| `POST /_allauth/app/v1/auth/signup`, `.../auth/webauthn/signup`, `.../auth/provider/signup`, and allauth's own pages | `marketing_opt_out` (optional boolean) | `user.signup_form.StoreSignupForm.signup`, for the account's email | `signup` |
+| any request that creates an account, `POST /_allauth/app/v1/auth/provider/token` included | the header `X-Marketing-Opt-Out: 1` | the same form, or `user.adapter.SocialAccountAdapter.save_user` when the sign-up needs no form | `signup` |
+
+All go through `user.services.subscription.refuse_marketing_without_consent`,
+the one writer of `*without_consent`, in the order's or the account's own
+transaction: an order that is refused or rolled back records nothing.
+
+- It stops the mail nobody asked for and nothing else. A confirmed newsletter, a
+  product alert and a guest's checkout reminder rest on consent, withdrawn in its
+  own place, so no topic subscription ends and `marketing_opted_out_at` (every
+  marketing email) is not set.
+- `false`, or no value, changes nothing: it never lifts an earlier refusal.
+- An explicit "off" in the preferences for a type this refusal covers says more:
+  it writes the type's own row, which withdraws a consent given elsewhere too (a
+  guest's tick for the checkout reminder).
+- A repeated checkout that is answered with its unpaid order records the refusal
+  it carries. A repeat of an agent checkout is answered before its body is read:
+  the call that placed the order recorded what it said.
+- A sign-up with an address that has an account records nothing, whether that
+  account was ever verified or not, and its answer is the one of a new address:
+  allauth never hands such a form to `signup`.
+- Anyone can type any address. A refusal only stops mail, so that is accepted,
+  and no answer says whether an address refused before.
+- **The header** is for a sign-up through a provider, which usually needs no form:
+  the shopper ticks the box on the sign-up page, goes to Google, and allauth
+  makes the account from the token alone. It works like `X-Referral-Code`
+  ([`loyalty-referrals.md`](../loyalty-referrals.md)): the storefront keeps the
+  choice and sends it with every request that can create an account. Only `1`
+  refuses. With the form's field, either one refuses and there is one row. A
+  request that signs in to an account that exists creates none, so it records
+  nothing.
+- The header is written with the account, unlike the referral, which is read on
+  `user_signed_up`: the provider's token view and callback run in no transaction
+  of the request (`urls._atomic`), so by that signal the account is committed.
+- Like `X-Referral-Code`, the header is sent by the storefront's server, never by
+  a browser: it is not in `CORS_ALLOW_HEADERS`, so a cross-origin page cannot send
+  it, and it needs no proof of the edge (`X-Origin-Verify`), because it says
+  nothing about who calls and can only stop mail. In allauth's own redirect flow
+  the request that creates the account is the provider's callback, a navigation
+  of the browser that carries no such header; the storefront does not use it.
 
 ### The unsubscribe endpoint
 

@@ -29,6 +29,7 @@ from emails.send import Status, send_email
 from emails.services import set_switch
 from emails.types import Audience, EmailType, Kind, RenderEnv
 from order import confirmation_documents
+from tests.utils.checkout_reminders import guest_bought
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -50,6 +51,9 @@ SENT_WITH = {
     key: confirmation_documents.confirmation_attachments
     for key in ("order.received", "order.payment_confirmed")
 }
+
+
+WITHOUT_CONSENT = [t for t in ALL if optout.sent_without_consent(t)]
 
 
 def ids(email_type: EmailType) -> str:
@@ -79,9 +83,15 @@ def _every_gate_open(tenant, settings):
         yield
 
 
-def send(email_type: EmailType):
+def send(email_type: EmailType, obj=None, attachments=()):
+    """Send *obj*, else the type's sample, to somebody it may be sent to."""
+    if optout.sent_without_consent(email_type):
+        guest_bought(RECIPIENT.address)
     return send_email(
-        email_type.key, sample_of(email_type), recipient=RECIPIENT
+        email_type.key,
+        obj or sample_of(email_type),
+        recipient=RECIPIENT,
+        attachments=attachments,
     )
 
 
@@ -185,6 +195,17 @@ def test_opting_out_of_every_marketing_type_stops_each(email_type):
     assert delivery.status is Status.SKIPPED_OPTED_OUT
 
 
+@pytest.mark.parametrize("email_type", WITHOUT_CONSENT, ids=ids)
+def test_mail_sent_without_consent_goes_only_to_customers(email_type):
+    """The mail of a type nobody asked for, to an address no sale gave."""
+    [delivery] = send_email(
+        email_type.key, sample_of(email_type), recipient=RECIPIENT
+    )
+
+    assert delivery.status is Status.SKIPPED_NO_RECIPIENT
+    assert mail.outbox == []
+
+
 @pytest.mark.parametrize("email_type", TRANSACTIONAL, ids=ids)
 def test_an_opt_out_never_stops_transactional_mail(email_type):
     optout.opt_out(
@@ -204,13 +225,10 @@ def test_the_preview_is_the_mail_that_is_sent(email_type):
     env = RenderEnv(language="en", recipient=RECIPIENT, is_preview=True)
 
     previewed = render(email_type, obj, env)
-    send_email(
-        email_type.key,
+    send(
+        email_type,
         obj,
-        recipient=RECIPIENT,
-        attachments=SENT_WITH[email_type.key](obj)
-        if email_type.key in SENT_WITH
-        else (),
+        SENT_WITH[email_type.key](obj) if email_type.key in SENT_WITH else (),
     )
 
     [message] = mail.outbox

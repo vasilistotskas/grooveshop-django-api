@@ -283,10 +283,17 @@ caller:
   view-level block would put that HTTP call back inside a transaction,
   idle on a connection that `idle_in_transaction_session_timeout` kills.
   `_create_order_locked` is the one transaction.
-- **Lock order**: the cart row, then what the quote locks (§3.0:
-  promotions, the customer's row when points are redeemed, the gift
-  cards), then the unpaid orders it replaces ([§3.2](creation-repeats.md)), then the cart lines,
-  then the products in pk order before any `OrderItem` insert (below).
+- **Lock order**: the cart row, then the signed-in buyer's account when they
+  refuse marketing email (`marketingOptOut`; its address is read there), then
+  what the quote locks (§3.0: promotions, the customer's row when points are
+  redeemed, the gift cards), then the unpaid orders it replaces ([§3.2](creation-repeats.md)), then the cart lines,
+  then the products in pk order before any `OrderItem` insert (below), and last
+  the opt-outs. The account comes before every order because the proof of an
+  address holds it while it claims the guest orders, and is taken `FOR NO KEY
+  UPDATE`, so that a transaction that holds an order and wrote a row which refers
+  to the account can still commit.
+  The erasure of an account (`user.services.gdpr`) takes the cart, the account
+  and the orders in this order too.
 - **Product locks are taken in ascending pk order, all in one statement, before
   the first row that references a product is inserted.** The cart-item query
   locks only the cart lines (`of=("self",)`, not the joined products), then

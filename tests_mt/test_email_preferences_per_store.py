@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from django_tenants.utils import schema_context
+from allauth.account.models import EmailAddress
+from django_tenants.utils import get_public_schema_name, schema_context
 
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
@@ -53,9 +54,7 @@ def test_lifting_an_opt_out_in_one_store_leaves_the_other_store_opted_out(
 
     with schema_context(mt_tenant.schema_name):
         set_marketing_preferences(
-            ADDRESS,
-            account_pk=accounts[mt_tenant.schema_name].pk,
-            choices={RESTOCK: True},
+            accounts[mt_tenant.schema_name].pk, choices={RESTOCK: True}
         )
         assert _enabled(ADDRESS)[RESTOCK] is True
 
@@ -66,3 +65,33 @@ def test_lifting_an_opt_out_in_one_store_leaves_the_other_store_opted_out(
         assert EmailOptOut.objects.filter(
             type_key=EVERY_MARKETING_TYPE
         ).exists()
+
+
+def test_a_store_carries_everything_to_a_proven_address(mt_tenant):
+    with schema_context(mt_tenant.schema_name):
+        account = UserAccount.objects.create_user(
+            email="before@example.com", username="moved", password=None
+        )
+        EmailAddress.objects.create(user=account, email=ADDRESS, verified=True)
+        optout.opt_out(
+            account.email, RESTOCK, source=EmailOptOut.Source.ACCOUNT
+        )
+
+        account.email = ADDRESS
+        account.save(update_fields=["email"])
+
+        assert _enabled(ADDRESS)[RESTOCK] is False
+
+
+def test_a_platform_accounts_address_changes_where_none_is_proven():
+    """``public`` has no table of verified addresses."""
+    with schema_context(get_public_schema_name()):
+        operator = UserAccount.objects.create_user(
+            email="operator@example.com", username="operator", password=None
+        )
+
+        operator.email = "operator.now@example.com"
+        operator.save(update_fields=["email"])
+
+        operator.refresh_from_db()
+        assert operator.email == "operator.now@example.com"

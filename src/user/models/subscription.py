@@ -11,7 +11,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from parler.models import TranslatableModel, TranslatedFields
 
 from core.models import TimeStampMixinModel, UUIDModel
-from core.utils.email import AsciiLower, normalise_address
+from core.utils.email import AsciiLower
 from user.managers.subscription import (
     SubscriptionTopicManager,
     UserSubscriptionManager,
@@ -328,12 +328,6 @@ class UserSubscription(TimeStampMixinModel, UUIDModel):
 
     def __str__(self):
         return f"{self.recipient_email} - {self.topic} ({self.status})"
-
-    def clean(self) -> None:
-        super().clean()
-        # The form the row is saved in, before anything asks the database
-        # whether the address is taken.
-        self.email = normalise_address(self.email)
 
     @property
     def recipient_email(self) -> str:

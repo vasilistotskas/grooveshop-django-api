@@ -21,7 +21,10 @@ from typing import Any
 from django.conf import settings
 
 from core import store_settings
-from order.checkout.google_ads_context import CLICK_ID_KEYS, GoogleAdsContext
+from order.checkout.google_ads_context import (
+    GoogleAdsContext,
+    click_identifier,
+)
 from order.models.order import Order
 from tenant.credentials import (
     tenant_google_ads_customer_id,
@@ -114,16 +117,6 @@ def _user_identifiers(order: Order) -> list[dict[str, str]]:
             {"phoneNumber": hash_identifier(order.phone.as_e164)}
         )
     return identifiers
-
-
-def click_identifier(context: GoogleAdsContext) -> dict[str, Any]:
-    """The one ``adIdentifiers`` entry of the click: the first of ``gclid``,
-    ``gbraid``, ``wbraid`` the context holds, else none."""
-    values = dict(context)
-    for key in CLICK_ID_KEYS:
-        if key in values:
-            return {key: values[key]}
-    return {}
 
 
 def has_identifier(order: Order, context: GoogleAdsContext) -> bool:

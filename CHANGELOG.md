@@ -3,6 +3,18 @@
 
 
 
+## v3.327.3 (2026-12-23)
+
+### Bug fixes
+
+* fix(page_config): a page changed since its form was opened is not overwritten (#1226)
+
+Closes #1225 ([`6eac0bb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6eac0bbad083a9bb2793c5c69d06c24906104754))
+
+* fix(admin): the line above a refused form is in Greek (#1230)
+
+Closes #1228 ([`52e3e4c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/52e3e4c94a6976c46f4bdeb3e5e1c07db5aed996))
+
 ## v3.327.2 (2026-12-22)
 
 ### Refactoring

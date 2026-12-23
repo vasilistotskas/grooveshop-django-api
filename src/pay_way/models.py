@@ -84,7 +84,7 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         ),
     )
     translations = TranslatedFields(
-        description=models.TextField(_("Description"), blank=True, null=True),
+        description=RichTextField(_("Description"), blank=True, null=True),
         instructions=RichTextField(
             _("Payment Instructions"),
             blank=True,

@@ -115,15 +115,15 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             "page_config.migrations.0045_privacy_checkout_reminders"
         )
 
+        videos = importlib.import_module(
+            "page_config.migrations.0046_terms_youtube_videos"
+        )
+
         assert {
             slug: (revision, LEGAL_DOCUMENTS[slug]["body"])
             for slug, (revision, _text) in migration_module.REWRITES.items()
             if newest[slug].revision == revision
-        } == {
-            slug: rewrite
-            for slug, rewrite in migration_module.REWRITES.items()
-            if slug != "privacy"
-        }
+        } == {"cookies": migration_module.REWRITES["cookies"]}
         # Revisions 5 to 11 changed the privacy policy after it: a page this
         # migration left on revision 3 is not stranded there.
         assert migration_module.REWRITES["privacy"] == (
@@ -131,6 +131,9 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             backups.PREVIOUS["el"],
         )
         assert newest["privacy"].revision == reminders.REVISION
+        # Nor is a terms page it left on revision 2, which 12 changed.
+        assert migration_module.REWRITES["terms"] == (2, videos.PREVIOUS["el"])
+        assert newest["terms"].revision == videos.REVISION
 
     def test_the_previous_texts_are_the_seeded_ones(self):
         assert migration_module.PREVIOUS["terms"] == (

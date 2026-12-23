@@ -1,7 +1,7 @@
 from rest_framework import serializers
 
-from blog.models.video import YouTubeVideo
 from core.api.url_field import WebURLField
+from videos.models import YouTubeVideo
 
 
 class BlogPostVideoSerializer(serializers.ModelSerializer[YouTubeVideo]):

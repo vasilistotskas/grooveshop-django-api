@@ -9,6 +9,7 @@ from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
+from videos.serializers import EmbeddedVideosMixin
 
 
 @extend_schema_field(generate_schema_multi_lang(PayWay))
@@ -17,7 +18,9 @@ class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
 
 
 class PayWaySerializer(
-    TranslatableModelSerializer, serializers.ModelSerializer[PayWay]
+    EmbeddedVideosMixin,
+    TranslatableModelSerializer,
+    serializers.ModelSerializer[PayWay],
 ):
     translations = TranslatedFieldsFieldExtend(shared_model=PayWay)
     cost = MoneyField(max_digits=11, decimal_places=2)
@@ -27,6 +30,7 @@ class PayWaySerializer(
         model = PayWay
         fields = (
             "translations",
+            "embedded_videos",
             "id",
             "key",
             "active",

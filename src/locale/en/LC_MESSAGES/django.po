@@ -3571,6 +3571,9 @@ msgstr "Check your email"
 msgid "Check your inbox for a link to confirm your alert."
 msgstr "Check your inbox for a link to confirm your alert."
 
+msgid "Checked at"
+msgstr "Checked at"
+
 msgid "Checked by staff"
 msgstr "Checked by staff"
 
@@ -5249,6 +5252,12 @@ msgstr "Emails cannot be sent until a Resend key is saved"
 msgid "Emails failing"
 msgstr "Emails failing"
 
+msgid "Embedded video"
+msgstr "Embedded video"
+
+msgid "Embedded videos"
+msgstr "Embedded videos"
+
 msgid "Empty cart"
 msgstr "Empty cart"
 
@@ -5266,6 +5275,9 @@ msgstr "Empty means deliver immediately after payment"
 
 msgid "Empty means deliver right after payment"
 msgstr "Empty means deliver right after payment"
+
+msgid "Empty means not known, never no."
+msgstr "Empty means not known, never no."
 
 msgid "Empty when no HTTP response arrived."
 msgstr "Empty when no HTTP response arrived."
@@ -7789,6 +7801,9 @@ msgstr "Google Gemini"
 msgid "Google Pay"
 msgstr "Google Pay"
 
+msgid "Google Privacy Policy"
+msgstr "Google Privacy Policy"
+
 msgid "Google Search Console verification token (the content of the google-site-verification meta tag). Empty → not emitted."
 msgstr "Google Search Console verification token (the content of the google-site-verification meta tag). Empty → not emitted."
 
@@ -9432,6 +9447,9 @@ msgstr "Machine-readable reason, e.g. no_business_profile"
 
 msgid "Machine-readable rejection reason (ACP discount-extension vocabulary, e.g. discount_code_invalid)"
 msgstr "Machine-readable rejection reason (ACP discount-extension vocabulary, e.g. discount_code_invalid)"
+
+msgid "Made For Kids"
+msgstr "Made For Kids"
 
 msgid "Mailpit"
 msgstr "Mailpit"
@@ -14478,6 +14496,9 @@ msgstr "Seen At"
 msgid "Seen Today"
 msgstr "Seen Today"
 
+msgid "Seen at"
+msgstr "Seen at"
+
 msgid "Select a BOX NOW locker before placing an order with locker delivery."
 msgstr "Select a BOX NOW locker before placing an order with locker delivery."
 
@@ -15244,6 +15265,9 @@ msgstr "Software and subscriptions"
 
 msgid "Sold"
 msgstr "Sold"
+
+msgid "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
+msgstr "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
 
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
@@ -16327,6 +16351,9 @@ msgstr "The Viva Wallet and Stripe credentials on each tenant are the merchant's
 
 msgid "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
 msgstr "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
+
+msgid "The YouTube videos the texts embed, in every language, each once."
+msgstr "The YouTube videos the texts embed, in every language, each once."
 
 msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 msgstr "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
@@ -19012,6 +19039,9 @@ msgstr "Versions"
 msgid "Very High Usage (50+)"
 msgstr "Very High Usage (50+)"
 
+msgid "Videos"
+msgstr "Videos"
+
 msgid "View Count"
 msgstr "View Count"
 
@@ -19519,6 +19549,12 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
 
+msgid "When YouTube last answered about the video."
+msgstr "When YouTube last answered about the video."
+
+msgid "When a text was last read that embeds the video."
+msgstr "When a text was last read that embeds the video."
+
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 
@@ -19674,6 +19710,9 @@ msgstr "Where you looked for a voucher of this order at ACS. Kept on the order."
 
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
+
+msgid "Whether YouTube says the video is Made For Kids. Null when that is not known, which is never a no: treat it as one that is."
+msgstr "Whether YouTube says the video is Made For Kids. Null when that is not known, which is never a no: treat it as one that is."
 
 msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
 msgstr "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."

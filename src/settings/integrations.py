@@ -14,9 +14,9 @@ INDEXNOW_ENDPOINT = getenv(
 )
 INDEXNOW_TIMEOUT_SECONDS = int(getenv("INDEXNOW_TIMEOUT_SECONDS", "15"))
 
-# YouTube Data API (``blog.youtube``, docs/blog-videos.md): the platform's one
-# key, for every store. Empty: no video details are fetched, and a post lists
-# no videos.
+# YouTube Data API (``videos.youtube``, docs/youtube-videos.md): the platform's
+# one key, for every store. Empty: nothing is known about any video, so a post
+# describes none and the storefront opens each on YouTube.
 YOUTUBE_DATA_API_KEY = getenv("YOUTUBE_DATA_API_KEY", "")
 YOUTUBE_DATA_API_TIMEOUT_SECONDS = int(
     getenv("YOUTUBE_DATA_API_TIMEOUT_SECONDS", "15")

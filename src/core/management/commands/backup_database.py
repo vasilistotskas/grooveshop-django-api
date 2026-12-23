@@ -3,6 +3,7 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+from django.apps import apps
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
@@ -122,6 +123,11 @@ class Command(BaseCommand):
             "--no-privileges",
             "--serializable-deferrable",
         ]
+
+        for label in settings.DATABASE_DUMP_EXCLUDED_DATA:
+            table = apps.get_model(label)._meta.db_table
+            # In every store's schema; the empty table itself is dumped.
+            pg_dump_cmd.append(f"--exclude-table-data=*.{table}")
 
         if options["format"] != "plain":
             pg_dump_cmd.append(f"--format={options['format']}")

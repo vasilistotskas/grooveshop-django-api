@@ -12,7 +12,7 @@ import re
 
 import pytest
 from django.test import override_settings
-from django.utils import translation
+from django.utils import timezone, translation
 from extra_settings.models import Setting
 from rest_framework.test import APIClient, APIRequestFactory
 
@@ -58,6 +58,7 @@ from tests.utils.store_settings import (
     set_store_setting_int,
     switch_store_settings,
 )
+from videos.models import EmbeddedVideo
 
 pytestmark = pytest.mark.django_db
 
@@ -349,6 +350,55 @@ def test_the_recipients_name_where_the_backups_are_stored(store, language, row):
     )
 
     assert row in expanded
+
+
+@override_settings(EMAIL_TRANSPORT="smtp")
+@pytest.mark.parametrize(
+    ("language", "row"),
+    [
+        (
+            "el",
+            (
+                "<tr><td>Google (YouTube)</td><td>Ορισμένες σελίδες του "
+                "καταστήματος δείχνουν βίντεο του YouTube, μέσω των υπηρεσιών "
+                "YouTube API Services. Μόνο όταν παίξετε ένα βίντεο ή το "
+                "ανοίξετε στο YouTube, η Google λαμβάνει τη διεύθυνση IP σας, "
+                "την ταυτότητα του προγράμματος περιήγησής σας, τον ιστότοπο "
+                "από τον οποίο ήρθατε και ποιο βίντεο βλέπετε, και μπορεί να "
+                "αποθηκεύσει στοιχεία στη συσκευή σας. "
+                '<a href="https://policies.google.com/privacy" target="_blank" '
+                'rel="noopener noreferrer">Πολιτική απορρήτου της Google</a>'
+                "</td><td>Ναι (ΗΠΑ)</td></tr>"
+            ),
+        ),
+        (
+            "en",
+            (
+                "<tr><td>Google (YouTube)</td><td>Some of the store&#x27;s "
+                "pages show YouTube videos, through YouTube API Services. Only "
+                "when you play a video, or open it on YouTube, does Google "
+                "receive your IP address, your browser&#x27;s identification, "
+                "the site you came from and which video you watch, and it may "
+                "store data on your device. "
+                '<a href="https://policies.google.com/privacy" target="_blank" '
+                'rel="noopener noreferrer">Google Privacy Policy</a>'
+                "</td><td>Yes (USA)</td></tr>"
+            ),
+        ),
+    ],
+)
+def test_youtube_is_named_while_a_text_embeds_a_video(store, language, row):
+    """YouTube's developer policies, III.A.2 (grooveshop-django-api#1265)."""
+    marker = '<div id="data-recipients"><p>note</p></div>'
+    assert "YouTube" not in expand_generated_blocks(marker, language=language)
+
+    video = EmbeddedVideo.objects.create(
+        video_id="dQw4w9WgXcQ", seen_at=timezone.now()
+    )
+    assert row in expand_generated_blocks(marker, language=language)
+
+    video.delete()
+    assert "YouTube" not in expand_generated_blocks(marker, language=language)
 
 
 class TestSplitBoxes:

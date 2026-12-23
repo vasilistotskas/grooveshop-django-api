@@ -6,6 +6,7 @@ from rest_framework import serializers
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from product.models.category import ProductCategory
+from videos.serializers import EmbeddedVideosMixin
 
 
 @extend_schema_field(generate_schema_multi_lang(ProductCategory))
@@ -14,7 +15,9 @@ class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
 
 
 class ProductCategorySerializer(
-    TranslatableModelSerializer, serializers.ModelSerializer[ProductCategory]
+    EmbeddedVideosMixin,
+    TranslatableModelSerializer,
+    serializers.ModelSerializer[ProductCategory],
 ):
     translations = TranslatedFieldsFieldExtend(shared_model=ProductCategory)
     # The storefront's category rail (Product/Categories/Slider.vue)
@@ -36,6 +39,7 @@ class ProductCategorySerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "active",
             "parent",

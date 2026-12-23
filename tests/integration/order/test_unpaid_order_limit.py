@@ -146,7 +146,7 @@ class TestAGuestIsBoundedByEmail:
             assert _place().status == OrderStatus.PENDING
 
 
-class TestAnAccountIsBoundedByTheAccount:
+class TestAnAccountAndItsAddressAreOneCustomer:
     def test_the_account_is_counted_whatever_the_email(self):
         user = UserAccountFactory(num_addresses=0)
         for n in range(2):
@@ -155,12 +155,27 @@ class TestAnAccountIsBoundedByTheAccount:
         with _limit(2), pytest.raises(InvalidOrderDataError):
             _place(user=user)
 
-    def test_a_guest_order_on_the_same_email_is_not_the_accounts(self):
+    def test_a_guest_order_on_the_checkouts_email_counts(self):
         user = UserAccountFactory(num_addresses=0)
         _waiting(user=None)
 
-        with _limit(1):
-            assert _place(user=user).status == OrderStatus.PENDING
+        with _limit(1), pytest.raises(UnpaidOrderLimitError):
+            _place(user=user)
+
+    def test_a_guest_order_on_the_accounts_email_counts(self):
+        """Whatever address the checkout ships to."""
+        user = UserAccountFactory(num_addresses=0, email="owner@example.com")
+        _waiting(user=None, email="Owner@Example.com")
+
+        with _limit(1), pytest.raises(UnpaidOrderLimitError):
+            _place(user=user, email="work@example.com")
+
+    def test_a_guest_is_counted_with_the_account_that_has_the_address(self):
+        account = UserAccountFactory(num_addresses=0, email="maria@example.com")
+        _waiting(user=account, email="work@example.com")
+
+        with _limit(1), pytest.raises(UnpaidOrderLimitError):
+            _place()
 
 
 class TestOnlyWhatIsStillWaitingCounts:
@@ -282,8 +297,21 @@ class TestThroughTheEndpoint:
             **headers,
         )
 
-    def test_the_refusal_has_its_own_code_and_sentence(self, documented):
-        _waiting(email=self.checkout.address()["email"], pay_way=self.viva)
+    @pytest.mark.parametrize("held_by", ["a guest", "an account"])
+    def test_the_refusal_has_its_own_code_and_sentence(
+        self, documented, held_by
+    ):
+        """The same answer to a guest whichever holds the waiting order, so
+        it says nothing about an account."""
+        address = self.checkout.address()["email"]
+        if held_by == "a guest":
+            _waiting(email=address, pay_way=self.viva)
+        else:
+            _waiting(
+                user=UserAccountFactory(email=address),
+                email="work@example.com",
+                pay_way=self.viva,
+            )
         before = Order.objects.count()
 
         with _limit(1):

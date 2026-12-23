@@ -163,6 +163,26 @@ class TestAutomaticPromotions:
 
         assert PromotionEngine.evaluate(cart, user=shopper).applied == []
 
+    def test_first_order_only_sees_the_account_that_has_a_guests_address(
+        self, enable_promotions, make_cart
+    ):
+        """The account's order named another address: typing the account's
+        own as a guest still is not a first order."""
+        account = UserAccountFactory(email="owner@example.com")
+        OrderFactory(
+            user=account,
+            email="work@example.com",
+            status=OrderStatus.PENDING,
+        )
+        PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC, first_order_only=True
+        )
+        cart, _ = make_cart([(50, 1)])
+
+        result = PromotionEngine.evaluate(cart, email="owner@example.com")
+
+        assert result.applied == []
+
     def test_first_order_only_guest_unknown_identity_is_conservative(
         self, enable_promotions, make_cart
     ):

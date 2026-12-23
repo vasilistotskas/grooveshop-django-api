@@ -41,8 +41,11 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   can have waiting is bounded per store: `ORDER_MAX_UNPAID_ONLINE_ORDERS`
   (default 5, `0` = off; `AgentCheckout._enforce_unpaid_order_limit`, checked in
   `create_order_from_cart` for online methods only). The customer is
-  the account, or the email for a guest (ASCII case aside,
-  `email__same_mailbox`). Every PENDING order
+  the account and the mailbox together (`core.utils.customer.customer_q`):
+  the account's orders, those placed with its email or the one the checkout
+  names (ASCII case aside, `email__same_mailbox`), and those of an account
+  that has that email. The refusal reads the same whichever of them the
+  waiting orders are. Every PENDING order
   still awaiting its online payment counts
   (`Order.objects.awaiting_online_payment()`: payment pending, processing or
   failed, since a failed attempt keeps its stock until the sweep); offline

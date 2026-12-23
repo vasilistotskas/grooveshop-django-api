@@ -39,6 +39,7 @@ from core.models import (
     TimeStampMixinModel,
     UUIDModel,
 )
+from core.utils.customer import customer_q
 from core.utils.email import is_same_mailbox
 from country import address as address_rules
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -761,14 +762,18 @@ class Order(
         Google asks to be "calculated dynamically" — a hardcoded value
         skews new-customer acquisition reporting for every campaign.
 
-        Identity is the account when there is one, else the email
-        (ASCII case aside), so a guest who later registers is still one
-        customer. Canceled orders do not count: a checkout that never
-        completed is not a prior purchase. Queries the table once; the
-        only reader is the order detail on the success page.
+        An account's order counts the account's earlier orders and those
+        of its mailboxes (``core.utils.customer``), so a shopper who bought
+        as a guest and then signs in is not new. A guest's order counts only
+        guest orders of its address: the guest reads this flag by the
+        order's uuid, and counting the orders of the account that has the
+        address would tell whoever typed it that the account exists.
+        Canceled orders do not count: a checkout that never completed is not
+        a prior purchase. The only reader is the order detail on the success
+        page.
         """
-        if self.user_id is not None:
-            prior = Order.objects.filter(user_id=self.user_id)
+        if self.user is not None:
+            prior = Order.objects.filter(customer_q(self.user, self.email))
         else:
             prior = Order.objects.filter(
                 user__isnull=True, email__same_mailbox=self.email

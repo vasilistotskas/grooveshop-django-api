@@ -6,6 +6,7 @@ from uuid import UUID
 
 from cart.models import Cart
 from core import store_settings
+from core.utils.customer import customer_q
 from order.checkout.attribution import (
     AttributionInput,
 )
@@ -56,8 +57,9 @@ class AgentCheckout:
         Such an order holds its stock until it is paid or auto-canceled
         (``auto_cancel_stuck_pending_orders``), so without a bound anyone
         can lock stock by starting checkouts they never pay. The customer
-        is the account, or the email for a guest. Per store: the setting
-        is a tenant ``Setting``. Offline methods are not counted (they are
+        is the account and the mailbox together (``core.utils.customer``),
+        and the refusal is the same whichever of the two the waiting orders
+        were placed under. Per store: the setting is a tenant ``Setting``. Offline methods are not counted (they are
         expected to sit PENDING until the carrier remits). ``0`` turns it
         off. The cart's own orders that the new one replaces are not
         counted (``order.checkout.supersede``). Counted under the cart lock, so two carts of one customer
@@ -73,15 +75,10 @@ class AgentCheckout:
         waiting = Order.objects.holding_stock_for_online_payment().exclude(
             pk__in=ReplaceableOrders(cart).ids
         )
-        if user is not None and user.is_authenticated:
-            waiting = waiting.filter(user=user)
-        elif email:
-            waiting = waiting.filter(
-                user__isnull=True, email__same_mailbox=email
-            )
-        else:
+        identity = customer_q(user, email)
+        if identity is None:
             return
-        if waiting.count() >= limit:
+        if waiting.filter(identity).count() >= limit:
             raise UnpaidOrderLimitError(limit)
 
     @staticmethod

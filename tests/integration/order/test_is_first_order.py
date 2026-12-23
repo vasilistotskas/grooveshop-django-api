@@ -2,8 +2,9 @@
 
 Google asks for the parameter to be calculated, not hardcoded; a wrong
 value skews new-customer acquisition reporting for every campaign that
-optimises on it. Identity is the account when there is one and the
-email otherwise, so a guest who later registers stays one customer.
+optimises on it. An account's order counts the account and its mailboxes,
+so a guest who later registers stays one customer; a guest's order counts
+guest orders only, since the guest reads the flag.
 """
 
 from __future__ import annotations
@@ -89,5 +90,33 @@ class TestIsFirstOrder:
     def test_another_accounts_order_does_not_count(self) -> None:
         _earlier(user=UserAccountFactory())
         later = OrderFactory(num_order_items=0, user=UserAccountFactory())
+
+        assert later.is_first_order is True
+
+    @pytest.mark.parametrize(
+        "guest_email", ["owner@example.com", "work@example.com"]
+    )
+    def test_an_accounts_order_counts_the_guest_orders_of_its_mailboxes(
+        self, guest_email
+    ) -> None:
+        # The account's own address, and the one this order names.
+        user = UserAccountFactory(email="owner@example.com")
+        _earlier(user=None, email=guest_email)
+        later = OrderFactory(
+            num_order_items=0, user=user, email="work@example.com"
+        )
+
+        assert later.is_first_order is False
+
+    def test_a_guests_order_says_nothing_of_the_account_with_its_address(
+        self,
+    ) -> None:
+        # The guest reads the flag: ``False`` here would tell whoever typed
+        # the address that somebody's account ordered with it.
+        account = UserAccountFactory(email="owner@example.com")
+        _earlier(user=account, email="owner@example.com")
+        later = OrderFactory(
+            num_order_items=0, user=None, email="owner@example.com"
+        )
 
         assert later.is_first_order is True

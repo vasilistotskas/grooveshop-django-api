@@ -104,7 +104,7 @@ class TestClaim:
     def test_an_address_differing_in_a_non_ascii_letter_claims_nothing(
         self, topic
     ):
-        """Addresses are compared ASCII case aside and nothing more."""
+        """A letter before the ``@`` folds only when it is ASCII."""
         guest = _guest(topic, status=Status.ACTIVE)
         user = UserAccountFactory(email=f"gue{chr(0x17F)}t@example.com")
         address = _address(user, user.email, verified=True)

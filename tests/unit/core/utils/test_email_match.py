@@ -1,8 +1,10 @@
-"""One mailbox, compared one way: ASCII letters fold, nothing else does.
+"""One mailbox, compared one way: ASCII letters fold, and so does the case
+of a domain's letters; nothing else does.
 
 ``fold_mailbox`` / ``is_same_mailbox`` in Python and the ``same_mailbox``
 lookup in SQL. An address that differs from another in any non-ASCII letter
-is another mailbox, whatever that letter's case mappings are.
+before the ``@`` is another mailbox, whatever that letter's case mappings
+are.
 """
 
 from __future__ import annotations
@@ -10,7 +12,11 @@ from __future__ import annotations
 import pytest
 from allauth.account.models import EmailAddress
 
-from core.utils.email import fold_mailbox, is_same_mailbox
+from core.utils.email import (
+    fold_mailbox,
+    is_same_mailbox,
+    normalise_address,
+)
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 
@@ -39,8 +45,19 @@ class TestFoldMailbox:
         assert fold_mailbox(other) == other
         assert fold_mailbox(other) != fold_mailbox(plain)
 
-    def test_non_ascii_capitals_are_kept_as_written(self):
-        assert fold_mailbox("ÉLENA@Éxample.test") == "Élena@Éxample.test"
+    def test_a_non_ascii_capital_folds_in_the_domain_only(self):
+        assert fold_mailbox("ÉLENA@Éxample.test") == "Élena@éxample.test"
+
+
+class TestNormaliseAddress:
+    def test_only_a_domain_s_non_ascii_letters_change(self):
+        assert (
+            normalise_address("Éva.Buyer@ShOp.Éxample.ΕΛ")
+            == "Éva.Buyer@ShOp.éxample.ελ"
+        )
+
+    def test_an_ascii_address_is_kept_as_written(self):
+        assert normalise_address("Buyer@Example.COM") == "Buyer@Example.COM"
 
 
 class TestIsSameMailbox:
@@ -51,6 +68,9 @@ class TestIsSameMailbox:
     def test_another_letter_is_another_mailbox(self, plain, other):
         assert not is_same_mailbox(other, plain)
         assert not is_same_mailbox(plain, other)
+
+    def test_a_domain_in_other_non_ascii_case_is_the_same(self):
+        assert is_same_mailbox("buyer@Éxample.test", "buyer@éxample.test")
 
     @pytest.mark.parametrize("given", [None, "", "   ", 7])
     def test_no_value_is_no_mailbox(self, given):
@@ -83,6 +103,15 @@ class TestSameMailboxLookup:
         assert not UserAccount.objects.filter(
             email__same_mailbox=plain
         ).exists()
+
+    def test_matches_a_domain_given_in_other_non_ascii_case(self):
+        user = UserAccountFactory(email="buyer@éxample.test")
+
+        found = UserAccount.objects.filter(
+            email__same_mailbox="Buyer@Éxample.TEST"
+        )
+
+        assert list(found) == [user]
 
     def test_compares_across_a_relation(self):
         user = UserAccountFactory(email="buyer@example.com")

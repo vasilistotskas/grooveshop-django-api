@@ -29,6 +29,7 @@ from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import connection, transaction
 
+from core.utils.email import fold_mailbox
 from core.utils.tenant_urls import (
     get_tenant_api_base_url,
     get_tenant_frontend_url,
@@ -58,10 +59,11 @@ class InvalidToken(Exception):
 
 
 def address_hash(address: str) -> str:
-    """HMAC-SHA256 of the normalised address under ``EMAIL_HASH_KEY``."""
+    """HMAC-SHA256 of the address's mailbox (``fold_mailbox``) under
+    ``EMAIL_HASH_KEY``."""
     return hmac.new(
         settings.EMAIL_HASH_KEY.encode(),
-        address.strip().lower().encode(),
+        fold_mailbox(address.strip()).encode(),
         hashlib.sha256,
     ).hexdigest()
 

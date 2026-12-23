@@ -40,6 +40,7 @@ from django.core.mail import mailers
 from django.core.mail.backends.base import BaseEmailBackend
 
 from core.demo_account import demo_store_mailboxes
+from core.utils.email import fold_mailbox
 
 logger = logging.getLogger(__name__)
 
@@ -125,8 +126,9 @@ def without_demo_mailboxes(
 
 
 def _mailbox(address: str) -> str:
-    """The bare address out of ``Name <a@b>``, lowercased."""
-    text = str(address or "").strip().lower()
+    """The bare address out of ``Name <a@b>``, as ``fold_mailbox`` writes
+    it."""
+    text = str(address or "").strip()
     if "<" in text and text.endswith(">"):
         text = text[text.rindex("<") + 1 : -1].strip()
-    return text
+    return fold_mailbox(text)

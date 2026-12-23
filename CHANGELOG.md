@@ -3,6 +3,16 @@
 
 
 
+## v3.329.0 (2026-12-23)
+
+### Features
+
+* feat(emails): a buyer can refuse marketing email at checkout and sign-up (#1218)
+
+Refs #1199
+
+Mail sent without consent goes only to customers with a completed purchase. ([`3b71d07`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3b71d0744342240bdcbd392c703a3d9640083899))
+
 ## v3.328.0 (2026-12-23)
 
 ### Features

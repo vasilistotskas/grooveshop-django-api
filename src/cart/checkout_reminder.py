@@ -45,6 +45,7 @@ from django.db import Error, transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
+from cart import notice_log
 from cart.models import (
     Cart,
     CartItem,
@@ -64,7 +65,7 @@ from emails import optout
 from emails.models import EmailLog
 from emails.recipients import Recipient, customer_of
 from emails.registry import registry
-from emails.status import NOT_SENT
+from emails.status import NOT_SENT, Status
 from order.inventory.reservations import StockReservations
 from order.models.order import Order
 from tenant import features
@@ -291,14 +292,35 @@ def reminder_recipient(cart: Cart) -> Recipient | None:
 def may_be_reminded(visit: CheckoutVisit, now: datetime) -> bool:
     """Whether the guest of *visit* knows of the consent it holds: the email
     that says so left ``CHECKOUT_REMINDER_AFTER_NOTICE_HOURS`` hourly runs ago
-    (``HALF_A_RUN``), or the address proved before that it is theirs by confirming a newsletter
-    (Directive 2/2011 of the Greek data protection authority, art. 4(2)(a) and
-    (b)(dd))."""
+    (``HALF_A_RUN``), or the address proved before that it is theirs by
+    confirming a newsletter (Directive 2/2011 of the Greek data protection
+    authority, art. 4(2)(a) and (b)(dd)).
+
+    Before the first reminder the email log is asked what became of that email
+    since: one still on its way is waited for, and one that did not arrive
+    leaves the guest untold (:func:`_forget_a_lost_notice`), for the run to
+    tell them again."""
     wait = timedelta(hours=settings.CHECKOUT_REMINDER_AFTER_NOTICE_HOURS)
+    status = None
+    if visit.last_step_hours == 0:
+        status = notice_log.status_of(visit)
+        _forget_a_lost_notice(visit, status)
     return (
         visit.informed_at is not None
+        and status != Status.DELAYED
         and visit.informed_at + wait <= now + HALF_A_RUN
     ) or has_confirmed_newsletter(visit.email)
+
+
+def _forget_a_lost_notice(visit: CheckoutVisit, status: Status | None) -> None:
+    """Clear ``informed_at`` when *status* says the email did not arrive. No
+    row says nothing against it: the visit is stamped only once the email was
+    taken, and the log keeps a row for a day at least, in which the provider
+    reports a failure. To tell the guest again would be a second copy."""
+    if status is None or status in notice_log.REACHED | {Status.DELAYED}:
+        return
+    visit.informed_at = None
+    visit.save(update_fields=["informed_at", "updated_at"])
 
 
 def steps_for(visit: CheckoutVisit, hours: Sequence[int]) -> list[int]:

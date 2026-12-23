@@ -15,12 +15,13 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.db import connection
 from django.utils import timezone
 
 from cart.models import Cart, CheckoutVisit
 from cart.reminder_switch import NOTICE_EMAIL
-from emails import transport
-from emails.models import EmailLog
+from emails import events, transport
+from emails.models import EmailLog, EmailSuppression
 from emails.status import Status
 from order.factories.order import OrderFactory
 from order.tasks.periodic import send_checkout_abandonment_emails
@@ -32,6 +33,7 @@ from tests.utils.checkout_reminders import (
     tick,
     untick,
 )
+from tests.utils.store_inboxes import provider_event
 
 pytestmark = pytest.mark.django_db
 
@@ -55,8 +57,9 @@ class Clock:
     def __call__(self) -> datetime:
         return self.now
 
-    def at(self, *, hours: float) -> None:
+    def at(self, *, hours: float) -> datetime:
         self.now = self.started + timedelta(hours=hours)
+        return self.now
 
 
 @pytest.fixture(autouse=True)
@@ -94,6 +97,22 @@ def leave(cart: Cart) -> None:
     """The guest ticks the box and leaves, now."""
     assert tick(cart).status_code == 204
     left_checkout(cart, hours_ago=0)
+
+
+def reported(kind: str, **detail) -> None:
+    """The provider's event about the notice, applied as the webhook does."""
+    log = EmailLog.objects.get(type_key=NOTICE_EMAIL)
+    events.process(
+        f"svix-{kind}",
+        provider_event(
+            log,
+            kind,
+            connection.schema_name,
+            email_id=log.provider_message_id or str(log.uuid),
+            **detail,
+        ),
+        team=EmailSuppression.Team.PLATFORM,
+    )
 
 
 def hours_until_each(clock: Clock, *, until: int) -> list[tuple[str, float]]:
@@ -168,6 +187,80 @@ class TestTheHoursTheTextsName:
         assert run() == [REMINDER]
 
 
+class TestWhatTheProviderReportsLater:
+    """It took the email, so the visit is stamped; only the log hears that it
+    did not arrive."""
+
+    @pytest.fixture(autouse=True)
+    def told(self, clock, cart):
+        set_reminder_hours(1, 24)
+        leave(cart)
+        clock.at(hours=1)
+        assert run() == [NOTICE]
+
+    def test_one_that_failed_is_told_again_before_any_reminder(
+        self, cart, clock
+    ):
+        reported("email.failed", failed={"reason": "reached_daily_quota"})
+
+        clock.at(hours=2)
+        assert run() == [NOTICE]
+        assert CheckoutVisit.objects.get().informed_at == clock.at(hours=2)
+        clock.at(hours=13)
+        assert run() == []
+        clock.at(hours=14)
+        assert run() == [REMINDER]
+
+    def test_the_provider_is_not_given_the_failed_ones_key_again(
+        self, cart, clock
+    ):
+        """It may answer that it has the message, which reads as sent."""
+        reported("email.failed")
+        untick(cart)
+        leave(cart)
+
+        clock.at(hours=2)
+        assert run() == [NOTICE]
+
+        first, second = EmailLog.objects.order_by("pk")
+        assert first.uuid != second.uuid
+        assert (first.status, second.status) == (Status.FAILED, Status.SENT)
+
+    def test_one_that_is_delayed_is_waited_for(self, clock):
+        reported("email.bounced", bounce={"type": "Transient"})
+        clock.at(hours=13)
+        assert run() == []
+
+        reported("email.delivered")
+        clock.at(hours=14)
+        assert run() == [REMINDER]
+
+    def test_one_that_bounced_for_good_ends_the_consent(self, cart, clock):
+        reported("email.bounced", bounce={"type": "Permanent"})
+
+        clock.at(hours=2)
+        assert run() == []
+        assert_only_the_tick_is_kept(cart)
+
+    def test_one_the_log_no_longer_holds_counts(self, clock):
+        EmailLog.objects.all().delete()
+
+        clock.at(hours=2)
+        assert run() == []
+        clock.at(hours=13)
+        assert run() == [REMINDER]
+
+    def test_it_is_asked_before_the_first_reminder_alone(self, clock):
+        clock.at(hours=13)
+        assert run() == [REMINDER]
+        EmailLog.objects.filter(type_key=NOTICE_EMAIL).update(
+            status=Status.FAILED
+        )
+
+        clock.at(hours=24)
+        assert run() == [REMINDER]
+
+
 class TestANoticeCountsForANewTick:
     """A guest who comes back finds an empty address, so the storefront takes
     the first consent back and asks for a new tick."""
@@ -233,6 +326,25 @@ class TestANoticeCountsForANewTick:
         clock.at(hours=4)
 
         assert run() == [NOTICE]
+
+    def test_though_the_log_lost_an_older_one(self, cart, clock):
+        """The retention deletes the first of two before the second."""
+        [older] = EmailLog.objects.all()
+        clock.at(hours=2)
+        OrderFactory(num_order_items=0, user=None, email=ADDRESS)
+        mail.outbox.clear()
+        clock.at(hours=3)
+        untick(cart)
+        leave(cart)
+        clock.at(hours=4)
+        assert run() == [NOTICE]
+        older.delete()
+
+        untick(cart)
+        leave(cart)
+        clock.at(hours=5)
+
+        assert run() == []
 
     @pytest.mark.parametrize("status", [Status.BOUNCED, Status.DELAYED])
     def test_not_when_it_did_not_arrive(self, cart, clock, status):

@@ -410,18 +410,25 @@ class TestFailures:
         ],
         ids=describe_failure,
     )
-    def test_a_refusal_of_the_stores_credentials_is_retried(
+    def test_a_refusal_of_the_stores_credentials_ends_the_run(
         self, customer, error
     ):
-        """It says nothing about the customer, and the store can cure it."""
-        order = delivered(customer, [product("alpha")])
+        """It says nothing about the customer, and every other email would fail
+        the same way: the next run tries them all."""
+        orders = [
+            delivered(customer, [product("alpha")]),
+            delivered(customer, [product("beta")]),
+        ]
 
-        with patch("order.tasks.periodic.send_email", side_effect=error):
+        with patch(
+            "order.tasks.periodic.send_email", side_effect=error
+        ) as send:
             result = send_review_request_emails.run()
 
-        assert result["failed"] == 1
-        assert not stamped(order)
-        assert send_review_request_emails.run()["sent"] == 1
+        assert send.call_count == 1
+        assert result == {"sent": 0, "skipped": 0, "failed": 1}
+        assert not any(stamped(order) for order in orders)
+        assert send_review_request_emails.run()["sent"] == 2
 
     def test_one_failing_order_does_not_stop_the_others(self, customer):
         delivered(customer, [product("alpha")])

@@ -174,8 +174,8 @@ Each order is read and mailed under an advisory lock on it, then stamped
 (`Order.review_request_sent_at`): once it was mailed, was settled without a
 mail (nothing left to review, the customer opted out, the store switched the
 type off, reviews are off) or failed in a way no retry can fix. A transient
-failure, and a refusal of the store's own credentials, leaves it unstamped, so
-the next run retries.
+failure leaves it unstamped, so the next run retries. A refusal of the store's
+own credentials does too, and ends the run.
 `order.emails.customer.unreviewed_products` is the one definition of what is
 left to ask for (the delivered and completed mails use it too): a product
 the customer has a review of, in any status, is not asked again. The

@@ -74,7 +74,7 @@ made. They are cleared wherever `informed_at` is. A guest who needs no such emai
 - `CheckoutVisit.informed_at` is written once the email was sent, never before,
   because a reminder rests on it. The claim is an advisory lock on the cart, held
   across the send: a second worker waits, then finds the visit stamped.
-- Another attempt is the same delivery (`consent_notice._delivery_for`), so an email
+- Another attempt is the same delivery (`notice_log.delivery_for`), so an email
   whose worker died after the log's row and before the stamp is not sent twice. One
   whose worker died between the mail server's acceptance and the log's row is sent
   again over SMTP; Resend drops the second copy by the delivery's id, as for the
@@ -93,6 +93,29 @@ a suppression: a store whose own credentials or sender are refused, or whose req
 Resend refuses, says nothing about its guests. The reminders follow the same rule. No
 reminder goes out untold.
 
+The run sends the reminders first and these emails after them: a reminder's time
+runs out, while one of these only leaves an hour later, so however many are slow,
+the reminders are reached. The task's time limit (`SoftTimeLimitExceeded`) ends the
+run in both loops instead of counting as one cart's failure. The reminder it
+interrupts gets its step back, and the next run is its next attempt. A refusal of the
+store's own credentials ends the run too, with one line in the log: every other email
+would fail the same way, and a wrong login repeated can lock the mail account.
+
+## When it did not arrive after all
+
+The provider can take the email and report later that it was not delivered. Only the
+log row hears of it, so before a guest's first reminder every run asks it
+(`notice_log.status_of`):
+
+- sent or delivered: the reminder may leave once the wait is over;
+- delayed, a passing bounce included: it waits;
+- failed, or anything else: `informed_at` is cleared and the guest is told again, as a
+  new delivery, by the rules above (a permanent bounce or a complaint has put a hold on
+  the address, which is then deleted);
+- no row: it counts as told. The visit is stamped only once the email was taken, and
+  the log keeps a row for a day at least (`EMAIL_LOG_RETENTION_DAYS`), in which a
+  failure is reported. Telling the guest again would be a second copy.
+
 ## An email that told the address already
 
 A guest who comes back finds an empty address field, so the storefront takes the
@@ -107,19 +130,15 @@ one run later.
 Nothing is kept for this after a `DELETE`, and the policy's section on the reminders
 says that the log is read for it (`legal/checkout_reminders.html`). The log holds the address's keyed hash and
 the time anyway, and the id of the delivery is made of that hash, the steps and a
-number, so the steps are recomputed, not stored. An email that counted other steps, a
+number, so the steps are recomputed, not stored. A number is used again only for an attempt the
+provider never took: for one it took and failed later it may answer that it has the
+message, which reads as sent. An email that counted other steps, a
 longer list included, does not match and does not count: the address is told again.
 
 A week is one purchase being decided. Later the tick is another occasion, and the
 email said that the address would be deleted by then. One email can count for two
 carts, so a reminder that left for one of them ends the other's consent, also when the
 address ordered in between (`_spend_guest_sequence`).
-
-The run sends the reminders first and these emails after them: a reminder's time
-runs out, while one of these only leaves an hour later, so however many are slow,
-the reminders are reached. The task's time limit (`SoftTimeLimitExceeded`) ends the
-run in both loops instead of counting as one cart's failure. The reminder it
-interrupts gets its step back, and the next run is its next attempt.
 
 ## Who gets none
 

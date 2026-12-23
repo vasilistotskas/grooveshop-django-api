@@ -604,6 +604,17 @@ def finish_pending_shipment_cancels(
     return {"finished": finished, "still_pending": still_pending}
 
 
+def _log_refused_credentials(what: str, error: Exception) -> None:
+    """The one line of a run that ends because the store's own credentials are
+    refused: every other email of it would fail the same way, and a login
+    repeated with a wrong password can lock the mail account."""
+    logger.error(
+        "%s: the run ends, the store's mail credentials are refused: %s",
+        what,
+        describe_failure(error),
+    )
+
+
 def _log_cart_mail_failure(what: str, cart_id: int, error: Exception) -> None:
     """A relay's refusal quotes the address, and ``send_email`` has logged it
     without: a traceback only for our own failure."""
@@ -619,8 +630,8 @@ def _log_cart_mail_failure(what: str, cart_id: int, error: Exception) -> None:
 def _tell_guests_of_their_consent(hours: Sequence[int], now: datetime) -> int:
     """Send the emails of ``cart.consent_notice`` due now; how many left. One
     cart's failure never keeps the email from the next: the next hourly run is
-    its next attempt. The task's time limit is no cart's failure and ends the
-    run."""
+    its next attempt. The task's time limit and refused credentials are no
+    cart's failure and end the run."""
     told = 0
     for cart_id in consent_notice.carts_to_tell(hours, now):
         try:
@@ -628,6 +639,9 @@ def _tell_guests_of_their_consent(hours: Sequence[int], now: datetime) -> int:
         except SoftTimeLimitExceeded:
             raise
         except Exception as error:
+            if is_sending_credentials_refused(error):
+                _log_refused_credentials("Consent notices", error)
+                break
             _log_cart_mail_failure("Consent notice", cart_id, error)
     if told:
         logger.info("Told %s guests of their consent to reminders", told)
@@ -656,12 +670,17 @@ def send_checkout_abandonment_emails() -> int:
     if not hours:
         return 0
     now = timezone.now()
-    sent = _send_due_reminders(hours, now)
-    return sent + _tell_guests_of_their_consent(hours, now)
+    sent, goes_on = _send_due_reminders(hours, now)
+    if goes_on:
+        sent += _tell_guests_of_their_consent(hours, now)
+    return sent
 
 
-def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
-    """Send the reminders due now; how many left.
+def _send_due_reminders(
+    hours: Sequence[int], now: datetime
+) -> tuple[int, bool]:
+    """Send the reminders due now; how many left, and whether the run goes on:
+    not once the store's own credentials are refused.
 
     ``cart.checkout_reminder`` decides which cart is due which of the
     store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
@@ -670,11 +689,13 @@ def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
     late the day that changes. A failure gives it back, and the next hourly run
     is the next attempt, under the same delivery ``ref``. Only a refusal of the
     address itself spends it, and a guest's address goes: a store whose own
-    credentials or sender are refused says nothing about its shoppers. One cart's failure never keeps the reminder from the next. The
-    task's time limit is no cart's failure: it gives the step back and ends the
-    run, before the worker is killed with the step spent.
+    credentials or sender are refused says nothing about its shoppers. One
+    cart's failure never keeps the reminder from the next. The task's time limit
+    is no cart's failure: it gives the step back and ends the run, before the
+    worker is killed with the step spent.
     """
     sent = 0
+    goes_on = True
     for cart_id in checkout_reminder.carts_to_check(hours, now):
         due = None
         try:
@@ -694,6 +715,11 @@ def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
                 due.give_back()
             raise
         except Exception as error:
+            if due is not None and is_sending_credentials_refused(error):
+                due.give_back()
+                _log_refused_credentials("Checkout reminders", error)
+                goes_on = False
+                break
             _log_cart_mail_failure("Checkout reminder", cart_id, error)
             if due is None:
                 continue
@@ -705,7 +731,7 @@ def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
         sent += went_out
     if sent:
         logger.info("Sent %s checkout-abandonment emails", sent)
-    return sent
+    return sent, goes_on
 
 
 @celery_app.task(
@@ -727,9 +753,10 @@ def send_review_request_emails() -> dict[str, int]:
     cannot both mail it: the one that waits finds it stamped. The stamp is
     set only after the order is settled: mailed, skipped (nothing left to
     review, the customer opted out, the store switched the email off) or
-    failed in a way another attempt cannot fix. A transient failure, or one of
-    the store's own credentials, leaves it unstamped, and the next daily run is the retry for as long as the
-    order stays in the catch-up window. A stamp set BEFORE the mail would
+    failed in a way another attempt cannot fix. A transient failure leaves it
+    unstamped, and the next daily run is the retry for as long as the order
+    stays in the catch-up window. So does a refusal of the store's own
+    credentials, which ends the run. A stamp set BEFORE the mail would
     lose it with a worker that is cancelled or killed mid-send (a lost
     broker connection, the pod's grace period ending); the lock goes with
     that worker's session instead, and the redelivered run mails the order.
@@ -757,12 +784,13 @@ def send_review_request_emails() -> dict[str, int]:
                     skipped += 1
             except Exception as error:
                 failed += 1
+                if is_sending_credentials_refused(error):
+                    _log_refused_credentials("Review requests", error)
+                    break
                 logger.exception(
                     "Review request for order #%s failed", order.id
                 )
-                if not is_permanent_failure(
-                    error
-                ) or is_sending_credentials_refused(error):
+                if not is_permanent_failure(error):
                     continue
             Order.objects.filter(pk=order.pk).update(
                 review_request_sent_at=timezone.now()

@@ -14,7 +14,7 @@ is the reminder's side. Whoever could not get a reminder gets no email about
 them either, and the address kept for them goes, as it does everywhere else.
 
 An address told lately is not told again when the box is ticked anew
-(``CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS``, :func:`_delivery_for`): its owner
+(``CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS``, ``cart.notice_log``): its owner
 could withdraw. The email log shows it, and that the email counted the very steps
 of now, because both are in the id of the delivery: nothing is kept for it.
 
@@ -30,7 +30,6 @@ drop.
 
 from __future__ import annotations
 
-import itertools
 import math
 import uuid
 from collections.abc import Sequence
@@ -43,6 +42,7 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from cart import notice_log
 from cart.checkout_reminder import (
     had_its_sequence,
     offered_lines,
@@ -62,19 +62,11 @@ from core.db.locks import held_across_calls
 from core.retry import is_recipient_refused
 from emails import optout, suppression
 from emails import send as email_send
-from emails.models import EmailLog
 from emails.recipients import Recipient
 from emails.registry import registry
-from emails.status import NOT_SENT, Status
+from emails.status import NOT_SENT
 from order.models.order import Order
 from user.services.subscription import has_confirmed_newsletter
-
-_DELIVERIES = uuid.uuid5(
-    uuid.NAMESPACE_URL, "grooveshop:reminder-consent-notice"
-)
-#: The log's word on a message that reached its owner, as far as is known:
-#: over SMTP nothing says more than that it was taken.
-_REACHED = frozenset({Status.SENT, Status.DELIVERED})
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,7 +216,7 @@ def _claim(
         return None
     told_hours = visit.told_hours or steps
     since = _last_order_at(visit.email, now) or now - GUEST_SEQUENCE_REST
-    delivery, told_at = _delivery_for(visit, told_hours, since, now)
+    delivery, told_at = notice_log.delivery_for(visit, told_hours, since, now)
     if told_at is not None:
         visit.told_hours = told_hours
         visit.informed_at = told_at
@@ -270,50 +262,11 @@ def _last_order_at(address: str, now: datetime) -> datetime | None:
     )
 
 
-def _notices_to(address_hash: str) -> QuerySet[EmailLog]:
-    return EmailLog.objects.filter(
-        type_key=NOTICE_EMAIL, recipient_hash=address_hash, is_test=False
-    )
-
-
-def _delivery_for(
-    visit: CheckoutVisit, steps: Sequence[int], since: datetime, now: datetime
-) -> tuple[uuid.UUID, datetime | None]:
-    """The delivery that tells the address of *visit* of *steps*, and when it reached it
-    if it did lately enough to count for a new tick
-    (``CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS``, and after *since*).
-
-    The id is made of the address's hash, the steps and a number. So the log
-    shows which steps an earlier email counted: one of other steps promised
-    something else, and does not count. The number is that of the first
-    delivery which did not leave (an attempt to make again) or is not made yet.
-
-    One the provider still tries to deliver counts for the visit it was made
-    for (its steps are written), never for a new tick.
-    """
-    counts = _REACHED | {Status.DELAYED} if visit.told_hours else _REACHED
-    since = max(
-        since,
-        now - timedelta(days=settings.CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS),
-    )
-    rows = {row.uuid: row for row in _notices_to(visit.address_hash)}
-    said = f"{db.connection.schema_name}|{visit.address_hash}|{list(steps)}"
-    for number in itertools.count():
-        delivery = uuid.uuid5(_DELIVERIES, f"{said}|{number}")
-        row = rows.get(delivery)
-        if row is None or row.status in NOT_SENT:
-            break
-        told_at = row.sent_at if row.status in counts else None
-        if told_at is not None and told_at > since:
-            return delivery, told_at
-    return delivery, None
-
-
 def _told_often(address_hash: str, since: datetime) -> bool:
     """Whether the address got as many of these emails since *since* as it may:
     somebody else may be typing it."""
     return (
-        _notices_to(address_hash)
+        notice_log.notices_to(address_hash)
         .filter(sent_at__gt=since)
         .exclude(status__in=NOT_SENT)
         .count()

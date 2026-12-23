@@ -67,7 +67,9 @@ module (`autodiscover_modules`), then freezes the registry.
   (see Header safety in [`sending.md`](sending.md)).
 - `build_context(obj, env) -> Mapping`: the one reader of the domain, for
   the sent mail and the preview alike. Runs under the recipient's language.
-- `sample(env)`: an unsaved object graph the preview renders.
+- `sample(env)`: what the preview renders, an object graph that is never
+  saved. It may hold saved rows of the store: the checkout reminder's sample
+  cart shows the store's own products.
 - `recipients(obj) -> Sequence[Recipient]`.
 - `gates`: every gate must be open.
 - `reply_to(obj) -> Sequence[str]` (optional): where replies go when that is

@@ -1,7 +1,7 @@
 # Rich text
 
 Every admin-authored HTML column is a `core.fields.rich_text.RichTextField`:
-product and category descriptions, blog bodies and author bios, a blog
+product and category descriptions, a product's safety information, blog bodies and author bios, a blog
 category's intro and footer text, content pages, payment instructions and
 confirmation notes. One `pre_save` runs on every write path (the admin, DRF,
 a shell, a command), in this order:

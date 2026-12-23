@@ -1,12 +1,9 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
-from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.relations import PrimaryKeyRelatedField
 
-from core.api.schema import generate_schema_multi_lang
-from core.utils.serializers import TranslatedFieldExtended
 from product.models.favourite import ProductFavourite
 from product.models.product import Product
 from product.serializers.product import (
@@ -14,11 +11,6 @@ from product.serializers.product import (
 )
 
 User = get_user_model()
-
-
-@extend_schema_field(generate_schema_multi_lang(Product))
-class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
-    pass
 
 
 class ProductFavouriteSerializer(serializers.ModelSerializer[ProductFavourite]):

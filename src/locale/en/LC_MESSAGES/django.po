@@ -316,6 +316,12 @@ msgstr[0] "%(count)d tag was deactivated."
 msgstr[1] "%(count)d tags were deactivated."
 
 #, python-format
+msgid "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgid_plural "%(count)s active products have no manufacturer. For the ones the European product safety rules cover, set the manufacturer on their brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgstr[0] "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgstr[1] "%(count)s active products have no manufacturer. For the ones the European product safety rules cover, set the manufacturer on their brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+
+#, python-format
 msgid "%(count)s email of the platform did not arrive in the last 7 days: a billing notice, a password reset or an alert to the operators."
 msgid_plural "%(count)s emails of the platform did not arrive in the last 7 days: billing notices, password resets or alerts to the operators."
 msgstr[0] "%(count)s email of the platform did not arrive in the last 7 days: a billing notice, a password reset or an alert to the operators."
@@ -5194,6 +5200,9 @@ msgstr "Email log"
 msgid "Email logs"
 msgstr "Email logs"
 
+msgid "Email of the responsible person"
+msgstr "Email of the responsible person"
+
 msgid "Email opt-out"
 msgstr "Email opt-out"
 
@@ -5813,8 +5822,14 @@ msgstr "File size: %(size)s KB"
 msgid "Files cannot be accepted right now. Please try again in a few minutes."
 msgstr "Files cannot be accepted right now. Please try again in a few minutes."
 
+msgid "Fill in an email or a web address."
+msgstr "Fill in an email or a web address."
+
 msgid "Fill in details"
 msgstr "Fill in details"
+
+msgid "Fill in the email, the web address or both."
+msgstr "Fill in the email, the web address or both."
 
 msgid "Filter EU member countries"
 msgstr "Filter EU member countries"
@@ -7061,6 +7076,12 @@ msgstr "For a statement that does not count, for example one sent after the peri
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 
+msgid "For the goods the European product safety rules cover, the product page shows who makes the product and how to reach them. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
+msgstr "For the goods the European product safety rules cover, the product page shows who makes the product and how to reach them. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
+
+msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
+msgstr "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
+
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
 
@@ -8239,6 +8260,9 @@ msgstr "Idle for 7+ days"
 msgid "Idle for up to 7 days"
 msgstr "Idle for up to 7 days"
 
+msgid "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
+msgstr "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
+
 msgid "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
 msgstr "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
 
@@ -8926,8 +8950,17 @@ msgstr "Learn weights"
 msgid "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 msgstr "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 
+msgid "Leave empty to use the manufacturer of the brand."
+msgstr "Leave empty to use the manufacturer of the brand."
+
 msgid "Leave the reasoning effort empty when AI features are off."
 msgstr "Leave the reasoning effort empty when AI features are off."
+
+msgid "Leave this empty: a manufacturer established in the European Union needs no responsible person."
+msgstr "Leave this empty: a manufacturer established in the European Union needs no responsible person."
+
+msgid "Leave this empty: this store's business details are shown."
+msgstr "Leave this empty: this store's business details are shown."
 
 msgid "Leave unchecked if you do not know the numbers yet."
 msgstr "Leave unchecked if you do not know the numbers yet."
@@ -9427,6 +9460,12 @@ msgstr "Manual"
 msgid "Manual stock adjustment via admin panel"
 msgstr "Manual stock adjustment via admin panel"
 
+msgid "Manufacturer"
+msgstr "Manufacturer"
+
+msgid "Manufacturers"
+msgstr "Manufacturers"
+
 msgid "Mark all notifications as seen"
 msgstr "Mark all notifications as seen"
 
@@ -9913,6 +9952,9 @@ msgstr "Name must be at least 2 characters long."
 msgid "Name of the content type"
 msgstr "Name of the content type"
 
+msgid "Name of the responsible person"
+msgstr "Name of the responsible person"
+
 msgid "Name the reviewed revision of exactly the documents chosen."
 msgstr "Name the reviewed revision of exactly the documents chosen."
 
@@ -10209,6 +10251,9 @@ msgstr "No items selected for export."
 
 msgid "No location"
 msgstr "No location"
+
+msgid "No manufacturer"
+msgstr "No manufacturer"
 
 msgid "No message"
 msgstr "No message"
@@ -10731,6 +10776,9 @@ msgstr "Only after you have checked with BOX NOW that it holds no parcel for thi
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 
+msgid "Only for a manufacturer outside the European Union."
+msgstr "Only for a manufacturer outside the European Union."
+
 msgid "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 msgstr "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 
@@ -10820,6 +10868,9 @@ msgstr "Open the order and use Settle chargeback (goods) to say whether the good
 
 msgid "Open the orders"
 msgstr "Open the orders"
+
+msgid "Open the products"
+msgstr "Open the products"
 
 msgid "Open the shipment timeline"
 msgstr "Open the shipment timeline"
@@ -12251,6 +12302,12 @@ msgstr "Postal Code Format"
 msgid "Postal Code Pattern"
 msgstr "Postal Code Pattern"
 
+msgid "Postal address"
+msgstr "Postal address"
+
+msgid "Postal address of the responsible person"
+msgstr "Postal address of the responsible person"
+
 msgid "Postal code"
 msgstr "Postal code"
 
@@ -12496,6 +12553,9 @@ msgstr "Product Review"
 msgid "Product Reviews"
 msgstr "Product Reviews"
 
+msgid "Product Safety"
+msgstr "Product Safety"
+
 msgid "Product Translation"
 msgstr "Product Translation"
 
@@ -12544,8 +12604,8 @@ msgstr "Product is required for order items"
 msgid "Product list"
 msgstr "Product list"
 
-msgid "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
-msgstr "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
+msgid "Product list/detail, images, variants, brands, manufacturers, attributes, related products, and the search endpoint."
+msgstr "Product list/detail, images, variants, brands, manufacturers, attributes, related products, and the search endpoint."
 
 msgid "Product markdown"
 msgstr "Product markdown"
@@ -12607,6 +12667,9 @@ msgstr "Products subtotal, after discounts and excluding shipping, from which th
 
 msgid "Products to show beside the seed product(s) on a given surface (product page, cart, out-of-stock, empty cart). Each item carries the strategy that produced it and, for merchant-curated links, the relation type. An empty list means the store has nothing worth showing here — render nothing. Report an impression event once the strip is shown, with no impression_id: its response names the showing's id, which the strip's click events carry."
 msgstr "Products to show beside the seed product(s) on a given surface (product page, cart, out-of-stock, empty cart). Each item carries the strategy that produced it and, for merchant-curated links, the relation type. An empty list means the store has nothing worth showing here — render nothing. Report an impression event once the strip is shown, with no impression_id: its response names the showing's id, which the strip's click events carry."
+
+msgid "Products without a manufacturer"
+msgstr "Products without a manufacturer"
 
 msgid "Profile"
 msgstr "Profile"
@@ -13743,6 +13806,9 @@ msgstr "Response"
 #, python-format
 msgid "Response time %(response)s · Notification %(status)s · %(priority)s / %(category)s"
 msgstr "Response time %(response)s · Notification %(status)s · %(priority)s / %(category)s"
+
+msgid "Responsible person in the European Union"
+msgstr "Responsible person in the European Union"
 
 msgid "Restock"
 msgstr "Restock"
@@ -14997,6 +15063,12 @@ msgstr "Show detailed index settings"
 msgid "Show nothing rather than fewer than this many suggestions."
 msgstr "Show nothing rather than fewer than this many suggestions."
 
+msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
+msgstr "Shown on the page of every product of this brand, unless the product names another manufacturer."
+
+msgid "Shown on the product pages"
+msgstr "Shown on the product pages"
+
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 
@@ -15549,6 +15621,9 @@ msgstr "Street"
 
 msgid "Street Number"
 msgstr "Street Number"
+
+msgid "Street and number, postcode, city and country."
+msgstr "Street and number, postcode, city and country."
 
 msgid "Street name and number"
 msgstr "Street name and number"
@@ -16397,6 +16472,9 @@ msgstr "The code myDATA last answered instead of closing the movement. 827 and 8
 msgid "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
 msgstr "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
 
+msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
+msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
+
 msgid "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 msgstr "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 
@@ -16752,6 +16830,12 @@ msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty View
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
+msgid "The manufacturer is established in the European Union"
+msgstr "The manufacturer is established in the European Union"
+
+msgid "The manufacturer's name, trade name or trade mark."
+msgstr "The manufacturer's name, trade name or trade mark."
+
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 
@@ -16999,6 +17083,10 @@ msgstr "The post's texts by language code: title, subtitle (the excerpt), body (
 
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
+
+#, python-format
+msgid "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
+msgstr "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
 
 msgid "The product ships free on its own: ``price`` is 0."
 msgstr "The product ships free on its own: ``price`` is 0."
@@ -17423,6 +17511,9 @@ msgstr "The voucher request that has the turn: the shipment and the request's ow
 msgid "The voucher's pickup date: the pickup list run that first named it, or the date its voucher request carried."
 msgstr "The voucher's pickup date: the pickup list run that first named it, or the date its voucher request carried."
 
+msgid "The warnings and safety instructions printed on the product, on its packaging or in its leaflet, in this language. Leave empty if the product has none."
+msgstr "The warnings and safety instructions printed on the product, on its packaging or in its leaflet, in this language. Leave empty if the product has none."
+
 msgid "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 msgstr "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 
@@ -17462,6 +17553,9 @@ msgstr "There are more ids than a list may name."
 
 msgid "There can only be one main address per user."
 msgstr "There can only be one main address per user."
+
+msgid "There is already a manufacturer entry for this store. Use that one."
+msgstr "There is already a manufacturer entry for this store. Use that one."
 
 msgid "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
 msgstr "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
@@ -17615,6 +17709,9 @@ msgstr "This export has expired."
 
 msgid "This field is required"
 msgstr "This field is required"
+
+msgid "This field is required."
+msgstr "This field is required."
 
 msgid "This field must be text."
 msgstr "This field must be text."
@@ -17815,6 +17912,9 @@ msgstr "This staff token is for the page builder only."
 msgid "This status means"
 msgstr "This status means"
 
+msgid "This store"
+msgstr "This store"
+
 msgid "This store does not deliver to this country."
 msgstr "This store does not deliver to this country."
 
@@ -17839,6 +17939,9 @@ msgstr "This store has not turned on AI app access for its team."
 
 msgid "This store is temporarily unavailable. Please contact the store owner."
 msgstr "This store is temporarily unavailable. Please contact the store owner."
+
+msgid "This store is the manufacturer"
+msgstr "This store is the manufacturer"
 
 msgid "This store is the platform's own storefront: it renders the brand assets bundled in the storefront image. At most one tenant may carry this."
 msgstr "This store is the platform's own storefront: it renders the brand assets bundled in the storefront image. At most one tenant may carry this."
@@ -17902,6 +18005,9 @@ msgstr "Thumbnail URL"
 
 msgid "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
 msgstr "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
+
+msgid "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
+msgstr "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
 
 msgid "Tier"
 msgstr "Tier"
@@ -19167,6 +19273,9 @@ msgstr "Warehouse"
 msgid "Warning"
 msgstr "Warning"
 
+msgid "Warnings and safety information"
+msgstr "Warnings and safety information"
+
 msgid "We Miss You!"
 msgstr "We Miss You!"
 
@@ -19212,6 +19321,12 @@ msgstr "We will notify you again once your order ships."
 
 msgid "We're delighted to confirm that your order has been completed successfully!"
 msgstr "We're delighted to confirm that your order has been completed successfully!"
+
+msgid "Web address"
+msgstr "Web address"
+
+msgid "Web address of the responsible person"
+msgstr "Web address of the responsible person"
 
 msgid "Webhook Endpoints"
 msgstr "Webhook Endpoints"
@@ -20095,6 +20210,9 @@ msgstr "Your alerts are not reaching an address"
 
 msgid "Your business account has been approved"
 msgstr "Your business account has been approved"
+
+msgid "Your business details"
+msgstr "Your business details"
 
 msgid "Your business's legal details are missing"
 msgstr "Your business's legal details are missing"
@@ -21824,9 +21942,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Street number"
 #~ msgstr "Street number"
-
-#~ msgid "Street, street number, and city are required."
-#~ msgstr "Street, street number, and city are required."
 
 #~ msgid "Stripe PaymentIntent ID that charged the token"
 #~ msgstr "Stripe PaymentIntent ID that charged the token"

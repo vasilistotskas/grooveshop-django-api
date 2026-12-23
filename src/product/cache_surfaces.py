@@ -23,8 +23,8 @@ SURFACES = (
         code="products",
         label=_("Products"),
         description=_(
-            "Product list/detail, images, variants, brands, attributes,"
-            " related products, and the search endpoint."
+            "Product list/detail, images, variants, brands, manufacturers,"
+            " attributes, related products, and the search endpoint."
         ),
         # Django ViewSet class names (used by ``cache_methods``):
         # ``AttributeViewSet`` and ``AttributeValueViewSet`` are
@@ -86,6 +86,10 @@ SURFACES = (
             "product.AttributeValueTranslation",
             "product.ProductAttribute",
             "product.Brand",
+            # The product page names it (``productSafety``). A store that is
+            # its products' manufacturer shows its legal identity there:
+            # ``product.signals.purge_products_on_seller_setting``.
+            "product.Manufacturer",
             "product.ProductVariantGroup",
             "product.ProductVariantGroupTranslation",
             # Moderation shows or hides a review on the product page;

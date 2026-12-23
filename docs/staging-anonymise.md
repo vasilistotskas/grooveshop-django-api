@@ -193,3 +193,8 @@ DB_NAME=gs_staging_scrub uv run pytest tests_mt/test_staging_anonymise.py -n0
 - **Store contact details.** A store's published contact and sender mailboxes
   stay (`NOT_PERSONAL_FIELDS`); its owner e-mail and carrier notification phone
   are replaced.
+- **Manufacturers and their responsible persons** (`product.Manufacturer`).
+  Business contacts recorded to be shown on the product pages stay too, those no
+  product uses yet included. Replacing only the unused ones would fail the
+  refresh: two rows may name one manufacturer with one e-mail (each with its own
+  responsible person), and the residual scan would find it in the one in use.

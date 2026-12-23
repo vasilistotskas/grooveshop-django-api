@@ -15,13 +15,14 @@ from typing import Any
 
 from django.db.models import Max, Min
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext, pgettext_lazy
+from django.utils.translation import ngettext
 from unfold.components import register_component
 
 from admin.dashboard.alert import alert, inbox_alerts
 from admin.dashboard.base import DashboardWidget
 from admin.displays import link_cell
 from admin.features import RETAIL_DOCUMENTS, store_features
+from admin.navigation import changelist_link
 from builder.models import BuilderScheduledPublish, document_label
 from builder.services.access import PUBLISH_PERMISSION
 from core import store_settings
@@ -43,27 +44,11 @@ from order.models import Order
 from order.models.invoice import Invoice
 from order.models.refund_attempt import RefundAttempt
 from page_config.content_pages import pending_legal_reviews
+from product.admin.filters import ManufacturerFilter
+from product.models.manufacturer import Manufacturer
+from product.models.product import Product
 from tenant import legal_identity
 from tenant.membership import bound_tenant
-
-# Owner-facing name of each field of the merchant's legal identity
-# (``tenant.legal_identity``), which decides what is required and when.
-_IDENTITY_FIELD_LABELS = {
-    "name": pgettext_lazy("legal details alert", "Company name"),
-    "legal_form": pgettext_lazy(
-        "legal details alert", "Legal form (e.g. sole trader, IKE, AE)"
-    ),
-    "registration_number": pgettext_lazy("legal details alert", "GEMI number"),
-    "vat_id": pgettext_lazy("legal details alert", "VAT ID (ΑΦΜ)"),
-    "tax_office": pgettext_lazy("legal details alert", "Tax office (ΔΟΥ)"),
-    "address_line_1": pgettext_lazy(
-        "legal details alert", "Address (street and number)"
-    ),
-    "city": pgettext_lazy("legal details alert", "City"),
-    "postal_code": pgettext_lazy("legal details alert", "Postal code"),
-    "country": pgettext_lazy("legal details alert", "Country"),
-    "email": pgettext_lazy("legal details alert", "Contact email"),
-}
 
 
 @register_component
@@ -95,7 +80,52 @@ class StoreAlerts(DashboardWidget):
             alerts += self._email_setup()
         if self.request.user.has_perm("emails.view_emailsuppression"):
             alerts += self._suppressed_inboxes()
+        if self.request.user.has_perm("product.change_product"):
+            alerts += self._products_without_manufacturer()
         return {"alerts": alerts}
+
+    def _products_without_manufacturer(self) -> list[dict[str, Any]]:
+        """Products on sale whose page cannot say who makes them.
+
+        Information, not a breach: Regulation (EU) 2023/988 leaves out food,
+        medicines, living plants and others (art. 2(2)), and nothing here
+        knows what a product is. So only a store that has recorded a
+        manufacturer is told; one whose goods are all left out never is."""
+        # None for staff of a store whose catalogue is off: they may change
+        # products, but their admin has no such page.
+        products = changelist_link(
+            self.request,
+            "product.Product",
+            f"{ManufacturerFilter.parameter_name}="
+            f"{ManufacturerFilter.MISSING}&active__exact=1",
+        )
+        if products is None or not Manufacturer.objects.exists():
+            return []
+        count = Product.objects.active().without_manufacturer().count()
+        if not count:
+            return []
+        return [
+            alert(
+                "info",
+                "factory",
+                _("Products without a manufacturer"),
+                ngettext(
+                    "%(count)s active product has no manufacturer. If the "
+                    "European product safety rules cover it, set the "
+                    "manufacturer on its brand or on the product. Food, "
+                    "feed, medicines, living plants and animals, plant "
+                    "protection products and antiques are not covered.",
+                    "%(count)s active products have no manufacturer. For "
+                    "the ones the European product safety rules cover, set "
+                    "the manufacturer on their brand or on the product. "
+                    "Food, feed, medicines, living plants and animals, plant "
+                    "protection products and antiques are not covered.",
+                    count,
+                )
+                % {"count": count},
+                link=(products, _("Open the products")),
+            )
+        ]
 
     def _suppressed_inboxes(self) -> list[dict[str, Any]]:
         """The store's inboxes on the suppression list: its alerts to them
@@ -217,7 +247,9 @@ class StoreAlerts(DashboardWidget):
                         "The law requires your online store to show your "
                         "business details. Please fill in what is missing:"
                     ),
-                    items=[_IDENTITY_FIELD_LABELS[f] for f in missing],
+                    items=[
+                        legal_identity.IDENTITY_FIELD_LABELS[f] for f in missing
+                    ],
                     link=self._settings_link(_("Fill in details")),
                 )
             )
@@ -235,7 +267,9 @@ class StoreAlerts(DashboardWidget):
                         "myDATA is on, but receipts cannot be sent to AADE "
                         "without the following:"
                     ),
-                    items=[_IDENTITY_FIELD_LABELS[f] for f in missing],
+                    items=[
+                        legal_identity.IDENTITY_FIELD_LABELS[f] for f in missing
+                    ],
                     link=self._settings_link(_("Fill in details")),
                 )
             )

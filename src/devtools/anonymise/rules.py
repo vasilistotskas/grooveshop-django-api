@@ -578,6 +578,9 @@ NOT_PERSONAL: dict[str, str] = {
         "product.Brand",
         "product.Product",
         "product.HistoricalProduct",
+        # Contact details recorded to be shown on the product pages, as the
+        # law asks; they are printed on the products too.
+        "product.Manufacturer",
         "product.ProductAttribute",
         "product.ProductCategory",
         "product.ProductCategoryImage",
@@ -726,6 +729,12 @@ NOT_PERSONAL_FIELDS: dict[str, str] = {
     ),
     "tenant.HistoricalTenant.from_email": (
         "the store's sender address, tied to its SPF/DKIM domain"
+    ),
+    "product.Manufacturer.email": (
+        "a business contact recorded to be shown on the product pages"
+    ),
+    "product.Manufacturer.responsible_email": (
+        "a business contact recorded to be shown on the product pages"
     ),
     "shipping_acs.AcsStation.city": "a carrier branch, public network data",
     "shipping_acs.AcsStation.phone": "a carrier branch, public network data",

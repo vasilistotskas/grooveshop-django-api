@@ -1,5 +1,5 @@
 [project]
-version = "3.332.2"
+version = "3.334.0"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }

@@ -3,6 +3,114 @@
 
 
 
+## v3.334.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(product): say which goods the product safety rules cover, and report each manufacturer field once
+
+The regulation leaves out food, feed, medicines, living plants and
+animals, plant protection products and antiques (art. 2(2)), so the admin
+informs instead of naming a breach, and the dashboard line is shown only
+to a store that has recorded a manufacturer.
+
+A field the form refused is not also reported as missing, the missing
+electronic address keeps its own message, and the store's own row is found
+by its label and legal name. The What's New entry moves to the storefront
+half, which is what makes the details visible. ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* fix(product): the manufacturer line only where the list opens, and no blank details in the database
+
+The dashboard line needs the product list to open for this user, and the
+list it links to leaves out deleted products, as its count does. The
+constraints refuse a name or an address of white space, as the form does.
+0082 is edited in place: no release has carried it. ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+### Documentation
+
+* docs(product): why staging keeps manufacturer contacts, and that every store is in the Union ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+### Features
+
+* feat(product): a manufacturer and safety information, on the brand or the product (#1274) ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* feat(product): the manufacturer and the safety information on the product page
+
+Regulation (EU) 2023/988 art. 19 asks every offer made at a distance to
+name the manufacturer, the responsible person when the manufacturer is
+outside the Union, and the product's warnings.
+
+A Manufacturer belongs to a brand, and a product may name another. A store
+that is the manufacturer has a row without details: its legal identity is
+read each time. The product's detail answer carries them as productSafety;
+no list, feed or favourite grows.
+
+Refs #1268 ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+### Testing
+
+* test(product): name the manufacturer query test for what it checks ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* test(mt): a seller detail purges the product pages too ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* test(product): a responsible person's address of white space is refused too ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+## v3.333.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(order): compare only registered receipts, and list no parcel refunded in full as it left ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* fix(order): the return receipt (10.2) is sent as AADE takes it, and never twice (#1273) ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* fix(order): send the return receipt (10.2) as AADE takes it
+
+AADE's development environment refused every 10.2 on 2026-12-23: error 205
+for movePurpose and for otherDeliveryNoteHeader, and error 238 for an issue
+date other than the current day. The document carries neither element, and
+one of which nothing can be registered is dated the day it is sent, its
+number and series unchanged. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* fix(order): a return receipt never registers under two uids
+
+Its issue date is part of the uid and follows the day it is sent, so:
+one AADE said it holds (228) is only looked up, never sent again; a sender
+that stalled after its claim sends nothing; and a MARK is stored with the
+uid and the date it was registered under. One refused for its date alone
+(238) is sent again by the sweep and noted once. Every error of an AADE
+answer reaches the row and the order's note, not the first alone. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* fix(order): a 228 anywhere in AADE's answer is a 228, and a request timeout the sweep can outlast
+
+AADE's answer that it holds a document decides over any other error beside
+it, or the document would be dated anew and registered twice. A request
+timeout above 120 seconds is refused where it is read, with an alert on the
+dashboard: twice that long, every retry of the sweep came before the
+deadline of the one before it, and an unanswered document never registered. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+### Documentation
+
+* docs(order): the turnover report cites the tax point and describes receipts and months ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* docs(order): a return's net and VAT can differ from its credit document's ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* docs(order): say what a cut month compares, what the lists leave out, and quote the law whole ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* docs(order): what AADE's development environment answered to the return receipt
+
+The answers of 2026-12-23 replace "Not tested against AADE", with the
+procedure to ask again once phase B1 starts on 1 January 2027. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* docs(order): the return receipt's rules for AADE's 228 and 238 ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+### Features
+
+* feat(order): the turnover report names the orders whose receipt and dispatch fall in different months (#1277) ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* feat(order): name the receipts and credits myDATA has in another month than turnover ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* feat(admin): show receipts and months on the turnover page and in its exports ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
 ## v3.332.2 (2026-12-23)
 
 ### Bug fixes

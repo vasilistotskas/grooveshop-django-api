@@ -511,12 +511,11 @@ platform's staff issuer on `STAFF_CONNECT_HOST` (`src/agent/staff.py`,
 `src/agent/staff_connect.py`, `agent.urls_connect`): `allauth.idp.oidc`
 is in `SHARED_APPS` too, so staff tokens live in `public` and customers'
 tokens in each store's schema. A refused `resource` at either issuer's
-token endpoint (or a store's device-code endpoint) is OAuth's
-`invalid_target`, not allauth's 500 (`src/core/middleware/idp_oauth_errors.py`);
-the staff issuer requires the `resource` on the token request too, as MCP
-clients send it, except on a refresh, which without one keeps the store its
-grant was connected to and naming another is still `invalid_target`. The
-OAuth surface has no doc in this repository; the cross-service views are
+token endpoint is allauth's `invalid_target`, one with a query component
+included. The staff issuer requires the `resource` on the token request
+too, as MCP clients send it, except on a refresh, which without one keeps
+the store its grant was connected to and naming another is still
+`invalid_target`. The OAuth surface has no doc in this repository; the cross-service views are
 `grooveshop-docs/src/dev/flows/agentic-commerce.md` and
 `grooveshop-docs/src/dev/flows/staff-mcp.md`.
 

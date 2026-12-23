@@ -18,7 +18,10 @@ account it lands on:
   signup (``loyalty.referrals``) goes, for the one whose code the proving
   request carries: the owner did not make that signup. A password it signed in with goes
   too, since a password can be known by more than one person; the owner
-  sets a new one. Then the guest data follows.
+  sets a new one, and the sign-in in progress goes on all the same. Then
+  the guest data follows. Apart from this handover, allauth removes the
+  password of an account that has never signed in and first does so with
+  a sign-in code to an unverified address, in its own signup's session too.
 - **Staff marking an address verified** in the admin proves nothing: no
   change, no guest data. A proof made while the browser is signed into
   another customer's account is a proof all the same, made in a session
@@ -52,6 +55,7 @@ lazy from collections.abc import Iterable
 
 from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.authentication import get_authentication_records
+from allauth.account.internal import stagekit
 from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Token as AgentToken
 from allauth.mfa.models import Authenticator
@@ -234,6 +238,9 @@ def on_address_verified(
     if proven_before and address.pk not in set_up.get("added", []):
         return
     if not proven_before and not set_up.get("created"):
+        # Read before the password changes: allauth drops a sign-in in
+        # progress whose password is no longer the one it started with.
+        pending = stagekit.unstash_login(request, peek=True)
         ended = end_prior_access(
             user,
             keep_password=(
@@ -241,6 +248,11 @@ def on_address_verified(
             ),
             keep_links=_links_signed_in_with(request, user),
         )
+        if pending is not None and pending.user.pk == user.pk:
+            # This request's own sign-in is the one proving the address:
+            # it goes on, under the password as it now stands.
+            pending.user = user
+            stagekit.stash_login(request, pending)
         logger.info(
             "Auth: an address proof took over an unproven account",
             extra={"user_id": user.pk, **ended},

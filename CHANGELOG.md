@@ -3,6 +3,14 @@
 
 
 
+## v3.327.2 (2026-12-22)
+
+### Refactoring
+
+* refactor(order): split the refund service and the order lifecycle by step (#1224)
+
+Refs #976 ([`fa49b1b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/fa49b1b2fe63045df25ec901a0edcb1457390c0c))
+
 ## v3.327.1 (2026-12-22)
 
 ### Bug fixes

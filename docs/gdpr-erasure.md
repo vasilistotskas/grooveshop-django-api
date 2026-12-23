@@ -121,17 +121,22 @@ Django deletes rows, never files, so a photo is removed by
   (suspended included) and in `public`, and once more right after an account is
   deleted. It removes everything recorded in the store, the earlier photos of
   the deleted account included. A replaced photo waits for the next run, up to
-  a day: each run drops every image the media service has cached for the store,
-  and any customer can change their photo as often as they like.
-- **How.** The task deletes the files, flushes the store's images at the media
-  service and purges the files' images from Cloudflare.
+  a day: each run purges Cloudflare, which takes few purges a minute, and any
+  customer can change their photo as often as they like.
+- **How.** The task deletes the files, has the media service drop the copies it
+  made of them (`tenant.media_flush.flush_media_files`, 50 files a request; the
+  store's other images stay cached) and purges the files' images from
+  Cloudflare.
 - **Until it is done.** A record is deleted only after all three, and only if
   it was not written again meanwhile (the last account that showed a shared
   photo went during the run). The task retries a media service or
   Cloudflare that fails, and the next daily run takes up whatever is left, a
-  file that could not be deleted included. Once the media service was flushed
-  the record says so (`media_flushed_at`): a later try purges Cloudflare and
-  does not flush the store's images again. With photos to remove, the task
+  file that could not be deleted included. Once the media service dropped a
+  photo's copies the record says so (`media_flushed_at`), and a later try does
+  not ask it again. A request the media service refuses (a 4xx) is not
+  retried: the run logs one error with the ids of its records, keeps them, and
+  removes the other photos; the next daily run asks, and reports, again. With
+  photos to remove, the task
   fails when the store's media folder is missing: that is a volume that is not
   mounted, not a store without files.
 

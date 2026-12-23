@@ -128,7 +128,7 @@ Money that went back, in the month it went back:
 | `GiftCardTransaction` kind `REFUND_CREDIT` | `created_at` | + |
 | `PaymentTransaction` kind `CHARGEBACK` with a `ChargebackDecision` `goods_returned` | `decided_at` | + |
 | A shipped order that closed unpaid (`closed_unpaid_at`), whole | `closed_unpaid_at` | + |
-| Of that, the `REFUND_CREDIT` rows from before it closed | `closed_unpaid_at` | - |
+| Of that, the `REFUND_CREDIT` rows and the lost disputes decided as goods returned, from before it closed | `closed_unpaid_at` | - |
 
 The first four count for an order that closed unpaid only up to that moment.
 
@@ -336,16 +336,22 @@ order gets its charge and refund ledger rows
 `Order.closed_unpaid_at` was added by `order` 0139, and 0140 filled the orders
 that had closed before it (`src/order/closed_unpaid_backfill.py`): every order
 whose payment is `CANCELED`, and every parcel that came back with cash to collect,
-no money on the ledger and a settled refund onto gift cards and points. Until
+no money on the ledger and a settled refund onto gift cards and points, unless the
+order was marked paid (`payment_method`) or the parcel was delivered first: its
+cash may have been collected, so it is named and left. Until
 then the report told such an order by its payment status, and giving back the
 card or the points changed that status, so its sale was counted again. **The
 report of a month from before the fix can therefore change once**: the month the
 parcel came back shows the whole sale taken back, as it did before the card or
 the points were returned, and the month they were returned no longer shows the
 gift card's amount. An order nothing decides (no money on the ledger and no such
-refund) is named and left as it is. `manage.py backfill_closed_unpaid
---all-tenants` stamps the orders the previous release closed during the rollout;
-`--dry-run` lists them and writes nothing.
+refund) is named and left as it is. The same step puts the payment of an order
+that is still open, and that the previous release marked refunded with its cash
+not collected, back to `PENDING`: the courier's payout is recorded again, and a
+parcel that comes back closes the order unpaid. One already delivered is named,
+since its payout may have come while it could not be recorded. `manage.py
+backfill_closed_unpaid --all-tenants` does the same for the orders the previous
+release changed during the rollout; `--dry-run` lists them and writes nothing.
 
 ## Performance
 

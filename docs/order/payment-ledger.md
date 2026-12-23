@@ -70,9 +70,12 @@ PARTIALLY_REFUNDED with nothing refundable and the gift card unreleased; and
 COMPLETED again when every refund was reversed). An order whose money was never
 collected (`amount_due` above 0, nothing received on the ledger, the payment not
 settled as paid) keeps the status it has: giving its gift card or points back
-settles nothing of the cash it owes, so the courier's payout is still recorded
-(`settle_cod_payment` then derives PARTIALLY_REFUNDED), and a parcel that comes
-back still closes the order unpaid. `record_refund` writes the
+settles nothing of the cash it owes, so the courier's payout is still recorded,
+and a parcel that comes back still closes the order unpaid. When the rest is paid
+after all, by a courier, a bank transfer or online, `LedgerEntries.mark_paid`,
+the one step the three paths share, makes it PARTIALLY_REFUNDED; what follows a
+payment (the confirmation, `order_paid`) asks for `HELD_PAYMENT_STATUSES`, not
+for COMPLETED alone. `record_refund` writes the
 derived status onto the order in the same step as the row, so no path decides
 it for itself and it cannot go backwards. `payment_status` stays a column
 (every filter, serializer and guard reads it); the ledger is what it is derived

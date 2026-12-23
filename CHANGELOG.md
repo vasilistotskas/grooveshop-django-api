@@ -3,6 +3,98 @@
 
 
 
+## v3.333.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(order): compare only registered receipts, and list no parcel refunded in full as it left ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* fix(order): the return receipt (10.2) is sent as AADE takes it, and never twice (#1273) ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* fix(order): send the return receipt (10.2) as AADE takes it
+
+AADE's development environment refused every 10.2 on 2026-12-23: error 205
+for movePurpose and for otherDeliveryNoteHeader, and error 238 for an issue
+date other than the current day. The document carries neither element, and
+one of which nothing can be registered is dated the day it is sent, its
+number and series unchanged. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* fix(order): a return receipt never registers under two uids
+
+Its issue date is part of the uid and follows the day it is sent, so:
+one AADE said it holds (228) is only looked up, never sent again; a sender
+that stalled after its claim sends nothing; and a MARK is stored with the
+uid and the date it was registered under. One refused for its date alone
+(238) is sent again by the sweep and noted once. Every error of an AADE
+answer reaches the row and the order's note, not the first alone. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* fix(order): a 228 anywhere in AADE's answer is a 228, and a request timeout the sweep can outlast
+
+AADE's answer that it holds a document decides over any other error beside
+it, or the document would be dated anew and registered twice. A request
+timeout above 120 seconds is refused where it is read, with an alert on the
+dashboard: twice that long, every retry of the sweep came before the
+deadline of the one before it, and an unanswered document never registered. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+### Documentation
+
+* docs(order): the turnover report cites the tax point and describes receipts and months ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* docs(order): a return's net and VAT can differ from its credit document's ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* docs(order): say what a cut month compares, what the lists leave out, and quote the law whole ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* docs(order): what AADE's development environment answered to the return receipt
+
+The answers of 2026-12-23 replace "Not tested against AADE", with the
+procedure to ask again once phase B1 starts on 1 January 2027. ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+* docs(order): the return receipt's rules for AADE's 228 and 238 ([`d8cc3a2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d8cc3a2329c20d1f128b93d12b96fa65a06abaa8))
+
+### Features
+
+* feat(order): the turnover report names the orders whose receipt and dispatch fall in different months (#1277) ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* feat(order): name the receipts and credits myDATA has in another month than turnover ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+* feat(admin): show receipts and months on the turnover page and in its exports ([`79a66d0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79a66d08edb729c713167bb0f8db1310cc47d815))
+
+## v3.332.2 (2026-12-23)
+
+### Bug fixes
+
+* fix(tenant): the feature-gate refusal line says who called (#1276) ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+* fix(tenant): say who called in the feature-gate refusal line ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+* fix(tenant): say what a missing edge proof means, and test that the client hash is keyed ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+### Continuous integration
+
+* ci: check that a change breaks no documentation page ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+* ci: a test may never depend on another, and a shard can run again for a week (#1272) ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+* ci: say where the shards are cut, and keep what a re-run of one shard needs for a week
+
+A shard boundary can fall inside a file, which the comment denied, so docs/ci.md now says that a test may never depend on another. The split file and the shards' results were kept one day, so a failed shard could not be run again after that. The README counted four shards. ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+### Documentation
+
+* docs(emails): a sample may hold saved rows of the store ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+### Refactoring
+
+* refactor(tenant): one check for the agent gateway's secret ([`f665dfc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f665dfcc496f1a19b4d37db7da7c9d554a3bbeb9))
+
+### Testing
+
+* test(shipping): put the connection back on the public schema after a BOX NOW order
+
+The class restored connection.tenant alone. Placing an order enters schema_context, whose exit moves schema_name onto the test's store, so a migration test that followed on the same worker found no tables and failed. ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
+* test(cart): the reminder ignores the cart's own stock hold, not another's ([`e0d9eea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e0d9eeac1fae2ff26a1b3d7f2ccc346a71a5ba08))
+
 ## v3.332.1 (2026-12-23)
 
 ### Bug fixes

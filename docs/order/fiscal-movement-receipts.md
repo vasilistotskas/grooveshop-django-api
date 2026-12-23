@@ -159,8 +159,12 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   again for AADE's answer to start, plus `MYDATA_RETRY_AFTER_MINUTES` as
   the margin in which AADE may still finish a request whose client gave
   up), and never moves it back, so a timeout changed later never shortens a
-  send already made. Before it, a send with no answer on record at all
-  (SUBMITTED with an empty `mydata_error_code`: its sender is still
+  send already made. A sender that stalled for longer than one request takes
+  (`MyDataConfig.request_window`) between its claim and its request sends
+  nothing: begun that late, the request could still register after the
+  deadline, when another sender may have built the document anew. The sweep
+  takes it up like one that stopped. Before the deadline, a send with no
+  answer on record at all (SUBMITTED with an empty `mydata_error_code`: its sender is still
   waiting, or stopped mid-request) is in flight: never sent over or
   replaced, by the sweep or any other sender (a claim over it, or a
   refusal of a document built to replace it, raises `MyDataSendInFlight`,
@@ -349,8 +353,9 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     the sweep sent it for.
   - **myDATA's answers.** Only AADE refusing the cancel
     (`MyDataValidationError`) sends the receipt the credit path too, with the
-    reason in an order note. Credentials AADE refuses keep it set aside with
-    a note for staff; no answer is retried (`autoretry_for` the transient
+    reason in an order note: 801 once the courier registered the transfer
+    (verified against the myDATA sandbox on 2026-12-23). Credentials AADE
+    refuses keep it set aside with a note for staff; no answer is retried (`autoretry_for` the transient
     network set, which `MyDataTransportError`, a `ConnectionError`, is in),
     then by the sweep. Before any receipt goes the credit path, AADE is
     asked whether it already holds a cancellation of it
@@ -388,7 +393,8 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   pickup the sale can be undone and its receipt canceled as never used. A
   voucher created in the last days of a month whose parcel leaves in the
   next puts the receipt in myDATA's earlier month and the sale in the
-  report's later one.
+  report's later one; the report's "Receipts and months" section names each
+  such order.
 - **What stays.** An order no carrier takes keeps the plain receipt at
   SHIPPED, and SHIPPED issues nothing twice (`generate_invoice` returns the
   existing row). An order canceled after its parcel left, or whose goods

@@ -23,7 +23,7 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   `OrderAttributionService.input_from_request` (`src/order/checkout/attribution_service.py`)
   believes it only when the request also carries the
   gateway's shared secret, which it sends as `X-Internal-Gateway` on
-  every cart and order call (`is_internal_caller`, `src/tenant/internal.py`);
+  every call (`is_gateway_caller`, `src/tenant/internal.py`);
   from anyone else it is dropped and the order is
   classified from its other signals.
   `input_from_request` adds the request's `User-Agent`,
@@ -368,7 +368,7 @@ at the terms of this placement.
     render read none, refused `legal_document_missing`).
 - **How.** `source` is `agent_checkout` when the request carries the
   agent gateway's shared secret (`X-Internal-Gateway`,
-  `is_internal_caller`), whose UCP/ACP checkouts link both documents for
+  `is_gateway_caller`), whose UCP/ACP checkouts link both documents for
   the agent to present; any other caller is `checkout_consent`: the
   shopper placed the order with the storefront's terms notice, which links
   both documents, shown beside the order button.

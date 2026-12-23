@@ -5,10 +5,7 @@ which the order and gift-card throttles use too."""
 
 from __future__ import annotations
 
-import hmac
 from typing import ClassVar
-
-from django.conf import settings
 
 from cart.agent_token import existing_gateway_subject
 from core.api.throttling import (
@@ -17,6 +14,7 @@ from core.api.throttling import (
     UserIdRateThrottle,
     UserOrIpRateThrottle,
 )
+from tenant.internal import is_gateway_caller
 
 
 def _gateway_ident(request, *, order: bool = False) -> str | None:
@@ -40,17 +38,7 @@ def _gateway_ident(request, *, order: bool = False) -> str | None:
 
     Settled once per request: every throttle of the view asks.
     """
-    secret = settings.AGENT_GATEWAY_INTERNAL_SECRET
-    provided = request.headers.get("X-Internal-Gateway", "")
-    if not secret or not provided:
-        return None
-    # Bytes, not str: `compare_digest` raises TypeError on non-ASCII
-    # str, and header bytes reach here latin-1-decoded, so a single
-    # high byte would 500 this request instead of throttling it.
-    if not hmac.compare_digest(
-        provided.encode("utf-8", "surrogateescape"),
-        secret.encode("utf-8", "surrogateescape"),
-    ):
+    if not is_gateway_caller(request):
         return None
     settled = getattr(request, "_gateway_idents", None)
     if settled is None:

@@ -544,14 +544,16 @@ def test_a_store_host_refuses_the_identity_routes(
         assert refusals == []
     else:
         assert response.status_code == status.HTTP_404_NOT_FOUND
-        assert refusals == [
-            {
-                "gate": "CustomerAccountsMiddleware",
-                "switch": "CUSTOMER_ACCOUNTS_ENABLED",
-                "route": "_allauth/app/v1/config",
-                "method": "GET",
-            }
-        ]
+        (refusal,) = refusals
+        assert refusal.pop("client_hash")
+        assert refusal == {
+            "gate": "CustomerAccountsMiddleware",
+            "switch": "CUSTOMER_ACCOUNTS_ENABLED",
+            "route": "_allauth/app/v1/config",
+            "method": "GET",
+            "caller": "unverified",
+            "edge": False,
+        }
 
 
 def test_the_platform_host_keeps_its_identity_routes():

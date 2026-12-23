@@ -887,6 +887,9 @@ msgstr "Το αναγνωριστικό ενέργειας μετατροπής 
 msgid "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 msgstr "Μια ετικέτα μετατροπής περιέχει μόνο γράμματα, ψηφία, '_' και '-' — είναι το τμήμα μετά την κάθετο στο 'AW-…/LABEL', όχι ολόκληρο το 'send_to'."
 
+msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
+msgstr "Ένα πιστωτικό παραστατικό χωρίς ημερομηνία επιστροφής αναιρεί κάτι που αυτή η αναφορά δεν μέτρησε ποτέ, όπως μια παραγγελία που δεν έφυγε ποτέ από το κατάστημα. Οι παραγγελίες με τιμολόγιο δεν εμφανίζονται: το κατάστημά σας τα εκδίδει εκτός της πλατφόρμας."
+
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
 msgstr "Ένας πελάτης υπαναχώρησε από την παραγγελία #%(order_id)s. Ελέγξτε τη δήλωση στο διαχειριστικό· δεν έχουν επιστραφεί χρήματα."
@@ -4133,6 +4136,12 @@ msgstr "Δεν ήταν δυνατή η εκτύπωση του voucher %(vouche
 msgid "Couldn't find a free slug — try renaming the source."
 msgstr "Δεν βρέθηκε ελεύθερο slug — δοκιμάστε να μετονομάσετε την πηγή."
 
+msgid "Count"
+msgstr "Πλήθος"
+
+msgid "Counted in the month by"
+msgstr "Τα μετράει στον μήνα"
+
 msgid "Countries"
 msgstr "Χώρες"
 
@@ -4321,6 +4330,9 @@ msgstr "Το PDF του πιστωτικού παραστατικού δεν έ�
 
 msgid "Credit document not found."
 msgstr "Το πιστωτικό παραστατικό δεν βρέθηκε."
+
+msgid "Credit documents for a return of another month"
+msgstr "Πιστωτικά παραστατικά για επιστροφή άλλου μήνα"
 
 msgid "Credit invoice MARK (timologio)"
 msgstr "MARK πιστωτικού τιμολογίου (timologio)"
@@ -5652,6 +5664,9 @@ msgstr "Εξαγωγή επιλεγμένων σε XML"
 
 msgid "Export store data (before destroying)"
 msgstr "Εξαγωγή δεδομένων καταστήματος (πριν από τη διαγραφή)"
+
+msgid "Export these lists (CSV)"
+msgstr "Εξαγωγή αυτών των λιστών (CSV)"
 
 msgid "External ID"
 msgstr "Εξωτερικό ID"
@@ -8941,6 +8956,9 @@ msgstr "Αφήστε το πεδίο κενό αν δεν γνωρίζετε α�
 msgid "Ledger"
 msgstr "Καθολικό"
 
+msgid "Left the store"
+msgstr "Έφυγε από το κατάστημα"
+
 msgid "Legal acceptance"
 msgstr "Αποδοχή νομικών όρων"
 
@@ -9047,6 +9065,9 @@ msgstr "Συνδέει αυτό το προϊόν με τις αδερφές π�
 
 msgid "Links to the author's public profiles on other sites, such as LinkedIn, X or Instagram. Search engines use them to tell who wrote the article."
 msgstr "Σύνδεσμοι προς τα δημόσια προφίλ του συντάκτη σε άλλους ιστότοπους, όπως LinkedIn, X ή Instagram. Οι μηχανές αναζήτησης τους χρησιμοποιούν για να αναγνωρίσουν ποιος έγραψε το άρθρο."
+
+msgid "List"
+msgstr "Λίστα"
 
 #, python-format
 msgid "List %(name)s"
@@ -9389,6 +9410,10 @@ msgstr "MPN"
 
 msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
 msgstr "Το MYDATA_ENVIRONMENT πρέπει να είναι 'dev' (το δοκιμαστικό περιβάλλον της ΑΑΔΕ) ή 'prod'. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
+
+#, python-format
+msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+msgstr "Το MYDATA_REQUEST_TIMEOUT_SECONDS πρέπει να είναι από 1 έως %(most)s. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
 
 msgid "Machine-readable reason, e.g. gift_card_invalid"
 msgstr "Αιτία σε μηχαναγνώσιμη μορφή, π.χ. gift_card_invalid"
@@ -9938,6 +9963,9 @@ msgstr "Χρειάζεται παρακολούθηση από"
 
 msgid "Needs follow-up: the parcel was canceled while the order is still open. Create a new parcel or cancel the order."
 msgstr "Χρειάζεται παρακολούθηση: το δέμα ακυρώθηκε ενώ η παραγγελία είναι ακόμη ανοιχτή. Δημιουργήστε νέο δέμα ή ακυρώστε την παραγγελία."
+
+msgid "Neither"
+msgstr "Κανένα από τα δύο"
 
 msgid "Nested BoxNow locker details"
 msgstr "Ενσωματωμένα στοιχεία locker BoxNow"
@@ -11545,8 +11573,14 @@ msgstr "Αποστολέας δέματος"
 msgid "Parcel_COD_Amount from ACS."
 msgstr "Parcel_COD_Amount από την ACS."
 
+msgid "Parcels that left on a receipt from an earlier month"
+msgstr "Δέματα που έφυγαν με απόδειξη προηγούμενου μήνα"
+
 msgid "Parcels that left while myDATA was unreachable"
 msgstr "Δέματα που έφυγαν ενώ το myDATA δεν ήταν διαθέσιμο"
+
+msgid "Parcels whose receipt is from a later month, or that have none"
+msgstr "Δέματα με απόδειξη επόμενου μήνα ή χωρίς απόδειξη"
 
 msgid "Parent"
 msgstr "Γονική κατηγορία"
@@ -13007,6 +13041,9 @@ msgstr "Η απόδειξη δεν βρέθηκε."
 msgid "Receipt of the parcel"
 msgstr "Απόδειξη του δέματος"
 
+msgid "Receipt or credit document"
+msgstr "Παραστατικό"
+
 msgid "Receipt unavailable"
 msgstr "Η απόδειξη δεν είναι διαθέσιμη"
 
@@ -13020,6 +13057,15 @@ msgstr "Απόδειξη {document_number} για την παραγγελία σ
 msgid "Receipts"
 msgstr "Αποδείξεις"
 
+msgid "Receipts and months"
+msgstr "Αποδείξεις και μήνες"
+
+msgid "Receipts canceled before their parcel left"
+msgstr "Αποδείξεις που ακυρώθηκαν πριν φύγει το δέμα τους"
+
+msgid "Receipts issued after the month their parcel left"
+msgstr "Αποδείξεις που εκδόθηκαν μετά τον μήνα που έφυγε το δέμα τους"
+
 msgid "Receipts of canceled orders not canceled in myDATA"
 msgstr "Αποδείξεις ακυρωμένων παραγγελιών που δεν ακυρώθηκαν στο myDATA"
 
@@ -13031,6 +13077,9 @@ msgstr "Αποδείξεις που υπολείπονται προϊόντων 
 
 msgid "Receipts waiting for a refund"
 msgstr "Αποδείξεις σε αναμονή επιστροφής"
+
+msgid "Receipts whose parcel had not left by the end of the month"
+msgstr "Αποδείξεις που το δέμα τους δεν είχε φύγει ως το τέλος του μήνα"
 
 msgid "Received At"
 msgstr "Παραλήφθηκε στις"
@@ -13940,6 +13989,9 @@ msgstr "Επιστρέφει λίστα με τις παραγγελίες το�
 
 msgid "Returns the notifications for a list of ids."
 msgstr "Επιστρέφει τις ειδοποιήσεις για μια λίστα αναγνωριστικών."
+
+msgid "Returns whose credit document is from another month"
+msgstr "Επιστροφές με πιστωτικό παραστατικό άλλου μήνα"
 
 msgid "Revenue"
 msgstr "Έσοδα"
@@ -16833,6 +16885,10 @@ msgstr "Η παράδοση της παραγγελίας παραμένει κ�
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "Ο φιλοξενούμενος σύνδεσμος πληρωμής της παραγγελίας (Stripe ή Viva Wallet). Όσο ένας σύνδεσμος της παραγγελίας μπορεί ακόμη να πληρωθεί, επιστρέφεται ξανά, με τη δική του λήξη, και τα successUrl και cancelUrl είναι αυτά με τα οποία άνοιξε· μόνο όταν κανένας δεν μπορεί να πληρωθεί ανοίγει νέος. 409 payment_in_progress: έγινε πληρωμή και επιβεβαιώνεται, οπότε δεν ανοίγει σύνδεσμος· διαβάστε ξανά την παραγγελία μετά το Retry-After. 503 payment_provider_unavailable: ο πάροχος δεν μπορεί να πει αν ένας σύνδεσμος πληρώνεται ακόμη· δοκιμάστε ξανά μετά το Retry-After."
 
+#, python-format
+msgid "The page shows the first %(rows)s. The total is of all of them, and the export lists every one."
+msgstr "Η σελίδα δείχνει τα πρώτα %(rows)s. Το σύνολο αφορά όλα, και η εξαγωγή τα περιέχει όλα."
+
 msgid "The page's contentHashes entry for the order's language, as served with the text shown."
 msgstr "Η τιμή contentHashes της σελίδας για τη γλώσσα της παραγγελίας, όπως σερβιρίστηκε μαζί με το κείμενο που εμφανίστηκε."
 
@@ -17740,6 +17796,9 @@ msgstr "Αυτή η απόδειξη αποδεικνύει την αγορά σ
 msgid "This refund has already been resolved."
 msgstr "Αυτή η επιστροφή έχει ήδη επιλυθεί."
 
+msgid "This report only"
+msgstr "Μόνο αυτή η αναφορά"
+
 msgid "This schedule has already run or been cancelled."
 msgstr "Αυτός ο προγραμματισμός έχει ήδη εκτελεστεί ή ακυρωθεί."
 
@@ -18045,6 +18104,10 @@ msgstr "Πληροφορίες θέματος"
 
 msgid "Total"
 msgstr "Σύνολο"
+
+#, python-format
+msgid "Total (%(count)s)"
+msgstr "Σύνολο (%(count)s)"
 
 msgid "Total (incl. VAT)"
 msgstr "Σύνολο (με ΦΠΑ)"
@@ -20628,8 +20691,14 @@ msgstr "myDATA UID"
 msgid "myDATA Unanswered Since"
 msgstr "Αναπάντητη αποστολή myDATA από"
 
+msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
+msgstr "Το myDATA μετράει μια απόδειξη στον μήνα που εκδόθηκε. Αυτή η αναφορά μετράει την πώληση στον μήνα που έφυγε το δέμα της, και μια επιστροφή στον μήνα που επιστράφηκαν τα χρήματα. Οι λίστες δείχνουν τα παραστατικά που τα δύο βάζουν σε διαφορετικό μήνα. Όταν το διάστημα έχει πολλούς μήνες, ο καθένας συγκρίνεται χωριστά, οπότε μια παραγγελία μπορεί να βρίσκεται στη λίστα ενός μήνα και σε εκείνη του επόμενου. Αν το διάστημα κόβει έναν μήνα, συγκρίνονται μόνο οι ημέρες του που είναι μέσα στο διάστημα."
+
 msgid "myDATA has no valid environment"
 msgstr "Το myDATA δεν έχει έγκυρο περιβάλλον"
+
+msgid "myDATA has no valid request timeout"
+msgstr "Το myDATA δεν έχει έγκυρο χρόνο αναμονής απάντησης"
 
 msgid "myDATA is enabled but its credentials are missing"
 msgstr "Το myDATA είναι ενεργό αλλά λείπουν τα διαπιστευτήριά του"
@@ -20642,6 +20711,9 @@ msgstr "Το myDATA είναι ενεργό, αλλά οι αποδείξεις 
 
 msgid "myDATA is using the AADE sandbox"
 msgstr "Το myDATA χρησιμοποιεί το sandbox της ΑΑΔΕ"
+
+msgid "myDATA only"
+msgstr "Μόνο το myDATA"
 
 msgid "myDATA subscription key"
 msgstr "Κλειδί συνδρομής myDATA"
@@ -22640,9 +22712,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Topic not found or not active."
 #~ msgstr "Δεν βρέθηκε ή είναι ανενεργό το θέμα."
-
-#~ msgid "Total Amount"
-#~ msgstr "Συνολικό Ποσό"
 
 #~ msgid "Total charge amount (cart + shipping + payment fee)"
 #~ msgstr "Συνολικό ποσό χρέωσης (καλάθι + αποστολή + έξοδα πληρωμής)"

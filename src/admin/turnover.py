@@ -16,7 +16,7 @@ from datetime import date
 from typing import Any
 
 from django.core.exceptions import BadRequest
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import urlencode
@@ -51,6 +51,12 @@ from admin.reports import (
     xlsx_response,
     years,
 )
+from admin.turnover_receipts import (
+    RECEIPTS_KINDS,
+    receipts_section,
+    receipts_sheet,
+)
+from order.reporting.month_edges import month_edges
 from order.reporting.turnover import (
     Bucket,
     GroupBy,
@@ -355,11 +361,15 @@ class TurnoverView(UnfoldSiteViewMixin, TemplateView):
                 for name in ("start", "end", "bucket", "compare", "group")
             }
         )
+        receipts = month_edges(report.start, report.end)
         context.update(
             {
                 "report": report,
                 "csv_url": f"{reverse(f'{self.admin_site.name}:turnover-csv')}?{query}",
                 "xlsx_url": f"{reverse(f'{self.admin_site.name}:turnover-xlsx')}?{query}",
+                "receipts_csv_url": f"{reverse(f'{self.admin_site.name}:turnover-receipts-csv')}?{query}",
+                "receipts": receipts
+                and receipts_section(receipts, self.admin_site),
                 "kpis": _kpis(report),
                 "chart": _chart(report),
                 "has_sales": any(row.orders for row in report.rows),
@@ -453,8 +463,27 @@ class TurnoverCsvView(TurnoverExportView):
         )
 
 
+class TurnoverReceiptsCsvView(TurnoverExportView):
+    """The documents myDATA has in another month, for a range that has any
+    of the store's own."""
+
+    filename_stem = "turnover-receipts"
+
+    def render_report(self, report: Report) -> HttpResponse:
+        receipts = month_edges(report.start, report.end)
+        if receipts is None:
+            raise Http404
+        return csv_response(
+            receipts_sheet(receipts),
+            RECEIPTS_KINDS,
+            self.filename(report, "csv"),
+        )
+
+
 class TurnoverXlsxView(TurnoverExportView):
-    """The periods, and the breakdown on a second sheet when asked for."""
+    """The periods, the breakdown on a sheet of its own when asked for, and
+    the documents myDATA has in another month when the range has any of the
+    store's own."""
 
     def render_report(self, report: Report) -> HttpResponse:
         sheets = [
@@ -470,6 +499,15 @@ class TurnoverXlsxView(TurnoverExportView):
                     str(GroupBy(report.group_by).label),
                     _group_sheet(report),
                     _kinds(report, group=True),
+                )
+            )
+        receipts = month_edges(report.start, report.end)
+        if receipts is not None:
+            sheets.append(
+                (
+                    gettext("Receipts and months"),
+                    receipts_sheet(receipts),
+                    RECEIPTS_KINDS,
                 )
             )
         return xlsx_response(sheets, self.filename(report, "xlsx"))

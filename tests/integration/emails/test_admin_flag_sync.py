@@ -11,14 +11,20 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib import admin
-from django.utils import timezone
+from django.utils import timezone, translation
 
+from admin.displays import format_dt
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
+from emails.registry import registry
 from user.admin.user import UserAdmin
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
-from user.services.subscription import opt_out_of_marketing
+from user.services.subscription import (
+    opt_out_of_marketing,
+    refuse_marketing_without_consent,
+    set_marketing_preferences,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -82,6 +88,49 @@ def test_a_save_that_cannot_change_the_field_keeps_the_row():
     model_admin().save_model(None, user, form, True)
 
     assert EmailOptOut.objects.count() == 1
+
+
+def test_the_export_of_customers_does_not_say_which_ones_noted_a_refusal():
+    """A "no" there is no customer the store may write to."""
+    exported = model_admin()._get_exportable_fields(UserAccount._meta)
+
+    names = {field.name for field in exported}
+    assert "email" in names
+    assert "recorded_marketing_refusal" not in names
+
+
+@pytest.mark.assert_english
+def test_the_page_says_what_the_customer_refused_and_where():
+    user = UserAccountFactory(num_addresses=0)
+    page = model_admin()
+    assert str(page.refused_marketing(user)) == "Nothing"
+
+    refuse_marketing_without_consent(user, source=EmailOptOut.Source.CHECKOUT)
+    row = EmailOptOut.objects.get()
+
+    assert page.refused_marketing(user) == (
+        "Marketing emails the customer did not ask for · Checkout · "
+        f"{format_dt(row.created_at)}"
+    )
+    with translation.override("el"):
+        assert page.refused_marketing(user) == (
+            "Email marketing που δεν ζήτησε ο πελάτης · "
+            f"Ολοκλήρωση αγοράς · {format_dt(row.created_at)}"
+        )
+
+
+@pytest.mark.assert_english
+def test_the_page_names_what_the_customer_turned_back_on():
+    user = UserAccountFactory(num_addresses=0)
+    refuse_marketing_without_consent(user, source=EmailOptOut.Source.CHECKOUT)
+    review = registry.get("order.review_request")
+    set_marketing_preferences(user.pk, choices={review.key: True})
+    row = EmailOptOut.objects.get()
+
+    assert model_admin().refused_marketing(user) == (
+        "Marketing emails the customer did not ask for, except: "
+        f"{review.title} · Checkout · {format_dt(row.created_at)}"
+    )
 
 
 class TestTheOneWriter:

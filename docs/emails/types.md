@@ -23,14 +23,16 @@
 | `log.py`, `tasks.py` | The `EmailLog` writes of `send_email`, and the retention sweep. |
 | `models.py`, `services.py` | `EmailSwitch`, `EmailOptOut`, `EmailLog`, `EmailEvent`, `EmailSuppression`; `set_switch`, the only writer of switches. |
 | `admin.py`, `switches.py`, `throttles.py` | The store's and the platform's email pages, the grouping of types on them, and the throttles of the emails endpoints. |
+| `customers.py` | Who has bought from the store: the one rule for mail sent without consent (`recipients_of`, `accounts_that_bought`). |
 | `preferences.py` | `offered_types`: the marketing types a customer can choose to receive. |
 | `events.py`, `webhooks.py`, `suppression.py` | The Resend webhook, the application of a provider event to its log row, and the suppression list (see [`delivery.md`](delivery.md)). |
 | `inboxes.py`, `inbox_check.py`, `emails.py` | The store's own inboxes on the suppression list: the store admin's warnings, the owners' and the platform operators' notices, the store profile's send test, and the two store types they send (see Store inboxes on the suppression list in [`delivery.md`](delivery.md)). |
 | `checks.py`, `setup.py` | The deploy guard and the check that a store's email setup is complete for the transport in use. |
 
 `emails` is in both `SHARED_APPS` and `TENANT_APPS`: a store's switches and
-opt-outs live in its schema, the platform's own in `public`. It imports no
-domain app: each app declares its types in `src/<app>/emails.py`, next to the
+opt-outs live in its schema, the platform's own in `public`. Its pipeline reads
+one thing of a domain app, whether an address has bought (`customers.py`, a lazy
+import of `Order`): each app declares its types in `src/<app>/emails.py`, next to the
 data its builder reads. `EmailsConfig.ready` imports every app's `emails`
 module (`autodiscover_modules`), then freezes the registry.
 
@@ -44,6 +46,15 @@ module (`autodiscover_modules`), then freezes the registry.
 - `title`, `description`, `area`: what the admin will show and group by.
 - `audience` (`customer`, `store_staff`, `platform_operator`), `kind`
   (`transactional`, `marketing`), `owner` (`store`, `platform`).
+- `basis` (`MarketingBasis`), on every marketing type and on no other: what
+  allows the store to send it (Law 3471/2006 art. 11). `consent`: the
+  recipient asked for this mail. `existing_customer` (art. 11(3)): a customer
+  may be written to about similar products without being asked, as long as they
+  could refuse when their address was collected and in every message. Such a type
+  goes only to an address or account with a completed purchase, whatever its
+  `recipients` answers (see Mail sent without consent in
+  [`sending.md`](sending.md)). It also decides what a refusal at the checkout or
+  the sign-up covers (see Opt-out in [`sending.md`](sending.md)).
 - `required`: legally or functionally required. Never switchable, and it
   cannot be marketing.
 - `templates`: `emails/order/order_shipped`, with `.html` and `.txt` beside it.
@@ -73,7 +84,8 @@ module (`autodiscover_modules`), then freezes the registry.
 `switchable` is `not required`; `opt_out_applies` is `kind is MARKETING`.
 
 A type that breaks a rule is not constructed (`ImproperlyConfigured`, every
-broken rule named): a bad key, a required marketing type, a platform type
+broken rule named): a bad key, a required marketing type, a marketing type
+without a `basis` (or another kind with one), a platform type
 for customers, a type to the store's inboxes that is not a store's mail to
 its staff. The registry refuses at `register` a duplicate key, and at
 `freeze` a missing `.html` or `.txt`, and a template file that sits in a
@@ -91,7 +103,7 @@ order:
 | `order.received`, `order.payment_confirmed` | the `Order` | required; `FeatureGate("cart")` |
 | `order.shipped` | the `Order` | required |
 | `order.delivered`, `order.completed` | the `Order` | switchable |
-| `order.review_request` | the `Order`, `REVIEW_REQUEST_DELAY_DAYS` days after its delivery | **marketing**; `FeatureGate("product_reviews")` |
+| `order.review_request` | the `Order`, `REVIEW_REQUEST_DELAY_DAYS` days after its delivery | **marketing**, `existing_customer`; `FeatureGate("product_reviews")` |
 | `order.canceled`, `order.returned` | the `Order` | required |
 | `order.status_refunded` | the `Order`, closed as REFUNDED | required |
 | `order.refunded` | one refund `PaymentTransaction` | required |
@@ -114,8 +126,8 @@ ops alert `ops.review_pending` is under Operational alerts below):
 
 | Key | About | Requirement / gates |
 |---|---|---|
-| `product.restock_alert` | a `ProductAlert` (restock) | **marketing**; `FeatureGate("product_alerts")` |
-| `product.price_drop_alert` | a `PriceDrop` (the alert and the price reached) | **marketing**; `FeatureGate("product_alerts")` |
+| `product.restock_alert` | a `ProductAlert` (restock) | **marketing**, `consent`; `FeatureGate("product_alerts")` |
+| `product.price_drop_alert` | a `PriceDrop` (the alert and the price reached) | **marketing**, `consent`; `FeatureGate("product_alerts")` |
 | `product.alert_confirmation` | a guest's pending `ProductAlert` (its confirmation link) | customer, transactional (it answers the request just made); `FeatureGate("product_alerts")` |
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
 
@@ -156,8 +168,8 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 | `user.data_export_ready` | the `UserDataExport` | required (GDPR); `FeatureGate("customer_accounts")` |
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |
-| `user.reengagement` | the `UserAccount` | **marketing**; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
-| `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.8 | **marketing**; `FeatureGate("cart")` (a store without accounts reminds its guests) |
+| `user.reengagement` | the `UserAccount`, inactive and with a completed purchase | **marketing**, `existing_customer`; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
+| `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.8 | **marketing**, `existing_customer` (a guest's recipient is `consented`: they ticked the box); `FeatureGate("cart")` (a store without accounts reminds its guests) |
 | `account.*` (12), `mfa.*` (5), `social.*` (2) | an `AllauthMail` | required; `FeatureGate("customer_accounts")`; see allauth mail in [`sending.md`](sending.md) |
 
 ### The newsletter form's answer
@@ -299,19 +311,26 @@ address (`request.user.email`; nothing in the body names an address).
 `emails.preferences.offered_types()` is the list: the store's marketing
 types for customers whose gates are open and that the store has not
 switched off. `GET` returns `{types: [{key, title, enabled}]}`; `enabled`
-is false when an `EmailOptOut` row for the address covers the type (its key
-or `*`). `PATCH {types: [{key, enabled}]}` answers with the same list. A key
+is false when an `EmailOptOut` row for the address stops the type
+(`optout.stops`: its key, `*` or, for a type sent without consent,
+`*without_consent`, unless the row excepts the type). `PATCH {types: [{key, enabled}]}` answers with the same list. A key
 that is not an offered marketing type is a `400` (`unknown_email_type`), a
 repeated key a `400` (`duplicate_email_type`).
 
-`user.services.subscription.set_marketing_preferences` is the only writer
-that lifts. In one transaction, per choice: declining records a per-type row
-(source `account`; nothing is added under a `*` row); accepting deletes the
-type's own row and, when a `*` row covers it, replaces the `*` with one row
-for every OTHER marketing type (the `*` row's source is kept), so the
-customer's other choices stand. When no row is left for the address,
-`marketing_opted_out_at` is cleared too; while any row remains it stays.
-The admin still only writes (`opt_out_of_marketing`).
+`user.services.subscription.set_marketing_preferences` (a signed-in customer, for
+the address the account has once its row is locked) and `set_address_preferences`
+(a guest's confirmed alert) are the only writers that lift. In one transaction,
+per choice: accepting deletes the type's own row and adds the type to
+`except_types` of a row for several types that covers it (`*`,
+`*without_consent`), which stays, so the customer's other choices stand
+and a type added later is still covered. Declining takes the type off those
+lists and records the type's own row (source `account`), except under `*`, which
+says it already. When no marketing type is declined any more,
+`marketing_opted_out_at` is cleared too, even where such a row remains for the
+types added later; while one is declined it stays.
+The admin still only writes (`opt_out_of_marketing`), and the customer's page
+lists what their address refused, what they turned back on, where and when
+(`UserAdmin.refused_marketing`).
 
 A product alert made by a signed-in customer whose account address opted
 out of its type is refused with a `409` (`email_opted_out`) instead of a
@@ -331,9 +350,10 @@ the store's schema and the alert's uuid, and lasts the newsletter's week
 (`CONFIRMATION_TTL`; `410` when expired, `400` for a bad or other-store
 token or an alert no longer pending). Confirming activates the alert and is
 fresh consent from the address's own inbox: it lifts the address's opt-out
-of THAT alert's type only, through `set_marketing_preferences` (a `*` row
-is split; with no account, `account_pk=None`). Pending alerts whose link
-has expired are deleted daily (`purge-unconfirmed-guest-alerts`, every
+of THAT alert's type only, through `set_address_preferences` (a `*` row
+excepts it). The `marketing_opted_out_at` of the account that has the
+address, if any, is cleared only when no marketing type is declined any
+more. Pending alerts whose link has expired are deleted daily (`purge-unconfirmed-guest-alerts`, every
 store including suspended ones).
 
 A task treats a skip by what it protects. An alert, a delivery or a

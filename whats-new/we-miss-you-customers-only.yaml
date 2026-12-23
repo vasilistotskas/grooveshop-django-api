@@ -1,0 +1,10 @@
+kind: improved
+area: customers
+audience: admin
+feature: customer_accounts
+el:
+  title: Το «Μας λείπετε» μόνο σε όσους έχουν αγοράσει
+  body: Το email «Μας λείπετε» στέλνεται πλέον μόνο σε πελάτες που έχουν ολοκληρώσει αγορά στο κατάστημά σας. Όσοι έφτιαξαν λογαριασμό χωρίς να αγοράσουν δεν το λαμβάνουν, γιατί ο νόμος ζητά πρώτα τη συγκατάθεσή τους.
+en:
+  title: “We miss you” goes only to customers who have bought
+  body: The “We miss you” email now goes only to customers who have completed a purchase in your store. People who made an account but never bought do not get it, because the law asks for their consent first.

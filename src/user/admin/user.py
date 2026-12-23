@@ -7,6 +7,7 @@ from django.contrib import admin, messages
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils.html import format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
@@ -238,6 +239,11 @@ LOYALTY_FIELDS = (
 @admin.register(UserAccount)
 class UserAdmin(ExportActionMixin, BaseModelAdmin):
     actions = ["export_csv", "export_xml"]
+    # A "no" there is no customer the store may write to: what an address
+    # refused is in ``EmailOptOut``.
+    export_exclude_fields = ExportActionMixin.export_exclude_fields | {
+        "recorded_marketing_refusal"
+    }
 
     # Off the loyalty programme, a customer shows its points only if it
     # earned any; the newsletter filter only while there are subscriptions.
@@ -305,6 +311,7 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         "created_at",
         "updated_at",
         "engagement_metrics",
+        "refused_marketing",
         "social_links_summary",
         *LOYALTY_FIELDS,
     ]
@@ -426,6 +433,7 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
                 "fields": (
                     "engagement_metrics",
                     "marketing_opted_out_at",
+                    "refused_marketing",
                     "id",
                     "created_at",
                     "updated_at",
@@ -529,6 +537,21 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
             "subs": getattr(obj, "subscription_count", 0),
             "addrs": getattr(obj, "address_count", 0),
         }
+
+    @display(description=_("Refused marketing email"))
+    def refused_marketing(self, obj):
+        """What the account's address refused, where and when. Beside
+        ``marketing_opted_out_at``, which is empty for a customer who
+        refused only a part."""
+        refusals = [
+            (row.covers, row.get_source_display(), format_dt(row.created_at))
+            for row in EmailOptOut.objects.filter(
+                address_hash=optout.address_hash(obj.email)
+            ).order_by("created_at", "pk")
+        ]
+        if not refusals:
+            return _("Nothing")
+        return format_html_join(mark_safe("<br>"), "{} · {} · {}", refusals)
 
     @display(description=_("Last Activity"), ordering="updated_at")
     def last_activity(self, obj):

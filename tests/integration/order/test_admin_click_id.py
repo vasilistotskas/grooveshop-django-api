@@ -184,7 +184,14 @@ class TestExport:
     def test_only_selected_purchases_with_a_click_are_written(self, client):
         first, second = _order(CLICK), _order(GCLID)
         _order(CLICK)  # not selected
-        unpaid = _order(CLICK, settlement=PaySettlement.ONLINE)
+        # Stated: the factory may draw nothing due and a settled payment, which
+        # is an order its discounts paid.
+        unpaid = _order(
+            CLICK,
+            settlement=PaySettlement.ONLINE,
+            amount_due=Money("41.50", "EUR"),
+            payment_status=PaymentStatus.PENDING,
+        )
 
         response = _export(
             client,

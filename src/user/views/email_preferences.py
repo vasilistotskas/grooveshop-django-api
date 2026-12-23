@@ -77,6 +77,6 @@ class EmailPreferencesView(APIView):
             for choice in serializer.validated_data["types"]
         }
         preferences = set_marketing_preferences(
-            request.user.email, account_pk=request.user.pk, choices=choices
+            request.user.pk, choices=choices
         )
         return Response(_body(preferences))

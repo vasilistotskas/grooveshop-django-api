@@ -23,7 +23,7 @@ from emails.declare import marketing_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.registry import registry
-from emails.types import RenderEnv
+from emails.types import MarketingBasis, RenderEnv
 from product.models import Product
 from tenant.credentials import tenant_site_name
 from user.models import UserAccount
@@ -112,6 +112,9 @@ def _sample_cart(env: RenderEnv) -> Cart:
 
 marketing_email(
     REMINDER_EMAIL,
+    # An account's: a guest gets one only by asking, which their recipient
+    # says (``Recipient.consented``).
+    basis=MarketingBasis.EXISTING_CUSTOMER,
     title=_("Abandoned checkout reminder"),
     description=_(
         "Sent to a shopper who left the checkout without ordering, at the "

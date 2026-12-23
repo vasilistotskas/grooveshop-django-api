@@ -25,6 +25,7 @@ from core.retry import (
 )
 from core.store_settings import store_setting
 from core.uploads import image_limits, prepare_servable_image
+from emails.customers import accounts_that_bought
 from emails.send import Status, send_email, was_sent
 from notification.groups import send_to_user_group
 from order import privacy as order_privacy
@@ -37,6 +38,7 @@ from user.services.subscription import (
     NewsletterFormOutcome,
     dispatch_already_subscribed_notice,
     dispatch_confirmation,
+    lock_account,
     subscribe_email_to_newsletter,
 )
 
@@ -95,7 +97,7 @@ def download_social_avatar_task(self, user_id: int, picture_url: str):
         # Under the account's lock, which erasure takes too, and on a row
         # read after it: the download takes seconds, and saving an account
         # erased meanwhile would insert it again, with its photo.
-        if not gdpr.lock_account(user_id):
+        if not lock_account(user_id):
             return
         User.objects.get(pk=user_id).image.save(f"avatar.{extension}", upload)
 
@@ -578,7 +580,8 @@ def send_allauth_email_task(
 )
 def send_inactive_user_notifications() -> dict[str, Any]:
     """
-    Send re-engagement emails to inactive users.
+    Send re-engagement emails to inactive users who have bought from the
+    store (``emails.customers``).
 
     Limits to ``REENGAGEMENT_EMAIL_MAX_COUNT`` emails per user with a
     ``REENGAGEMENT_EMAIL_COOLDOWN_DAYS`` cooldown between sends (both
@@ -594,9 +597,11 @@ def send_inactive_user_notifications() -> dict[str, Any]:
     cutoff_date = now - timedelta(days=inactive_days)
     cooldown_cutoff = now - timedelta(days=cooldown_days)
 
-    # Who opted out is the pipeline's to decide (``EmailOptOut``).
+    # Who opted out is the pipeline's to decide (``EmailOptOut``). So is who
+    # never bought; leaving them out here spares a logged skip each, every run.
     inactive_users_qs = (
-        User.objects.filter(
+        accounts_that_bought(UserAccount.objects.all())
+        .filter(
             last_login__lt=cutoff_date,
             is_active=True,
             email__isnull=False,

@@ -208,6 +208,8 @@ ACCOUNT_RATE_LIMITS = {
     "confirm_email": f"1/{ACCOUNT_RESEND_COOLDOWN_SECONDS}s/key",
 }
 ALLAUTH_USER_CODE_FORMAT = {"numeric": True, "dashed": False, "length": 6}
+# What every sign-up form asks beside allauth's own fields.
+ACCOUNT_SIGNUP_FORM_CLASS = "user.signup_form.StoreSignupForm"
 ACCOUNT_SIGNUP_FORM_HONEYPOT_FIELD = "email_confirm"
 ACCOUNT_DEFAULT_HTTP_PROTOCOL = "http" if DEBUG else "https"
 ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True

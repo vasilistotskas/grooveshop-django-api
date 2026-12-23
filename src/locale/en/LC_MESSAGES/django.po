@@ -11549,8 +11549,8 @@ msgstr "Parcels that left on a receipt from an earlier month"
 msgid "Parcels that left while myDATA was unreachable"
 msgstr "Parcels that left while myDATA was unreachable"
 
-msgid "Parcels whose receipt is from a later month, or that have none yet"
-msgstr "Parcels whose receipt is from a later month, or that have none yet"
+msgid "Parcels whose receipt is from a later month, or that have none"
+msgstr "Parcels whose receipt is from a later month, or that have none"
 
 msgid "Parent"
 msgstr "Parent"
@@ -20646,8 +20646,8 @@ msgstr "myDATA UID"
 msgid "myDATA Unanswered Since"
 msgstr "myDATA Unanswered Since"
 
-msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next."
-msgstr "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next."
+msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
+msgstr "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
 
 msgid "myDATA has no valid environment"
 msgstr "myDATA has no valid environment"

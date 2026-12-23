@@ -11557,8 +11557,8 @@ msgstr "Δέματα που έφυγαν με απόδειξη προηγούμ�
 msgid "Parcels that left while myDATA was unreachable"
 msgstr "Δέματα που έφυγαν ενώ το myDATA δεν ήταν διαθέσιμο"
 
-msgid "Parcels whose receipt is from a later month, or that have none yet"
-msgstr "Δέματα με απόδειξη επόμενου μήνα ή χωρίς απόδειξη ακόμη"
+msgid "Parcels whose receipt is from a later month, or that have none"
+msgstr "Δέματα με απόδειξη επόμενου μήνα ή χωρίς απόδειξη"
 
 msgid "Parent"
 msgstr "Γονική κατηγορία"
@@ -20648,8 +20648,8 @@ msgstr "myDATA UID"
 msgid "myDATA Unanswered Since"
 msgstr "Αναπάντητη αποστολή myDATA από"
 
-msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next."
-msgstr "Το myDATA μετράει μια απόδειξη στον μήνα που εκδόθηκε. Αυτή η αναφορά μετράει την πώληση στον μήνα που έφυγε το δέμα της, και μια επιστροφή στον μήνα που επιστράφηκαν τα χρήματα. Οι λίστες δείχνουν τα παραστατικά που τα δύο βάζουν σε διαφορετικό μήνα. Όταν το διάστημα έχει πολλούς μήνες, ο καθένας συγκρίνεται χωριστά, οπότε μια παραγγελία μπορεί να βρίσκεται στη λίστα ενός μήνα και σε εκείνη του επόμενου."
+msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
+msgstr "Το myDATA μετράει μια απόδειξη στον μήνα που εκδόθηκε. Αυτή η αναφορά μετράει την πώληση στον μήνα που έφυγε το δέμα της, και μια επιστροφή στον μήνα που επιστράφηκαν τα χρήματα. Οι λίστες δείχνουν τα παραστατικά που τα δύο βάζουν σε διαφορετικό μήνα. Όταν το διάστημα έχει πολλούς μήνες, ο καθένας συγκρίνεται χωριστά, οπότε μια παραγγελία μπορεί να βρίσκεται στη λίστα ενός μήνα και σε εκείνη του επόμενου. Αν το διάστημα κόβει έναν μήνα, συγκρίνονται μόνο οι ημέρες του που είναι μέσα στο διάστημα."
 
 msgid "myDATA has no valid environment"
 msgstr "Το myDATA δεν έχει έγκυρο περιβάλλον"

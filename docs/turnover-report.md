@@ -40,12 +40,24 @@ months, since a cash-on-delivery payout can land weeks after the order.
 It is also the VAT tax point. The VAT code (ν.5144/2024, ΦΕΚ Α' 162/11.10.2024)
 art. 21 par. 1: «Όταν ο προμηθευτής των αγαθών αναλαμβάνει την υποχρέωση
 αποστολής τους, η παράδοση συντελείται κατά τον χρόνο κατά τον οποίο αρχίζει η
-αποστολή» ([text](https://www.aade.gr/sites/default/files/2024-10/kodikas_fpa.pdf)).
+αποστολή, εκτός αν […]» ([text](https://www.aade.gr/sites/default/files/2024-10/kodikas_fpa.pdf)).
+What is cut is the exception for a supplier who also assembles or installs the
+goods, where the delivery is when that work is finished.
 The exception of par. 2(α) ties the tax to an invoice's issue date; a retail
 receipt is not an invoice. When the receipt itself is issued is ΕΛΠ
 (ν.4308/2014, ΦΕΚ Α' 251/24.11.2014) art. 13(α): «Σε περίπτωση πώλησης αγαθών,
-κατά το χρόνο παράδοσης ή την έναρξη της αποστολής»
+κατά το χρόνο παράδοσης ή την έναρξη της αποστολής. Όταν η παράδοση των
+πωλούμενων αγαθών γίνεται από τρίτο, το στοιχείο λιανικής πώλησης εκδίδεται μέχρι
+το τέλος του επόμενου μήνα από την παράδοση.»
 ([text](https://www.e-nomothesia.gr/kat-forologikh-nomothesia/n-4308-2014.html)).
+The article does not say who a third party is. Read by its words alone, a courier
+who hands the parcel to the customer is one, and the receipt may then be issued up
+to the end of the month after the delivery. That moves the date of the document,
+not the tax point above, so the sale stays in the month the parcel left; such a
+receipt is one of a later month in "Receipts and months" below. The platform does
+not use that time: it issues the receipt when the parcel ships or, with movement
+indication, before the pickup, which the rules for goods in movement ask for
+(`docs/order/fiscal-movement-receipts.md`).
 Both were read at those addresses on 23 December 2026.
 
 Why dispatch and not the receipt's date. Most receipts are issued when the
@@ -191,7 +203,7 @@ names the documents the two put in different months, as seven lists:
 |---|---|---|
 | `NOT_LEFT` | receipts issued in the month for parcels that had not left by its end | myDATA |
 | `EARLIER_RECEIPT` | parcels that left in the month on a receipt from an earlier one | the report |
-| `NO_RECEIPT_YET` | parcels that left in the month whose receipt is from a later one, or that have none | the report |
+| `NO_RECEIPT` | parcels that left in the month whose receipt is from a later one, or that have none | the report |
 | `LATE_RECEIPT` | receipts issued in the month for parcels that left in an earlier one | myDATA |
 | `CANCELED` | receipts issued in the month and canceled in myDATA, their parcel never sent | neither |
 | `CREDIT` | credit documents issued in the month for a return of another | myDATA |
@@ -206,7 +218,8 @@ document works the other way round: it lowers a total.
   asked for. In a range of several months each is compared on its own, so an
   order whose receipt is from February and whose parcel left in March is in
   February's `NOT_LEFT` and in March's `EARLIER_RECEIPT`: it is a difference in
-  both, and over the whole range the two cancel out.
+  both, and over the whole range the two cancel out. Of a month the range cuts,
+  only the days inside it are compared, although a list's name says "month".
 - **The dates** are `Invoice.issue_date` and `RetailCredit.issue_date` (already
   dates), the local day of `Order.shipped_at`, and for a credit document the
   moment this report counts its return: the refund's `created_at`, the gift
@@ -217,20 +230,30 @@ document works the other way round: it lowers a total.
 - **The documents** are the ones the platform issues for an order that carry a
   value: the retail receipt (11.1) and its credit document (11.4), once
   registered and while not canceled in myDATA. A receipt myDATA has not
-  registered counts as none yet. The return receipt (10.2) carries quantities
+  registered counts as none. The return receipt (10.2) carries quantities
   only and is in no list. An invoice order has no document here (the store
   issues its invoice outside the platform), so it never waits for a receipt.
 - **The amounts** are the document's own, except for the two lists of parcels,
   which sum the sale as this report counts it.
+- **A sale refunded in full before its receipt** never gets one
+  (`receipt_rules.fully_refunded_before_receipt`). When the money went back in
+  the month the parcel left, the report counts nothing for it there either, and
+  it is in no list. When it went back in another month, the parcel is in
+  `NO_RECEIPT` for the month it left, where the report does count the sale.
 - **When it shows.** Only when the store has a receipt of its own in the range,
-  or a list names one of its documents. A store that issues its receipts
-  outside the platform sees nothing. Parcels without a receipt are listed from
-  the day of the store's first platform receipt, and, once it no longer issues
-  through the platform (`MyDataConfig.is_ready`), up to its last.
+  or a list names one of its documents. A receipt is the store's own once myDATA
+  registered it, also if it was canceled since. A store that issues its receipts
+  outside the platform sees nothing, even if it holds receipts that were never
+  sent. Parcels without a receipt are listed from the day of the store's first
+  registered receipt, and, once it no longer issues through the platform
+  (`MyDataConfig.is_ready`), up to its last.
 
-What the lists do not name, because no document stands in another month: a
-refund made before the receipt was issued (the receipt is issued for the rest,
-and there is no credit document), a return whose credit document is not issued
+What the lists do not name, and the sums above therefore miss: an order removed
+from the store (soft-deleted) whose receipt or credit document myDATA still
+holds, since the report leaves such an order out in every month; the return
+itself of a refund made before the receipt was issued (the receipt is issued for
+the rest, or not at all, and there is no credit document), when it is not in the
+same month as the sale; a return whose credit document is not issued
 or not registered yet, and a refund the provider reversed. A return's net and
 VAT can also differ from its credit document's, though its gross does not: this
 report spreads a refund over the whole order, a credit document for a refund by

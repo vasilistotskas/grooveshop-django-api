@@ -77,7 +77,7 @@ order.reporting.turnover (docs/turnover-report.md); the page only lays it out.
             {% component "unfold/components/card.html" with title=receipts_title %}
                 {% component "unfold/components/table.html" with table=receipts.summary card_included=1 striped=1 %}{% endcomponent %}
                 <div class="mt-10 flex flex-col gap-2 text-sm">
-                    {% component "unfold/components/text.html" %}{% trans "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next." %}{% endcomponent %}
+                    {% component "unfold/components/text.html" %}{% trans "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared." %}{% endcomponent %}
                     {% component "unfold/components/text.html" %}{% trans "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform." %}{% endcomponent %}
                 </div>
                 <div class="mt-4">

@@ -167,7 +167,9 @@ def _allauth(tenant) -> Dispatch:
 
 
 def _data_export(tenant) -> Dispatch:
-    user = UserAccountFactory(num_addresses=0)
+    # No photo: the task reads media in the schema it runs in, and that
+    # store's folder exists only once another test has uploaded there.
+    user = UserAccountFactory(num_addresses=0, image=None)
     export = UserDataExport.objects.create(user=user)
     return Dispatch(export_user_data_task, [export.id], {})
 

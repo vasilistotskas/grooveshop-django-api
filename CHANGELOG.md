@@ -3,6 +3,14 @@
 
 
 
+## v3.331.2 (2026-12-23)
+
+### Bug fixes
+
+* fix(texts): show an old wording of a locked text as unused, and drop the suppression's staff column (#1240)
+
+Closes #1235, closes #1236, closes #1158 ([`05d8375`](https://github.com/vasilistotskas/grooveshop-django-api/commit/05d8375929e6d463d64b51434d1216696329adf1))
+
 ## v3.331.1 (2026-12-23)
 
 ### Bug fixes

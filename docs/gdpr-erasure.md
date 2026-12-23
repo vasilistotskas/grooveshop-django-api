@@ -58,7 +58,9 @@ files. A file the storage cannot remove is tried again for up to 75 minutes;
 the last failure is logged at `ERROR` and kept with the file's name in the
 stored task failures ([`docs/celery-results.md`](celery-results.md)), since no
 row names the file any more. Remove it by that name below
-`tenant.storage.private_media_root()`.
+`tenant.storage.private_media_root()`. A process killed between the commit
+and the publish is the one gap ([`docs/deferred-dispatch.md`](deferred-dispatch.md),
+"What the table cannot see"): the file then stays with nothing recorded.
 
 ## Checkout reminders
 

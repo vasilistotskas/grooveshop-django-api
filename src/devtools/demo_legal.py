@@ -83,10 +83,10 @@ def seed_english_legal_documents() -> dict[str, int]:
     The demo store is the platform's, so its English is restored to the
     current text on every run rather than kept once written: keeping it left
     the demo's English privacy policy without the server-log section added
-    after it was first seeded. A run is ``manage.py seed_demo_store``, by
-    hand: the nightly reset (``devtools.tasks.reset_demo_store_task``)
-    restores the demo's accounts alone, so after a change to the platform's
-    legal texts the demo needs one. A re-run with the text already current
+    after it was first seeded. A run is
+    ``manage.py seed_demo_store --schema demo``, by hand: the nightly reset
+    (``devtools.tasks.reset_demo_store_task``) restores the demo's accounts
+    alone, so after a change to the platform's legal texts the demo needs one. A re-run with the text already current
     is a no-op.
 
     Then the page is stamped with ``current_legal_revision`` when its other

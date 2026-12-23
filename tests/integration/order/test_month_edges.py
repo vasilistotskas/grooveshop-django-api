@@ -6,7 +6,7 @@ timezone (Athens, UTC+2 then), where the UTC day and the local day differ.
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -20,6 +20,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import (
     ChargebackDecision,
+    CreditAllocation,
     Invoice,
     Order,
     PaymentTransaction,
@@ -191,7 +192,7 @@ def test_a_receipt_issued_after_its_parcels_month():
 
     assert _listed(MARCH) == {Edge.LATE_RECEIPT: [order.pk]}
     with mydata_enabled():
-        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT_YET: [order.pk]}
+        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
 
 
 @pytest.mark.parametrize(
@@ -202,11 +203,12 @@ def test_a_receipt_issued_after_its_parcels_month():
         MyDataStatus.REJECTED,
     ],
 )
-def test_a_receipt_mydata_has_not_registered_is_none_yet(status):
+def test_a_parcel_whose_receipt_mydata_has_not_registered_has_none(status):
+    _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 28))
     order = _order(LAST_OF_FEBRUARY)
     receipt = _receipt(order, date(2026, 2, 28), status=status)
 
-    assert _listed(FEBRUARY) == {Edge.NO_RECEIPT_YET: [order.pk]}
+    assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
     [entry] = month_edges(*FEBRUARY)[2].entries
     assert (entry.document, entry.mark) == (receipt.invoice_number, None)
     assert entry.gross == D("124.00")
@@ -217,7 +219,7 @@ def test_a_parcel_with_no_receipt_is_listed_beside_the_stores_own():
     order = _order(LAST_OF_FEBRUARY)
 
     with mydata_enabled():
-        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT_YET: [order.pk]}
+        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
         [entry] = month_edges(*FEBRUARY)[2].entries
     assert (entry.document, entry.mark, entry.issued) == ("", None, None)
     assert entry.left == date(2026, 2, 28)
@@ -234,9 +236,74 @@ def test_a_parcel_that_left_with_its_receipt_canceled_has_none():
     order = _order(LAST_OF_FEBRUARY)
     _receipt(order, date(2026, 2, 28), status=MyDataStatus.CANCELED)
 
-    assert _listed(FEBRUARY) == {Edge.NO_RECEIPT_YET: [order.pk]}
+    assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
     [entry] = month_edges(*FEBRUARY)[2].entries
     assert (entry.document, entry.mark, entry.issued) == ("", None, None)
+
+
+def _returned_before_a_receipt(
+    order: Order, gross: str, when: datetime
+) -> None:
+    """A refund of *gross* booked at *when*, with its place on the receipt
+    the order has not got."""
+    CreditAllocation.objects.create(
+        order=order,
+        refund=_ledger(order, PaymentTransactionKind.REFUND, gross, when),
+        rate=D(24),
+        amount=eur(gross),
+        goods_claimed=D(gross),
+        moved_at=when,
+    )
+
+
+class TestASaleRefundedBeforeItsReceipt:
+    """It never gets a receipt, so nothing waits for one."""
+
+    @pytest.fixture(autouse=True)
+    def _platform_issues(self):
+        _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 2))
+        with mydata_enabled():
+            yield
+
+    def test_in_full_in_the_month_it_left_is_in_no_list(self):
+        _returned_before_a_receipt(
+            _order(LAST_OF_FEBRUARY), "124.00", LAST_OF_FEBRUARY
+        )
+
+        assert _listed(FEBRUARY) == {}
+        assert _listed(YEAR) == {}
+
+    def test_in_full_in_another_month_is_still_a_difference(self):
+        order = _order(LAST_OF_FEBRUARY)
+        _returned_before_a_receipt(order, "124.00", FIRST_OF_MARCH)
+
+        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
+        assert _listed(YEAR) == {Edge.NO_RECEIPT: [order.pk]}
+
+    def test_in_part_still_waits_for_its_receipt(self):
+        order = _order(LAST_OF_FEBRUARY)
+        _returned_before_a_receipt(order, "123.99", LAST_OF_FEBRUARY)
+
+        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
+
+    @pytest.mark.parametrize(
+        ("receipt_first", "listed"), [(True, True), (False, False)]
+    )
+    def test_a_receipt_waiting_for_mydata_is_credited_for_what_follows_it(
+        self, receipt_first, listed
+    ):
+        order = _order(LAST_OF_FEBRUARY)
+        receipt = _receipt(
+            order, date(2026, 2, 28), status=MyDataStatus.SUBMITTED
+        )
+        Invoice.objects.filter(pk=receipt.pk).update(
+            created_at=LAST_OF_FEBRUARY
+            + timedelta(minutes=-1 if receipt_first else 1)
+        )
+        _returned_before_a_receipt(order, "124.00", LAST_OF_FEBRUARY)
+
+        expected = {Edge.NO_RECEIPT: [order.pk]} if listed else {}
+        assert _listed(FEBRUARY) == expected
 
 
 class TestCreditDocuments:
@@ -374,6 +441,39 @@ class TestWhatIsCompared:
         with mydata_enabled():
             assert month_edges(*FEBRUARY) is None
 
+    @pytest.mark.parametrize("ready", [True, False])
+    def test_receipts_never_registered_are_not_the_stores_own(self, ready):
+        """A store that issues outside the platform can hold rows that were
+        never sent."""
+        for left in (LAST_OF_FEBRUARY, FIRST_OF_MARCH):
+            _receipt(
+                _order(left), date(2026, 2, 28), status=MyDataStatus.NOT_SENT
+            )
+
+        with mydata_enabled(ready=ready):
+            assert month_edges(*FEBRUARY) is None
+            assert month_edges(*YEAR) is None
+
+    def test_a_store_that_switched_on_later_starts_at_its_first_registered(
+        self,
+    ):
+        january = datetime(2026, 1, 20, 12, tzinfo=UTC)
+        _receipt(
+            _order(january), date(2026, 1, 20), status=MyDataStatus.NOT_SENT
+        )
+        _order(january)
+        _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 28))
+
+        with mydata_enabled():
+            assert month_edges(date(2026, 1, 1), date(2026, 1, 31)) is None
+            assert _listed(YEAR) == {}
+
+    def test_a_canceled_receipt_was_registered_too(self):
+        order = _order(LAST_OF_FEBRUARY)
+        _receipt(order, date(2026, 2, 28), status=MyDataStatus.CANCELED)
+
+        assert _listed(FEBRUARY) == {Edge.NO_RECEIPT: [order.pk]}
+
     def test_a_period_with_none_of_the_stores_receipts_has_no_lists(self):
         _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 28))
         _order(datetime(2026, 4, 10, 12, tzinfo=UTC))
@@ -387,7 +487,7 @@ class TestWhatIsCompared:
         _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 10))
 
         with mydata_enabled():
-            assert _listed(YEAR) == {Edge.NO_RECEIPT_YET: [same_day.pk]}
+            assert _listed(YEAR) == {Edge.NO_RECEIPT: [same_day.pk]}
 
     def test_a_store_that_stopped_issuing_has_no_parcels_waiting(self):
         _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 28))
@@ -395,7 +495,7 @@ class TestWhatIsCompared:
 
         assert _listed(YEAR) == {}
         with mydata_enabled():
-            assert _listed(YEAR) == {Edge.NO_RECEIPT_YET: [later.pk]}
+            assert _listed(YEAR) == {Edge.NO_RECEIPT: [later.pk]}
 
     def test_an_invoice_order_waits_for_no_receipt(self):
         _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 1))
@@ -514,10 +614,13 @@ def test_the_lists_account_for_the_whole_difference_of_every_month():
         "49.60",
         refund=_ledger(unsent.order, refund, "49.60", FIRST_OF_MARCH),
     )
+    _returned_before_a_receipt(
+        _order(LAST_OF_FEBRUARY, "37.20"), "37.20", LAST_OF_FEBRUARY
+    )
     mydata_only = {Edge.NOT_LEFT: 1, Edge.LATE_RECEIPT: 1, Edge.CREDIT: -1}
     report_only = {
         Edge.EARLIER_RECEIPT: 1,
-        Edge.NO_RECEIPT_YET: 1,
+        Edge.NO_RECEIPT: 1,
         Edge.RETURN: -1,
     }
 

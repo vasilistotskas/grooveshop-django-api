@@ -35,7 +35,7 @@ from order.reporting.month_edges import Edge, EdgeList, Entry
 _COUNTED_BY = {
     Edge.NOT_LEFT: _("myDATA only"),
     Edge.EARLIER_RECEIPT: _("This report only"),
-    Edge.NO_RECEIPT_YET: _("This report only"),
+    Edge.NO_RECEIPT: _("This report only"),
     Edge.LATE_RECEIPT: _("myDATA only"),
     Edge.CANCELED: _("Neither"),
     Edge.CREDIT: _("myDATA only"),

@@ -503,6 +503,10 @@ mail gets no list headers (`{}`). For customers:
   has a contact address) and the https unsubscribe URL,
   `List-Unsubscribe-Post: List-Unsubscribe=One-Click` and `List-ID`
   (RFC 2369, RFC 8058, Google's bulk-sender rules).
+- **Transactional mail that tells of the consent to a marketing type**
+  (`EmailType.unsubscribes_from` names it; `cart.reminder_consent_notice`): the
+  marketing headers, whose URL opts out of the named type. `freeze` refuses a name
+  that is no registered marketing type.
 
 `build_list_unsubscribe_headers(url, *, list_id)` and
 `build_transactional_list_headers(list_id=...)` live in `headers.py`, under

@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from smtplib import SMTPException
 from typing import Literal
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
@@ -616,11 +617,14 @@ def _log_cart_mail_failure(what: str, cart_id: int, error: Exception) -> None:
 def _tell_guests_of_their_consent(hours: Sequence[int], now: datetime) -> int:
     """Send the emails of ``cart.consent_notice`` due now; how many left. One
     cart's failure never keeps the email from the next: the next hourly run is
-    its next attempt."""
+    its next attempt. The task's time limit is no cart's failure and ends the
+    run."""
     told = 0
     for cart_id in consent_notice.carts_to_tell(hours, now):
         try:
             told += consent_notice.tell_guest(cart_id, hours, now)
+        except SoftTimeLimitExceeded:
+            raise
         except Exception as error:
             _log_cart_mail_failure("Consent notice", cart_id, error)
     if told:
@@ -637,9 +641,25 @@ def _tell_guests_of_their_consent(hours: Sequence[int], now: datetime) -> int:
     retry_jitter=True,
 )
 def send_checkout_abandonment_emails() -> int:
-    """Send the checkout reminders due now, after the emails that tell guests
+    """Send the checkout reminders due now, then the emails that tell guests
     of the consent a reminder needs (:func:`_tell_guests_of_their_consent`);
     returns how many emails went out.
+
+    The reminders go first because their time runs out, while an email about a
+    consent only leaves an hour later: however many of those are slow, a run
+    that ends at its time limit has reached the reminders. None of them makes a
+    reminder of the same run due.
+    """
+    hours = reminder_switch.reminder_hours()
+    if not hours:
+        return 0
+    now = timezone.now()
+    sent = _send_due_reminders(hours, now)
+    return sent + _tell_guests_of_their_consent(hours, now)
+
+
+def _send_due_reminders(hours: Sequence[int], now: datetime) -> int:
+    """Send the reminders due now; how many left.
 
     ``cart.checkout_reminder`` decides which cart is due which of the
     store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
@@ -647,13 +667,10 @@ def send_checkout_abandonment_emails() -> int:
     was skipped (an opt-out, the reminder switched off): it must not go out
     late the day that changes. Only a failure another attempt may cure gives
     it back, and the next hourly run is that attempt, under the same delivery
-    ``ref``. One cart's failure never keeps the reminder from the next.
+    ``ref``. One cart's failure never keeps the reminder from the next. The
+    task's time limit is no cart's failure: it gives the step back and ends the
+    run, before the worker is killed with the step spent.
     """
-    hours = reminder_switch.reminder_hours()
-    if not hours:
-        return 0
-    now = timezone.now()
-    told = _tell_guests_of_their_consent(hours, now)
     sent = 0
     for cart_id in checkout_reminder.carts_to_check(hours, now):
         due = None
@@ -668,6 +685,10 @@ def send_checkout_abandonment_emails() -> int:
                     ref=due.delivery_ref,
                 )
             )
+        except SoftTimeLimitExceeded:
+            if due is not None:
+                due.give_back()
+            raise
         except Exception as error:
             _log_cart_mail_failure("Checkout reminder", cart_id, error)
             if due is None:
@@ -680,7 +701,7 @@ def send_checkout_abandonment_emails() -> int:
         sent += went_out
     if sent:
         logger.info("Sent %s checkout-abandonment emails", sent)
-    return told + sent
+    return sent
 
 
 @celery_app.task(

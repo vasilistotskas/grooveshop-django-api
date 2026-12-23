@@ -13,9 +13,11 @@ import smtplib
 import threading
 from datetime import datetime, timedelta
 from unittest.mock import patch
+from urllib.parse import urlsplit
 
 import pytest
 import requests
+from celery.exceptions import SoftTimeLimitExceeded
 from django.core import mail
 from django.core.exceptions import ValidationError
 from django.db.models import F
@@ -27,6 +29,7 @@ from cart.factories import CartFactory
 from cart.models import Cart, CheckoutVisit, ReminderConsent
 from cart.reminder_switch import NOTICE_EMAIL, REMINDER_EMAIL
 from cart.services import CartService
+from cart.tasks import purge_ended_checkout_visits
 from emails import optout, transport
 from emails import send as email_send
 from emails.models import (
@@ -52,6 +55,7 @@ from tests.utils.checkout_reminders import (
     left_checkout,
     set_reminder_hours,
     tick,
+    told_of_consent,
     untick,
 )
 from tests.utils.concurrency import in_thread
@@ -65,6 +69,7 @@ pytestmark = pytest.mark.django_db
 
 SHOP = "https://shop.example"
 SECONDS = 30
+HEADER = "List-Unsubscribe"
 NOTICE = "notice"
 REMINDER = "reminder"
 
@@ -231,6 +236,81 @@ class TestTheReminderWaitsForIt:
         assert run() == [REMINDER]
 
 
+class TestWhatItPromisesHolds:
+    """It says how many reminders can follow, and until when."""
+
+    def _later(self) -> list[str]:
+        """Everything that leaves in the five days after."""
+        left = []
+        for _half_a_day in range(10):
+            pass_time(hours=12)
+            left += run()
+        return left
+
+    @pytest.mark.parametrize(
+        ("told", "now", "left"),
+        [
+            ([1], [1, 24, 48, 72], [REMINDER]),
+            ([1, 24], [1, 24, 72], [REMINDER, REMINDER]),
+            ([1, 24, 48], [1], [REMINDER]),
+            ([24], [36], []),
+        ],
+        ids=["more", "one later", "fewer", "another"],
+    )
+    def test_when_the_store_changes_its_list(self, cart, told, now, left):
+        set_reminder_hours(*told)
+        leave(cart)
+        assert run() == [NOTICE]
+
+        set_reminder_hours(*now)
+
+        assert self._later() == left
+
+    def test_the_last_step_it_counted_ends_the_consent(self, cart):
+        set_reminder_hours(1)
+        leave(cart)
+        run()
+        set_reminder_hours(1, 24)
+        pass_time(hours=12)
+
+        assert run() == [REMINDER]
+        assert_only_the_tick_is_kept(cart)
+
+    def test_the_address_goes_by_then_though_nothing_could_be_sent(self, cart):
+        set_reminder_hours(1)
+        leave(cart)
+        run()
+        cart.items.all().delete()
+        set_reminder_hours(1, 168)
+
+        pass_time(hours=23.9)
+        assert purge_ended_checkout_visits.run()["addresses"] == 0
+        pass_time(hours=0.2)
+        assert purge_ended_checkout_visits.run()["addresses"] == 1
+        assert_only_the_tick_is_kept(cart)
+
+    def test_whoever_needs_none_follows_the_stores_list(self, cart):
+        set_reminder_hours(1)
+        subscribe(ADDRESS, status="ACTIVE")
+        leave(cart, hours_ago=1.5)
+        set_reminder_hours(1, 24)
+
+        assert run() == [REMINDER]
+        assert self._later() == [REMINDER]
+
+    def test_a_new_consent_is_told_of_the_list_by_then(self, cart):
+        set_reminder_hours(1)
+        leave(cart, email="typo@example.com")
+        assert run() == [NOTICE]
+        set_reminder_hours(1, 24)
+
+        leave(cart)
+
+        assert run() == [NOTICE]
+        assert "At most 2 reminders are sent." in mail.outbox[-1].body
+        assert CheckoutVisit.objects.get().told_hours == [1, 24]
+
+
 class TestAFailedOne:
     def _failing(self, error: Exception):
         return patch("emails.transport.deliver", side_effect=error)
@@ -265,6 +345,27 @@ class TestAFailedOne:
         ]
         assert first == second
         assert EmailLog.objects.get(type_key=NOTICE_EMAIL).uuid == first
+
+    def test_the_next_attempt_says_the_same(self, cart):
+        """The first copy may have arrived, and promised that much."""
+        set_reminder_hours(1)
+        leave(cart)
+        with self._failing(requests.Timeout("response lost")):
+            assert run() == []
+        set_reminder_hours(1, 24, 48)
+
+        assert run() == [NOTICE]
+        assert "At most 1 reminder is sent." in mail.outbox[-1].body
+        assert CheckoutVisit.objects.get().told_hours == [1]
+
+    def test_there_is_none_when_no_reminder_of_the_first_is_left(self, cart):
+        leave(cart)
+        with self._failing(requests.Timeout("response lost")):
+            assert run() == []
+        set_reminder_hours(36)
+
+        assert run() == []
+        assert informed_at(cart) is None
 
     def test_a_worker_that_died_after_the_send_sends_no_second_one(self, cart):
         """The email left and the visit does not say so yet."""
@@ -302,6 +403,46 @@ class TestAFailedOne:
             ],
         ):
             assert send_checkout_abandonment_emails.run() == 1
+
+
+class TestTheTimeLimit:
+    """Celery raises it inside the task, once: a loop that took it for one
+    cart's failure ran on until the worker was killed."""
+
+    def _reached(self):
+        return patch(
+            "emails.transport.deliver", side_effect=SoftTimeLimitExceeded()
+        )
+
+    def test_it_ends_the_run_among_these_emails(self, cart):
+        leave(cart, hours_ago=2)
+        leave(Cart.objects.create(), email="other@example.com")
+
+        with self._reached() as deliver, pytest.raises(SoftTimeLimitExceeded):
+            send_checkout_abandonment_emails.run()
+
+        assert deliver.call_count == 1
+        assert run() == [NOTICE, NOTICE]
+
+    def test_it_ends_the_run_among_the_reminders_and_spends_no_step(self):
+        for address in (ADDRESS, "other@example.com"):
+            told_of_consent(leave(Cart.objects.create(), email=address))
+
+        with self._reached() as deliver, pytest.raises(SoftTimeLimitExceeded):
+            send_checkout_abandonment_emails.run()
+
+        assert deliver.call_count == 1
+        assert set(
+            CheckoutVisit.objects.values_list("last_step_hours", "last_sent_at")
+        ) == {(0, None)}
+        assert run() == [REMINDER, REMINDER]
+
+    def test_the_reminders_go_before_these_emails(self, cart):
+        """However many of these are slow, the reminders are reached."""
+        leave(cart, hours_ago=3)
+        told_of_consent(leave(Cart.objects.create(), email="other@example.com"))
+
+        assert run() == [REMINDER, NOTICE]
 
 
 class TestWhoGetsNone:
@@ -422,7 +563,9 @@ class TestOnlyWithTheReminders:
 
     def test_the_pipeline_refuses_it_too(self, cart):
         """Whoever sends it: its gate closes with the reminders."""
-        notice = consent_notice.ConsentNotice.about(leave(cart), [1])
+        visit = leave(cart)
+        visit.told_hours = [1]
+        notice = consent_notice.ConsentNotice(visit)
         set_reminder_hours()
 
         [delivery] = email_send.send_email(NOTICE_EMAIL, notice)
@@ -610,7 +753,6 @@ class TestWhatItSays:
             assert product.name not in body
             assert "/cart/" not in body
         assert registry.get(NOTICE_EMAIL).kind is Kind.TRANSACTIONAL
-        assert "List-Unsubscribe-Post" not in sent.extra_headers
 
     def test_its_links_are_the_withdrawal_and_the_privacy_text(self, sent):
         html = sent.alternatives[0].content
@@ -633,6 +775,26 @@ class TestWhatItSays:
         pass_time(hours=23)
         assert run() == []
 
+    def test_the_mail_programs_own_button_withdraws_it_too(self, cart, sent):
+        """By RFC 8058: a POST to the address in the header."""
+        assert sent.extra_headers["List-Unsubscribe-Post"] == (
+            "List-Unsubscribe=One-Click"
+        )
+        url = re.search(r"<(https?://\S+)>", sent.extra_headers[HEADER])[1]
+        in_body = re.search(r"/unsubscribe/(\S+)", sent.body)[1]
+        assert optout.read_token(url.rsplit("/", 1)[1]) == (
+            optout.read_token(in_body)
+        )
+
+        answer = APIClient().post(
+            urlsplit(url).path,
+            "List-Unsubscribe=One-Click",
+            content_type="application/x-www-form-urlencoded",
+        )
+
+        assert answer.status_code == 200
+        assert_only_the_tick_is_kept(cart)
+
     def test_the_customers_export_says_when(self, cart):
         user = UserAccountFactory(num_addresses=0, email=ADDRESS)
         user.emailaddress_set.update_or_create(
@@ -644,3 +806,4 @@ class TestWhatItSays:
         [visit] = compile_user_data(user)["checkout_visits"]
 
         assert visit["told_of_consent_at"] == informed_at(cart).isoformat()
+        assert visit["told_reminder_hours"] == [1, 24]

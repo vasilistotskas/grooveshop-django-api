@@ -13472,6 +13472,9 @@ msgstr "Remaining payment on this order"
 msgid "Remind a guest of the checkout they leave"
 msgstr "Remind a guest of the checkout they leave"
 
+msgid "Reminder steps told of"
+msgstr "Reminder steps told of"
+
 msgid "Reminders about your cart"
 msgstr "Reminders about your cart"
 
@@ -17169,8 +17172,8 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
 
-msgid "The store also keeps when it sent you the email about your consent."
-msgstr "The store also keeps when it sent you the email about your consent."
+msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
+msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 
 msgid "The store does not use cookies or similar technologies of third parties at the moment."
 msgstr "The store does not use cookies or similar technologies of third parties at the moment."
@@ -17194,6 +17197,9 @@ msgstr "The store's own"
 
 msgid "The store's owner received the matching notice."
 msgstr "The store's owner received the matching notice."
+
+msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
+msgstr "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 
 msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
 msgstr "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."

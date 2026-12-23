@@ -74,6 +74,10 @@ module (`autodiscover_modules`), then freezes the registry.
   not the store's contact address. Only the contact and feedback alerts set
   it: a store's mail to its own staff about a submission is answered to the
   submitter.
+- `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
+  of, for a mail to customers that is not marketing itself but tells of the
+  consent to that type (`cart.reminder_consent_notice`): it gets that type's
+  one-click headers.
 - `to_store_inboxes`: the recipients are the store's own inboxes (the
   addresses its `Tenant` row names), not a person the mail is about.
   `staff_email` sets it on every type it declares; only a store type to

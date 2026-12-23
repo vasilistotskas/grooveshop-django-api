@@ -126,6 +126,10 @@ class EmailType:
     #: store's mail to its own staff about a submission is answered to the
     #: person who made it. Returns validated bare addresses.
     reply_to: Callable[[Any], Sequence[str]] | None = None
+    #: The marketing type that an unsubscribe from this mail opts out of, for a
+    #: mail that is no marketing itself: one that tells of the consent to that
+    #: type. Its one-click unsubscribe is then that type's.
+    unsubscribes_from: str = ""
     #: RFC 2919 list label; the key with dashes for dots when omitted.
     list_id: str = field(default="")
     #: The recipients are the store's own inboxes (the addresses its
@@ -153,6 +157,14 @@ class EmailType:
             )
         if self.kind is not Kind.MARKETING and self.basis is not None:
             problems.append("only marketing mail has a basis")
+        if self.unsubscribes_from and (
+            self.kind is Kind.MARKETING
+            or self.audience is not Audience.CUSTOMER
+        ):
+            problems.append(
+                "only mail to customers that is not marketing itself names the "
+                "type its unsubscribe opts out of"
+            )
         if self.owner is Owner.PLATFORM and self.audience is Audience.CUSTOMER:
             problems.append("a platform type cannot be sent to customers")
         if self.to_store_inboxes and (

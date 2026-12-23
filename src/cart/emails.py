@@ -178,9 +178,8 @@ def _sample_notice(env: RenderEnv) -> ConsentNotice:
             email=env.recipient.address,
             language=env.language,
             consented_at=datetime(2026, 3, 14, 10, 30, tzinfo=UTC),
+            told_hours=[1, 24],
         ),
-        reminders=2,
-        days=2,
     )
 
 
@@ -206,5 +205,6 @@ customer_email(
     sample=_sample_notice,
     recipients=ConsentNotice.recipients,
     list_id="cart-reminder-consent",
+    unsubscribes_from=REMINDER_EMAIL,
     gates=(RemindersGate(label=_("Checkout reminders")),),
 )

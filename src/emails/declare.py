@@ -43,12 +43,14 @@ def customer_email(
     required: bool = True,
     kind: Kind = Kind.TRANSACTIONAL,
     basis: MarketingBasis | None = None,
+    unsubscribes_from: str = "",
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
     ``Kind.MARKETING`` mail (never required) states its *basis*, honours
     the recipient's opt-out and carries the one-click unsubscribe
-    headers."""
+    headers. So does mail that names the marketing type it
+    *unsubscribes_from*, for that type."""
     return registry.register(
         EmailType(
             key=key,
@@ -66,6 +68,7 @@ def customer_email(
             recipients=recipients,
             gates=gates,
             list_id=list_id,
+            unsubscribes_from=unsubscribes_from,
         )
     )
 

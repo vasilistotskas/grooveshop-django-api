@@ -41,6 +41,7 @@ from cart.checkout_reminder import (
     had_its_sequence,
     offered_lines,
     ordered_since,
+    steps_for,
     stop_reminding,
 )
 from cart.models import Cart, CheckoutVisit
@@ -65,20 +66,22 @@ from user.services.subscription import has_confirmed_newsletter
 
 @dataclass(frozen=True, slots=True)
 class ConsentNotice:
-    """What the email says about the consent *visit* holds."""
+    """What the email says about the consent *visit* holds. The limits it
+    states are of the steps the visit keeps (``told_hours``), and
+    ``checkout_reminder.steps_for`` holds the reminders to them."""
 
     visit: CheckoutVisit
-    #: How many reminders can follow, at most.
-    reminders: int
-    #: How many days after the last visit to the checkout the last one can.
-    days: int
 
-    @classmethod
-    def about(cls, visit: CheckoutVisit, hours: Sequence[int]) -> ConsentNotice:
-        return cls(
-            visit=visit,
-            reminders=len(hours),
-            days=math.ceil(reminded_for(hours) / timedelta(days=1)),
+    @property
+    def reminders(self) -> int:
+        """How many reminders can follow, at most."""
+        return len(self.visit.told_hours)
+
+    @property
+    def days(self) -> int:
+        """How many days after the last visit to the checkout the last can."""
+        return math.ceil(
+            reminded_for(self.visit.told_hours) / timedelta(days=1)
         )
 
     @property
@@ -113,13 +116,12 @@ class ConsentNotice:
 def carts_to_tell(hours: Sequence[int], now: datetime) -> list[int]:
     """The guests' carts whose consent is untold, whose checkout was left long
     enough ago, and whose last reminder can still follow the email."""
-    wait = timedelta(hours=settings.CHECKOUT_REMINDER_AFTER_NOTICE_HOURS)
     return list(
         CheckoutVisit.objects.consented()
         .filter(
             informed_at__isnull=True,
             checkout_at__lte=_left_before(now),
-            checkout_at__gt=now + wait - reminded_for(hours),
+            checkout_at__gt=_last_can_follow(hours, now),
         )
         .exclude(email="")
         .order_by("checkout_at")
@@ -131,6 +133,13 @@ def _left_before(now: datetime) -> datetime:
     return now - timedelta(
         minutes=settings.CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES
     )
+
+
+def _last_can_follow(hours: Sequence[int], now: datetime) -> datetime:
+    """A checkout left by this moment is too old: the last reminder's time is
+    over before the wait after an email sent now is."""
+    wait = timedelta(hours=settings.CHECKOUT_REMINDER_AFTER_NOTICE_HOURS)
+    return now + wait - reminded_for(hours)
 
 
 def tell_guest(cart_id: int, hours: Sequence[int], now: datetime) -> bool:
@@ -175,6 +184,10 @@ def _claim(
     Read under the cart's row lock, the lock checkout takes first, so an order
     being placed is waited for and then seen. Where no reminder could go out
     either, the address is not kept.
+
+    The steps the email counts are written here, before it leaves, and only
+    once: an attempt made again is the same delivery, whose first copy may have
+    arrived, so it says the same though the store changed its list meanwhile.
     """
     cart = (
         Cart.objects.select_for_update()
@@ -203,7 +216,13 @@ def _claim(
         return None
     if has_confirmed_newsletter(visit.email) or not offered_lines(cart):
         return None
-    return ConsentNotice.about(visit, hours)
+    steps = steps_for(visit, hours)
+    if not steps or visit.checkout_at <= _last_can_follow(steps, now):
+        return None
+    if not visit.told_hours:
+        visit.told_hours = steps
+        visit.save(update_fields=["told_hours", "updated_at"])
+    return ConsentNotice(visit)
 
 
 def _reminders_may_reach(visit: CheckoutVisit, now: datetime) -> bool:

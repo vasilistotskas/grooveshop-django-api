@@ -153,7 +153,7 @@ def test_the_list_headers_are_exactly_what_the_audience_and_kind_call_for(
     headers = message.extra_headers
     if email_type.audience is not Audience.CUSTOMER:
         assert headers == {}
-    elif email_type.kind is Kind.MARKETING:
+    elif email_type.kind is Kind.MARKETING or email_type.unsubscribes_from:
         assert set(headers) == {
             "List-ID",
             "List-Unsubscribe",

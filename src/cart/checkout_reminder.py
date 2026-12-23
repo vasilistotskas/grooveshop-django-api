@@ -179,6 +179,7 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
         visit.last_step_hours = 0
         visit.last_sent_at = None
         visit.informed_at = None
+        visit.told_hours = []
     if (
         not reminders_are_sent()
         or optout.is_consent_withdrawn(
@@ -225,6 +226,20 @@ def ended_visits() -> QuerySet[CheckoutVisit]:
     )
 
 
+def forget_told_guests() -> int:
+    """Delete the addresses kept past the time the email about their consent
+    gave (``CheckoutVisit.told_hours``), which says that the store deletes them
+    then: a store that added a later step since still does. Returns how many."""
+    now = timezone.now()
+    told = CheckoutVisit.objects.exclude(email="").exclude(told_hours=[])
+    return sum(
+        told.filter(
+            told_hours=steps, checkout_at__lte=now - reminded_for(steps)
+        ).forget_address()
+        for steps in told.values_list("told_hours", flat=True).distinct()
+    )
+
+
 def expired_consents() -> QuerySet[ReminderConsent]:
     """The proofs whose ``GUEST_SEQUENCE_REST`` is over."""
     return ReminderConsent.objects.filter(
@@ -268,6 +283,16 @@ def may_be_reminded(visit: CheckoutVisit, now: datetime) -> bool:
     return (
         visit.informed_at is not None and visit.informed_at + wait <= now
     ) or has_confirmed_newsletter(visit.email)
+
+
+def steps_for(visit: CheckoutVisit, hours: Sequence[int]) -> list[int]:
+    """The steps of *hours*, the store's list now, at which the shopper of
+    *visit* may be reminded: every one, but for a guest whose email about the
+    consent was written only those it counted. It says how many reminders can
+    follow and until when, and a list made longer since does not change that."""
+    if not visit.told_hours:
+        return list(hours)
+    return [step for step in hours if step in visit.told_hours]
 
 
 def offered_lines(cart: Cart) -> list[CartItem]:
@@ -417,7 +442,8 @@ def claim_due_reminder(
     run that did not happen) the latest goes out alone. A step not sent
     because the cart is empty or sold out, its owner may not be written to or a
     guest does not know of their consent yet (:func:`may_be_reminded`) is not
-    spent: it goes out when that changes within its catch-up time. An order
+    spent: it goes out when that changes within its catch-up time. A guest is
+    reminded only at the steps they were told of (:func:`steps_for`). An order
     ends the reminders, one that waits for its payment too.
     """
     cart = (
@@ -430,6 +456,7 @@ def claim_due_reminder(
     if cart is None or visit is None:
         return None
 
+    hours = steps_for(visit, hours)
     if (
         visit.last_sent_at is not None
         and visit.checkout_at > visit.last_sent_at + SEQUENCE_REST

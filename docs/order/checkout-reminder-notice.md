@@ -26,12 +26,31 @@ cart holds nothing to order.
 A guest gets no reminder until `CHECKOUT_REMINDER_AFTER_NOTICE_HOURS` (12) after
 that email was really sent (`checkout_reminder.may_be_reminded`). The step is not
 spent meanwhile: with `[1, 24]` a guest's reminders leave about 13 and 24 hours
-after the checkout, and with `[1, 3, 6]` the 6-hour one alone does. The catch-up
-time and how long the address is kept do not grow.
+after the checkout, and with `[1, 3, 6]` the 6-hour one alone does. Only the first
+waits, so two can leave close together: with `[1, 14]` they do about 13 and 14
+hours after the checkout. The catch-up time and how long the address is kept do
+not grow.
 
 The Authority's directive names no wait: 12 hours is the platform's choice, a night
 to read the email in. Both waits are platform settings (`src/settings/domain.py`),
 not the store's.
+
+## What it promises holds
+
+The email says how many reminders can follow and how many days after the last visit
+to the checkout the last one can. So the visit keeps the steps it was written with
+(`CheckoutVisit.told_hours`), and a guest gets only the steps that are in that list
+and in the store's list now (`checkout_reminder.steps_for`): a store that makes its
+list longer reaches the guests it tells afterwards, one that makes it shorter
+reaches everybody. The address goes at the end the email gave, too: after the last
+of those steps, and otherwise by the hourly purge
+(`checkout_reminder.forget_told_guests`), whatever the store's list is by then.
+
+The steps are written with the claim, before the email leaves, and only once per
+consent: another attempt may be the second copy of an email that arrived, so it says
+the same. When none of them is in the store's list any more, no further attempt is
+made. They are cleared wherever `informed_at` is. A guest who needs no such email
+(below) was promised nothing, and follows the store's list.
 
 ## Once per consent
 
@@ -49,6 +68,12 @@ A failure another attempt may cure leaves the consent untold, and the next hourl
 run tries again. A refused or suppressed address is deleted. No reminder goes out
 in either case.
 
+The run sends the reminders first and these emails after them: a reminder's time
+runs out, while one of these only leaves an hour later, so however many are slow,
+the reminders are reached. The task's time limit (`SoftTimeLimitExceeded`) ends the
+run in both loops instead of counting as one cart's failure. The reminder it
+interrupts gets its step back, and the next run is its next attempt.
+
 ## Who gets none
 
 - An address no reminder could reach: it withdrew, refused every marketing email,
@@ -60,13 +85,27 @@ in either case.
 - An account holder, whose reminder rests on a purchase.
 - An address that got `CHECKOUT_REMINDER_NOTICES_PER_ADDRESS` (3) of them in
   `GUEST_SEQUENCE_REST` (30 days), counted in the email log since it last ordered:
-  somebody else may be typing it into carts. It is not kept.
+  somebody else may be typing it into carts. It is not kept. A store that keeps its
+  log for less (`EMAIL_LOG_RETENTION_DAYS` under 30, default 90) weakens the limit to
+  what the log still holds, which that setting's text says.
+
+## Withdrawing it
+
+The link in the body and the mail program's own unsubscribe button do the same: the
+type names the reminder in `EmailType.unsubscribes_from`, so its
+`List-Unsubscribe` and `List-Unsubscribe-Post` headers are the reminder's one-click
+ones, with the same token as the link ([`sending.md`](../emails/sending.md),
+Headers).
 
 ## Never alone
 
 The type is `required`, so staff cannot switch it off while the reminders go on,
 and its gate (`cart.emails.RemindersGate`) is
 `cart.reminder_switch.reminders_are_sent`, so it stops with them.
+
+**The rollout.** A worker of the release before this email knows nothing of it and
+reminds a guest without it. So the first store switches the reminders on only after
+the rollout of the release that brings it has finished.
 
 ## The law behind the email
 

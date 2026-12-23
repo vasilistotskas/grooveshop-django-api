@@ -13480,6 +13480,9 @@ msgstr "Υπόλοιπο πληρωμής της παραγγελίας"
 msgid "Remind a guest of the checkout they leave"
 msgstr "Υπενθύμιση σε επισκέπτη για την ολοκλήρωση αγοράς που αφήνει"
 
+msgid "Reminder steps told of"
+msgstr "Βήματα υπενθύμισης που δηλώθηκαν"
+
 msgid "Reminders about your cart"
 msgstr "Υπενθυμίσεις για το καλάθι σας"
 
@@ -17171,8 +17174,8 @@ msgstr "Η δήλωση έχει μόνο %(left)s τεμάχια αυτής τ�
 msgid "The statements the signed-in owner sent for an order."
 msgstr "Οι δηλώσεις που έστειλε ο συνδεδεμένος κάτοχος για μια παραγγελία."
 
-msgid "The store also keeps when it sent you the email about your consent."
-msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας."
+msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
+msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
 
 msgid "The store does not use cookies or similar technologies of third parties at the moment."
 msgstr "Το κατάστημα δεν χρησιμοποιεί αυτή τη στιγμή cookies ή παρόμοιες τεχνολογίες τρίτων."
@@ -17196,6 +17199,9 @@ msgstr "Του ίδιου του καταστήματος"
 
 msgid "The store's owner received the matching notice."
 msgstr "Ο ιδιοκτήτης του καταστήματος έλαβε την αντίστοιχη ειδοποίηση."
+
+msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
+msgstr "Οι ώρες υπενθύμισης του καταστήματος όταν γράφτηκε αυτό το email: αναφέρει πόσες υπενθυμίσεις μπορούν να ακολουθήσουν και έως πότε, οπότε ο επισκέπτης δεν λαμβάνει καμία σε άλλο βήμα."
 
 msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
 msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η παραγγελία δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."

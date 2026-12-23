@@ -3,6 +3,7 @@ from __future__ import annotations
 import uuid
 from typing import Self
 
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.db.models.functions import UUID4
@@ -76,6 +77,7 @@ class CheckoutVisitQuerySet(models.QuerySet["CheckoutVisit"]):
             last_step_hours=0,
             last_sent_at=None,
             informed_at=None,
+            told_hours=[],
             updated_at=timezone.now(),
         )
 
@@ -154,6 +156,18 @@ class CheckoutVisit(ReminderConsentModel):
         help_text=_(
             "When the email that tells the guest of this consent was sent. "
             "No reminder goes out before it."
+        ),
+    )
+    told_hours = ArrayField(
+        models.PositiveSmallIntegerField(),
+        blank=True,
+        default=list,
+        db_default=[],
+        verbose_name=_("Reminder steps told of"),
+        help_text=_(
+            "The store's reminder hours when that email was written: it says "
+            "how many reminders can follow and until when, so the guest gets "
+            "none at another step."
         ),
     )
 

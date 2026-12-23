@@ -4,7 +4,11 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 
-from cart.checkout_reminder import ended_visits, expired_consents
+from cart.checkout_reminder import (
+    ended_visits,
+    expired_consents,
+    forget_told_guests,
+)
 from cart.models import Cart
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -106,13 +110,15 @@ def cleanup_old_guest_carts():
     retry_jitter=True,
 )
 def purge_ended_checkout_visits() -> dict[str, int]:
-    """Delete the checkout visits no reminder can follow any more, and the
-    proofs of a guest's consent whose time is over
+    """Delete the checkout visits no reminder can follow any more, the
+    addresses of guests who were told of an earlier end, and the proofs of a
+    guest's consent whose time is over
     (``cart.checkout_reminder``), whether or not the store still sends
     reminders. Runs per tenant through
     ``tenant.tasks.fanout_purge_ended_checkout_visits``."""
     deleted = {
         "visits": delete_in_batches(ended_visits()),
+        "addresses": forget_told_guests(),
         "consents": delete_in_batches(expired_consents()),
     }
     if any(deleted.values()):

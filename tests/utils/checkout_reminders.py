@@ -11,7 +11,7 @@ from rest_framework.test import APIClient
 
 from cart.factories.item import CartItemFactory
 from cart.models import Cart, CheckoutVisit, ReminderConsent
-from cart.reminder_switch import HOURS_SETTING
+from cart.reminder_switch import HOURS_SETTING, reminder_hours
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models import Order
@@ -116,10 +116,12 @@ def untick(cart: Cart, client: APIClient | None = None):
 
 
 def told_of_consent(visit: CheckoutVisit, *, hours_ago: float = 12) -> None:
-    """The email that tells the guest of *visit* they agreed left then."""
+    """The email that tells the guest of *visit* they agreed left then, with
+    the steps the store has now."""
     visit.informed_at = timezone.now() - timedelta(hours=hours_ago)
+    visit.told_hours = reminder_hours()
     CheckoutVisit.objects.filter(pk=visit.pk).update(
-        informed_at=visit.informed_at
+        informed_at=visit.informed_at, told_hours=visit.told_hours
     )
 
 
@@ -140,6 +142,7 @@ def assert_only_the_tick_is_kept(cart: Cart) -> None:
             "last_step_hours",
             "last_sent_at",
             "informed_at",
+            "told_hours",
         )
     } == {
         "email": "",
@@ -151,6 +154,7 @@ def assert_only_the_tick_is_kept(cart: Cart) -> None:
         "last_step_hours": 0,
         "last_sent_at": None,
         "informed_at": None,
+        "told_hours": [],
     }
     assert not ReminderConsent.objects.filter(
         sequence=kept["sequence"]

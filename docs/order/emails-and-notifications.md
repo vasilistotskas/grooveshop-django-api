@@ -488,7 +488,8 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   too: Django cannot tell that caller from another one, so a record proves what
   the storefront showed only as far as the request came through it.
 - **A guest is told of the consent first**, by an email of its own
-  (`cart.reminder_consent_notice`), and gets no reminder until 12 hours after it:
+  (`cart.reminder_consent_notice`), gets no reminder until 12 hours after it, and
+  only those of the store's steps it was written with:
   [`checkout-reminder-notice.md`](checkout-reminder-notice.md), which holds the law
   behind the reminders too.
 - **Whether the box was ticked.** The cart answers `checkoutReminderRequested`:
@@ -538,7 +539,8 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   the first.
 - **The sweep** (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended
   stores included, whether or not the store still sends reminders) deletes the
-  visits no step can follow and the proofs whose time is over. The database
+  visits no step can follow, the addresses of guests who were told of an earlier
+  end (`forget_told_guests`) and the proofs whose time is over. The database
   holds no constraint from a visit to its cart (`db_constraint=False`): the
   release from before the table deletes carts knowing nothing of it.
 - **The link.** An account holder's is `/cart/recover/{uuid}`, which asks them to

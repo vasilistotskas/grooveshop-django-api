@@ -13,6 +13,7 @@ from django.db.models import (
     OuterRef,
     Prefetch,
     Q,
+    QuerySet,
     Subquery,
     Sum,
     Value,
@@ -65,6 +66,21 @@ def ships_nothing_q(prefix: str = "") -> Q:
     return Q(**{f"{prefix}status__in": ORDER_STATUSES_SHIPPING_NOTHING}) | (
         Q(**{f"{prefix}pay_way__settlement": PaySettlement.ONLINE})
         & Q(**{f"{prefix}payment_status__in": PAYMENT_STATUSES_KEEPING_NOTHING})
+    )
+
+
+def line_products() -> QuerySet[Product]:
+    """The products of order lines, with everything ``ProductSerializer``
+    reads of each. Composed of the optimizers and not ``Product.objects.
+    for_list()``, which leaves out inactive products: an order keeps
+    referencing one that was deactivated since."""
+    return (
+        Product.objects.with_translations()
+        .with_category()
+        .with_counts()
+        .with_ordered_images()
+        .with_variant_group()
+        .with_product_attributes()
     )
 
 
@@ -254,24 +270,12 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         Both the list (``OrderSerializer``) and detail
         (``OrderDetailSerializer``) responses embed
         ``OrderItemDetailSerializer`` → the full ``ProductSerializer``, so
-        both tiers need the same enrichment. The Product optimizers are
-        composed directly rather than via ``Product.objects.for_list()`` to
-        avoid its active-only filter — an order legitimately references a
-        product that may later be deactivated.
+        both tiers need the same enrichment (``line_products``).
         """
-
-        product_qs = (
-            Product.objects.with_translations()
-            .with_category()
-            .with_counts()
-            .with_ordered_images()
-            .with_variant_group()
-            .with_product_attributes()
-        )
         return Prefetch(
             "items",
             queryset=OrderItem.objects.prefetch_related(
-                Prefetch("product", queryset=product_qs)
+                Prefetch("product", queryset=line_products())
             ),
         )
 

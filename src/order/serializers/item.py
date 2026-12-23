@@ -1,7 +1,9 @@
+from django.db.models import Manager, Prefetch, prefetch_related_objects
 from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from rest_framework import serializers
 
+from order.managers.order import line_products
 from order.models.item import RESTOCK_REASON_MAX_LENGTH, OrderItem
 from product.serializers.product import ProductSerializer
 
@@ -42,6 +44,19 @@ class OrderItemSerializer(serializers.ModelSerializer[OrderItem]):
         )
 
 
+# An order just placed, changed or canceled is answered with lines nothing
+# prefetched, so their products are read here as ``OrderQuerySet.for_detail``
+# reads them: once, whatever the lines. Does nothing for lines that come with
+# theirs. A comment, not a docstring: drf-spectacular would publish it.
+class _LinesWithTheirProducts(serializers.ListSerializer):
+    def to_representation(self, data):
+        lines = list(data.all() if isinstance(data, Manager) else data)
+        prefetch_related_objects(
+            lines, Prefetch("product", queryset=line_products())
+        )
+        return super().to_representation(lines)
+
+
 class OrderItemDetailSerializer(OrderItemSerializer):
     product = ProductSerializer(read_only=True)
     refunded_amount = MoneyField(
@@ -50,6 +65,7 @@ class OrderItemDetailSerializer(OrderItemSerializer):
     net_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
 
     class Meta(OrderItemSerializer.Meta):
+        list_serializer_class = _LinesWithTheirProducts
         fields = (
             *OrderItemSerializer.Meta.fields,
             "original_quantity",

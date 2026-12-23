@@ -2,16 +2,21 @@
 
 Google asks for the parameter to be calculated, not hardcoded; a wrong
 value skews new-customer acquisition reporting for every campaign that
-optimises on it. Identity is the account when there is one and the
-email otherwise, so a guest who later registers stays one customer.
+optimises on it. An account's order counts the account and, once its own
+address is verified, that address's guest orders, so a guest who later
+registers stays one customer. A guest's order counts guest orders only, and
+a typed address never brings in history: whoever places an order reads the
+flag.
 """
 
 from __future__ import annotations
 
 from datetime import timedelta
+from types import SimpleNamespace
 from typing import cast
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.utils import timezone
 
 from order.enum.status import OrderStatus
@@ -25,6 +30,21 @@ def _backdate(order: Order, days: int) -> None:
         created_at=timezone.now() - timedelta(days=days)
     )
     order.refresh_from_db()
+
+
+@pytest.fixture(autouse=True)
+def _in_a_store(bind_tenant_and_schema) -> None:
+    # Verified addresses are per store: ``public`` has none.
+    bind_tenant_and_schema(SimpleNamespace(schema_name="a_store"))
+
+
+def _account(address: str, *, verified: bool):
+    user = UserAccountFactory(email=address)
+    EmailAddress.objects.filter(user=user).delete()
+    EmailAddress.objects.create(
+        user=user, email=address, verified=verified, primary=True
+    )
+    return user
 
 
 def _earlier(**kwargs) -> Order:
@@ -89,5 +109,49 @@ class TestIsFirstOrder:
     def test_another_accounts_order_does_not_count(self) -> None:
         _earlier(user=UserAccountFactory())
         later = OrderFactory(num_order_items=0, user=UserAccountFactory())
+
+        assert later.is_first_order is True
+
+    def test_an_accounts_order_counts_the_guest_orders_of_its_own_address(
+        self,
+    ) -> None:
+        user = _account("owner@example.com", verified=True)
+        _earlier(user=None, email="Owner@Example.com")
+        later = OrderFactory(
+            num_order_items=0, user=user, email="work@example.com"
+        )
+
+        assert later.is_first_order is False
+
+    def test_an_unverified_address_brings_no_guest_orders(self) -> None:
+        # Anyone can sign up with an address that is not theirs.
+        user = _account("owner@example.com", verified=False)
+        _earlier(user=None, email="owner@example.com")
+        later = OrderFactory(
+            num_order_items=0, user=user, email="owner@example.com"
+        )
+
+        assert later.is_first_order is True
+
+    def test_a_typed_address_brings_no_guest_orders(self) -> None:
+        # Someone else's address on the order says nothing of its history.
+        user = _account("owner@example.com", verified=True)
+        _earlier(user=None, email="someone@example.com")
+        later = OrderFactory(
+            num_order_items=0, user=user, email="someone@example.com"
+        )
+
+        assert later.is_first_order is True
+
+    def test_a_guests_order_says_nothing_of_the_account_with_its_address(
+        self,
+    ) -> None:
+        # The guest reads the flag: ``False`` here would tell whoever typed
+        # the address that somebody's account ordered with it.
+        account = _account("owner@example.com", verified=True)
+        _earlier(user=account, email="owner@example.com")
+        later = OrderFactory(
+            num_order_items=0, user=None, email="owner@example.com"
+        )
 
         assert later.is_first_order is True

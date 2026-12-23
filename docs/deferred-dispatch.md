@@ -152,6 +152,12 @@ next claim (the redelivery, or the next run) takes over what an earlier one
 left. An edit arriving during the work lands in the pending set and is claimed
 by the next run.
 
+The set is also what carries the work through a broker outage: the messages
+name none, and one task serves every write made while it is queued. So the sets
+live for `DEFERRED_WORK_SET_TTL_SECONDS` after their last write, the
+dispatch rows' retention plus a day, and a row published again after any outage
+it survives still finds every write's work.
+
 Work claimed by a database flag follows the same rule: the review-request and
 low-stock emails read, mail and then mark the order or products under an
 advisory lock (`core.db.locks.held_across_calls`), never mark first. The lock

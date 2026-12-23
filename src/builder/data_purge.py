@@ -44,7 +44,6 @@ logger = logging.getLogger(__name__)
 #: The cache surface the purge rides.
 SURFACE = "builder_documents"
 KEY = "builder-data:documents"
-TTL_SECONDS = 600
 #: The storefront takes at most this many document keys in one purge.
 BATCH = 64
 
@@ -82,7 +81,9 @@ def record(documents: Iterable[str]) -> None:
     if not ordered:
         return
     try:
-        cache.add_to_set(KEY, ordered, timeout=TTL_SECONDS)
+        cache.add_to_set(
+            KEY, ordered, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
+        )
         invalidation.mark_surface_stale(SURFACE)
     except Exception:
         logger.exception(
@@ -95,7 +96,9 @@ def record(documents: Iterable[str]) -> None:
 def claim() -> list[str]:
     """The documents queued for a purge, claimed, with any an earlier purge
     left in flight; :func:`settle` drops the ones that were purged."""
-    return sorted(cache.claim_set(KEY, timeout=TTL_SECONDS))
+    return sorted(
+        cache.claim_set(KEY, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS)
+    )
 
 
 def settle(documents: list[str]) -> None:

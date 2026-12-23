@@ -155,12 +155,22 @@ class TestAnAccountIsBoundedByTheAccount:
         with _limit(2), pytest.raises(InvalidOrderDataError):
             _place(user=user)
 
-    def test_a_guest_order_on_the_same_email_is_not_the_accounts(self):
-        user = UserAccountFactory(num_addresses=0)
+    def test_guest_orders_with_the_accounts_address_do_not_stop_it(self):
+        """Anyone can type an address: what was placed with it as a guest
+        does not count against the person who has it."""
+        user = UserAccountFactory(num_addresses=0, email="maria@example.com")
         _waiting(user=None)
 
         with _limit(1):
             assert _place(user=user).status == OrderStatus.PENDING
+
+    def test_an_accounts_orders_do_not_stop_a_guest_with_its_address(self):
+        """A guest's answer never depends on somebody's account."""
+        account = UserAccountFactory(num_addresses=0, email="maria@example.com")
+        _waiting(user=account)
+
+        with _limit(1):
+            assert _place().status == OrderStatus.PENDING
 
 
 class TestOnlyWhatIsStillWaitingCounts:

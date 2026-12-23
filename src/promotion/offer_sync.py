@@ -30,6 +30,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from django.conf import settings
 from django.core.cache import cache
 from django.db import connection, transaction
 from django.db.models import Q
@@ -61,9 +62,6 @@ _PENDING_PROMOTIONS_KEY = "promotion-offer:pending-promotions"
 _PENDING_PRODUCTS_KEY = "promotion-offer:pending-products"
 _SCHEDULED_KEY = "promotion-offer:scheduled"
 
-# Outlive the delay many times over so a slow or restarting worker does
-# not lose the marks; the task deletes them when it drains.
-_PENDING_TIMEOUT = REINDEX_DELAY_SECONDS * 30
 _SCHEDULED_TIMEOUT = REINDEX_DELAY_SECONDS * 6
 
 
@@ -109,11 +107,15 @@ def _enqueue(
 def _add_marks(promotions: list[str], products: list[str]) -> None:
     if promotions:
         cache.add_to_set(
-            _PENDING_PROMOTIONS_KEY, promotions, timeout=_PENDING_TIMEOUT
+            _PENDING_PROMOTIONS_KEY,
+            promotions,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
         )
     if products:
         cache.add_to_set(
-            _PENDING_PRODUCTS_KEY, products, timeout=_PENDING_TIMEOUT
+            _PENDING_PRODUCTS_KEY,
+            products,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
         )
 
 
@@ -138,10 +140,12 @@ def claim_pending() -> ClaimedMarks:
     cache.delete(_SCHEDULED_KEY)
     return ClaimedMarks(
         promotions=cache.claim_set(
-            _PENDING_PROMOTIONS_KEY, timeout=_PENDING_TIMEOUT
+            _PENDING_PROMOTIONS_KEY,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
         ),
         products=cache.claim_set(
-            _PENDING_PRODUCTS_KEY, timeout=_PENDING_TIMEOUT
+            _PENDING_PRODUCTS_KEY,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
         ),
     )
 

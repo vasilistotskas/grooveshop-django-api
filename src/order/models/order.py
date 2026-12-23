@@ -21,7 +21,7 @@ from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import validate_email
 from django.db import models
-from django.db.models import F, Sum
+from django.db.models import F, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -761,20 +761,27 @@ class Order(
         Google asks to be "calculated dynamically" — a hardcoded value
         skews new-customer acquisition reporting for every campaign.
 
-        Identity is the account when there is one, else the email
-        (ASCII case aside), so a guest who later registers is still one
-        customer. Canceled orders do not count: a checkout that never
-        completed is not a prior purchase. Queries the table once; the
-        only reader is the order detail on the success page.
+        An account's order counts the account's earlier orders and, once
+        the account proved its own address (``UserAccount.has_proven``), the
+        guest orders of that address, so a shopper who bought as a guest and
+        then signs in is not new. A guest's order counts the guest orders of
+        its email. An address that was only typed on an order never brings
+        in another person's history: whoever places an order reads this flag.
+        Canceled orders do not count: a checkout that never completed is not
+        a prior purchase. The only reader is the order detail on the success
+        page.
         """
-        if self.user_id is not None:
-            prior = Order.objects.filter(user_id=self.user_id)
+        if self.user is None:
+            theirs = Q(user__isnull=True, email__same_mailbox=self.email)
         else:
-            prior = Order.objects.filter(
-                user__isnull=True, email__same_mailbox=self.email
-            )
+            theirs = Q(user=self.user)
+            if self.user.has_proven(self.user.email):
+                theirs |= Q(
+                    user__isnull=True, email__same_mailbox=self.user.email
+                )
         return not (
-            prior.exclude(pk=self.pk)
+            Order.objects.filter(theirs)
+            .exclude(pk=self.pk)
             .exclude(status=OrderStatus.CANCELED)
             .filter(created_at__lt=self.created_at)
             .exists()

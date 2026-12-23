@@ -39,13 +39,13 @@ class Command(TenantCommandMixin, BaseCommand):
                 try:
                     if not options["dry_run"]:
                         youtube.refresh_all()
+                    self._report()
                 except Exception as error:
-                    # The other stores are still looked up: the run fails at
-                    # its end, naming each store that failed.
+                    # The run goes on to the other stores and fails at its
+                    # end, naming each store that failed.
                     failures.append(f"{db.connection.schema_name}: {error}")
-                self._report()
         if failures:
-            raise CommandError("Not refreshed: " + "; ".join(failures))
+            raise CommandError("Failed for " + "; ".join(failures))
 
     def _report(self) -> None:
         embedded = texts.embedded_videos()

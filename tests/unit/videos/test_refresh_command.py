@@ -6,12 +6,14 @@ from io import StringIO
 from unittest.mock import patch
 
 import pytest
+from django import db
 from django.core.management import CommandError, call_command
 
 from blog.models import BlogPost
 from tenant.models import Tenant
 from tests.utils.staff import store_tenant
 from tests.utils.youtube import OTHER_VIDEO, VIDEO, embed, item, listed, refused
+from videos import texts
 from videos.models import EmbeddedVideo
 
 pytestmark = pytest.mark.django_db
@@ -82,7 +84,36 @@ def test_a_store_that_fails_leaves_the_others_and_fails_the_run(stores):
 
     assert get.call_count == len(stores)
     assert str(raised.value) == (
-        f"Not refreshed: {stores[0].schema_name}: Google refused "
+        f"Failed for {stores[0].schema_name}: Google refused "
         "YOUTUBE_DATA_API_KEY (403 forbidden)"
     )
     assert EmbeddedVideo.objects.get(pk=VIDEO).made_for_kids is False
+
+
+@pytest.mark.parametrize("dry_run", [True, False], ids=["dry run", "refresh"])
+def test_a_store_whose_texts_cannot_be_read_leaves_the_others(stores, dry_run):
+    first, *others = [store.schema_name for store in stores]
+    read = texts.embedded_videos
+
+    def unreadable_in_the_first():
+        if db.connection.schema_name == first:
+            raise RuntimeError("no such column")
+        return read()
+
+    out = StringIO()
+    answer = listed(item(VIDEO), item(OTHER_VIDEO))
+    with (
+        patch(GET, return_value=answer) as get,
+        patch.object(texts, "embedded_videos", unreadable_in_the_first),
+        pytest.raises(CommandError) as raised,
+    ):
+        call_command(
+            "refresh_youtube_videos",
+            stdout=out,
+            all_tenants=True,
+            dry_run=dry_run,
+        )
+
+    assert str(raised.value) == f"Failed for {first}: no such column"
+    assert out.getvalue().count("Embedded: 2.") == len(others)
+    assert get.call_count == (0 if dry_run else len(others))

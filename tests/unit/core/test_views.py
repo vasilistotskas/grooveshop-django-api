@@ -1,12 +1,13 @@
 import json
 import os
+import re
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from allauth.headless.mfa.views import ManageTOTPView
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import SuspiciousFileOperation
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.http import HttpResponse, JsonResponse
@@ -248,36 +249,37 @@ class TestUploadImage(TestCase):
 
                 data = json.loads(response.content)
                 self.assertIn("successfully", data["message"])
-                self.assertEqual(
+                self.assertRegex(
                     data["location"],
-                    f"{settings.MEDIA_URL}{connection.schema_name}"
-                    "/uploads/tinymce/test.jpg",
+                    f"^{re.escape(settings.MEDIA_URL)}{connection.schema_name}"
+                    r"/uploads/tinymce/test-[0-9a-f]{32}\.jpg$",
                 )
 
-    def test_file_exists_gets_alternative_name(self):
-        """The storage backend generates an alternative name on
-        collision — two uploads of the same filename must not overwrite
-        each other and must return distinct locations."""
+    def test_a_freed_name_is_not_given_to_the_next_upload(self):
+        """Two uploads called the same have two names, also when the first
+        file is gone: a cache may still hold it under its own."""
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
-                first = json.loads(
-                    self._post_upload("test.jpg", sanitized="test.jpg").content
+                first = json.loads(self._post_upload("test.jpg").content)
+                folder = Path(
+                    media_root, connection.schema_name, "uploads/tinymce"
                 )
-                second = json.loads(
-                    self._post_upload("test.jpg", sanitized="test.jpg").content
-                )
+                (stored,) = folder.iterdir()
+                stored.unlink()
+                second = json.loads(self._post_upload("test.jpg").content)
 
         self.assertNotEqual(first["location"], second["location"])
-        self.assertIn("uploads/tinymce/", second["location"])
 
     def test_path_traversal_protection(self):
-        """A hostile filename that survives sanitization must still be
-        rejected by the storage backend (SuspiciousFileOperation) rather
-        than escaping MEDIA_ROOT."""
+        """A hostile filename that survives sanitization still lands in the
+        editor's folder."""
         with tempfile.TemporaryDirectory() as media_root:
             with override_settings(MEDIA_ROOT=media_root):
-                with self.assertRaises(SuspiciousFileOperation):
-                    self._post_upload("evil.jpg", sanitized="../../../evil.jpg")
+                self._post_upload("evil.jpg", sanitized="../../../evil.jpg")
+                stored = [p for p in Path(media_root).rglob("*") if p.is_file()]
+
+            folder = Path(media_root, connection.schema_name, "uploads/tinymce")
+            self.assertEqual([p.parent for p in stored], [folder])
 
 
 class TestManageTOTPSvgView(TestCase):

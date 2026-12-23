@@ -12,6 +12,7 @@ from parler.models import TranslatableModel, TranslatedFieldsModel
 
 from core.fields.image import ImageAndSvgField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from loyalty.managers.tier import LoyaltyTierManager
 
@@ -36,7 +37,10 @@ class LoyaltyTier(
         ),
     )
     icon = ImageAndSvgField(
-        _("Icon"), upload_to="uploads/loyalty/", blank=True, null=True
+        _("Icon"),
+        upload_to=UniqueUploadTo("uploads/loyalty"),
+        blank=True,
+        null=True,
     )
 
     objects: LoyaltyTierManager = LoyaltyTierManager()

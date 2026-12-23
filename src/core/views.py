@@ -15,7 +15,7 @@ from django.views import View
 from django.views.i18n import set_language as django_set_language
 
 from core.forms import ImageUploadForm
-from core.utils.files import sanitize_filename
+from core.utils.files import sanitize_filename, unique_upload_name
 from tenant import membership
 from tenant.storage import TenantFileSystemStorage
 
@@ -150,15 +150,12 @@ def upload_image(request):
     # tenant's schema directory (MEDIA_ROOT/{schema}/uploads/tinymce/)
     # via TenantFileSystemStorage — the schema-scoped media route is
     # the only one the media service serves, and offboarding a tenant
-    # must take its editor images with it. The storage's save() handles
-    # name collisions (alternative-name generation) and rejects path
-    # traversal itself.
+    # must take its editor images with it.
     storage = TenantFileSystemStorage()
-    sanitized_name = sanitize_filename(file_obj.name)
-    # POSIX join on purpose — storage names are /-separated on every
-    # platform; os.path.join would smuggle a backslash into the name on
-    # Windows.
-    saved_path = storage.save(f"uploads/tinymce/{sanitized_name}", file_obj)
+    saved_path = storage.save(
+        unique_upload_name("uploads/tinymce", sanitize_filename(file_obj.name)),
+        file_obj,
+    )
 
     # MEDIA_URL is absolute in every environment (settings.storage), so the
     # storage URL is the editor's image location as is.

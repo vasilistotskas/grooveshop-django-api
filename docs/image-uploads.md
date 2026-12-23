@@ -77,6 +77,22 @@ image that is already stored can still be edited around it.
 upload in memory or spooling it to disk. It is not a policy and no rule reads
 it; the caps above decide what is accepted.
 
+## The name an upload is stored under
+
+`core.utils.files.unique_upload_name` gives every new public upload
+`<readable part>-<32 random hex digits><extension>`: the model fields through
+`upload_to=UniqueUploadTo("uploads/<folder>")`, the page builder's media
+library through `asset_upload_path`, the editor through `core.views.upload_image`.
+A name freed by a deletion is therefore never given to the next file called the
+same, whose address would show the old image from every cache that still holds
+it. A long name loses the end of its readable part, never the random one, so
+that it fits the shortest column (100 characters, the folder included). Files
+stored before this keep their names. A profile photo's name holds no word of
+the upload's (`user_photo_upload_to`, [`docs/gdpr-erasure.md`](gdpr-erasure.md)).
+
+The storage does not do it, because some names must stay as given: the demo
+store finds its images by theirs (`src/devtools/demo_media.py`).
+
 ## Finding what is already over
 
 `uv run python manage.py report_unservable_media [--schema NAME]` lists the

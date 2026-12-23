@@ -1,6 +1,11 @@
 import unittest
 
-from core.utils.files import MAX_FILENAME_LENGTH, sanitize_filename
+from core.utils.files import (
+    MAX_FILENAME_LENGTH,
+    MAX_STORED_NAME_LENGTH,
+    sanitize_filename,
+    unique_upload_name,
+)
 
 _RANDOM_STEM = r"[0-9a-f]{12}"
 
@@ -83,3 +88,28 @@ class TestSanitizeFilename(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises((TypeError, AttributeError)):
                     sanitize_filename(value)
+
+
+class TestUniqueUploadName(unittest.TestCase):
+    def test_it_keeps_the_readable_part_and_the_extension(self):
+        cases = [
+            ("red shoes.PNG", r"red shoes-[0-9a-f]{32}\.PNG"),
+            ("κόκκινα.jpg", r"κόκκινα-[0-9a-f]{32}\.jpg"),
+            ("v1.2.webp", r"v1\.2-[0-9a-f]{32}\.webp"),
+            ("blob", r"blob-[0-9a-f]{32}"),
+        ]
+        for given, expected in cases:
+            with self.subTest(given=given):
+                self.assertRegex(
+                    unique_upload_name("uploads/x", given),
+                    rf"^uploads/x/{expected}$",
+                )
+
+    def test_the_same_file_name_never_comes_back(self):
+        names = {unique_upload_name("uploads/x", "a.png") for _ in range(50)}
+        self.assertEqual(len(names), 50)
+
+    def test_a_long_name_loses_readable_letters_only(self):
+        name = unique_upload_name("uploads/x", "a" * 300 + ".jpeg")
+        self.assertEqual(len(name), MAX_STORED_NAME_LENGTH)
+        self.assertRegex(name, r"^uploads/x/a+-[0-9a-f]{32}\.jpeg$")

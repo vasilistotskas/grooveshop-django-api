@@ -34,22 +34,47 @@ from unfold.decorators import action
 
 logger = logging.getLogger(__name__)
 
-# A spreadsheet reads a cell that starts with one of these as a formula,
-# the full-width forms included
-# (https://owasp.org/www-community/attacks/CSV_Injection).
-_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n", "＝", "＋", "－", "＠")
-# A signed number, such as a negative amount or an E.164 phone number.
-_SIGNED_NUMBER = re.compile(r"[+-]\d+(\.\d+)?")
+#: The most rows one export writes.
+MAX_EXPORT_ROWS = 10_000
+
+#: What ends a cell or a row for a program that reads the file with its own
+#: list separator: ``;`` (a Greek locale) or a tab, where we write ``,``.
+_CELL_ENDS = frozenset(";\t\r\n")
+#: A character that starts a formula, the full-width forms included, with the
+#: spaces, quotes and cell ends before it. The lookbehind keeps a long run of
+#: those linear.
+_FORMULA_START = re.compile(r'(?<![\s";])[\s";]*+(?=[=+\-@＝＋－＠])')
+# A signed number, such as a negative amount or a phone number.
+_SIGNED_NUMBER = re.compile(r"[+-]\d+( \d+)*(\.\d+)?")
 
 
 def csv_cell(value: str) -> str:
-    """*value* as a CSV cell a spreadsheet shows as text: one that would
-    read as a formula gets a leading apostrophe."""
-    if value.startswith(_FORMULA_STARTS) and not _SIGNED_NUMBER.fullmatch(
-        value
-    ):
-        return f"'{value}"
-    return value
+    """*value* as a CSV cell whose text stays text: an apostrophe goes before
+    a character that starts a formula, at the start of the value and after
+    each ``;``, tab or line break in it, where a program with another list
+    separator starts a cell. A signed number stays as it is."""
+    if _SIGNED_NUMBER.fullmatch(value):
+        return value
+
+    def as_text(match: re.Match[str]) -> str:
+        before = match.group()
+        starts_cell = match.start() == 0 or not _CELL_ENDS.isdisjoint(before)
+        return f"{before}'" if starts_cell else before
+
+    return _FORMULA_START.sub(as_text, value)
+
+
+def over_export_limit(request: HttpRequest, queryset: QuerySet) -> bool:
+    """Whether *queryset* has more rows than one export writes; staff are
+    told so."""
+    if queryset.count() <= MAX_EXPORT_ROWS:
+        return False
+    messages.error(
+        request,
+        _("Export capped — refine filter to ≤ %(max)d rows")
+        % {"max": MAX_EXPORT_ROWS},
+    )
+    return True
 
 
 class ExportActionMixin:
@@ -97,14 +122,7 @@ class ExportActionMixin:
 
     @action(description=_("Export selected to CSV"), permissions=["view"])
     def export_csv(self, request: HttpRequest, queryset: QuerySet):
-        MAX_EXPORT_ROWS = 10_000
-        if queryset.count() > MAX_EXPORT_ROWS:
-            self.message_user(
-                request,
-                _("Export capped — refine filter to ≤ %(max)d rows")
-                % {"max": MAX_EXPORT_ROWS},
-                level=messages.ERROR,
-            )
+        if over_export_limit(request, queryset):
             return
         opts = self.model._meta
         model_verbose_name_str = str(opts.verbose_name)
@@ -112,8 +130,6 @@ class ExportActionMixin:
         response["Content-Disposition"] = content_disposition_header(
             True, f"{model_verbose_name_str}.csv"
         )
-        # Every cell quoted: a spreadsheet whose list separator is ";" (a
-        # Greek locale) would otherwise start a new cell inside the text.
         writer = csv.writer(response, quoting=csv.QUOTE_ALL)
 
         base_fields = self._get_exportable_fields(opts)
@@ -285,14 +301,7 @@ class ExportActionMixin:
 
     @action(description=_("Export selected to XML"), permissions=["view"])
     def export_xml(self, request: HttpRequest, queryset: QuerySet):
-        MAX_EXPORT_ROWS = 10_000
-        if queryset.count() > MAX_EXPORT_ROWS:
-            self.message_user(
-                request,
-                _("Export capped — refine filter to ≤ %(max)d rows")
-                % {"max": MAX_EXPORT_ROWS},
-                level=messages.ERROR,
-            )
+        if over_export_limit(request, queryset):
             return
         try:
             opts = self.model._meta

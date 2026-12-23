@@ -1,10 +1,12 @@
-"""The files staff export: what a shopper typed, in the CSV they open in a
-spreadsheet, and an XML that parses."""
+"""The files staff export: text stays text in every cell of the CSV, whatever
+list separator the program that reads it uses, and the XML parses."""
 
 from __future__ import annotations
 
 import csv
 import io
+import random
+import re
 from xml.etree import ElementTree
 
 import pytest
@@ -39,18 +41,63 @@ def _export():
     )
 
 
-def test_text_a_spreadsheet_would_run_is_exported_as_text():
-    ContactFactory(name="@SUM(1)", message='=HYPERLINK("http://x.example";"a")')
+def _formulas(text, delimiter):
+    """The cells that start a formula when *text* is read with *delimiter*."""
+    return [
+        cell
+        for row in csv.reader(
+            io.StringIO(text, newline=""), delimiter=delimiter
+        )
+        for cell in row
+        if re.match(r"\s*[=+\-@＝＋－＠]", cell)
+    ]
 
-    [_header, cells] = csv.reader(io.StringIO(_export().content.decode()))
 
-    assert "'@SUM(1)" in cells
-    assert '\'=HYPERLINK("http://x.example";"a")' in cells
+@pytest.mark.parametrize("delimiter", [",", ";"])
+def test_text_stays_text_in_every_cell(delimiter):
+    ContactFactory(
+        name="=1+1", message='one;=1+1\n@two\t-three\r+four;"=1+1"\n\n =5'
+    )
+
+    text = _export().content.decode()
+
+    assert "=1+1" in text
+    assert _formulas(text, delimiter) == []
 
 
-@pytest.mark.parametrize("value", ["-12.50", "+306912345678", "a=b", ""])
-def test_a_signed_number_and_plain_text_stay_as_they_are(value):
-    assert csv_cell(value) == value
+@pytest.mark.parametrize("delimiter", [",", ";"])
+def test_no_mix_of_separators_quotes_and_signs_starts_a_formula(delimiter):
+    draw = random.Random(1221)
+    for _ in range(5000):
+        values = [
+            "".join(draw.choices('=+-@＝;,\t\r\n" a1', k=draw.randint(0, 9)))
+            for _ in range(3)
+        ]
+        out = io.StringIO(newline="")
+        writer = csv.writer(out, quoting=csv.QUOTE_ALL)
+        writer.writerow(["id", *map(csv_cell, values)])
+
+        numbers = [v for v in values if re.fullmatch(r"[+-]1+( 1+)*", v)]
+        found = _formulas(out.getvalue(), delimiter)
+        assert set(found) <= set(numbers), values
+
+
+@pytest.mark.parametrize(
+    ("value", "cell"),
+    [
+        ("=1+1", "'=1+1"),
+        ("one;=1+1", "one;'=1+1"),
+        ("one\n-two", "one\n'-two"),
+        ("-12.50", "-12.50"),
+        ("+306912345678", "+306912345678"),
+        ("+30 210 1234567", "+30 210 1234567"),
+        ("a=b; c - d", "a=b; c - d"),
+        ("one\n\ntwo;", "one\n\ntwo;"),
+        ("", ""),
+    ],
+)
+def test_only_the_start_of_a_cell_is_marked(value, cell):
+    assert csv_cell(value) == cell
 
 
 def test_a_greek_file_name_is_encoded_for_the_header():

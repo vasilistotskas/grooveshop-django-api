@@ -332,8 +332,7 @@ def xlsx_response(
                 if kind == MONEY:
                     cell.number_format = XLSX_MONEY_FORMAT
                 elif kind == "text":
-                    # openpyxl stores a string that starts with "=" as a
-                    # formula.
+                    # openpyxl types a string by what it starts with.
                     cell.data_type = "s"
                 cells.append(cell)
             sheet.append(cells)

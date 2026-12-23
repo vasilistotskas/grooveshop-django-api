@@ -304,7 +304,7 @@ def test_the_sidebar_offers_the_report_to_those_who_may_open_it(tenant):
         assert (link in response.content.decode()) is offered
 
 
-def test_a_shoppers_text_is_never_a_formula(tenant, sale):
+def test_the_channel_name_stays_text(tenant, sale):
     """The channel breakdown names the ``utm_source`` the shopper sent."""
     OrderAttributionFactory(
         order=sale, source_type=OrderSourceType.CAMPAIGN, source="=1+1"

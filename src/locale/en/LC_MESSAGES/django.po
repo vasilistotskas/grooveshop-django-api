@@ -882,6 +882,9 @@ msgstr "A conversion action ID is digits only, not the conversion label."
 msgid "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 msgstr "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 
+msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
+msgstr "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
+
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
 msgstr "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -4126,6 +4129,12 @@ msgstr "Could not print voucher %(voucher)s (order #%(order)s): %(error)s"
 msgid "Couldn't find a free slug — try renaming the source."
 msgstr "Couldn't find a free slug — try renaming the source."
 
+msgid "Count"
+msgstr "Count"
+
+msgid "Counted in the month by"
+msgstr "Counted in the month by"
+
 msgid "Countries"
 msgstr "Countries"
 
@@ -4314,6 +4323,9 @@ msgstr "Credit document PDF has not been rendered yet."
 
 msgid "Credit document not found."
 msgstr "Credit document not found."
+
+msgid "Credit documents for a return of another month"
+msgstr "Credit documents for a return of another month"
 
 msgid "Credit invoice MARK (timologio)"
 msgstr "Credit invoice MARK (timologio)"
@@ -5635,6 +5647,9 @@ msgstr "Export selected to XML"
 
 msgid "Export store data (before destroying)"
 msgstr "Export store data (before destroying)"
+
+msgid "Export these lists (CSV)"
+msgstr "Export these lists (CSV)"
 
 msgid "External ID"
 msgstr "External ID"
@@ -8917,6 +8932,9 @@ msgstr "Leave unchecked if you do not know the numbers yet."
 msgid "Ledger"
 msgstr "Ledger"
 
+msgid "Left the store"
+msgstr "Left the store"
+
 msgid "Legal acceptance"
 msgstr "Legal acceptance"
 
@@ -9023,6 +9041,9 @@ msgstr "Links this product to its sibling variations (e.g. the same item in othe
 
 msgid "Links to the author's public profiles on other sites, such as LinkedIn, X or Instagram. Search engines use them to tell who wrote the article."
 msgstr "Links to the author's public profiles on other sites, such as LinkedIn, X or Instagram. Search engines use them to tell who wrote the article."
+
+msgid "List"
+msgstr "List"
 
 #, python-format
 msgid "List %(name)s"
@@ -9911,6 +9932,9 @@ msgstr "Needs follow-up since"
 
 msgid "Needs follow-up: the parcel was canceled while the order is still open. Create a new parcel or cancel the order."
 msgstr "Needs follow-up: the parcel was canceled while the order is still open. Create a new parcel or cancel the order."
+
+msgid "Neither"
+msgstr "Neither"
 
 msgid "Nested BoxNow locker details"
 msgstr "Nested BoxNow locker details"
@@ -11519,8 +11543,14 @@ msgstr "Parcel sender"
 msgid "Parcel_COD_Amount from ACS."
 msgstr "Parcel_COD_Amount from ACS."
 
+msgid "Parcels that left on a receipt from an earlier month"
+msgstr "Parcels that left on a receipt from an earlier month"
+
 msgid "Parcels that left while myDATA was unreachable"
 msgstr "Parcels that left while myDATA was unreachable"
+
+msgid "Parcels whose receipt is from a later month, or that have none yet"
+msgstr "Parcels whose receipt is from a later month, or that have none yet"
 
 msgid "Parent"
 msgstr "Parent"
@@ -12981,6 +13011,9 @@ msgstr "Receipt not found."
 msgid "Receipt of the parcel"
 msgstr "Receipt of the parcel"
 
+msgid "Receipt or credit document"
+msgstr "Receipt or credit document"
+
 msgid "Receipt unavailable"
 msgstr "Receipt unavailable"
 
@@ -12994,6 +13027,15 @@ msgstr "Receipt {document_number} for your order #{order_id}"
 msgid "Receipts"
 msgstr "Receipts"
 
+msgid "Receipts and months"
+msgstr "Receipts and months"
+
+msgid "Receipts canceled before their parcel left"
+msgstr "Receipts canceled before their parcel left"
+
+msgid "Receipts issued after the month their parcel left"
+msgstr "Receipts issued after the month their parcel left"
+
 msgid "Receipts of canceled orders not canceled in myDATA"
 msgstr "Receipts of canceled orders not canceled in myDATA"
 
@@ -13005,6 +13047,9 @@ msgstr "Receipts short of goods the customer kept"
 
 msgid "Receipts waiting for a refund"
 msgstr "Receipts waiting for a refund"
+
+msgid "Receipts whose parcel had not left by the end of the month"
+msgstr "Receipts whose parcel had not left by the end of the month"
 
 msgid "Received At"
 msgstr "Received At"
@@ -13915,6 +13960,9 @@ msgstr "Returns a list of the authenticated user's orders"
 
 msgid "Returns the notifications for a list of ids."
 msgstr "Returns the notifications for a list of ids."
+
+msgid "Returns whose credit document is from another month"
+msgstr "Returns whose credit document is from another month"
 
 msgid "Revenue"
 msgstr "Revenue"
@@ -16804,6 +16852,10 @@ msgstr "The order's delivery stays locked: it still has a live voucher or parcel
 msgid "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of the order can still be paid it is returned again, with its own expiry, and successUrl and cancelUrl are those it was opened with; only when none can be paid is a new one opened. 409 payment_in_progress: a payment was made and is being confirmed, so no link is opened; read the order again after Retry-After. 503 payment_provider_unavailable: the provider cannot say whether a link is still payable; try again after Retry-After."
 
+#, python-format
+msgid "The page shows the first %(rows)s. The total is of all of them, and the export lists every one."
+msgstr "The page shows the first %(rows)s. The total is of all of them, and the export lists every one."
+
 msgid "The page's contentHashes entry for the order's language, as served with the text shown."
 msgstr "The page's contentHashes entry for the order's language, as served with the text shown."
 
@@ -17711,6 +17763,9 @@ msgstr "This receipt is your proof of purchase — please keep it for your recor
 msgid "This refund has already been resolved."
 msgstr "This refund has already been resolved."
 
+msgid "This report only"
+msgstr "This report only"
+
 msgid "This schedule has already run or been cancelled."
 msgstr "This schedule has already run or been cancelled."
 
@@ -18016,6 +18071,10 @@ msgstr "Topic Information"
 
 msgid "Total"
 msgstr "Total"
+
+#, python-format
+msgid "Total (%(count)s)"
+msgstr "Total (%(count)s)"
 
 msgid "Total (incl. VAT)"
 msgstr "Total (incl. VAT)"
@@ -20587,6 +20646,9 @@ msgstr "myDATA UID"
 msgid "myDATA Unanswered Since"
 msgstr "myDATA Unanswered Since"
 
+msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next."
+msgstr "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next."
+
 msgid "myDATA has no valid environment"
 msgstr "myDATA has no valid environment"
 
@@ -20601,6 +20663,9 @@ msgstr "myDATA is on, but receipts cannot be sent to AADE without the following:
 
 msgid "myDATA is using the AADE sandbox"
 msgstr "myDATA is using the AADE sandbox"
+
+msgid "myDATA only"
+msgstr "myDATA only"
 
 msgid "myDATA subscription key"
 msgstr "myDATA subscription key"
@@ -21885,9 +21950,6 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "To confirm this is correct, go to %(activate_url)s"
 #~ msgstr "To confirm this is correct, go to %(activate_url)s"
-
-#~ msgid "Total Amount"
-#~ msgstr "Total Amount"
 
 #~ msgid "Total Posts"
 #~ msgstr "Total"

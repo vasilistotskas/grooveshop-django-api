@@ -64,6 +64,7 @@ def world(people):
         comment.set_current_language(LANGUAGE)
         comment.content = "Nice"
         comment.save()
+        comment.likes.add(person)
         review = ProductReviewFactory(
             product=product, user=person, status=ReviewStatus.TRUE
         )
@@ -148,6 +149,15 @@ def test_a_search_reads_the_content_only(world, kind, term):
     _rows, urls = world
     for url in urls[kind][:1]:
         assert _ids(url, {"search": term}) == [], url
+
+
+def test_the_comment_list_is_not_narrowed_by_an_account_likes(world, people):
+    rows, urls = world
+    first, _second = people
+
+    for url in urls["comment"]:
+        assert set(rows["comment"]) <= set(_ids(url, {"liked_by": first.pk}))
+        assert set(rows["comment"]) <= set(_ids(url, {"likedBy": first.pk}))
 
 
 def test_an_account_field_is_not_an_author_ordering(world, people):

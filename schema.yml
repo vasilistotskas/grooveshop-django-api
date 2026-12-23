@@ -3837,14 +3837,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -4855,14 +4847,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -5353,14 +5337,6 @@ paths:
           - type: string
             pattern: ^-?\d+$
           - type: integer
-      - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
       - in: query
         name: maxContentLength
         schema:
@@ -5965,14 +5941,6 @@ paths:
           - type: string
             pattern: ^-?\d+$
           - type: integer
-      - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
       - in: query
         name: maxContentLength
         schema:

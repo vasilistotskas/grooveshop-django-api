@@ -347,13 +347,6 @@ class BlogCommentFilterTest(APITestCase):
         result_ids = [r["id"] for r in response.data["results"]]
         self.assertIn(self.comment1.id, result_ids)
 
-        response = self.client.get(
-            url, {"liked_by": self.user1.id, "post": self.post1.id}
-        )
-        self.assertEqual(response.status_code, 200)
-        result_ids = [r["id"] for r in response.data["results"]]
-        self.assertIn(self.reply1_1.id, result_ids)
-
     def test_reply_filters(self):
         url = reverse("blog-comment-list")
 

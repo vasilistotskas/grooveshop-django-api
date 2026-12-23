@@ -6565,9 +6565,6 @@ msgstr "Φίλτρο σχολίων σε αυτό το επίπεδο ένθεσ
 msgid "Filter comments at or below this nesting level"
 msgstr "Φίλτρο σχολίων σε αυτό το επίπεδο ένθεσης ή χαμηλότερα"
 
-msgid "Filter comments liked by specific user ID"
-msgstr "Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη"
-
 msgid "Filter comments that are ancestors of the given comment ID"
 msgstr "Φίλτρο σχολίων που είναι πρόγονοι του δεδομένου σχολίου"
 
@@ -21444,6 +21441,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Filter comments by staff users"
 #~ msgstr "Φίλτρο σχολίων από staff"
+
+#~ msgid "Filter comments liked by specific user ID"
+#~ msgstr "Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη"
 
 #~ msgid "Filter items deleted after this date"
 #~ msgstr "Φίλτρο αντικειμένων που διαγράφηκαν μετά από αυτή την ημερομηνία"

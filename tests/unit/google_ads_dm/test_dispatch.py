@@ -13,9 +13,11 @@ fixture) and the Google credentials; the scheduling tests also stub
 
 from __future__ import annotations
 
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 from google.auth import exceptions as google_auth_exceptions
 
 from core.order_event_log import EventStatus
@@ -23,6 +25,8 @@ from google_ads_dm import client
 from google_ads_dm.exceptions import GoogleAdsDmTransientError
 from google_ads_dm.models import GoogleAdsDmEventLog, GoogleAdsDmSkipReason
 from google_ads_dm.tasks import dispatch_purchase_event
+from order.enum.status import PaymentStatus
+from order.models.history import OrderHistory
 from order.signals import order_created, order_paid
 from pay_way.enum.settlement import PaySettlement
 from tests.unit.google_ads_dm.conftest import (
@@ -418,21 +422,35 @@ class TestOneSendPerOrder:
         self, ads_store
     ):
         order = ads_order(pay_way=pay_way_for(PaySettlement.ONLINE))
+        paid_at = _record_payment(order)
 
         with patch(
             "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
         ) as queue:
-            before = micros_ago(seconds=0)
             order_paid.send(sender=type(order), order=order)
-            after = micros_ago(seconds=0)
 
         # ``ga4_mp`` queues its own task on the same signal.
         ours = _our_tasks(queue)
         assert len(ours) == 1
         args = ours[0].args[1]
-        assert args[0] == order.pk
-        assert before <= args[1] <= after
+        assert args == [order.pk, _micros(paid_at)]
         assert ours[0].kwargs == {}
+
+    def test_an_order_with_no_record_of_its_payment_is_not_queued(
+        self, ads_store, caplog
+    ):
+        order = ads_order(pay_way=pay_way_for(PaySettlement.ONLINE))
+
+        with patch(
+            "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
+        ) as queue:
+            order_paid.send(sender=type(order), order=order)
+
+        assert _our_tasks(queue) == []
+        assert (
+            f"google_ads_dm: order {order.pk} has no purchase time, its "
+            "purchase is not sent"
+        ) in caplog.messages
 
     def test_an_order_placed_offline_ignores_order_paid(self, ads_store):
         order = ads_order(pay_way=pay_way_for(PaySettlement.COURIER_CASH))
@@ -457,18 +475,13 @@ class TestOneSendPerOrder:
         with patch(
             "google_ads_dm.tasks.tenant_celery.dispatch_on_commit"
         ) as queue:
-            before = micros_ago(seconds=0)
             order_created.send(sender=type(order), order=order)
-            after = micros_ago(seconds=0)
 
         ours = _our_tasks(queue)
         if queued:
             assert len(ours) == 1
             assert len(ours[0].args) == 2
-            args = ours[0].args[1]
-            assert len(args) == 2
-            assert args[0] == order.pk
-            assert before <= args[1] <= after
+            assert ours[0].args[1] == [order.pk, _micros(order.created_at)]
             assert ours[0].kwargs == {}
         else:
             assert ours == []
@@ -486,6 +499,7 @@ class TestOneSendPerOrder:
         ) as queue:
             order_created.send(sender=type(order), order=order)
             switch_pay_way(order, PaySettlement.OFFLINE_TRANSFER)
+            _record_payment(order)
             order_paid.send(sender=type(order), order=order)
 
         assert [call.args[1][0] for call in _our_tasks(queue)] == [order.pk]
@@ -502,9 +516,26 @@ class TestOneSendPerOrder:
         ) as queue:
             order_created.send(sender=type(order), order=order)
             switch_pay_way(order, PaySettlement.ONLINE)
+            _record_payment(order)
             order_paid.send(sender=type(order), order=order)
 
         assert [call.args[1][0] for call in _our_tasks(queue)] == [order.pk]
+
+
+def _record_payment(order):
+    """What a settlement records, a minute ago; returns the moment."""
+    paid_at = timezone.now() - timedelta(minutes=1)
+    record = OrderHistory.log_payment_update(
+        order=order,
+        previous_value={"payment_status": PaymentStatus.PENDING},
+        new_value={"payment_status": PaymentStatus.COMPLETED},
+    )
+    OrderHistory.objects.filter(pk=record.pk).update(created_at=paid_at)
+    return paid_at
+
+
+def _micros(moment):
+    return int(moment.timestamp() * 1_000_000)
 
 
 def _our_tasks(queue):

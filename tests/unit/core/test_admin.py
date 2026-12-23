@@ -203,7 +203,7 @@ class ExportActionMixinTest(TestCase):
         self.assertEqual(response["Content-Type"], "text/csv; charset=utf-8")
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.csv",
+            'attachment; filename="test_model.csv"',
         )
 
         content = response.content.decode("utf-8")
@@ -319,7 +319,7 @@ class ExportActionMixinTest(TestCase):
         )
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.xml",
+            'attachment; filename="test_model.xml"',
         )
 
         content = response.content.decode("utf-8")
@@ -344,7 +344,7 @@ class ExportActionMixinTest(TestCase):
             response["Content-Type"], "application/xml; charset=utf-8"
         )
         self.assertEqual(
-            response["Content-Disposition"], "attachment; filename=test.xml"
+            response["Content-Disposition"], 'attachment; filename="test.xml"'
         )
         self.assertIn("test content", response.content.decode("utf-8"))
 
@@ -352,6 +352,7 @@ class ExportActionMixinTest(TestCase):
     def test_export_xml_standard_model(self):
         self.mixin.model._meta = MagicMock()
         self.mixin.model._meta.verbose_name = "test_model"
+        self.mixin.model._meta.model_name = "test_model"
 
         name_field = MagicMock()
         name_field.name = "name"
@@ -372,7 +373,7 @@ class ExportActionMixinTest(TestCase):
         )
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.xml",
+            'attachment; filename="test_model.xml"',
         )
 
         content = response.content.decode("utf-8")
@@ -391,6 +392,7 @@ class ExportActionMixinTest(TestCase):
         self.mixin.model = MockTranslatableModel
         self.mixin.model._meta = MagicMock()
         self.mixin.model._meta.verbose_name = "test_translatable_model"
+        self.mixin.model._meta.model_name = "test_translatable_model"
 
         code_field = MagicMock()
         code_field.name = "code"
@@ -434,6 +436,7 @@ class ExportActionMixinTest(TestCase):
     def test_export_xml_error_handling(self):
         self.mixin.model._meta = MagicMock()
         self.mixin.model._meta.verbose_name = "test_model"
+        self.mixin.model._meta.model_name = "test_model"
         self.mixin.model._meta.get_fields.return_value = []
 
         self.queryset.__iter__.return_value = []
@@ -445,5 +448,5 @@ class ExportActionMixinTest(TestCase):
         )
         self.assertEqual(
             response["Content-Disposition"],
-            "attachment; filename=test_model.xml",
+            'attachment; filename="test_model.xml"',
         )

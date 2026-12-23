@@ -201,15 +201,29 @@ def dispatch_purchase_event(
 
 def schedule_purchase(order_id: int) -> None:
     """Queue the order's purchase for after the commit, with the moment of
-    the purchase: now, as ``order_paid`` is sent when the payment is
-    recorded, or, for an order placed offline, when ``order_created`` is sent
-    (``google_ads_dm.signals``).
+    the purchase (``OrderQuerySet.with_purchase_time``): when the order was
+    paid, or, for an order placed offline, when it was placed.
 
     ``dispatch_on_commit`` pins the schema for the paths that send
     ``order_paid`` outside a request (a webhook replay, a courier's
     remittance).
     """
-    purchased_at_micros = int(timezone.now().timestamp() * _MICROS_PER_SECOND)
+    purchased_at = (
+        Order.objects.with_purchase_time()
+        .filter(pk=order_id)
+        .values_list("purchase_time", flat=True)
+        .first()
+    )
+    if purchased_at is None:
+        # The signal was sent for an order that holds no record of its
+        # payment.
+        logger.error(
+            "google_ads_dm: order %s has no purchase time, its purchase is "
+            "not sent",
+            order_id,
+        )
+        return
+    purchased_at_micros = int(purchased_at.timestamp() * _MICROS_PER_SECOND)
     tenant_celery.dispatch_on_commit(
         dispatch_purchase_event, [order_id, purchased_at_micros]
     )

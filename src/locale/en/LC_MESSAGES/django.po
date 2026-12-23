@@ -168,6 +168,18 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d order was left out: it has no ad click ID."
+msgid_plural "%(count)d orders were left out: they have no ad click ID."
+msgstr[0] "%(count)d order was left out: it has no ad click ID."
+msgstr[1] "%(count)d orders were left out: they have no ad click ID."
+
+#, python-format
+msgid "%(count)d order was left out: its online payment has not been completed."
+msgid_plural "%(count)d orders were left out: their online payment has not been completed."
+msgstr[0] "%(count)d order was left out: its online payment has not been completed."
+msgstr[1] "%(count)d orders were left out: their online payment has not been completed."
+
+#, python-format
 msgid "%(count)d parcel marked as dealt with."
 msgid_plural "%(count)d parcels marked as dealt with."
 msgstr[0] "%(count)d parcel marked as dealt with."
@@ -1673,6 +1685,15 @@ msgstr "Actor"
 
 msgid "Actor email"
 msgstr "Actor email"
+
+msgid "Ad click ID"
+msgstr "Ad click ID"
+
+msgid "Ad click ID saved"
+msgstr "Ad click ID saved"
+
+msgid "Ad click ID type"
+msgstr "Ad click ID type"
 
 msgid "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 msgstr "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
@@ -5563,6 +5584,9 @@ msgstr "Export CSV"
 
 msgid "Export XLSX"
 msgstr "Export XLSX"
+
+msgid "Export ad click IDs (CSV)"
+msgstr "Export ad click IDs (CSV)"
 
 #, python-format
 msgid "Export capped — refine filter to ≤ %(max)d rows"
@@ -12635,6 +12659,9 @@ msgstr "Purchase"
 
 msgid "Purchase not found."
 msgstr "Purchase not found."
+
+msgid "Purchase time"
+msgstr "Purchase time"
 
 msgid "Purchased in store"
 msgstr "Purchased in store"

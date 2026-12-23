@@ -7,7 +7,10 @@ from typing import Any
 from b2b.services import B2BPricingService
 from core.utils.i18n import active_language_code
 from order.checkout.ga4_context import Ga4Context
-from order.checkout.google_ads_context import GoogleAdsContext
+from order.checkout.google_ads_context import (
+    GoogleAdsContext,
+    stored_context,
+)
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
     OrderLegalAcceptanceService,
@@ -126,7 +129,9 @@ class SameCheckout:
             else:
                 order.metadata.pop("ga4", None)
             if google_ads_context:
-                order.metadata["google_ads"] = dict(google_ads_context)
+                order.metadata["google_ads"] = stored_context(
+                    google_ads_context
+                )
             else:
                 order.metadata.pop("google_ads", None)
             order.language_code = active_language_code()

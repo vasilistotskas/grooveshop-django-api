@@ -9,7 +9,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
 
 
 class OrderHistoryQuerySet(TranslatableOptimizedQuerySet):
@@ -41,6 +41,15 @@ class OrderHistoryQuerySet(TranslatableOptimizedQuerySet):
 
     def payment_changes(self) -> Self:
         return self.filter(change_type="PAYMENT")
+
+    def settlements(self) -> Self:
+        """The payment updates that say the order was paid. The first one
+        is the payment; a refund the provider reported failed adds one
+        later (``order.webhooks.stripe.refunds``). Cash a courier collected
+        has none: its record is the ledger's ``COD_COLLECTION`` row."""
+        return self.payment_changes().filter(
+            new_value__payment_status=PaymentStatus.COMPLETED
+        )
 
     def system_changes(self) -> Self:
         return self.filter(user__isnull=True)

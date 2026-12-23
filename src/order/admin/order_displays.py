@@ -29,6 +29,7 @@ from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.admin.order_helpers import OrderAdminHelpers
 from order.admin.variants import MYDATA_STATUS_VARIANT
 from order.checkout.attribution import source_label
+from order.checkout.google_ads_context import order_click_id
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.lifecycle.follow_up import (
     follow_up_days,
@@ -74,6 +75,16 @@ def _attribution_field(field: str, description):
 
     _field.__name__ = f"attribution_{field}"
     return _field
+
+
+#: The read-only fields of the ad click, on the form only when the order
+#: holds one.
+CLICK_ID_FIELDS = ("ad_click_id", "ad_click_id_type", "ad_click_id_saved")
+CLICK_ID_LABELS = (
+    _("Ad click ID"),
+    _("Ad click ID type"),
+    _("Ad click ID saved"),
+)
 
 
 class OrderDisplaysMixin(OrderAdminHelpers):
@@ -319,6 +330,21 @@ class OrderDisplaysMixin(OrderAdminHelpers):
     attribution_landing_path = _attribution_field(
         "landing_path", _("Landing page")
     )
+
+    @admin.display(description=CLICK_ID_LABELS[0])
+    def ad_click_id(self, obj):
+        click = order_click_id(obj.metadata)
+        return click.value if click else None
+
+    @admin.display(description=CLICK_ID_LABELS[1])
+    def ad_click_id_type(self, obj):
+        click = order_click_id(obj.metadata)
+        return click.kind if click else None
+
+    @admin.display(description=CLICK_ID_LABELS[2])
+    def ad_click_id_saved(self, obj):
+        click = order_click_id(obj.metadata)
+        return format_dt(click.saved_at) if click else None
 
     @display(description=_("Payment Method"), ordering="pay_way__provider_code")
     def payment_method_label(self, obj):

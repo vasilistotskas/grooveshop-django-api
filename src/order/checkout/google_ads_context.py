@@ -11,15 +11,20 @@ no id: the context then holds the consent alone, and the order is matched by
 the hashed email and phone when ``ad_user_data`` was granted.
 
 Stored on ``order.metadata['google_ads']`` beside ``metadata['ga4']`` and as
-personal data (``Order.PERSONAL_METADATA``: a click id identifies a visit).
-``google_ads_dm.services`` is the reader.
+personal data (``Order.PERSONAL_METADATA``: a click id identifies a visit),
+with the time the order saved it (``saved_at``: the browser's own capture
+time is not sent). ``google_ads_dm.services`` and the order admin read it.
 
 .. _Data Manager API: https://developers.google.com/data-manager/api/devguides/events/google-ads/online/send-events
 """
 
 from __future__ import annotations
 
-from typing import NotRequired, TypedDict
+from collections.abc import Mapping
+from datetime import datetime
+from typing import Any, NamedTuple, NotRequired, TypedDict
+
+from django.utils import timezone
 
 #: Google's click identifiers are URL-safe: letters, digits, ``_`` and ``-``.
 #: Anything else in the field is a corrupted value, refused. ``[...]``, never
@@ -44,3 +49,41 @@ class GoogleAdsContext(TypedDict):
     wbraid: NotRequired[str]
     ad_user_data: bool
     ad_personalization: bool
+
+
+class ClickId(NamedTuple):
+    """The click an order stored."""
+
+    #: ``gclid``, ``gbraid`` or ``wbraid``.
+    kind: str
+    value: str
+    saved_at: datetime | None
+
+
+def stored_context(context: GoogleAdsContext) -> dict[str, Any]:
+    """What ``order.metadata['google_ads']`` holds for a validated request."""
+    return {**context, "saved_at": timezone.now().isoformat()}
+
+
+def click_identifier(context: Mapping[str, Any]) -> dict[str, str]:
+    """The one click of *context*: the first of ``gclid``, ``gbraid``,
+    ``wbraid`` it holds, else none."""
+    for key in CLICK_ID_KEYS:
+        if key in context:
+            return {key: context[key]}
+    return {}
+
+
+def order_click_id(metadata: Mapping[str, Any]) -> ClickId | None:
+    """The click id in an order's ``metadata``, or ``None``: no ad consent,
+    no ad click, or erased. ``saved_at`` is ``None`` on an order whose
+    context was saved without the time."""
+    context = metadata.get("google_ads", {})
+    for kind, value in click_identifier(context).items():
+        saved_at = context.get("saved_at")
+        return ClickId(
+            kind,
+            value,
+            datetime.fromisoformat(saved_at) if saved_at else None,
+        )
+    return None

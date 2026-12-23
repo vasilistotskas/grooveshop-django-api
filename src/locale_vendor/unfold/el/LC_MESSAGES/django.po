@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: grooveshop-django-api (django-unfold)\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-02 08:54+0200\n"
+"POT-Creation-Date: 2026-12-23 01:38+0200\n"
 "PO-Revision-Date: 2026-10-01 00:00+0000\n"
 "Last-Translator: \n"
 "Language-Team: Greek\n"
@@ -19,6 +19,23 @@ msgstr "Επιλογή εγγραφής"
 
 msgid "Invalid filter has been entered."
 msgstr "Έχει εισαχθεί μη έγκυρο φίλτρο."
+
+msgid "Dataset not found. No action performed."
+msgstr "Το σύνολο δεδομένων δεν βρέθηκε. Δεν εκτελέστηκε καμία ενέργεια."
+
+msgid "Select value"
+msgstr "Επιλογή τιμής"
+
+#, python-brace-format
+msgid ""
+"Field <strong class=\"font-semibold\">{field_name}</strong> is not an "
+"autocomplete field. Please add it to the `autocomplete_fields` list."
+msgstr ""
+"Το πεδίο <strong class=\"font-semibold\">{field_name}</strong> δεν είναι "
+"πεδίο αυτόματης συμπλήρωσης. Προσθέστε το στη λίστα `autocomplete_fields`."
+
+msgid "You can not create nested object without parent"
+msgstr "Δεν μπορείτε να δημιουργήσετε εμφωλευμένο αντικείμενο χωρίς γονικό"
 
 msgid "Collapse"
 msgstr "Σύμπτυξη"
@@ -380,23 +397,6 @@ msgstr ""
 "href=\"{}\" class=\"text-primary-600 dark:text-primary-500\">αυτή τη "
 "φόρμα</a>."
 
-msgid "Dataset not found. No action performed."
-msgstr "Το σύνολο δεδομένων δεν βρέθηκε. Δεν εκτελέστηκε καμία ενέργεια."
-
-msgid "Select value"
-msgstr "Επιλογή τιμής"
-
-#, python-brace-format
-msgid ""
-"Field <strong class=\"font-semibold\">{field_name}</strong> is not an "
-"autocomplete field. Please add it to the `autocomplete_fields` list."
-msgstr ""
-"Το πεδίο <strong class=\"font-semibold\">{field_name}</strong> δεν είναι "
-"πεδίο αυτόματης συμπλήρωσης. Προσθέστε το στη λίστα `autocomplete_fields`."
-
-msgid "You can not create nested object without parent"
-msgstr "Δεν μπορείτε να δημιουργήσετε εμφωλευμένο αντικείμενο χωρίς γονικό"
-
 msgid "Run"
 msgstr "Εκτέλεση"
 
@@ -411,8 +411,8 @@ msgid ""
 "related objects, but your account doesn't have permission to delete the "
 "following types of objects:"
 msgstr ""
-"Η διαγραφή του αντικειμένου %(object_name)s “%(escaped_object)s” θα είχε "
-"ως αποτέλεσμα τη διαγραφή συσχετισμένων αντικειμένων, αλλά ο λογαριασμός σας "
+"Η διαγραφή του αντικειμένου %(object_name)s “%(escaped_object)s” θα είχε ως "
+"αποτέλεσμα τη διαγραφή συσχετισμένων αντικειμένων, αλλά ο λογαριασμός σας "
 "δεν έχει δικαίωμα διαγραφής των ακόλουθων τύπων αντικειμένων:"
 
 #, python-format
@@ -420,8 +420,9 @@ msgid ""
 "Deleting the %(object_name)s “%(escaped_object)s” would require deleting the"
 " following protected related objects:"
 msgstr ""
-"Η διαγραφή του αντικειμένου %(object_name)s “%(escaped_object)s” θα απαιτούσε "
-"τη διαγραφή των ακόλουθων προστατευμένων συσχετισμένων αντικειμένων:"
+"Η διαγραφή του αντικειμένου %(object_name)s “%(escaped_object)s” θα "
+"απαιτούσε τη διαγραφή των ακόλουθων προστατευμένων συσχετισμένων "
+"αντικειμένων:"
 
 #, python-format
 msgid ""
@@ -429,8 +430,8 @@ msgid ""
 "All of the following related items will be deleted:"
 msgstr ""
 "Θέλετε σίγουρα να διαγράψετε το αντικείμενο «%(object_name)s» "
-"“%(escaped_object)s”; Όλα τα παρακάτω συσχετισμένα αντικείμενα θα διαγραφούν "
-"επίσης:"
+"“%(escaped_object)s”; Όλα τα παρακάτω συσχετισμένα αντικείμενα θα διαγραφούν"
+" επίσης:"
 
 msgid "Welcome back to"
 msgstr "Καλώς ήρθατε ξανά στο"
@@ -530,6 +531,11 @@ msgstr "Πατήστε για λήψη"
 
 msgid "Go back"
 msgstr "Επιστροφή"
+
+msgid "Please correct the error below."
+msgid_plural "Please correct the errors below."
+msgstr[0] "Διορθώστε το παρακάτω σφάλμα."
+msgstr[1] "Διορθώστε τα παρακάτω σφάλματα."
 
 msgid "Previous"
 msgstr "Προηγούμενη"

@@ -3,6 +3,14 @@
 
 
 
+## v3.330.1 (2026-12-23)
+
+### Bug fixes
+
+* fix(user): purge a removed profile photo from the edge once no copy of it can live (#1231)
+
+Closes vasilistotskas/grooveshop-media-stream#114 ([`dac7619`](https://github.com/vasilistotskas/grooveshop-django-api/commit/dac7619d1c74a02edb187318a8c7d751be339d58))
+
 ## v3.330.0 (2026-12-23)
 
 ### Features

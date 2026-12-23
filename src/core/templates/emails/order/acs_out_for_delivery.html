@@ -1,31 +1,31 @@
 {% extends "emails/base/email_base.html" %}
 {% load i18n %}
 
-{% block email_title %}Το δέμα σας είναι καθ' οδόν - {{ SITE_NAME }}{% endblock %}
+{% block email_title %}{% trans "Your parcel is on its way" %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
 <div style="background: linear-gradient(135deg, #2563eb 0%, rgba(37, 99, 235, 0.15) 100%); padding: 32px 24px; text-align: center; border-radius: 8px; margin-bottom: 24px;">
-    <h2 style="color: white; font-size: 28px; margin: 0 0 12px 0;">Το δέμα σας είναι καθ' οδόν!</h2>
-    <p style="color: white; font-size: 16px; margin: 0;">Ο μεταφορέας θα επικοινωνήσει σύντομα</p>
+    <h2 style="color: white; font-size: 28px; margin: 0 0 12px 0;">{% trans "Your parcel is on its way!" %}</h2>
+    <p style="color: white; font-size: 16px; margin: 0;">{% trans "The carrier will be in touch shortly" %}</p>
 </div>
 
-<h1>Παράδοση σήμερα</h1>
-<p>Χαρούμενοι να σας ενημερώσουμε ότι η παραγγελία σας #{{ order.id }} είναι σε διανομή και αναμένεται να παραδοθεί σήμερα.</p>
+<h1>{% trans "Delivery today" %}</h1>
+<p>{% blocktrans with order_id=order.id %}We are happy to tell you that your order #{{ order_id }} is out for delivery and should arrive today.{% endblocktrans %}</p>
 
 <div class="email-card">
-    <h2>Στοιχεία αποστολής</h2>
+    <h2>{% trans "Shipment details" %}</h2>
     <p>
-        <strong>Κατάσταση:</strong>
+        <strong>{% trans "Status" %}:</strong>
         <span style="display: inline-block; padding: 6px 12px; font-weight: bold; border-radius: 4px; background-color: #dbeafe; color: #1d4ed8;">
-            Σε διανομή
+            {% trans "Out for delivery" %}
         </span>
     </p>
-    <p><strong>Μεταφορέας:</strong> ACS Courier</p>
+    <p><strong>{% trans "Carrier" %}:</strong> ACS Courier</p>
     <p class="text-bold" style="font-size: 1.1em; margin: 15px 0;">
-        <strong>Αριθμός voucher:</strong> {{ voucher_no }}
+        <strong>{% trans "Voucher number" %}:</strong> {{ voucher_no }}
     </p>
 
-    <h3>Διεύθυνση παράδοσης</h3>
+    <h3>{% trans "Delivery address" %}</h3>
     <p>
         {{ order.first_name }} {{ order.last_name }}<br>
         {{ order.street }} {{ order.street_number }}<br>{% if order.address_line_2 %}
@@ -34,31 +34,15 @@
     </p>
 </div>
 
-<p class="mt-3">Μπορείτε να παρακολουθήσετε την αποστολή σας με τον αριθμό voucher στον ιστότοπο της ACS Courier.</p>
+<p class="mt-3">{% trans "You can track your shipment with the voucher number on the ACS Courier website." %}</p>
 
 <div class="text-center mt-3 mb-3">
-    <a href="{{ order_url }}" class="email-button">Δείτε την παραγγελία σας</a>
+    <a href="{{ order_url }}" class="email-button">{% trans "View your order" %}</a>
 </div>
 
-<p>Αν έχετε οποιαδήποτε απορία σχετικά με την αποστολή σας, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας.</p>
+<p>{% trans "If you have any questions about your shipment, please contact our customer service." %}</p>
 
 <p class="mt-3">
-    <strong>Ευχαριστούμε που επιλέξατε {{ SITE_NAME }}!</strong>
+    <strong>{% blocktrans with site_name=SITE_NAME %}Thank you for choosing {{ site_name }}!{% endblocktrans %}</strong>
 </p>
-{% endblock %}
-
-{% block email_footer %}
-<p class="text-bold">{{ SITE_NAME }}</p>
-{% if INFO_EMAIL %}
-<p>
-    Ερωτήσεις;
-    <a href="mailto:{{ INFO_EMAIL }}">Επικοινωνήστε μαζί μας</a>
-</p>
-{% endif %}
-<p class="text-muted">
-    &copy; {% now "Y" %} {{ SITE_NAME }}. Με επιφύλαξη παντός δικαιώματος.
-</p>
-<div class="social-links">
-    <a href="{{ SITE_URL }}">Επισκεφθείτε τον ιστότοπό μας</a>
-</div>
 {% endblock %}

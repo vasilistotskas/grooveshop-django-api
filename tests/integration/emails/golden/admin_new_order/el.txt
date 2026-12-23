@@ -1,30 +1,30 @@
-New order placed — #900001
+Νέα παραγγελία — #900001
 
-A new order has just been placed on Acme Gadgets.
+Μόλις καταχωρήθηκε νέα παραγγελία στο Acme Gadgets. Δείτε τα στοιχεία παρακάτω και προχωρήστε όπου χρειάζεται.
 
-ORDER
-  Order ID:        #900001
-  Placed:          14/03/2026 12:30 μμ.
-  Status:          PROCESSING
-  Payment status:  PENDING
-  Payment method:  Τραπεζική μεταφορά
-  Total:           87,90 €
+Παραγγελία
+  Αριθμός παραγγελίας: #900001
+  Καταχώριση: 14/03/2026 12:30 μμ.
+  Κατάσταση: Σε επεξεργασία
+  Κατάσταση πληρωμής: Εκκρεμεί
+  Τρόπος πληρωμής: Τραπεζική μεταφορά
+  Σύνολο: 87,90 €
 
-CUSTOMER
+Πελάτης
   Maria Papadopoulou <customer@example.test>
-  Phone:           +302101234567
+  Τηλέφωνο: +302101234567
 
-SHIPPING ADDRESS
+Διεύθυνση αποστολής
   Ermou 12
   Athens, 10563
   Ελλάδα
 
-ITEMS
+Είδη
   Ασύρματα ακουστικά — 1 x 20,00 € = 20,00 €
   Φορτιστής επαφής — 2 x 31,50 € = 63,00 €
 
-  Subtotal: 83,00 €
-  Shipping: 4,90 €
-  Total:    87,90 €
+  Υποσύνολο: 83,00 €
+  Μεταφορικά: 4,90 €
+  Σύνολο: 87,90 €
 
-This email is operational; staff only.
+Λειτουργικό email, μόνο για το προσωπικό.

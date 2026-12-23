@@ -58,11 +58,17 @@ structured log line (`email_type`, `status`, `reason`).
 
 The language is the recipient's. The resolvers state it: `customer_of`
 (an `Order` or a `UserAccount`: its own `language_code`, else the account's,
-else the store's), `store_operators` (the store's), `platform_operators`
+else the store's), the gift card types (the language the card was bought in,
+`GiftCardPurchase.language_code`, else the buyer's, else the store's; a card
+staff issued, its account's), `store_operators` (the store's), `platform_operators`
 (`settings.LANGUAGE_CODE`). `store_operators` is the bound tenant's
 `contact_email` then `owner_email` and nothing else: a store with neither
 has nobody to write to, and `settings.ADMINS` is never used for it. When
 both exist and differ, each gets its own mail.
+
+A template says nothing outside translation tags, and no recorded English
+email carries Greek
+(`tests/unit/emails/test_templates_speak_the_recipients_language.py`).
 
 ### Sender
 

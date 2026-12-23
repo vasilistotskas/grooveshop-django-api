@@ -1,0 +1,10 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+el:
+  title: Τα email γράφονται πλέον στη γλώσσα του παραλήπτη
+  body: Τα email «ξανά διαθέσιμο», μείωσης τιμής και «σε διανομή» ACS πήγαιναν στα ελληνικά και στους αγγλόφωνους, και οι ειδοποιήσεις νέας παραγγελίας και αμφισβήτησης στα αγγλικά. Οι δωροκάρτες ακολουθούν τη γλώσσα της αγοράς.
+en:
+  title: Emails are now written in the recipient's language
+  body: The back-in-stock, price-drop and ACS out-for-delivery emails reached English shoppers in Greek, and the new-order and dispute alerts were English only. Gift card emails follow the language the card was bought in.

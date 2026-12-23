@@ -1,7 +1,7 @@
 {% extends "emails/base/email_base.html" %}
 {% load i18n %}
 
-{% block email_title %}Dispute - Order #{{ order.id }} - {{ SITE_NAME }}{% endblock %}
+{% block email_title %}{% blocktrans with order_id=order.id %}Dispute - Order #{{ order_id }}{% endblocktrans %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
 {% if lost %}
@@ -10,38 +10,36 @@
 <p>{% if chargeback %}{% trans "The dispute closed against you and the money was taken back. It is recorded as a chargeback on the order's payment ledger, so it can no longer be refunded. The order status and payment status have NOT been changed." %}{% else %}{% trans "The dispute closed against you and the money was taken back. Nothing was left on the payment to record as a chargeback, so the payment ledger is unchanged. The order status and payment status have NOT been changed." %}{% endif %}</p>
 {% if chargeback %}<p>{% trans "Open the order and use Settle chargeback (goods) to say whether the goods came back or were never delivered: if they did, the receipt is credited, and the order stays on the dashboard until you decide." %}</p>{% endif %}
 {% else %}
-<h1>{{ provider_name }} dispute opened — Order #{{ order.id }}</h1>
+<h1>{% blocktrans with order_id=order.id provider=provider_name %}{{ provider }} dispute opened — Order #{{ order_id }}{% endblocktrans %}</h1>
 
-<p>A {{ provider_name }} dispute has been opened against this order. The order
-status has NOT been changed automatically — please review the dispute
-in the {{ provider_name }} dashboard and decide whether to accept or contest it.</p>
+<p>{% blocktrans with provider=provider_name %}A {{ provider }} dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the {{ provider }} dashboard and decide whether to accept or contest it.{% endblocktrans %}</p>
 {% endif %}
 
 <div class="email-card" style="border-left: 4px solid #dc2626;">
-    <h2>Dispute</h2>
-    <p><strong>Dispute ID:</strong> <code>{{ dispute_id }}</code></p>
-    <p><strong>Reason:</strong> {{ reason|default:"unknown" }}</p>
+    <h2>{% trans "Dispute" %}</h2>
+    <p><strong>{% trans "Dispute ID" %}:</strong> <code>{{ dispute_id }}</code></p>
+    <p><strong>{% trans "Reason" %}:</strong> {% if reason %}{{ reason }}{% else %}{% trans "unknown" %}{% endif %}</p>
     {% if chargeback %}
     <p><strong>{% trans "Chargeback" %}:</strong> {{ chargeback.amount }}</p>
     {% endif %}
-    <p><strong>Order:</strong> #{{ order.id }}</p>
-    <p><strong>Customer:</strong> {{ order.first_name }} {{ order.last_name }} &lt;{{ order.email }}&gt;</p>
+    <p><strong>{% trans "Order" %}:</strong> #{{ order.id }}</p>
+    <p><strong>{% trans "Customer" %}:</strong> {{ order.first_name }} {{ order.last_name }} &lt;{{ order.email }}&gt;</p>
     {% if order.payment_id %}
-    <p><strong>Payment reference:</strong> <code>{{ order.payment_id }}</code></p>
+    <p><strong>{% trans "Payment reference" %}:</strong> <code>{{ order.payment_id }}</code></p>
     {% endif %}
-    <p><strong>Order placed:</strong> {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
-    <p><strong>Order total:</strong> {{ order.calculate_order_total_amount }}</p>
+    <p><strong>{% trans "Order placed" %}:</strong> {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+    <p><strong>{% trans "Order total" %}:</strong> {{ order.calculate_order_total_amount }}</p>
 </div>
 
 {% if not lost %}
-<p class="mt-3">Next steps:</p>
+<p class="mt-3">{% trans "Next steps" %}:</p>
 <ul>
-    <li>Open the {{ provider_name }} dashboard, find dispute <code>{{ dispute_id }}</code>.</li>
-    <li>Decide whether to submit evidence (contest) or accept the dispute.</li>
-    <li>Respond before the provider's deadline — defaults to 7 calendar days for chargebacks.</li>
-    <li>Update order metadata or status manually if you accept the dispute.</li>
+    <li>{% blocktrans with provider=provider_name %}Open the {{ provider }} dashboard and find the dispute:{% endblocktrans %} <code>{{ dispute_id }}</code></li>
+    <li>{% trans "Decide whether to submit evidence (contest) or accept the dispute." %}</li>
+    <li>{% trans "Respond before the provider's deadline — defaults to 7 calendar days for chargebacks." %}</li>
+    <li>{% trans "Update order metadata or status manually if you accept the dispute." %}</li>
 </ul>
 {% endif %}
 
-<p class="mt-3">This email is operational; staff only.</p>
+<p class="mt-3">{% trans "This email is operational; staff only." %}</p>
 {% endblock %}

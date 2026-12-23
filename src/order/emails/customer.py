@@ -442,7 +442,7 @@ def _dispute_notification(
     """The store's alert that a provider dispute opened, or (``lost``)
     closed against the store and was recorded as a chargeback."""
     order = dispute.order
-    reason = (order.metadata or {}).get("dispute_reason", "unknown")
+    reason = (order.metadata or {}).get("dispute_reason", "")
     chargeback = (
         order.payment_transactions.filter(
             kind=PaymentTransactionKind.CHARGEBACK,

@@ -1,33 +1,33 @@
-New order placed — #{{ order.id }}
+{% load i18n %}{% blocktrans with order_id=order.id %}New order placed — #{{ order_id }}{% endblocktrans %}
 
-A new order has just been placed on {{ SITE_NAME }}.
+{% blocktrans with site_name=SITE_NAME %}A new order has just been placed on {{ site_name }}. Review the details below and follow up if needed.{% endblocktrans %}
 
-ORDER
-  Order ID:        #{{ order.id }}
-  Placed:          {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}
-  Status:          {{ order.status }}
-  Payment status:  {{ order.payment_status }}
-{% if pay_way %}  Payment method:  {{ pay_way.display_name }}
-{% endif %}  Total:           {{ order.calculate_order_total_amount }}
+{% trans "Order" %}
+  {% trans "Order ID" %}: #{{ order.id }}
+  {% trans "Placed" %}: {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}
+  {% trans "Status" %}: {{ order.get_status_display }}
+  {% trans "Payment status" %}: {{ order.get_payment_status_display }}
+{% if pay_way %}  {% trans "Payment method" %}: {{ pay_way.display_name }}
+{% endif %}  {% trans "Total" %}: {{ order.calculate_order_total_amount }}
 
-CUSTOMER
+{% trans "Customer" %}
   {{ order.first_name }} {{ order.last_name }} <{{ order.email }}>
-{% if order.phone %}  Phone:           {{ order.phone }}
+{% if order.phone %}  {% trans "Phone" %}: {{ order.phone }}
 {% endif %}
-SHIPPING ADDRESS
+{% trans "Shipping address" %}
   {{ order.street }} {{ order.street_number }}{% if order.address_line_2 %}
   {{ order.address_line_2 }}{% endif %}
   {{ order.city }}, {{ order.zipcode }}
   {{ order.country }}
 
-ITEMS
+{% trans "Items" %}
 {% for item in items %}  {{ item.product_name }} — {{ item.quantity }} x {{ item.price }} = {{ item.total_price }}
 {% endfor %}
-  Subtotal: {{ order.total_price_items }}
-  Shipping: {{ order.shipping_price }}
-{% if order.discount_amount.amount > 0 %}  Discount: -{{ order.discount_amount }}
-{% endif %}{% if order.loyalty_discount.amount > 0 %}  Loyalty discount: -{{ order.loyalty_discount }}
-{% endif %}{% if order.gift_card_amount.amount > 0 %}  Gift card: -{{ order.gift_card_amount }}
-{% endif %}  Total:    {{ order.calculate_order_total_amount }}
+  {% trans "Subtotal" %}: {{ order.total_price_items }}
+  {% trans "Shipping" %}: {{ order.shipping_price }}
+{% if order.discount_amount.amount > 0 %}  {% trans "Discount" %}: -{{ order.discount_amount }}
+{% endif %}{% if order.loyalty_discount.amount > 0 %}  {% trans "Loyalty discount" %}: -{{ order.loyalty_discount }}
+{% endif %}{% if order.gift_card_amount.amount > 0 %}  {% trans "Gift card" %}: -{{ order.gift_card_amount }}
+{% endif %}  {% trans "Total" %}: {{ order.calculate_order_total_amount }}
 
-This email is operational; staff only.
+{% trans "This email is operational; staff only." %}

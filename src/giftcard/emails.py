@@ -54,14 +54,23 @@ def _purchase(purchase: GiftCardPurchase, env: RenderEnv) -> dict[str, Any]:
     return {"site": tenant_site_name(), "purchase": purchase}
 
 
+def _purchase_language(purchase: GiftCardPurchase) -> str:
+    """The language the card was bought in, else the buyer's, else the
+    store's."""
+    return purchase.language_code or get_user_language(purchase.buyer)
+
+
 def _card_recipient(card: GiftCard) -> list[Recipient]:
-    """The card's recipient, in the language of whoever issued it."""
+    """The card's recipient, in the language it was bought in; a card staff
+    issued in the language of the account it was issued to."""
     if not card.recipient_email:
         return []
     return [
         Recipient(
             address=card.recipient_email,
-            language=get_user_language(card.issued_to),
+            language=_purchase_language(card.purchase)
+            if card.purchase
+            else get_user_language(card.issued_to),
         )
     ]
 
@@ -72,7 +81,7 @@ def _buyer_recipient(purchase: GiftCardPurchase) -> list[Recipient]:
     return [
         Recipient(
             address=purchase.buyer_email,
-            language=get_user_language(purchase.buyer),
+            language=_purchase_language(purchase),
         )
     ]
 

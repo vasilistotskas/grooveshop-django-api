@@ -7,15 +7,39 @@ GitHub Actions (`.github/workflows/ci.yml`). The workflow starts on every pull r
 1. **Security Scan** — Trivy filesystem scan (HIGH/CRITICAL fail the job).
 2. **Code Quality** — Ruff format + lint, `ty check`, OpenAPI schema validation, and the committed `schema.yml` matching the code (structurally, via oasdiff).
 3. **Migration Check** — replays a deploy: migrates at the base commit, then runs the head's `makemigrations --check` and `migration_preflight`, then both django-tenants migration paths on top.
-4. **Testing** — 4 duration-balanced pytest shards (pytest-split, `.test_durations`), one xdist worker per runner vCPU, each on a copy of a database the shard builds once, against PostgreSQL 18 + Redis + Meilisearch, each uploading raw coverage data.
+4. **Testing** — 5 duration-balanced pytest shards (pytest-split; the **Test durations** job before them writes the times they split from, see [below](#how-the-shards-are-balanced)), one xdist worker per runner vCPU, each on a copy of a database the shard builds once, against PostgreSQL 18 + Redis + Meilisearch, each uploading raw coverage data.
 5. **Testing (multi-tenant lane)** — `tests_mt` serially with the real tenant router and middleware; its three store schemas are migrated at the same time (`mt_store_schemas` in `tests_mt/conftest.py`).
-6. **Coverage Gate** — combines the shard data and enforces `fail_under`; writes the line and branch percentages to the `coverage-figures` artifact; also merges the shards' test durations into the `test-durations` artifact (the refresh of `.test_durations`, `docs/testing.md`).
+6. **Coverage Gate** — combines the shard data and enforces `fail_under`; writes the line and branch percentages to the `coverage-figures` artifact; also merges the shards' test durations into the `test-durations` artifact, which later runs split from.
    - **Coverage figures** and **Coverage badge** (a push to `main` only): read `coverage-figures` from this run, or, when the push was already tested in its PR, from that PR run (`tested_in_pr.sh` reports its `run-id`), and draw the README badge through `.github/workflows/coverage-badge.yml`. That reusable workflow writes `coverage.svg` to the `badges` branch (only that file, with this run's `GITHUB_TOKEN`); the storefront, media-stream and the gateway call it too. No third-party service is involved: GitHub serves the file from `raw.githubusercontent.com`. Both jobs are `continue-on-error`, so a badge never turns `main` red (and so never holds up `release_target.sh`), and a badge from an older commit never replaces a newer one.
 7. **Release** — python-semantic-release (run from the locked dev group) cuts the version, changelog and GitHub release on `main`; its version commit also carries the re-locked `uv.lock` (`build_command` + `assets` in `pyproject.toml`), so `main` never holds a stale lock. The Docker image workflow triggers on the published release; a manual dispatch (a branch build) takes only a pre-release `image_tag` such as `v1.2.3-mt.1`, checked before any login or push, so it can never overwrite a release's tag. Nothing is built or published to PyPI — this is a deployed application, not a library.
 
 `.github/workflows/api-contract.yml` is separate: it calls the reusable `api-contract-check.yml`, which pairs the PR's documents with the release live in production and in staging (GitHub Deployments, recorded from the pods) and runs `api-contract/api-contract.sh`; the storefront and gateway PR checks call the same workflow. It always reports, so it is a required check; a PR that touches no contract document passes at once (`api-contract/pr-scope.sh` decides that, counting a renamed-from path as touched, and fails the check when the file list cannot be read or is shorter than the PR's `changed_files`). A storefront or gateway PR runs each environment's live Django release's own rules and oasdiff image, as the deploy gate does.
 
 `.github/workflows/whats-new.yml` is also separate: it calls the reusable `.github/workflows/whats-new-check.yml` on every pull request (`opened`, `edited`, `synchronize`, `reopened`) and push to `main`, running `scripts/whats_new_check.py --check-prs` and (on pull requests) `scripts/whats_new_declaration.py`. Keeping it out of `ci.yml` lets an edited PR body re-run the declaration check without cancelling the main test shards, and ensures the check runs on every pull request regardless of changed paths. See `docs/whats-new.md`.
+
+## How the shards are balanced
+
+pytest-split cuts the suite into contiguous blocks of equal time, so it needs each test's time on a CI runner. Nothing is committed and nothing has to be refreshed:
+
+1. Each shard records the tests it ran and uploads `test-durations-shard-<n>`. The Coverage Gate job merges them (`.github/scripts/merge_test_durations.py`) into the run's `test-durations` artifact, kept 90 days. It exists only when every shard passed.
+2. The **Test durations** job of the next runs takes the 9 newest of those artifacts and writes each test's median (`.github/scripts/recent_test_durations.py`). Only runs of this repository's own branches count, never a fork's. All shards of a run read that one file: shards that split from different times would run a test twice or not at all.
+
+The cuts move a little from run to run, so a test must not need something another file left behind on the shard (a Meilisearch index, for example).
+
+A test with no recorded time gets the average weight, so a new test costs balance, never correctness. When GitHub's API fails, the job fails and the gate is red: re-run it. When no run stored durations in the last 90 days, the job warns and every shard gets the same number of tests; a shard may then pass the 18 minute limit of its test step, so raise that limit for the one run that records the times again.
+
+Until December 2026 the times were a committed `.test_durations`, refreshed by hand. It was last refreshed on 11 November and on 23 December knew 15,615 of 25,826 tests. A bot commit would have kept it fresh too, but every refresh would be a 2.5 MB change on `main` that needs the ruleset's bypass and starts a run.
+
+**Why the median of 9 runs, and why five shards.** The runners differ more than the shards do: over 8 runs of 23 December the same tests took from 0.74 to 1.52 times their median, so one run's times mostly tell which machine was slow. Replaying the split over the 40 newest runs of that day gives, for the longest shard on a runner of middling speed, these minutes of tests (collection and start-up add about 1.5):
+
+| Split from | 4 shards, middle / worst | 5 shards, middle / worst |
+|---|---|---|
+| the newest run | 11.9 / 14.0 | 9.9 / 11.7 |
+| the median of 9 runs | 11.0 / 12.1 | 8.6 / 9.4 |
+
+With the speeds the runners showed that day, the longest of four balanced shards has a test step of 16.6 minutes in the middle case and 18.6 in the worst, past the limit; the longest of five has 13.1 and 14.3. So balance alone was not enough. A sixth shard would save about one more minute and cost another runner's 4 to 5 minutes of setup.
+
+To change the number of shards, change the matrix and the merge step's `--shards` in `ci.yml` together (`tests/unit/core/test_recent_test_durations.py` holds them equal). When one shard stays slow on every run, look at its longest file (`--durations` in its log), not at the split.
 
 ## The PostgreSQL image
 

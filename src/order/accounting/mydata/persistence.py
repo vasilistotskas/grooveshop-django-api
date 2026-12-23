@@ -6,6 +6,7 @@ silence, and its cancellation. Every write re-reads the row under its lock.
 from __future__ import annotations
 
 from dataclasses import replace
+from datetime import date
 from enum import Enum
 from typing import Any
 
@@ -161,8 +162,9 @@ class SendClaim(Enum):
     #: Its loss-of-connection stamp (``transmission_failed_at``) landed
     #: after the document was built: build it again from the row.
     STAMPED = "stamped"
-    #: Another sender began a send after this one read the row: read it
-    #: again, and look it up again, before building anything.
+    #: Another sender began a send after this one read the row, or AADE
+    #: answered one that it holds the document: read it again, and look it
+    #: up again, before building anything.
     ADVANCED = "advanced"
     #: The send the row records may still be running
     #: (``movement.send_in_flight``): send nothing now.
@@ -176,11 +178,13 @@ def persist_submission_intent(
     invoice_type: str,
     series: str,
     aa: int,
+    issue_date: date,
     config: MyDataConfig,
     movement: dict[str, Any] | None = None,
     verdict: MarkLookup | None = None,
 ) -> SendClaim:
-    """Lock + save the identity fields before the HTTP round-trip, and a
+    """Lock + save the identity fields before the HTTP round-trip (the issue
+    date among them: the uid holds it, and a return receipt's moves), and a
     receipt's movement indication with them (``Invoice.movement``, ``{}``
     for one sent plain), so the PDF registered after it prints what AADE
     received.
@@ -201,7 +205,8 @@ def persist_submission_intent(
     (``mydata_sent_at``), and this claim is a compare-and-set on it:
     another sender that began a send after *invoice* was read
     (``ADVANCED``) leaves this one to read the row and look it up again,
-    since its lookup (*verdict*) said nothing of that send. A send the row
+    since its lookup (*verdict*) said nothing of that send; so does AADE's
+    answer since that it holds the document (error 228). A send the row
     records that may still be running (``IN_FLIGHT``, before its deadline
     with no answer on record) is never sent over: a lookup cannot decide
     it yet. Otherwise the verdict settles the send the row recorded before
@@ -220,7 +225,10 @@ def persist_submission_intent(
         if locked.mydata_mark:
             _mirror_registration(invoice, locked)
             return SendClaim.REGISTERED
-        if locked.mydata_sent_at != invoice.mydata_sent_at:
+        if locked.mydata_sent_at != invoice.mydata_sent_at or (
+            locked.mydata_error_code == ERROR_DUPLICATE_UID
+            and invoice.mydata_error_code != ERROR_DUPLICATE_UID
+        ):
             return SendClaim.ADVANCED
         now = timezone.now()
         if send_in_flight(locked, at=now):
@@ -240,6 +248,7 @@ def persist_submission_intent(
         locked.mydata_invoice_type = invoice_type
         locked.mydata_series = series
         locked.mydata_aa = aa
+        locked.issue_date = issue_date
         locked.mydata_status = MyDataStatus.SUBMITTED
         if locked.mydata_submitted_at is None:
             locked.mydata_submitted_at = now
@@ -259,6 +268,7 @@ def persist_submission_intent(
             "mydata_invoice_type",
             "mydata_series",
             "mydata_aa",
+            "issue_date",
             "mydata_status",
             "mydata_submitted_at",
             "mydata_sent_at",
@@ -278,6 +288,7 @@ def persist_submission_intent(
     invoice.mydata_invoice_type = invoice_type
     invoice.mydata_series = series
     invoice.mydata_aa = aa
+    invoice.issue_date = issue_date
     invoice.mydata_status = MyDataStatus.SUBMITTED
     invoice.mydata_sent_at = locked.mydata_sent_at
     invoice.mydata_send_deadline = locked.mydata_send_deadline
@@ -298,17 +309,22 @@ def _mirror_registration(invoice: Any, locked: Any) -> None:
 
 
 def persist_success(
-    invoice: Any, row: ResponseRow, *, movement: dict[str, Any] | None = None
+    invoice: Any,
+    row: ResponseRow,
+    *,
+    uid: str,
+    issue_date: date,
+    movement: dict[str, Any] | None = None,
 ) -> None:
     """Record AADE's registration of the document as this send made it.
 
     The facts of the registered document are written whatever the row
-    holds: its MARK, AADE's codes, and the movement block this send
-    carried, which is what AADE now holds even if an overlapping sender
-    wrote another (a redated) block meanwhile. The status becomes CONFIRMED,
-    unless the row was canceled in myDATA since (a MARK recovered by a
-    lookup, then the cancel, while this answer was on its way): a
-    cancellation is never undone."""
+    holds: its MARK, AADE's codes, and the uid, issue date and movement
+    block this send carried, which is what AADE now holds even if an
+    overlapping sender wrote others (a redated document) meanwhile. The
+    status becomes CONFIRMED, unless the row was canceled in myDATA since (a
+    MARK recovered by a lookup, then the cancel, while this answer was on its
+    way): a cancellation is never undone."""
 
     with transaction.atomic():
         locked = (
@@ -318,6 +334,8 @@ def persist_success(
         )
         fields = [
             "mydata_mark",
+            "mydata_uid",
+            "issue_date",
             "mydata_authentication_code",
             "mydata_qr_url",
             "mydata_unanswered_since",
@@ -327,6 +345,8 @@ def persist_success(
             # A row registered already cleared its PDF then.
             _drop_the_unregistered_pdf(locked, fields)
         locked.mydata_mark = row.invoice_mark
+        locked.mydata_uid = uid
+        locked.issue_date = issue_date
         locked.mydata_authentication_code = row.authentication_code or ""
         locked.mydata_qr_url = row.qr_url or ""
         # AADE answered: no send of it is undecided any more.
@@ -348,6 +368,8 @@ def persist_success(
         locked.save(update_fields=fields)
     invoice.mydata_status = locked.mydata_status
     invoice.mydata_mark = row.invoice_mark
+    invoice.mydata_uid = uid
+    invoice.issue_date = issue_date
     invoice.mydata_qr_url = row.qr_url or ""
     if locked.keeps_pdf:
         invoice.document_file = locked.document_file.name or ""
@@ -508,7 +530,9 @@ def persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:
     (``qrCodeUrl``, when it lists one), and the movement's start as AADE
     holds it (``dispatchDate``): the send that registered it may not be
     the one whose block the row holds (one redated after an ``ABSENT``
-    lookup while an earlier send was still on its way). The listing
+    lookup while an earlier send was still on its way). The uid it was found
+    under is written with its MARK, and the issue date *invoice* had with
+    that uid, for the same reason. The listing
     carries no authentication code. A row that holds a MARK already
     (registered, or canceled in myDATA since) is left as it is."""
 
@@ -523,6 +547,8 @@ def persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:
             return
         locked.mydata_status = MyDataStatus.CONFIRMED
         locked.mydata_mark = registered.invoice_mark
+        locked.mydata_uid = registered.uid
+        locked.issue_date = invoice.issue_date
         locked.mydata_confirmed_at = timezone.now()
         locked.mydata_error_code = ""
         locked.mydata_error_message = ""
@@ -530,6 +556,8 @@ def persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:
         fields = [
             "mydata_status",
             "mydata_mark",
+            "mydata_uid",
+            "issue_date",
             "mydata_confirmed_at",
             "mydata_error_code",
             "mydata_error_message",

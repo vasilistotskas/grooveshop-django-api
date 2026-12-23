@@ -9375,6 +9375,10 @@ msgstr "MPN"
 msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
 msgstr "Το MYDATA_ENVIRONMENT πρέπει να είναι 'dev' (το δοκιμαστικό περιβάλλον της ΑΑΔΕ) ή 'prod'. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
 
+#, python-format
+msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+msgstr "Το MYDATA_REQUEST_TIMEOUT_SECONDS πρέπει να είναι από 1 έως %(most)s. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
+
 msgid "Machine-readable reason, e.g. gift_card_invalid"
 msgstr "Αιτία σε μηχαναγνώσιμη μορφή, π.χ. gift_card_invalid"
 
@@ -20591,6 +20595,9 @@ msgstr "Αναπάντητη αποστολή myDATA από"
 
 msgid "myDATA has no valid environment"
 msgstr "Το myDATA δεν έχει έγκυρο περιβάλλον"
+
+msgid "myDATA has no valid request timeout"
+msgstr "Το myDATA δεν έχει έγκυρο χρόνο αναμονής απάντησης"
 
 msgid "myDATA is enabled but its credentials are missing"
 msgstr "Το myDATA είναι ενεργό αλλά λείπουν τα διαπιστευτήριά του"

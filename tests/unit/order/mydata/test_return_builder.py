@@ -4,11 +4,13 @@ receives it (#1103).
 What the type takes is Table 6 of Α.1123/2024 Annex ΙΙ §14.1 (as replaced by
 Α.1233/2026) and the myDATA REST API v2.0.2: the receipt is linked through
 ``multipleConnectedMarks`` (a 10.2 takes no ``correlatedInvoices``), purpose
-6 is mandatory, and no line has a value.
+6 is mandatory, and no line has a value. AADE's sandbox refused a move purpose
+and the two addresses on the type (2026-12-23), so it states neither.
 """
 
 from __future__ import annotations
 
+from datetime import date
 from xml.etree.ElementTree import fromstring
 
 import pytest
@@ -16,6 +18,7 @@ from xmlschema import XMLSchemaValidationError
 
 from order.accounting.mydata.builder import build_return_xml
 from order.accounting.mydata.delivery_return import build_delivery_return_xml
+from order.accounting.mydata.uid import build_uid
 from order.accounting.mydata.validator import (
     validate_delivery_return,
     validate_invoice_doc,
@@ -40,9 +43,10 @@ def _return_receipt() -> ReturnReceipt:
     )
 
 
-def _build(receipt):
+def _build(receipt, *, issue_date: date | None = None):
     return build_return_xml(
         receipt,
+        issue_date=issue_date or receipt.issue_date,
         issuer_vat="123456789",
         issuer_country="GR",
         branch=0,
@@ -56,11 +60,6 @@ def _invoice(built):
 
 def _tags(element) -> list[str]:
     return [child.tag.split("}", 1)[-1] for child in element]
-
-
-def _place(header, tag: str) -> str:
-    element = header.find(f"{AADE_NS}otherDeliveryNoteHeader/{AADE_NS}{tag}")
-    return " ".join(child.text for child in element)
 
 
 def test_it_matches_aades_schema():
@@ -87,8 +86,6 @@ def test_the_header_names_the_receipt_and_why_the_goods_came_back():
         "aa",
         "issueDate",
         "invoiceType",
-        "movePurpose",
-        "otherDeliveryNoteHeader",
         "multipleConnectedMarks",
         "receivingNotePurpose",
     ]
@@ -96,8 +93,6 @@ def test_the_header_names_the_receipt_and_why_the_goods_came_back():
     assert header.find(f"{AADE_NS}series").text == f"GRVR-{year}"
     assert header.find(f"{AADE_NS}aa").text == "12"
     assert header.find(f"{AADE_NS}invoiceType").text == "10.2"
-    # Annex 8.14: 5 = «Επιστροφή».
-    assert header.find(f"{AADE_NS}movePurpose").text == "5"
     assert header.find(f"{AADE_NS}multipleConnectedMarks").text == str(
         RECEIPT_MARK
     )
@@ -107,11 +102,26 @@ def test_the_header_names_the_receipt_and_why_the_goods_came_back():
     assert built.movement is None
 
 
-def test_the_goods_travel_from_the_delivery_place_to_the_dispatch_point():
-    header = _invoice(_build(_return_receipt())).find(f"{AADE_NS}invoiceHeader")
+def test_one_numbered_last_year_keeps_the_series_of_its_number():
+    """Numbered on 31 December and first sent in January: a number of the new
+    year's series would be another return receipt's."""
+    receipt = _return_receipt()
+    receipt.issue_date = date(2027, 12, 31)
 
-    assert _place(header, "loadingAddress") == "Ερμού 10 10563 Αθήνα"
-    assert _place(header, "deliveryAddress") == "Τατοΐου 5 14561 Κηφισιά"
+    built = _build(receipt, issue_date=date(2028, 1, 1))
+
+    header = _invoice(built).find(f"{AADE_NS}invoiceHeader")
+    assert header.findtext(f"{AADE_NS}series") == "GRVR-2027"
+    assert header.findtext(f"{AADE_NS}issueDate") == "2028-01-01"
+    assert built.issue_date == date(2028, 1, 1)
+    assert built.uid == build_uid(
+        issuer_vat="123456789",
+        issue_date=date(2028, 1, 1),
+        branch=0,
+        invoice_type="10.2",
+        series="GRVR-2027",
+        aa=12,
+    )
 
 
 def test_the_parties_are_the_receipts():

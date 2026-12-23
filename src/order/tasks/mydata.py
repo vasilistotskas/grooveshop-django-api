@@ -32,7 +32,10 @@ from order.accounting.mydata import (
 from order.accounting.mydata import config as mydata_config
 from order.accounting.mydata.lookup import find_cancellation_mark
 from order.accounting.mydata.persistence import record_cancellation
-from order.accounting.mydata.types import ERROR_PICKUP_POINT_UNKNOWN
+from order.accounting.mydata.types import (
+    ERROR_ISSUE_DATE_NOT_TODAY,
+    ERROR_PICKUP_POINT_UNKNOWN,
+)
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
 from order.tasks import credit_receipts as credit_tasks
@@ -41,6 +44,12 @@ from order.tasks.returns import queue_unfinished_returns
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
+
+#: The refusals the sweep sends again by itself, so staff are told of each
+#: once and not at every try.
+_SENT_AGAIN_BY_THE_SWEEP = frozenset(
+    {ERROR_PICKUP_POINT_UNKNOWN, ERROR_ISSUE_DATE_NOT_TODAY}
+)
 
 
 def submit_document_to_mydata(task, order: Order, document):
@@ -97,7 +106,7 @@ def submit_document_to_mydata(task, order: Order, document):
             note=(
                 f"myDATA duplicate uid for {number}; automatic MARK "
                 "recovery failed — manual reconciliation required "
-                f"(uid={document.mydata_uid})"
+                f"(uid={document.mydata_uid}). myDATA said: {exc.message}"
             ),
         )
         return None
@@ -111,13 +120,14 @@ def submit_document_to_mydata(task, order: Order, document):
             exc.message,
         )
         noted_before = (
-            exc.code == refused_before == ERROR_PICKUP_POINT_UNKNOWN
+            exc.code == refused_before and exc.code in _SENT_AGAIN_BY_THE_SWEEP
         ) or (
             isinstance(exc, MyDataAuthError) and exc.message == message_before
         )
         if not noted_before:
-            # A pickup point still unknown, or credentials still refused,
-            # is noted once, not at every sweep that tries it again.
+            # A pickup point still unknown, a date AADE still refuses, or
+            # credentials still refused, is noted once, not at every sweep
+            # that tries it again.
             OrderHistory.log_note(
                 order=order,
                 note=f"myDATA rejected {number}: {exc.code} {exc.message}",

@@ -73,7 +73,6 @@ from order.accounting.mydata.types import (
     ITEM_CODE_MAX_LENGTH,
     ITEM_DESCRIPTION_MAX_LENGTH,
     MEASUREMENT_UNIT_PIECES,
-    MOVE_PURPOSE_RETURN,
     MOVE_PURPOSE_SALE,
     PAYMENT_METHOD_CASH,
     PAYMENT_METHOD_POS_CARD,
@@ -234,6 +233,7 @@ class BuiltInvoice:
     invoice_type: str
     series: str
     aa: int
+    issue_date: date
     #: The receipt's movement indication, persisted with the identity
     #: fields (``Invoice.movement``); ``None`` for a document without one.
     movement: ReceiptMovement | None = None
@@ -510,14 +510,16 @@ def build_credit_xml(
 def build_return_xml(
     receipt: Any,
     *,
+    issue_date: date,
     issuer_vat: str,
     issuer_country: str,
     branch: int,
     series_prefix: str,
 ) -> BuiltInvoice:
     """The ``InvoicesDoc`` for the return receipt (10.2) of a parcel that
-    came back undelivered: the movement its retail receipt declared, turned
-    round, with quantities and no value.
+    came back undelivered: the goods its retail receipt declared, with
+    quantities and no value. *issue_date* is the day it is sent, or the one
+    it was sent with (``service.return_issue_date``).
 
     What the type takes is Table 6 of Α.1123/2024 Annex ΙΙ §14.1 (as replaced
     by Α.1233/2026) and the myDATA REST API v2.0.2:
@@ -525,17 +527,17 @@ def build_return_xml(
     * the receipt is named in ``multipleConnectedMarks`` (column 47). A 10.2
       takes no ``correlatedInvoices`` (column 43 is "-" for it; the
       one-to-one link is the 10.1's, §15.1.1);
-    * ``receivingNotePurpose`` 6 is mandatory (§5.3, note 20), and so is a
-      ``movePurpose`` (column 18), here «Επιστροφή»;
-    * the goods went from the receipt's delivery address back to its
-      dispatch point (columns 17 and 27);
+    * ``receivingNotePurpose`` 6 is mandatory (§5.3, note 20);
+    * no ``movePurpose`` and no loading or delivery address, though the
+      table has them (columns 18, 17 and 27): AADE refuses both on this type
+      (error 205, its sandbox, 2026-12-23);
     * no dispatch date or time, ``isDeliveryNote`` or
       ``nonObligatedRecipient`` (all "-"), and none of the value columns,
       so no currency and no payment method;
     * every line is worth nothing, in VAT category 8 and classification
       category 3 with no E3 type (§11.2).
 
-    The goods, parties and addresses are the receipt's as AADE holds them
+    The goods and the parties are the receipt's as AADE holds them
     (``Invoice.movement``). The quantities are the ones the receipt declared,
     whatever was refunded since: the whole parcel came back.
     """
@@ -543,6 +545,7 @@ def build_return_xml(
     movement = ReceiptMovement.from_json(invoice.movement)
     identity = _identity(
         receipt,
+        issue_date=issue_date,
         invoice_type=INVOICE_TYPE_RETURN_RECEIPT,
         issuer_vat=issuer_vat,
         branch=branch,
@@ -556,9 +559,7 @@ def build_return_xml(
         issuer_country=issuer_country,
         branch=branch,
     )
-    header = _emit_header(invoice_el, receipt, identity)
-    SubElement(header, "movePurpose").text = str(MOVE_PURPOSE_RETURN)
-    _emit_places(header, loading=movement.delivery, delivery=movement.loading)
+    header = _emit_header(invoice_el, identity)
     SubElement(header, "multipleConnectedMarks").text = str(invoice.mydata_mark)
     SubElement(header, "receivingNotePurpose").text = str(
         RECEIVING_NOTE_PURPOSE_NOT_DELIVERED
@@ -608,11 +609,13 @@ class _Identity:
     invoice_type: str
     series: str
     aa: int
+    issue_date: date
 
 
 def _identity(
     document: Any,
     *,
+    issue_date: date,
     invoice_type: str,
     issuer_vat: str,
     branch: int,
@@ -624,8 +627,12 @@ def _identity(
     # edited between the first submission and a retry, defeating AADE's 228
     # duplicate-uid dedup. NOTE: ``branch`` also feeds the uid and is not
     # persisted, so it must not change between submit and resubmit.
-    issue_date: date = document.issue_date
-    series = document.mydata_series or f"{series_prefix}-{issue_date.year}"
+    # The series is of the year the row was numbered in (its own date until
+    # its first send), never of *issue_date*: a return receipt numbered in
+    # December and first sent in January would take a number of the new year.
+    series = (
+        document.mydata_series or f"{series_prefix}-{document.issue_date.year}"
+    )
     # ``aa`` is the per-year sequential integer its counter owns, baked into
     # the document number; reuse ``mydata_aa`` once pre-allocated.
     aa = document.mydata_aa or _derive_aa_from_document_number(
@@ -643,6 +650,7 @@ def _identity(
         invoice_type=invoice_type,
         series=series,
         aa=aa,
+        issue_date=issue_date,
     )
 
 
@@ -682,14 +690,12 @@ def _emit_parties(
     _emit_party_details(counterpart, movement.recipient)
 
 
-def _emit_header(
-    invoice_el: Element, document: Any, identity: _Identity
-) -> Element:
+def _emit_header(invoice_el: Element, identity: _Identity) -> Element:
     """The ``invoiceHeader`` up to its type; the caller appends the rest."""
     header = SubElement(invoice_el, "invoiceHeader")
     SubElement(header, "series").text = identity.series
     SubElement(header, "aa").text = str(identity.aa)
-    SubElement(header, "issueDate").text = document.issue_date.isoformat()
+    SubElement(header, "issueDate").text = identity.issue_date.isoformat()
     SubElement(header, "invoiceType").text = identity.invoice_type
     return header
 
@@ -725,6 +731,7 @@ def _build(
 ) -> BuiltInvoice:
     identity = _identity(
         document,
+        issue_date=document.issue_date,
         invoice_type=invoice_type,
         issuer_vat=issuer_vat,
         branch=branch,
@@ -751,7 +758,7 @@ def _build(
     # PDF field-list table orders things differently to the XSD, so
     # don't be fooled by docs — ``invoiceHeader`` must come BEFORE
     # ``paymentMethods`` (error 101 otherwise).
-    header = _emit_header(invoice_el, document, identity)
+    header = _emit_header(invoice_el, identity)
     SubElement(header, "currency").text = document.currency or "EUR"
     if movement is not None:
         _emit_movement(header, movement)
@@ -822,20 +829,12 @@ def _emit_movement(header: Element, movement: ReceiptMovement) -> None:
     not known when the receipt is issued."""
     SubElement(header, "dispatchDate").text = movement.dispatch_date.isoformat()
     SubElement(header, "movePurpose").text = str(MOVE_PURPOSE_SALE)
-    _emit_places(header, loading=movement.loading, delivery=movement.delivery)
+    other = SubElement(header, "otherDeliveryNoteHeader")
+    _emit_address(other, "loadingAddress", movement.loading)
+    _emit_address(other, "deliveryAddress", movement.delivery)
     SubElement(header, "isDeliveryNote").text = "true"
     # A consumer takes no part in the digital movement process.
     SubElement(header, "nonObligatedRecipient").text = "true"
-
-
-def _emit_places(
-    header: Element, *, loading: PostalAddress, delivery: PostalAddress
-) -> None:
-    """The ``otherDeliveryNoteHeader``: where the goods left from and where
-    they went."""
-    other = SubElement(header, "otherDeliveryNoteHeader")
-    _emit_address(other, "loadingAddress", loading)
-    _emit_address(other, "deliveryAddress", delivery)
 
 
 def _emit_party_details(party_el: Element, party: MovementParty) -> None:

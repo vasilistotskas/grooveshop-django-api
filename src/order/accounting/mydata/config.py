@@ -69,12 +69,24 @@ def validate_series_prefix_setting(value: object) -> bool:
     )
 
 
+#: The longest ``MYDATA_REQUEST_TIMEOUT_SECONDS`` a store may issue with. A
+#: send nobody answered is decided by a lookup made after its deadline
+#: (:attr:`MyDataConfig.send_window`: ``MYDATA_RETRY_AFTER_MINUTES`` and twice
+#: this), and the sweep, every 5 minutes, sends it again from
+#: ``MYDATA_RETRY_AFTER_MINUTES`` on, which begins a new deadline. With twice the
+#: timeout past those 5 minutes every try comes before the deadline of the one
+#: before it, so no lookup ever decides and the document is never registered.
+#: 120 seconds leave a minute between the two.
+REQUEST_TIMEOUT_MAX_SECONDS = 120
+
+
 class MyDataRequirement(StrEnum):
     """One condition of :meth:`MyDataConfig.is_ready`; a credential is
     named by its ``Tenant`` field."""
 
     ENABLED = "enabled"
     ENVIRONMENT = "environment"
+    REQUEST_TIMEOUT = "request_timeout"
     FHM_EXEMPTION_GROUND = "fhm_exemption_ground"
     USER_ID = "mydata_user_id"
     SUBSCRIPTION_KEY = "mydata_subscription_key"
@@ -125,13 +137,18 @@ class MyDataConfig:
 
     def unmet(self) -> list[MyDataRequirement]:
         """The conditions of :meth:`is_ready` this store does not meet, in
-        order: myDATA enabled, a known environment, the legal ground of its
+        order: myDATA enabled, a known environment, a request timeout within
+        ``REQUEST_TIMEOUT_MAX_SECONDS``, the legal ground of its
         ΦΗΜ exemption recorded (or only issuing to the sandbox), and its
         credentials populated. The store dashboard tells the merchant
         which ones are missing from this same list."""
         checks = (
             (MyDataRequirement.ENABLED, self.enabled),
             (MyDataRequirement.ENVIRONMENT, self.environment is not None),
+            (
+                MyDataRequirement.REQUEST_TIMEOUT,
+                0 < self.request_timeout_seconds <= REQUEST_TIMEOUT_MAX_SECONDS,
+            ),
             (
                 MyDataRequirement.FHM_EXEMPTION_GROUND,
                 self.fhm_exemption_ground or self.issues_to_sandbox_only,
@@ -149,18 +166,23 @@ class MyDataConfig:
         return not self.unmet()
 
     @property
+    def request_window(self) -> timedelta:
+        """How long one request to AADE lasts at most: :class:`MyDataClient`
+        gives up after ``request_timeout_seconds`` to connect and as long
+        again for AADE's answer to start."""
+        return timedelta(seconds=2 * self.request_timeout_seconds)
+
+    @property
     def send_window(self) -> timedelta:
         """How long after it began a send to AADE may still register: the
-        one rule for whether a send has ended. :class:`MyDataClient` gives
-        up after ``request_timeout_seconds`` to connect and as long again
-        for AADE's answer to start, and ``MYDATA_RETRY_AFTER_MINUTES``
-        past that is the margin in which nothing is concluded of it (AADE
+        one rule for whether a send has ended. The request itself takes
+        :attr:`request_window`, and ``MYDATA_RETRY_AFTER_MINUTES`` past
+        that is the margin in which nothing is concluded of it (AADE
         may finish a request whose client gave up, and its worker may still
         be recording the answer). Within it a send with no answer on record
         is in flight, and a lookup that finds nothing does not decide it."""
-        return timedelta(
-            seconds=2 * self.request_timeout_seconds,
-            minutes=settings.MYDATA_RETRY_AFTER_MINUTES,
+        return self.request_window + timedelta(
+            minutes=settings.MYDATA_RETRY_AFTER_MINUTES
         )
 
     def issues_automatically(self) -> bool:
@@ -220,7 +242,7 @@ def load_config() -> MyDataConfig:
         ),
         issuer_branch=int(store_setting("MYDATA_ISSUER_BRANCH") or 0),
         request_timeout_seconds=int(
-            store_setting("MYDATA_REQUEST_TIMEOUT_SECONDS") or 30
+            store_setting("MYDATA_REQUEST_TIMEOUT_SECONDS") or 0
         ),
     )
 

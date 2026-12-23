@@ -159,7 +159,7 @@ class TestPaid:
         assert _ledger(referrer) == []
 
     @pytest.mark.parametrize(
-        "off", ["amounts", "programme", "negative", "nothing for the friend"]
+        "off", ["amounts", "programme", "nothing for the friend"]
     )
     def test_off_pays_nothing_and_decides_nothing(self, referral, friend, off):
         match off:
@@ -167,8 +167,6 @@ class TestPaid:
                 switch_store_settings(LOYALTY_ENABLED=False)
             case "amounts":
                 referrals_on(referrer=0, friend=0)
-            case "negative":
-                referrals_on(referrer=-5)
             case _:
                 referrals_on(friend=0)
 

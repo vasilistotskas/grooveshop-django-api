@@ -173,6 +173,18 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d νομικές σελίδες σημάνθηκαν ως ελεγμένες."
 
 #, python-format
+msgid "%(count)d order was left out: it has no ad click ID."
+msgid_plural "%(count)d orders were left out: they have no ad click ID."
+msgstr[0] "%(count)d παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
+msgstr[1] "%(count)d παραγγελίες έμειναν εκτός: δεν έχουν αναγνωριστικό κλικ διαφήμισης."
+
+#, python-format
+msgid "%(count)d order was left out: its online payment has not been completed."
+msgid_plural "%(count)d orders were left out: their online payment has not been completed."
+msgstr[0] "%(count)d παραγγελία έμεινε εκτός: η online πληρωμή της δεν έχει ολοκληρωθεί."
+msgstr[1] "%(count)d παραγγελίες έμειναν εκτός: η online πληρωμή τους δεν έχει ολοκληρωθεί."
+
+#, python-format
 msgid "%(count)d parcel marked as dealt with."
 msgid_plural "%(count)d parcels marked as dealt with."
 msgstr[0] "%(count)d δέμα σημάνθηκε ως διευθετημένο."
@@ -1678,6 +1690,15 @@ msgstr "Δράστης"
 
 msgid "Actor email"
 msgstr "Email εκτελούντος"
+
+msgid "Ad click ID"
+msgstr "Αναγνωριστικό κλικ διαφήμισης"
+
+msgid "Ad click ID saved"
+msgstr "Πότε αποθηκεύτηκε το αναγνωριστικό κλικ"
+
+msgid "Ad click ID type"
+msgstr "Τύπος αναγνωριστικού κλικ"
 
 msgid "Add and edit products, categories and tags; a change customers would see waits until you confirm it in the store admin"
 msgstr "Προσθήκη και επεξεργασία προϊόντων, κατηγοριών και ετικετών· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει μέχρι να την επιβεβαιώσετε στο διαχειριστικό του καταστήματος"
@@ -5568,6 +5589,9 @@ msgstr "Εξαγωγή CSV"
 
 msgid "Export XLSX"
 msgstr "Εξαγωγή XLSX"
+
+msgid "Export ad click IDs (CSV)"
+msgstr "Εξαγωγή αναγνωριστικών κλικ (CSV)"
 
 #, python-format
 msgid "Export capped — refine filter to ≤ %(max)d rows"
@@ -12643,6 +12667,9 @@ msgstr "Αγορά"
 
 msgid "Purchase not found."
 msgstr "Η αγορά δεν βρέθηκε."
+
+msgid "Purchase time"
+msgstr "Ώρα αγοράς"
 
 msgid "Purchased in store"
 msgstr "Αγορά στο κατάστημα"

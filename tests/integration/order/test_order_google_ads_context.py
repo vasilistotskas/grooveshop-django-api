@@ -9,10 +9,12 @@ response carries it back.
 
 from __future__ import annotations
 
+from datetime import datetime
 from unittest.mock import patch
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
@@ -44,6 +46,13 @@ STORED = {
 pytestmark = [
     pytest.mark.usefixtures("checkout_legal_documents"),
 ]
+
+
+def _context(order: Order) -> dict:
+    """The stored context, without the time the order saved it."""
+    context = dict(order.metadata["google_ads"])
+    assert datetime.fromisoformat(context.pop("saved_at")) <= timezone.now()
+    return context
 
 
 @pytest.mark.django_db
@@ -110,7 +119,7 @@ class TestOrderGoogleAdsContext(APITestCase):
     def test_a_valid_context_is_stored_as_sent(self, *_mocks):
         response = self._post(googleAds=CONTEXT)
 
-        assert self._created(response).metadata["google_ads"] == STORED
+        assert _context(self._created(response)) == STORED
 
     def test_a_context_without_a_click_id_keeps_the_consent_alone(
         self, *_mocks
@@ -119,7 +128,7 @@ class TestOrderGoogleAdsContext(APITestCase):
 
         response = self._post(googleAds=context)
 
-        assert self._created(response).metadata["google_ads"] == {
+        assert _context(self._created(response)) == {
             "ad_user_data": True,
             "ad_personalization": False,
         }
@@ -147,7 +156,7 @@ class TestOrderGoogleAdsContext(APITestCase):
     def test_an_unknown_key_is_not_stored(self, *_mocks):
         response = self._post(googleAds={**CONTEXT, "email": "x@example.com"})
 
-        assert self._created(response).metadata["google_ads"] == STORED
+        assert _context(self._created(response)) == STORED
 
     def test_the_order_answer_never_carries_it_back(self, *_mocks):
         response = self._post(googleAds=CONTEXT)

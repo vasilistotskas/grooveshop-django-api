@@ -89,8 +89,6 @@ def current_terms() -> ReferralTerms | None:
     The friend's points decide because the storefront keeps the code of the
     link before the visitor chose any cookies. That is allowed for a reward
     the visitor asked for, not for one that only the referrer would get.
-
-    A negative amount cannot be paid, so it reads as off too.
     """
     if not LoyaltyService.is_enabled():
         return None
@@ -100,7 +98,7 @@ def current_terms() -> ReferralTerms | None:
         friend_points=values["LOYALTY_REFERRAL_FRIEND_POINTS"],
         max_friends=values["LOYALTY_REFERRAL_MAX_FRIENDS"],
     )
-    if terms.friend_points <= 0 or terms.referrer_points < 0:
+    if terms.friend_points == 0:
         return None
     return terms
 

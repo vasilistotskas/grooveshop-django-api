@@ -210,7 +210,7 @@ store admin), `PlatformAdminSite` (`src/admin/platform_site.py`, the
 control plane), `BaseModelAdmin` (`src/admin/base.py`), the dashboards
 (`src/admin/dashboard/`), the sidebar (`src/admin/navigation.py`) and the
 reports (`src/admin/reports.py`, `src/admin/turnover.py`,
-`src/admin/profit.py`). Read `docs/turnover-report.md` and
+`src/admin/turnover_receipts.py`, `src/admin/profit.py`). Read `docs/turnover-report.md` and
 `docs/profit-report.md`; the cross-service view is
 `grooveshop-docs/src/dev/django/admin.md`.
 

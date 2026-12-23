@@ -388,7 +388,8 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   pickup the sale can be undone and its receipt canceled as never used. A
   voucher created in the last days of a month whose parcel leaves in the
   next puts the receipt in myDATA's earlier month and the sale in the
-  report's later one.
+  report's later one; the report's "Receipts and months" section names each
+  such order.
 - **What stays.** An order no carrier takes keeps the plain receipt at
   SHIPPED, and SHIPPED issues nothing twice (`generate_invoice` returns the
   existing row). An order canceled after its parcel left, or whose goods

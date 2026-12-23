@@ -61,7 +61,7 @@ Returns
     (``REFUND_CREDIT``), a chargeback staff decided was for returned
     goods (in the month of the decision), and an order that closed unpaid
     after shipping (in the month it closed), whole: less what had already
-    gone back onto its gift card, and nothing given back later counts
+    been counted as returned, and nothing given back later counts
     again. Points restored are not
     counted: a loyalty redemption is a discount already taken off the
     sale. A refund is gross money, brought to net and VAT pro rata over
@@ -610,11 +610,26 @@ def _returns(
             gross_sum=Sum(F("net") + F("vat"), output_field=_MONEY),
         )
         .values_list("period", "net_sum", "gross_sum"),
-        # Less the part of it that had already gone back onto a gift card
-        # (nothing else can have: a refund needs money that was collected).
+        # Less what had already been counted as returned: value put back onto
+        # a gift card, and a lost dispute over a charge that was booked but
+        # did not match the order, so left it unpaid. A refund of such a
+        # charge settles the payment, and the order then never closes unpaid.
         _returned(
             onto_gift_cards.filter(
                 created_at__lt=F("order__closed_unpaid_at"),
+                order__closed_unpaid_at__gte=start,
+                order__closed_unpaid_at__lt=end,
+            ),
+            amount="amount",
+            when="order__closed_unpaid_at",
+            bucket=bucket,
+            sign=-1,
+        ),
+        _returned(
+            PaymentTransaction.objects.filter(
+                kind=PaymentTransactionKind.CHARGEBACK,
+                decision__goods_returned=True,
+                decision__decided_at__lt=F("order__closed_unpaid_at"),
                 order__closed_unpaid_at__gte=start,
                 order__closed_unpaid_at__lt=end,
             ),

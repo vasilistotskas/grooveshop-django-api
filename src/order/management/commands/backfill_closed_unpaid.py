@@ -1,9 +1,10 @@
-"""Stamp ``Order.closed_unpaid_at`` on the orders that closed unpaid.
+"""Stamp the orders that closed unpaid, and reopen the payments of open ones.
 
-Run it once after the release that added the column, when the last pod of the
-previous one has exited: that release keeps closing orders on the migrated
-schema without writing it (``order.closed_unpaid_backfill`` says how an order
-is read). Idempotent. ``--dry-run`` writes nothing and lists what it would.
+Run it after the release that added ``Order.closed_unpaid_at``, when the last
+pod of the previous one has exited: that release keeps closing orders without
+the stamp, and marking unpaid ones refunded, on the migrated schema
+(``order.closed_unpaid_backfill`` says how an order is read). Idempotent.
+``--dry-run`` writes nothing and lists what it would.
 """
 
 from __future__ import annotations
@@ -46,6 +47,9 @@ class Command(TenantCommandMixin, BaseCommand):
                     f"{len(found.closed)} orders; "
                     f"{len(found.miscounted)} were counted as sales again: "
                     f"{found.miscounted}; "
+                    f"{len(found.reopened)} payments back to pending: "
+                    f"{found.reopened}, of them delivered, check the "
+                    f"courier's payout: {found.delivered}; "
                     f"{len(found.unclear)} unclear, left as they are: "
                     f"{found.unclear}"
                 )

@@ -31,11 +31,18 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
-from order.models import Order, OrderHistory, PaymentTransaction, RefundAttempt
+from order.models import (
+    ChargebackDecision,
+    Order,
+    OrderHistory,
+    PaymentTransaction,
+    RefundAttempt,
+)
 from order.models.refund_attempt import RefundAttemptKind, RefundAttemptStatus
 from order.payments.offline_settlement import OfflineSettlementService
 from order.refunds.service import RefundService
 from order.reporting.turnover import Bucket, figures
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.discounts import snapshot_discounts
@@ -85,7 +92,10 @@ def _sent(paid_with: str = CASH_ONLY, *, card: bool = False) -> Order:
         )
         if card
         else courier_cash_order(
-            payment_status=PaymentStatus.PENDING, payment_id="", **fields
+            payment_status=PaymentStatus.PENDING,
+            payment_id="",
+            payment_method="",
+            **fields,
         )
     )
     order.items.create(
@@ -228,6 +238,27 @@ class TestTheSaleIsTakenBackWhole:
         [year] = figures(date(2026, 1, 1), date(2026, 12, 31), None)
         assert (year.turnover, year.net_vat) == (D(0), D(0))
 
+    def test_a_lost_dispute_from_before_is_not_taken_twice(self):
+        """A charge that did not match the order was booked and left it
+        unpaid; its dispute was decided as goods returned."""
+        order = _sent()
+        charge = PaymentTransactionFactory(order=order, amount=eur("100.00"))
+        lost = PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.CHARGEBACK,
+            amount=eur("100.00"),
+            charge=charge,
+        )
+        ChargebackDecision.objects.create(chargeback=lost, goods_returned=True)
+        ChargebackDecision.objects.filter(chargeback=lost).update(
+            decided_at=_at(4)
+        )
+
+        _came_back(order, 5)
+
+        assert _returns() == {4: D("100.00"), 5: D("24.00")}
+        assert _turnover() == D(0)
+
 
 class TestAPaidOrderIsRefundedAsBefore:
     @pytest.mark.parametrize(
@@ -276,6 +307,25 @@ class TestAPaidOrderIsRefundedAsBefore:
         )
 
         assert _fresh(order).payment_status == PaymentStatus.COMPLETED
+
+    def test_a_bank_transfer_after_a_gift_card_went_back(self):
+        order = _sent(GIFT)
+        order.pay_way = PayWayFactory(settlement=PaySettlement.OFFLINE_TRANSFER)
+        order.save(update_fields=["pay_way"])
+        order = _given_back(order, 4, "20.00")
+
+        OfflineSettlementService.confirm_offline_payment(
+            order,
+            amount=eur("74.00"),
+            reference="BANK-1",
+            confirmed_by="staff",
+        )
+
+        assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        assert _fresh(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        # The history says when it was paid (``settlements``).
+        assert OrderHistory.objects.settlements().filter(order=order).exists()
+        assert _turnover() == D("104.00")
 
 
 def _before_the_column(order: Order, **fields) -> Order:
@@ -328,6 +378,35 @@ class TestTheBackfill:
         assert found.closed == {}
         assert found.unclear == [refunded.pk, undated.pk]
         assert not Order.objects.filter(closed_unpaid_at__isnull=False).exists()
+
+    @pytest.mark.parametrize("sign", ["marked paid", "delivered"])
+    def test_one_whose_cash_may_have_been_collected_is_named(self, sign):
+        order = _sent(GIFT)
+        if sign == "delivered":
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.DELIVERED
+            )
+        order = _given_back(_came_back(order, 4), 6)
+        _before_the_column(
+            order,
+            payment_status=PaymentStatus.REFUNDED,
+            payment_method="acs_cod" if sign == "marked paid" else "",
+        )
+
+        found = backfill_closed_unpaid(apps)
+
+        assert (found.closed, found.unclear) == ({}, [order.pk])
+        assert _returns() == {6: D("50.00")}
+
+    def test_a_canceled_payment_is_stamped_also_after_a_delivery(self):
+        """The report already took this sale back: nothing changes in it."""
+        order = _sent()
+        OrderLifecycleService.update_order_status(order, OrderStatus.DELIVERED)
+        order = _before_the_column(_came_back(order, 4))
+
+        found = backfill_closed_unpaid(apps)
+
+        assert (found.closed, found.unclear) == ({order.pk: _at(4)}, [])
 
     def test_one_its_history_does_not_date_stays_where_it_was_reported(self):
         order = _before_the_column(
@@ -387,13 +466,82 @@ class TestTheBackfill:
 
         assert out.getvalue().strip() == (
             "Would stamp 1 orders; 1 were counted as sales again: "
-            f"[{order.pk}]; 0 unclear, left as they are: []"
+            f"[{order.pk}]; 0 payments back to pending: [], of them "
+            "delivered, check the courier's payout: []; "
+            "0 unclear, left as they are: []"
         )
         assert _fresh(order).closed_unpaid_at is None
 
         call_command("backfill_closed_unpaid", stdout=out)
 
         assert _fresh(order).closed_unpaid_at == _at(4)
+
+
+class TestAnOrderInTransitAtTheDeploy:
+    """Its gift card was given back under the release before, which marked
+    the payment refunded although the courier had not collected it."""
+
+    AMOUNTS = (("REFUNDED", "50.00"), ("PARTIALLY_REFUNDED", "20.00"))
+
+    @staticmethod
+    def _before(status: str, amount: str) -> Order:
+        order = _given_back(_sent(GIFT), 4, amount)
+        return _before_the_column(order, payment_status=status)
+
+    @pytest.mark.parametrize(("status", "amount"), AMOUNTS)
+    def test_the_payout_is_recorded_again(self, status, amount):
+        order = self._before(status, amount)
+
+        found = backfill_closed_unpaid(apps)
+
+        assert (found.reopened, found.delivered) == ([order.pk], [])
+        assert (found.closed, found.unclear) == ({}, [])
+        order = _fresh(order)
+        assert order.payment_status == PaymentStatus.PENDING
+        assert OfflineSettlementService.settle_cod_payment(
+            order, amount=eur("74.00"), provider="acs_cod", reference="V-3"
+        )
+        assert _fresh(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        assert _turnover() == D("124.00") - D(amount)
+
+    @pytest.mark.parametrize(("status", "amount"), AMOUNTS)
+    def test_a_parcel_that_comes_back_closes_unpaid(self, status, amount):
+        order = self._before(status, amount)
+        backfill_closed_unpaid(apps)
+
+        order = _came_back(order, 5)
+
+        assert order.closed_unpaid_at == _at(5)
+        assert _returns() == {4: D(amount), 5: D("124.00") - D(amount)}
+        assert _turnover() == D(0)
+
+    def test_a_delivered_one_is_named_for_its_payout(self):
+        order = self._before("REFUNDED", "50.00")
+        OrderLifecycleService.update_order_status(order, OrderStatus.DELIVERED)
+
+        found = backfill_closed_unpaid(apps)
+
+        assert (found.reopened, found.delivered) == ([order.pk], [order.pk])
+
+    def test_one_marked_paid_is_left_alone(self):
+        order = self._before("PARTIALLY_REFUNDED", "20.00")
+        Order.objects.filter(pk=order.pk).update(payment_method="acs_cod")
+
+        found = backfill_closed_unpaid(apps)
+
+        assert (found.reopened, found.unclear) == ([], [])
+        assert _fresh(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
+
+    def test_an_online_order_is_named_and_left(self):
+        order = self._before("REFUNDED", "50.00")
+        Order.objects.filter(pk=order.pk).update(
+            pay_way=PayWayFactory.create_online_payment()
+        )
+
+        found = backfill_closed_unpaid(apps)
+
+        assert (found.reopened, found.unclear) == ([], [order.pk])
+        assert _fresh(order).payment_status == PaymentStatus.REFUNDED
 
 
 class TestTheMigration(TestCase):
@@ -418,6 +566,20 @@ class TestTheMigration(TestCase):
             status=RefundAttemptStatus.SETTLED,
             amount=D("50.00"),
         )
+        in_transit = OldOrder.objects.create(
+            status="SHIPPED",
+            payment_status="REFUNDED",
+            amount_due=D("74.00"),
+            pay_way=before.get_model("pay_way", "PayWay").objects.create(
+                settlement=PaySettlement.COURIER_CASH
+            ),
+        )
+        before.get_model("order", "RefundAttempt").objects.create(
+            order=in_transit,
+            kind=RefundAttemptKind.STORED_VALUE,
+            status=RefundAttemptStatus.SETTLED,
+            amount=D("50.00"),
+        )
         paid = OldOrder.objects.create(
             status="COMPLETED",
             payment_status="COMPLETED",
@@ -435,6 +597,13 @@ class TestTheMigration(TestCase):
         assert moments == {
             refused.pk: _at(4),
             counted_again.pk: _at(5),
+            in_transit.pk: None,
             paid.pk: None,
         }
-        assert RefundAttempt.objects.count() == 1
+        assert (
+            after.get_model("order", "Order")
+            .objects.get(pk=in_transit.pk)
+            .payment_status
+            == "PENDING"
+        )
+        assert RefundAttempt.objects.count() == 2

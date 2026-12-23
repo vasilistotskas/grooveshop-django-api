@@ -25,8 +25,12 @@ BLOG_CONTRACT = ("blog", "0037_remove_shared_seo_fields")
 
 def _serving_before_blog_contract():
     loader = MigrationLoader(None, ignore_no_migrations=True)
+    # Without the leaves that need the contract applied: ``blog``'s own, and
+    # those of an app that depends on a later ``blog`` migration.
     nodes = [
-        node for node in loader.graph.leaf_nodes() if node[0] != "blog"
+        node
+        for node in loader.graph.leaf_nodes()
+        if BLOG_CONTRACT not in loader.graph.forwards_plan(node)
     ] + [("blog", "0036_copy_seo_into_translations")]
     state = loader.graph.make_state(
         nodes=nodes, at_end=True, real_apps=loader.unmigrated_apps

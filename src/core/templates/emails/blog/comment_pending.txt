@@ -1,0 +1,16 @@
+{% load i18n %}{% trans "A blog comment is waiting for approval" %}
+{{ SITE_NAME }}
+================================================================================
+
+{% trans "It stays hidden from readers until you approve it." %}
+
+{{ post_title }}
+{% trans "Customer" %}: {{ commenter }}
+{% trans "Comment" %}: {{ comment }}
+
+{% trans "See the comment in the admin" %}
+--------------------------------------------------------------------------------
+{{ admin_url }}
+
+================================================================================
+{{ SITE_NAME }}

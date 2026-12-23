@@ -115,8 +115,6 @@ class BlogAuthorViewSet(BaseModelViewSet):
         "updated_at",
         "user__first_name",
         "user__last_name",
-        "user__email",
-        "user__created_at",
         "website",
         # Annotated by ``BlogAuthorQuerySet.with_engagement``.
         "number_of_posts",
@@ -127,10 +125,6 @@ class BlogAuthorViewSet(BaseModelViewSet):
     # the author fields above would be wrong columns for that queryset.
     action_ordering = {"posts": BLOG_POST_ORDERING}
     search_fields = [
-        "user__first_name",
-        "user__last_name",
-        "user__email",
-        "user__username",
         "website",
         "translations__bio",
     ]

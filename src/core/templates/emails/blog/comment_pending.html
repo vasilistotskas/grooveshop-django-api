@@ -1,0 +1,19 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "A blog comment is waiting for approval" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% trans "A blog comment is waiting for approval" %}</h1>
+<p>{% trans "It stays hidden from readers until you approve it." %}</p>
+
+<div class="email-card">
+    <h2>{{ post_title }}</h2>
+    <p><strong>{% trans "Customer" %}:</strong> {{ commenter }}</p>
+    <p><strong>{% trans "Comment" %}:</strong><br>{{ comment|linebreaksbr }}</p>
+</div>
+
+<div class="text-center mt-3 mb-3">
+    <a href="{{ admin_url }}" class="email-button">{% trans "See the comment in the admin" %}</a>
+</div>
+{% endblock %}

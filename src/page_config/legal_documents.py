@@ -45,6 +45,7 @@ from page_config.legal_texts import (
     PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
+    TERMS_YOUTUBE_VIDEOS,
     TITLES,
 )
 
@@ -196,6 +197,11 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     ),
     LegalTextUpdate(
         revision=11, slug="privacy", sections=PRIVACY_ORDER_ATTRIBUTION
+    ),
+    # What YouTube asks of a site that shows its videos
+    # (grooveshop-django-api#1265).
+    LegalTextUpdate(
+        revision=12, slug=TERMS_SLUG, sections=TERMS_YOUTUBE_VIDEOS
     ),
 )
 """Every platform change to a legal document, oldest first.

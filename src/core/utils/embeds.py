@@ -67,7 +67,8 @@ class _YouTubeFrames(HTMLParser):
 
 def youtube_video_ids(html: str | None) -> list[str]:
     """The YouTube videos ``html`` embeds, each once, in reading order."""
-    if not html:
+    # A list reads every row's text here, and few hold a frame to parse for.
+    if not html or "<iframe" not in html.lower():
         return []
     parser = _YouTubeFrames()
     parser.feed(html)

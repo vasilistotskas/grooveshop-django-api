@@ -358,27 +358,6 @@ class ProductReviewFilterTest(APITestCase):
         all_count = ProductReview.objects.count()
         self.assertEqual(len(result_ids), all_count)
 
-        response = self.client.get(url, {"user_email": "john.doe"})
-        self.assertEqual(response.status_code, 200)
-        result_ids = [r["id"] for r in response.data["results"]]
-        expected_ids = [self.old_review.id, self.average_review.id]
-        for expected_id in expected_ids:
-            self.assertIn(expected_id, result_ids)
-
-        response = self.client.get(url, {"user_first_name": "Jane"})
-        self.assertEqual(response.status_code, 200)
-        result_ids = [r["id"] for r in response.data["results"]]
-        expected_ids = [self.recent_review.id, self.fourth_review.id]
-        for expected_id in expected_ids:
-            self.assertIn(expected_id, result_ids)
-
-        response = self.client.get(url, {"user_last_name": "Expert"})
-        self.assertEqual(response.status_code, 200)
-        result_ids = [r["id"] for r in response.data["results"]]
-        expected_ids = [self.prolific_review1.id, self.prolific_review2.id]
-        for expected_id in expected_ids:
-            self.assertIn(expected_id, result_ids)
-
     def test_time_based_filters(self):
         url = reverse("product-review-list")
 

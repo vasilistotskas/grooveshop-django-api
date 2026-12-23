@@ -231,3 +231,18 @@ class TestEveryFormatGoesThroughOneUnpipedPath:
 
         (cmd,) = captured
         assert not any(a.startswith("--compress") for a in cmd)
+
+
+def test_a_dump_leaves_out_the_rows_that_may_not_outlive_it():
+    """YouTube's data, which its policies allow 30 days: in every schema, and
+    the rows alone, so a restored database has the tables."""
+    command = Command()._build_pg_dump_command(
+        {"format": "custom", "compress": False}, Path("unit.dump")
+    )
+
+    assert [
+        argument for argument in command if argument.startswith("--exclude")
+    ] == [
+        "--exclude-table-data=*.videos_embeddedvideo",
+        "--exclude-table-data=*.blog_youtubevideo",
+    ]

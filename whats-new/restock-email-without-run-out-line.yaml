@@ -1,0 +1,10 @@
+kind: fixed
+area: marketing
+audience: staff
+feature: product_alerts
+el:
+  title: Οι ειδοποιήσεις «ξανά διαθέσιμο» δεν λένε πια ότι το απόθεμα τελειώνει
+  body: Το email και η ειδοποίηση στον λογαριασμό για ένα προϊόν που είναι ξανά διαθέσιμο δεν προσθέτουν πια ότι το απόθεμα μπορεί να εξαντληθεί, κάτι που το κατάστημα δεν είχε ελέγξει.
+en:
+  title: Back-in-stock messages no longer say the stock is running out
+  body: The email and the account notification for a product that is available again no longer add that it may sell out, a claim the store had not checked.

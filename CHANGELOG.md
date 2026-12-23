@@ -3,6 +3,88 @@
 
 
 
+## v3.336.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(product): the back-in-stock email no longer says stock may run out quickly
+
+The sentence pressed a shopper with a claim the store had not checked. Removed from the HTML and text templates; the recorded emails follow.
+
+Closes #1271 ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* fix(product): the back-in-stock notification no longer says the product may sell out
+
+The account notification for a favourited product made the same claim as the email. It now says only that the product is available again. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* fix(blog,product,user): the review findings on comment moderation
+
+Ownership is compared between customers only: staff are identified by the platform's accounts, so their ids are not a customer's. A reply's parent is quoted only when its approval, read after its text, still holds. The pending-comment and pending-review alerts carry their subject's title or name in the task's arguments, so a retry is the same delivery. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Documentation
+
+* docs(whats-new): hold the comment moderation entry for the storefront's message ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Features
+
+* feat(blog): comment moderation is a store setting, and lists filter on the item's own fields (#1275) ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* feat(blog): comment moderation as a per-store setting
+
+BLOG_COMMENTS_MODERATION_ENABLED (off by default) replaces the BLOG_COMMENT_AUTO_APPROVE environment variable. While it is on, a new comment or reply waits for approval, an owner's change to the text, post or parent of an approved comment sends it back to waiting, and staff are emailed once per entry (ops.comment_pending). A reply's parentComment no longer quotes a parent that is not approved.
+
+Refs #1059 ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Refactoring
+
+* refactor(api): list filters and search take the item's own fields
+
+The comment, post, author and review lists filter, search and order on their own content. Query parameters on account fields are removed from the filtersets and from schema.yml; no client sends them. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* refactor(api): the comment list filters on the comment itself
+
+Removes one more query parameter about an account from the comment list and from schema.yml; no client sends it. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+### Testing
+
+* test(blog): two stores choose comment moderation on their own ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+* test(blog,product): two overlapping edits email the staff once
+
+The update takes the row lock before it reads, so the second edit sees the first one's result. ([`20c7e2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20c7e2ab18ef890882a1b9a8abb0724e38cd7c23))
+
+## v3.335.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(videos): a store whose texts cannot be read no longer stops the refresh of the others ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* fix(pay_way): the description is a rich text, as both checkouts draw it ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Documentation
+
+* docs(videos): the staging dump names the two tables itself, and which privacy policies name YouTube ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Features
+
+* feat(videos): embedded YouTube videos follow YouTube's rules for sites that use its API (#1279) ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* feat(videos): every answer with a rich text says which of its YouTube videos are Made For Kids
+
+YouTube's developer policies (III.E.4.j) ask a site that uses its API to look up the Made For Kids status of every video it embeds. The new videos app finds the videos of every rich text and of the page builder, keeps the status beside the details, and serves both as embeddedVideos. A key Google refuses is an error from the first daily run. ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* feat(page_config): the terms and the privacy policy say what YouTube asks for its videos ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+* feat(core): no database dump holds YouTube's data ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Performance improvements
+
+* perf(order): an order's answer reads its lines' products once, whatever the lines ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
+### Testing
+
+* test(migrations): the preflight's serving release leaves out what needs the contract ([`a60ca0e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a60ca0e91379e5c9aa736e44e969526e82c63691))
+
 ## v3.334.0 (2026-12-23)
 
 ### Bug fixes

@@ -26,6 +26,13 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from tenant.enum import TenantMembershipRole
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 from user.factories.account import UserAccountFactory
 
 User = get_user_model()
@@ -77,6 +84,23 @@ def test_a_customer_with_a_verified_address_must_reauthenticate_first(
 
     assert response.status_code == status.HTTP_403_FORBIDDEN
     assert response.json()["code"] == "reauthentication_required"
+
+
+def test_staff_sharing_the_accounts_key_are_not_asked_to_reauthenticate():
+    # Staff ids come from the platform's accounts, so a store's customer can
+    # hold the same one; the confirmation is asked of the owner alone.
+    tenant = store_tenant("delete_staff")
+    previous = bind_store_tenant(tenant)
+    try:
+        staff = store_staff(tenant, role=TenantMembershipRole.ADMIN)
+        client = APIClient()
+        client.force_authenticate(user=staff)
+
+        response = _delete(client, staff)
+    finally:
+        unbind_store_tenant(previous)
+
+    assert response.status_code == status.HTTP_202_ACCEPTED
 
 
 ALLAUTH = "/_allauth/app/v1"

@@ -7,11 +7,13 @@ from rest_framework import serializers
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from product import tasks as product_tasks
+from product.emails import alert_product_name
 from product.enum.review import RateEnum, ReviewStatus
 from product.models.product import Product
 from product.models.review import COMMENT_MAX_LENGTH, ProductReview
 from product.serializers.product import ProductSerializer
 from tenant.celery import dispatch_on_commit
+from tenant.membership import is_store_staff
 from user.serializers.account import UserPublicSerializer
 
 User = get_user_model()
@@ -198,7 +200,10 @@ class ProductReviewWriteSerializer(
         if created or resubmitted:
             dispatch_on_commit(
                 product_tasks.send_review_pending_alert,
-                kwargs={"review_id": review.pk},
+                kwargs={
+                    "review_id": review.pk,
+                    "product_name": alert_product_name(review.product),
+                },
             )
         return review
 
@@ -206,7 +211,10 @@ class ProductReviewWriteSerializer(
         review = self.instance
         if review.status == ReviewStatus.NEW:
             return False
-        if review.user_id != self.context["request"].user.pk:
+        # Staff first: their ids come from the platform's accounts, so one
+        # can equal a customer's without being that person.
+        user = self.context["request"].user
+        if is_store_staff(user) or review.user_id != user.pk:
             return False
         data = self.validated_data
         if "rate" in data and data["rate"] != review.rate:

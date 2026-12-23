@@ -72,19 +72,6 @@ class BlogCommentFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
     user = filters.NumberFilter(
         field_name="user__id", help_text=_("Filter by user ID")
     )
-    user__email = filters.CharFilter(
-        field_name="user__email",
-        lookup_expr="icontains",
-        help_text=_("Filter by user email"),
-    )
-    user__is_staff = filters.BooleanFilter(
-        field_name="user__is_staff",
-        help_text=_("Filter comments by staff users"),
-    )
-    user__is_active = filters.BooleanFilter(
-        field_name="user__is_active",
-        help_text=_("Filter comments by active users"),
-    )
     is_anonymous = filters.BooleanFilter(
         method="filter_is_anonymous",
         help_text=_("Filter anonymous comments (no user)"),
@@ -139,11 +126,6 @@ class BlogCommentFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
         method="filter_max_likes",
         help_text=_("Filter comments with at most this many likes"),
     )
-    liked_by = filters.NumberFilter(
-        method="filter_liked_by",
-        help_text=_("Filter comments liked by specific user ID"),
-    )
-
     has_replies = filters.BooleanFilter(
         method="filter_has_replies",
         help_text=_(
@@ -290,12 +272,6 @@ class BlogCommentFilter(UUIDFilterMixin, CamelCaseTimeStampFilterSet):
             return queryset.annotate(
                 like_count=Count("likes", distinct=True)
             ).filter(like_count__lte=value)
-        return queryset
-
-    def filter_liked_by(self, queryset, name, value):
-        """Filter comments liked by specific user."""
-        if value is not None:
-            return queryset.filter(likes__id=value)
         return queryset
 
     def filter_has_replies(self, queryset, name, value):

@@ -54,8 +54,8 @@ SURFACES = (
             "blog.BlogTag",
             "blog.BlogTagTranslation",
             # Its details arrive after the post's own save
-            # (``blog.youtube``), and change on a daily refresh.
-            "blog.YouTubeVideo",
+            # (``videos.youtube``), and change on a daily refresh.
+            "videos.YouTubeVideo",
             # Approving or hiding a comment is a moderator edit.
             "blog.BlogComment",
             "blog.BlogCommentTranslation",

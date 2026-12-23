@@ -15,7 +15,9 @@ import pytest
 from django.conf import settings
 from django.core.management import call_command
 from django.test import override_settings
+from django.utils import translation
 
+from core.management.commands import makemessages_unfold
 from core.utils.po_catalogue import canonical_text
 
 MESSAGES = Path("el") / "LC_MESSAGES" / "django.po"
@@ -49,6 +51,42 @@ def test_no_greek_message_is_fuzzy(catalogue):
         if "fuzzy" in entry.flags
     ]
     assert fuzzy == []
+
+
+def test_every_unfold_plural_reads_greek(tmp_path, monkeypatch):
+    """Unfold looks some texts up as plurals that Django's catalogue holds
+    as two single ones, where gettext finds no plural. Every plural of the
+    installed Unfold, whichever catalogue serves it, for one and for more."""
+    (tmp_path / MESSAGES).parent.mkdir(parents=True)
+    monkeypatch.setattr(
+        makemessages_unfold.Command,
+        "_drop_strings_django_translates",
+        lambda self, locale: None,
+    )
+    with override_settings(UNFOLD_LOCALE_PATH=str(tmp_path)):
+        call_command("makemessages_unfold", locale=["el"], verbosity=0)
+    plurals = [
+        (entry.msgid, entry.msgid_plural)
+        for entry in _live_entries(tmp_path / MESSAGES)
+        if entry.msgid_plural
+    ]
+    assert (
+        "Please correct the error below.",
+        "Please correct the errors below.",
+    ) in plurals
+
+    with translation.override("el"):
+        english = [
+            text
+            for one, more in plurals
+            for text in (
+                translation.ngettext(one, more, 1),
+                translation.ngettext(one, more, 2),
+            )
+            if text in {one, more}
+        ]
+
+    assert english == []
 
 
 def test_the_unfold_catalogue_covers_the_installed_unfold(tmp_path):

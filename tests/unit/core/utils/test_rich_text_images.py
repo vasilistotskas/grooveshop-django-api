@@ -8,6 +8,8 @@ from django.db import connection
 from PIL import Image
 
 from blog.factories.post import BlogPostFactory
+from core.fields.rich_text import stored_rich_text
+from core.management.commands import normalise_rich_text
 from core.management.commands.normalise_rich_text import (
     normalise_current_schema,
     rich_text_fields,
@@ -217,6 +219,31 @@ def test_backfill_updates_rows_saved_before_and_is_idempotent(media):
 
     second = normalise_current_schema(rich_text_fields())
     assert all(tally.changed == 0 for tally in second.values())
+
+
+@pytest.mark.django_db
+def test_backfill_leaves_a_text_saved_after_it_was_read(monkeypatch):
+    """The command reads a row, then writes it: a save in between is newer
+    than what the command would write."""
+    post = BlogPostFactory(slug="saved-meanwhile", body="<p>x</p>")
+    translation = post.translations.first()
+    rows = type(translation).objects.filter(pk=translation.pk)
+    old = '<h2 id="a"></h2><p>x</p>'
+    rows.update(body=old)
+
+    def normalised_as_a_save_lands(html: str) -> str:
+        if html == old:
+            rows.update(body="<p>newer</p>")
+        return stored_rich_text(html)
+
+    monkeypatch.setattr(
+        normalise_rich_text, "stored_rich_text", normalised_as_a_save_lands
+    )
+    tallies = normalise_current_schema(rich_text_fields())
+    translation.refresh_from_db()
+
+    assert translation.body == "<p>newer</p>"
+    assert tallies["blog.BlogPostTranslation.body"].changed == 0
 
 
 @pytest.mark.django_db

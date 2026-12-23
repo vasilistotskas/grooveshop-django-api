@@ -1,0 +1,11 @@
+kind: fixed
+area: content
+audience: staff
+feature: null
+guide: /admin/content/pages
+el:
+  title: Μια σελίδα που άλλαξε όσο την είχατε ανοιχτή δεν χάνει την αλλαγή
+  body: 'Αν ένας συνεργάτης ή μια ενημέρωση της πλατφόρμας αλλάξει μια σελίδα όσο την έχετε ανοιχτή, η αποθήκευσή σας δεν επαναφέρει πια το παλιό κείμενο. Σας το λέμε, και όσα γράψατε μένουν στην οθόνη: αντιγράψτε τα, ανοίξτε ξανά τη σελίδα και προσθέστε τα εκεί.'
+en:
+  title: A page that changed while you had it open keeps the change
+  body: 'If a colleague or a platform update changes a page while you have it open, saving no longer brings the old text back. We tell you, and what you wrote stays on the screen: copy it, open the page again and add it there.'

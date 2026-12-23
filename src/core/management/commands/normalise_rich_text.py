@@ -82,11 +82,14 @@ def normalise_current_schema(
                 updated = stored_rich_text(body)
                 if updated == body:
                     continue
-                tally.changed += 1
-                if not dry_run:
-                    model._base_manager.filter(
-                        **{model._meta.pk.name: pk}
-                    ).update(**{field.name: updated})
+                if dry_run:
+                    tally.changed += 1
+                    continue
+                # Only over the text it was made from: a save that landed
+                # since stored its own in this form already.
+                tally.changed += model._base_manager.filter(
+                    **{model._meta.pk.name: pk, field.name: body}
+                ).update(**{field.name: updated})
     return tallies
 
 

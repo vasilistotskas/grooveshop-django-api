@@ -1726,12 +1726,6 @@ msgstr "Προσθήκη πληροφοριών παρακολούθησης σ�
 msgid "Add tracking information to an order"
 msgstr "Προσθήκη πληροφοριών παρακολούθησης σε παραγγελία"
 
-msgid "Added by (staff)"
-msgstr "Προστέθηκε από (προσωπικό)"
-
-msgid "Added manually"
-msgstr "Προστέθηκε χειροκίνητα"
-
 msgid "Additional Data"
 msgstr "Επιπλέον δεδομένα"
 
@@ -8195,9 +8189,6 @@ msgstr "Εικόνα εικονιδίου"
 
 msgid "Id of the platform staff member the AI app acted for (public schema, not a store user)."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας για το οποίο ενήργησε η εφαρμογή AI (public schema, όχι χρήστης του καταστήματος)."
-
-msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
-msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που το πρόσθεσε χειροκίνητα (public schema, όχι χρήστης του καταστήματος)."
 
 msgid "Id of the platform staff member who applied or declined the proposal."
 msgstr "Αναγνωριστικό του μέλους προσωπικού της πλατφόρμας που εφάρμοσε ή απέρριψε την πρόταση."
@@ -20942,6 +20933,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Active products with fewer than %(count)s left"
 #~ msgstr "Ενεργά προϊόντα με απόθεμα κάτω από %(count)s"
 
+#~ msgid "Added by (staff)"
+#~ msgstr "Προστέθηκε από (προσωπικό)"
+
+#~ msgid "Added manually"
+#~ msgstr "Προστέθηκε χειροκίνητα"
+
 #~ msgid "Additional gallery images"
 #~ msgstr "Επιπλέον εικόνες συλλογής"
 
@@ -21507,6 +21504,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "ISO 4217 currency code (e.g. EUR)"
 #~ msgstr "Κωδικός νομίσματος ISO 4217 (π.χ. EUR)"
+
+#~ msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
+#~ msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που το πρόσθεσε χειροκίνητα (public schema, όχι χρήστης του καταστήματος)."
 
 #~ msgid "Identifier for the page (e.g. \"home\", \"products\", \"blog\")."
 #~ msgstr "Αναγνωριστικό της σελίδας (π.χ. \"home\", \"products\", \"blog\")."

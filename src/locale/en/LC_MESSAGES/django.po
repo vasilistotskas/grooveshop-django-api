@@ -1721,12 +1721,6 @@ msgstr "Add tracking information to an existing order"
 msgid "Add tracking information to an order"
 msgstr "Add tracking information to an order"
 
-msgid "Added by (staff)"
-msgstr "Added by (staff)"
-
-msgid "Added manually"
-msgstr "Added manually"
-
 msgid "Additional Data"
 msgstr "Additional Data"
 
@@ -8187,9 +8181,6 @@ msgstr "Icon Image"
 
 msgid "Id of the platform staff member the AI app acted for (public schema, not a store user)."
 msgstr "Id of the platform staff member the AI app acted for (public schema, not a store user)."
-
-msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
-msgstr "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 
 msgid "Id of the platform staff member who applied or declined the proposal."
 msgstr "Id of the platform staff member who applied or declined the proposal."
@@ -20847,6 +20838,12 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Active products with fewer than %(count)s left"
 #~ msgstr "Active products with fewer than %(count)s left"
 
+#~ msgid "Added by (staff)"
+#~ msgstr "Added by (staff)"
+
+#~ msgid "Added manually"
+#~ msgstr "Added manually"
+
 #~ msgid "Additional payment data required by the payment provider"
 #~ msgstr "Additional payment data required by the payment provider"
 
@@ -21191,6 +21188,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "ISO 4217 currency code (e.g. EUR)"
 #~ msgstr "ISO 4217 currency code (e.g. EUR)"
+
+#~ msgid "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
+#~ msgstr "Id of the platform staff member who added it by hand (public schema, not a store user). Read it through ``created_by_staff``."
 
 #~ msgid "Identifier for the page (e.g. \"home\", \"products\", \"blog\")."
 #~ msgstr "Identifier for the page (e.g. \"home\", \"products\", \"blog\")."

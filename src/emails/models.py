@@ -312,7 +312,6 @@ class EmailSuppression(TimeStampMixinModel):
         HARD_BOUNCE = "hard_bounce", _("Hard bounce")
         COMPLAINT = "complaint", _("Spam complaint")
         PROVIDER = "provider", _("Suppressed by the provider")
-        MANUAL = "manual", _("Added manually")
 
     class Scope(models.TextChoices):
         ALL = "all", _("All email")
@@ -339,17 +338,6 @@ class EmailSuppression(TimeStampMixinModel):
         related_name="+",
         verbose_name=_("Source log"),
     )
-    created_by_staff_id = models.BigIntegerField(
-        _("Added by (staff)"),
-        null=True,
-        blank=True,
-        help_text=_(
-            "Id of the platform staff member who added it by hand (public "
-            "schema, not a store user). Read it through "
-            "``created_by_staff``."
-        ),
-    )
-    created_by_staff = StaffActor()
     team = models.CharField(
         _("Held by"),
         max_length=16,

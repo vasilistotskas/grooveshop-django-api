@@ -11,6 +11,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.fields.image import ImageAndSvgField
 from core.fields.rich_text import RichTextField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
@@ -39,7 +40,10 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         ),
     )
     icon = ImageAndSvgField(
-        _("Icon"), upload_to="uploads/pay_way/", blank=True, null=True
+        _("Icon"),
+        upload_to=UniqueUploadTo("uploads/pay_way"),
+        blank=True,
+        null=True,
     )
     provider_code = models.CharField(
         _("Provider Code"),

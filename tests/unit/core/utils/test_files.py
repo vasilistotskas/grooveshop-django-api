@@ -1,6 +1,12 @@
 import unittest
 
-from core.utils.files import MAX_FILENAME_LENGTH, sanitize_filename
+from core.utils.files import (
+    MAX_FILENAME_LENGTH,
+    MAX_STORED_NAME_LENGTH,
+    readable_file_name,
+    sanitize_filename,
+    unique_upload_name,
+)
 
 _RANDOM_STEM = r"[0-9a-f]{12}"
 
@@ -83,3 +89,55 @@ class TestSanitizeFilename(unittest.TestCase):
             with self.subTest(value=value):
                 with self.assertRaises((TypeError, AttributeError)):
                     sanitize_filename(value)
+
+
+class TestUniqueUploadName(unittest.TestCase):
+    def test_it_keeps_the_readable_part_and_the_extension(self):
+        cases = [
+            ("red shoes.PNG", r"red shoes-[0-9a-f]{32}\.PNG"),
+            ("κόκκινα.jpg", r"κόκκινα-[0-9a-f]{32}\.jpg"),
+            ("v1.2.webp", r"v1\.2-[0-9a-f]{32}\.webp"),
+            ("blob", r"blob-[0-9a-f]{32}"),
+        ]
+        for given, expected in cases:
+            with self.subTest(given=given):
+                self.assertRegex(
+                    unique_upload_name("uploads/x", given),
+                    rf"^uploads/x/{expected}$",
+                )
+
+    def test_a_copy_of_a_stored_file_gets_one_random_part(self):
+        stored = unique_upload_name("uploads/x", "shoes.png")
+
+        copy = unique_upload_name("uploads/y", stored)
+
+        self.assertRegex(copy, r"^uploads/y/shoes-[0-9a-f]{32}\.png$")
+        self.assertNotEqual(copy[-36:], stored[-36:])
+
+    def test_a_person_reads_the_name_without_the_random_part(self):
+        cases = [
+            (unique_upload_name("uploads/x", "κόκκινα.jpg"), "κόκκινα.jpg"),
+            (unique_upload_name("uploads/x", "blob"), "blob"),
+            ("uploads/builder/hero.jpg", "hero.jpg"),
+            (
+                "uploads/x/order-0123456789abcdef.png",
+                "order-0123456789abcdef.png",
+            ),
+        ]
+        for stored, read in cases:
+            with self.subTest(stored=stored):
+                self.assertEqual(readable_file_name(stored), read)
+
+    def test_what_is_too_long_for_an_extension_is_none(self):
+        name = unique_upload_name("uploads/products", "a." + "b" * 80)
+
+        self.assertRegex(name, r"^uploads/products/a-[0-9a-f]{32}$")
+
+    def test_the_same_file_name_never_comes_back(self):
+        names = {unique_upload_name("uploads/x", "a.png") for _ in range(50)}
+        self.assertEqual(len(names), 50)
+
+    def test_a_long_name_loses_readable_letters_only(self):
+        name = unique_upload_name("uploads/x", "a" * 300 + ".jpeg")
+        self.assertEqual(len(name), MAX_STORED_NAME_LENGTH)
+        self.assertRegex(name, r"^uploads/x/a+-[0-9a-f]{32}\.jpeg$")

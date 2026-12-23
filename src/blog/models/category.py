@@ -17,6 +17,7 @@ from core.models import (
     TimeStampMixinModel,
     UUIDModel,
 )
+from core.utils.files import UniqueUploadTo
 from core.utils.generators import SlugifyConfig, unique_slugify
 from core.utils.image_paths import image_to_media_path
 
@@ -33,7 +34,7 @@ class BlogCategory(
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     image = ImageAndSvgField(
         _("Image"),
-        upload_to="uploads/blog/",
+        upload_to=UniqueUploadTo("uploads/blog"),
         blank=True,
         null=True,
         width_field="image_width",

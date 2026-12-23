@@ -183,10 +183,13 @@ and says which file holds each § number used here.
     (`ReplaceableOrders.units`, read from the orders' own
     stock movements by `StockManager.units_held_by`, which the cancel uses
     too), and the reserve holds what is free, up to the line's quantity. A
-    resume releases the hold. The storefront and the cart's own quantity
-    check still judge a line by the product's stock alone, so a shopper whose
-    order took the last units sees the line as sold out; their way back is
-    the order's own "Pay now".
+    resume releases the hold. The cart's own quantity check
+    (`src/cart/serializers/item.py`) counts them the same way, so a line can
+    go up to the stock and those units, and lowering one is never refused for
+    stock (#1212). The storefront still judges a line by the product's
+    `stock`, which leaves them out, so it shows the line of a shopper whose
+    order took the last units as sold out; their way back is the order's own
+    "Pay now".
   - **The answer.** The order, `201`, as for a repeat of an agent checkout.
     While its payment is undecided the order takes the repeat's own ads
     consent and browser data, language and newly accepted legal texts; one

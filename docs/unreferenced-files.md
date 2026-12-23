@@ -134,7 +134,9 @@ left alone.
 
 ## Adding a file field
 
-A new public file field uploads below `uploads/` and is covered as it is. A
+A new public file field uploads below `uploads/` with
+`upload_to=UniqueUploadTo("uploads/<folder>")`
+([`docs/image-uploads.md`](image-uploads.md)) and is covered as it is. A
 document that has to be kept (an invoice, anything a customer sent) uses a
 private storage. `test_every_file_field_is_swept_or_private` fails until the new
 field is listed under one of the two.

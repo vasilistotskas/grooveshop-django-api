@@ -300,6 +300,7 @@ class OrderCreateMixin:
                 request, validated_data.get("attribution")
             ),
             legal_acceptance=legal_acceptance,
+            marketing_opt_out=validated_data["marketing_opt_out"],
             expected_total=self._expected_total(validated_data),
             expected_cart_digest=validated_data["expected_cart_digest"],
             agent_checkout=agent_checkout,

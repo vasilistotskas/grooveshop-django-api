@@ -7,8 +7,15 @@ voucher/parcel request payload (name, address, phone) outside the order row.
 
 from __future__ import annotations
 
+import json
+from base64 import b64decode
+from unittest.mock import patch
+
 import pytest
 from allauth.account.models import EmailAddress
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import transaction
 from django.utils import timezone
 
 from cart.factories.cart import CartFactory
@@ -28,6 +35,9 @@ from shipping_boxnow.factories import (
     BoxNowParcelEventFactory,
     BoxNowShipmentFactory,
 )
+from tenant.storage import TenantFileSystemStorage
+from tests.integration.builder.test_media import image_bytes
+from tests.utils.receipt_movement import deferred_on_commit
 from user.factories.account import UserAccountFactory
 from user.factories.address import UserAddressFactory
 from user.services.gdpr import (
@@ -103,6 +113,69 @@ class TestAnonymiseAndDeleteUserCarrierPII:
         assert counts["carrier_pii_scrubbed"] == 0
         acs.refresh_from_db()
         assert acs.metadata == {"billing_code": "TEST_BILLING"}
+
+
+@pytest.mark.django_db
+class TestTheProfilePhotoIsExported:
+    @pytest.fixture(autouse=True)
+    def media(self, tmp_path, settings) -> None:
+        settings.MEDIA_ROOT = str(tmp_path / "media")
+
+    def _with_photo(self):
+        user = UserAccountFactory(image=None)
+        user.image = SimpleUploadedFile("me.png", image_bytes(), "image/png")
+        user.save()
+        return user
+
+    def test_the_bundle_holds_its_name_and_content(self):
+        user = self._with_photo()
+
+        photo = compile_user_data(user)["profile"]["photo"]
+
+        assert photo == {
+            "file_name": user.image.name.removeprefix("uploads/users/"),
+            "content_base64": photo["content_base64"],
+        }
+        with user.image.storage.open(user.image.name) as stored:
+            assert b64decode(photo["content_base64"]) == stored.read()
+        json.dumps(photo)
+
+    def test_a_missing_file_leaves_the_rest_of_the_export(self):
+        user = self._with_photo()
+        user.image.storage.delete(user.image.name)
+
+        profile = compile_user_data(user)["profile"]
+
+        assert profile["email"] == user.email
+        assert profile["photo"] == {
+            "file_name": user.image.name.removeprefix("uploads/users/"),
+            "content_base64": None,
+        }
+
+    def test_a_photo_that_cannot_be_read_now_fails_the_export(self):
+        """A volume error is not a missing file: the task tries again."""
+        user = self._with_photo()
+
+        with (
+            patch.object(
+                TenantFileSystemStorage, "_open", side_effect=PermissionError
+            ),
+            pytest.raises(PermissionError),
+        ):
+            compile_user_data(user)
+
+    def test_a_volume_that_is_not_mounted_fails_the_export(self, tmp_path):
+        """Every photo of the store would read as missing."""
+        user = self._with_photo()
+        (tmp_path / "media").rename(tmp_path / "unmounted")
+
+        with pytest.raises(FileNotFoundError):
+            compile_user_data(user)
+
+    def test_an_account_without_one_says_so(self):
+        user = UserAccountFactory(image=None)
+
+        assert compile_user_data(user)["profile"]["photo"] is None
 
 
 @pytest.mark.django_db
@@ -373,25 +446,73 @@ class TestErasureMatchesTheExport:
         assert not Contact.objects.filter(pk=mine.pk).exists()
         assert Contact.objects.filter(pk=stranger.pk).exists()
 
-    def test_their_attachments_go_with_the_message(self):
-        user = UserAccountFactory()
-        self._verified(user, "me@example.com")
-        contact = Contact.objects.create(
-            name="Me", email="me@example.com", message="See the photo"
-        )
-        attachment = ContactAttachment.objects.create(
+    def _attachment(self, contact: Contact) -> ContactAttachment:
+        attachment = ContactAttachment(
             contact=contact,
-            file="x/photo.png",
             original_name="photo.png",
             content_type="image/png",
             size=1,
             checksum="a" * 64,
             claim_deadline=timezone.now(),
         )
+        attachment.file.save("photo.png", ContentFile(b"x"), save=False)
+        attachment.save()
+        return attachment
 
-        anonymise_and_delete_user(user)
+    def test_their_attachments_go_with_the_message(
+        self,
+        tmp_path,
+        settings,
+        monkeypatch,
+        django_capture_on_commit_callbacks,
+    ):
+        monkeypatch.setattr(transaction, "on_commit", deferred_on_commit)
+        settings.PRIVATE_MEDIA_ROOT = str(tmp_path)
+        user = UserAccountFactory()
+        self._verified(user, "me@example.com")
+        contact = Contact.objects.create(
+            name="Me", email="me@example.com", message="See the photo"
+        )
+        attachment = self._attachment(contact)
+        file = attachment.file
+        assert file.storage.exists(file.name)
+
+        with django_capture_on_commit_callbacks(execute=True):
+            anonymise_and_delete_user(user)
+            assert file.storage.exists(file.name)
 
         assert not ContactAttachment.objects.filter(pk=attachment.pk).exists()
+        assert not file.storage.exists(file.name)
+
+    def test_an_erasure_that_fails_later_keeps_their_files(
+        self,
+        tmp_path,
+        settings,
+        monkeypatch,
+        django_capture_on_commit_callbacks,
+    ):
+        """The rollback brings the row back, and nothing could bring back
+        its file."""
+        monkeypatch.setattr(transaction, "on_commit", deferred_on_commit)
+        settings.PRIVATE_MEDIA_ROOT = str(tmp_path)
+        user = UserAccountFactory()
+        self._verified(user, "me@example.com")
+        contact = Contact.objects.create(
+            name="Me", email="me@example.com", message="See the photo"
+        )
+        file = self._attachment(contact).file
+
+        with (
+            django_capture_on_commit_callbacks(execute=True),
+            patch(
+                "user.services.gdpr._delete_export_files", side_effect=OSError
+            ),
+            pytest.raises(OSError),
+        ):
+            anonymise_and_delete_user(user)
+
+        assert ContactAttachment.objects.filter(contact=contact).exists()
+        assert file.storage.exists(file.name)
 
     def test_an_unverified_address_erases_nothing_of_a_stranger(self):
         user = UserAccountFactory()

@@ -9,14 +9,27 @@ from django.utils import timezone
 
 from emails import optout
 from emails.gates import ScheduleGate
-from emails.models import EmailOptOut, EmailProvider
+from emails.models import EmailLog, EmailOptOut, EmailProvider
 from emails.transport import Receipt
+from order.enum.status import OrderStatus, PaymentStatus
+from tests.utils.checkout_reminders import (
+    bought_before,
+    guest_bought,
+    past_order,
+)
 from tests.utils.emails import open_email_gates  # noqa: F401
 from user.factories.account import UserAccountFactory
 from user.tasks import send_inactive_user_notifications
 
 #: What the transport answers for a message it sent (a mocked ``deliver``).
 SMTP_RECEIPT = Receipt(provider=EmailProvider.SMTP)
+
+
+def inactive_customer(**fields):
+    """An account that has bought from the store."""
+    user = UserAccountFactory(num_addresses=0, **fields)
+    bought_before(user)
+    return user
 
 
 @pytest.mark.django_db
@@ -32,26 +45,26 @@ class TestSendInactiveUserNotificationsTask:
         # language_code`` defaults to ``settings.LANGUAGE_CODE`` ("el") so
         # an unpinned account would get the Greek translation and break the
         # English subject assertion below.
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=30),
             is_active=True,
             email="active@example.com",
             language_code="en",
         )
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="inactive@example.com",
             first_name="John",
             language_code="en",
         )
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=100),
             is_active=True,
             email="old@example.com",
             language_code="en",
         )
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="",
@@ -86,7 +99,7 @@ class TestSendInactiveUserNotificationsTask:
         """``build_email_context`` (routed through by every email, this
         re-engagement send included) must surface the active tenant's logo
         as ``SITE_LOGO_URL`` in the render context."""
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="inactive@example.com",
@@ -105,7 +118,7 @@ class TestSendInactiveUserNotificationsTask:
         default context counts as PLATFORM), ``SITE_LOGO_URL`` resolves
         to the platform logo — only an unbranded NON-platform tenant
         gets an empty value (text wordmark)."""
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="inactive@example.com",
@@ -121,13 +134,13 @@ class TestSendInactiveUserNotificationsTask:
 
     @patch("user.tasks.logger")
     def test_send_inactive_user_notifications_with_failures(self, mock_logger):
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="inactive@example.com",
             first_name="John",
         )
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=100),
             is_active=True,
             email="old@example.com",
@@ -150,7 +163,7 @@ class TestSendInactiveUserNotificationsTask:
         self, mock_logger
     ):
         for i in range(55):
-            UserAccountFactory(
+            inactive_customer(
                 last_login=timezone.now() - timedelta(days=70),
                 is_active=True,
                 email=f"inactive{i}@example.com",
@@ -187,7 +200,7 @@ class TestSendInactiveUserNotificationsTask:
         out again.
         """
         for i in range(3):
-            UserAccountFactory(
+            inactive_customer(
                 last_login=timezone.now() - timedelta(days=70),
                 is_active=True,
                 email=f"slow{i}@example.com",
@@ -210,7 +223,7 @@ class TestSendInactiveUserNotificationsTask:
         """The one-click header records ``EmailOptOut``, not the account's
         flag, and the pipeline honours it: no mail, and the user's count and
         cooldown stay as they were."""
-        user = UserAccountFactory(
+        user = inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="gone@example.com",
@@ -231,7 +244,7 @@ class TestSendInactiveUserNotificationsTask:
         assert user.last_reengagement_email_at is None
 
     def test_a_run_that_is_not_scheduled_writes_to_no_one(self):
-        UserAccountFactory(
+        inactive_customer(
             last_login=timezone.now() - timedelta(days=70),
             is_active=True,
             email="inactive@example.com",
@@ -243,3 +256,68 @@ class TestSendInactiveUserNotificationsTask:
 
         assert result["emails_sent"] == 0
         assert mail.outbox == []
+
+
+@pytest.mark.django_db
+@pytest.mark.usefixtures("open_email_gates")
+class TestOnlyToCustomers:
+    """Law 3471/2006 art. 11(3): without consent, only to somebody whose
+    address came from a sale."""
+
+    ADDRESS = "sleeper@example.com"
+
+    @pytest.fixture
+    def account(self):
+        return UserAccountFactory(
+            num_addresses=0,
+            last_login=timezone.now() - timedelta(days=70),
+            email=self.ADDRESS,
+        )
+
+    def _run(self) -> list[list[str]]:
+        mail.outbox.clear()
+        send_inactive_user_notifications()
+        return [message.to for message in mail.outbox]
+
+    def test_an_account_that_never_bought_gets_none(self, account):
+        guest_bought("somebody.else@example.com")
+
+        assert self._run() == []
+        account.refresh_from_db()
+        assert account.reengagement_email_count == 0
+        assert account.last_reengagement_email_at is None
+        # Left out by the query, not tried and logged at every run.
+        assert not EmailLog.objects.filter(
+            type_key="user.reengagement"
+        ).exists()
+
+    @pytest.mark.parametrize(
+        ("status", "payment_status", "sent"),
+        [
+            (OrderStatus.COMPLETED, PaymentStatus.COMPLETED, True),
+            (OrderStatus.PENDING, PaymentStatus.PENDING, False),
+            (OrderStatus.CANCELED, PaymentStatus.COMPLETED, False),
+            (OrderStatus.DELIVERED, PaymentStatus.REFUNDED, False),
+        ],
+    )
+    def test_only_a_completed_purchase_makes_a_customer(
+        self, account, status, payment_status, sent
+    ):
+        past_order(account, status=status, payment_status=payment_status)
+
+        assert self._run() == [[self.ADDRESS]] * sent
+
+    def test_the_accounts_order_may_name_another_address(self, account):
+        past_order(
+            account,
+            status=OrderStatus.COMPLETED,
+            payment_status=PaymentStatus.COMPLETED,
+            email="work@example.com",
+        )
+
+        assert self._run() == [[self.ADDRESS]]
+
+    def test_a_guests_purchase_with_the_address_counts(self, account):
+        guest_bought(self.ADDRESS.capitalize())
+
+        assert self._run() == [[self.ADDRESS]]

@@ -1,5 +1,5 @@
 {
-  "hash": "9ad191315ff4a77a",
+  "hash": "6970d659be51fabb",
   "blocks": [
     {
       "type": "about_content",
@@ -1119,6 +1119,7 @@
                       "/gift-cards",
                       "/loyalty-program",
                       "/feedback",
+                      "/withdrawal",
                       "/account/login",
                       "/account/signup"
                     ]
@@ -2326,6 +2327,7 @@
                       "/gift-cards",
                       "/loyalty-program",
                       "/feedback",
+                      "/withdrawal",
                       "/account/login",
                       "/account/signup"
                     ]
@@ -2724,6 +2726,7 @@
                       "/gift-cards",
                       "/loyalty-program",
                       "/feedback",
+                      "/withdrawal",
                       "/account/login",
                       "/account/signup"
                     ]
@@ -3277,6 +3280,7 @@
                       "/gift-cards",
                       "/loyalty-program",
                       "/feedback",
+                      "/withdrawal",
                       "/account/login",
                       "/account/signup"
                     ]
@@ -5128,6 +5132,7 @@
                       "/gift-cards",
                       "/loyalty-program",
                       "/feedback",
+                      "/withdrawal",
                       "/account/login",
                       "/account/signup"
                     ]
@@ -6597,13 +6602,15 @@
     "about",
     "blog",
     "blog-post",
+    "blog-post-middle",
     "contact",
     "feedback",
     "home",
     "products",
     "vision",
     "what-is-microlearning",
-    "why-microlearning"
+    "why-microlearning",
+    "withdrawal"
   ],
   "reservedSegments": [
     "about",
@@ -6614,6 +6621,7 @@
     "auth",
     "blog",
     "blog-post",
+    "blog-post-middle",
     "cart",
     "chat",
     "checkout",
@@ -6643,7 +6651,8 @@
     "terms-of-use",
     "vision",
     "what-is-microlearning",
-    "why-microlearning"
+    "why-microlearning",
+    "withdrawal"
   ],
   "pageSlugPattern": "^[a-z0-9-]+$",
   "icons": [

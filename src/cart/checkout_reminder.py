@@ -13,7 +13,9 @@ a customer of the store. So an account gets it with a completed purchase
 here; a newsletter subscription is no ground for it, since its consent is to
 news and offers. A guest gets it only by ticking the checkout's marketing box
 (``POST /cart/checkout-reminder``), and nobody else does. ``EmailOptOut``
-wins over all of it, in ``send_email``.
+wins over all of it, in ``send_email``. A buyer who refused the mail sent
+without consent (``MARKETING_WITHOUT_CONSENT``) gets none as an account; a
+guest's tick is consent of its own, so that refusal leaves it standing.
 
 Nobody confirms the address a guest types, so a reminder can reach somebody
 who never visited the store. What bounds that: one sequence per address in
@@ -175,7 +177,9 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
         visit.last_sent_at = None
     if (
         not reminders_are_sent()
-        or optout.is_opted_out(consent.email, registry.get(REMINDER_EMAIL))
+        or optout.is_consent_withdrawn(
+            consent.email, registry.get(REMINDER_EMAIL)
+        )
         or _had_its_sequence(consent.email, visit.sequence, now)
         or CartService.orders_awaiting_on(locked)
     ):
@@ -238,7 +242,9 @@ def reminder_recipient(cart: Cart) -> Recipient | None:
         )
         if visit is None:
             return None
-        return Recipient(address=visit.email, language=visit.language)
+        return Recipient(
+            address=visit.email, language=visit.language, consented=True
+        )
     if (
         not user.email
         or not features.feature_on("customer_accounts")

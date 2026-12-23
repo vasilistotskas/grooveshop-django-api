@@ -7,6 +7,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 
 from core.fields.image import ImageAndSvgField
 from core.models import TimeStampMixinModel
+from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 
 
@@ -78,7 +79,7 @@ class ShippingProvider(TimeStampMixinModel):
     )
     logo = ImageAndSvgField(
         _("Logo"),
-        upload_to="uploads/shipping/",
+        upload_to=UniqueUploadTo("uploads/shipping"),
         blank=True,
         null=True,
         help_text=_(
@@ -92,7 +93,7 @@ class ShippingProvider(TimeStampMixinModel):
     )
     logo_pickup_point = ImageAndSvgField(
         _("Pickup-point logo"),
-        upload_to="uploads/shipping/",
+        upload_to=UniqueUploadTo("uploads/shipping"),
         blank=True,
         null=True,
         help_text=_(

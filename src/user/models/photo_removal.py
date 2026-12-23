@@ -18,8 +18,8 @@ class PhotoRemoval(TimeStampMixinModel):
     name = models.CharField(
         _("File"), max_length=255, blank=True, default="", db_default=""
     )
-    #: When the media service dropped its copies, the file being gone: no later
-    #: run asks it again.
+    #: When the media service dropped its copies, the file being gone. That
+    #: drops every image of the store, so no later run asks it again.
     media_flushed_at = models.DateTimeField(
         _("Media service flushed at"), null=True, blank=True
     )

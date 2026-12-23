@@ -6,36 +6,30 @@ with nothing naming it, out of that erasure's reach. Each one is recorded
 (:func:`record_photo_removal`) in the transaction that drops the reference:
 by ``UserAccount.save`` when it is replaced, by ``user.signals`` when the
 account goes. ``user.tasks.remove_profile_photos`` removes what is recorded,
-at once after an erasure and daily otherwise: each run is a Cloudflare purge,
-of which an account has few a minute (``core.cache.edge``), and any customer
-can change a photo at will.
+at once after an erasure and daily otherwise: each run drops every image the
+store has cached, and any customer can change a photo at will.
 
 A record goes only once its file is gone and media-stream and Cloudflare
 dropped their copies, so whatever fails is tried again by the next run. What
 media-stream dropped is kept on the record (``media_flushed_at``): a run that
-only has Cloudflare left does not ask media-stream again.
+only has Cloudflare left does not drop the store's cached images once more.
 """
 
 from __future__ import annotations
 
-import errno
 import logging
-import os
 from collections.abc import Sequence
 from datetime import timedelta
-from itertools import batched
-from pathlib import Path
 
-import requests
 from django import db
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from core import retention
 from core.cache import edge
-from core.retry import is_permanent_http_failure
 from tenant import media_flush
 from tenant.models import Tenant
+from tenant.storage import ensure_mounted
 from user.models.account import USER_PHOTO_FOLDER, UserAccount
 from user.models.photo_removal import PhotoRemoval
 
@@ -53,10 +47,7 @@ def _storage():
     otherwise read as a store whose files are all gone.
     """
     storage = UserAccount._meta.get_field("image").storage
-    if not Path(storage.location).is_dir():
-        raise FileNotFoundError(
-            errno.ENOENT, os.strerror(errno.ENOENT), storage.location
-        )
+    ensure_mounted(storage)
     return storage
 
 
@@ -86,58 +77,29 @@ def _as_read(removal: PhotoRemoval) -> QuerySet[PhotoRemoval]:
     )
 
 
-def _ids(removals: Sequence[PhotoRemoval]) -> str:
-    """The records as a log names them: a photo's name can hold a person's."""
-    return ", ".join(str(removal.pk) for removal in removals)
-
-
 def _flush_media_service(
     schema_name: str, removals: Sequence[PhotoRemoval]
-) -> tuple[bool, list[PhotoRemoval]]:
-    """Have media-stream drop its copies of *removals*, whose files are gone,
-    but those it dropped for an earlier run.
-
-    Whether there is a media service to ask, and the removals it refused.
-    Raises when it could not be reached or could not finish (503): the whole
-    run is then tried again, without what it had dropped by then.
-    """
+) -> bool:
+    """Have media-stream drop its copies of *removals*, whose files are gone;
+    whether it did, now or for an earlier run."""
     waiting = [
         removal for removal in removals if removal.media_flushed_at is None
     ]
-    refused: list[PhotoRemoval] = []
-    for batch in batched(waiting, media_flush.MAX_FILES_PER_FLUSH):
-        try:
-            if not media_flush.flush_media_files(
-                schema_name, [removal.name for removal in batch]
-            ):
-                return False, []
-        except requests.HTTPError as exc:
-            if not is_permanent_http_failure(exc):
-                raise
-            # The same request gets the same answer, so it is not retried, and
-            # it says nothing about the other batches.
-            logger.error(
-                "The media service refused to drop its copies of profile "
-                "photo removals %s, which are kept: %s",
-                _ids(batch),
-                exc,
-            )
-            refused.extend(batch)
-            continue
-        # At once, before the step that may fail. ``update`` leaves
-        # ``updated_at``, by which the record is still the one read.
-        flushed_at = timezone.now()
-        for removal in batch:
-            _as_read(removal).update(media_flushed_at=flushed_at)
-    return True, refused
+    if not waiting:
+        return True
+    if not media_flush.flush_tenant_media(schema_name):
+        return False
+    # At once, before the purge that may fail. ``update`` leaves
+    # ``updated_at``, by which the record is still the one read.
+    flushed_at = timezone.now()
+    for removal in waiting:
+        _as_read(removal).update(media_flushed_at=flushed_at)
+    return True
 
 
-def _drop_cached_copies(
-    removals: Sequence[PhotoRemoval],
-) -> tuple[list[PhotoRemoval], list[str]]:
-    """Drop the copies the caches made of *removals*: the removals
-    media-stream refused, which are not purged from Cloudflare either, and
-    what could not be told to drop the others, and may still serve them.
+def _drop_cached_copies(removals: Sequence[PhotoRemoval]) -> list[str]:
+    """Drop the copies the caches made of *removals*; what could not be told
+    to, and may still serve them.
 
     A cache nobody configured is one the environment does not have
     (``edge.is_configured``). Where Cloudflare is, the media service behind
@@ -146,16 +108,15 @@ def _drop_cached_copies(
     """
     schema_name = db.connection.schema_name
     tenant = Tenant.objects.filter(schema_name=schema_name).first()
-    asked, refused = _flush_media_service(schema_name, removals)
-    flushed = [removal for removal in removals if removal not in refused]
-    if not flushed or not edge.is_configured(tenant):
-        return refused, []
+    flushed = _flush_media_service(schema_name, removals)
+    if not edge.is_configured(tenant):
+        return []
     if tenant is None:
         raise edge.EdgePurgeError(f"No tenant row for {schema_name}")
-    if not asked:
-        return refused, ["the media service"]
-    return refused, edge.purge_media_files(
-        tenant, [removal.name for removal in flushed]
+    if not flushed:
+        return ["the media service"]
+    return edge.purge_media_files(
+        tenant, [removal.name for removal in removals]
     )
 
 
@@ -173,11 +134,10 @@ def remove_recorded_photos() -> dict[str, int]:
     """Remove the recorded photos of the active schema.
 
     ``kept`` counts the records that stay for the next run: their file could
-    not be removed, the media service refused it, a host may still serve its
-    copies, or the photo was recorded again while this run worked. Raises
-    what the media service or Cloudflare answered when it failed, and when
-    the store's media folder is missing: the record of every photo to remove
-    then stays.
+    not be removed, a host may still serve its copies, or the photo was
+    recorded again while this run worked. Raises what the
+    media service or Cloudflare answered when it failed, and when the store's
+    media folder is missing: the record of every photo to remove then stays.
     """
     recorded = list(PhotoRemoval.objects.order_by("pk"))
     if not recorded:
@@ -204,18 +164,14 @@ def remove_recorded_photos() -> dict[str, int]:
             continue
         removed.append(removal)
     kept += _forget(shared)
-    if removed:
-        refused, missed = _drop_cached_copies(removed)
-        kept += len(refused)
-        removed = [removal for removal in removed if removal not in refused]
-        if missed:
-            logger.error(
-                "Profile photo removals %s are kept for the next run: the "
-                "files are gone, but their images could not be purged from %s",
-                _ids(removed),
-                ", ".join(missed),
-            )
-            return {"removed": 0, "kept": kept + len(removed)}
+    if removed and (missed := _drop_cached_copies(removed)):
+        logger.error(
+            "Profile photo removals %s are kept for the next run: the files "
+            "are gone, but their images could not be purged from %s",
+            ", ".join(str(removal.pk) for removal in removed),
+            ", ".join(missed),
+        )
+        return {"removed": 0, "kept": kept + len(removed)}
     rewritten = _forget(removed)
     return {"removed": len(removed) - rewritten, "kept": kept + rewritten}
 

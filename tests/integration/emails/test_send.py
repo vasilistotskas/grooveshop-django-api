@@ -38,11 +38,14 @@ from emails.send import (
     was_sent,
 )
 from emails.transport import Attachment
-from emails.types import Audience, Kind, Owner, RenderEnv
+from emails.types import Audience, Kind, MarketingBasis, Owner, RenderEnv
+from order.enum.status import OrderStatus, PaymentStatus
 from tenant.membership import bound_tenant
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.checkout_reminders import guest_bought, past_order
 from tests.utils.emails import probe, probe_object
 from tests.utils.staff import bind_store_tenant
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -340,6 +343,69 @@ class TestSwitch:
 
         with django_assert_num_queries(0):
             switched_off_keys()
+
+
+class TestMailSentWithoutConsent:
+    """A type that rests on the rule for existing customers goes only to
+    somebody who bought, whatever its own resolver answers.
+
+    The purchase comes before ``offers`` in each test: placing the order sends
+    its confirmation, a type the test's own catalogue does not have."""
+
+    @pytest.fixture
+    def purchase(self):
+        guest_bought(CUSTOMER.address)
+
+    @pytest.fixture
+    def purchase_by_the_account(self):
+        """The account's order names another address than its own."""
+        past_order(
+            UserAccountFactory(num_addresses=0, email=CUSTOMER.address),
+            status=OrderStatus.COMPLETED,
+            payment_status=PaymentStatus.COMPLETED,
+            email="work@example.test",
+        )
+
+    @pytest.fixture
+    def offers(self, catalogue):
+        catalogue(
+            probe(
+                "offers.similar",
+                kind=Kind.MARKETING,
+                basis=MarketingBasis.EXISTING_CUSTOMER,
+                recipients=lambda obj: [
+                    CUSTOMER,
+                    Recipient("stranger@example.test", "en"),
+                    Recipient("asked@example.test", "en", consented=True),
+                ],
+            )
+        )
+
+    def test_only_the_buyer_and_who_asked_for_it_get_it(self, purchase, offers):
+        deliveries = send_email("offers.similar", probe_object())
+
+        assert statuses(deliveries) == [Status.SENT, Status.SENT]
+        assert [m.to for m in mail.outbox] == [
+            [CUSTOMER.address],
+            ["asked@example.test"],
+        ]
+
+    def test_a_recipient_the_caller_names_is_no_exception(self, offers):
+        [delivery] = send_email(
+            "offers.similar", probe_object(), recipient=CUSTOMER
+        )
+
+        assert delivery.status is Status.SKIPPED_NO_RECIPIENT
+        assert mail.outbox == []
+
+    def test_an_account_that_ordered_with_another_address_is_a_customer(
+        self, purchase_by_the_account, offers
+    ):
+        [delivery] = send_email(
+            "offers.similar", probe_object(), recipient=CUSTOMER
+        )
+
+        assert delivery.status is Status.SENT
 
 
 class TestOptOut:

@@ -4,8 +4,10 @@
 migration replay. A run that overrides ``DB_NAME`` (the documented way to
 run beside another session) builds a fresh set of databases under a name
 nobody reuses, and ``--reuse-db`` used to keep that set too: 854 test
-databases had piled up on the shared local Postgres by 2026-11-02. Every
-one of their tables and indexes holds an entry in the server's cumulative
+databases had piled up on the development server, which the suites then ran
+on, by 2026-11-02. They run on a server of their own now
+(``tests/settings.py``), which the same pile-up would crash. Every one of
+their tables and indexes holds an entry in the server's cumulative
 statistics, which live in dynamic shared memory (``/dev/shm``), so the
 pile-up is also what exhausted ``/dev/shm`` and crashed the server.
 

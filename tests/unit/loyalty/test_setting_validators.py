@@ -24,6 +24,9 @@ from loyalty.setting_validators import (
         ("LOYALTY_XP_PER_LEVEL", -1, 500),
         ("LOYALTY_REDEMPTION_RATIO_EUR", Decimal(0), Decimal(50)),
         ("LOYALTY_REDEMPTION_RATIO_USD", Decimal(0), Decimal(50)),
+        ("LOYALTY_REFERRAL_REFERRER_POINTS", -1, 0),
+        ("LOYALTY_REFERRAL_FRIEND_POINTS", -1, 50),
+        ("LOYALTY_REFERRAL_MAX_FRIENDS", -1, 5),
     ],
 )
 def test_a_store_saves_only_a_usable_value(name, refused, accepted):

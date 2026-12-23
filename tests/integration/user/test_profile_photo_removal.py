@@ -16,7 +16,6 @@ from unittest.mock import patch
 
 import pytest
 import requests
-from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
@@ -27,7 +26,6 @@ from PIL import Image
 from core.cache import edge
 from core.net.safe_fetch import FetchedResponse
 from core.unreferenced_files import survey
-from tenant.media_flush import MAX_FILES_PER_FLUSH
 from tenant.models import Tenant, TenantDomain
 from tenant.storage import TenantFileSystemStorage
 from tests.utils.concurrency import in_thread
@@ -36,7 +34,6 @@ from tests.utils.profile_photos import (
     PURGE,
     account,
     daily_run,
-    flushed,
     purged,
     recorded,
     removed,
@@ -154,9 +151,11 @@ def test_the_record_stays_until_the_cached_copies_are_dropped(
     assert not PhotoRemoval.objects.exists()
 
 
-def test_the_media_service_is_asked_only_for_what_it_has_not_dropped(
+def test_a_later_photo_is_flushed_and_an_earlier_one_is_not_flushed_alone(
     services, committed
 ):
+    """A flush drops every image the store has cached, so only a photo the
+    media service was not asked for yet costs one."""
     first, second = account(), account()
     services.down.add(PURGE)
     anonymise_and_delete_user(first)
@@ -164,102 +163,15 @@ def test_the_media_service_is_asked_only_for_what_it_has_not_dropped(
         photo_removal.remove_recorded_photos()
     with pytest.raises(edge.EdgePurgeError):
         photo_removal.remove_recorded_photos()
-    assert services.calls == [flushed(first.image.name)]
+    assert services.calls == [(FLUSH, {"tenantSchema": "public"})]
 
     services.down.clear()
     services.calls.clear()
     anonymise_and_delete_user(second)
     photo_removal.remove_recorded_photos()
 
-    assert services.calls == [
-        flushed(second.image.name),
-        purged(first.image.name, second.image.name),
-    ]
+    assert services.calls == removed(first.image.name, second.image.name)
     assert recorded() == set()
-
-
-def _record(count: int) -> list[str]:
-    names = [f"uploads/users/{number}.jpg" for number in range(count)]
-    for name in names:
-        photo_removal.record_photo_removal(name)
-    return names
-
-
-def test_more_photos_than_one_flush_takes_are_flushed_in_several(services):
-    names = _record(MAX_FILES_PER_FLUSH + 1)
-
-    counts = photo_removal.remove_recorded_photos()
-
-    assert services.calls == [
-        flushed(*names[:MAX_FILES_PER_FLUSH]),
-        flushed(names[-1]),
-        purged(*names),
-    ]
-    assert counts == {"removed": len(names), "kept": 0}
-
-
-def test_a_flush_that_could_not_finish_is_tried_again_without_the_earlier_ones(
-    services,
-):
-    names = _record(MAX_FILES_PER_FLUSH + 1)
-    services.statuses[FLUSH] = [200, 503]
-
-    with pytest.raises(Retry):
-        daily_run()
-    counts = daily_run()
-
-    assert services.calls == [
-        flushed(*names[:MAX_FILES_PER_FLUSH]),
-        flushed(names[-1]),
-        flushed(names[-1]),
-        purged(*names),
-    ]
-    assert counts == {"status": "success", "removed": len(names), "kept": 0}
-    assert recorded() == set()
-
-
-@pytest.mark.parametrize("cloudflare", [True, False])
-def test_photos_the_media_service_refuses_are_reported_and_stay_recorded(
-    services, settings, caplog, cloudflare
-):
-    """The same request would be refused again, so the task does not repeat
-    it, and the other photos of the run are removed all the same."""
-    if not cloudflare:
-        _unset(settings, *_CLOUDFLARE)
-    names = _record(MAX_FILES_PER_FLUSH + 1)
-    refused, dropped = names[:MAX_FILES_PER_FLUSH], names[-1]
-    services.statuses[FLUSH] = [400]
-
-    with caplog.at_level(logging.ERROR, "user.services.photo_removal"):
-        counts = daily_run()
-
-    assert services.calls == [
-        flushed(*refused),
-        flushed(dropped),
-        *([purged(dropped)] if cloudflare else []),
-    ]
-    assert counts == {"status": "success", "removed": 1, "kept": len(refused)}
-    assert recorded() == set(refused)
-    assert not PhotoRemoval.objects.exclude(media_flushed_at=None).exists()
-    [error] = [
-        entry.getMessage()
-        for entry in caplog.records
-        if entry.levelno == logging.ERROR
-    ]
-    first = PhotoRemoval.objects.order_by("pk").first()
-    assert f"removals {first.pk}, " in error
-    assert "400 Client Error" in error
-    assert "uploads/users" not in error
-
-
-def test_nothing_is_purged_when_the_media_service_refuses_every_photo(services):
-    [name] = _record(1)
-    services.statuses[FLUSH] = [400]
-
-    counts = photo_removal.remove_recorded_photos()
-
-    assert services.calls == [flushed(name)]
-    assert counts == {"removed": 0, "kept": 1}
 
 
 def test_a_photo_recorded_again_is_flushed_again(services, storage):
@@ -285,12 +197,12 @@ def test_a_photo_recorded_again_during_the_flush_is_not_marked_flushed(
     name = "uploads/users/a.jpg"
     photo_removal.record_photo_removal(name)
 
-    def recorded_again(schema_name, names):
+    def recorded_again(schema_name):
         photo_removal.record_photo_removal(name)
         return True
 
     with patch(
-        "tenant.media_flush.flush_media_files", side_effect=recorded_again
+        "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
     ):
         counts = photo_removal.remove_recorded_photos()
 
@@ -324,8 +236,8 @@ def test_a_shared_photo_recorded_again_during_the_run_is_counted_as_kept(
 def test_replaced_and_cleared_photos_wait_for_the_daily_run(
     services, storage, committed
 ):
-    """A customer can change a photo at will, and Cloudflare takes few purges
-    a minute: one a day, however many changed."""
+    """A customer can change a photo at will, and removing one drops every
+    image the store has cached: one flush a day, however many changed."""
     first, second = account(), account()
     replaced, cleared = first.image.name, second.image.name
 
@@ -400,12 +312,12 @@ def test_a_shared_photo_whose_last_account_goes_during_the_run_is_removed(
     anonymise_and_delete_user(first)
     anonymise_and_delete_user(other)
 
-    def last_account_goes(schema_name, names):
+    def last_account_goes(schema_name):
         anonymise_and_delete_user(User.objects.get(pk=last.pk))
         return True
 
     with patch(
-        "tenant.media_flush.flush_media_files", side_effect=last_account_goes
+        "tenant.media_flush.flush_tenant_media", side_effect=last_account_goes
     ):
         photo_removal.remove_recorded_photos()
 
@@ -679,13 +591,13 @@ def test_the_command_fails_for_a_photo_recorded_again_during_its_run(
 ):
     left = _old_file(storage, "uploads/users/left-behind.jpg")
 
-    def recorded_again(schema_name, names):
+    def recorded_again(schema_name):
         photo_removal.record_photo_removal(left)
         return True
 
     with (
         patch(
-            "tenant.media_flush.flush_media_files", side_effect=recorded_again
+            "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
         ),
         pytest.raises(CommandError, match="public"),
     ):

@@ -26,6 +26,10 @@ STORE_INBOX_FIELDS = ("contact_email", "owner_email")
 class Recipient:
     address: str
     language: str
+    #: The recipient asked for this very mail, although its type is one a
+    #: store may send unasked (a guest who ticked the checkout's reminder
+    #: box): refusing the mail sent without consent does not cover it.
+    consented: bool = False
 
 
 def customer_of(obj: Any) -> Recipient:

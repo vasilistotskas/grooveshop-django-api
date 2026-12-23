@@ -16,6 +16,7 @@ from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.core.management import call_command
+from django.http import QueryDict
 from django.test import RequestFactory, TestCase
 
 from admin.dashboard.store.alerts import StoreAlerts
@@ -24,6 +25,7 @@ from page_config import admin as page_admin
 from page_config import legal_documents
 from page_config.admin import ContentPageAdmin
 from page_config.content_pages import pending_legal_reviews, seed_content_pages
+from page_config.forms import newest_legal_revision
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_DOCUMENTS,
@@ -381,8 +383,12 @@ class TestSeedAndReview(TestCase):
             email="owner@example.com", password="x"
         )
 
+        request = _request(user)
+        request.POST = QueryDict(
+            f"newest_legal_revision={newest_legal_revision()}"
+        )
         model_admin.mark_legal_update_reviewed(
-            _request(user), ContentPage.objects.all()
+            request, ContentPage.objects.all()
         )
 
         assert pending_legal_reviews() == []

@@ -21,10 +21,12 @@ profile photo for removal after the commit (``user.services.photo_removal``).
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import uuid
 from datetime import datetime, timedelta
+from pathlib import PurePosixPath
 from typing import Any
 
 from allauth.account.models import EmailAddress
@@ -72,8 +74,10 @@ from promotion.models.code import PromotionCode
 from promotion.models.redemption import PromotionRedemption
 from search.models import SearchQuery
 from tenant.credentials import tenant_site_name
+from tenant.storage import ensure_mounted
 from user.models.data_export import UserDataExport
 from user.models.subscription import UserSubscription
+from user.services.subscription import lock_account
 
 logger = logging.getLogger(__name__)
 
@@ -237,6 +241,29 @@ def _reminder_consent(record: ReminderConsentModel) -> dict[str, Any]:
     }
 
 
+def _profile_photo(user) -> dict[str, Any] | None:
+    """The account's photo, in the bundle itself: the bundle is one JSON
+    file, so the picture is base64 text (at most the few megabytes an upload
+    may have, ``core.uploads``). One whose file is missing is named without
+    its content. Any other failure to read it raises, a media volume that is
+    not mounted included, so the task tries again rather than handing over an
+    export that left it out."""
+    if not user.image:
+        return None
+    name = user.image.name
+    content = None
+    try:
+        with user.image.storage.open(name) as photo:
+            content = base64.b64encode(photo.read()).decode("ascii")
+    except FileNotFoundError:
+        ensure_mounted(user.image.storage)
+        logger.warning("GDPR export: the photo of user %s has no file", user.pk)
+    return {
+        "file_name": PurePosixPath(name).name,
+        "content_base64": content,
+    }
+
+
 def compile_user_data(user) -> dict[str, Any]:
     """Return a JSON-serialisable dict capturing every row linked to ``user``.
 
@@ -269,6 +296,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "website": user.website,
         "youtube": user.youtube,
         "github": user.github,
+        "photo": _profile_photo(user),
         "total_xp": user.total_xp,
         "loyalty_tier_id": user.loyalty_tier_id,
         "is_active": user.is_active,
@@ -578,23 +606,6 @@ def remove_bundle(rel_path: str) -> bool:
     return True
 
 
-def lock_account(user_id: int) -> bool:
-    """Lock the account until the transaction ends; whether it is still there.
-
-    Which of a user's exports is wanted is decided in two places, the request
-    (:func:`request_export`) and the task (:func:`claim_export`), and one that
-    acted on what the other was about to change would make a second file.
-    Erasure takes it as well, so that all three lock the account first and its
-    exports after it."""
-    return (
-        User.objects.select_for_update(no_key=True)
-        .filter(pk=user_id)
-        .values_list("pk", flat=True)
-        .first()
-        is not None
-    )
-
-
 @transaction.atomic
 def claim_export(export_id: int, *, retrying: bool) -> UserDataExport | None:
     """The export its task has to work on: marked as being compiled, or READY
@@ -774,13 +785,13 @@ def request_export(user) -> tuple[UserDataExport, bool]:
 
 def _delete_export_files(user) -> int:
     """Remove this user's GDPR export bundles from the private volume.
+    The caller holds the account's lock (``lock_account``).
 
     Raises on a removal failure so the caller's transaction rolls back
     and the task retries, rather than committing a deletion that leaves
     unreferenced personal data behind.
     """
     removed = 0
-    lock_account(user.pk)
     # Locked until the erasure commits: a task compiling an export right now
     # then finds the row gone and writes nothing (``store_export``).
     for export in UserDataExport.objects.select_for_update().filter(user=user):
@@ -818,6 +829,15 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     placeholder_email = f"deleted-{uuid.uuid4().hex[:12]}@deleted.invalid"
     placeholder_name = PLACEHOLDER_NAME
 
+    # The cart, the account, then the orders: the order a checkout takes them
+    # in, which would otherwise wait for the account while the delete of its
+    # cart, last below, waits for the checkout.
+    list(
+        Cart.objects.select_for_update()
+        .filter(user=user)
+        .values_list("pk", flat=True)
+    )
+    lock_account(user.pk)
     order_ids = list(_subject_orders(user).values_list("id", flat=True))
     # The orders are kept (tax law, payment reconciliation, finance
     # reports), cleared of the buyer's data and every copy of it: the
@@ -854,7 +874,8 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # Contact-form messages carry no account link, only the address the
     # sender typed, and the export includes the ones from a verified
     # address. Deleted through the ORM so the attachment rows cascade and
-    # ``contact.signals.delete_attachment_file`` removes their bytes.
+    # ``contact.signals.delete_attachment_file`` has their bytes removed once
+    # this commits.
     counts["contact_messages"] = _subject_contact_messages(user).delete()[0]
 
     # The account's own subscriptions cascade with the user row; guest

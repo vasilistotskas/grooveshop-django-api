@@ -29,7 +29,7 @@ from core.utils.tenant_urls import (
 from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate, StoreSwitchGate
 from emails.recipients import Recipient, customer_of
-from emails.types import EmailType, Kind, RenderEnv
+from emails.types import EmailType, Kind, MarketingBasis, RenderEnv
 from order import confirmation_documents
 from order.emails.context import (
     REVIEW_FORM_FRAGMENT,
@@ -694,6 +694,7 @@ _customer_email(
     list_id="order_review_request",
     required=False,
     kind=Kind.MARKETING,
+    basis=MarketingBasis.EXISTING_CUSTOMER,
     gates=(
         FeatureGate(
             feature="product_reviews", label=_("Product reviews feature")

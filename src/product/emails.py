@@ -31,7 +31,7 @@ from core.utils.tenant_urls import (
 from emails.declare import customer_email, marketing_email, staff_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
-from emails.types import RenderEnv
+from emails.types import MarketingBasis, RenderEnv
 from product.alerts import confirmation_url
 from product.models import Product
 from product.models.alert import ProductAlert
@@ -221,6 +221,7 @@ ALERTS_GATE = FeatureGate(
 
 marketing_email(
     "product.restock_alert",
+    basis=MarketingBasis.CONSENT,
     title=_("Back in stock"),
     description=_(
         "Sent once to a customer who asked to hear when a product is "
@@ -237,6 +238,7 @@ marketing_email(
 )
 marketing_email(
     "product.price_drop_alert",
+    basis=MarketingBasis.CONSENT,
     title=_("Price drop"),
     description=_(
         "Sent once to a customer who asked to hear when a product reaches "

@@ -40,6 +40,23 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## The profile photo in the export
+
+The bundle is one JSON file, so the photo is inside it: `profile.photo` holds
+the file's name and its content as base64 text. A photo whose file is missing
+is listed with `content_base64: null`, and the rest of the export goes on. Any
+other failure to read it fails the attempt, and the task tries again.
+
+## Contact attachments
+
+The enquiries sent from one of the account's verified addresses are deleted
+with their attachment rows, and each file goes right after the erasure commits
+(`contact.signals.delete_attachment_file`, as for every other way an attachment
+is deleted). An erasure that rolls back therefore keeps both the rows and the
+files. A crash or a storage failure at that moment leaves a file no row names:
+the hourly `contact.tasks.reap_unclaimed_attachments` removes every such file a
+week after it was written.
+
 ## Checkout reminders
 
 A guest who ticked the checkout's marketing box left an address and a consent on
@@ -121,22 +138,17 @@ Django deletes rows, never files, so a photo is removed by
   (suspended included) and in `public`, and once more right after an account is
   deleted. It removes everything recorded in the store, the earlier photos of
   the deleted account included. A replaced photo waits for the next run, up to
-  a day: each run purges Cloudflare, which takes few purges a minute, and any
-  customer can change their photo as often as they like.
-- **How.** The task deletes the files, has the media service drop the copies it
-  made of them (`tenant.media_flush.flush_media_files`, 50 files a request; the
-  store's other images stay cached) and purges the files' images from
-  Cloudflare.
+  a day: each run drops every image the media service has cached for the store,
+  and any customer can change their photo as often as they like.
+- **How.** The task deletes the files, flushes the store's images at the media
+  service and purges the files' images from Cloudflare.
 - **Until it is done.** A record is deleted only after all three, and only if
   it was not written again meanwhile (the last account that showed a shared
   photo went during the run). The task retries a media service or
   Cloudflare that fails, and the next daily run takes up whatever is left, a
-  file that could not be deleted included. Once the media service dropped a
-  photo's copies the record says so (`media_flushed_at`), and a later try does
-  not ask it again. A request the media service refuses (a 4xx) is not
-  retried: the run logs one error with the ids of its records, keeps them, and
-  removes the other photos; the next daily run asks, and reports, again. With
-  photos to remove, the task
+  file that could not be deleted included. Once the media service was flushed
+  the record says so (`media_flushed_at`): a later try purges Cloudflare and
+  does not flush the store's images again. With photos to remove, the task
   fails when the store's media folder is missing: that is a volume that is not
   mounted, not a store without files.
 

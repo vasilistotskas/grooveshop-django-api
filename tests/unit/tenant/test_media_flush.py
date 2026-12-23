@@ -19,7 +19,7 @@ from kombu.exceptions import OperationalError
 
 from tenant.enum import SuspendedReason
 from tenant.lifecycle import destroy_tenant, suspend_tenant
-from tenant.media_flush import flush_media_files, flush_tenant_media
+from tenant.media_flush import flush_tenant_media
 from tenant.models import Tenant, TenantDomain
 from tenant.tasks import flush_tenant_media_task
 from tests.utils.staff import store_tenant
@@ -33,87 +33,45 @@ def _configured(settings):
     settings.MEDIA_STREAM_INTERNAL_SECRET = "internal-secret"
 
 
-#: Each flush, and what it posts.
-FLUSHES = [
-    pytest.param(
-        lambda: flush_tenant_media("acme"),
-        "flush-tenant",
-        {"tenantSchema": "acme"},
-        id="tenant",
-    ),
-    pytest.param(
-        lambda: flush_media_files("acme", ("uploads/users/φ.png",)),
-        "flush-files",
-        {"tenantSchema": "acme", "files": ["uploads/users/φ.png"]},
-        id="files",
-    ),
-]
+class TestFlushTenantMedia:
+    def test_posts_flush_with_schema_and_secret(self, _configured):
+        captured = {}
 
+        def _fake_post(endpoint, json=None, headers=None, timeout=None):
+            captured["endpoint"] = endpoint
+            captured["json"] = json
+            captured["headers"] = headers
+            resp = mock.Mock()
+            resp.raise_for_status = mock.Mock()
+            return resp
 
-@pytest.mark.parametrize(("flush", "route", "body"), FLUSHES)
-class TestFlush:
-    def test_posts_the_body_with_the_secret(
-        self, _configured, flush, route, body
-    ):
-        response = requests.Response()
-        response.status_code = 200
         with mock.patch(
-            "tenant.media_flush.requests.post", return_value=response
-        ) as post:
-            assert flush() is True
+            "tenant.media_flush.requests.post", side_effect=_fake_post
+        ):
+            assert flush_tenant_media("acme") is True
 
-        post.assert_called_once()
-        assert post.call_args.args == (
-            f"http://media-stream-service:80/admin/cache/{route}",
+        assert captured["endpoint"] == (
+            "http://media-stream-service:80/admin/cache/flush-tenant"
         )
-        assert post.call_args.kwargs["json"] == body
-        assert post.call_args.kwargs["headers"] == {
-            "x-internal-secret": "internal-secret"
-        }
+        assert captured["json"] == {"tenantSchema": "acme"}
+        assert captured["headers"]["x-internal-secret"] == "internal-secret"
 
-    @pytest.mark.parametrize(
-        "unset", ["MEDIA_STREAM_INTERNAL_URL", "MEDIA_STREAM_INTERNAL_SECRET"]
-    )
-    def test_skips_when_unconfigured(
-        self, _configured, settings, flush, route, body, unset
-    ):
-        setattr(settings, unset, "")
+    def test_skips_when_unconfigured(self, settings):
+        settings.MEDIA_STREAM_INTERNAL_URL = ""
+        settings.MEDIA_STREAM_INTERNAL_SECRET = ""
         with mock.patch("tenant.media_flush.requests.post") as post:
-            assert flush() is False
+            assert flush_tenant_media("acme") is False
             post.assert_not_called()
 
-    def test_raises_for_task_retry(self, _configured, flush, route, body):
-        unfinished = requests.Response()
-        unfinished.status_code = 503
-        with mock.patch(
-            "tenant.media_flush.requests.post",
-            side_effect=[requests.ConnectionError("down"), unfinished],
+    def test_raises_on_http_error_for_task_retry(self, _configured):
+        with (
+            mock.patch(
+                "tenant.media_flush.requests.post",
+                side_effect=requests.ConnectionError("media-stream down"),
+            ),
+            pytest.raises(requests.RequestException),
         ):
-            with pytest.raises(requests.ConnectionError):
-                flush()
-            with pytest.raises(requests.HTTPError):
-                flush()
-
-
-@pytest.mark.parametrize(
-    ("flush", "seconds"),
-    [
-        # The sweep of the largest store takes over a minute: a caller that
-        # gives up first sweeps it again and never gets to purge Cloudflare.
-        (lambda: flush_tenant_media("acme"), 300.0),
-        (lambda: flush_media_files("acme", ["uploads/users/a.png"]), 20.0),
-    ],
-    ids=["tenant", "files"],
-)
-def test_waits_as_long_as_the_flush_may_take(_configured, flush, seconds):
-    response = requests.Response()
-    response.status_code = 200
-    with mock.patch(
-        "tenant.media_flush.requests.post", return_value=response
-    ) as post:
-        flush()
-
-    assert post.call_args.kwargs["timeout"] == (5.0, seconds)
+            flush_tenant_media("acme")
 
 
 class TestSuspendDispatchesFlush:

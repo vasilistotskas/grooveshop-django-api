@@ -21,6 +21,7 @@ from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
 from user.services import mailbox_proof
+from user.signup_form import record_marketing_refusal
 lazy from user import tasks
 
 logger = logging.getLogger(__name__)
@@ -146,7 +147,9 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         addresses the provider verified, in one transaction once the
         provider has answered (its pages run in none, ``urls._atomic``).
         No proof follows such an address, so the claim commits with the
-        account or neither does."""
+        account or neither does. So does the refusal of marketing email the
+        request carries; a sign-up finished by *form* records it there
+        (``user.signup_form``)."""
         with transaction.atomic():
             user = super().save_user(request, sociallogin, form=form)
             if (
@@ -156,6 +159,10 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
                 user.language_code = resolve_request_language(request)
                 user.save(update_fields=["language_code"])
             mailbox_proof.claim_on_signup(user)
+            # After the claim, which takes the guest orders: a guest's
+            # repeated checkout holds one of them when it refuses.
+            if form is None:
+                record_marketing_refusal(request, user)
         return user
 
     def authenticate_by_email(self, sociallogin):

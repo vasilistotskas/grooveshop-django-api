@@ -63,6 +63,20 @@ GUEST_ORDER_UUID_PARAMETER = OpenApiParameter(
     ),
 )
 
+#: On the 409 of an order refused with ``payment_in_progress`` alone
+#: (``PAYMENT_IN_PROGRESS_RETRY_AFTER_SECONDS``): its other 409s carry none.
+RETRY_AFTER_RESPONSE_HEADER = OpenApiParameter(
+    name="Retry-After",
+    type=OpenApiTypes.INT,
+    location=OpenApiParameter.HEADER,
+    response=[409],
+    required=False,
+    description=(
+        "Seconds to wait before trying again. Sent with the code "
+        "payment_in_progress."
+    ),
+)
+
 serializers_config: SerializersConfig = {
     "list": ActionConfig(response=OrderSerializer),
     "retrieve": ActionConfig(response=OrderDetailSerializer),
@@ -79,7 +93,11 @@ serializers_config: SerializersConfig = {
             "Open to guests: no sign-in is required, and a signed-in "
             "shopper orders from their own cart."
         ),
-        parameters=[build_language_parameter(True), *GUEST_CART_HEADERS],
+        parameters=[
+            build_language_parameter(True),
+            *GUEST_CART_HEADERS,
+            RETRY_AFTER_RESPONSE_HEADER,
+        ],
     ),
     "update": ActionConfig(
         request=OrderWriteSerializer, response=OrderDetailSerializer

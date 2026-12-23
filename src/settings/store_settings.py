@@ -970,6 +970,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_REFERRAL_REFERRER_POINTS",
         "type": "int",
         "value": 0,
+        "validator": "loyalty.setting_validators.validate_referral_setting",
         "description": (
             "Points a customer earns when a friend who signed up with their "
             "referral link completes a first order. 0: none. Paid only "
@@ -980,6 +981,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_REFERRAL_FRIEND_POINTS",
         "type": "int",
         "value": 0,
+        "validator": "loyalty.setting_validators.validate_referral_setting",
         "description": (
             "Points the invited friend earns when their first order "
             "completes. 0 switches referral rewards off for both: the store "
@@ -993,6 +995,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_REFERRAL_MAX_FRIENDS",
         "type": "int",
         "value": 20,
+        "validator": "loyalty.setting_validators.validate_referral_setting",
         "description": (
             "How many friends one customer is rewarded for. After that the "
             "friends still earn their own points and the customer earns no "

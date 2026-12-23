@@ -59,7 +59,7 @@ def leaver():
         last_reengagement_email_at=None,
     )
     assert not EmailOptOut.objects.exists()
-    mail.outbox.clear()
+    bought_before(user)
     return user
 
 
@@ -120,7 +120,6 @@ class TestAfterTheImportOnlyTheRowDecides:
 
     def test_no_abandoned_checkout_mail(self, leaver):
         cart = CartFactory(user=leaver, num_cart_items=0)
-        bought_before(leaver)
         set_reminder_hours(2)
         left_checkout(cart)
         run_migration()

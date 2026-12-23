@@ -3,6 +3,39 @@
 
 
 
+## v3.329.0 (2026-12-23)
+
+### Features
+
+* feat(emails): a buyer can refuse marketing email at checkout and sign-up (#1218)
+
+Refs #1199
+
+Mail sent without consent goes only to customers with a completed purchase. ([`3b71d07`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3b71d0744342240bdcbd392c703a3d9640083899))
+
+## v3.328.0 (2026-12-23)
+
+### Features
+
+* feat(order): staff see and export the ad click ID of an order (#1229)
+
+Closes #1221
+Closes #1186
+
+Also: referral settings refuse a negative amount when saved, the admin's exports keep text as text in every cell, and the XML export names its elements by the model. ([`8a6c82b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8a6c82bdc922806e22e6045ce7cec3f6fb576b75))
+
+## v3.327.3 (2026-12-23)
+
+### Bug fixes
+
+* fix(page_config): a page changed since its form was opened is not overwritten (#1226)
+
+Closes #1225 ([`6eac0bb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6eac0bbad083a9bb2793c5c69d06c24906104754))
+
+* fix(admin): the line above a refused form is in Greek (#1230)
+
+Closes #1228 ([`52e3e4c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/52e3e4c94a6976c46f4bdeb3e5e1c07db5aed996))
+
 ## v3.327.2 (2026-12-22)
 
 ### Refactoring

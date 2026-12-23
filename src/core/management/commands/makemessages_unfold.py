@@ -12,7 +12,9 @@ calls inside f-strings, and with ``no_obsolete`` would drop the strings
 they hold.
 
 Strings Django's own catalogues already translate are left out, so
-Django's wording stays the one the admin shows for them.
+Django's wording stays the one the admin shows for them. One Unfold looks
+up as a plural stays when Django has no plural of it: gettext finds a
+plural only in an entry that has one.
 """
 
 from __future__ import annotations
@@ -60,7 +62,8 @@ class Command(makemessages.Command):
         )
         if not catalogue_path.exists():
             return
-        translated = set()
+        texts: set[tuple[str | None, str]] = set()
+        plurals: set[tuple[str | None, str]] = set()
         django_root = Path(django.__file__).parent
         for name in DJANGO_CATALOGUES:
             source = (
@@ -72,16 +75,18 @@ class Command(makemessages.Command):
                 / "django.po"
             )
             if source.exists():
-                translated |= {
-                    (entry.msgctxt, entry.msgid)
-                    for entry in polib.pofile(str(source))
-                    if entry.translated()
-                }
+                for entry in polib.pofile(str(source)):
+                    if not entry.translated():
+                        continue
+                    texts.add((entry.msgctxt, entry.msgid))
+                    if entry.msgid_plural:
+                        plurals.add((entry.msgctxt, entry.msgid))
         catalogue = polib.pofile(str(catalogue_path))
         for entry in [
             entry
             for entry in catalogue
-            if (entry.msgctxt, entry.msgid) in translated
+            if (entry.msgctxt, entry.msgid)
+            in (plurals if entry.msgid_plural else texts)
         ]:
             catalogue.remove(entry)
         catalogue.save()

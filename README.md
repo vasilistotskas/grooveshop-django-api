@@ -122,7 +122,8 @@ uv run python manage.py spectacular --color --file schema.yml   # OpenAPI schema
 uv run python manage.py makemessages -l el -l en                # translations
 ```
 
-Tests need PostgreSQL and Redis from `infra.compose.yml`. Read
+Tests need Redis and their own PostgreSQL server (`test_db`, port 5433) from
+`infra.compose.yml`; `.env` does not choose it. Read
 [docs/testing.md](docs/testing.md) before writing a test that commits or touches
 settings, seeds or the cache.
 

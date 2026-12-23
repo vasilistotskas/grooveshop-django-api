@@ -59,6 +59,21 @@ _PINNED_ENVIRONMENT = {
 }
 environ.update(_PINNED_ENVIRONMENT)
 
+# The database server the suite runs on: ``test_db`` of ``infra.compose.yml``,
+# a server for tests only. Defaults and not pinned: a variable set for the run
+# wins (CI names its own server in ``ci.yml``), while the development server
+# that ``.env`` names never does, because ``.env`` is read after this. The
+# user and the password too: they are that server's, not the other one's.
+# ``tests/db_server.py`` stops a run whose server does not answer.
+_TEST_SERVER = {
+    "DB_HOST": "127.0.0.1",
+    "DB_PORT": "5433",
+    "DB_USER": "postgres",
+    "DB_PASSWORD": "postgres",
+}
+for _name, _value in _TEST_SERVER.items():
+    environ.setdefault(_name, _value)
+
 from settings import *  # noqa: E402, F403
 from settings import CELERY_RESULT_BACKEND, REDIS_URL  # noqa: E402
 

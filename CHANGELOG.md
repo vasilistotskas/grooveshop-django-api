@@ -3,6 +3,21 @@
 
 
 
+## v3.332.1 (2026-12-23)
+
+### Bug fixes
+
+* fix(cart): the checkout reminder shows the products' pictures; django-allauth 65.23.3 (#1270)
+
+Closes #1266
+Closes #1256 ([`1c91fa0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1c91fa09e5f9409606c085735d3b0f0a59d9b45c))
+
+### Continuous integration
+
+* ci: split the test shards from the newest runs' own durations, over five shards (#1267)
+
+Closes #1243 ([`44754a7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/44754a7de7726e01e74df2dd46222475b5649ebc))
+
 ## v3.332.0 (2026-12-23)
 
 ### Documentation

@@ -177,11 +177,15 @@ stamps the pages still carrying the previous platform text (see
 ``src/page_config/migrations/0032_privacy_server_logs_section.py`` for
 an added section, ``0042_legal_texts_compliance_review.py`` for a
 rewrite and ``0045_privacy_checkout_reminders.py`` for changes inside the
-document, in both languages). A text that marks a new generated block
-(``legal_disclosures.GENERATED_BLOCKS``) ships one release after the block:
-the release still serving while the migration runs shows a marker it does
-not know as it stands, note and all, and gives the page another version than
-the new release's checkout asks for, which refuses the order.
+document, in both languages). The migration locks the page's row
+(``select_for_update``) before it reads the text, as a save in the admin
+does: the two then wait for each other, and a form that shows the previous
+text is refused (``page_config.forms.ContentPageForm``). A text that marks a
+new generated block (``legal_disclosures.GENERATED_BLOCKS``) ships one
+release after the block: the release still serving while the migration runs
+shows a marker it does not know as it stands, note and all, and gives the
+page another version than the new release's checkout asks for, which refuses
+the order.
 """
 
 

@@ -24,6 +24,7 @@ from order.enum.withdrawal import (
 from order.exceptions import PaymentError
 from order.models import OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
+from order.refunds.booking import RefundBooking
 from order.refunds.refund_lines import (
     statement_refund_room,
 )
@@ -325,7 +326,7 @@ class TestSettlingAStatement:
         withdrawal = accepted_statement(order, (item, 2))
         pending = pending_refund(order, item, 2, withdrawal=withdrawal)
 
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=pending.charge,
             amount=pending.amount,
@@ -500,7 +501,7 @@ class TestReopeningAStatement:
         assert withdrawal.status == OrderWithdrawalStatus.REFUNDED
         attempt = RefundAttempt.objects.get(withdrawal=withdrawal)
 
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order,
             charge=attempt.charge,
             amount=attempt.amount,

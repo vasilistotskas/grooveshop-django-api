@@ -35,6 +35,7 @@ from order.factories import (
     OrderItemFactory,
     PaymentTransactionFactory,
 )
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models import CreditAllocation
 from order.models.history import OrderHistory
@@ -418,7 +419,7 @@ class TestACancelAndARefundShareOneRedemption:
         order, [card] = _order(status=OrderStatus.PROCESSING)
 
         with FakeStripeRefunds():
-            OrderLifecycleService.cancel_order(order, customer_initiated=False)
+            OrderCancellation.cancel_order(order, customer_initiated=False)
 
         assert _credited(order) == Decimal("60.00")
         assert card.balance == _eur("60.00")

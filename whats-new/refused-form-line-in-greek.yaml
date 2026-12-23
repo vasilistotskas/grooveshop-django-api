@@ -1,0 +1,10 @@
+kind: fixed
+area: settings
+audience: staff
+feature: null
+el:
+  title: Το μήνυμα πάνω από μια φόρμα με σφάλματα είναι στα Ελληνικά
+  body: 'Όταν μια φόρμα του διαχειριστικού έχει σφάλματα και δεν αποθηκεύεται, η γραμμή στην κορυφή της, που σας ζητά να τα διορθώσετε, ήταν στα Αγγλικά. Τώρα είναι στα Ελληνικά.'
+en:
+  title: The message above a form with errors is in Greek in the Greek admin
+  body: 'When an admin form has errors and is not saved, the line at its top that asks you to correct them was in English in the Greek admin. It is now in Greek.'

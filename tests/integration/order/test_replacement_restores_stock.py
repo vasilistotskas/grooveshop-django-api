@@ -10,7 +10,7 @@ from cart.models.item import CartItem
 from order.enum.status import OrderStatus
 from order.exceptions import InvalidOrderDataError
 from order.inventory.stock import StockManager
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.order import Order
 from product.factories import ProductFactory
 from tests.utils.guest_checkout import STOCK, GuestCheckout
@@ -57,7 +57,7 @@ class TestStockThatDoesNotComeBack:
         checkout = GuestCheckout()
         order = checkout.order()
 
-        OrderLifecycleService.cancel_order(order, customer_initiated=False)
+        OrderCancellation.cancel_order(order, customer_initiated=False)
 
         order.refresh_from_db()
         assert order.status == OrderStatus.CANCELED

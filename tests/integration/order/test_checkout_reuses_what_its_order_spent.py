@@ -40,7 +40,7 @@ from order.checkout.service import CheckoutService
 from order.closed_unpaid import closed_unpaid_q
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InvalidCouponError, InvalidGiftCardError
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.order import (
     AMOUNT_MISMATCH_FLAG,
     PAYMENTS_AFTER_CANCEL_KEY,
@@ -232,7 +232,7 @@ class TestTheUseOfAnOrderNeverPaid:
         checkout = GuestCheckout()
         code = _coupon(**limits).code
         CouponService.apply(checkout.cart, code)
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             checkout.order(), customer_initiated=False
         )
 
@@ -293,7 +293,7 @@ class TestTheUseOfAnOrderNeverPaid:
             "pi_first", captured=order.calculate_order_total_amount()
         )
         order.refresh_from_db()
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order, refund_payment=False, customer_initiated=False
         )
         order.refresh_from_db()
@@ -314,7 +314,7 @@ class TestTheUseOfAnOrderNeverPaid:
         order = checkout.order()
         Order.objects.filter(pk=order.pk).update(payment_id="pi_late")
         total = order.calculate_order_total_amount()
-        OrderLifecycleService.cancel_order(order, customer_initiated=False)
+        OrderCancellation.cancel_order(order, customer_initiated=False)
         PaymentSettlementService.handle_payment_succeeded(
             "pi_late", captured=total
         )
@@ -349,7 +349,7 @@ class TestTheUseOfAnOrderNeverPaid:
         )
         assert not listed.exists()
 
-        OrderLifecycleService.cancel_order(order, customer_initiated=False)
+        OrderCancellation.cancel_order(order, customer_initiated=False)
 
         assert listed.exists()
 

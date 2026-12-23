@@ -34,6 +34,7 @@ from order.accounting.receipt_rules import (
     ReceiptNotIssuable,
 )
 from order.enum.status import OrderStatus
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models import RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
@@ -450,7 +451,7 @@ class TestWhatHappensBetweenTwoSteps:
                     return_value=True,
                 ),
             ):
-                OrderLifecycleService.cancel_order(
+                OrderCancellation.cancel_order(
                     order, "changed my mind", customer_initiated=False
                 )
                 invoice.refresh_from_db()

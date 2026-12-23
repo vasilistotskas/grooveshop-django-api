@@ -27,6 +27,7 @@ from order.models.refund_attempt import (
     RefundAttempt,
     RefundAttemptStatus,
 )
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from tests.integration.order.credit_allocation.support import (
     credit_gross,
@@ -84,11 +85,11 @@ class TestTheSplitIsFixedWhenClaimed:
             # A credit that took 60.00 of the receipt stands although the
             # provider reported the refund failed: the receipt, not the
             # ledger (which holds all 100.00 again), bounds the next credit.
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("60.00"), reference="re_60"
             )
             create_pending_credits(order.id)
-            RefundService.book_refund_reversal(
+            RefundBooking.book_refund_reversal(
                 order, charge=charge, amount=eur("60.00"), reference="re_60"
             )
             with pytest.raises(PaymentError, match="holds only"):
@@ -116,7 +117,7 @@ class TestOrderIndependence:
                 RefundService.refund_order(order, amount=eur(amounts["A"]))
                 RefundService.refund_order(order, amount=eur(amounts["B"]))
             for name in settled:
-                RefundService.book_refund(
+                RefundBooking.book_refund(
                     order,
                     charge=charge,
                     amount=eur(amounts[name]),
@@ -159,7 +160,7 @@ class TestAClaimBeforeTheReceiptBookedAfter:
                 Decimal("24.0"): Decimal("42.00"),
                 Decimal("13.0"): Decimal("28.00"),
             }
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_1"
             )
             create_pending_credits(order.id)
@@ -179,7 +180,7 @@ class TestAReversalFreesTheAllocation:
         )
         with mydata_enabled(auto_submit=auto_submit), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_1"
             )
             if auto_submit:
@@ -190,7 +191,7 @@ class TestAReversalFreesTheAllocation:
         order, charge = self._booked(auto_submit=False)
         assert credit_room.headroom_total(order) == Decimal("70.00")
 
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("10.00"), reference="re_1"
         )
 
@@ -200,7 +201,7 @@ class TestAReversalFreesTheAllocation:
     def test_a_refund_reversed_in_full_is_not_allocated_again(self):
         order, charge = self._booked(auto_submit=False)
 
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
         assert backfill_credit_allocations() == 0
@@ -211,7 +212,7 @@ class TestAReversalFreesTheAllocation:
         order, charge = self._booked(auto_submit=True)
         assert credits_of(order).count() == 1
 
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
 
@@ -227,14 +228,14 @@ class TestCreditsAreIssuedNetOfReversals:
         )
         with mydata_enabled(auto_submit=False), FakeAade():
             registered_receipt_of(order)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_1"
             )
         return order, charge
 
     def test_a_partial_reversal_before_the_credit_is_credited_net(self):
         order, charge = self._booked()
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("10.00"), reference="re_1"
         )
 
@@ -250,7 +251,7 @@ class TestCreditsAreIssuedNetOfReversals:
 
     def test_a_full_reversal_before_the_credit_issues_none(self):
         order, charge = self._booked()
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
 
@@ -262,7 +263,7 @@ class TestCreditsAreIssuedNetOfReversals:
             assert zero.amount.amount == 0
             assert credit_room.headroom_total(order) == Decimal("100.00")
             # The room is real: a later refund is credited in full.
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("100.00"), reference="re_2"
             )
             create_pending_credits(order.id)
@@ -276,7 +277,7 @@ class TestCreditsAreIssuedNetOfReversals:
             create_pending_credits(order.id)
         [credit] = credits_of(order)
 
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
 
@@ -302,7 +303,7 @@ class TestTheHeadroomCountsTheCreditsThemselves:
         )
         with mydata_enabled(), FakeAade():
             registered_receipt_of(order)
-            row, _ = RefundService.book_refund(
+            row, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("30.00"), reference="re_1"
             )
             create_pending_credits(order.id)
@@ -331,12 +332,12 @@ class TestALinkedBookedRefundKeepsOneAllocation:
             [attempt] = order.refund_attempts.all()
             # The provider's webhook books 29.00 (not the claimed 30.00):
             # it matches no attempt and is allocated as unclaimed money.
-            row, _ = RefundService.book_refund(
+            row, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("29.00"), reference="re_w"
             )
             assert credit_records.allocation_of(refund=row)
             # The answer to the call arrives: the same refund id.
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=charge,
                 amount=eur("29.00"),
@@ -371,7 +372,7 @@ class TestSmallCentsDoNotDependOnTheSettlementOrder:
                 RefundService.refund_order(order, amount=eur(amounts["A"]))
                 RefundService.refund_order(order, amount=eur(amounts["B"]))
             for name in settled:
-                RefundService.book_refund(
+                RefundBooking.book_refund(
                     order,
                     charge=charge,
                     amount=eur(amounts[name]),
@@ -399,7 +400,7 @@ class TestAClaimDeclinedWhileTheProviderWasAsked:
         decline_claim(claim)
 
         with mydata_enabled(), FakeAade():
-            RefundService.book_share(
+            RefundBooking.book_share(
                 order, stale, eur("30.00"), "re_late", "late answer"
             )
 

@@ -44,9 +44,11 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import PaymentTransactionFactory
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
+from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.tasks.mydata import (
     send_invoice_to_mydata,
@@ -164,7 +166,7 @@ class TestReceiptIssuedWhenTheOrderShips:
         order = paid_receipt_order()
 
         with mydata_enabled(), FakeAade() as aade, FakeStripeRefunds():
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order,
                 "changed my mind",
                 customer_initiated=False,
@@ -500,10 +502,10 @@ class TestReceiptNetOfRefundsMadeBeforeIt:
 
         order = paid_receipt_order(lines=(("24", "100.00"),))
         charge = order.payment_transactions.get()
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order, charge=charge, amount=eur("30.00"), reference="re_1"
         )
 

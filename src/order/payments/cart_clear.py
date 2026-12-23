@@ -19,9 +19,13 @@ deadlocking, and the paid order and its cleared cart commit atomically.
 from __future__ import annotations
 
 import logging
+import time
 from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
+
+from django.conf import settings
+from django.db import OperationalError
 
 from cart.models import Cart
 from order.models.order import CART_LINES_TAKEN_KEY, Order
@@ -29,14 +33,27 @@ from promotion.coupons import CouponService
 
 logger = logging.getLogger(__name__)
 
+#: In an order's ``metadata["cart_snapshot"]``: the units (product id ->
+#: units) of its lines that its own cart still held when it was joined with
+#: another, written only when they are fewer than it ordered
+#: (``CartService.merge_carts``), and dropped when a checkout resumes the
+#: order, whose lines the cart then holds (``SameCheckout``).
+UNITS_BROUGHT_KEY = "units_brought"
+
+
+class CartKeptMovingError(OperationalError):
+    """An order's cart was still being merged into another when the time to
+    follow it ran out. Nothing was written: the next delivery of the event,
+    or a task's retry (``core.retry.TRANSIENT_ERRORS``), settles it."""
+
+
+def _snapshot(metadata: Mapping[str, Any] | None) -> Mapping[str, Any]:
+    snapshot = (metadata or {}).get("cart_snapshot")
+    return snapshot if isinstance(snapshot, Mapping) else {}
+
 
 def _cart_uuid(metadata: Mapping[str, Any] | None) -> UUID | None:
-    if not metadata:
-        return None
-    snapshot = metadata.get("cart_snapshot")
-    if not isinstance(snapshot, Mapping):
-        return None
-    raw = snapshot.get("cart_uuid")
+    raw = _snapshot(metadata).get("cart_uuid")
     if not raw:
         return None
     try:
@@ -57,11 +74,6 @@ def _cart_queryset(*, user_id: int | None, metadata: Mapping[str, Any] | None):
     # it awaits its payment; the merge then moves the order to their own
     # cart (``CartService.merge_carts``), which this finds by its uuid too.
     return Cart.objects.filter(uuid=cart_uuid)
-
-
-#: How often merges can move one order: a link's cart into the guest's own,
-#: and that into the account's.
-MAX_CART_MOVES = 2
 
 
 def _lock_cart_named_by(
@@ -92,10 +104,11 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
     the merged cart (``CartService.merge_carts``). The wait then ends with
     no row. So the order is read again once its cart is locked (READ
     COMMITTED: the read sees the merge's commit), and the lock follows a cart
-    that moved. An order can move more than once: from the cart a link names
-    to the guest's own (``CartService.claim``), then to the account's at
-    sign-in, which no merge deletes. A cart still moving after that is an
-    error, never a settlement without its cart.
+    that moved, however often: from cart to cart as links are opened
+    (``CartService.claim``), then to the account's at sign-in, which no merge
+    deletes. It follows for as long as one statement may wait
+    (``DB_STATEMENT_TIMEOUT_MS``); a cart still moving then raises
+    ``CartKeptMovingError``, never a settlement without its cart.
     """
 
     def read() -> Mapping[str, Any] | None:
@@ -108,23 +121,28 @@ def lock_cart_for_order_id(order_id: int | str) -> Cart | None:
         except TypeError, ValueError:
             return None
 
+    deadline = time.monotonic() + settings.DB_STATEMENT_TIMEOUT_MS / 1000
     row = read()
-    for _ in range(1 + MAX_CART_MOVES):
-        if row is None:
-            return None
+    while row is not None:
         cart = _lock_cart_named_by(row["user_id"], row["metadata"])
         locked_key = _cart_key(row)
         row = read()
         if row is None or _cart_key(row) == locked_key:
             return cart
-    raise RuntimeError(
-        f"order {order_id}'s cart moved more than {MAX_CART_MOVES} times "
-        "while settling"
-    )
+        if time.monotonic() >= deadline:
+            raise CartKeptMovingError(
+                f"order {order_id}'s cart kept moving while settling"
+            )
+    return None
 
 
 def ordered_cart_quantities(order: Order) -> dict[int, int]:
-    """Product id -> units this order took from its cart.
+    """Product id -> units of this order that are in its cart.
+
+    An order whose cart was joined with another after the shopper took
+    lines out of it recorded what that cart still brought
+    (``UNITS_BROUGHT_KEY``): that map wins, even empty, or the settlement
+    would take the same product out of the other cart's lines.
 
     Online orders record the exact cart lines in
     ``metadata["checkout_fingerprint"]["lines"]`` at creation (excluding
@@ -138,9 +156,9 @@ def ordered_cart_quantities(order: Order) -> dict[int, int]:
         if isinstance(order.metadata, Mapping)
         else None
     )
-    recorded = (
-        fingerprint.get("lines") if isinstance(fingerprint, Mapping) else None
-    )
+    recorded = _snapshot(order.metadata).get(UNITS_BROUGHT_KEY)
+    if recorded is None and isinstance(fingerprint, Mapping):
+        recorded = fingerprint.get("lines")
     if isinstance(recorded, Mapping):
         parsed: dict[int, int] = {}
         try:

@@ -35,8 +35,11 @@ pytestmark = pytest.mark.django_db
 # here, where the rows are absent; one cache read in production. Wholesale
 # pricing, loyalty and the reviews each read the customer accounts switch
 # they need as well (``tenant.features``): queries here, cache reads there.
+# An add locks the cart's row before its stock check reads the line
+# (``CartService.lock_cart``): the lock, and the savepoint of the write inside
+# that transaction.
 GET_CART_QUERIES = 32
-ADD_ITEM_QUERIES = 54
+ADD_ITEM_QUERIES = 57
 
 
 def _product():

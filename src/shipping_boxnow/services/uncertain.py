@@ -82,7 +82,7 @@ class BoxNowUncertainCreation:
         canceled one, or with ``refunded_in_full`` a PROCESSING order whose
         payment all went back) was not canceled.
 
-        The record ``OrderLifecycleService.cancel_attached_shipment`` leaves when
+        The record ``ShipmentCancellation.cancel_attached_shipment`` leaves when
         the courier refuses an order's cancel: an ERROR line (the
         logged-errors alert) and a staff note on the order. Not the
         creation-failed email: nothing is to be created, and its remedy

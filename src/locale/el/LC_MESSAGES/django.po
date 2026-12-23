@@ -9526,6 +9526,9 @@ msgstr "Αρχείο πολυμέσων"
 msgid "Media assets"
 msgstr "Αρχεία πολυμέσων"
 
+msgid "Media service flushed at"
+msgstr "Εκκαθάριση στην υπηρεσία εικόνων στις"
+
 msgid "Medium"
 msgstr "Μέτριο"
 
@@ -10157,6 +10160,9 @@ msgstr "Καμία παραγγελία σε αυτή την περίοδο"
 
 msgid "No orders yet"
 msgstr "Δεν υπάρχουν παραγγελίες ακόμα"
+
+msgid "No page was marked as reviewed: the platform has been updated since you opened this list. Open the page, check whether there is a new text to review, then mark it again."
+msgstr "Καμία σελίδα δεν σημάνθηκε ως ελεγμένη: η πλατφόρμα ενημερώθηκε από τότε που ανοίξατε αυτή τη λίστα. Ανοίξτε τη σελίδα, δείτε αν υπάρχει νέο κείμενο προς έλεγχο και μετά σημάνετέ την ξανά."
 
 msgid "No paid orders in this period"
 msgstr "Καμία πληρωμένη παραγγελία σε αυτή την περίοδο"
@@ -12495,6 +12501,12 @@ msgstr "Προϊόντα προς εμφάνιση δίπλα στο προϊό�
 
 msgid "Profile"
 msgstr "Προφίλ"
+
+msgid "Profile photo removal"
+msgstr "Αφαίρεση φωτογραφίας προφίλ"
+
+msgid "Profile photo removals"
+msgstr "Αφαιρέσεις φωτογραφιών προφίλ"
 
 msgid "Profit"
 msgstr "Κέρδος"
@@ -19858,6 +19870,9 @@ msgstr "Λείπουν νομικά στοιχεία της επιχείρησή
 
 msgid "Your cart has changed since its total was shown. Review your order and place it again."
 msgstr "Το καλάθι σας άλλαξε από τότε που εμφανίστηκε το σύνολό του. Ελέγξτε την παραγγελία σας και υποβάλετέ την ξανά."
+
+msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
+msgstr "Οι αλλαγές σας δεν αποθηκεύτηκαν: η σελίδα άλλαξε ή η πλατφόρμα ενημερώθηκε από τότε που την ανοίξατε. Όσα γράψατε είναι ακόμη εδώ. Αντιγράψτε τα, ανοίξτε ξανά τη σελίδα από τη λίστα και προσθέστε τα στο κείμενο που θα βρείτε εκεί."
 
 msgid "Your confirmation code"
 msgstr "Ο κωδικός επιβεβαίωσής σας"

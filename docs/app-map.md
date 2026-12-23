@@ -22,9 +22,9 @@ named here, and when a path named here does not exist.
   `grooveshop-docs/src/dev/platform/multi-tenancy.md`.
 - **A module becomes a package at about 500 lines.** `services.py` turns
   into `services/` with one module per subject, and every import site
-  moves in the same change (no re-export shim). The modules that are far
-  past that today (the `_WAITING` list of `tests/unit/test_module_size.py`)
-  are being split by the architecture programme, epic #558.
+  moves in the same change (no re-export shim). No module is over
+  1,000 lines unless its docstring says why it is one unit
+  (`tests/unit/test_module_size.py`).
 - **Tasks live in `tasks`, receivers in `signals`.** A Celery task is
   defined in the app's `tasks` module (or package), a signal receiver in
   its `signals` module (or package), and the receivers are connected by
@@ -181,9 +181,12 @@ staging anonymiser (`src/devtools/anonymise/`); the seed commands. Read
 
 `UserAccount` (`AUTH_USER_MODEL`): the public schema holds platform staff
 and each store's schema holds its customers. Also `UserAddress`,
-`UserSubscription`, `SubscriptionTopic` and `UserDataExport`. Services are
-a package (`src/user/services/`, with the data export and account
-deletion in `src/user/services/gdpr.py`; read `docs/gdpr-erasure.md`).
+`UserSubscription`, `SubscriptionTopic`, `UserDataExport` and
+`PhotoRemoval`. Services are a package (`src/user/services/`, with
+the data export and account deletion in `src/user/services/gdpr.py` and the
+removal of profile photos in `src/user/services/photo_removal.py`; read
+`docs/gdpr-erasure.md`). `manage.py remove_orphaned_profile_photos` lists or
+removes the photos no account shows.
 Authentication is django-allauth
 headless, mounted at `_allauth/` in `src/urls/__init__.py`; read
 `docs/allauth-schema.md`.
@@ -260,9 +263,17 @@ provider), `src/order/payments/offline_settlement.py`
 after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
-machine, its `ALLOWED_TRANSITIONS`, reorder and cancel),
-`src/order/refunds/service.py` (`RefundService`: claiming,
-allocating, making, booking and declining a refund),
+machine, its `ALLOWED_TRANSITIONS`, the confirmation and the lookups; beside
+it `cancel.py` (`OrderCancellation`), `shipment_cancel.py`
+(`ShipmentCancellation`: asking the courier and recording its answer) and
+`reorder.py` (`OrderReorder`)),
+`src/order/refunds/service.py` (`RefundService.refund_order`: the one way a
+refund is made; beside it `claim.py` (`RefundClaim`: what is asked against what
+is left), `claim_allocation.py` (`RefundClaimAllocation`: its place on the
+receipt's VAT rates), `resume.py` (`RefundResume`: repeating a pending
+refund), `payout.py` (`RefundPayout`: the provider, gift cards and points) and
+`booking.py` (`RefundBooking`: the ledger row, also for a refund a provider
+reports)),
 `src/order/checkout/quote.py` (`OrderQuoteService`: the
 checkout quote, which is the one total; the free-shipping basis is
 `threshold_value` in `quote_types.py`, the shipping price is
@@ -424,7 +435,12 @@ recipients, the checkout reminders, the email log; `src/page_config/legal_disclo
 filled in when a page is read and when an order records it, through one
 reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a
-checkout legal page is served with (`contentHashes`). Pages and menus are the page builder's. Read
+checkout legal page is served with (`contentHashes`). The admin saves a page
+only over the version its form showed (`src/page_config/forms.py`): when a
+platform update or a colleague changed the page's own fields or that
+language's text since, the save is refused, what was typed stays in the
+form, and marking an update reviewed from a list opened before the release
+that brought a newer one is refused too. Pages and menus are the page builder's. Read
 `docs/order/creation-records.md` (section 3.6) for the acceptance an order
 records; the content pages have no doc of their own.
 

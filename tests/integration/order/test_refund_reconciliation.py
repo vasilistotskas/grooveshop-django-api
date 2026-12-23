@@ -36,6 +36,7 @@ from order.models.order import Order
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import PaymentLedger
+from order.refunds.booking import RefundBooking
 from order.refunds.refund_reconciliation import record_outcome
 from order.refunds.service import RefundService
 from order.tasks.periodic import reconcile_pending_refunds
@@ -147,7 +148,7 @@ class TestPendingHoldsUntilResolved:
         )
         _age(order, hours=24 * 30)
 
-        row, _ = RefundService.book_refund(
+        row, _ = RefundBooking.book_refund(
             order, charge=charge, amount=_eur("40.00"), reference="re_late"
         )
 
@@ -261,7 +262,7 @@ class TestStripeLookup:
         )
         # The refund's webhook books it against the older attempt of the
         # same amount, as it cannot tell them apart.
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=charge,
             amount=_eur("40.00"),
@@ -491,7 +492,7 @@ class TestRecordRefundOutcomeAction:
         charge = order.payment_transactions.get(
             kind=PaymentTransactionKind.CHARGE
         )
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order, charge=charge, amount=_eur("5.00"), reference="re_1"
         )
         request = _post(

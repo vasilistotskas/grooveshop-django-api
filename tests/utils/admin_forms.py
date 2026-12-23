@@ -26,6 +26,8 @@ def form_data(form: forms.BaseForm) -> dict[str, object]:
             # A phone is posted in international form, as the widget shows
             # one of another country.
             data[field.html_name] = getattr(value, "as_e164", value)
+        if field.field.show_hidden_initial:
+            data[field.html_initial_name] = field.initial
     return data
 
 

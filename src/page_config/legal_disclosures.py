@@ -512,6 +512,7 @@ def _checkout_reminders(tenant: object) -> str:
                 reminder_switch.reminded_for(reminder_switch.reminder_hours())
                 / timedelta(days=1)
             ),
+            "notice_days": settings.CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS,
             "proof_days": reminder_switch.GUEST_SEQUENCE_REST.days,
             "guest_cart_days": store_settings(("OLD_GUEST_CART_CLEANUP_DAYS",))[
                 "OLD_GUEST_CART_CLEANUP_DAYS"

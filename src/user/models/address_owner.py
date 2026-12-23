@@ -61,6 +61,14 @@ class AddressOwnerModel(models.Model):
             super().save(*args, **kwargs)
             self._note_stored_address()
             return
+        if update_fields is None:
+            # The refusal has a writer of its own, which this copy may have
+            # been read before: a save of the whole row leaves it as it is.
+            self.recorded_marketing_refusal = models.F(
+                "recorded_marketing_refusal"
+            )
+            # A row deleted meanwhile is ``NotUpdated``, never inserted again.
+            kwargs["force_update"] = True
         # A save that names the address is compared with the row even when
         # this instance did not change it: the row may hold a later one.
         if (

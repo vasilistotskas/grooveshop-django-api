@@ -1,12 +1,16 @@
-"""The cart email: its type, builder and sample.
+"""The cart emails: their types, builders and samples.
 
-The reminder to a customer who left the checkout and never ordered.
+The reminder to a customer who left the checkout and never ordered, and the
+email that tells a guest first that they agreed to it.
 ``emails.EmailsConfig`` imports this module at boot;
-``cart.checkout_reminder`` decides who may get it and when it is due.
+``cart.checkout_reminder`` decides who may get the reminder and when it is due,
+``cart.consent_notice`` the same for the other.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
@@ -15,15 +19,21 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
 from cart.checkout_reminder import offered_lines, reminder_recipient
-from cart.models import Cart, CartItem
-from cart.reminder_switch import REMINDER_EMAIL
+from cart.consent_notice import ConsentNotice
+from cart.models import Cart, CartItem, CheckoutVisit
+from cart.reminder_switch import (
+    NOTICE_EMAIL,
+    REMINDER_EMAIL,
+    reminders_are_sent,
+)
 from core.utils.tenant_urls import get_tenant_frontend_url
 from emails import optout
-from emails.declare import marketing_email
-from emails.gates import FeatureGate
+from emails.declare import customer_email, marketing_email
+from emails.gates import FeatureGate, Gate
 from emails.recipients import Recipient
 from emails.registry import registry
 from emails.types import MarketingBasis, RenderEnv
+from page_config.legal_documents import LEGAL_ROUTE_BY_SLUG
 from product.models import Product
 from tenant.credentials import tenant_site_name
 from user.models import UserAccount
@@ -131,4 +141,70 @@ marketing_email(
     # A store without customer accounts reminds its guests:
     # ``reminder_recipient`` leaves its accounts out.
     gates=(FeatureGate(feature="cart", label=_("Cart feature")),),
+)
+
+
+@dataclass(frozen=True, kw_only=True)
+class RemindersGate(Gate):
+    """The store reminds shoppers who leave the checkout at all: it set hours
+    for it, its cart is on and it did not switch the reminder off."""
+
+    def is_open(self) -> bool:
+        return reminders_are_sent()
+
+
+def _reminder_consent_notice(
+    notice: ConsentNotice, env: RenderEnv
+) -> dict[str, Any]:
+    return {
+        "site_name": tenant_site_name(),
+        "consented_at": notice.visit.consented_at,
+        "reminders": notice.reminders,
+        "days": notice.days,
+        "withdraw_url": optout.confirm_url(
+            env.recipient.address,
+            registry.get(REMINDER_EMAIL),
+            language=env.language,
+        ),
+        "privacy_url": get_tenant_frontend_url(
+            LEGAL_ROUTE_BY_SLUG["privacy"], language=env.language
+        ),
+    }
+
+
+def _sample_notice(env: RenderEnv) -> ConsentNotice:
+    return ConsentNotice(
+        visit=CheckoutVisit(
+            email=env.recipient.address,
+            language=env.language,
+            consented_at=datetime(2026, 3, 14, 10, 30, tzinfo=UTC),
+            told_hours=[1, 24],
+        ),
+    )
+
+
+# Not marketing, and required: the reminders to guests are lawful only after
+# it, so a store that sends them cannot switch it off alone. The gate stops it
+# with them.
+customer_email(
+    NOTICE_EMAIL,
+    title=_("Notice of consent to checkout reminders"),
+    description=_(
+        "Sent once to a guest who ticked the box for reminders at the "
+        "checkout and left without ordering, before any reminder. It says "
+        "that this consent was given and has a link that withdraws it. The "
+        "law asks for it, so it cannot be switched off while the store sends "
+        "reminders."
+    ),
+    area="orders",
+    templates="emails/cart/reminder_consent_notice",
+    subject=gettext_noop(
+        "This address was given for cart reminders — {site_name}"
+    ),
+    build_context=_reminder_consent_notice,
+    sample=_sample_notice,
+    recipients=ConsentNotice.recipients,
+    list_id="cart-reminder-consent",
+    unsubscribes_from=REMINDER_EMAIL,
+    gates=(RemindersGate(label=_("Checkout reminders")),),
 )

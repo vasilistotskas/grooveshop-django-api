@@ -55,6 +55,17 @@ class TestInvariants:
         ):
             probe(kind=Kind.TRANSACTIONAL, basis=MarketingBasis.CONSENT)
 
+    @pytest.mark.parametrize(
+        "fields",
+        [{"kind": Kind.MARKETING}, {"audience": Audience.STORE_STAFF}],
+        ids=["marketing", "staff"],
+    )
+    def test_only_other_mail_to_customers_unsubscribes_from_a_type(
+        self, fields
+    ):
+        with pytest.raises(ImproperlyConfigured, match="unsubscribe opts out"):
+            probe(unsubscribes_from="cart.checkout_abandoned", **fields)
+
     def test_a_platform_type_cannot_be_sent_to_customers(self):
         with pytest.raises(ImproperlyConfigured, match="platform"):
             probe(owner=Owner.PLATFORM, audience=Audience.CUSTOMER)

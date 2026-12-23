@@ -69,6 +69,21 @@ class TestFreeze:
 
         fresh.freeze()
 
+    @pytest.mark.parametrize(
+        "named", ["cart.typo", "order.shipped"], ids=["unknown", "no opt-out"]
+    )
+    def test_an_unsubscribe_from_no_marketing_type_is_refused(
+        self, fresh, named
+    ):
+        fresh.register(probe("order.shipped"))
+        fresh.register(probe(unsubscribes_from=named))
+
+        with pytest.raises(
+            ImproperlyConfigured,
+            match=f"probe.notice unsubscribes from {named}, which is no",
+        ):
+            fresh.freeze()
+
     @pytest.mark.parametrize("suffix", [".html", ".txt"])
     def test_a_missing_template_is_named(self, fresh, suffix):
         fresh.register(probe(templates="emails_test/missing"))

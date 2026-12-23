@@ -18,6 +18,7 @@ from django.utils import timezone
 from extra_settings.models import Setting
 
 from emails import optout
+from emails.log import describe_failure
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
 from emails.send import send_email as send_real
 from order.communications.review_request import (
@@ -33,6 +34,7 @@ from order.tasks.periodic import send_review_request_emails
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
+from tests.utils.emails import resend_answered
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -399,6 +401,34 @@ class TestFailures:
 
         assert result["failed"] == 1
         assert stamped(order)
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            smtplib.SMTPAuthenticationError(535, b"bad credentials"),
+            resend_answered(401),
+        ],
+        ids=describe_failure,
+    )
+    def test_a_refusal_of_the_stores_credentials_ends_the_run(
+        self, customer, error
+    ):
+        """It says nothing about the customer, and every other email would fail
+        the same way: the next run tries them all."""
+        orders = [
+            delivered(customer, [product("alpha")]),
+            delivered(customer, [product("beta")]),
+        ]
+
+        with patch(
+            "order.tasks.periodic.send_email", side_effect=error
+        ) as send:
+            result = send_review_request_emails.run()
+
+        assert send.call_count == 1
+        assert result == {"sent": 0, "skipped": 0, "failed": 1}
+        assert not any(stamped(order) for order in orders)
+        assert send_review_request_emails.run()["sent"] == 2
 
     def test_one_failing_order_does_not_stop_the_others(self, customer):
         delivered(customer, [product("alpha")])

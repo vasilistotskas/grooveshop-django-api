@@ -1,18 +1,19 @@
 """Beat-driven order sweeps, fanned out per store."""
 
 import logging
-from collections.abc import Callable
-from datetime import timedelta
+from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from smtplib import SMTPException
 from typing import Literal
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.db import connection, transaction
 from django.utils import timezone
 from requests import RequestException
 
-from cart import checkout_reminder, reminder_switch
+from cart import checkout_reminder, consent_notice, reminder_switch
 from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
@@ -22,6 +23,8 @@ from core.retry import (
     TRANSIENT_DB_ERRORS,
     TRANSIENT_ERRORS,
     is_permanent_failure,
+    is_recipient_refused,
+    is_sending_credentials_refused,
 )
 from core.store_settings import store_setting
 from emails.log import describe_failure
@@ -601,6 +604,50 @@ def finish_pending_shipment_cancels(
     return {"finished": finished, "still_pending": still_pending}
 
 
+def _log_refused_credentials(what: str, error: Exception) -> None:
+    """The one line of a run that ends because the store's own credentials are
+    refused: every other email of it would fail the same way, and a login
+    repeated with a wrong password can lock the mail account."""
+    logger.error(
+        "%s: the run ends, the store's mail credentials are refused: %s",
+        what,
+        describe_failure(error),
+    )
+
+
+def _log_cart_mail_failure(what: str, cart_id: int, error: Exception) -> None:
+    """A relay's refusal quotes the address, and ``send_email`` has logged it
+    without: a traceback only for our own failure."""
+    logger.error(
+        "%s for cart %s failed: %s",
+        what,
+        cart_id,
+        describe_failure(error),
+        exc_info=not isinstance(error, (SMTPException, RequestException)),
+    )
+
+
+def _tell_guests_of_their_consent(hours: Sequence[int], now: datetime) -> int:
+    """Send the emails of ``cart.consent_notice`` due now; how many left. One
+    cart's failure never keeps the email from the next: the next hourly run is
+    its next attempt. The task's time limit and refused credentials are no
+    cart's failure and end the run."""
+    told = 0
+    for cart_id in consent_notice.carts_to_tell(hours, now):
+        try:
+            told += consent_notice.tell_guest(cart_id, hours, now)
+        except SoftTimeLimitExceeded:
+            raise
+        except Exception as error:
+            if is_sending_credentials_refused(error):
+                _log_refused_credentials("Consent notices", error)
+                break
+            _log_cart_mail_failure("Consent notice", cart_id, error)
+    if told:
+        logger.info("Told %s guests of their consent to reminders", told)
+    return told
+
+
 @celery_app.task(
     name="order.tasks.send_checkout_abandonment_emails",
     base=MonitoredTask,
@@ -610,48 +657,73 @@ def finish_pending_shipment_cancels(
     retry_jitter=True,
 )
 def send_checkout_abandonment_emails() -> int:
-    """Send the checkout reminders due now; returns how many went out.
+    """Send the checkout reminders due now, then the emails that tell guests
+    of the consent a reminder needs (:func:`_tell_guests_of_their_consent`);
+    returns how many emails went out.
 
-    ``cart.checkout_reminder`` decides which cart is due which of the
-    store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
-    before the email is sent. A step stays spent whether the email left or
-    was skipped (an opt-out, the reminder switched off): it must not go out
-    late the day that changes. Only a failure another attempt may cure gives
-    it back, and the next hourly run is that attempt, under the same delivery
-    ``ref``. One cart's failure never keeps the reminder from the next.
+    The reminders go first because their time runs out, while an email about a
+    consent only leaves an hour later: however many of those are slow, a run
+    that ends at its time limit has reached the reminders. None of them makes a
+    reminder of the same run due.
     """
     hours = reminder_switch.reminder_hours()
     if not hours:
         return 0
     now = timezone.now()
+    sent, goes_on = _send_due_reminders(hours, now)
+    if goes_on:
+        sent += _tell_guests_of_their_consent(hours, now)
+    return sent
+
+
+def _send_due_reminders(
+    hours: Sequence[int], now: datetime
+) -> tuple[int, bool]:
+    """Send the reminders due now; how many left, and whether the run goes on:
+    not once the store's own credentials are refused.
+
+    ``cart.checkout_reminder`` decides which cart is due which of the
+    store's ``CHECKOUT_ABANDONMENT_REMINDER_HOURS`` steps and spends the step
+    before the email is sent. A step stays spent whether the email left or
+    was skipped (an opt-out, the reminder switched off): it must not go out
+    late the day that changes. A failure gives it back, and the next hourly run
+    is the next attempt, under the same delivery ``ref``. Only a refusal of the
+    address itself spends it, and a guest's address goes: a store whose own
+    credentials or sender are refused says nothing about its shoppers. One
+    cart's failure never keeps the reminder from the next. The task's time limit
+    is no cart's failure: it gives the step back and ends the run, before the
+    worker is killed with the step spent.
+    """
     sent = 0
+    goes_on = True
     for cart_id in checkout_reminder.carts_to_check(hours, now):
         due = None
         try:
             due = checkout_reminder.claim_due_reminder(cart_id, hours, now)
             if due is None:
                 continue
-            went_out = was_sent(
+            went_out = due.stands() and was_sent(
                 send_email(
                     reminder_switch.REMINDER_EMAIL,
                     due.cart,
+                    recipient=due.recipient,
                     ref=due.delivery_ref,
                 )
             )
+        except SoftTimeLimitExceeded:
+            if due is not None:
+                due.give_back()
+            raise
         except Exception as error:
-            # A relay's refusal quotes the address, and ``send_email`` has
-            # logged it without: a traceback only for our own failure.
-            logger.error(
-                "Checkout reminder for cart %s failed: %s",
-                cart_id,
-                describe_failure(error),
-                exc_info=not isinstance(
-                    error, (SMTPException, RequestException)
-                ),
-            )
+            if due is not None and is_sending_credentials_refused(error):
+                due.give_back()
+                _log_refused_credentials("Checkout reminders", error)
+                goes_on = False
+                break
+            _log_cart_mail_failure("Checkout reminder", cart_id, error)
             if due is None:
                 continue
-            if not is_permanent_failure(error):
+            if not is_recipient_refused(error):
                 due.give_back()
                 continue
             went_out = False
@@ -659,7 +731,7 @@ def send_checkout_abandonment_emails() -> int:
         sent += went_out
     if sent:
         logger.info("Sent %s checkout-abandonment emails", sent)
-    return sent
+    return sent, goes_on
 
 
 @celery_app.task(
@@ -681,9 +753,10 @@ def send_review_request_emails() -> dict[str, int]:
     cannot both mail it: the one that waits finds it stamped. The stamp is
     set only after the order is settled: mailed, skipped (nothing left to
     review, the customer opted out, the store switched the email off) or
-    failed in a way another attempt cannot fix. A transient failure leaves
-    it unstamped, and the next daily run is the retry for as long as the
-    order stays in the catch-up window. A stamp set BEFORE the mail would
+    failed in a way another attempt cannot fix. A transient failure leaves it
+    unstamped, and the next daily run is the retry for as long as the order
+    stays in the catch-up window. So does a refusal of the store's own
+    credentials, which ends the run. A stamp set BEFORE the mail would
     lose it with a worker that is cancelled or killed mid-send (a lost
     broker connection, the pod's grace period ending); the lock goes with
     that worker's session instead, and the redelivered run mails the order.
@@ -711,6 +784,9 @@ def send_review_request_emails() -> dict[str, int]:
                     skipped += 1
             except Exception as error:
                 failed += 1
+                if is_sending_credentials_refused(error):
+                    _log_refused_credentials("Review requests", error)
+                    break
                 logger.exception(
                     "Review request for order #%s failed", order.id
                 )

@@ -3,7 +3,9 @@
 Only mail to customers is list mail; store staff and platform operators get
 none. Then one function decides by kind: marketing mail carries the RFC 8058
 one-click unsubscribe, transactional mail only a ``List-ID`` and a
-``mailto:`` unsubscribe.
+``mailto:`` unsubscribe. Mail that tells of the consent to a marketing type
+(``EmailType.unsubscribes_from``) carries that type's one-click unsubscribe, so
+the mail program's own button withdraws the consent.
 
 The ``mailto:`` form carries the store's contact address; a store that has
 none gets no ``mailto:`` form at all, as ``<mailto:?subject=unsubscribe>`` is
@@ -19,7 +21,8 @@ from urllib.parse import urlsplit
 from core.utils.tenant_urls import get_tenant_base_url
 from emails import optout
 from emails.recipients import Recipient
-from emails.types import Audience, EmailType, Kind
+from emails.registry import registry
+from emails.types import Audience, EmailType
 from tenant.credentials import tenant_contact_email
 
 
@@ -86,9 +89,14 @@ def build_headers(
 ) -> dict[str, str]:
     if email_type.audience is not Audience.CUSTOMER:
         return {}
-    if email_type.kind is Kind.MARKETING:
+    opted_out = (
+        registry.get(email_type.unsubscribes_from)
+        if email_type.unsubscribes_from
+        else email_type
+    )
+    if opted_out.opt_out_applies:
         return build_list_unsubscribe_headers(
-            optout.unsubscribe_url(recipient.address, email_type),
+            optout.unsubscribe_url(recipient.address, opted_out),
             list_id=email_type.list_id,
         )
     return build_transactional_list_headers(list_id=email_type.list_id)

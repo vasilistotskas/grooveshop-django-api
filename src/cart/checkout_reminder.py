@@ -18,9 +18,11 @@ without consent (``MARKETING_WITHOUT_CONSENT``) gets none as an account; a
 guest's tick is consent of its own, so that refusal leaves it standing.
 
 Nobody confirms the address a guest types, so a reminder can reach somebody
-who never visited the store. What bounds that: one sequence per address in
-``GUEST_SEQUENCE_REST`` unless it ordered since, the endpoint's throttle, and
-an email that says why it came and how to stop it.
+who never visited the store. What bounds that: the email that tells the address
+of the consent first (``cart.consent_notice``) and the time to withdraw it
+(:func:`may_be_reminded`), one sequence per address in ``GUEST_SEQUENCE_REST``
+unless it ordered since, the endpoint's throttle, and an email that says why it
+came and how to stop it.
 
 A step is spent under the cart's lock before its email is sent, so two
 workers never send it twice, and an order being placed on the cart at that
@@ -43,6 +45,7 @@ from django.db import Error, transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
 
+from cart import notice_log
 from cart.models import (
     Cart,
     CartItem,
@@ -62,10 +65,11 @@ from emails import optout
 from emails.models import EmailLog
 from emails.recipients import Recipient, customer_of
 from emails.registry import registry
-from emails.status import NOT_SENT
+from emails.status import NOT_SENT, Status
 from order.inventory.reservations import StockReservations
 from order.models.order import Order
 from tenant import features
+from user.services.subscription import has_confirmed_newsletter
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +82,11 @@ SEQUENCE_REST = timedelta(days=1)
 #: The checkout asks for a quote on every change: one visit is written this
 #: often at most, so a step can be this much early.
 VISIT_RESOLUTION = timedelta(minutes=5)
+
+#: The run is hourly, and two runs a number of hours apart start a little more
+#: or less than that apart (the queue): a wait of hours is counted in runs, to
+#: the nearest. Else one that ended seconds after a run started took an hour more.
+HALF_A_RUN = timedelta(minutes=30)
 
 #: The longest a quote may wait for the visit's row.
 VISIT_LOCK_TIMEOUT_MS = 100
@@ -169,18 +178,21 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
     visit, _created = CheckoutVisit.objects.update_or_create(
         cart=locked, defaults={"checkout_at": now, "consented_at": now}
     )
-    if visit.address_hash != hashed:
-        # Another address starts a sequence of its own.
+    if visit.address_hash != hashed or _sequence_is_over(visit, now):
+        # Another address starts a sequence of its own, and a box ticked once
+        # the reminders are over is a new consent.
         visit.address_hash = hashed
         visit.sequence = uuid.uuid4()
         visit.last_step_hours = 0
         visit.last_sent_at = None
+        visit.informed_at = None
+        visit.told_hours = []
     if (
         not reminders_are_sent()
         or optout.is_consent_withdrawn(
             consent.email, registry.get(REMINDER_EMAIL)
         )
-        or _had_its_sequence(consent.email, visit.sequence, now)
+        or had_its_sequence(consent.email, visit.sequence, now)
         or CartService.orders_awaiting_on(locked)
     ):
         CheckoutVisit.objects.filter(cart=locked).forget_address()
@@ -196,6 +208,15 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
     return True
 
 
+def _sequence_is_over(visit: CheckoutVisit, at: datetime) -> bool:
+    """Whether a visit to the checkout at *at* no longer continues the sequence
+    of the last reminder sent for *visit*."""
+    return (
+        visit.last_sent_at is not None
+        and at > visit.last_sent_at + SEQUENCE_REST
+    )
+
+
 def end_reminders(cart: Cart) -> None:
     """Forget the checkout of *cart*, a guest's address and consent with it:
     the cart became an order (called in the order's transaction, under the
@@ -203,7 +224,7 @@ def end_reminders(cart: Cart) -> None:
     CheckoutVisit.objects.filter(cart=cart).delete()
 
 
-def _stop_reminding(cart: Cart) -> None:
+def stop_reminding(cart: Cart) -> None:
     """No reminder follows this checkout of *cart*, which stands. A guest's
     address goes; that they ticked the box stays, for the reason may be the
     address's (it ordered, or was reminded, elsewhere)."""
@@ -218,6 +239,20 @@ def ended_visits() -> QuerySet[CheckoutVisit]:
     catch-up time, or the store sends none."""
     return CheckoutVisit.objects.filter(
         checkout_at__lte=_still_reminded_after(reminder_hours(), timezone.now())
+    )
+
+
+def forget_told_guests() -> int:
+    """Delete the addresses kept past the time the email about their consent
+    gave (``CheckoutVisit.told_hours``), which says that the store deletes them
+    then: a store that added a later step since still does. Returns how many."""
+    now = timezone.now()
+    told = CheckoutVisit.objects.exclude(email="").exclude(told_hours=[])
+    return sum(
+        told.filter(
+            told_hours=steps, checkout_at__lte=now - reminded_for(steps)
+        ).forget_address()
+        for steps in told.values_list("told_hours", flat=True).distinct()
     )
 
 
@@ -254,6 +289,50 @@ def reminder_recipient(cart: Cart) -> Recipient | None:
     return customer_of(user)
 
 
+def may_be_reminded(visit: CheckoutVisit, now: datetime) -> bool:
+    """Whether the guest of *visit* knows of the consent it holds: the email
+    that says so left ``CHECKOUT_REMINDER_AFTER_NOTICE_HOURS`` hourly runs ago
+    (``HALF_A_RUN``), or the address proved before that it is theirs by
+    confirming a newsletter (Directive 2/2011 of the Greek data protection
+    authority, art. 4(2)(a) and (b)(dd)).
+
+    Before the first reminder the email log is asked what became of that email
+    since: one still on its way is waited for, and one that did not arrive
+    leaves the guest untold (:func:`_forget_a_lost_notice`), for the run to
+    tell them again."""
+    wait = timedelta(hours=settings.CHECKOUT_REMINDER_AFTER_NOTICE_HOURS)
+    status = None
+    if visit.last_step_hours == 0:
+        status = notice_log.status_of(visit)
+        _forget_a_lost_notice(visit, status)
+    return (
+        visit.informed_at is not None
+        and status != Status.DELAYED
+        and visit.informed_at + wait <= now + HALF_A_RUN
+    ) or has_confirmed_newsletter(visit.email)
+
+
+def _forget_a_lost_notice(visit: CheckoutVisit, status: Status | None) -> None:
+    """Clear ``informed_at`` when *status* says the email did not arrive. No
+    row says nothing against it: the visit is stamped only once the email was
+    taken, and the log keeps a row for a day at least, in which the provider
+    reports a failure. To tell the guest again would be a second copy."""
+    if status is None or status in notice_log.REACHED | {Status.DELAYED}:
+        return
+    visit.informed_at = None
+    visit.save(update_fields=["informed_at", "updated_at"])
+
+
+def steps_for(visit: CheckoutVisit, hours: Sequence[int]) -> list[int]:
+    """The steps of *hours*, the store's list now, at which the shopper of
+    *visit* may be reminded: every one, but for a guest whose email about the
+    consent was written only those it counted. It says how many reminders can
+    follow and until when, and a list made longer since does not change that."""
+    if not visit.told_hours:
+        return list(hours)
+    return [step for step in hours if step in visit.told_hours]
+
+
 def offered_lines(cart: Cart) -> list[CartItem]:
     """The lines of *cart* the shopper could order now, in the active
     language (parler fixes a product's language when it is loaded): a
@@ -271,7 +350,7 @@ def offered_lines(cart: Cart) -> list[CartItem]:
     ]
 
 
-def _ordered_since(cart: Cart, address: str, since: datetime) -> bool:
+def ordered_since(cart: Cart, address: str, since: datetime) -> bool:
     """Whether the shopper ordered after *since*, on any cart or device."""
     shopper = Q(email__same_mailbox=address)
     if cart.user_id is not None:
@@ -295,7 +374,7 @@ def _reminded_lately(address: str, now: datetime) -> bool:
     )
 
 
-def _had_its_sequence(address: str, sequence: uuid.UUID, now: datetime) -> bool:
+def had_its_sequence(address: str, sequence: uuid.UUID, now: datetime) -> bool:
     """Whether a guest's *address* was reminded in another sequence than
     *sequence* within ``GUEST_SEQUENCE_REST`` and did not order since."""
     reminded_at = (
@@ -329,7 +408,8 @@ class DueReminder:
     sent_before: datetime | None
     #: Whether no step is left after this one.
     last: bool
-    address_hash: str
+    #: Who it was claimed for: the address may be another one by the send.
+    recipient: Recipient
     #: Whether an email of the sequence left, or may have: an earlier step,
     #: or an attempt at this one that was given back. A guest's only.
     may_have_been_sent: bool
@@ -344,7 +424,8 @@ class DueReminder:
         failed attempt and the next one, the step then due is another
         delivery: if the first did leave, the shopper gets both."""
         return uuid.uuid5(
-            self.sequence, f"{self.step_hours}:{self.address_hash}"
+            self.sequence,
+            f"{self.step_hours}:{optout.address_hash(self.recipient.address)}",
         )
 
     def _visit(self) -> QuerySet[CheckoutVisit]:
@@ -353,6 +434,15 @@ class DueReminder:
             sequence=self.sequence,
             last_step_hours=self.step_hours,
             last_sent_at=self.sent_at,
+        )
+
+    def stands(self) -> bool:
+        """Whether a guest's consent is still the one it was claimed under,
+        read as the email is about to leave: not once they ordered, took it
+        back or gave another address, which may know nothing of it yet."""
+        return (
+            self.cart.user_id is not None
+            or self._visit().exclude(email="").exists()
         )
 
     def give_back(self) -> None:
@@ -399,9 +489,12 @@ def claim_due_reminder(
     one sent in the sequence and its time is after that one's, so a list the
     store changed never sends an earlier step late. Of several due at once (a
     run that did not happen) the latest goes out alone. A step not sent
-    because the cart is empty, sold out or its owner may not be written to is
-    not spent: it goes out when that changes within its catch-up time. An
-    order ends the reminders, one that waits for its payment too.
+    because the cart is empty or sold out, its owner may not be written to or a
+    guest does not know of their consent yet (:func:`may_be_reminded`) is not
+    spent: it goes out when that changes within its catch-up time. A guest is
+    reminded only at the steps they were told of (:func:`steps_for`), once each:
+    a visit that would start a new sequence ends the consent instead. An order
+    ends the reminders, one that waits for its payment too.
     """
     cart = (
         Cart.objects.select_for_update(of=("self",))
@@ -413,10 +506,12 @@ def claim_due_reminder(
     if cart is None or visit is None:
         return None
 
-    if (
-        visit.last_sent_at is not None
-        and visit.checkout_at > visit.last_sent_at + SEQUENCE_REST
-    ):
+    hours = steps_for(visit, hours)
+    if _sequence_is_over(visit, visit.checkout_at):
+        if visit.told_hours:
+            # The email about the consent counted one sequence.
+            stop_reminding(cart)
+            return None
         visit.sequence = uuid.uuid4()
         visit.last_step_hours = 0
         visit.last_sent_at = None
@@ -436,10 +531,12 @@ def claim_due_reminder(
     recipient = reminder_recipient(cart)
     if recipient is None:
         return None
-    if CartService.orders_awaiting_on(cart) or _ordered_since(
+    if CartService.orders_awaiting_on(cart) or ordered_since(
         cart, recipient.address, visit.checkout_at
     ):
-        _stop_reminding(cart)
+        stop_reminding(cart)
+        return None
+    if cart.user_id is None and not may_be_reminded(visit, now):
         return None
     if (
         cart.user_id is not None
@@ -456,12 +553,12 @@ def claim_due_reminder(
         hours_before=visit.last_step_hours,
         sent_before=visit.last_sent_at,
         last=due[-1] == hours[-1],
-        address_hash=optout.address_hash(recipient.address),
+        recipient=recipient,
         may_have_been_sent=cart.user_id is None
         and ReminderConsent.objects.filter(sequence=visit.sequence).exists(),
     )
     if cart.user_id is None and not _spend_guest_sequence(visit, now):
-        _stop_reminding(cart)
+        stop_reminding(cart)
         return None
     visit.last_step_hours = reminder.step_hours
     visit.last_sent_at = reminder.sent_at
@@ -479,11 +576,21 @@ def claim_due_reminder(
 def _spend_guest_sequence(visit: CheckoutVisit, now: datetime) -> bool:
     """Write the proof of the consent the reminder goes out under, unless
     the address had its sequence. One address at a time: two carts can hold
-    it, and two workers can reach them together."""
+    it, and two workers can reach them together. One email about the consent
+    can count for both, so a reminder sent for another since it was told ends
+    this one, also when the address ordered in between."""
     with held_across_calls(
         f"cart.guest_reminder:{db.connection.schema_name}:{visit.address_hash}"
     ):
-        if _had_its_sequence(visit.email, visit.sequence, now):
+        if had_its_sequence(visit.email, visit.sequence, now) or (
+            visit.informed_at is not None
+            and ReminderConsent.objects.filter(
+                address_hash=visit.address_hash,
+                last_sent_at__gt=visit.informed_at,
+            )
+            .exclude(sequence=visit.sequence)
+            .exists()
+        ):
             return False
         ReminderConsent.objects.update_or_create(
             sequence=visit.sequence,

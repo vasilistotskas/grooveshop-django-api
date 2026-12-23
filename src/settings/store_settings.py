@@ -228,7 +228,15 @@ EXTRA_SETTINGS_DEFAULTS = [
             "recorded for it until it does. The emails go out once an hour "
             "and stop when the shopper orders. Only an account with an "
             "earlier purchase gets them, or a guest who ticked the box at "
-            "the checkout, and nobody who opted out of marketing email."
+            "the checkout, and nobody who opted out of marketing email. That "
+            "guest is first sent an email that tells them so, about an hour "
+            "after they left, and gets no reminder until about 12 hours after "
+            "it: an earlier step waits, and of the steps that waited the "
+            "latest goes out alone. The next one keeps its own time, so it "
+            "can come soon after ([1, 14]: the first 12.5 to 13.5 hours after "
+            "they left, the second 14 to 15). "
+            "That email says how many reminders can follow and until when: "
+            "steps you add later do not reach a guest who was told before."
         ),
     },
     {
@@ -613,7 +621,9 @@ EXTRA_SETTINGS_DEFAULTS = [
             "The log holds a masked address and the subject, never the "
             "message body. 0 keeps the log indefinitely. Rows already "
             "older than this are deleted on the next nightly run after "
-            "you set it."
+            "you set it. Under 30, a limit weakens: an address typed at the "
+            "checkout by somebody else gets at most 3 emails about reminders "
+            "it did not ask for in 30 days, as far back as this log goes."
         ),
     },
     {

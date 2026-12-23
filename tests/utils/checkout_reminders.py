@@ -7,16 +7,21 @@ from datetime import datetime, timedelta
 from django.core import mail
 from django.utils import timezone
 from extra_settings.models import Setting
+from rest_framework.test import APIClient
 
 from cart.factories.item import CartItemFactory
 from cart.models import Cart, CheckoutVisit, ReminderConsent
-from cart.reminder_switch import HOURS_SETTING
+from cart.reminder_switch import HOURS_SETTING, reminder_hours
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models import Order
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
+
+URL = "/api/v1/cart/checkout-reminder"
+ADDRESS = "guest@example.com"
+SENTENCE = "Send me news, offers and a reminder about my cart by email."
 
 
 def set_reminder_hours(*hours: int) -> None:
@@ -90,6 +95,36 @@ def left_checkout(
     return visit
 
 
+def tick(cart: Cart, client: APIClient | None = None, **changes):
+    """The guest of *cart* ticks the checkout's box."""
+    return (client or APIClient()).post(
+        URL,
+        {
+            "email": ADDRESS,
+            "consent": True,
+            "consentText": SENTENCE,
+            **changes,
+        },
+        format="json",
+        HTTP_X_CART_ID=str(cart.uuid),
+        HTTP_X_LANGUAGE="en",
+    )
+
+
+def untick(cart: Cart, client: APIClient | None = None):
+    return (client or APIClient()).delete(URL, HTTP_X_CART_ID=str(cart.uuid))
+
+
+def told_of_consent(visit: CheckoutVisit, *, hours_ago: float = 12) -> None:
+    """The email that tells the guest of *visit* they agreed left then, with
+    the steps the store has now."""
+    visit.informed_at = timezone.now() - timedelta(hours=hours_ago)
+    visit.told_hours = reminder_hours()
+    CheckoutVisit.objects.filter(pk=visit.pk).update(
+        informed_at=visit.informed_at, told_hours=visit.told_hours
+    )
+
+
 def assert_only_the_tick_is_kept(cart: Cart) -> None:
     """The visit of *cart* says that the box was ticked, and nothing about
     the address or whoever typed it."""
@@ -106,6 +141,8 @@ def assert_only_the_tick_is_kept(cart: Cart) -> None:
             "consent_user_agent",
             "last_step_hours",
             "last_sent_at",
+            "informed_at",
+            "told_hours",
         )
     } == {
         "email": "",
@@ -116,6 +153,8 @@ def assert_only_the_tick_is_kept(cart: Cart) -> None:
         "consent_user_agent": "",
         "last_step_hours": 0,
         "last_sent_at": None,
+        "informed_at": None,
+        "told_hours": [],
     }
     assert not ReminderConsent.objects.filter(
         sequence=kept["sequence"]

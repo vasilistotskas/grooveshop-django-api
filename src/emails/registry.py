@@ -60,7 +60,8 @@ class Registry:
     def freeze(self) -> None:
         """Check the set as a whole, then lock it.
 
-        Every type's template pair must exist. A template file sitting in
+        Every type's template pair must exist, and a type's unsubscribe can
+        only opt out of a registered type that takes an opt-out. A template file sitting in
         a directory some type already uses, with no type naming it, is a
         leftover and refused: only directories the catalogue owns are
         scanned, so the templates of mail that has not moved into it yet
@@ -79,6 +80,15 @@ class Registry:
         ):
             for base in sorted(_template_files(directory) - referenced):
                 problems.append(f"template {base} is used by no email type")
+        for each in self._types.values():
+            opted_out = self._types.get(each.unsubscribes_from)
+            if each.unsubscribes_from and not (
+                opted_out and opted_out.opt_out_applies
+            ):
+                problems.append(
+                    f"{each.key} unsubscribes from {each.unsubscribes_from}, "
+                    "which is no marketing type"
+                )
         if problems:
             raise ImproperlyConfigured(
                 "Invalid email catalogue: " + "; ".join(problems) + "."

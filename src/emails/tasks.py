@@ -17,6 +17,7 @@ from core.retry import (
     MAIL_TRANSIENT_ERRORS,
     TRANSIENT_DB_ERRORS,
     is_permanent_failure,
+    is_sending_credentials_refused,
 )
 from core.store_settings import store_setting
 from core.utils.tenant_urls import get_tenant_api_base_url
@@ -121,9 +122,10 @@ def tell_owners_inbox_suppressed(address_hash: str) -> str:
     refused mailbox does not keep the notice from the next. Each owner's
     outcome is kept (``inboxes.mark_told``) as soon as it is final: sent,
     skipped (the owner's own address suppressed) or refused for good, which
-    no attempt within the interval would change. A transient failure is left unmarked
-    and raised once every owner was tried, so the retry sends it to that
-    owner alone; a worker that dies mid-run leaves the rest unmarked in the
+    no attempt within the interval would change. A refusal of the sending
+    credentials says nothing about the owner and marks nobody: the next task
+    tries again. A transient failure is left unmarked and raised once every
+    owner was tried, so the retry sends it to that owner alone; a worker that dies mid-run leaves the rest unmarked in the
     same way. A store with no owner to tell marks nobody.
     """
     lock = f"emails:inbox-notice:{db.connection.schema_name}:{address_hash}"
@@ -230,6 +232,8 @@ def _tell_each_owner(
         except Exception as error:
             # Logged and on the owner's EmailLog row by ``send_email``.
             outcomes.append(Status.FAILED)
+            if is_sending_credentials_refused(error):
+                continue
             if not is_permanent_failure(error):
                 transient = transient or error
                 continue

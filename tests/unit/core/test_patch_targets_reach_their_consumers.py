@@ -95,14 +95,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "shipping_boxnow.views.webhook",
     ),
     (
-        "tests/integration/emails/test_golden_render_domains.py",
-        "django.utils.timezone.now",
-    ): ("cart.models.cart",),
-    (
-        "tests/integration/emails/test_golden_render_ops.py",
-        "django.utils.timezone.now",
-    ): ("cart.models.cart",),
-    (
         "tests/integration/emails/test_golden_render_platform.py",
         "django.urls.reverse",
     ): (
@@ -245,10 +237,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "tests/integration/order/test_one_checkout_total.py",
         "tenant.credentials.stripe_credentials",
     ): ("order.payments.payment_fees",),
-    (
-        "tests/integration/order/test_one_payable_link.py",
-        "django.utils.timezone.now",
-    ): ("cart.models.cart",),
     (
         "tests/integration/order/test_one_payable_link.py",
         "tenant.credentials.stripe_credentials",
@@ -609,14 +597,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "user.services.subscription_mail",
         "user.tasks",
     ),
-    (
-        "tests/integration/product/pricing/test_api.py",
-        "django.utils.timezone.now",
-    ): ("cart.models.cart",),
-    (
-        "tests/integration/product/pricing/test_price_records.py",
-        "django.utils.timezone.now",
-    ): ("cart.models.cart",),
     (
         "tests/integration/promotion/test_public_offers.py",
         "tenant.membership.get_current_tenant",

@@ -170,11 +170,12 @@ store, `tenant.tasks.fanout_send_review_request_emails`) takes the orders
 still DELIVERED or COMPLETED whose delivery fell between the delay and
 the delay plus `REVIEW_REQUEST_CATCH_UP_DAYS` (so a store that switches it
 on does not mail its whole history, and a missed run costs nothing).
-Each order is claimed by stamping `Order.review_request_sent_at` where it
-is empty, then mailed: the stamp stays when the order is settled without
-a mail (nothing left to review, the customer opted out, the store
-switched the type off, reviews are off) or after a failure no retry can
-fix, and is released after a transient failure so the next run retries.
+Each order is read and mailed under an advisory lock on it, then stamped
+(`Order.review_request_sent_at`): once it was mailed, was settled without a
+mail (nothing left to review, the customer opted out, the store switched the
+type off, reviews are off) or failed in a way no retry can fix. A transient
+failure leaves it unstamped, so the next run retries. A refusal of the store's
+own credentials does too, and ends the run.
 `order.emails.customer.unreviewed_products` is the one definition of what is
 left to ask for (the delivered and completed mails use it too): a product
 the customer has a review of, in any status, is not asked again. The
@@ -464,7 +465,7 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   the order is placed, so a shopper who left before that never had one.
 - **Who may get one.** The reminder is marketing. Law 3471/2006 art. 11(3)
   allows it without consent only to a customer who can object
-  ([quoted below](#the-law-behind-it)), so an account needs a completed
+  ([quoted](checkout-reminder-notice.md#the-law-behind-the-reminders)), so an account needs a completed
   purchase at the store (`OrderQuerySet.purchased`: paid or handed over, and
   neither canceled nor given back). A newsletter subscription is no ground: its
   consent is to the store's news and offers, not to a message about a cart.
@@ -487,6 +488,11 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   as for the newsletter form, and stored as sent. The limit is the newsletter's
   too: Django cannot tell that caller from another one, so a record proves what
   the storefront showed only as far as the request came through it.
+- **A guest is told of the consent first**, by an email of its own
+  (`cart.reminder_consent_notice`), gets no reminder until about 12 hours after it, and
+  only those of the store's steps it was written with:
+  [`checkout-reminder-notice.md`](checkout-reminder-notice.md), which holds the law
+  behind the reminders too.
 - **Whether the box was ticked.** The cart answers `checkoutReminderRequested`:
   true from the tick until the guest takes it back, orders, or the reminders'
   time is over, so a page that is loaded again knows. It says what this guest
@@ -515,7 +521,7 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   `CHECKOUT_REMINDER_CATCH_UP_HOURS` (24) after it was due.
 - **Once.** `claim_due_reminder` spends the step under the cart's row lock and
   commits before the email is sent, so two workers never send it twice. A
-  failure another attempt may cure gives the step back, and the next run's
+  failure gives the step back, unless the address itself was refused, and the next run's
   attempt is the same delivery (`DueReminder.delivery_ref`, made of the visit's
   `sequence`, the step's hours and the address's hash), so Resend drops the second
   copy of one it took. SMTP has no such key. When the store changes its list
@@ -531,10 +537,12 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   email goes out.
 - **Coming back.** An account's new visit within a day of a reminder
   (`SEQUENCE_REST`) goes on from the next step; after that it starts again from
-  the first.
+  the first. A guest's goes on the same way within the day, and later ends the
+  consent they were told of ([`checkout-reminder-notice.md`](checkout-reminder-notice.md)).
 - **The sweep** (`cart.tasks.purge_ended_checkout_visits`, hourly, suspended
   stores included, whether or not the store still sends reminders) deletes the
-  visits no step can follow and the proofs whose time is over. The database
+  visits no step can follow, the addresses of guests who were told of an earlier
+  end (`forget_told_guests`) and the proofs whose time is over. The database
   holds no constraint from a visit to its cart (`db_constraint=False`): the
   release from before the table deletes carts knowing nothing of it.
 - **The link.** An account holder's is `/cart/recover/{uuid}`, which asks them to
@@ -564,40 +572,3 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
   and the store's `OLD_GUEST_CART_CLEANUP_DAYS`. A change to who gets a reminder,
   to what `CheckoutVisit` or `ReminderConsent` hold, or to when they are deleted
   changes that template too.
-
-#### The law behind it
-
-Read at the source on 2026-12-22.
-
-- **Consent, for a guest.** Law 3471/2006 art. 11(1), as Law 3917/2011 art. 16
-  amended it: «Η χρησιμοποίηση αυτόματων συστημάτων κλήσης, ιδίως με χρήση
-  συσκευών τηλεομοιοτυπίας (φαξ) ή ηλεκτρονικού ταχυδρομείου, [...] για σκοπούς
-  απευθείας εμπορικής προώθησης προϊόντων ή υπηρεσιών και για κάθε είδους
-  διαφημιστικούς σκοπούς, επιτρέπεται μόνο αν ο συνδρομητής συγκατατεθεί εκ των
-  προτέρων ρητώς.» ([the Authority's consolidated text](https://www.dpa.gr/sites/default/files/2019-09/%CE%9D3471_06.PDF))
-- **No consent, for a customer.** Art. 11(3), as Law 4070/2012 art. 172(1)
-  replaced it (ΦΕΚ Α΄ 82/10.4.2012): «Τα στοιχεία επαφής ηλεκτρονικού ταχυδρομείου
-  που αποκτήθηκαν νομίμως, στο πλαίσιο της πώλησης προϊόντων ή υπηρεσιών ή άλλης
-  συναλλαγής, μπορούν να χρησιμοποιούνται για την απευθείας προώθηση παρόμοιων
-  προϊόντων ή υπηρεσιών του προμηθευτή ή για την εξυπηρέτηση παρόμοιων σκοπών,
-  ακόμη και όταν ο αποδέκτης του μηνύματος δεν έχει δώσει εκ των προτέρων τη
-  συγκατάθεσή του, υπό την προϋπόθεση ότι του παρέχεται κατά τρόπο σαφή και
-  ευδιάκριτο η δυνατότητα να αντιτάσσεται, με εύκολο τρόπο και δωρεάν, στη συλλογή
-  και χρησιμοποίηση των ηλεκτρονικών του στοιχείων, και αυτό κατά τη συλλογή των
-  στοιχείων επαφής, καθώς και σε κάθε μήνυμα, σε περίπτωση που ο χρήστης αρχικά δεν
-  είχε διαφωνήσει σε αυτή τη χρήση.» Two chances to object, then: as the address
-  is collected, and in every message. Copies of the law from before 2012 name only
-  the second. Directive 2002/58/EC art. 13(2) asks for both too: "at the time of
-  their collection and on the occasion of each message".
-- **No second basis for a customer.** Where art. 13(2) of the Directive applies,
-  "the conditions for lawful processing laid down in Article 6(1) of that
-  regulation are not applicable" (CJEU, C-654/23, 13 November 2025, point 2 of the
-  operative part), so the policy names no GDPR basis there.
-- **The proof.** GDPR art. 7(1): "Where processing is based on consent, the
-  controller shall be able to demonstrate that the data subject has consented".
-  The Authority's Directive 2/2011, art. 2(2), keeps the statement of consent for
-  as long as the messages are sent and at most six months after they stop («πάντως
-  όχι περισσότερο από έξι μήνες»); `GUEST_SEQUENCE_REST` is 30 days.
-- **Withdrawal and duration.** GDPR art. 7(3): "It shall be as easy to withdraw as
-  to give consent", and art. 13(2)(a) and (c): the policy states "the period for
-  which the personal data will be stored" and the right to withdraw consent.

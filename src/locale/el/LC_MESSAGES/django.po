@@ -2222,6 +2222,12 @@ msgstr "Έως %(max)d δωροκάρτες ανά παραγγελία."
 msgid "At most %(n)s items per event."
 msgstr "Το πολύ %(n)s αντικείμενα ανά συμβάν."
 
+#, python-format
+msgid "At most %(n)s reminder is sent."
+msgid_plural "At most %(n)s reminders are sent."
+msgstr[0] "Στέλνεται το πολύ %(n)s υπενθύμιση."
+msgstr[1] "Στέλνονται το πολύ %(n)s υπενθυμίσεις."
+
 msgid "Attach"
 msgstr "Προσθήκη"
 
@@ -2475,6 +2481,9 @@ msgstr "Bearer token που χρησιμοποιεί η πλατφόρμα agent
 
 msgid "Before"
 msgstr "Πριν"
+
+msgid "Before the first reminder, the store sends you an email that tells you of this consent and has a link for withdrawing it at once. It is not sent if you have already confirmed a newsletter subscription with the same address."
+msgstr "Πριν από την πρώτη υπενθύμιση, το κατάστημα σας στέλνει ένα email που σας ενημερώνει για τη συγκατάθεση αυτή και έχει σύνδεσμο για να την ανακαλέσετε αμέσως. Δεν αποστέλλεται αν έχετε ήδη επιβεβαιώσει εγγραφή στο newsletter με την ίδια διεύθυνση."
 
 msgid "Benefit"
 msgstr "Όφελος"
@@ -3593,6 +3602,9 @@ msgstr "Συγκατάθεση για υπενθύμιση ολοκλήρωση�
 
 msgid "Checkout reminder consents"
 msgstr "Συγκαταθέσεις για υπενθύμιση ολοκλήρωσης αγοράς"
+
+msgid "Checkout reminders"
+msgstr "Υπενθυμίσεις ολοκλήρωσης αγοράς"
 
 msgid "Checkout started, awaiting payment"
 msgstr "Η ολοκλήρωση αγοράς ξεκίνησε, αναμένεται πληρωμή"
@@ -7139,6 +7151,12 @@ msgstr "Από εδώ και πέρα, οι τιμές χονδρικής σας
 msgid "From product"
 msgstr "Από προϊόν"
 
+#, python-format
+msgid "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s day, so that it does not repeat it, and limits how many it sends."
+msgid_plural "From the log of its emails, the store sees whether it sent that email to your address in the last %(days)s days, so that it does not repeat it, and limits how many it sends."
+msgstr[0] "Από το αρχείο των email του, το κατάστημα βλέπει αν έστειλε το email αυτό στη διεύθυνσή σας την τελευταία %(days)s ημέρα, ώστε να μην το επαναλάβει, και περιορίζει πόσα στέλνει."
+msgstr[1] "Από το αρχείο των email του, το κατάστημα βλέπει αν έστειλε το email αυτό στη διεύθυνσή σας τις τελευταίες %(days)s ημέρες, ώστε να μην το επαναλάβει, και περιορίζει πόσα στέλνει."
+
 msgid "Fulfilment kind of the chosen delivery; omit while none is chosen."
 msgstr "Είδος εκπλήρωσης της επιλεγμένης παράδοσης· παραλείψτε το όσο δεν έχει επιλεγεί καμία."
 
@@ -8061,6 +8079,9 @@ msgstr "Πώς λογιστικοποιήθηκε η απόδοση (η πώλη
 msgid "How the payout was accounted for (the off-system sale, the invoice, the line of the ACS report). Kept on the payout."
 msgstr "Πώς λογιστικοποιήθηκε η απόδοση (η πώληση εκτός συστήματος, το τιμολόγιο, η γραμμή της αναφοράς ACS). Φυλάσσεται στην απόδοση."
 
+msgid "How the store uses personal data:"
+msgstr "Πώς χρησιμοποιεί το κατάστημα τα προσωπικά δεδομένα:"
+
 msgid "How to complete your payment"
 msgstr "Πώς να ολοκληρώσετε την πληρωμή σας"
 
@@ -8214,6 +8235,9 @@ msgstr "Αδρανή για 7+ ημέρες"
 msgid "Idle for up to 7 days"
 msgstr "Αδρανή έως 7 ημέρες"
 
+msgid "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
+msgstr "Αν δεν ήσασταν εσείς ή αν αλλάξατε γνώμη, αρκεί να ανακαλέσετε τη συγκατάθεση εδώ. Το κατάστημα δεν θα στείλει καμία υπενθύμιση σε αυτή τη διεύθυνση."
+
 msgid "If it was you, you can sign up for an account using the link below."
 msgstr "Αν ήσασταν εσείς, μπορείτε να δημιουργήσετε λογαριασμό χρησιμοποιώντας τον παρακάτω σύνδεσμο."
 
@@ -8290,6 +8314,9 @@ msgstr "Αν αγοράζετε χωρίς λογαριασμό και σας σ
 
 msgid "If you shop without an account: only if you tick the box for these reminders at the checkout, that is only with your consent (Article 6(1)(a) GDPR and Article 11(1) of Greek Law 3471/2006). The box is optional, you find it unticked, and your order does not depend on it."
 msgstr "Αν αγοράζετε χωρίς λογαριασμό: μόνο αν επιλέξετε το πλαίσιο για τις υπενθυμίσεις αυτές στην ολοκλήρωση αγοράς, δηλαδή μόνο με τη συγκατάθεσή σας (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ και άρθρο 11 παρ. 1 ν. 3471/2006). Το πλαίσιο είναι προαιρετικό, δεν είναι προεπιλεγμένο και η παραγγελία σας δεν εξαρτάται από αυτό."
+
+msgid "If you ticked the box yourself and want the reminders, you do not need to do anything."
+msgstr "Αν επιλέξατε εσείς το πλαίσιο και θέλετε τις υπενθυμίσεις, δεν χρειάζεται να κάνετε κάτι."
 
 msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 msgstr "Εάν υπαναχωρήσετε από την παρούσα σύμβαση, θα σας επιστρέψουμε όλα τα χρήματα που λάβαμε από εσάς, συμπεριλαμβανομένων των εξόδων παράδοσης (εξαιρουμένων των συμπληρωματικών εξόδων που οφείλονται στη δική σας επιλογή να χρησιμοποιηθεί τρόπος παράδοσης άλλος από τον φθηνότερο τυποποιημένο τρόπο παράδοσης που εμείς προσφέρουμε), χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που θα πληροφορηθούμε την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση. Θα εκτελέσουμε την ανωτέρω επιστροφή χρημάτων χρησιμοποιώντας το ίδιο μέσο πληρωμής που εσείς χρησιμοποιήσατε για την αρχική συναλλαγή, εκτός κι αν εσείς έχετε συμφωνήσει ρητώς για κάτι διαφορετικό· σε κάθε περίπτωση, δεν θα σας χρεωθούν έξοδα για τέτοια επιστροφή χρημάτων."
@@ -10327,6 +10354,12 @@ msgstr "Διαδρομή κόμβου"
 msgid "None"
 msgstr "Κανένα"
 
+#, python-format
+msgid "None is sent later than %(days)s day after the last visit to the checkout, and the store then deletes the address it kept for them."
+msgid_plural "None is sent later than %(days)s days after the last visit to the checkout, and the store then deletes the address it kept for them."
+msgstr[0] "Καμία δεν στέλνεται αφού περάσει %(days)s ημέρα από την τελευταία επίσκεψη στην ολοκλήρωση αγοράς, και τότε το κατάστημα διαγράφει τη διεύθυνση που κράτησε για αυτές."
+msgstr[1] "Καμία δεν στέλνεται αφού περάσουν %(days)s ημέρες από την τελευταία επίσκεψη στην ολοκλήρωση αγοράς, και τότε το κατάστημα διαγράφει τη διεύθυνση που κράτησε για αυτές."
+
 msgid "Normal Priority"
 msgstr "Κανονική προτεραιότητα"
 
@@ -10450,6 +10483,9 @@ msgstr "Τίποτα προς έκδοση"
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Δεν αποθηκεύτηκε τίποτα. Διορθώστε τα κείμενα που επισημαίνονται."
+
+msgid "Notice of consent to checkout reminders"
+msgstr "Ενημέρωση για τη συγκατάθεση σε υπενθυμίσεις ολοκλήρωσης αγοράς"
 
 msgid "Notification"
 msgstr "Ειδοποίηση"
@@ -10599,6 +10635,10 @@ msgstr "Γραφείο"
 
 msgid "On"
 msgstr "Ενεργό"
+
+#, python-format
+msgid "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
+msgstr "Στις %(when)s, στη σελίδα ολοκλήρωσης αγοράς του καταστήματος %(site_name)s, δόθηκε αυτή η διεύθυνση email και επιλέχθηκε το πλαίσιο για υπενθυμίσεις με email. Το μήνυμα αυτό σας ενημερώνει ότι δόθηκε αυτή η συγκατάθεση και πώς μπορείτε να την ανακαλέσετε."
 
 msgid "On Sale (>0%)"
 msgstr "Σε προσφορά (>0%)"
@@ -12343,6 +12383,9 @@ msgstr "Προηγούμενη τιμή"
 msgid "Priority"
 msgstr "Προτεραιότητα"
 
+msgid "Privacy Policy"
+msgstr "Πολιτική Απορρήτου"
+
 msgid "Private Metadata"
 msgstr "Ιδιωτικά μεταδεδομένα"
 
@@ -12816,6 +12859,9 @@ msgstr "ΑΞΙΟΛΟΓΗΣΤΕ ΤΗΝ ΑΓΟΡΑ ΣΑΣ"
 
 msgid "RECEIPT (Α.Λ.Π., Tier A — retail) or INVOICE (Τιμολόγιο Πώλησης, Tier B — B2B). Selecting INVOICE requires a valid ``billing_vat_id``."
 msgstr "RECEIPT (Α.Λ.Π., Tier A — λιανική) ή INVOICE (Τιμολόγιο Πώλησης, Tier B — B2B). Η επιλογή INVOICE απαιτεί έγκυρο ``billing_vat_id``."
+
+msgid "REMINDERS ABOUT YOUR CART"
+msgstr "ΥΠΕΝΘΥΜΙΣΕΙΣ ΓΙΑ ΤΟ ΚΑΛΑΘΙ ΣΑΣ"
 
 msgid "RETAIL CREDIT RECEIPT"
 msgstr "ΠΙΣΤΩΤΙΚΟ ΣΤΟΙΧΕΙΟ ΛΙΑΝΙΚΗΣ"
@@ -13446,6 +13492,9 @@ msgstr "Υπόλοιπο πληρωμής της παραγγελίας"
 
 msgid "Remind a guest of the checkout they leave"
 msgstr "Υπενθύμιση σε επισκέπτη για την ολοκλήρωση αγοράς που αφήνει"
+
+msgid "Reminder steps told of"
+msgstr "Βήματα υπενθύμισης που δηλώθηκαν"
 
 msgid "Reminders about your cart"
 msgstr "Υπενθυμίσεις για το καλάθι σας"
@@ -14443,6 +14492,9 @@ msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτ
 
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτησε να ενημερωθεί όταν ένα προϊόν φτάσει στην τιμή-στόχο του."
+
+msgid "Sent once to a guest who ticked the box for reminders at the checkout and left without ordering, before any reminder. It says that this consent was given and has a link that withdraws it. The law asks for it, so it cannot be switched off while the store sends reminders."
+msgstr "Στέλνεται μία φορά σε επισκέπτη που επέλεξε το πλαίσιο για υπενθυμίσεις στην ολοκλήρωση αγοράς και έφυγε χωρίς να παραγγείλει, πριν από κάθε υπενθύμιση. Αναφέρει ότι δόθηκε αυτή η συγκατάθεση και έχει σύνδεσμο που την ανακαλεί. Το ζητά ο νόμος, γι' αυτό δεν απενεργοποιείται όσο το κατάστημα στέλνει υπενθυμίσεις."
 
 msgid "Sent once, a few days after an order was delivered, to ask for a review of the products the customer has not reviewed yet."
 msgstr "Στέλνεται μία φορά, λίγες ημέρες μετά την παράδοση μιας παραγγελίας, για να ζητήσει κριτική για τα προϊόντα που ο πελάτης δεν έχει ακόμη αξιολογήσει."
@@ -17137,6 +17189,9 @@ msgstr "Η δήλωση έχει μόνο %(left)s τεμάχια αυτής τ�
 msgid "The statements the signed-in owner sent for an order."
 msgstr "Οι δηλώσεις που έστειλε ο συνδεδεμένος κάτοχος για μια παραγγελία."
 
+msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
+msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
+
 msgid "The store does not use cookies or similar technologies of third parties at the moment."
 msgstr "Το κατάστημα δεν χρησιμοποιεί αυτή τη στιγμή cookies ή παρόμοιες τεχνολογίες τρίτων."
 
@@ -17159,6 +17214,9 @@ msgstr "Του ίδιου του καταστήματος"
 
 msgid "The store's owner received the matching notice."
 msgstr "Ο ιδιοκτήτης του καταστήματος έλαβε την αντίστοιχη ειδοποίηση."
+
+msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
+msgstr "Οι ώρες υπενθύμισης του καταστήματος όταν γράφτηκε αυτό το email: αναφέρει πόσες υπενθυμίσεις μπορούν να ακολουθήσουν και έως πότε, οπότε ο επισκέπτης δεν λαμβάνει καμία σε άλλο βήμα."
 
 msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
 msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η παραγγελία δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."
@@ -17431,6 +17489,10 @@ msgstr "Η ενέργεια δεν είναι προσωρινά διαθέσι�
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "Αυτή η διεύθυνση έχει απεγγραφεί από αυτά τα email, επομένως η ειδοποίηση δεν μπορεί να παραδοθεί."
+
+#, python-brace-format
+msgid "This address was given for cart reminders — {site_name}"
+msgstr "Η διεύθυνση αυτή δόθηκε για υπενθυμίσεις καλαθιού — {site_name}"
 
 msgid "This app did not name a store you can connect it to."
 msgstr "Η εφαρμογή δεν όρισε κατάστημα στο οποίο μπορείτε να τη συνδέσετε."
@@ -17910,6 +17972,9 @@ msgstr "Αποτύπωμα κωδικού"
 
 msgid "Told at"
 msgstr "Ενημερώθηκε στις"
+
+msgid "Told of the consent at"
+msgstr "Ενημερώθηκε για τη συγκατάθεση"
 
 msgid "Tone is required for every language the store serves."
 msgstr "Ο τόνος είναι υποχρεωτικός για κάθε γλώσσα που υποστηρίζει το κατάστημα."
@@ -19005,6 +19070,9 @@ msgstr "Αίτημα voucher με άγνωστη έκβαση"
 msgid "WE MISS YOU! - %(site_name)s"
 msgstr "ΜΑΣ ΛΕΙΠΕΤΕ! - %(site_name)s"
 
+msgid "WHAT THE CONSENT IS FOR"
+msgstr "ΓΙΑ ΤΙ ΔΟΘΗΚΕ Η ΣΥΓΚΑΤΑΘΕΣΗ"
+
 msgid "WHAT YOU'LL RECEIVE"
 msgstr "ΤΙ ΘΑ ΛΑΒΕΤΕ"
 
@@ -19194,6 +19262,9 @@ msgstr "Αυτό που ζήτησε η εφαρμογή AI, διατηρείτ�
 msgid "What the card can pay at checkout. When the request names its cart, as every cart endpoint finds it (the X-Cart-Id header or the signed-in shopper), what that cart's own unpaid orders hold of the card is included, because its next order replaces them. Without a cart, the card's balance."
 msgstr "Όσα μπορεί να πληρώσει η κάρτα στο ταμείο. Όταν το αίτημα ορίζει το καλάθι του, όπως το βρίσκει κάθε endpoint του καλαθιού (header X-Cart-Id ή συνδεδεμένος πελάτης), περιλαμβάνονται και όσα κρατούν από την κάρτα οι απλήρωτες παραγγελίες αυτού του καλαθιού, επειδή η επόμενη παραγγελία του τις αντικαθιστά. Χωρίς καλάθι, το υπόλοιπο της κάρτας."
 
+msgid "What the consent is for"
+msgstr "Για τι δόθηκε η συγκατάθεση"
+
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "Το ποσό που οφείλει ο πελάτης για την παραγγελία, καθορισμένο κατά τη δημιουργία: προϊόντα και έξτρα, μείον κάθε έκπτωση. Δεν είναι το ποσό που εισπράχθηκε· αυτό βρίσκεται στο καθολικό πληρωμών."
 
@@ -19266,6 +19337,9 @@ msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυ
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "Πότε ένας χειριστής κατέγραψε ότι ο έμπορος έλαβε τα χρήματα αντικαταβολής αυτού του δέματος με τρόπο που η ACS δεν ανέφερε ποτέ. Καθαρίζει την ειδοποίηση μη αποδοθείσας αντικαταβολής για το δέμα· οι εγγραφές αποδόσεων της ACS δεν αλλάζουν."
 
+msgid "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
+msgstr "Όταν μια παραγγελία μένει ανολοκλήρωτη στην ολοκλήρωση αγοράς, το κατάστημα στέλνει υπενθύμιση για τα προϊόντα που έμειναν στο καλάθι."
+
 msgid "When enabled, customers can subscribe to a one-time email when this product's price drops below a target. Disabled by default — admins opt products in per SKU."
 msgstr "Όταν είναι ενεργοποιημένο, οι πελάτες μπορούν να εγγραφούν για ένα εφάπαξ email όταν η τιμή αυτού του προϊόντος πέσει κάτω από έναν στόχο. Απενεργοποιημένο από προεπιλογή — οι διαχειριστές το ενεργοποιούν ανά SKU."
 
@@ -19319,6 +19393,9 @@ msgstr "Πότε η απόφαση πήρε τελευταία την τρέχο
 
 msgid "When the earliest send AADE has not decided began: it may hold the document from then on. Kept through later errors, cleared when AADE answers a send (registered, or 228) or a lookup finds the document or finds nothing."
 msgstr "Πότε ξεκίνησε η παλαιότερη αποστολή για την οποία η ΑΑΔΕ δεν έχει αποφανθεί: από τότε μπορεί να έχει καταχωρίσει το παραστατικό. Διατηρείται μετά από επόμενα σφάλματα και διαγράφεται όταν η ΑΑΔΕ απαντήσει σε αποστολή (καταχώριση ή 228) ή όταν μια αναζήτηση βρει το παραστατικό ή δεν βρει τίποτα."
+
+msgid "When the email that tells the guest of this consent was sent. No reminder goes out before it."
+msgstr "Πότε στάλθηκε το email που ενημερώνει τον επισκέπτη για αυτή τη συγκατάθεση. Καμία υπενθύμιση δεν στέλνεται πριν από αυτό."
 
 msgid "When the export can no longer be downloaded."
 msgstr "Πότε η εξαγωγή παύει να είναι διαθέσιμη για λήψη."
@@ -19583,6 +19660,9 @@ msgstr "Με τη συγκατάθεσή σας: τις σελίδες που π
 
 msgid "Withdraw from an order"
 msgstr "Υπαναχώρηση από παραγγελία"
+
+msgid "Withdraw the consent"
+msgstr "Ανάκληση της συγκατάθεσης"
 
 msgid "Withdrawal"
 msgstr "Υπαναχώρηση"

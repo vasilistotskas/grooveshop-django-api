@@ -2,9 +2,10 @@
 
 A type lists its gates and every one must be open. A closed gate turns the
 send into a skip whose reason is the gate's ``label``, shown to the store
-as "Off: <label>". Four kinds exist because the conditions are not all one
+as "Off: <label>". Four kinds are here because the conditions are not all one
 table: a store feature, a server-side store setting, an active carrier, and
-a scheduled job that is switched on.
+a scheduled job that is switched on. A condition only one app can judge is a
+gate of that app's own (``cart.emails.RemindersGate``).
 """
 
 from __future__ import annotations

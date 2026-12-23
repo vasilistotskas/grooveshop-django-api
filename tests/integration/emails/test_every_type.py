@@ -19,6 +19,7 @@ import pytest
 from django.core import mail
 from django.core.exceptions import ValidationError
 
+from cart.emails import RemindersGate
 from emails import optout
 from emails.gates import CarrierGate, FeatureGate, ScheduleGate, StoreSwitchGate
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
@@ -75,6 +76,7 @@ def _every_gate_open(tenant, settings):
         patch.object(StoreSwitchGate, "is_open", return_value=True),
         patch.object(CarrierGate, "is_open", return_value=True),
         patch.object(ScheduleGate, "is_open", return_value=True),
+        patch.object(RemindersGate, "is_open", return_value=True),
         patch(
             "django.core.signing.TimestampSigner.timestamp",
             return_value=TOKEN_STAMP,
@@ -151,7 +153,7 @@ def test_the_list_headers_are_exactly_what_the_audience_and_kind_call_for(
     headers = message.extra_headers
     if email_type.audience is not Audience.CUSTOMER:
         assert headers == {}
-    elif email_type.kind is Kind.MARKETING:
+    elif email_type.kind is Kind.MARKETING or email_type.unsubscribes_from:
         assert set(headers) == {
             "List-ID",
             "List-Unsubscribe",

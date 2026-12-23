@@ -66,6 +66,22 @@ class TestTransactional:
         assert headers == {"List-ID": "<probe-notice.shop.example>"}
 
 
+class TestMailThatTellsOfAConsent:
+    def test_its_one_click_unsubscribe_withdraws_the_consent(self, catalogue):
+        reminder = probe("cart.checkout_abandoned", kind=Kind.MARKETING)
+        notice = probe("cart.notice", unsubscribes_from=reminder.key)
+        catalogue(reminder, notice)
+
+        headers = build_headers(notice, RECIPIENT)
+
+        assert headers["List-ID"] == "<cart-notice.shop.example>"
+        assert headers["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+        url = headers["List-Unsubscribe"].split(", ")[1].strip("<>")
+        claims = optout.read_token(url.rsplit("/", 1)[1])
+        assert claims.type_key == reminder.key
+        assert claims.address_hash == optout.address_hash(RECIPIENT.address)
+
+
 class TestStaffMail:
     @pytest.mark.parametrize(
         "audience", [Audience.STORE_STAFF, Audience.PLATFORM_OPERATOR]

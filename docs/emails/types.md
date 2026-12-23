@@ -7,7 +7,7 @@
 | `types.py` | `EmailType`, the contract of one kind of email, and `Audience`, `Kind`, `Owner`, `RenderEnv`. |
 | `declare.py` | `customer_email`, `marketing_email`, `staff_email`, `platform_email`, `operator_alert`: the shapes a domain declares its types with. |
 | `registry.py` | `registry`: `register`, `freeze`, `get`, `all_types`, `types_for`. |
-| `gates.py` | The four gates a type can list. |
+| `gates.py` | The four gates a type can list; a condition only one app can judge is a gate of that app's (`cart.emails.RemindersGate`). |
 | `recipients.py` | `Recipient(address, language)`, the resolvers `customer_of`, `store_operators`, `platform_operators`, and `store_operator_addresses`, the store's own inbox list (the `Tenant` fields in `STORE_INBOX_FIELDS`). |
 | `sender.py` | The `From` (`from_address`) and `Reply-To` (`reply_to`, `store_reply_to`). |
 | `headers.py` | `build_headers`: the list headers by kind, and the two builders under it. |
@@ -74,6 +74,10 @@ module (`autodiscover_modules`), then freezes the registry.
   not the store's contact address. Only the contact and feedback alerts set
   it: a store's mail to its own staff about a submission is answered to the
   submitter.
+- `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
+  of, for a mail to customers that is not marketing itself but tells of the
+  consent to that type (`cart.reminder_consent_notice`): it gets that type's
+  one-click headers.
 - `to_store_inboxes`: the recipients are the store's own inboxes (the
   addresses its `Tenant` row names), not a person the mail is about.
   `staff_email` sets it on every type it declares; only a store type to
@@ -170,6 +174,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |
 | `user.reengagement` | the `UserAccount`, inactive and with a completed purchase | **marketing**, `existing_customer`; `FeatureGate("customer_accounts")`, `ScheduleGate("send-inactive-user-notifications")` |
 | `cart.checkout_abandoned` | the `Cart` a shopper left at the checkout, at each of the store's `CHECKOUT_ABANDONMENT_REMINDER_HOURS`; who may get it: [`emails-and-notifications.md`](../order/emails-and-notifications.md) §6.8 | **marketing**, `existing_customer` (a guest's recipient is `consented`: they ticked the box); `FeatureGate("cart")` (a store without accounts reminds its guests) |
+| `cart.reminder_consent_notice` | the `ConsentNotice` of a guest who ticked the checkout's reminder box, once and before any reminder: [`checkout-reminder-notice.md`](../order/checkout-reminder-notice.md) | required (it informs of a consent, Directive 2/2011 art. 4(2)(a)); `RemindersGate` (`reminders_are_sent`) |
 | `account.*` (12), `mfa.*` (5), `social.*` (2) | an `AllauthMail` | required; `FeatureGate("customer_accounts")`; see allauth mail in [`sending.md`](sending.md) |
 
 ### The newsletter form's answer

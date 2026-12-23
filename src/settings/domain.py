@@ -169,9 +169,38 @@ RETURNING_PARCEL_OVERDUE_DAYS = int(
 REVIEW_REQUEST_CATCH_UP_DAYS = int(getenv("REVIEW_REQUEST_CATCH_UP_DAYS", "3"))
 # The checkout reminders (``order.tasks.send_checkout_abandonment_emails``)
 # run hourly: a step is still sent up to this many hours after it was due, so
-# a run that did not happen costs nothing and an old cart is never mailed.
+# a run that did not happen costs nothing and an old cart is never mailed. The
+# email about a guest's consent tells them the last day by it: raising it breaks
+# what the guests of the last days were told.
 CHECKOUT_REMINDER_CATCH_UP_HOURS = int(
     getenv("CHECKOUT_REMINDER_CATCH_UP_HOURS", "24")
+)
+# A guest who ticked the checkout's reminder box is first told so by email
+# (``cart.consent_notice``): once this long passed since they were last at the
+# checkout, so that whoever orders within minutes never gets it. The task runs
+# hourly, so it leaves up to an hour later.
+CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES = int(
+    getenv("CHECKOUT_REMINDER_NOTICE_AFTER_MINUTES", "30")
+)
+# The hourly runs between that email and the guest's first reminder, to read it
+# and withdraw: 12, so an email of the evening is there the next morning before
+# a reminder is. Less than CHECKOUT_REMINDER_CATCH_UP_HOURS, or a store
+# whose only step is an early one could never remind a guest.
+CHECKOUT_REMINDER_AFTER_NOTICE_HOURS = int(
+    getenv("CHECKOUT_REMINDER_AFTER_NOTICE_HOURS", "12")
+)
+# How many of those emails one address gets in the time it rests between two
+# sequences of reminders (``GUEST_SEQUENCE_REST``), unless it ordered since:
+# nobody confirmed the address, and it can be typed into any number of carts.
+CHECKOUT_REMINDER_NOTICES_PER_ADDRESS = int(
+    getenv("CHECKOUT_REMINDER_NOTICES_PER_ADDRESS", "3")
+)
+# How many days that email counts for the same address, so that a guest who comes
+# back and ticks the box again is not told again: its owner could withdraw, and
+# still knows of it. A week is one purchase being decided; later the box is
+# another occasion, and the email said that the address would be deleted by then.
+CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS = int(
+    getenv("CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS", "7")
 )
 # How long a guest order's uuid opens it (``Order.opens_for_guest``): long
 # enough to pay, see the confirmation and follow a delivery. Store staff and a

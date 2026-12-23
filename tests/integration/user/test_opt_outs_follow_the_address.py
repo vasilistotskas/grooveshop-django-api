@@ -36,6 +36,7 @@ from emails.models import (
 )
 from emails.recipients import Recipient
 from emails.registry import registry
+from order.factories.order import OrderFactory
 from tests.utils.admin_forms import submit_change_page
 from tests.utils.concurrency import Worker, in_thread
 from tests.utils.emails import open_email_gates  # noqa: F401
@@ -535,6 +536,30 @@ class TestAnOrdersAddressIsCorrected:
         for fields in (None, ["customer_notes"]):
             with django_assert_num_queries(1):
                 order.save(update_fields=fields)
+
+    def test_a_copy_read_before_the_refusal_leaves_it(self):
+        order = order_with_voucher("acs", None, email=TYPED)
+        copy = type(order).objects.get(pk=order.pk)
+        refuse_marketing_without_consent(order, source=Source.CHECKOUT)
+
+        copy.customer_notes = "Ring twice"
+        copy.save()
+
+        assert copy.recorded_marketing_refusal is True
+        order.refresh_from_db()
+        assert order.customer_notes == "Ring twice"
+        order.email = RIGHT
+        order.save(update_fields=["email"])
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
+
+    def test_a_copy_of_an_order_that_is_gone_is_not_saved(self):
+        """As for an account (``UserAccount.save``)."""
+        order = OrderFactory(num_order_items=0)
+        copy = type(order).objects.get(pk=order.pk)
+        type(order)._base_manager.filter(pk=order.pk).delete()
+
+        with pytest.raises(type(order).NotUpdated):
+            copy.save()
 
     def test_the_address_and_the_refusals_change_together(self, order):
         with patch(

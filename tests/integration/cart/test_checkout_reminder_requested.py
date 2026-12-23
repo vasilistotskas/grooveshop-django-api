@@ -28,6 +28,7 @@ from tests.utils.checkout_reminders import (
     assert_only_the_tick_is_kept,
     left_checkout,
     set_reminder_hours,
+    told_of_consent,
 )
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -181,6 +182,7 @@ def _orders_elsewhere() -> None:
 
 
 def _is_reminded_for_the_last_time() -> None:
+    told_of_consent(CheckoutVisit.objects.get())
     assert send_checkout_abandonment_emails.run() == 1
 
 

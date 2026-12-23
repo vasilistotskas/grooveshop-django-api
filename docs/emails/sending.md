@@ -117,6 +117,7 @@ and `is_open()`. All are frozen, keyword-only dataclasses.
 | `FeatureGate(feature=...)` | `tenant.features.feature_on(feature)`; the name must be in `STORE_FEATURES` (checked when the gate is built). |
 | `StoreSwitchGate(setting=...)` | a server-side store setting is on (`MYDATA_ENABLED`); the name must be declared in `EXTRA_SETTINGS_DEFAULTS`. |
 | `CarrierGate(carrier=...)` | the `ShippingProvider` with that code is active. |
+| `RemindersGate()` (`src/cart/emails.py`) | the store sends checkout reminders (`cart.reminder_switch.reminders_are_sent`). |
 | `ScheduleGate(entry=...)` | the `scheduler.PeriodicTask` of that name is enabled (read in `public`) and the entry is declared in `CELERY_BEAT_SCHEDULE` (a row a deploy removed stays until beat restarts). |
 
 ## The store's switch
@@ -375,6 +376,7 @@ whether the person proved that the new address is theirs:
   the save names it (`UserAccount.save`): a copy read before a change does not write
   the old address back. An order needs no such rule: the only saves of a whole
   order, the API's `PUT`/`PATCH` and the admin form, read it under its row lock.
+  A save of the whole row, of either, leaves the column as the row holds it.
 - A queryset `update()` carries nothing: erasing a person's data uses it.
 - A sign-up corrected to an address that has an account carries nothing: allauth
   changes nothing then, and answers the same.
@@ -501,6 +503,10 @@ mail gets no list headers (`{}`). For customers:
   has a contact address) and the https unsubscribe URL,
   `List-Unsubscribe-Post: List-Unsubscribe=One-Click` and `List-ID`
   (RFC 2369, RFC 8058, Google's bulk-sender rules).
+- **Transactional mail that tells of the consent to a marketing type**
+  (`EmailType.unsubscribes_from` names it; `cart.reminder_consent_notice`): the
+  marketing headers, whose URL opts out of the named type. `freeze` refuses a name
+  that is no registered marketing type.
 
 `build_list_unsubscribe_headers(url, *, list_id)` and
 `build_transactional_list_headers(list_id=...)` live in `headers.py`, under

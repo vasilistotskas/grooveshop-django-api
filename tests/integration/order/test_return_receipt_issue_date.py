@@ -30,6 +30,7 @@ from tests.integration.order.test_return_receipt import (
     _a_while_ago,
     _shipped_acs,
 )
+from tests.utils.mydata import _error, _refusal
 from tests.utils.receipt_movement import order_notes
 
 pytestmark = [
@@ -240,6 +241,30 @@ class TestAadeHoldsIt:
             if "duplicate uid" in note
         ]
         assert note.endswith(f"myDATA said: {held}")
+
+    @pytest.mark.parametrize("before", ["238", "205"])
+    def test_an_answer_that_says_so_after_another_error(
+        self, aade, commit, dated_yesterday, before
+    ):
+        with (
+            patch(
+                f"{CLIENT}.send_invoices",
+                return_value=_refusal(
+                    _error(before, "Another error"), _error("228", "Held")
+                ),
+            ) as send,
+            commit(),
+        ):
+            send_return_receipt_to_mydata(dated_yesterday.pk)
+            issue_return_receipt(dated_yesterday.order_id, by_staff=True)
+
+        send.assert_called_once()
+        dated_yesterday.refresh_from_db()
+        assert dated_yesterday.mydata_status == MyDataStatus.REJECTED
+        assert dated_yesterday.mydata_error_code == "228"
+        assert dated_yesterday.mydata_error_message == (
+            f"Held; {before} Another error"
+        )
 
     def test_its_mark_is_taken_once_aade_lists_it(
         self, aade, commit, dated_yesterday

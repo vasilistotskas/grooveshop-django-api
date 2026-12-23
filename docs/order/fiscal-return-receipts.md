@@ -184,8 +184,8 @@ The submission is the one every document goes through
 (`service.submit_document`, `tasks.mydata.submit_document_to_mydata`): retried
 under the same uid while it may be registered, its MARK looked up after a lost
 answer, taken up by `retry_receipts_with_mydata`. A refusal leaves it REJECTED,
-with the code of AADE's first error on the row and the message of every one on the
-row and in an order note. Two refusals have a rule of their own, because the date
+with the code of AADE's first error on the row (228 when any of them is) and the
+message of every one on the row and in an order note. Two refusals have a rule of their own, because the date
 is part of the uid and a second uid would be a second document:
 
 - **238, another day's date.** Nothing is registered under that uid, so the sweep

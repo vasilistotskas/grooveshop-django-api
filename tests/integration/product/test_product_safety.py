@@ -144,7 +144,7 @@ class TestDetailPayload:
 
         assert _safety(product) is None
 
-    def test_the_detail_reads_the_manufacturer_in_its_own_query(self):
+    def test_the_manufacturer_costs_the_detail_no_query(self):
         """Joined to the product: neither the product's nor the brand's
         manufacturer costs a query."""
         bare = _product(brand=BrandFactory())

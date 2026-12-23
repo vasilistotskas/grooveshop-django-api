@@ -1,5 +1,5 @@
-"""What a store keeps about the YouTube videos its posts embed
-(``blog.youtube``), from a saved post to the daily refresh and purge."""
+"""What a store keeps about the YouTube videos its texts embed
+(``videos.youtube``), from a saved text to the daily refresh and purge."""
 
 from __future__ import annotations
 
@@ -11,28 +11,29 @@ import pytest
 import requests
 from celery.exceptions import Retry
 from django.conf import settings
-from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 
-from blog.models import BlogPost, YouTubeVideo
-from blog.tasks import (
-    fetch_new_youtube_videos,
-    purge_expired_youtube_videos,
-    refresh_youtube_videos,
-)
-from blog.youtube import _PROBLEM_REPORTED_KEY
+from blog.models import BlogPost
 from core.retry import is_permanent_failure
 from tests.utils.youtube import (
     OTHER_VIDEO,
     VIDEO,
     answer,
     embed,
+    forget_reports,
     item,
     listed,
     refused,
     thumbnail,
 )
+from videos.models import EmbeddedVideo, YouTubeVideo
+from videos.tasks import (
+    fetch_new_youtube_videos,
+    purge_expired_youtube_videos,
+    refresh_youtube_videos,
+)
+from videos.youtube import made_for_kids
 
 pytestmark = pytest.mark.django_db
 
@@ -52,7 +53,7 @@ def youtube():
     def every_video(url, *, params, **kwargs):
         return listed(*(item(i) for i in params["id"].split(",")))
 
-    with patch("blog.youtube.requests.get", side_effect=every_video) as get:
+    with patch("videos.youtube.requests.get", side_effect=every_video) as get:
         yield get
 
 
@@ -67,6 +68,14 @@ def _post(slug: str = "post", **bodies: str) -> BlogPost:
 
 
 def _known(video_id: str, **values) -> YouTubeVideo:
+    """A video looked up before, at ``fetched_at``, and not Made For Kids."""
+    looked_up = values.get("fetched_at", timezone.now())
+    EmbeddedVideo.objects.create(
+        video_id=video_id,
+        made_for_kids=False,
+        checked_at=looked_up,
+        seen_at=looked_up,
+    )
     return YouTubeVideo.objects.create(
         **{
             "video_id": video_id,
@@ -85,6 +94,10 @@ def _known(video_id: str, **values) -> YouTubeVideo:
 
 def _ids() -> set[str]:
     return set(YouTubeVideo.objects.values_list("video_id", flat=True))
+
+
+def _statuses() -> dict[str, bool | None]:
+    return dict(EmbeddedVideo.objects.values_list("video_id", "made_for_kids"))
 
 
 def _asked(youtube) -> list[list[str]]:
@@ -129,7 +142,7 @@ class TestSavedPost:
         )
 
     def test_a_body_without_a_video_queues_nothing(self):
-        with patch("blog.signals.fetch_new_youtube_videos") as task:
+        with patch("videos.signals.fetch_new_youtube_videos") as task:
             _post(el="<p>text</p>")
             _post(slug="bodyless", el="")
 
@@ -318,7 +331,7 @@ class TestUnusableItem:
     def _only_it_is_missing(self, youtube, caplog, why) -> None:
         assert len(_asked(youtube)) == 3
         assert _ids() == set(self.IDS) - {self.BAD}
-        (record,) = [r for r in caplog.records if r.name == "blog.youtube"]
+        (record,) = [r for r in caplog.records if r.name == "videos.youtube"]
         assert record.levelno == logging.WARNING
         assert record.getMessage() == (
             f"YouTube's details of video '{self.BAD}' are not usable, it is "
@@ -328,7 +341,7 @@ class TestUnusableItem:
 
 class TestDailyRefresh:
     def test_it_fills_a_store_whose_posts_were_there_before(self, youtube):
-        with patch("blog.signals.fetch_new_youtube_videos"):
+        with patch("videos.signals.fetch_new_youtube_videos"):
             _post(el=embed(VIDEO), en=embed(OTHER_VIDEO))
         assert _ids() == set()
 
@@ -371,16 +384,17 @@ class TestDailyRefresh:
         """A post saved after the bodies were read: its video is in none of
         them, and its details are newer than the run."""
 
-        def bodies_then_a_save():
+        def texts_then_a_save():
             _known(VIDEO)
-            return set()
+            return {}
 
         with patch(
-            "blog.youtube._embedded_video_ids", side_effect=bodies_then_a_save
+            "videos.youtube.texts.embedded_videos",
+            side_effect=texts_then_a_save,
         ):
             refresh_youtube_videos()
 
-        assert _ids() == {VIDEO}
+        assert (_ids(), _statuses()) == ({VIDEO}, {VIDEO: False})
 
 
 class TestPurge:
@@ -390,6 +404,9 @@ class TestPurge:
 
         assert purge_expired_youtube_videos() == {"deleted": 0 if kept else 1}
         assert (_ids() == {VIDEO}) is kept
+        # That the store embeds it is not YouTube's data, and stays.
+        assert _statuses() == {VIDEO: False if kept else None}
+        assert made_for_kids() == ({VIDEO: False} if kept else {})
 
     def test_a_missed_run_still_keeps_youtubes_thirty_days(self):
         # A row reaches the limit just after a daily run, and one run fails.
@@ -447,18 +464,18 @@ class TestFailures:
 
     @pytest.fixture(autouse=True)
     def _what_is_kept(self, caplog):
-        caplog.set_level(logging.INFO, logger="blog.youtube")
-        cache.delete(_PROBLEM_REPORTED_KEY)
+        caplog.set_level(logging.INFO, logger="videos.youtube")
+        forget_reports()
         _known(VIDEO)
         yield
-        cache.delete(_PROBLEM_REPORTED_KEY)
+        forget_reports()
 
     def _said(self, caplog) -> list[tuple[int, str]]:
         assert KEY not in caplog.text
         return [
             (record.levelno, record.getMessage())
             for record in caplog.records
-            if record.name == "blog.youtube"
+            if record.name == "videos.youtube"
         ]
 
     @pytest.mark.parametrize(("response", "problem"), PROBLEMS)
@@ -477,7 +494,7 @@ class TestFailures:
     def test_the_daily_run_says_it_once(
         self, youtube, caplog, response, problem
     ):
-        with patch("blog.signals.fetch_new_youtube_videos"):
+        with patch("videos.signals.fetch_new_youtube_videos"):
             _post(el=embed(VIDEO) + embed(OTHER_VIDEO))
         youtube.side_effect = [response, response]
 
@@ -485,11 +502,15 @@ class TestFailures:
         refresh_youtube_videos()
         refresh_youtube_videos()
 
+        # A key Google refuses needs someone, so it alerts; the day's quota
+        # comes back by itself.
+        first = (
+            logging.ERROR
+            if problem.startswith("Google refused")
+            else logging.WARNING
+        )
         said = f"YouTube video details not refreshed: {problem}"
-        assert self._said(caplog) == [
-            (logging.WARNING, said),
-            (logging.INFO, said),
-        ]
+        assert self._said(caplog) == [(first, said), (logging.INFO, said)]
         assert _ids() == {VIDEO}
 
     def test_without_a_key_nothing_is_asked(self, youtube, settings, caplog):

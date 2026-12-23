@@ -11563,7 +11563,7 @@ paths:
   /api/v1/builder/preview/resolve:
     post:
       operationId: api_v1_builder_preview_resolve_create
-      description: '`{release, locale, theme, groups, page}`, as `published/<pageKey>`
+      description: '`{release, locale, theme, groups, page, embeddedVideos}`, as `published/<pageKey>`
         answers, if the working copies in `documents` (`{key: {draft, i18n}}`, at
         most `BUILDER_PREVIEW_MAX_DOCUMENTS`) were released now: each stands in for
         the current release''s document of its key and everything else is the release''s,
@@ -11732,12 +11732,13 @@ paths:
   /api/v1/builder/published:
     get:
       operationId: builder_published_index
-      description: '`{release, locale, theme, groups, pages}`: what every page needs
-        and none owns. `theme` and `groups` are resolved like the page read''s; `pages`
-        lists every `page:` and `template:` document of the CURRENT release as `{key,
-        kind, updatedAt}` (`key` is the suffix, `updatedAt` when its version was made).
-        A store with no release answers `{release: 0, theme: null, groups: {}, pages:
-        []}`, not 404. Never reads a draft and never calls the storefront.'
+      description: '`{release, locale, theme, groups, pages, embeddedVideos}`: what
+        every page needs and none owns. `theme` and `groups` are resolved like the
+        page read''s; `pages` lists every `page:` and `template:` document of the
+        CURRENT release as `{key, kind, updatedAt}` (`key` is the suffix, `updatedAt`
+        when its version was made). A store with no release answers `{release: 0,
+        theme: null, groups: {}, pages: [], embeddedVideos: []}`, not 404. Never reads
+        a draft and never calls the storefront.'
       parameters:
       - in: query
         name: locale
@@ -11762,11 +11763,11 @@ paths:
   /api/v1/builder/published/{page_key}:
     get:
       operationId: api_v1_builder_published_retrieve
-      description: '`{release, locale, theme, groups, page}`: the documents of the
-        CURRENT release resolved for the locale (overlay merged, disabled nodes dropped).
-        `page` is the page of that key, else the template of that name. Never reads
-        a draft and never calls the storefront; the content keys are the storefront''s
-        own and are not camelCased.'
+      description: '`{release, locale, theme, groups, page, embeddedVideos}`: the
+        documents of the CURRENT release resolved for the locale (overlay merged,
+        disabled nodes dropped). `page` is the page of that key, else the template
+        of that name. Never reads a draft and never calls the storefront; the content
+        keys are the storefront''s own and are not camelCased.'
       parameters:
       - in: query
         name: locale
@@ -39382,6 +39383,13 @@ components:
                 bio:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         id:
           type: integer
           readOnly: true
@@ -39426,6 +39434,7 @@ components:
           readOnly: true
       required:
       - createdAt
+      - embeddedVideos
       - id
       - numberOfPosts
       - sameAs
@@ -39453,6 +39462,13 @@ components:
                 bio:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         id:
           type: integer
           readOnly: true
@@ -39508,6 +39524,7 @@ components:
           readOnly: true
       required:
       - createdAt
+      - embeddedVideos
       - id
       - numberOfPosts
       - recentPosts
@@ -39757,6 +39774,13 @@ components:
           format: date-time
           readOnly: true
           title: Ενημερώθηκε στις
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         children:
           type: array
           items:
@@ -39792,6 +39816,7 @@ components:
       - children
       - createdAt
       - descendantsCount
+      - embeddedVideos
       - hasChildren
       - icon
       - id
@@ -40432,6 +40457,13 @@ components:
           format: date-time
           readOnly: true
           title: Ενημερώθηκε στις
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         children:
           type: array
           items:
@@ -40467,6 +40499,7 @@ components:
       - children
       - createdAt
       - descendantsCount
+      - embeddedVideos
       - hasChildren
       - icon
       - id
@@ -40608,6 +40641,13 @@ components:
         userHasLiked:
           type: boolean
           readOnly: true
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         videos:
           type: array
           items:
@@ -40622,6 +40662,7 @@ components:
       - commentsCount
       - contentPreview
       - createdAt
+      - embeddedVideos
       - id
       - likes
       - likesCount
@@ -40680,6 +40721,13 @@ components:
                 body:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         category:
           type: integer
           readOnly: true
@@ -40707,6 +40755,7 @@ components:
       required:
       - category
       - createdAt
+      - embeddedVideos
       - id
       - mainImagePath
       - publishedAt
@@ -44191,6 +44240,13 @@ components:
           format: date-time
           readOnly: true
           title: Ενημερώθηκε στις
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         contentHashes:
           type: object
           additionalProperties:
@@ -44206,6 +44262,7 @@ components:
       required:
       - contentHashes
       - createdAt
+      - embeddedVideos
       - id
       - publishedAt
       - slug
@@ -44830,6 +44887,22 @@ components:
           readOnly: true
       required:
       - types
+    EmbeddedVideo:
+      type: object
+      properties:
+        videoId:
+          type: string
+          readOnly: true
+        madeForKids:
+          type: boolean
+          readOnly: true
+          nullable: true
+          description: 'Αν το YouTube λέει ότι το βίντεο είναι για παιδιά (Made For
+            Kids). Null όταν δεν είναι γνωστό, που δεν σημαίνει ποτέ όχι: αντιμετωπίστε
+            το σαν βίντεο για παιδιά.'
+      required:
+      - madeForKids
+      - videoId
     ErrorResponse:
       type: object
       description: 'A plain error: ``detail`` and its stable ``code``.'
@@ -51336,6 +51409,13 @@ components:
                 confirmationNote:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         id:
           type: integer
           readOnly: true
@@ -51424,6 +51504,7 @@ components:
       required:
       - cost
       - createdAt
+      - embeddedVideos
       - freeThreshold
       - iconFilename
       - id
@@ -51954,6 +52035,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -52151,6 +52239,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -52376,6 +52465,13 @@ components:
                 description:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           readOnly: true
@@ -52479,6 +52575,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - id
       - lowStockThreshold
@@ -52535,6 +52632,13 @@ components:
                 seoKeywords:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -52577,6 +52681,7 @@ components:
           readOnly: true
       required:
       - createdAt
+      - embeddedVideos
       - id
       - level
       - mainImageAlt
@@ -52628,6 +52733,13 @@ components:
                 seoKeywords:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -52676,6 +52788,7 @@ components:
       required:
       - children
       - createdAt
+      - embeddedVideos
       - id
       - level
       - mainImageAlt
@@ -52971,6 +53084,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -53176,6 +53296,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -53245,6 +53366,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -53450,6 +53578,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -53646,6 +53775,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -53851,6 +53987,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - hasNoIdentifiers
@@ -54550,6 +54687,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -54760,6 +54904,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -55098,6 +55243,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           readOnly: true
@@ -55176,6 +55328,7 @@ components:
       - attributeValues
       - discountPercent
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - id
       - mainImagePath
@@ -55761,7 +55914,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublishedPageEntry'
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
       required:
+      - embeddedVideos
       - groups
       - locale
       - pages
@@ -55785,7 +55943,12 @@ components:
             $ref: '#/components/schemas/ResolvedDocument'
         page:
           $ref: '#/components/schemas/ResolvedDocument'
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
       required:
+      - embeddedVideos
       - groups
       - locale
       - page

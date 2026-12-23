@@ -10,9 +10,11 @@ from product.serializers.product import (
     TranslatedFieldsFieldExtend,
 )
 from product.serializers.product_attribute import ProductAttributeSerializer
+from videos.serializers import EmbeddedVideosMixin
 
 
 class ProductVariantSerializer(
+    EmbeddedVideosMixin,
     TranslatableModelSerializer,
     serializers.ModelSerializer[Product],
     EffectivePriceFieldsSerializer,
@@ -35,6 +37,7 @@ class ProductVariantSerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "active",
             "stock",

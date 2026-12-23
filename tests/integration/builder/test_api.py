@@ -692,6 +692,7 @@ class TestPublishedIndex:
             "theme": None,
             "groups": {},
             "pages": [],
+            "embeddedVideos": [],
         }
 
     def test_a_warm_read_does_not_touch_the_database(

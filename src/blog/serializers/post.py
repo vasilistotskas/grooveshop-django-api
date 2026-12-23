@@ -20,10 +20,11 @@ from blog.serializers.category import BlogPostCategorySerializer
 from blog.serializers.tag import BlogTagDetailSerializer
 from blog.serializers.video import BlogPostVideoSerializer
 from blog.utils import calculate_reading_time
-from blog.youtube import videos_of
+from blog.videos import videos_of
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from videos.serializers import EmbeddedVideosMixin
 
 #: The most tags a post carries.
 MAX_TAGS_PER_POST = 10
@@ -137,7 +138,9 @@ class FeedTranslatedFieldsField(TranslatedFieldExtended):
 
 
 class BlogPostFeedSerializer(
-    TranslatableModelSerializer, serializers.ModelSerializer[BlogPost]
+    EmbeddedVideosMixin,
+    TranslatableModelSerializer,
+    serializers.ModelSerializer[BlogPost],
 ):
     """One item of the RSS feed.
 
@@ -161,6 +164,7 @@ class BlogPostFeedSerializer(
             "uuid",
             "slug",
             "translations",
+            "embedded_videos",
             "category",
             "main_image_path",
             "published_at",
@@ -195,7 +199,7 @@ class BlogPostFeedQuerySerializer(serializers.Serializer):
     )
 
 
-class BlogPostDetailSerializer(BlogPostSerializer):
+class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
     likes = PrimaryKeyRelatedField(many=True, read_only=True)
     author = serializers.SerializerMethodField()
@@ -215,6 +219,7 @@ class BlogPostDetailSerializer(BlogPostSerializer):
             *BlogPostSerializer.Meta.fields,
             "likes",
             "user_has_liked",
+            "embedded_videos",
             "videos",
         )
         read_only_fields = (

@@ -67,6 +67,12 @@ DATABASE_DUMP_DIR = "backups"
 # "about five weeks"), so a longer value changes that text first, as a
 # new ``LEGAL_TEXT_UPDATES`` revision.
 DATABASE_DUMP_RETENTION_DAYS = 7
+# The models whose rows no dump holds: a copy of someone else's data that may
+# not be kept as long as the backups are, and that the next daily run reads
+# again. YouTube's developer policies (III.E.4.d) allow its data 30 days, and
+# an off-site copy of a dump lives for about five weeks
+# (docs/youtube-videos.md).
+DATABASE_DUMP_EXCLUDED_DATA = ("videos.EmbeddedVideo", "videos.YouTubeVideo")
 
 
 def hourly_under_debug(schedule):
@@ -249,15 +255,15 @@ def get_celery_beat_schedule():
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
         "refresh-youtube-videos": {
-            # Fanout: YouTubeVideo is per-tenant. Reads the details of every
-            # video the store's posts embed again, 50 to a request
-            # (``blog.youtube``); also what first fills a store.
+            # Fanout: what is known of a video is per-tenant. Looks every
+            # video the store's texts embed up again, 50 to a request
+            # (``videos.youtube``); also what first fills a store.
             "task": "tenant.tasks.fanout_refresh_youtube_videos",
             "schedule": SCHEDULE_PRESETS["daily_3am"],
         },
         "purge-expired-youtube-videos": {
-            # Fanout: YouTubeVideo is per-tenant. Deletes the details no run
-            # could refresh for YOUTUBE_DETAILS_MAX_AGE_DAYS.
+            # Fanout: what is known of a video is per-tenant. Deletes what no
+            # run could refresh for YOUTUBE_DETAILS_MAX_AGE_DAYS.
             "task": "tenant.tasks.fanout_purge_expired_youtube_videos",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },

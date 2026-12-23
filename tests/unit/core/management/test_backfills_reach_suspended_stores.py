@@ -129,6 +129,8 @@ INCLUDE_SUSPENDED_STORES = {
     "mydata_readiness": False,
     # Asks the storefront and the edge to drop the store's cached pages.
     "purge_changed_content_pages": False,
+    # Asks YouTube.
+    "refresh_youtube_videos": False,
 }
 
 

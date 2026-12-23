@@ -13,6 +13,7 @@ from builder.errors import StorefrontUnavailableError
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from videos.serializers import EmbeddedVideosMixin
 
 # The intro and footer texts and the SEO copy belong to the category's own
 # page (the detail). A list of categories, and every place one is embedded
@@ -108,7 +109,7 @@ class BlogCategorySerializer(
         )
 
 
-class BlogCategoryDetailSerializer(BlogCategorySerializer):
+class BlogCategoryDetailSerializer(EmbeddedVideosMixin, BlogCategorySerializer):
     translations = TranslatedFieldsFieldExtend(shared_model=BlogCategory)
     children = serializers.SerializerMethodField()
     ancestors = serializers.SerializerMethodField()
@@ -162,6 +163,7 @@ class BlogCategoryDetailSerializer(BlogCategorySerializer):
     class Meta(BlogCategorySerializer.Meta):
         fields = (
             *BlogCategorySerializer.Meta.fields,
+            "embedded_videos",
             "children",
             "ancestors",
             "siblings_count",

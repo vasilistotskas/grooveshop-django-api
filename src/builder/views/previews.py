@@ -50,6 +50,7 @@ from builder.services import review
 from builder.views.base import StaffView
 from core.api.permissions import IsStoreStaff
 from core.api.serializers import ErrorResponseSerializer
+from videos.serializers import with_embedded_videos
 
 
 class PreviewResolveView(StaffView):
@@ -71,7 +72,7 @@ class PreviewResolveView(StaffView):
             503: OpenApiResponse(ErrorResponseSerializer),
         },
         description=(
-            "`{release, locale, theme, groups, page}`, as `published/"
+            "`{release, locale, theme, groups, page, embeddedVideos}`, as `published/"
             "<pageKey>` answers, if the working copies in `documents` "
             "(`{key: {draft, i18n}}`, at most `BUILDER_PREVIEW_MAX_"
             "DOCUMENTS`) were released now: each stands in for the current "
@@ -102,7 +103,7 @@ class PreviewResolveView(StaffView):
         )
         if payload is None:
             raise NotFoundError(code="page_not_published")
-        response = Response(payload)
+        response = Response(with_embedded_videos(payload))
         patch_cache_control(response, private=True, no_store=True)
         return response
 
@@ -203,7 +204,7 @@ class SharedPreviewView(APIView):
         )
         if payload is None:
             raise NotFoundError(code="page_not_published")
-        response = Response(payload)
+        response = Response(with_embedded_videos(payload))
         patch_cache_control(response, private=True, no_store=True)
         response["X-Robots-Tag"] = "noindex, nofollow"
         return response

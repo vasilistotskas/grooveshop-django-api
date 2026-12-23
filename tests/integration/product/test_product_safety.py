@@ -280,6 +280,12 @@ class TestDatabaseRules:
                 "responsible_postal_address": "Athens",
                 "responsible_email": "a@importer.test",
             },
+            {
+                "established_in_eu": False,
+                "responsible_name": "Importer",
+                "responsible_postal_address": " \n ",
+                "responsible_email": "a@importer.test",
+            },
         ],
         ids=lambda fields: "-".join(fields),
     )

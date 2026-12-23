@@ -112,7 +112,7 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
   store on the platform is established in the Union.
 - **A manufacturer is complete or it is not saved**: a name, a postal address
   and an email or a web address. `Manufacturer.clean_fields` says so field by field,
-  and check constraints hold every other write path to it. One in use cannot be
+  and check constraints refuse blank details, and details the row must not have. One in use cannot be
   deleted (`PROTECT`).
 - **Caches**: a manufacturer, a brand and each `INVOICE_SELLER_*` setting purge
   the `products` surface (`src/product/cache_surfaces.py`,

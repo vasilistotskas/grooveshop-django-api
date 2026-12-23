@@ -315,9 +315,12 @@ provider again; only `ENDED` lets the order be canceled.
   `DELETE /api/orders/{orderCode}` (Basic auth). The answer's body decides: an
   unknown code answers HTTP 200 with `Success: false`, `ErrorCode: 404`; a
   pending, an expired and an already canceled one all succeed (measured in the
-  demo environment on 2026-12-06). Not measured: what the cancel does to a code
-  while it is being paid (a 3-D Secure challenge) or just after, and whether
-  `StateId` already reads 3 before the webhook. Nothing here assumes either:
+  demo environment on 2026-12-06). So does a paid one, and it changes nothing:
+  the code still reads Paid and the payment stands (demo, 2026-12-23), which is
+  why what is read after the cancel decides, never its `Success`. Not measured:
+  what the cancel does to a code while it is being paid (a 3-D Secure
+  challenge), and whether `StateId` already reads 3 before the webhook, which
+  came within a second of the payment. Nothing here assumes either:
   the transactions are read beside the state, no code that took money is
   canceled, and a payment that still lands is booked on the canceled order.
 - **Stripe.** An `open` Checkout Session is expired and an open intent the

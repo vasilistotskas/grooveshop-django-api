@@ -3,6 +3,20 @@
 
 
 
+## v3.331.1 (2026-12-23)
+
+### Bug fixes
+
+* fix(order): count a verified address's guest orders in the first-order flag, and keep a purge through a long broker outage (#1238)
+
+Closes #1234, closes #1181, closes #1170 ([`2dc1ff5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2dc1ff5d8cd6b5bcd40dddc01574eeef95b60665))
+
+### Refactoring
+
+* refactor: remove the unused GitHub and Discord sign-in and the manual hold reason (#1237)
+
+Closes #1151 ([`3c2c83b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3c2c83bb8afe2a5d23c73abfd5277d6b80253dfc))
+
 ## v3.331.0 (2026-12-23)
 
 ### Features

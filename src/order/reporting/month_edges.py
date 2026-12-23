@@ -17,12 +17,17 @@ Which month a document is compared in
 What counts as a receipt
     One myDATA holds: registered (it has a MARK) and not canceled. A receipt
     myDATA has not registered is in no month there, so its parcel is listed
-    among those with no receipt yet, whatever date the receipt carries.
+    among those with none, whatever date the receipt carries. A sale refunded
+    in full before its receipt never gets one (``receipt_rules
+    .fully_refunded_before_receipt``): when the money went back in the month
+    the parcel left, the report counts nothing for it either, so it is in no
+    list.
 
 A store that issues its receipts outside the platform has none to compare
-and gets no lists. Parcels with no receipt are listed only for the time the
-platform issues the store's receipts: from its first one on, and up to its
-last when it no longer does (``MyDataConfig.is_ready``). An invoice order
+and gets no lists, whatever receipt rows it holds that were never registered.
+Parcels with no receipt are listed only for the time the platform issues the
+store's receipts: from the first one registered on, and up to the last when it
+no longer does (``MyDataConfig.is_ready``). An invoice order
 never has a receipt here (the platform issues no invoices), so it is not one
 that waits for it.
 
@@ -42,6 +47,7 @@ from django.db.models import (
     Count,
     DateField,
     DateTimeField,
+    DecimalField,
     F,
     Max,
     Min,
@@ -53,7 +59,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Greatest, Least, TruncMonth
+from django.db.models.functions import Coalesce, Greatest, Least, TruncMonth
 from django.utils.translation import gettext_lazy as _
 
 from giftcard.enum import GiftCardTransactionKind
@@ -61,12 +67,19 @@ from giftcard.models import GiftCardTransaction
 from order.accounting.mydata import config as mydata_config
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.models import Invoice, Order, PaymentTransaction, RetailCredit
+from order.models import (
+    CreditAllocation,
+    Invoice,
+    Order,
+    PaymentTransaction,
+    RetailCredit,
+)
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.reporting.turnover import local_date, window
 
 _ZERO = Decimal(0)
+_MONEY = DecimalField(max_digits=14, decimal_places=2)
 
 
 class Edge(TextChoices):
@@ -80,9 +93,9 @@ class Edge(TextChoices):
         "earlier_receipt",
         _("Parcels that left on a receipt from an earlier month"),
     )
-    NO_RECEIPT_YET = (
-        "no_receipt_yet",
-        _("Parcels whose receipt is from a later month, or that have none yet"),
+    NO_RECEIPT = (
+        "no_receipt",
+        _("Parcels whose receipt is from a later month, or that have none"),
     )
     LATE_RECEIPT = (
         "late_receipt",
@@ -238,6 +251,30 @@ def _receipts_dated_in(days: _Range) -> _Found:
         )
 
 
+def _returned_as_it_left(days: _Range) -> Coalesce:
+    """What of a parcel's sale went back in the month it left (cut to these
+    days) and before any receipt that still waits for myDATA, by the
+    allocations a receipt would be netted by: such a receipt documents the
+    rest, and money returned after it is credited."""
+    returned = (
+        CreditAllocation.objects.counting()
+        .annotate(moved_month=_month("moved_at"))
+        .filter(
+            order=OuterRef("pk"),
+            moved_at__gte=days.first,
+            moved_at__lt=Coalesce(OuterRef("receipt_waits_since"), days.last),
+            moved_month=OuterRef("left_month"),
+        )
+        .order_by()
+        .values("order")
+        .annotate(total=Sum("amount"))
+        .values("total")
+    )
+    return Coalesce(
+        Subquery(returned, output_field=_MONEY), _ZERO, output_field=_MONEY
+    )
+
+
 def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
     """What the report counts in these days and myDATA does not, worth what
     the report counts it for. ``issuing`` is the time the platform issues the
@@ -260,17 +297,32 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
             receipt_date=Case(
                 When(_registered("invoice__"), then=F("invoice__issue_date"))
             ),
+            receipt_waits_since=Case(
+                When(
+                    invoice__mydata_mark__isnull=True,
+                    then=F("invoice__created_at"),
+                )
+            ),
             left_month=_month("shipped_at"),
         )
         .annotate(receipt_month=_month("receipt_date"))
         .annotate(
             edge=Case(
                 When(earlier, then=Value(Edge.EARLIER_RECEIPT)),
-                When(later | none_yet, then=Value(Edge.NO_RECEIPT_YET)),
+                When(later | none_yet, then=Value(Edge.NO_RECEIPT)),
             )
         )
         .filter(edge__isnull=False)
-        .annotate(net=Sum("vat_lines__net"), vat=Sum("vat_lines__vat"))
+        .annotate(
+            net=Sum("vat_lines__net"),
+            vat=Sum("vat_lines__vat"),
+            returned=_returned_as_it_left(days),
+        )
+        .exclude(
+            receipt_date__isnull=True,
+            returned__gt=0,
+            returned__gte=F("net") + F("vat"),
+        )
         .order_by("shipped_at", "pk")
         .values_list(
             "edge",
@@ -406,9 +458,14 @@ def _credits_and_returns_in(days: _Range) -> _Found:
 def month_edges(start: date, end: date) -> list[EdgeList] | None:
     """The lists for the local days ``start`` to ``end``, both in, every one
     of them, an empty one too; ``None`` when the store has nothing of its own
-    to compare in them: no receipt issued, and no document in any list."""
+    to compare in them: no registered receipt issued, and no document in any
+    list."""
     days = _Range(start, end)
-    own = Invoice.objects.filter(order__is_deleted=False).aggregate(
+    # Only what myDATA registered shows that the platform issues the store's
+    # receipts: a store that issues them elsewhere can hold rows never sent.
+    own = Invoice.objects.filter(
+        order__is_deleted=False, mydata_mark__isnull=False
+    ).aggregate(
         first=Min("issue_date"),
         last=Max("issue_date"),
         in_range=Count("pk", filter=Q(issue_date__range=(start, end))),

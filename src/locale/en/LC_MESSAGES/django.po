@@ -9390,6 +9390,10 @@ msgstr "MPN"
 msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
 msgstr "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
 
+#, python-format
+msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+msgstr "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+
 msgid "Machine-readable reason, e.g. gift_card_invalid"
 msgstr "Machine-readable reason, e.g. gift_card_invalid"
 
@@ -20657,6 +20661,9 @@ msgstr "myDATA counts a receipt in the month it was issued. This report counts t
 
 msgid "myDATA has no valid environment"
 msgstr "myDATA has no valid environment"
+
+msgid "myDATA has no valid request timeout"
+msgstr "myDATA has no valid request timeout"
 
 msgid "myDATA is enabled but its credentials are missing"
 msgstr "myDATA is enabled but its credentials are missing"

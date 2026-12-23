@@ -28,10 +28,24 @@ from order.accounting.mydata.persistence import (
     persist_lookup_refusal,
     persist_recovered_mark,
 )
-from order.accounting.mydata.types import MarkLookup
+from order.accounting.mydata.types import ERROR_DUPLICATE_UID, MarkLookup
 from order.models.invoice import MyDataStatus
+from order.models.return_receipt import ReturnReceipt
 
 logger = logging.getLogger(__name__)
+
+
+def held_under_its_uid(document: Any) -> bool:
+    """Whether AADE answered that it holds *document*, a return receipt, under
+    the uid on its row (error 228), and its MARK was not found. Nothing of it
+    is ever sent again: its issue date, and with it its uid, follows the day it
+    is sent, so a second send would register a second document. A receipt or a
+    credit keeps its uid, so sent again it is only answered 228 again."""
+    return (
+        isinstance(document, ReturnReceipt)
+        and document.mydata_status == MyDataStatus.REJECTED
+        and document.mydata_error_code == ERROR_DUPLICATE_UID
+    )
 
 
 def look_up_before_sending(
@@ -41,9 +55,10 @@ def look_up_before_sending(
     it may be registered: its latest send has no answer yet (SUBMITTED, with
     a uid: unanswered, or its sender stopped mid-request), or an earlier one
     went unanswered and nothing decided it since
-    (``mydata_unanswered_since``, whatever refused a later send). ``None``
-    when nothing of it can be registered. Asked with the *config* and
-    *issuer_vat* the resend goes with.
+    (``mydata_unanswered_since``, whatever refused a later send), or AADE
+    said it holds it (:func:`held_under_its_uid`). ``None`` when nothing of
+    it can be registered. Asked with the *config* and *issuer_vat* the resend
+    goes with.
 
     Finding nothing decides only sends that could no longer register when
     AADE was asked: before the row's deadline (``mydata_send_deadline``,
@@ -56,6 +71,7 @@ def look_up_before_sending(
     if not invoice.mydata_uid or (
         invoice.mydata_status != MyDataStatus.SUBMITTED
         and invoice.mydata_unanswered_since is None
+        and not held_under_its_uid(invoice)
     ):
         return None
     asked_at = timezone.now()

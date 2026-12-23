@@ -123,9 +123,8 @@ class MyDataClient:
         wrapping ``invoicesDoc`` → ``invoice[]``. Each invoice carries
         ``invoiceMark`` + ``uid`` among other fields.
 
-        ASSUMPTION (not confirmed against sandbox): the dev base URL
-        for this endpoint does NOT include the ``/myDATA`` path prefix —
-        per the second set of hyperlinks extracted from the PDF, the dev
+        The dev base URL for this endpoint does NOT include the
+        ``/myDATA`` path prefix (verified against the sandbox): the dev
         endpoint is ``https://mydataapidev.aade.gr/RequestTransmittedDocs``
         while the prod endpoint is
         ``https://mydatapi.aade.gr/myDATA/RequestTransmittedDocs``.

@@ -89,13 +89,16 @@ by `tests/integration/order/test_specimen_receipt.py`.
 exemption (the ΠΟΛ.1002/2014 provision, the accountant who confirmed it, the
 date). `MyDataConfig.is_ready()` needs both (the ground unless
 `issues_to_sandbox_only`), a known `MYDATA_ENVIRONMENT` (anything but `dev` or
-`prod` is refused, never guessed), plus the tenant's credentials; until then
+`prod` is refused, never guessed), a `MYDATA_REQUEST_TIMEOUT_SECONDS` from 1 to
+120 (`REQUEST_TIMEOUT_MAX_SECONDS`: past it the sweep would send an unanswered
+document again before the deadline of its last send, every time, and no lookup
+could ever decide it), plus the tenant's credentials; until then
 nothing is built or sent, whoever asks: `generate_invoice` refuses to issue
 (`ReceiptNotIssuable`), the order's "Invoicing & myDATA" actions are hidden and
 refused (`OrderAdmin.has_issuing_permission`), the order's Receipt card says the
 store issues the receipt outside the platform, and the dashboard shows a danger
 alert when the switch is on but the ground is blank (outside the sandbox
-exception), or when the environment is invalid. Both read
+exception), or when the environment or the timeout is invalid. Both read
 `MyDataConfig.unmet()`, the list of conditions not met, which `is_ready()` is
 true exactly when empty, so the dashboard and the issuing gate cannot disagree. "Regenerate receipt" only
 re-renders a receipt that exists; it never creates one. The customer sees a

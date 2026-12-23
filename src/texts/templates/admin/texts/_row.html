@@ -22,6 +22,9 @@
         {% if row.locked %}
             {% component "unfold/components/text.html" with class="mb-3 text-subtle" %}
                 {% trans "The platform manages this text (legal, consent, cookie or error wording), so it cannot be changed here." %}
+                {% if row.has_unused %}
+                    {% trans "Shoppers read the platform's wording. Your old wording is no longer used." %}
+                {% endif %}
             {% endcomponent %}
         {% endif %}
 
@@ -61,6 +64,13 @@
                                 <p class="mb-0 text-sm text-subtle">{% trans "The storefront has no text in this language." %}</p>
                             {% endif %}
                         </div>
+
+                        {% if cell.unused is not None %}
+                            <div class="border border-base-300 border-dashed px-3 py-2 rounded-default dark:border-base-700">
+                                <span class="font-semibold text-subtle text-xs uppercase">{% trans "Your old wording, not used" %}</span>
+                                <p class="line-through mb-0 text-sm text-subtle whitespace-pre-line break-words" lang="{{ cell.language }}">{{ cell.unused }}</p>
+                            </div>
+                        {% endif %}
 
                         <div x-ref="field">{{ cell.control }}</div>
 
@@ -113,6 +123,10 @@
                         {% endif %}
                         {% component "unfold/components/button.html" with submit=1 icon="save" %}
                             {% trans "Save" %}
+                        {% endcomponent %}
+                    {% elif can_edit and row.has_unused %}
+                        {% component "unfold/components/button.html" with type="button" variant="default" icon="delete" extra_attrs=row.reset_attrs %}
+                            {% trans "Remove your old wording" %}
                         {% endcomponent %}
                     {% endif %}
                 </div>

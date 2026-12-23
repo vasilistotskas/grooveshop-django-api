@@ -13498,6 +13498,12 @@ msgstr "Remove the applied coupon code from the cart"
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Remove this store's wording and go back to the default?"
 
+msgid "Remove your old wording"
+msgstr "Remove your old wording"
+
+msgid "Remove your old wording? Shoppers already read the platform's wording."
+msgstr "Remove your old wording? Shoppers already read the platform's wording."
+
 msgid "Removed"
 msgstr "Removed"
 
@@ -14902,6 +14908,9 @@ msgstr "Shop kind"
 
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Shopper whose reservation this was (null otherwise)"
+
+msgid "Shoppers read the platform's wording. Your old wording is no longer used."
+msgstr "Shoppers read the platform's wording. Your old wording is no longer used."
 
 msgid "Shoppers still waiting for their parcel"
 msgstr "Shoppers still waiting for their parcel"
@@ -20043,6 +20052,9 @@ msgstr "Your gift card expires soon"
 
 msgid "Your legal pages need an update"
 msgstr "Your legal pages need an update"
+
+msgid "Your old wording, not used"
+msgstr "Your old wording, not used"
 
 msgid "Your opinion helps other shoppers. Share how you like your products."
 msgstr "Your opinion helps other shoppers. Share how you like your products."

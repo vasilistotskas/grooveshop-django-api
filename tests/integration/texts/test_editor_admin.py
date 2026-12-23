@@ -270,6 +270,110 @@ class TestFindingTexts:
         assert 'name="q"' not in html
 
 
+class TestAWordingOfATextLockedSince:
+    """The store reworded a text the platform has locked since: the row is
+    still stored, and the storefront drops it when it renders."""
+
+    OLD = "Our own cookie words"
+
+    @pytest.fixture(autouse=True)
+    def old_wording(self, stub):
+        return TextOverrideFactory(
+            namespace=COOKIES, key="banner", language="en", value=self.OLD
+        )
+
+    def article(self, client, **query):
+        html = page(client, q="banner", **query).content.decode()
+        return html.split("<article")[1].split("</article>")[0]
+
+    def test_the_row_shows_what_shoppers_read(self, stub, client):
+        article = self.article(client)
+        compact = article.replace("\n", "")
+
+        assert ">Cookies</textarea>" in compact
+        assert f">{self.OLD}</textarea>" not in compact
+        assert "Cookies" in article.split("<h3")[1].split("</h3>")[0]
+        assert "Your wording" not in article
+        assert "Changed" not in article
+
+    def test_the_row_says_the_old_wording_is_not_used(self, stub, client):
+        article = self.article(client)
+
+        assert "Your old wording is no longer used" in article
+        assert "Your old wording, not used" in article
+        assert f">{self.OLD}</p>" in article
+        assert "Remove your old wording" in article
+        assert "Shoppers already read" in article  # the confirmation
+
+    def test_a_viewer_sees_it_but_cannot_remove_it(self, stub, client):
+        with mock.patch(
+            "texts.admin.TextOverrideAdmin._can_edit", return_value=False
+        ):
+            article = self.article(client)
+
+        assert "Your old wording is no longer used" in article
+        assert "Remove your old wording" not in article
+
+    def test_it_is_not_counted_as_a_change(self, stub, client):
+        html = page(client).content.decode()
+
+        assert "changed by your store" not in html
+        assert " - 1 changed" not in html
+
+    def test_it_is_not_in_the_changed_only_list(self, stub, client):
+        html = page(client, changed="1").content.decode()
+
+        assert "No text matches" in html
+
+    def test_search_still_finds_it_by_the_old_wording(self, stub, client):
+        html = page(client, q="own cookie").content.decode()
+
+        assert "&middot; banner</span>" in html
+        assert f">{self.OLD}</p>" in html
+
+    def test_it_does_not_count_as_a_translation(self, stub, client):
+        stub.catalogue["entries"][-1] = entry(
+            COOKIES, "banner", el="Cookies", locked=True
+        )
+
+        html = page(client, missing="1", q="banner").content.decode()
+
+        assert "&middot; banner</span>" in html
+
+    def test_removing_it_keeps_the_history_of_who(self, stub, client_and_user):
+        client, user = client_and_user
+        assert "Remove your old wording" in self.article(client)
+
+        response = client.post(
+            url("reset"), {"namespace": COOKIES, "key": "banner"}, **HTMX
+        )
+
+        assert TextOverride.objects.count() == 0
+        html = response.content.decode()
+        assert "Back to the default" in html
+        assert "old wording" not in html
+        removal = TextOverride.history.filter(history_type="-").get()
+        assert removal.history_user_id == user.pk
+        assert removal.history_change_reason == "Reset to default"
+
+    def test_the_history_offers_no_restore(self, stub, client, old_wording):
+        old_wording.value = "Newer cookie words"
+        old_wording.save()
+
+        html = client.get(
+            url("history"), {"namespace": COOKIES, "key": "banner"}, **HTMX
+        ).content.decode()
+
+        assert self.OLD in html
+        assert "Restore this" not in html
+
+
+def test_a_wording_of_a_text_the_build_dropped_is_not_counted(stub, client):
+    TextOverrideFactory(namespace=FOOTER, key="gone", language="en")
+
+    assert "changed by your store" not in page(client).content.decode()
+
+
 class TestValidatingWhileTyping:
     def post(self, client, value, language="en", key="greeting"):
         return client.post(

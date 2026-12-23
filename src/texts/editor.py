@@ -75,6 +75,9 @@ class Cell:
     overridden: bool
     chips: tuple[Chip, ...]
     plural_cases: int
+    #: The store's wording of a text locked since it was written: still
+    #: stored, and no shopper reads it.
+    unused: str | None = None
     #: The rendered textarea, set by the admin (it knows the URLs).
     control: str = ""
     #: Why the last save refused this language, if it did.
@@ -124,6 +127,10 @@ class Row:
     def locked(self) -> bool:
         return self.entry.locked
 
+    @property
+    def has_unused(self) -> bool:
+        return any(cell.unused is not None for cell in self.cells)
+
 
 Overrides = Mapping[tuple[str, str], Mapping[str, TextOverride]]
 
@@ -133,6 +140,14 @@ def load_overrides() -> dict[tuple[str, str], dict[str, TextOverride]]:
     for row in TextOverride.objects.filter(surface=TextSurface.STOREFRONT):
         grouped.setdefault((row.namespace, row.key), {})[row.language] = row
     return grouped
+
+
+def live_overrides(
+    entry: CatalogueEntry, overrides: Mapping[str, TextOverride]
+) -> Mapping[str, TextOverride]:
+    """The store's wordings shoppers read, of those it has stored: the
+    storefront ignores every one of a locked text (``mergeStoreTexts``)."""
+    return {} if entry.locked else overrides
 
 
 def heading_of(cells: list[Cell]) -> str:
@@ -153,9 +168,11 @@ def build_row(
     overrides: Mapping[str, TextOverride],
 ) -> Row:
     cells = []
+    live = live_overrides(entry, overrides)
     for language in locales:
         default = entry.defaults.get(language)
-        override = overrides.get(language)
+        override = live.get(language)
+        stored = overrides.get(language)
         shape = entry.placeholders.get(language)
         cells.append(
             Cell(
@@ -165,6 +182,7 @@ def build_row(
                 overridden=override is not None,
                 chips=chips_for(shape),
                 plural_cases=shape.plural_cases if shape else 1,
+                unused=stored.value if stored and not override else None,
             )
         )
     return Row(
@@ -238,9 +256,10 @@ def select(
             area_of(entry.namespace, entry.key).code != filters.area
         ):
             continue
-        if filters.changed and not own:
+        live = live_overrides(entry, own)
+        if filters.changed and not live:
             continue
-        if filters.missing and not _is_missing(entry, catalogue.locales, own):
+        if filters.missing and not _is_missing(entry, catalogue.locales, live):
             continue
         if words:
             haystack = _haystack(entry, own)
@@ -259,7 +278,8 @@ def area_counts(
         code = area_of(entry.namespace, entry.key).code
         total = counts.setdefault(code, [0, 0])
         total[0] += 1
-        if (entry.namespace, entry.key) in overrides:
+        own = overrides.get((entry.namespace, entry.key), {})
+        if live_overrides(entry, own):
             total[1] += 1
     return {code: (a, b) for code, (a, b) in counts.items()}
 
@@ -327,7 +347,8 @@ def history_for(entry: CatalogueEntry) -> list[HistoryItem]:
                     reason=record.history_change_reason or "",
                     before=before,
                     after=after,
-                    restorable=index > 0,
+                    # A locked text refuses every wording, old ones too.
+                    restorable=index > 0 and not entry.locked,
                 )
             )
     items.sort(key=lambda item: item.when, reverse=True)

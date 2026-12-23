@@ -43,6 +43,7 @@ from order.models.invoice import Invoice
 from order.models.refund_attempt import RefundAttempt
 from page_config.content_pages import pending_legal_reviews
 from product.admin.filters import ManufacturerFilter
+from product.models.manufacturer import Manufacturer
 from product.models.product import Product
 from tenant import legal_identity
 from tenant.membership import bound_tenant
@@ -82,8 +83,14 @@ class StoreAlerts(DashboardWidget):
         return {"alerts": alerts}
 
     def _products_without_manufacturer(self) -> list[dict[str, Any]]:
-        """Products on sale whose page cannot say who makes them, which
-        Regulation (EU) 2023/988 art. 19 asks of every offer."""
+        """Products on sale whose page cannot say who makes them.
+
+        Information, not a breach: Regulation (EU) 2023/988 leaves out food,
+        medicines, living plants and others (art. 2(2)), and nothing here
+        knows what a product is. So only a store that has recorded a
+        manufacturer is told; one whose goods are all left out never is."""
+        if not Manufacturer.objects.exists():
+            return []
         count = Product.objects.active().without_manufacturer().count()
         if not count:
             return []
@@ -93,14 +100,16 @@ class StoreAlerts(DashboardWidget):
                 "factory",
                 _("Products without a manufacturer"),
                 ngettext(
-                    "The law requires every product page to name who makes "
-                    "the product. %(count)s active product has no "
-                    "manufacturer yet: set it on the brand or on the "
-                    "product.",
-                    "The law requires every product page to name who makes "
-                    "the product. %(count)s active products have no "
-                    "manufacturer yet: set it on their brand or on the "
-                    "product.",
+                    "%(count)s active product has no manufacturer. If the "
+                    "European product safety rules cover it, set the "
+                    "manufacturer on its brand or on the product. Food, "
+                    "feed, medicines, living plants and animals, plant "
+                    "protection products and antiques are not covered.",
+                    "%(count)s active products have no manufacturer. For "
+                    "the ones the European product safety rules cover, set "
+                    "the manufacturer on their brand or on the product. "
+                    "Food, feed, medicines, living plants and animals, plant "
+                    "protection products and antiques are not covered.",
                     count,
                 )
                 % {"count": count},

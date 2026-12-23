@@ -44,7 +44,10 @@ class Manufacturer(TimeStampMixinModel):
     Regulation (EU) 2023/988 (general product safety), art. 19: an offer
     made at a distance shows the manufacturer's name, postal and electronic
     address (a) and, where the manufacturer is not established in the
-    Union, the same of the responsible person of art. 16(1) (b). A brand
+    Union, the same of the responsible person of art. 16(1) of that
+    Regulation or art. 4(1) of Regulation (EU) 2019/1020 (b). It does not
+    cover every product (art. 2(2) leaves out food, medicines, living plants
+    and animals, antiques and others), so having none is allowed. A brand
     points to one and a product may name another
     (``Product.effective_manufacturer``).
 
@@ -146,7 +149,7 @@ class Manufacturer(TimeStampMixinModel):
             *TimeStampMixinModel.Meta.indexes,
         ]
         constraints = [
-            # ``clean`` says each of these in words, field by field.
+            # ``clean_fields`` says each of these in words, field by field.
             models.CheckConstraint(
                 condition=(Q(is_store=True) & _empty(MANUFACTURER_FIELDS))
                 | (Q(is_store=False) & _complete(MANUFACTURER_FIELDS)),
@@ -184,28 +187,50 @@ class Manufacturer(TimeStampMixinModel):
     def __repr__(self):
         return f"<Manufacturer: {self.name or 'store'} ({self.pk})>"
 
-    def clean(self):
-        super().clean()
-        errors: dict[str, ValidationError] = {}
+    def clean_fields(self, exclude=None):
+        """Each field's own check, then what the row as a whole must hold.
+
+        Here and not in ``clean``, which is not told what to leave out: a
+        form names in ``exclude`` the fields it has refused, whose value
+        never reaches the instance, so an email typed wrongly would also be
+        reported as missing.
+        """
+        errors: dict[str, list[ValidationError]] = {}
+        try:
+            super().clean_fields(exclude=exclude)
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
+        refused = {*(exclude or ()), *errors}
+        for field, error in self._detail_errors(refused).items():
+            errors[field] = [error]
+        if errors:
+            raise ValidationError(errors)
+
+    def _detail_errors(self, refused: set[str]) -> dict[str, ValidationError]:
         if self.is_store:
-            errors |= self._filled_errors(
+            found = self._filled_errors(
                 (*MANUFACTURER_FIELDS, *RESPONSIBLE_FIELDS),
                 _("Leave this empty: this store's business details are shown."),
             )
+        elif self.established_in_eu:
+            found = self._missing_errors(
+                MANUFACTURER_FIELDS, refused
+            ) | self._filled_errors(
+                RESPONSIBLE_FIELDS,
+                _(
+                    "Leave this empty: a manufacturer established in "
+                    "the European Union needs no responsible person."
+                ),
+            )
         else:
-            errors |= self._missing_errors(MANUFACTURER_FIELDS)
-            if self.established_in_eu:
-                errors |= self._filled_errors(
-                    RESPONSIBLE_FIELDS,
-                    _(
-                        "Leave this empty: a manufacturer established in "
-                        "the European Union needs no responsible person."
-                    ),
-                )
-            else:
-                errors |= self._missing_errors(RESPONSIBLE_FIELDS)
-        if errors:
-            raise ValidationError(errors)
+            found = self._missing_errors(
+                MANUFACTURER_FIELDS, refused
+            ) | self._missing_errors(RESPONSIBLE_FIELDS, refused)
+        return {
+            field: error
+            for field, error in found.items()
+            if field not in refused
+        }
 
     def _filled_errors(self, fields, message) -> dict[str, ValidationError]:
         return {
@@ -214,7 +239,7 @@ class Manufacturer(TimeStampMixinModel):
             if getattr(self, field)
         }
 
-    def _missing_errors(self, fields) -> dict[str, ValidationError]:
+    def _missing_errors(self, fields, refused) -> dict[str, ValidationError]:
         name, postal_address, email, website = fields
         errors = {
             field: ValidationError(
@@ -223,8 +248,14 @@ class Manufacturer(TimeStampMixinModel):
             for field in (name, postal_address)
             if not getattr(self, field).strip()
         }
-        if not getattr(self, email) and not getattr(self, website):
+        # A refused web address is one already typed: only its own error.
+        if refused.isdisjoint((email, website)) and not (
+            getattr(self, email) or getattr(self, website)
+        ):
+            # Its own code: a form field replaces the text of a ``required``
+            # error with its own.
             errors[email] = ValidationError(
-                _("Fill in an email or a web address."), code="required"
+                _("Fill in an email or a web address."),
+                code="electronic_address_required",
             )
         return errors

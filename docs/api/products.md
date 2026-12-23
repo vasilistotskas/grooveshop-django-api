@@ -98,7 +98,7 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
 | Article | Where it comes from |
 |---|---|
 | 19(a), the manufacturer | `Manufacturer` (`src/product/models/manufacturer.py`): the product's own, else its brand's (`Product.effective_manufacturer`; `ProductQuerySet.without_manufacturer` is the same rule as a filter) |
-| 19(b), the responsible person of art. 16(1) | the same row's `responsible_*` fields, required when `established_in_eu` is false and refused otherwise |
+| 19(b), the responsible person "within the meaning of Article 16(1) of this Regulation or Article 4(1) of Regulation (EU) 2019/1020" | the same row's `responsible_*` fields, required when `established_in_eu` is false and refused otherwise |
 | 19(c), what identifies the product | already in the payload: the images, `mpn` (its model or type) and `gtin` |
 | 19(d), warnings | `ProductTranslation.safety_information`, rich text; a language whose text shows nothing is left out of `translations` |
 
@@ -110,14 +110,24 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
   its street, city, postcode or country is `null` as a whole. The row's admin
   page says what is missing.
 - **A manufacturer is complete or it is not saved**: a name, a postal address
-  and an email or a web address. `Manufacturer.clean` says so field by field,
+  and an email or a web address. `Manufacturer.clean_fields` says so field by field,
   and check constraints hold every other write path to it. One in use cannot be
   deleted (`PROTECT`).
 - **Caches**: a manufacturer, a brand and each `INVOICE_SELLER_*` setting purge
   the `products` surface (`src/product/cache_surfaces.py`,
   `product.signals.purge_products_on_seller_setting`).
-- **The admin** counts the active products without one on the dashboard and
-  lists them with the product list's "Manufacturer" filter.
+- **Not every product is covered.** Art. 2(2) leaves out food, feed,
+  medicinal products, living plants and animals, animal by-products, plant
+  protection products, antiques and some transport equipment. The platform does
+  not know which of these a product is, so a product without a manufacturer is
+  allowed, and the admin's texts inform and never call it a breach.
+- **The admin** lists the products without one with the product list's
+  "Manufacturer" filter. The dashboard counts the active ones only for a store
+  that has recorded at least one manufacturer, so a store that sells only what
+  the rules leave out never sees the line.
+- **The product exports** (CSV and XML) write every column of the model, so
+  they gain "Manufacturer" after the brand and "safety_information" in each
+  language's columns. Read them by the column's name, not its position.
 - The write API (`ProductWriteSerializer`) takes neither the manufacturer nor
   the safety information: the admin is the only place that writes them.
 

@@ -316,6 +316,12 @@ msgstr[0] "%(count)d tag was deactivated."
 msgstr[1] "%(count)d tags were deactivated."
 
 #, python-format
+msgid "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgid_plural "%(count)s active products have no manufacturer. For the ones the European product safety rules cover, set the manufacturer on their brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgstr[0] "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgstr[1] "%(count)s active products have no manufacturer. For the ones the European product safety rules cover, set the manufacturer on their brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+
+#, python-format
 msgid "%(count)s email of the platform did not arrive in the last 7 days: a billing notice, a password reset or an alert to the operators."
 msgid_plural "%(count)s emails of the platform did not arrive in the last 7 days: billing notices, password resets or alerts to the operators."
 msgstr[0] "%(count)s email of the platform did not arrive in the last 7 days: a billing notice, a password reset or an alert to the operators."
@@ -7051,6 +7057,12 @@ msgstr "For a statement that does not count, for example one sent after the peri
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
+
+msgid "For the goods the European product safety rules cover, the product page shows who makes the product and how to reach them. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
+msgstr "For the goods the European product safety rules cover, the product page shows who makes the product and how to reach them. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
+
+msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
+msgstr "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
@@ -16706,18 +16718,6 @@ msgstr "The latest day the cheapest delivery is expected, for an order placed no
 
 msgid "The latest moment a send of this document may still register at AADE: each send moves it to its own start plus the window the store's settings gave it then, never back. Until it passes a send with no answer is in flight, and a lookup that finds nothing decides nothing."
 msgstr "The latest moment a send of this document may still register at AADE: each send moves it to its own start plus the window the store's settings gave it then, never back. Until it passes a send with no answer is in flight, and a lookup that finds nothing decides nothing."
-
-#, python-format
-msgid "The law requires every product page to name who makes the product. %(count)s active product has no manufacturer yet: set it on the brand or on the product."
-msgid_plural "The law requires every product page to name who makes the product. %(count)s active products have no manufacturer yet: set it on their brand or on the product."
-msgstr[0] "The law requires every product page to name who makes the product. %(count)s active product has no manufacturer yet: set it on the brand or on the product."
-msgstr[1] "The law requires every product page to name who makes the product. %(count)s active products have no manufacturer yet: set it on their brand or on the product."
-
-msgid "The law requires every product page to show who makes the product and how to reach them. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
-msgstr "The law requires every product page to show who makes the product and how to reach them. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
-
-msgid "The law requires the product page to show who makes the product, how to reach them and the product's warnings. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
-msgstr "The law requires the product page to show who makes the product, how to reach them and the product's warnings. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 
 msgid "The law requires your online store to show your business details. Please fill in what is missing:"
 msgstr "The law requires your online store to show your business details. Please fill in what is missing:"

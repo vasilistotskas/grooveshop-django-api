@@ -317,10 +317,23 @@ class TestAlerts:
             "Products without a manufacturer"
         ]
 
-        assert "2 active products have no manufacturer yet" in alert["text"]
+        assert alert["variant"] == "info"
+        assert alert["text"].startswith(
+            "2 active products have no manufacturer. For the ones the "
+            "European product safety rules cover, "
+        )
         assert alert["link"]["href"].endswith(
             "/product/product/?manufacturer=missing&active__exact=1"
         )
+
+    def test_a_store_with_no_manufacturer_recorded_is_not_told(self):
+        """The rules leave out food, plants and others: a store that sells
+        only those would otherwise see the line for ever."""
+        ProductFactory(active=True, brand=None)
+
+        alerts = self._alerts(UserAccountFactory(admin=True))
+
+        assert "Products without a manufacturer" not in alerts
 
     def test_no_line_while_every_product_on_sale_has_a_manufacturer(self):
         ProductFactory(active=False, brand=None)

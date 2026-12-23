@@ -4,6 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import RangeDateTimeFilter
 
 from admin.base import BaseModelAdmin
+from admin.search import fold
 from product.models.manufacturer import (
     MANUFACTURER_FIELDS,
     RESPONSIBLE_FIELDS,
@@ -32,10 +33,13 @@ class ManufacturerAdmin(BaseModelAdmin):
             {
                 "fields": ("is_store", *MANUFACTURER_FIELDS),
                 "description": _(
-                    "The law requires every product page to show who makes "
-                    "the product and how to reach them. The details are on "
-                    "the product or its packaging. Set the manufacturer on "
-                    "the brand, or on a single product."
+                    "For the goods the European product safety rules cover, "
+                    "the product page shows who makes the product and how "
+                    "to reach them. Food, feed, medicines, living plants and "
+                    "animals, plant protection products and antiques are not "
+                    "covered. The details are on the product or its "
+                    "packaging. Set the manufacturer on the brand, or on a "
+                    "single product."
                 ),
             },
         ),
@@ -65,6 +69,27 @@ class ManufacturerAdmin(BaseModelAdmin):
             (_("Shown on the product pages"), {"fields": ("store_details",)}),
             *fieldsets,
         ]
+
+    def get_search_results(self, request, queryset, search_term):
+        """The store's own row holds no name, so it is found by what it is
+        called here and by the store's legal name."""
+        results, may_have_duplicates = super().get_search_results(
+            request, queryset, search_term
+        )
+        term = fold(search_term.strip())
+        if term and any(term in fold(name) for name in self._store_names()):
+            results = results | queryset.filter(is_store=True)
+        return results, may_have_duplicates
+
+    @staticmethod
+    def _store_names() -> tuple[str, ...]:
+        identity = legal_identity.merchant_legal_identity()
+        return (
+            str(Manufacturer(is_store=True)),
+            str(Manufacturer._meta.get_field("is_store").verbose_name),
+            str(identity["name"]),
+            str(identity["distinctive_title"]),
+        )
 
     @admin.display(description=_("Name"), ordering="name")
     def manufacturer_name(self, obj):

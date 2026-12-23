@@ -330,6 +330,83 @@ class TestManufacturerAdmin:
             "responsible_email",
         }
 
+    def test_the_electronic_address_has_its_own_message(self, admin_client):
+        errors = self._errors(admin_client)
+
+        assert (errors["email"], errors["responsible_email"]) == (
+            ["Fill in an email or a web address."],
+            ["Fill in an email or a web address."],
+        )
+
+    @pytest.mark.parametrize("field", ["email", "website"])
+    @pytest.mark.parametrize("prefix", ["", "responsible_"])
+    def test_a_refused_address_is_not_also_missing(
+        self, admin_client, prefix, field
+    ):
+        details = {
+            "name": "Maker",
+            "postal_address": "Shenzhen, China",
+            "email": "a@maker.test",
+            "responsible_name": "Importer",
+            "responsible_postal_address": "Athens",
+            "responsible_email": "a@importer.test",
+        }
+        del details[f"{prefix}email"]
+        details[f"{prefix}{field}"] = "not an address"
+
+        errors = self._errors(admin_client, **details)
+
+        assert set(errors) == {f"{prefix}{field}"}
+        assert len(errors[f"{prefix}{field}"]) == 1
+
+    def test_a_refused_name_is_not_also_missing(self, admin_client):
+        errors = self._errors(
+            admin_client,
+            name="x" * 256,
+            postal_address="Berlin",
+            email="a@maker.test",
+            established_in_eu="on",
+        )
+
+        assert set(errors) == {"name"}
+        assert len(errors["name"]) == 1
+
+    @pytest.mark.parametrize(
+        ("term", "found"),
+        [
+            ("this store", True),
+            ("αυτο το καταστημα", True),
+            ("acme", True),
+            ("Βόλτ", True),
+            ("volt", False),
+            ("maker", False),
+        ],
+    )
+    def test_the_stores_row_is_found_by_its_label_and_legal_name(
+        self, admin_client, term, found
+    ):
+        _set_identity(name="Acme Gadgets", distinctive_title="Βολτ")
+        store = ManufacturerFactory(store=True)
+        maker = ManufacturerFactory(name="Maker")
+        language = "en" if term.isascii() else "el"
+
+        with translation.override(language):
+            url = reverse("admin:autocomplete")
+        response = admin_client.get(
+            url,
+            {
+                "term": term,
+                "app_label": "product",
+                "model_name": "brand",
+                "field_name": "manufacturer",
+            },
+        )
+
+        expected = {str(store.pk)} if found else set()
+        if term == "maker":
+            expected = {str(maker.pk)}
+        assert {row["id"] for row in response.json()["results"]} == expected
+
     def test_a_manufacturer_in_the_union_takes_no_responsible_person(
         self, admin_client
     ):

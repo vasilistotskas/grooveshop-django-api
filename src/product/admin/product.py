@@ -262,10 +262,13 @@ class ProductAdmin(
                 "fields": ("manufacturer", "safety_information"),
                 "classes": ("tab",),
                 "description": _(
-                    "The law requires the product page to show who makes the "
-                    "product, how to reach them and the product's warnings. "
-                    "Also fill in the GTIN or MPN, if the product has one: "
-                    "they say exactly which product it is."
+                    "For the goods the European product safety rules cover, "
+                    "the product page shows who makes the product, how to "
+                    "reach them and the product's warnings. Food, feed, "
+                    "medicines, living plants and animals, plant protection "
+                    "products and antiques are not covered: leave these "
+                    "empty for them. Also fill in the GTIN or MPN, if the "
+                    "product has one: they say exactly which product it is."
                 ),
             },
         ),

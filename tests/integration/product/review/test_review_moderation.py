@@ -23,7 +23,7 @@ from django.conf import settings
 from django.contrib.admin.sites import site
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
-from django.db import connection
+from django.db import connection, transaction
 from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -36,6 +36,7 @@ from emails.models import EmailSwitch
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from product.emails import alert_product_name
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
@@ -43,6 +44,7 @@ from product.models.product import Product
 from product.models.review import ProductReview
 from product.tasks import send_review_pending_alert
 from tenant.enum import TenantMembershipRole
+from tests.utils.concurrency import in_thread
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -484,6 +486,37 @@ class TestTheStaffEmail:
 
         assert mail.outbox == []
 
+    def test_a_staff_edit_of_a_customer_sharing_its_key_changes_nothing(
+        self, staff_api, product
+    ):
+        # Staff ids come from the platform's accounts, so a store's
+        # customer can hold the same one.
+        same_key = staff_api.handler._force_user
+        review = _review(same_key, product, ReviewStatus.TRUE, rate=6)
+
+        _patch(staff_api, review, rate=2)
+
+        assert _stored(review).status == ReviewStatus.TRUE
+        assert mail.outbox == []
+
+    def test_a_retry_after_the_product_is_renamed_sends_no_second_mail(
+        self, owner, product
+    ):
+        review = _review(owner, product, ReviewStatus.NEW)
+        dispatch = {
+            "args": [review.pk, alert_product_name(product)],
+            "task_id": "review-alert-retry",
+        }
+        send_review_pending_alert.apply(**dispatch).get()
+        for code, _name in settings.LANGUAGES:
+            product.set_current_language(code)
+            product.name = "Renamed"
+            product.save()
+
+        send_review_pending_alert.apply(**dispatch).get()
+
+        assert len(_pending_mails()) == 1
+
     def test_a_staff_edit_sends_nothing(self, staff_api, owner, product):
         review = _review(owner, product, ReviewStatus.TRUE, rate=6)
         _patch(staff_api, review, rate=2)
@@ -528,7 +561,35 @@ class TestTheStaffEmail:
                 dispatch()
 
             queue.assert_called_once()
-            assert queue.call_args.kwargs["kwargs"] == {"review_id": review.pk}
+            assert queue.call_args.kwargs["kwargs"] == {
+                "review_id": review.pk,
+                "product_name": alert_product_name(review.product),
+            }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_two_overlapping_edits_email_the_staff_once(owner, product):
+    review = _review(owner, product, ReviewStatus.TRUE, rate=6)
+    failures = []
+
+    def edit(rate):
+        client = APIClient()
+        client.force_authenticate(user=owner)
+        response = _patch(client, review, rate=rate)
+        assert response.status_code == status.HTTP_200_OK, response.data
+
+    # The first edit stays uncommitted until the second is waiting on it.
+    with transaction.atomic():
+        edit(5)
+        second = in_thread(lambda: edit(4), failures)
+        blocked = second.blocked_within(timeout=10)
+    second.finish(timeout=10)
+
+    assert failures == []
+    assert blocked
+    stored = _stored(review)
+    assert (stored.rate, stored.status) == (4, ReviewStatus.NEW)
+    assert len(_pending_mails()) == 1
 
 
 class TestTheAdmin:

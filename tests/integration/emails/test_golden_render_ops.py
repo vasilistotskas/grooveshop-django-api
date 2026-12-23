@@ -25,6 +25,10 @@ from django.utils import translation
 from django.utils.translation import gettext
 from djmoney.money import Money
 
+from blog.emails import alert_post_title
+from blog.factories.post import BlogPostFactory
+from blog.models.comment import BlogComment
+from blog.tasks import send_comment_pending_alert
 from builder import scheduling
 from builder.models import BuilderScheduledPublish
 from builder.services import drafts
@@ -41,6 +45,7 @@ from order.payments.payment_review import (
     PAYMENT_WITHOUT_ORDER_CLAIM_KEY,
     PaymentReviewService,
 )
+from product.emails import alert_product_name
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
@@ -367,9 +372,51 @@ class TestReviewAlert:
         review.save()
         mail.outbox.clear()
 
-        assert send_review_pending_alert.run(review.pk)["status"] == "sent"
+        sent = send_review_pending_alert.run(
+            review.pk, alert_product_name(product)
+        )
+        assert sent["status"] == "sent"
 
         assert_sent("ops_review_pending", language)
+
+
+class TestCommentAlert:
+    def test_comment_pending(self, language):
+        post = BlogPostFactory(
+            id=700_101,
+            slug="choosing-headphones",
+            num_tags=0,
+            num_comments=0,
+        )
+        for code, title in (
+            ("el", "Πώς διαλέγουμε ακουστικά"),
+            ("en", "How to choose headphones"),
+        ):
+            post.set_current_language(code)
+            post.title = title
+            post.save()
+        comment = BlogComment(
+            id=900_101,
+            post=post,
+            user=UserAccountFactory(
+                num_addresses=0,
+                first_name="Maria",
+                last_name="Papadopoulou",
+                username="maria",
+            ),
+        )
+        for code in ("el", "en"):
+            comment.set_current_language(code)
+            comment.content = "Thank you, this helped me decide."
+        comment.save()
+        mail.outbox.clear()
+
+        sent = send_comment_pending_alert.run(
+            comment.pk, alert_post_title(comment)
+        )
+        assert sent["status"] == "sent"
+
+        assert_sent("ops_comment_pending", language)
 
 
 class TestBuilderAlerts:

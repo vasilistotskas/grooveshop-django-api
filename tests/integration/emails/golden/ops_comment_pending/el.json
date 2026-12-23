@@ -1,0 +1,10 @@
+{
+  "attachments": [],
+  "from": "Acme Gadgets <noreply@platform.test>",
+  "headers": {},
+  "reply_to": [],
+  "subject": "[Acme Gadgets] Σχόλιο blog σε αναμονή έγκρισης: Πώς διαλέγουμε ακουστικά",
+  "to": [
+    "owner@store.test"
+  ]
+}

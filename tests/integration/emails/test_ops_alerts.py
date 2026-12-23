@@ -62,6 +62,7 @@ OPS_KEYS = {
     "ops.payment_after_cancel",
     "ops.refund_failed",
     "ops.review_pending",
+    "ops.comment_pending",
     "ops.gift_card_reversal",
     "ops.payment_mismatch",
     "ops.overcharged",

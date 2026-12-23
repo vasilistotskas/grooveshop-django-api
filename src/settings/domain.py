@@ -377,10 +377,6 @@ CLAMAV_HOST = getenv("CLAMAV_HOST", "clamav")
 CLAMAV_PORT = int(getenv("CLAMAV_PORT", "3310"))
 CLAMAV_TIMEOUT = float(getenv("CLAMAV_TIMEOUT", "30"))
 
-BLOG_COMMENT_AUTO_APPROVE = (
-    getenv("BLOG_COMMENT_AUTO_APPROVE", "True") == "True"
-)
-
 # Related Posts Strategies Configuration. In order of closeness: the posts
 # of the same category on the same topic (the words they share), then the rest
 # of the category, then posts sharing a tag.

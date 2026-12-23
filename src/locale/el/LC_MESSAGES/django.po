@@ -858,6 +858,9 @@ msgstr "Το αναγνωριστικό πελάτη Google Ads αποτελεί
 msgid "A VAT rate with this value already exists."
 msgstr "Υπάρχει ήδη συντελεστής ΦΠΑ με αυτή την τιμή."
 
+msgid "A blog comment is waiting for approval"
+msgstr "Ένα σχόλιο στο blog περιμένει έγκριση"
+
 msgid "A booked refund no attempt claimed (the provider's webhook)."
 msgstr "Επιστροφή που καταχωρίστηκε χωρίς να την έχει διεκδικήσει απόπειρα (webhook του παρόχου)."
 
@@ -2662,6 +2665,12 @@ msgstr "Λίστα κατηγοριών Blog"
 
 msgid "Blog comment liked"
 msgstr "Επισήμανση σχολίου blog"
+
+msgid "Blog comment waiting for approval"
+msgstr "Σχόλιο blog σε αναμονή έγκρισης"
+
+msgid "Blog comments feature"
+msgstr "Λειτουργία σχολίων blog"
 
 msgid "Blog comments to approve"
 msgstr "Σχόλια blog προς έγκριση"
@@ -5914,12 +5923,6 @@ msgstr "Φίλτρο ανά κατάσταση έγκρισης"
 msgid "Filter by author ID"
 msgstr "Φίλτρο ανά ID συντάκτη"
 
-msgid "Filter by author email (case-insensitive)"
-msgstr "Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
-
-msgid "Filter by author full name (case-insensitive)"
-msgstr "Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
-
 msgid "Filter by bio content (partial match)"
 msgstr "Φίλτρο ανά περιεχόμενο βιογραφικού (μερική αντιστοίχιση)"
 
@@ -6496,9 +6499,6 @@ msgstr "Φίλτρο ανά ID λογαριασμού χρήστη"
 msgid "Filter by user active status"
 msgstr "Φίλτρο ανά ενεργή κατάσταση χρήστη"
 
-msgid "Filter by user email"
-msgstr "Φίλτρο ανά email χρήστη"
-
 msgid "Filter by user email (case-insensitive)"
 msgstr "Φίλτρο ανά email χρήστη (χωρίς διάκριση πεζών/κεφαλαίων)"
 
@@ -6508,17 +6508,11 @@ msgstr "Φίλτρο ανά email χρήστη (μερική αντιστοίχ�
 msgid "Filter by user first name (case-insensitive)"
 msgstr "Φίλτρο ανά όνομα χρήστη (χωρίς διάκριση πεζών/κεφαλαίων)"
 
-msgid "Filter by user first name (partial match)"
-msgstr "Φίλτρο ανά όνομα χρήστη (μερική αντιστοίχιση)"
-
 msgid "Filter by user full name (first or last name)"
 msgstr "Φίλτρο ανά πλήρες όνομα χρήστη (όνομα ή επώνυμο)"
 
 msgid "Filter by user last name (case-insensitive)"
 msgstr "Φίλτρο ανά επώνυμο χρήστη (χωρίς διάκριση πεζών/κεφαλαίων)"
-
-msgid "Filter by user last name (partial match)"
-msgstr "Φίλτρο ανά επώνυμο χρήστη (μερική αντιστοίχιση)"
 
 msgid "Filter by user staff status"
 msgstr "Φίλτρο ανά staff status χρήστη"
@@ -6612,15 +6606,6 @@ msgstr "Φίλτρο σχολίων σε αυτό το επίπεδο ένθεσ
 
 msgid "Filter comments at or below this nesting level"
 msgstr "Φίλτρο σχολίων σε αυτό το επίπεδο ένθεσης ή χαμηλότερα"
-
-msgid "Filter comments by active users"
-msgstr "Φίλτρο σχολίων από ενεργούς χρήστες"
-
-msgid "Filter comments by staff users"
-msgstr "Φίλτρο σχολίων από staff"
-
-msgid "Filter comments liked by specific user ID"
-msgstr "Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη"
 
 msgid "Filter comments that are ancestors of the given comment ID"
 msgstr "Φίλτρο σχολίων που είναι πρόγονοι του δεδομένου σχολίου"
@@ -8744,6 +8729,9 @@ msgstr "Συγκρούεται με δεδομένα που έχει ήδη το
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα σας περιμένουν ακόμη στο καλάθι σας."
+
+msgid "It stays hidden from readers until you approve it."
+msgstr "Παραμένει κρυμμένο από τους αναγνώστες μέχρι να το εγκρίνετε."
 
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "Παραμένει κρυμμένη από τους αγοραστές μέχρι να την εγκρίνετε."
@@ -14491,6 +14479,9 @@ msgstr "Προστέθηκε κλειδί ασφαλείας"
 msgid "Security key removed"
 msgstr "Αφαιρέθηκε κλειδί ασφαλείας"
 
+msgid "See the comment in the admin"
+msgstr "Δείτε το σχόλιο στη διαχείριση"
+
 msgid "Seed product"
 msgstr "Προϊόν αναφοράς"
 
@@ -16073,6 +16064,9 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 
 msgid "Tells the store's staff that a customer withdrew."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι ένας πελάτης υπαναχώρησε."
+
+msgid "Tells the store's staff that a customer's comment on a blog post waits for their approval before readers see it."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι το σχόλιο ενός πελάτη σε άρθρο του blog περιμένει έγκριση πριν το δουν οι αναγνώστες."
 
 msgid "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι η κριτική ενός πελάτη περιμένει έγκριση πριν εμφανιστεί στους επισκέπτες."
@@ -20537,6 +20531,10 @@ msgid "[{site}] ALERT: Scheduled Database Backup Failed"
 msgstr "[{site}] ΕΙΔΟΠΟΙΗΣΗ: Απέτυχε το προγραμματισμένο αντίγραφο ασφαλείας της βάσης"
 
 #, python-brace-format
+msgid "[{site}] Blog comment waiting for approval: {post_title}"
+msgstr "[{site}] Σχόλιο blog σε αναμονή έγκρισης: {post_title}"
+
+#, python-brace-format
 msgid "[{site}] CRITICAL: System Health Check Failed ({components})"
 msgstr "[{site}] ΚΡΙΣΙΜΟ: Απέτυχε ο έλεγχος υγείας του συστήματος ({components})"
 
@@ -21640,6 +21638,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Filter active/abandoned carts (based on 30-day inactivity)"
 #~ msgstr "Φίλτρο ενεργών/εγκαταλελειμμένων καλαθιών (βάσει 30 ημερών αδράνειας)"
 
+#~ msgid "Filter by author email (case-insensitive)"
+#~ msgstr "Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
+
+#~ msgid "Filter by author full name (case-insensitive)"
+#~ msgstr "Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)"
+
 #~ msgid "Filter by deleted status (staff only)"
 #~ msgstr "Φίλτρο ανά κατάσταση διαγραφής (μόνο για προσωπικό)"
 
@@ -21651,6 +21655,24 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Filter by place (case-insensitive)"
 #~ msgstr "Φίλτρο ανά τοποθεσία (χωρίς διάκριση πεζών/κεφαλαίων)"
+
+#~ msgid "Filter by user email"
+#~ msgstr "Φίλτρο ανά email χρήστη"
+
+#~ msgid "Filter by user first name (partial match)"
+#~ msgstr "Φίλτρο ανά όνομα χρήστη (μερική αντιστοίχιση)"
+
+#~ msgid "Filter by user last name (partial match)"
+#~ msgstr "Φίλτρο ανά επώνυμο χρήστη (μερική αντιστοίχιση)"
+
+#~ msgid "Filter comments by active users"
+#~ msgstr "Φίλτρο σχολίων από ενεργούς χρήστες"
+
+#~ msgid "Filter comments by staff users"
+#~ msgstr "Φίλτρο σχολίων από staff"
+
+#~ msgid "Filter comments liked by specific user ID"
+#~ msgstr "Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη"
 
 #~ msgid "Filter items deleted after this date"
 #~ msgstr "Φίλτρο αντικειμένων που διαγράφηκαν μετά από αυτή την ημερομηνία"

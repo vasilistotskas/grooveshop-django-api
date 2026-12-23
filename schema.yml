@@ -987,16 +987,6 @@ paths:
           type: string
         description: Δείκτης (cursor) για σελιδοποίηση
       - in: query
-        name: firstName
-        schema:
-          type: string
-        description: Φίλτρο ανά όνομα (μερική αντιστοίχιση)
-      - in: query
-        name: fullName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα (όνομα + επώνυμο)
-      - in: query
         name: hasLikes
         schema:
           oneOf:
@@ -1061,11 +1051,6 @@ paths:
           default: el
         description: Κωδικός γλώσσας για μεταφράσεις (el, en)
       - in: query
-        name: lastName
-        schema:
-          type: string
-        description: Φίλτρο ανά επώνυμο (μερική αντιστοίχιση)
-      - in: query
         name: maxPosts
         schema:
           oneOf:
@@ -1096,12 +1081,11 @@ paths:
         description: 'Which field(s) to use when ordering the results. Multiple fields
           can be combined with commas (e.g. ``-isMain,-createdAt``). Available fields:
           id, -id, createdAt, -createdAt, updatedAt, -updatedAt, user_FirstName, -user_FirstName,
-          user_LastName, -user_LastName, user_Email, -user_Email, user_CreatedAt,
-          -user_CreatedAt, website, -website, numberOfPosts, -numberOfPosts, totalLikesReceived,
-          -totalLikesReceived'
+          user_LastName, -user_LastName, website, -website, numberOfPosts, -numberOfPosts,
+          totalLikesReceived, -totalLikesReceived'
         schema:
           type: string
-          pattern: ^(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|user_Email|\-user_Email|user_CreatedAt|\-user_CreatedAt|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived)(?:,(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|user_Email|\-user_Email|user_CreatedAt|\-user_CreatedAt|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived))*$
+          pattern: ^(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived)(?:,(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived))*$
       - name: page
         required: false
         in: query
@@ -1170,35 +1154,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-      - in: query
-        name: user_Email_Icontains
-        schema:
-          type: string
-      - in: query
-        name: user_FirstName
-        schema:
-          type: string
-      - in: query
-        name: user_FirstName_Icontains
-        schema:
-          type: string
-      - in: query
-        name: user_LastName
-        schema:
-          type: string
-      - in: query
-        name: user_LastName_Icontains
-        schema:
-          type: string
-      - in: query
-        name: userEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη (μερική αντιστοίχιση)
       - in: query
         name: uuid
         schema:
@@ -1604,16 +1559,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -3070,16 +3015,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
       - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
         name: category
         schema:
           oneOf:
@@ -3902,14 +3837,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -4136,35 +4063,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
       - in: query
         name: uuid
         schema:
@@ -4949,14 +4847,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -5172,35 +5062,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
       - in: query
         name: uuid
         schema:
@@ -5477,14 +5338,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -5700,35 +5553,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
       - in: query
         name: uuid
         schema:
@@ -6118,14 +5942,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -6342,35 +6158,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID χρήστη
       - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
-      - in: query
         name: uuid
         schema:
           type: string
@@ -6437,16 +6224,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -7353,16 +7130,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
       - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
         name: category
         schema:
           oneOf:
@@ -7796,16 +7563,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -8278,16 +8035,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
       - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
         name: category
         schema:
           oneOf:
@@ -8633,16 +8380,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -29687,16 +29424,6 @@ paths:
           - type: number
         description: Φίλτρο ανά ID χρήστη
       - in: query
-        name: userEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη (μερική αντιστοίχιση)
-      - in: query
-        name: userFirstName
-        schema:
-          type: string
-        description: Φίλτρο ανά όνομα χρήστη (μερική αντιστοίχιση)
-      - in: query
         name: userId
         schema:
           oneOf:
@@ -29704,11 +29431,6 @@ paths:
             pattern: ^-?\d+(\.\d+)?$
           - type: number
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: userLastName
-        schema:
-          type: string
-        description: Φίλτρο ανά επώνυμο χρήστη (μερική αντιστοίχιση)
       - in: query
         name: userReviewCountMin
         schema:

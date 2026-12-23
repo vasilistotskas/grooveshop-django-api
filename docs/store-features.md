@@ -156,6 +156,7 @@ consumed by tasks and integrations.
 | `BLOG_FAQ_FIRST_OPEN_ENABLED` | (b) `blog_faq_first_open` | off by default. When on, the storefront opens only the first answer of the first FAQ block when a blog article loads. |
 | `NEWS_SITEMAP_ENABLED` | (b) `news_sitemap` | off by default. Without effect while the blog is off. The tenant response exposes `preferences.newsSitemap` for the storefront to control the Google News sitemap and its robots.txt entry. |
 | `AGENT_COMMERCE_ENABLED`, `AGENT_HOSTED_PAYMENT_ENABLED`, `PRODUCT_FEEDS_ENABLED` | agent surface | folded into `TenantConfig` as `agentCommerceEnabled` and friends, enforced by the gateway; `chat_widget` builds on the first |
+| `BLOG_COMMENTS_MODERATION_ENABLED` | (s) | off by default. Whether a new comment waits for the store's approval ("Blog comment moderation" below); clients read each comment's `approved` |
 | `INDEXNOW_ENABLED` | (s) | the batched IndexNow notification (`docs/indexnow.md`); only its key is read by the storefront, from `TenantConfig.indexnowKey`, empty while off |
 | `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` | (s) | on by default: a staff download of one ACS voucher marks it printed; off, only the bulk label printing does. A customer's download never does (`docs/order/shipping-acs.md`) |
 | `META_CAPI_ENABLED`, `GA4_MEASUREMENT_PROTOCOL_ENABLED`, `GOOGLE_ADS_SERVER_PURCHASES_ENABLED`, `MYDATA_ENABLED`, `ACS_DYNAMIC_PRICING_ENABLED`, `B2B_LOYALTY_ENABLED`, `LOYALTY_NEW_CUSTOMER_BONUS_ENABLED`, `LOYALTY_TIER_MULTIPLIER_ENABLED` | (s) | never read by a client |
@@ -286,6 +287,30 @@ customer accounts) also hides the star average and the review count. While `prod
 serializer serves `reviewCount: 0` and `reviewAverage: null`. The fields
 keep their shape: making a field nullable is a loosening that the live
 storefront's schemas reject.
+
+## Blog comment moderation
+
+`BLOG_COMMENTS_MODERATION_ENABLED` (off by default) is read by
+`BlogCommentWriteSerializer.save` (`src/blog/serializers/comment.py`), the one
+write path for a shopper.
+
+- Off, a new comment or reply is stored `approved` and shows at once. An edit
+  never changes `approved`.
+- On, a new comment or reply is stored waiting, whoever writes it. An owner's
+  change to the text, post or parent of an approved comment sends it back to
+  waiting; an update that changes nothing, and a staff edit, leave it alone.
+- Turning it on changes no published comment, and turning it off publishes
+  none that waits: staff approve those in the admin.
+- Each comment that starts waiting emails the store's staff
+  (`ops.comment_pending`, `docs/emails/types.md`).
+
+A waiting comment is served to store staff only, and to its author in their own
+lists (`GET /blog/comment/my_comments`, `GET /user/account/{id}/blog_post_comments`)
+and data export. Every other read and count leaves it out, a reply's
+`parentComment` included (`null`). The create and update answers carry
+`approved`, which tells a client which message to show. A waiting comment's
+own address (`/blog/comment/{id}`) answers 404 to its author, so they cannot
+edit or delete it there.
 
 ## Cart and catalogue
 

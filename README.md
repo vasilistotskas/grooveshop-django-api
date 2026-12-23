@@ -34,10 +34,9 @@ for how the services fit together. The developer docs are behind basic auth.
 - **Content**: a blog, merchant-editable storefront layouts and navigation,
   store-editable storefront texts, and the storefront page builder (versioned
   documents and releases).
-- **Accounts**: Knox token auth, django-allauth headless (Google, Facebook,
-  GitHub and Discord sign-in, MFA, WebAuthn and passkeys), and allauth as the
-  OAuth 2.1 / OIDC provider for AI agents that call `/api/v1/agent/*` through
-  the agent gateway.
+- **Accounts**: Knox token auth, django-allauth headless (Google and Facebook
+  sign-in, MFA, WebAuthn and passkeys), and allauth as the OAuth 2.1 / OIDC
+  provider for AI agents that call `/api/v1/agent/*` through the agent gateway.
 - **Multi-tenancy**: provisioning, plans and billing, per-store feature
   switches and settings, staff roles, and encrypted per-store secrets.
 - **Real-time**: WebSocket notifications over Django Channels, authenticated by

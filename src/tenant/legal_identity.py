@@ -43,6 +43,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from django_stubs_ext import StrOrPromise
 
 from core.store_settings import store_settings
@@ -102,6 +103,44 @@ REQUIRED_TAX_DOCUMENT_FIELDS: tuple[str, ...] = (
     "tax_office",
 )
 
+#: What a product page needs when the store is the manufacturer: a name, a
+#: whole postal address and an electronic one (Regulation (EU) 2023/988
+#: art. 19(a), ``product.safety``).
+REQUIRED_MANUFACTURER_FIELDS: tuple[str, ...] = (
+    "name",
+    "address_line_1",
+    "city",
+    "postal_code",
+    "country",
+    "email",
+)
+#: The parts without which an address is not one.
+_REQUIRED_ADDRESS_FIELDS: tuple[str, ...] = (
+    "address_line_1",
+    "city",
+    "postal_code",
+    "country",
+)
+
+#: Owner-facing name of each required field, for the admin pages that say
+#: what is missing.
+IDENTITY_FIELD_LABELS: Mapping[str, StrOrPromise] = {
+    "name": pgettext_lazy("legal details alert", "Company name"),
+    "legal_form": pgettext_lazy(
+        "legal details alert", "Legal form (e.g. sole trader, IKE, AE)"
+    ),
+    "registration_number": pgettext_lazy("legal details alert", "GEMI number"),
+    "vat_id": pgettext_lazy("legal details alert", "VAT ID (ΑΦΜ)"),
+    "tax_office": pgettext_lazy("legal details alert", "Tax office (ΔΟΥ)"),
+    "address_line_1": pgettext_lazy(
+        "legal details alert", "Address (street and number)"
+    ),
+    "city": pgettext_lazy("legal details alert", "City"),
+    "postal_code": pgettext_lazy("legal details alert", "Postal code"),
+    "country": pgettext_lazy("legal details alert", "Country"),
+    "email": pgettext_lazy("legal details alert", "Contact email"),
+}
+
 
 def merchant_legal_identity() -> dict[str, object]:
     """The current tenant's published legal identity.
@@ -147,6 +186,41 @@ def missing_tax_document_fields(
     return _blank(REQUIRED_TAX_DOCUMENT_FIELDS, identity)
 
 
+def missing_manufacturer_fields(
+    identity: Mapping[str, object] | None = None,
+) -> list[str]:
+    """Which fields a store that is a product's manufacturer has left
+    blank."""
+    return _blank(REQUIRED_MANUFACTURER_FIELDS, identity)
+
+
+def _text(identity: Mapping[str, object], field: str) -> str:
+    return str(identity.get(field, "")).strip()
+
+
+def _address_lines(identity: Mapping[str, object]) -> list[str]:
+    """The filled-in lines of the address, as a letter writes them."""
+    place = " ".join(
+        v
+        for v in (_text(identity, "postal_code"), _text(identity, "city"))
+        if v
+    )
+    lines = (
+        _text(identity, "address_line_1"),
+        _text(identity, "address_line_2"),
+        ", ".join(v for v in (place, _text(identity, "country")) if v),
+    )
+    return [line for line in lines if line]
+
+
+def postal_address(identity: Mapping[str, object]) -> str:
+    """The store's whole postal address, one line per line; empty while a
+    part it needs is blank, never half an address."""
+    if _blank(_REQUIRED_ADDRESS_FIELDS, identity):
+        return ""
+    return "\n".join(_address_lines(identity))
+
+
 @dataclass(frozen=True, slots=True)
 class IdentityLine:
     """One line of the identity as a customer document prints it: a value,
@@ -167,18 +241,15 @@ def identity_lines(identity: Mapping[str, object]) -> list[IdentityLine]:
     """
 
     def text(field: str) -> str:
-        return str(identity.get(field, "")).strip()
+        return _text(identity, field)
 
     who = ", ".join(v for v in (text("name"), text("legal_form")) if v)
     if who and identity.get("in_liquidation"):
         who = f"{who} ({_('in liquidation')})"
-    place = " ".join(v for v in (text("postal_code"), text("city")) if v)
     lines = [
         IdentityLine(who),
         IdentityLine(text("distinctive_title"), _("Distinctive title")),
-        IdentityLine(text("address_line_1")),
-        IdentityLine(text("address_line_2")),
-        IdentityLine(", ".join(v for v in (place, text("country")) if v)),
+        *(IdentityLine(line) for line in _address_lines(identity)),
         IdentityLine(text("vat_id"), _("VAT number (ΑΦΜ)")),
         IdentityLine(text("registration_number"), _("GEMI number")),
         IdentityLine(text("phone"), _("Phone")),

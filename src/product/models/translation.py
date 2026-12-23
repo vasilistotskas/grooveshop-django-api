@@ -56,6 +56,18 @@ class ProductTranslation(
         ),
     )
 
+    safety_information = RichTextField(
+        _("Warnings and safety information"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The warnings and safety instructions printed on the product, on "
+            "its packaging or in its leaflet, in this language. Leave empty "
+            "if the product has none."
+        ),
+    )
+
     class Meta:
         app_label = "product"
         db_table = "product_product_translation"

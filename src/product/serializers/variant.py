@@ -25,7 +25,7 @@ class ProductVariantSerializer(
     Omnibus-lawful announcement exactly as the product card does.
     """
 
-    translations = TranslatedFieldsFieldExtend(shared_model=Product)
+    translations = TranslatedFieldsFieldExtend()
     price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     final_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     attribute_values = serializers.SerializerMethodField()

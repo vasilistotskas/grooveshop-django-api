@@ -13,6 +13,7 @@ from product.admin import (  # noqa: F401
     category_image,
     favourite,
     image,
+    manufacturer,
     product,
     review,
     variant_group,

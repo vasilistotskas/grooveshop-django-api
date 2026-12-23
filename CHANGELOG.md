@@ -3,6 +3,58 @@
 
 
 
+## v3.334.0 (2026-12-23)
+
+### Bug fixes
+
+* fix(product): say which goods the product safety rules cover, and report each manufacturer field once
+
+The regulation leaves out food, feed, medicines, living plants and
+animals, plant protection products and antiques (art. 2(2)), so the admin
+informs instead of naming a breach, and the dashboard line is shown only
+to a store that has recorded a manufacturer.
+
+A field the form refused is not also reported as missing, the missing
+electronic address keeps its own message, and the store's own row is found
+by its label and legal name. The What's New entry moves to the storefront
+half, which is what makes the details visible. ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* fix(product): the manufacturer line only where the list opens, and no blank details in the database
+
+The dashboard line needs the product list to open for this user, and the
+list it links to leaves out deleted products, as its count does. The
+constraints refuse a name or an address of white space, as the form does.
+0082 is edited in place: no release has carried it. ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+### Documentation
+
+* docs(product): why staging keeps manufacturer contacts, and that every store is in the Union ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+### Features
+
+* feat(product): a manufacturer and safety information, on the brand or the product (#1274) ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* feat(product): the manufacturer and the safety information on the product page
+
+Regulation (EU) 2023/988 art. 19 asks every offer made at a distance to
+name the manufacturer, the responsible person when the manufacturer is
+outside the Union, and the product's warnings.
+
+A Manufacturer belongs to a brand, and a product may name another. A store
+that is the manufacturer has a row without details: its legal identity is
+read each time. The product's detail answer carries them as productSafety;
+no list, feed or favourite grows.
+
+Refs #1268 ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+### Testing
+
+* test(product): name the manufacturer query test for what it checks ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* test(mt): a seller detail purges the product pages too ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
+* test(product): a responsible person's address of white space is refused too ([`1f76b35`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1f76b3583581a9553e367031bc3470da2b7e7cc9))
+
 ## v3.333.0 (2026-12-23)
 
 ### Bug fixes

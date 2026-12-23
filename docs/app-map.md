@@ -220,6 +220,7 @@ reports (`src/admin/reports.py`, `src/admin/turnover.py`,
 
 The catalogue. Models under `src/product/models/`: `Product`,
 `ProductCategory` (MPTT), `ProductImage`, `ProductCategoryImage`, `Brand`,
+`Manufacturer` (who makes a product, `docs/api/products.md`),
 `Attribute`, `AttributeValue`, `ProductAttribute`, `ProductVariantGroup`,
 `ProductReview`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
 `ProductHighlight` and `ProductPriceSpell`. Views under

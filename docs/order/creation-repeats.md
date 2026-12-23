@@ -316,8 +316,9 @@ provider again; only `ENDED` lets the order be canceled.
   unknown code answers HTTP 200 with `Success: false`, `ErrorCode: 404`; a
   pending, an expired and an already canceled one all succeed (measured in the
   demo environment on 2026-12-06). So does a paid one, and it changes nothing:
-  the code still reads Paid and the payment stands (demo, 2026-12-23), which is
-  why what is read after the cancel decides, never its `Success`. Not measured:
+  the code still reads Paid and the payment stands (demo, 2026-12-23), so
+  `Success` does not show that the code was canceled: what is read after it
+  decides. A cancel Viva refuses keeps the order open. Not measured:
   what the cancel does to a code while it is being paid (a 3-D Secure
   challenge), and whether `StateId` already reads 3 before the webhook, which
   came within a second of the payment. Nothing here assumes either:

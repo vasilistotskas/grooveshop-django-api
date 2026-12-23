@@ -174,9 +174,9 @@ class VivaPaymentOrders(PaymentProvider):
         """What a cancel does while the code is being paid is not documented
         and was not measured. One of a paid code answers success and changes
         nothing: it still reads Paid (demo, 2026-12-23). So the caller
-        cancels no code :meth:`read_payment` found a payment on, and what it
-        reads after the last cancel decides, never the cancel's answer. A
-        payment decided later still lands
+        cancels no code :meth:`read_payment` found a payment on, and after
+        the last success what it reads decides. A refused cancel leaves the
+        order in progress. A payment decided later still lands
         (``PaymentReviewService.record_payment_after_cancel``).
         """
         for code in payable:

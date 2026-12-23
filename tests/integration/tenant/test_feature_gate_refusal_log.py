@@ -123,6 +123,14 @@ def test_the_client_is_counted_by_a_hash_and_never_written(refused_line):
     assert "203.0.113" not in str(first)
 
 
+def test_the_hash_is_keyed(refused_line, settings):
+    """Without the key, the hash of an address cannot be looked up."""
+    first = refused_line()["client_hash"]
+    settings.SECRET_KEY = "another-key"
+
+    assert refused_line()["client_hash"] != first
+
+
 def test_an_unproven_address_is_not_the_client(refused_line):
     """A caller at a node IP names any ``CF-Connecting-IP`` it likes: without
     the edge proof it stays the one peer."""

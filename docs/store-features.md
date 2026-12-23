@@ -26,10 +26,16 @@ fallback for a setting it could not fetch.
   and `method`, and what the API can verify of the caller: `caller`
   (`gateway` for the agent gateway's secret, `storefront` for the
   storefront server's, which it sends with Meta's events only, else
-  `unverified`), `edge` (whether the request came through our Cloudflare,
-  proxied by the storefront or not; `false` from inside the cluster) and
-  `client_hash` (a keyed hash of the client's address, an IPv6 one by its
-  /64, to count distinct clients by; never the address). The
+  `unverified`), `edge` (`true` when the request carried the proof that it
+  came through our Cloudflare) and `client_hash` (a keyed hash of
+  `client_ip_or_peer`, an IPv6 address by its /64, to count distinct
+  clients by; never the address). `edge: false` means no proof reached
+  Django, not that the call came from inside the cluster: a storefront
+  route cached without `varies` drops the visitor's headers, a request
+  through another Cloudflare zone carries no proof, and staging holds no
+  `ORIGIN_VERIFY_SECRET`, so it is always `false` there. Without the proof
+  the hash is of the peer Traefik saw or of the calling pod, so on staging
+  one visitor through two Cloudflare nodes has two hashes. The
   `GrooveShopFeatureGateRefused` alert in grooveshop-infrastructure reads
   this line.
 - The platform host is not a store: `effective_features` is all `false`

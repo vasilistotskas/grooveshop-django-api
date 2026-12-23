@@ -105,10 +105,16 @@ def log_refusal(request, gate: str, switch: str) -> None:
     * ``caller``: ``gateway`` or ``storefront`` for a request carrying that
       client's secret, else ``unverified``. The storefront's server sends
       its own with Meta's events only, so its other calls are unverified.
-    * ``edge``: whether it came through our Cloudflare (a visitor's
-      request, proxied or not); ``false`` from inside the cluster.
-    * ``client_hash``: a keyed hash of the client's address (an IPv6 one
-      by its /64), to count distinct clients by. Never the address.
+    * ``edge``: ``true`` when the request carried the proof that it came
+      through our Cloudflare. ``false`` means no proof reached Django, not
+      that the call came from inside the cluster: a storefront route cached
+      without ``varies`` drops the visitor's headers, another Cloudflare
+      zone carries no proof, and staging holds no ``ORIGIN_VERIFY_SECRET``,
+      so it is always ``false`` there.
+    * ``client_hash``: a keyed hash of ``client_ip_or_peer`` (an IPv6
+      address by its /64), to count distinct clients by. Never the address.
+      Without the proof it is the peer Traefik saw or the calling pod: on
+      staging one visitor through two Cloudflare nodes has two hashes.
     """
     match = getattr(request, "resolver_match", None)
     route = match.route if match is not None else ""

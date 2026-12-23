@@ -257,6 +257,7 @@ def store_sidebar(request: Any) -> list[Item]:
             ),
             page("product.ProductCategory", _("Categories"), "category"),
             page("product.Brand", _("Brands"), "verified"),
+            page("product.Manufacturer", _("Manufacturers"), "factory"),
             _menu(
                 _("Attributes"),
                 "tune",

@@ -44,7 +44,8 @@ wins over this page.
 `videos.texts` is the one place that finds the videos of a store:
 
 - every `RichTextField` column, found by its class: the body of a post and of a content
-  page, an author's bio, a product's description, a product category's description and
+  page, an author's bio, a product's description and safety information, a product
+  category's description and
   footer text, a blog category's intro and footer text, a pay way's description,
   instructions and confirmation note. A new column is covered from the day it exists;
   `tests/unit/videos/test_texts.py` lists them.
@@ -71,7 +72,8 @@ each once:
   `YOUTUBE_DETAILS_MAX_AGE_DAYS`. The storefront treats it as a video that is Made For Kids.
 - **Which answers.** Every serializer whose `translations` carry a rich text
   (`EmbeddedVideosMixin`; `test_every_answer_that_carries_a_rich_text_lists_its_videos`
-  fails for one that does not): products, in every shape and wherever one is nested,
+  fails for one that does not): products, in every shape and wherever one is nested (the
+  list covers the safety information too, which only the product's page carries),
   product categories, a post's detail and feed, authors, a blog category's detail, a
   content page's detail, pay ways. And the page builder's published page, index and
   previews. Search results do not: they carry a text to show an excerpt of, never to draw.

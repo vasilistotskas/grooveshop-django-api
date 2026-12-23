@@ -15,6 +15,18 @@ class Brand(TimeStampMixinModel):
 
     id = models.BigAutoField(primary_key=True)
     name = models.CharField(_("Name"), max_length=255, unique=True)
+    manufacturer = models.ForeignKey(
+        "product.Manufacturer",
+        on_delete=models.PROTECT,
+        related_name="brands",
+        null=True,
+        blank=True,
+        verbose_name=_("Manufacturer"),
+        help_text=_(
+            "Shown on the page of every product of this brand, unless the "
+            "product names another manufacturer."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Brand")

@@ -124,6 +124,14 @@ DETAILS: dict[str, Callable[[], dict]] = {
         "product-detail",
         _with_text(ProductFactory(active=True), description=TEXT),
     ),
+    "product, over its safety information": lambda: _detail(
+        "product-detail",
+        _with_text(
+            ProductFactory(active=True),
+            description=embed(VIDEO) + embed(OTHER_VIDEO),
+            safety_information=embed(UNKNOWN),
+        ),
+    ),
     "product category": lambda: _detail(
         "product-category-detail",
         _with_text(ProductCategoryFactory(active=True), footer_text=TEXT),

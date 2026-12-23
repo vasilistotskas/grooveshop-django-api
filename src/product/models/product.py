@@ -34,6 +34,7 @@ from product.enum.stock import StockState
 from product.managers.image import ORDERED_IMAGES
 from product.managers.product import ProductManager
 from product.models.image import ProductImage
+from product.models.manufacturer import Manufacturer
 from product.pricing.evaluation import (
     announced_discount_percent as _announced_discount_percent,
 )
@@ -172,6 +173,15 @@ class Product(
         null=True,
         blank=True,
         verbose_name=_("Brand"),
+    )
+    manufacturer = models.ForeignKey(
+        "product.Manufacturer",
+        on_delete=models.PROTECT,
+        related_name="products",
+        null=True,
+        blank=True,
+        verbose_name=_("Manufacturer"),
+        help_text=_("Leave empty to use the manufacturer of the brand."),
     )
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     price = MoneyField(
@@ -485,6 +495,15 @@ class Product(
         """Whether a shopper may add it to a cart and check it out: active
         and not soft-deleted (deleting leaves ``active`` alone)."""
         return self.active and not self.is_deleted
+
+    @property
+    def effective_manufacturer(self) -> Manufacturer | None:
+        """The product's own manufacturer, else its brand's;
+        ``ProductQuerySet.without_manufacturer`` is the same rule as a
+        filter."""
+        if self.manufacturer is not None:
+            return self.manufacturer
+        return self.brand.manufacturer if self.brand is not None else None
 
     @property
     def stock_state(self) -> StockState:

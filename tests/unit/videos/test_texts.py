@@ -47,7 +47,7 @@ COLUMNS = {
         "confirmation_note",
     ),
     "product.ProductCategoryTranslation": ("description", "footer_text"),
-    "product.ProductTranslation": ("description",),
+    "product.ProductTranslation": ("description", "safety_information"),
 }
 
 

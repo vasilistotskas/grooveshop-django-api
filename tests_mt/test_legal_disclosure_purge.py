@@ -1,4 +1,4 @@
-"""A store setting a legal page states purges that store's pages, through
+"""A seller detail a store's pages state purges that store's pages, through
 the real chain: the receiver, the pending set, the store's own cache keys
 and the purge the queued task runs in the store.
 
@@ -21,8 +21,10 @@ from core.cache.invalidation import run_queued_purge
 
 pytestmark = pytest.mark.django_db
 
-#: The surfaces a content page is cached in (``invalidated_by``).
-PAGES = ["page_config", "sitemap_seo"]
+#: The surfaces a content page is cached in (``invalidated_by``), and the
+#: products, whose pages name a store that is their manufacturer
+#: (``product.signals.purge_products_on_seller_setting``).
+PAGES = ["page_config", "products", "sitemap_seo"]
 
 
 @pytest.fixture(autouse=True)

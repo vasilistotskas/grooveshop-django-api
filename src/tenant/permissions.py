@@ -36,11 +36,21 @@ from __future__ import annotations
 import logging
 from typing import NoReturn
 
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import BasePermission
 
 from core import store_settings
+from core.client_ip import (
+    client_ip_or_peer,
+    rate_limit_network,
+    request_came_through_edge,
+)
 from tenant import membership
+
+# internal imports the tenant models, and they import this module's gates
+# while they load.
+lazy from tenant.internal import is_gateway_caller, is_storefront_caller
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +58,8 @@ logger = logging.getLogger(__name__)
 #: exactly (the ``GrooveShopFeatureGateRefused`` alert in
 #: grooveshop-infrastructure does).
 REFUSED_MESSAGE = "feature_gate:refused"
+#: Keys the hash a refusal names its client by.
+_CLIENT_HASH_SALT = "tenant.permissions.refused-client"
 
 
 def refuse(request, gate: BasePermission, switch: str) -> NoReturn:
@@ -64,9 +76,46 @@ def refuse(request, gate: BasePermission, switch: str) -> NoReturn:
     raise NotFound()
 
 
+def _verified_caller(request) -> str:
+    """Which of our own clients provably sent *request*."""
+    if is_gateway_caller(request):
+        return "gateway"
+    if is_storefront_caller(request):
+        return "storefront"
+    return "unverified"
+
+
+def _client_hash(request) -> str:
+    """The client of *request*, as a value that can be counted and not
+    read back."""
+    return salted_hmac(
+        _CLIENT_HASH_SALT,
+        rate_limit_network(client_ip_or_peer(request)),
+        algorithm="sha256",
+    ).hexdigest()[:16]
+
+
 def log_refusal(request, gate: str, switch: str) -> None:
     """The log line of a refusal, for a gate that answers its 404 outside
-    DRF (``tenant.middleware.CustomerAccountsMiddleware``)."""
+    DRF (``tenant.middleware.CustomerAccountsMiddleware``).
+
+    Besides what was refused it says who called, as far as this API can
+    verify it, so a client we ship is told apart from a scanner:
+
+    * ``caller``: ``gateway`` or ``storefront`` for a request carrying that
+      client's secret, else ``unverified``. The storefront's server sends
+      its own with Meta's events only, so its other calls are unverified.
+    * ``edge``: ``true`` when the request carried the proof that it came
+      through our Cloudflare. ``false`` means no proof reached Django, not
+      that the call came from inside the cluster: a storefront route cached
+      without ``varies`` drops the visitor's headers, another Cloudflare
+      zone carries no proof, and staging holds no ``ORIGIN_VERIFY_SECRET``,
+      so it is always ``false`` there.
+    * ``client_hash``: a keyed hash of ``client_ip_or_peer`` (an IPv6
+      address by its /64), to count distinct clients by. Never the address.
+      Without the proof it is the peer Traefik saw or the calling pod: on
+      staging one visitor through two Cloudflare nodes has two hashes.
+    """
     match = getattr(request, "resolver_match", None)
     route = match.route if match is not None else ""
     logger.info(
@@ -77,6 +126,9 @@ def log_refusal(request, gate: str, switch: str) -> None:
                 "switch": switch,
                 "route": route,
                 "method": request.method,
+                "caller": _verified_caller(request),
+                "edge": request_came_through_edge(request),
+                "client_hash": _client_hash(request),
             }
         },
     )

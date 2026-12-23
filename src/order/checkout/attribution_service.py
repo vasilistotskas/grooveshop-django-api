@@ -8,8 +8,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from django.conf import settings
-
 from cart.models import Cart, CartAttribution
 from order.checkout.attribution import (
     AttributionInput,
@@ -20,7 +18,7 @@ from order.models.attribution import OrderAttribution
 from order.models.order import (
     Order,
 )
-from tenant.internal import is_internal_caller
+from tenant.internal import is_gateway_caller
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
 
@@ -37,16 +35,13 @@ class OrderAttributionService:
         it (``clientIdentityHeaders``), and an in-app browser that strips
         ``Referer`` still names itself there. The gateway's
         ``agentProtocol`` is believed only alongside its shared secret,
-        which it sends as ``X-Internal-Gateway`` on every cart and order
-        call (the header the gateway-aware cart throttle checks too).
+        which it sends as ``X-Internal-Gateway`` on every call
+        (``tenant.internal.is_gateway_caller``).
         """
         return AttributionInput.from_payload(
             payload,
             user_agent=request.headers.get("User-Agent", ""),
-            from_agent_gateway=is_internal_caller(
-                request.headers.get("X-Internal-Gateway", ""),
-                secret=settings.AGENT_GATEWAY_INTERNAL_SECRET,
-            ),
+            from_agent_gateway=is_gateway_caller(request),
         )
 
     @staticmethod

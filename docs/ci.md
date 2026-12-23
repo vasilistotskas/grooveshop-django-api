@@ -17,6 +17,8 @@ GitHub Actions (`.github/workflows/ci.yml`). The workflow starts on every pull r
 
 `.github/workflows/whats-new.yml` is also separate: it calls the reusable `.github/workflows/whats-new-check.yml` on every pull request (`opened`, `edited`, `synchronize`, `reopened`) and push to `main`, running `scripts/whats_new_check.py --check-prs` and (on pull requests) `scripts/whats_new_declaration.py`. Keeping it out of `ci.yml` lets an edited PR body re-run the declaration check without cancelling the main test shards, and ensures the check runs on every pull request regardless of changed paths. See `docs/whats-new.md`.
 
+`.github/workflows/docs-claims.yml` is separate too: on every pull request it calls grooveshop-docs' reusable `claims.yml`, which fails a change that moves or deletes something a documentation page cites (a file, an admin screen). Fix the pages in a grooveshop-docs pull request from a branch of the same name, then run the job again.
+
 ## How the shards are balanced
 
 pytest-split cuts the suite into contiguous blocks of equal time, so it needs each test's time on a CI runner. Nothing is committed and nothing has to be refreshed:

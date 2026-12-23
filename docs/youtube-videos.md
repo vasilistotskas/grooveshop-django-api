@@ -45,8 +45,8 @@ wins over this page.
 
 - every `RichTextField` column, found by its class: the body of a post and of a content
   page, an author's bio, a product's description, a product category's description and
-  footer text, a blog category's intro and footer text, a pay way's instructions and
-  confirmation note. A new column is covered from the day it exists;
+  footer text, a blog category's intro and footer text, a pay way's description,
+  instructions and confirmation note. A new column is covered from the day it exists;
   `tests/unit/videos/test_texts.py` lists them.
 - the page builder: every text inside the drafts, the current release and the publishes
   that wait for their time.
@@ -196,8 +196,10 @@ nothing would be known about any video of any store. A missing key and a spent q
 ## The legal texts
 
 - **Privacy policy:** a row "Google (YouTube)" in the generated list of recipients while
-  the store has an `EmbeddedVideo`: what Google receives once a visitor plays a video, that
-  the store uses YouTube API Services, and the link to Google's Privacy Policy.
+  the store has an `EmbeddedVideo`. A policy the store wrote itself has the row only if it
+  kept that list (`<div id="data-recipients">`); otherwise the store names YouTube in it.
+  The row says what Google receives once a visitor plays a video and that the store uses
+  YouTube API Services, and links Google's Privacy Policy.
 - **Terms of use:** revision 12 (`page_config` 0046) adds one paragraph with the link to
   YouTube's Terms of Service to a text the store has not edited; an edited one gets the
   notice the admin shows for such updates. It speaks of using the videos, not the site: the
@@ -208,12 +210,21 @@ nothing would be known about any video of any store. A missing key and a spent q
 
 The rows hold a video's public details and no customer's data, so a customer's erasure
 and data export do not touch them, and the staging anonymiser keeps them
-(`NOT_PERSONAL`). A staging database restored from a dump starts with none (below) and
-is filled by its own daily run, if it has a key.
+(`NOT_PERSONAL`). A staging database starts with none (below) and is filled by its own
+daily run, if it has a key.
 
-**No database dump holds their rows** (`DATABASE_DUMP_EXCLUDED_DATA`,
-`src/settings/schedule.py`): an off-site copy of a dump lives for about five weeks, longer
-than YouTube's 30 days, and the dump is the only backup of the database. A restored
+**No dump may hold their rows.** The backups leave them out
+(`DATABASE_DUMP_EXCLUDED_DATA`, `src/settings/schedule.py`, which `backup_database`
+reads): an off-site copy lives for about five weeks, longer than YouTube's 30 days, and it
+is the only backup of the database. The staging refresh takes a dump of its own, outside
+Django (`grooveshop-infrastructure/scripts/staging-refresh.sh`), so it names the two
+tables itself:
+
+```bash
+--exclude-table-data='*.videos_embeddedvideo' --exclude-table-data='*.blog_youtubevideo'
+```
+
+A new dump made any other way needs the same two flags. A restored
 database has the two tables, empty: nothing is known about any video, so each opens on
 YouTube and no privacy policy names it, until the next daily run or
 `manage.py refresh_youtube_videos --all-tenants`. Dumps made before this rule keep the

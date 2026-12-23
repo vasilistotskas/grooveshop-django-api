@@ -175,13 +175,14 @@ class TextOverrideAdmin(BaseModelAdmin):
             return TemplateResponse(request, template, context)
 
         overrides = editor.load_overrides()
+        counts = editor.area_counts(catalogue, overrides)
         form = FilterForm(
             initial={
                 **filters.as_query(),
                 "changed": filters.changed,
                 "missing": filters.missing,
             },
-            counts=editor.area_counts(catalogue, overrides),
+            counts=counts,
         )
         entries = editor.select(catalogue, overrides, filters)
         page = Paginator(entries, editor.PER_PAGE).get_page(
@@ -200,7 +201,7 @@ class TextOverrideAdmin(BaseModelAdmin):
             next_url=self._page_url(filters, page.next_page_number())
             if page.has_next()
             else "",
-            changed_total=len(overrides),
+            changed_total=sum(changed for _total, changed in counts.values()),
         )
         is_fragment = request.headers.get(
             HTMX_HEADER
@@ -299,7 +300,14 @@ class TextOverrideAdmin(BaseModelAdmin):
                 'hx-swap="outerHTML" hx-confirm="{}"',
                 self._url("reset"),
                 row.vals,
-                _("Remove this store's wording and go back to the default?"),
+                _(
+                    "Remove your old wording? Shoppers already read the "
+                    "platform's wording."
+                )
+                if row.locked
+                else _(
+                    "Remove this store's wording and go back to the default?"
+                ),
             ),
             history_attrs=format_html(
                 'hx-get="{}" hx-vals="{}" hx-target="#history-{}" '

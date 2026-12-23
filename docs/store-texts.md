@@ -101,6 +101,12 @@ a link to the storefront page, reset to the original, a change history with
 before/after and one-click restore, and locked texts listed but disabled.
 htmx fragments; Unfold components only.
 
+A text locked after a store had reworded it keeps its row, and no shopper
+reads it (`editor.live_overrides`). The editor shows the platform's wording,
+says the old one is no longer used and offers to remove it (the reset write,
+with its history), offers no restore, and does not count it as changed or as a
+translation the store supplied. Search still finds it by the old wording.
+
 The htmx is Unfold's own, 4.x: an attribute reaches the elements below only
 when written `hx-headers:inherited` (the editor's CSRF header on the row), a
 `from:` selector with a space is quoted (`from:'find select'`), and every

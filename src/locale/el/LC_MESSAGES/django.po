@@ -13506,6 +13506,12 @@ msgstr "Αφαίρεση του εφαρμοσμένου κωδικού κουπ
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Να αφαιρεθεί η διατύπωση του καταστήματος και να επανέλθει το αρχικό κείμενο;"
 
+msgid "Remove your old wording"
+msgstr "Αφαίρεση της παλιάς σας διατύπωσης"
+
+msgid "Remove your old wording? Shoppers already read the platform's wording."
+msgstr "Να αφαιρεθεί η παλιά σας διατύπωση; Οι αγοραστές διαβάζουν ήδη τη διατύπωση της πλατφόρμας."
+
 msgid "Removed"
 msgstr "Αφαιρέθηκε"
 
@@ -14909,6 +14915,9 @@ msgstr "Είδος καταστήματος"
 
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Αγοραστής στον οποίο ανήκε η κράτηση (κενό σε άλλες περιπτώσεις)"
+
+msgid "Shoppers read the platform's wording. Your old wording is no longer used."
+msgstr "Οι αγοραστές διαβάζουν τη διατύπωση της πλατφόρμας. Η παλιά σας διατύπωση δεν χρησιμοποιείται πια."
 
 msgid "Shoppers still waiting for their parcel"
 msgstr "Πελάτες που περιμένουν ακόμη το δέμα τους"
@@ -20045,6 +20054,9 @@ msgstr "Η δωροκάρτα σας λήγει σύντομα"
 
 msgid "Your legal pages need an update"
 msgstr "Οι νομικές σελίδες σας χρειάζονται ενημέρωση"
+
+msgid "Your old wording, not used"
+msgstr "Η παλιά σας διατύπωση (δεν χρησιμοποιείται)"
 
 msgid "Your opinion helps other shoppers. Share how you like your products."
 msgstr "Η γνώμη σας βοηθά άλλους αγοραστές. Πείτε μας πώς σας φάνηκαν τα προϊόντα σας."

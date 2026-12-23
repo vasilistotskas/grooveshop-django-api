@@ -56,8 +56,13 @@ is asked first, with no row locked (`PaymentProvider.live_checkout_session`):
 Viva is read with Retrieve order (`GET /api/orders/{orderCode}`, Basic auth)
 for every code in `metadata.viva_order_codes`: `StateId` 0 Pending is
 returned, 3 Paid is in progress, 1 Expired and 2 Canceled are gone; an
-answer with no known `StateId` is "unreadable". Viva is offered only to a
-store holding all four credentials (`is_configured_for_tenant`): the OAuth
+answer with no known `StateId` is "unreadable". Measured in the demo
+environment (2026-12-06 and 2026-12-23): a declined card, and leaving the
+hosted page with the browser's back button, both leave the code Pending, so the
+buyer gets the same link again. The page showed no cancel button of its own; if
+such a button ever cancels the code, the code reads 2 and a new link is made.
+One code paid from two tabs takes one payment, and the second tab ends on
+Viva's failure page. Viva is offered only to a store holding all four credentials (`is_configured_for_tenant`): the OAuth
 pair mints payment orders and reads transactions, the Basic pair (Merchant
 ID, API Key) reads payment orders and refunds. Each call is gated by what it
 needs: the provider builds with the OAuth pair, so a store holding only it

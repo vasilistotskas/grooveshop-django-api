@@ -171,10 +171,12 @@ class VivaPaymentOrders(PaymentProvider):
     def end_payment(
         self, order: Order, payable: tuple[str, ...]
     ) -> PaymentReading:
-        """What a cancel does while the code is being paid, or just after,
-        is not documented and was not measured: the caller cancels no code
-        :meth:`read_payment` found a payment on, and what it reads after
-        the last cancel decides. A payment decided later still lands
+        """What a cancel does while the code is being paid is not documented
+        and was not measured. One of a paid code answers success and changes
+        nothing: it still reads Paid (demo, 2026-12-23). So the caller
+        cancels no code :meth:`read_payment` found a payment on, and after
+        the last success what it reads decides. A refused cancel leaves the
+        order in progress. A payment decided later still lands
         (``PaymentReviewService.record_payment_after_cancel``).
         """
         for code in payable:

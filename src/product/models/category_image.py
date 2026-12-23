@@ -8,6 +8,7 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from core.fields.image import ImageAndSvgField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.enum.category import CategoryImageTypeEnum
 from product.managers.category_image import CategoryImageManager
@@ -23,7 +24,9 @@ class ProductCategoryImage(
         on_delete=models.CASCADE,
         verbose_name=_("Category"),
     )
-    image = ImageAndSvgField(_("Image"), upload_to="uploads/categories/")
+    image = ImageAndSvgField(
+        _("Image"), upload_to=UniqueUploadTo("uploads/categories")
+    )
     image_type = models.CharField(
         _("Image Type"),
         max_length=20,

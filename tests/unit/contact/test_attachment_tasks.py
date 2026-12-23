@@ -11,13 +11,16 @@ The invariants worth protecting here:
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import timedelta
+from pathlib import Path
 from unittest import mock
 
 import pytest
 from celery.exceptions import Retry
 from django.core import mail
 from django.core.files.base import ContentFile
+from django.db import transaction
 from django.utils import timezone
 from extra_settings.models import Setting
 
@@ -32,6 +35,7 @@ from contact.scanners import (
     AttachmentScannerInterface,
 )
 from contact.tasks import (
+    UPLOAD_GRACE,
     purge_expired_attachment_files,
     reap_unclaimed_attachments,
     rescan_pending_attachments,
@@ -39,6 +43,7 @@ from contact.tasks import (
     send_contact_notification_email_task,
 )
 from tests.unit.contact.conftest import pdf_bytes
+from tests.utils.receipt_movement import deferred_on_commit
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
 
@@ -71,6 +76,11 @@ def make_attachment(
         )
         attachment.refresh_from_db()
     return attachment
+
+
+def _written_long_ago(path: Path) -> None:
+    then = (timezone.now() - UPLOAD_GRACE).timestamp() - 1
+    os.utime(path, (then, then))
 
 
 class _Verdict(AttachmentScannerInterface):
@@ -222,18 +232,141 @@ class TestReapUnclaimedAttachments:
         assert reap_unclaimed_attachments() == 0
         assert ContactAttachment.objects.count() == 1
 
-    def test_deleting_a_row_anywhere_drops_its_bytes(self, private_tree):
-        """The invariant the reaper leans on, asserted on its own."""
+
+class TestTheFileOfADeletedRow:
+    """The invariant the reaper, the retention sweep, an erasure and a staff
+    delete all lean on, asserted on its own."""
+
+    @pytest.fixture(autouse=True)
+    def _real_commits(self, monkeypatch):
+        monkeypatch.setattr(transaction, "on_commit", deferred_on_commit)
+
+    def test_it_goes_once_the_deletion_committed(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
         attachment = make_attachment()
-        attachment.delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            attachment.delete()
+            assert len(list(private_tree.rglob("*.pdf"))) == 1
+
         assert list(private_tree.rglob("*.pdf")) == []
 
-    def test_deleting_the_enquiry_cascades_to_the_bytes(self, private_tree):
+    def test_deleting_the_enquiry_cascades_to_it(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
         contact = ContactFactory()
         make_attachment(contact=contact)
-        contact.delete()
+
+        with django_capture_on_commit_callbacks(execute=True):
+            contact.delete()
+
         assert ContactAttachment.objects.count() == 0
         assert list(private_tree.rglob("*.pdf")) == []
+
+    def test_a_deletion_that_rolls_back_keeps_it(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
+        attachment = make_attachment()
+
+        with (
+            django_capture_on_commit_callbacks(execute=True) as callbacks,
+            pytest.raises(RuntimeError),
+            transaction.atomic(),
+        ):
+            attachment.delete()
+            raise RuntimeError
+
+        assert callbacks == []
+        kept = ContactAttachment.objects.get()
+        assert kept.file.storage.exists(kept.file.name)
+
+    def test_a_storage_that_fails_leaves_it_to_the_hourly_run(
+        self, private_tree, django_capture_on_commit_callbacks
+    ):
+        attachment = make_attachment()
+
+        with (
+            mock.patch.object(Path, "unlink", side_effect=PermissionError),
+            django_capture_on_commit_callbacks(execute=True),
+        ):
+            attachment.delete()
+
+        assert ContactAttachment.objects.count() == 0
+        (left,) = private_tree.rglob("*.pdf")
+        reap_unclaimed_attachments()
+        assert left.exists()
+        _written_long_ago(left)
+        reap_unclaimed_attachments()
+        assert not left.exists()
+
+
+class TestFilesWithoutARow:
+    def test_a_file_its_row_names_is_kept(self, private_tree):
+        make_attachment(contact=ContactFactory())
+        (kept,) = private_tree.rglob("*.pdf")
+        _written_long_ago(kept)
+
+        reap_unclaimed_attachments()
+
+        assert kept.exists()
+
+    def test_nothing_outside_the_attachments_is_touched(self, private_tree):
+        make_attachment(contact=ContactFactory())
+        (stored,) = private_tree.rglob("*.pdf")
+        receipt = stored.parents[3] / "receipts" / "1.pdf"
+        receipt.parent.mkdir()
+        receipt.write_bytes(b"x")
+        _written_long_ago(receipt)
+
+        reap_unclaimed_attachments()
+
+        assert receipt.exists()
+
+    def test_a_link_is_no_file_of_ours(self, private_tree, tmp_path):
+        make_attachment(contact=ContactFactory())
+        (stored,) = private_tree.rglob("*.pdf")
+        target = tmp_path / "elsewhere"
+        target.mkdir()
+        _written_long_ago(target)
+        (stored.parent / "folder").symlink_to(target)
+        (stored.parent / "dangling").symlink_to(tmp_path / "nothing")
+
+        reap_unclaimed_attachments()
+
+        assert target.is_dir()
+
+    def test_a_file_removed_meanwhile_does_not_end_the_run(self, private_tree):
+        make_attachment(contact=ContactFactory())
+        (stored,) = private_tree.rglob("*.pdf")
+        orphan = stored.with_name("orphan.pdf")
+        orphan.write_bytes(b"x")
+        _written_long_ago(orphan)
+        real = Path.lstat
+
+        def lstat(path: Path) -> os.stat_result:
+            if path == stored:
+                raise FileNotFoundError(path)
+            return real(path)
+
+        with mock.patch.object(Path, "lstat", lstat):
+            reap_unclaimed_attachments()
+
+        assert not orphan.exists()
+
+    def test_a_store_without_attachments_has_nothing_to_remove(
+        self, private_tree
+    ):
+        assert reap_unclaimed_attachments() == 0
+
+    def test_a_folder_that_cannot_be_read_fails_the_run(self, private_tree):
+        make_attachment(contact=ContactFactory())
+
+        with (
+            mock.patch("os.scandir", side_effect=PermissionError),
+            pytest.raises(PermissionError),
+        ):
+            reap_unclaimed_attachments()
 
 
 class TestPurgeExpiredAttachmentFiles:

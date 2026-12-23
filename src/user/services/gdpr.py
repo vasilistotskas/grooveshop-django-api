@@ -21,10 +21,12 @@ profile photo for removal after the commit (``user.services.photo_removal``).
 
 from __future__ import annotations
 
+import base64
 import logging
 import os
 import uuid
 from datetime import datetime, timedelta
+from pathlib import PurePosixPath
 from typing import Any
 
 from allauth.account.models import EmailAddress
@@ -72,6 +74,7 @@ from promotion.models.code import PromotionCode
 from promotion.models.redemption import PromotionRedemption
 from search.models import SearchQuery
 from tenant.credentials import tenant_site_name
+from tenant.storage import ensure_mounted
 from user.models.data_export import UserDataExport
 from user.models.subscription import UserSubscription
 from user.services.subscription import lock_account
@@ -238,6 +241,29 @@ def _reminder_consent(record: ReminderConsentModel) -> dict[str, Any]:
     }
 
 
+def _profile_photo(user) -> dict[str, Any] | None:
+    """The account's photo, in the bundle itself: the bundle is one JSON
+    file, so the picture is base64 text (at most the few megabytes an upload
+    may have, ``core.uploads``). One whose file is missing is named without
+    its content. Any other failure to read it raises, a media volume that is
+    not mounted included, so the task tries again rather than handing over an
+    export that left it out."""
+    if not user.image:
+        return None
+    name = user.image.name
+    content = None
+    try:
+        with user.image.storage.open(name) as photo:
+            content = base64.b64encode(photo.read()).decode("ascii")
+    except FileNotFoundError:
+        ensure_mounted(user.image.storage)
+        logger.warning("GDPR export: the photo of user %s has no file", user.pk)
+    return {
+        "file_name": PurePosixPath(name).name,
+        "content_base64": content,
+    }
+
+
 def compile_user_data(user) -> dict[str, Any]:
     """Return a JSON-serialisable dict capturing every row linked to ``user``.
 
@@ -270,6 +296,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "website": user.website,
         "youtube": user.youtube,
         "github": user.github,
+        "photo": _profile_photo(user),
         "total_xp": user.total_xp,
         "loyalty_tier_id": user.loyalty_tier_id,
         "is_active": user.is_active,
@@ -847,7 +874,8 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # Contact-form messages carry no account link, only the address the
     # sender typed, and the export includes the ones from a verified
     # address. Deleted through the ORM so the attachment rows cascade and
-    # ``contact.signals.delete_attachment_file`` removes their bytes.
+    # ``contact.signals.delete_attachment_file`` has their bytes removed once
+    # this commits.
     counts["contact_messages"] = _subject_contact_messages(user).delete()[0]
 
     # The account's own subscriptions cascade with the user row; guest

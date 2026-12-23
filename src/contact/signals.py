@@ -1,6 +1,8 @@
 import logging
 import re
+from pathlib import Path
 
+from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
@@ -64,19 +66,26 @@ def send_feedback_email_notification(sender, instance, created, **kwargs):
     dispatch_uid="contact.delete_attachment_file",
 )
 def delete_attachment_file(sender, instance, **kwargs):
-    """Drop the bytes when the row goes.
+    """Drop the bytes when the row goes, once its deletion has committed.
 
     Django deletes rows, not files: without this, every path that
     removes an attachment - the reaper, a cascade from a deleted
-    enquiry, a staff delete in the admin - would leave the file behind
-    in the private tree. That is the failure mode that makes "storage
-    grew forever" impossible to explain a year later, and it is a
-    model invariant rather than something four callers must each
-    remember.
+    enquiry (the retention sweep, an erasure), a staff delete in the
+    admin - would leave the file behind in the private tree. That is
+    the failure mode that makes "storage grew forever" impossible to
+    explain a year later, and it is a model invariant rather than
+    something four callers must each remember.
+
+    After the commit, because a file does not come back with a rollback:
+    a row that stays would name bytes that are gone. What a crash or a storage
+    failure leaves at that moment goes with the hourly
+    ``contact.tasks.reap_unclaimed_attachments``, a week after it was written.
 
     The reverse ("bytes go, row stays") is deliberate and explicit
     instead: an INFECTED verdict and the retention sweep both keep the
     row as the record.
     """
     if instance.file:
-        instance.file.delete(save=False)
+        # The path now: the store's schema may no longer be bound then.
+        path = Path(instance.file.path)
+        transaction.on_commit(lambda: path.unlink(missing_ok=True), robust=True)

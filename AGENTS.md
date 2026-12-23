@@ -163,13 +163,13 @@ Factories of translatable models extend `CustomDjangoModelFactory` from `src/dev
 
 ### Test Configuration
 
-Tests in `tests/` (`unit/`, `integration/`, `utils/`) and the multi-tenant lane `tests_mt/` (run it with `uv run pytest tests_mt -n 0`). A second parallel run beside a full one needs its own `DB_NAME`. Read [`docs/testing.md`](docs/testing.md) before writing a test that commits, touches seeds, settings or the cache, or before changing `tests/settings.py` / a `conftest.py`.
+Tests in `tests/` (`unit/`, `integration/`, `utils/`) and the multi-tenant lane `tests_mt/` (run it with `uv run pytest tests_mt -n 0`). Both run on their own database server, whatever `.env` says: `docker compose -f infra.compose.yml up -d --wait test_db`. A second parallel run beside a full one needs its own `DB_NAME`. Read [`docs/testing.md`](docs/testing.md) before writing a test that commits, touches seeds, settings or the cache, or before changing `tests/settings.py` / a `conftest.py`.
 
 **What to run before pushing.** A small PR runs the static gates (`ruff`, `ty check`, `lint-imports`) and the tests of what it touched; CI runs the full suite. Run the full suite locally only for a wide change (settings, a `conftest.py`, a shared base class, moved code) or when CI is unavailable.
 
 ### Infrastructure (Docker)
 
-- `infra.compose.yml` — PostgreSQL 18, Redis, RabbitMQ, Meilisearch, pgAdmin, RedisInsight
+- `infra.compose.yml` — PostgreSQL 18 (`db` on 5432 for development, `test_db` on 5433 for the test suites only), Redis, RabbitMQ, Meilisearch, pgAdmin, RedisInsight
 - `app.compose.yml` — backend-init (migrations), backend, celery_worker, celery_beat, celery_flower
 - `docker-compose.yml` — Combines both on `grooveshop-backbone` bridge network
 - `Dockerfile` — Multi-stage Alpine build (uv → tailwind CSS → Python deps → production)

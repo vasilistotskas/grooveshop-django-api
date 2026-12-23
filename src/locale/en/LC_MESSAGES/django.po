@@ -9556,9 +9556,6 @@ msgstr "Media asset"
 msgid "Media assets"
 msgstr "Media assets"
 
-msgid "Media service flushed at"
-msgstr "Media service flushed at"
-
 msgid "Medium"
 msgstr "Medium"
 
@@ -12693,6 +12690,9 @@ msgstr "Purge all"
 
 msgid "Purge every cache surface (excluding Heavy)?"
 msgstr "Purge every cache surface (excluding Heavy)?"
+
+msgid "Purge from"
+msgstr "Purge from"
 
 msgid "Purge selected"
 msgstr "Purge selected"
@@ -21216,6 +21216,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Media + Text"
 #~ msgstr "Media + Text"
+
+#~ msgid "Media service flushed at"
+#~ msgstr "Media service flushed at"
 
 #~ msgid "Menu"
 #~ msgstr "Menu"

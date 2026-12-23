@@ -29,6 +29,7 @@ from emails.customers import accounts_that_bought
 from emails.send import Status, send_email, was_sent
 from notification.groups import send_to_user_group
 from order import privacy as order_privacy
+from tenant.celery import dispatch_on_commit
 from user.emails import AllauthMail
 from user.models.account import UserAccount
 from user.models.data_export import UserDataExport
@@ -499,12 +500,31 @@ def purge_unconfirmed_guest_subscriptions(self) -> dict:
 )
 def remove_profile_photos() -> dict:
     """Remove the recorded profile photos of the active schema
-    (``user.services.photo_removal``). Queued when an account is deleted,
-    and a daily beat task for the replaced ones and for what an earlier run
-    could not finish."""
-    counts = photo_removal.remove_recorded_photos()
+    (``user.services.photo_removal``). Queued when an account is deleted and,
+    by the run that removed a file, for when its images may be purged; a daily
+    beat task for the replaced ones and for what an earlier run could not
+    finish."""
+    counts = remove_recorded_photos()
     logger.info("remove_profile_photos: %s", counts)
     return {"status": "success", **counts}
+
+
+def remove_recorded_photos() -> dict[str, int]:
+    """Both steps of a removal, as far as their time has come. The images of
+    the files that went now are purged by a run queued here, before a purge
+    that may fail."""
+    files = photo_removal.remove_files()
+    if files["waiting"]:
+        dispatch_on_commit(
+            remove_profile_photos,
+            countdown=photo_removal.PURGE_RUN_DELAY.total_seconds(),
+        )
+    images = photo_removal.purge_images()
+    return {
+        "removed": images["removed"],
+        "waiting": files["waiting"],
+        "kept": files["kept"] + images["kept"],
+    }
 
 
 @celery_app.task(base=MonitoredTask)

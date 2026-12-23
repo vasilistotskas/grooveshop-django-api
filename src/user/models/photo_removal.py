@@ -12,17 +12,15 @@ class PhotoRemoval(TimeStampMixinModel):
 
     Written in the transaction that drops the reference (the account is
     deleted, or its photo replaced) and deleted only once the file is gone
-    and the caches were told (``user.services.photo_removal``).
+    and its images purged (``user.services.photo_removal``).
     """
 
     name = models.CharField(
         _("File"), max_length=255, blank=True, default="", db_default=""
     )
-    #: When the media service dropped its copies, the file being gone. That
-    #: drops every image of the store, so no later run asks it again.
-    media_flushed_at = models.DateTimeField(
-        _("Media service flushed at"), null=True, blank=True
-    )
+    #: From when its images may be purged from Cloudflare, the file being gone;
+    #: null until it is.
+    purge_from = models.DateTimeField(_("Purge from"), null=True, blank=True)
 
     class Meta(TypedModelMeta):
         verbose_name = _("Profile photo removal")

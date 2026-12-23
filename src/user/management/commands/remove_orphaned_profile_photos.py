@@ -13,6 +13,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from core.cache.edge import EdgePurgeError
 from core.management.tenant_mixin import TenantCommandMixin
+from user import tasks
 from user.services import photo_removal
 
 
@@ -37,7 +38,6 @@ class Command(TenantCommandMixin, BaseCommand):
                 try:
                     if not self._run(delete=options["delete"]):
                         failed.append(db.connection.schema_name)
-                # OSError covers the media service's answers (requests).
                 except (OSError, db.DatabaseError, EdgePurgeError) as exc:
                     failed.append(db.connection.schema_name)
                     self.stderr.write(self.style.ERROR(str(exc)))
@@ -54,6 +54,11 @@ class Command(TenantCommandMixin, BaseCommand):
             return True
         for name in names:
             photo_removal.record_photo_removal(name)
-        counts = photo_removal.remove_recorded_photos()
+        counts = tasks.remove_recorded_photos()
         self.stdout.write(f"    {counts['removed']} removed")
+        if counts["waiting"]:
+            self.stdout.write(
+                f"    {counts['waiting']} file(s) gone; a task purges their "
+                f"images from Cloudflare in {photo_removal.PURGE_DELAY}"
+            )
         return not counts["kept"]

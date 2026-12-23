@@ -206,7 +206,7 @@ def test_a_photo_put_back_in_one_transaction_is_the_one_kept(
 
     assert storage.exists(old)
     assert not storage.exists(second)
-    assert recorded() == set()
+    assert recorded() == {second}
 
 
 def test_a_photo_whose_savepoint_was_rolled_back_is_written_by_the_next(

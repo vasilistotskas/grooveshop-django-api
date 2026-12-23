@@ -9565,9 +9565,6 @@ msgstr "Αρχείο πολυμέσων"
 msgid "Media assets"
 msgstr "Αρχεία πολυμέσων"
 
-msgid "Media service flushed at"
-msgstr "Εκκαθάριση στην υπηρεσία εικόνων στις"
-
 msgid "Medium"
 msgstr "Μέτριο"
 
@@ -12701,6 +12698,9 @@ msgstr "Εκκαθάριση όλων"
 
 msgid "Purge every cache surface (excluding Heavy)?"
 msgstr "Εκκαθάριση όλων των περιοχών cache (εκτός των βαρέων);"
+
+msgid "Purge from"
+msgstr "Εκκαθάριση από"
 
 msgid "Purge selected"
 msgstr "Εκκαθάριση επιλεγμένων"
@@ -21603,6 +21603,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Media + Text"
 #~ msgstr "Πολυμέσα + κείμενο"
+
+#~ msgid "Media service flushed at"
+#~ msgstr "Εκκαθάριση στην υπηρεσία εικόνων στις"
 
 #~ msgid "Menu"
 #~ msgstr "Μενού"

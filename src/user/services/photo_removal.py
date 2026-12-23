@@ -6,13 +6,16 @@ with nothing naming it, out of that erasure's reach. Each one is recorded
 (:func:`record_photo_removal`) in the transaction that drops the reference:
 by ``UserAccount.save`` when it is replaced, by ``user.signals`` when the
 account goes. ``user.tasks.remove_profile_photos`` removes what is recorded,
-at once after an erasure and daily otherwise: each run drops every image the
-store has cached, and any customer can change a photo at will.
+at once after an erasure and daily otherwise: a removal ends in a Cloudflare
+purge, of which an account has few a minute (``core.cache.edge``), and any
+customer can change a photo at will.
 
-A record goes only once its file is gone and media-stream and Cloudflare
-dropped their copies, so whatever fails is tried again by the next run. What
-media-stream dropped is kept on the record (``media_flushed_at``): a run that
-only has Cloudflare left does not drop the store's cached images once more.
+It takes two steps. The file goes at once. media-stream may hand out a copy it
+made before for a while longer, and Cloudflare would fetch that one again, so
+Cloudflare is purged only ``PURGE_DELAY`` later: the record says from when
+(``purge_from``). The run that removed the file queues the one that purges, and
+the daily run takes up whatever is left. A record goes, and a photo counts as
+removed, only once Cloudflare dropped it.
 """
 
 from __future__ import annotations
@@ -27,7 +30,6 @@ from django.utils import timezone
 
 from core import retention
 from core.cache import edge
-from tenant import media_flush
 from tenant.models import Tenant
 from tenant.storage import ensure_mounted
 from user.models.account import USER_PHOTO_FOLDER, UserAccount
@@ -38,6 +40,25 @@ logger = logging.getLogger(__name__)
 #: A file younger than this may belong to a request still saving its account:
 #: the file is written before the row that names it commits.
 _UPLOAD_GRACE = timedelta(hours=1)
+
+#: How long after it asked for the original media-stream may still hand out a
+#: copy of a profile photo: ``PROFILE_PHOTO_LIFETIME_MS`` in its
+#: ``src/MediaStream/common/constants/profile-photo.constant.ts``, which it
+#: enforces on every answer. Raise it here first, there only once this runs in
+#: production.
+_MEDIA_COPY_LIFETIME = timedelta(minutes=5)
+
+#: The two services compare their own clocks, which agree to within seconds,
+#: and an answer already on its way has to have reached Cloudflare.
+_CLOCK_MARGIN = timedelta(minutes=5)
+
+#: How long after its file went a photo's images may be purged from Cloudflare.
+PURGE_DELAY = _MEDIA_COPY_LIFETIME + _CLOCK_MARGIN
+
+#: When the run that purges is queued for: a little later, since a worker's
+#: timer does not follow a correction of the clock ``purge_from`` is read by. A
+#: run that came a moment early would leave the photo to the daily one.
+PURGE_RUN_DELAY = PURGE_DELAY + timedelta(seconds=30)
 
 
 def _storage():
@@ -60,10 +81,10 @@ def record_photo_removal(name: str) -> bool:
     if not name.startswith(f"{USER_PHOTO_FOLDER}/"):
         return False
     # A photo recorded again moves ``updated_at``, which tells a run that read
-    # the record before that it is not the one to delete. It may have been
-    # shown, and cached, since the flush.
+    # the record before that it is not the one to delete. The photo may have
+    # been shown, and cached, since its file was last seen gone.
     PhotoRemoval.objects.update_or_create(
-        name=name, defaults={"media_flushed_at": None}
+        name=name, defaults={"purge_from": None}
     )
     return True
 
@@ -77,49 +98,6 @@ def _as_read(removal: PhotoRemoval) -> QuerySet[PhotoRemoval]:
     )
 
 
-def _flush_media_service(
-    schema_name: str, removals: Sequence[PhotoRemoval]
-) -> bool:
-    """Have media-stream drop its copies of *removals*, whose files are gone;
-    whether it did, now or for an earlier run."""
-    waiting = [
-        removal for removal in removals if removal.media_flushed_at is None
-    ]
-    if not waiting:
-        return True
-    if not media_flush.flush_tenant_media(schema_name):
-        return False
-    # At once, before the purge that may fail. ``update`` leaves
-    # ``updated_at``, by which the record is still the one read.
-    flushed_at = timezone.now()
-    for removal in waiting:
-        _as_read(removal).update(media_flushed_at=flushed_at)
-    return True
-
-
-def _drop_cached_copies(removals: Sequence[PhotoRemoval]) -> list[str]:
-    """Drop the copies the caches made of *removals*; what could not be told
-    to, and may still serve them.
-
-    A cache nobody configured is one the environment does not have
-    (``edge.is_configured``). Where Cloudflare is, the media service behind
-    it has to be too, and Cloudflare is purged only once that one dropped its
-    copies: the edge would fetch them again (``edge.purge_media``).
-    """
-    schema_name = db.connection.schema_name
-    tenant = Tenant.objects.filter(schema_name=schema_name).first()
-    flushed = _flush_media_service(schema_name, removals)
-    if not edge.is_configured(tenant):
-        return []
-    if tenant is None:
-        raise edge.EdgePurgeError(f"No tenant row for {schema_name}")
-    if not flushed:
-        return ["the media service"]
-    return edge.purge_media_files(
-        tenant, [removal.name for removal in removals]
-    )
-
-
 def _forget(removals: Sequence[PhotoRemoval]) -> int:
     """Delete the records, but one written again since it was read; how many
     stay for that reason."""
@@ -130,22 +108,28 @@ def _forget(removals: Sequence[PhotoRemoval]) -> int:
     ).count()
 
 
-def remove_recorded_photos() -> dict[str, int]:
-    """Remove the recorded photos of the active schema.
+def _tenant() -> Tenant | None:
+    return Tenant.objects.filter(schema_name=db.connection.schema_name).first()
 
-    ``kept`` counts the records that stay for the next run: their file could
-    not be removed, a host may still serve its copies, or the photo was
-    recorded again while this run worked. Raises what the
-    media service or Cloudflare answered when it failed, and when the store's
-    media folder is missing: the record of every photo to remove then stays.
+
+def remove_files() -> dict[str, int]:
+    """Delete the files of the recorded photos of the active schema.
+
+    ``waiting`` counts the files that went and whose images may be purged from
+    ``PURGE_DELAY`` on. ``kept`` counts the records the next run takes up
+    again: the file could not be removed, or the photo was recorded again
+    meanwhile. Raises when the store's media folder is missing.
+
+    A Cloudflare nobody configured is one the environment does not have
+    (``edge.is_configured``): nothing has to be waited for.
     """
-    recorded = list(PhotoRemoval.objects.order_by("pk"))
+    counts = {"waiting": 0, "kept": 0}
+    recorded = list(PhotoRemoval.objects.filter(purge_from=None).order_by("pk"))
     if not recorded:
-        return {"removed": 0, "kept": 0}
+        return counts
     storage = _storage()
-    removed: list[PhotoRemoval] = []
+    behind_edge = edge.is_configured(_tenant())
     shared: list[PhotoRemoval] = []
-    kept = 0
     for removal in recorded:
         if UserAccount.objects.filter(image=removal.name).exists():
             shared.append(removal)
@@ -160,20 +144,55 @@ def remove_recorded_photos() -> dict[str, int]:
                 removal.pk,
                 exc.strerror,
             )
-            kept += 1
+            counts["kept"] += 1
             continue
-        removed.append(removal)
-    kept += _forget(shared)
-    if removed and (missed := _drop_cached_copies(removed)):
-        logger.error(
-            "Profile photo removals %s are kept for the next run: the files "
-            "are gone, but their images could not be purged from %s",
-            ", ".join(str(removal.pk) for removal in removed),
-            ", ".join(missed),
+        purge_from = timezone.now()
+        if behind_edge:
+            purge_from += PURGE_DELAY
+        # ``update`` leaves ``updated_at``, by which the record is still the
+        # one read.
+        if not _as_read(removal).update(purge_from=purge_from):
+            counts["kept"] += 1
+        elif behind_edge:
+            counts["waiting"] += 1
+    counts["kept"] += _forget(shared)
+    return counts
+
+
+def purge_images() -> dict[str, int]:
+    """Purge from Cloudflare the images of the photos whose time has come,
+    and drop their records.
+
+    ``kept`` counts the records that stay for the next run: a host may still
+    serve its copies, or the photo was recorded again meanwhile. Raises what
+    Cloudflare answered when it failed: every record then stays.
+    """
+    due = list(
+        PhotoRemoval.objects.filter(purge_from__lte=timezone.now()).order_by(
+            "pk"
         )
-        return {"removed": 0, "kept": kept + len(removed)}
-    rewritten = _forget(removed)
-    return {"removed": len(removed) - rewritten, "kept": kept + rewritten}
+    )
+    if not due:
+        return {"removed": 0, "kept": 0}
+    tenant = _tenant()
+    if edge.is_configured(tenant):
+        if tenant is None:
+            raise edge.EdgePurgeError(
+                f"No tenant row for {db.connection.schema_name}"
+            )
+        missed = edge.purge_media_files(
+            tenant, [removal.name for removal in due]
+        )
+        if missed:
+            logger.error(
+                "Profile photo removals %s are kept for the next run: the "
+                "files are gone, but their images could not be purged from %s",
+                ", ".join(str(removal.pk) for removal in due),
+                ", ".join(missed),
+            )
+            return {"removed": 0, "kept": len(due)}
+    rewritten = _forget(due)
+    return {"removed": len(due) - rewritten, "kept": rewritten}
 
 
 def orphaned_photos() -> list[str]:

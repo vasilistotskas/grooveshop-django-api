@@ -358,8 +358,8 @@ def purge_media(schema_name: str, purges: Sequence[MediaPurge]) -> list[str]:
 
 
 def purge_media_files(tenant: Tenant, names: Sequence[str]) -> list[str]:
-    """Purge the images made from *names* from the edge, after media-stream
-    dropped them (``purge_media``, whose errors it raises).
+    """Purge the images made from *names* from the edge, once media-stream no
+    longer hands them out (``purge_media``, whose errors it raises).
 
     Returns the hosts that serve the tenant's images and could not be asked:
     no zone holds the shared one, or a zone's credentials are not complete.

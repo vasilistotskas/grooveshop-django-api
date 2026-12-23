@@ -29,6 +29,7 @@ from emails.customers import accounts_that_bought
 from emails.send import Status, send_email, was_sent
 from notification.groups import send_to_user_group
 from order import privacy as order_privacy
+from tenant import celery as tenant_celery
 from user.emails import AllauthMail
 from user.models.account import UserAccount
 from user.models.data_export import UserDataExport
@@ -50,6 +51,12 @@ logger = logging.getLogger(__name__)
 # sends have failed in one run: that many failures points at the mail
 # backend, not at individual users, and the next run resumes anyway.
 _MAX_REENGAGEMENT_FAILURES = 50
+
+# The first wait, doubled at each retry, of a purge that failed. Cloudflare's
+# Free plan takes 5 purges a minute for all stores together, after a burst of
+# 25, and the stores' daily runs come due at one time: retries a few seconds
+# apart would all meet the same limit.
+_PHOTO_PURGE_BACKOFF_SECONDS = 60
 
 
 @celery_app.task(
@@ -494,17 +501,57 @@ def purge_unconfirmed_guest_subscriptions(self) -> dict:
     base=MonitoredTask,
     max_retries=5,
     autoretry_for=(*TRANSIENT_ERRORS, *TRANSIENT_HTTP_ERRORS, EdgePurgeError),
-    retry_backoff=True,
+    retry_backoff=_PHOTO_PURGE_BACKOFF_SECONDS,
     retry_jitter=True,
 )
 def remove_profile_photos() -> dict:
     """Remove the recorded profile photos of the active schema
-    (``user.services.photo_removal``). Queued when an account is deleted,
-    and a daily beat task for the replaced ones and for what an earlier run
-    could not finish."""
-    counts = photo_removal.remove_recorded_photos()
+    (``user.services.photo_removal``). Queued when an account is deleted, and
+    a daily beat task for the replaced ones and for what an earlier run could
+    not finish."""
+    counts = remove_recorded_photos()
     logger.info("remove_profile_photos: %s", counts)
     return {"status": "success", **counts}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=(*TRANSIENT_ERRORS, *TRANSIENT_HTTP_ERRORS, EdgePurgeError),
+    retry_backoff=_PHOTO_PURGE_BACKOFF_SECONDS,
+    retry_jitter=True,
+)
+def purge_profile_photo_images() -> dict:
+    """The second step alone, for the photos whose time has come. Queued by
+    the run that found some waiting; it queues nothing itself, so one run is
+    followed by one purge, however many photos are removed meanwhile."""
+    counts = photo_removal.purge_images()
+    logger.info("purge_profile_photo_images: %s", counts)
+    return {"status": "success", **counts}
+
+
+def remove_recorded_photos() -> dict[str, int]:
+    """Both steps of a removal, as far as their time has come.
+
+    The purge of what has to wait is queued by what the records say, not by
+    what this run did: one that failed half way leaves records that its retry
+    finds waiting. A file that cannot be removed does not hold back the photos
+    whose time has come.
+    """
+    try:
+        files = photo_removal.remove_files()
+    finally:
+        if photo_removal.images_wait():
+            tenant_celery.dispatch_on_commit(
+                purge_profile_photo_images,
+                countdown=photo_removal.PURGE_RUN_DELAY.total_seconds(),
+            )
+        images = photo_removal.purge_images()
+    return {
+        "removed": images["removed"],
+        "waiting": files["waiting"],
+        "kept": files["kept"] + images["kept"],
+    }
 
 
 @celery_app.task(base=MonitoredTask)

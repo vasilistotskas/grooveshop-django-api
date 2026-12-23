@@ -26,7 +26,13 @@ from django.conf import settings
 logger = logging.getLogger(__name__)
 
 
-def flush_tenant_media(schema_name: str, *, timeout: float = 5.0) -> bool:
+#: To connect, and to answer: media-stream answers once it swept the store's
+#: stored images, over a minute for the 56,000 of the largest store. A caller
+#: that gives up first only makes it sweep them again.
+_TIMEOUT_SECONDS = (5.0, 300.0)
+
+
+def flush_tenant_media(schema_name: str) -> bool:
     """POST a per-tenant flush to media-stream. Returns True on success.
 
     Returns False (skip) when the internal URL/secret is unconfigured.
@@ -52,7 +58,7 @@ def flush_tenant_media(schema_name: str, *, timeout: float = 5.0) -> bool:
             "x-internal-secret": secret,
             "Content-Type": "application/json",
         },
-        timeout=timeout,
+        timeout=_TIMEOUT_SECONDS,
     )
     response.raise_for_status()
     logger.info("media flush ok for tenant schema %s", schema_name)

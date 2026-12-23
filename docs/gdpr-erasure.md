@@ -136,21 +136,45 @@ Django deletes rows, never files, so a photo is removed by
   under the row's lock, so it is the photo the change really replaced.
 - **When.** `user.tasks.remove_profile_photos` runs daily in every store
   (suspended included) and in `public`, and once more right after an account is
-  deleted. It removes everything recorded in the store, the earlier photos of
+  deleted. It takes up everything recorded in the store, the earlier photos of
   the deleted account included. A replaced photo waits for the next run, up to
-  a day: each run drops every image the media service has cached for the store,
-  and any customer can change their photo as often as they like.
-- **How.** The task deletes the files, flushes the store's images at the media
-  service and purges the files' images from Cloudflare.
-- **Until it is done.** A record is deleted only after all three, and only if
-  it was not written again meanwhile (the last account that showed a shared
-  photo went during the run). The task retries a media service or
-  Cloudflare that fails, and the next daily run takes up whatever is left, a
-  file that could not be deleted included. Once the media service was flushed
-  the record says so (`media_flushed_at`): a later try purges Cloudflare and
-  does not flush the store's images again. With photos to remove, the task
+  a day: a removal ends in a Cloudflare purge, of which an account has a few a
+  minute, and any customer can change their photo as often as they like.
+- **How.** In two steps. The task deletes the file at once. Ten minutes later
+  (`PURGE_DELAY`) `user.tasks.purge_profile_photo_images` purges the file's images
+  from Cloudflare. A run queues it whenever a record still waits, also one an
+  earlier run left behind when it failed half way.
+- **Why the wait.** The media service hands out a copy of a profile photo for at
+  most 5 minutes from when it asked Django for the original
+  (`PROFILE_PHOTO_LIFETIME_MS` in grooveshop-media-stream's
+  `src/MediaStream/common/constants/profile-photo.constant.ts`). Purged earlier,
+  Cloudflare could fetch such a copy again and keep it. The other 5 minutes are
+  margin for the clocks of the two services, which have to agree to well within
+  it, and for an answer already on its way. No request to the media service is
+  needed: its copies expire there. More than those 5 minutes is raised here first
+  (`_MEDIA_COPY_LIFETIME`), and there only once this runs in production.
+  Cloudflare keeps a photo for an hour at most (`PROFILE_PHOTO_CACHE_SECONDS` in
+  the same file), and the purge makes a removal quicker than that.
+- **Until it is done.** The record says from when its images may be purged
+  (`purge_from`, empty while the file is there), and it is deleted only once
+  Cloudflare purged them: a photo with a record is not removed yet. A photo
+  recorded again meanwhile (the last account that showed a shared photo went
+  during the run) starts over. Both tasks retry a Cloudflare that fails, over
+  minutes: it takes 5 purges a minute for all stores together (after a burst of
+  25), whose daily runs come due at one time. The next daily run takes up
+  whatever is left, a file that could not be deleted included; such a file does
+  not hold back the photos whose time has come. A worker of a release that does
+  not know the purge task, during a rollout or after a rollback, drops its
+  message, and the photo waits for the next run too. With files to delete, the task
   fails when the store's media folder is missing: that is a volume that is not
   mounted, not a store without files.
+
+**Rolling back.** The wait is enough only while the media service keeps a
+profile photo for those 5 minutes. A release of it from before that rule (3.15.7
+and older) stores photos like any image, and nothing here asks it to drop them.
+So roll Django back first, and the media service only once that rollout has
+finished. The release of Django before this one flushes the store's images at the
+media service for every record it finds, the waiting ones included.
 
 A save writes the photo only when that instance changed it. A request that
 loaded the account before another one uploaded a photo leaves the new photo
@@ -160,24 +184,21 @@ then cleared, or put back, in one transaction ends as it was last set. Saving
 an account that was erased meanwhile raises `UserAccount.NotUpdated`; it does
 not insert the account again.
 
-### A cache that cannot be purged
+### A Cloudflare that cannot be purged
 
-A cache is one of two things:
+Cloudflare is one of two things:
 
-- **Not configured.** Where no part of Cloudflare is set (a development machine,
-  tests, staging) the edge counts as not there, and the media service is flushed
-  when its internal URL and secret are set. As in every other purge, a service
-  that is not configured is skipped, and the record goes.
+- **Not configured.** Where no part of it is set (a development machine, tests,
+  staging) it counts as not there: nothing is waited for or purged, and the
+  record goes with the file.
 - **Configured, but out of reach.** Once any `CLOUDFLARE_PLATFORM_*` setting or the
   store's own zone or token is set, the hosts that serve the store's images have
   to be purged: the shared assets host, and the store's own when it is on the
   platform's zone or the store has a zone. The record stays when the zone or the
-  token of one is missing, or when the media service is not configured. In the
-  last case Cloudflare is not purged either: it would fetch again the copy the
-  media service still holds. The
-  run logs one error (logger `user.services.photo_removal`) with the ids of
-  the records and what was not purged. Set the missing zone, token or secret:
-  the next daily run finishes and the records go.
+  token of one is missing. The run logs one error (logger
+  `user.services.photo_removal`) with the ids of the records and the hosts that
+  were not purged. Set the missing zone or token: the next daily run finishes and
+  the records go.
 
 A store's own assets host outside the platform's zone, where the store sets
 neither zone nor token, is not behind our Cloudflare. There is nothing to purge
@@ -199,7 +220,8 @@ before the row commits). Two things find them:
   switched it on, 60 days after the last reference went. It does not purge the
   caches, does not reach `public`, and keeps a file whose name it cannot look
   for.
-- **`manage.py remove_orphaned_profile_photos`**, at once and with the caches.
+- **`manage.py remove_orphaned_profile_photos`**, the file at once and its
+  images in Cloudflare ten minutes later, by a task it queues.
   It lists the files and reads only, unless `--delete` is given. A file written
   in the last hour is left out: the request saving it may not have committed.
   It fails for a store without a media folder, also one that never had an

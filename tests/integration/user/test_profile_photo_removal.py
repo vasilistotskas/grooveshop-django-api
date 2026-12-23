@@ -1,5 +1,5 @@
-"""A profile photo leaves storage and the caches with its account, and, on
-the next daily run, once the account replaced it
+"""A profile photo leaves storage with its account and Cloudflare a few
+minutes later, and, from the next daily run on, once the account replaced it
 (``user.services.photo_removal``).
 
 Django deletes rows, never files, so an erased customer's photo stayed in
@@ -15,11 +15,11 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
-import requests
+from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.utils import timezone
 from PIL import Image
 
@@ -30,13 +30,14 @@ from tenant.models import Tenant, TenantDomain
 from tenant.storage import TenantFileSystemStorage
 from tests.utils.concurrency import in_thread
 from tests.utils.profile_photos import (
-    FLUSH,
     PURGE,
+    PURGE_DELAY,
+    PURGE_RUN_DELAY,
     account,
     daily_run,
     purged,
     recorded,
-    removed,
+    run_after,
 )
 from tests.utils.staff import store_tenant
 from user import tasks
@@ -49,9 +50,11 @@ User = get_user_model()
 pytestmark = pytest.mark.django_db
 
 
-def test_erasure_removes_the_photo_and_every_cached_copy(
+def test_erasure_removes_the_file_at_once_and_its_images_after_the_delay(
     services, storage, committed
 ):
+    """media-stream may hand out a copy for 5 minutes more, which Cloudflare
+    would fetch again. The removal is done only once Cloudflare purged."""
     user = account()
     name = user.image.name
     assert storage.exists(name)
@@ -61,8 +64,140 @@ def test_erasure_removes_the_photo_and_every_cached_copy(
         assert storage.exists(name)
 
     assert not storage.exists(name)
-    assert services.calls == removed(name)
-    assert not PhotoRemoval.objects.exists()
+    assert services.calls == []
+
+    counts = run_after(PURGE_DELAY - timedelta(seconds=10))
+
+    assert counts == {
+        "status": "success",
+        "removed": 0,
+        "waiting": 0,
+        "kept": 0,
+    }
+    assert services.calls == []
+    assert recorded() == {name}
+
+    assert run_after(PURGE_DELAY)["removed"] == 1
+    assert services.calls == [purged(name)]
+    assert recorded() == set()
+
+
+def _queued_by(run) -> list[float]:
+    """The delays, in seconds, of the purges that *run* queues."""
+    with patch.object(tasks.purge_profile_photo_images, "apply_async") as queue:
+        run()
+    return [call.kwargs["countdown"] for call in queue.call_args_list]
+
+
+def test_the_run_that_removes_a_file_queues_the_one_that_purges(
+    services, storage
+):
+    photo_removal.record_photo_removal("uploads/users/a.jpg")
+
+    assert _queued_by(tasks.remove_recorded_photos) == [
+        PURGE_RUN_DELAY.total_seconds()
+    ]
+
+
+def test_a_run_that_failed_after_it_removed_a_file_is_retried_with_the_purge(
+    services, storage
+):
+    """The retry finds the file gone and its record waiting."""
+    shown = account()
+    photo_removal.record_photo_removal("uploads/users/a.jpg")
+    photo_removal.record_photo_removal(shown.image.name)
+
+    with (
+        patch.object(photo_removal, "_forget", side_effect=OperationalError),
+        patch.object(
+            photo_removal, "images_wait", side_effect=OperationalError
+        ),
+        pytest.raises(OperationalError),
+    ):
+        tasks.remove_recorded_photos()
+    assert PhotoRemoval.objects.filter(purge_from__isnull=False).count() == 1
+
+    assert _queued_by(tasks.remove_recorded_photos) == [
+        PURGE_RUN_DELAY.total_seconds()
+    ]
+
+
+def test_the_queued_purge_purges_and_queues_nothing(services, storage):
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    photo_removal.record_photo_removal("uploads/users/waiting.jpg")
+    photo_removal.remove_files()
+
+    assert (
+        _queued_by(lambda: tasks.purge_profile_photo_images.apply().get()) == []
+    )
+    assert services.calls == [purged("uploads/users/due.jpg")]
+    assert recorded() == {"uploads/users/waiting.jpg"}
+
+
+def test_a_due_photo_is_purged_although_no_file_can_be_removed(
+    services, storage, settings, tmp_path
+):
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    photo_removal.record_photo_removal("uploads/users/new.jpg")
+    settings.MEDIA_ROOT = str(tmp_path / "not-mounted")
+
+    with pytest.raises(FileNotFoundError):
+        tasks.remove_recorded_photos()
+
+    assert services.calls == [purged("uploads/users/due.jpg")]
+    assert recorded() == {"uploads/users/new.jpg"}
+
+
+@pytest.mark.parametrize(
+    "task", [tasks.remove_profile_photos, tasks.purge_profile_photo_images]
+)
+def test_a_purge_cloudflare_refuses_is_tried_again_over_minutes(
+    services, storage, task
+):
+    """Five purges a minute for all stores: a retry seconds later meets the
+    same limit."""
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    services.down.add(PURGE)
+
+    # The longest wait each retry can draw (Celery's full jitter).
+    with (
+        patch("celery.utils.time.random.randrange", lambda stop: stop - 1),
+        patch.object(task, "retry", side_effect=Retry) as retry,
+    ):
+        for attempt in range(task.max_retries):
+            with pytest.raises(Retry):
+                task.apply(retries=attempt, throw=True)
+
+    assert [call.kwargs["countdown"] for call in retry.call_args_list] == [
+        60,
+        120,
+        240,
+        480,
+        600,
+    ]
+
+
+def test_a_purge_that_fails_leaves_the_later_run_of_another_photo_queued(
+    services, storage
+):
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    photo_removal.record_photo_removal("uploads/users/new.jpg")
+    services.down.add(PURGE)
+
+    def run():
+        with pytest.raises(edge.EdgePurgeError):
+            tasks.remove_recorded_photos()
+
+    assert _queued_by(run) == [PURGE_RUN_DELAY.total_seconds()]
+    assert recorded() == {"uploads/users/due.jpg", "uploads/users/new.jpg"}
 
 
 def test_a_rolled_back_erasure_keeps_the_photo(services, storage, committed):
@@ -91,7 +226,8 @@ def test_a_photo_uploaded_after_the_account_was_loaded_goes_too(
         anonymise_and_delete_user(stale)
 
     assert not storage.exists(newest)
-    assert services.calls == removed(first, newest)
+    run_after(PURGE_DELAY)
+    assert services.calls == [purged(first, newest)]
 
 
 def test_a_file_that_cannot_be_removed_stays_recorded_until_it_can(
@@ -117,97 +253,91 @@ def test_a_file_that_cannot_be_removed_stays_recorded_until_it_can(
     daily_run()
 
     assert not storage.exists(name)
-    assert services.calls == removed(name)
+
+    run_after(PURGE_DELAY)
+
+    assert services.calls == [purged(name)]
     assert not PhotoRemoval.objects.exists()
 
 
-@pytest.mark.parametrize(
-    ("unreachable", "error"),
-    [(FLUSH, requests.ConnectionError), (PURGE, edge.EdgePurgeError)],
-)
-def test_the_record_stays_until_the_cached_copies_are_dropped(
-    services, storage, committed, unreachable, error
-):
-    user = account()
-    name = user.image.name
-    # Recorded, and the run queued on the commit not yet started.
-    anonymise_and_delete_user(user)
-    services.down.add(unreachable)
-
-    with pytest.raises(error):
-        photo_removal.remove_recorded_photos()
-
-    assert [r.name for r in PhotoRemoval.objects.all()] == [name]
-
-    services.down.clear()
-    services.calls.clear()
-    photo_removal.remove_recorded_photos()
-
-    assert not storage.exists(name)
-    # The media service is not asked for what it dropped already.
-    assert services.calls == (
-        removed(name) if unreachable == FLUSH else [purged(name)]
-    )
-    assert not PhotoRemoval.objects.exists()
-
-
-def test_a_later_photo_is_flushed_and_an_earlier_one_is_not_flushed_alone(
-    services, committed
-):
-    """A flush drops every image the store has cached, so only a photo the
-    media service was not asked for yet costs one."""
-    first, second = account(), account()
-    services.down.add(PURGE)
-    anonymise_and_delete_user(first)
-    with pytest.raises(edge.EdgePurgeError):
-        photo_removal.remove_recorded_photos()
-    with pytest.raises(edge.EdgePurgeError):
-        photo_removal.remove_recorded_photos()
-    assert services.calls == [(FLUSH, {"tenantSchema": "public"})]
-
-    services.down.clear()
-    services.calls.clear()
-    anonymise_and_delete_user(second)
-    photo_removal.remove_recorded_photos()
-
-    assert services.calls == removed(first.image.name, second.image.name)
-    assert recorded() == set()
-
-
-def test_a_photo_recorded_again_is_flushed_again(services, storage):
+def test_the_record_stays_until_cloudflare_answers(services, storage):
     name = "uploads/users/a.jpg"
     photo_removal.record_photo_removal(name)
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
     services.down.add(PURGE)
+
     with pytest.raises(edge.EdgePurgeError):
-        photo_removal.remove_recorded_photos()
-    assert PhotoRemoval.objects.get().media_flushed_at is not None
+        photo_removal.purge_images()
 
-    photo_removal.record_photo_removal(name)
+    assert recorded() == {name}
+
     services.down.clear()
-    services.calls.clear()
-    photo_removal.remove_recorded_photos()
+    photo_removal.purge_images()
 
-    assert services.calls == removed(name)
+    assert services.calls == [purged(name)]
     assert recorded() == set()
 
 
-def test_a_photo_recorded_again_during_the_flush_is_not_marked_flushed(
-    services,
+def test_each_photo_waits_its_own_time(services, storage):
+    photo_removal.record_photo_removal("uploads/users/first.jpg")
+    daily_run()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    photo_removal.record_photo_removal("uploads/users/second.jpg")
+
+    # The run this one queues is not to purge the first photo for it.
+    with patch.object(tasks.purge_profile_photo_images, "apply_async"):
+        counts = tasks.remove_recorded_photos()
+
+    assert counts == {"removed": 1, "waiting": 1, "kept": 0}
+    assert services.calls == [purged("uploads/users/first.jpg")]
+    assert recorded() == {"uploads/users/second.jpg"}
+
+
+def test_a_photo_recorded_again_waits_again(services, storage):
+    """An account may have shown it since, and its images were cached."""
+    name = "uploads/users/a.jpg"
+    photo_removal.record_photo_removal(name)
+    photo_removal.remove_files()
+    assert PhotoRemoval.objects.get().purge_from is not None
+
+    photo_removal.record_photo_removal(name)
+
+    assert PhotoRemoval.objects.get().purge_from is None
+
+
+def test_a_photo_recorded_again_while_its_file_goes_is_done_again(
+    services, storage
 ):
     name = "uploads/users/a.jpg"
     photo_removal.record_photo_removal(name)
 
-    def recorded_again(schema_name):
-        photo_removal.record_photo_removal(name)
-        return True
-
-    with patch(
-        "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
+    with patch.object(
+        TenantFileSystemStorage,
+        "delete",
+        side_effect=photo_removal.record_photo_removal,
     ):
-        counts = photo_removal.remove_recorded_photos()
+        counts = photo_removal.remove_files()
 
-    assert PhotoRemoval.objects.get().media_flushed_at is None
+    assert PhotoRemoval.objects.get().purge_from is None
+    assert counts == {"waiting": 0, "kept": 1}
+
+
+def test_a_photo_recorded_again_during_the_purge_stays(services, storage):
+    name = "uploads/users/a.jpg"
+    photo_removal.record_photo_removal(name)
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+
+    def recorded_again(tenant, names):
+        photo_removal.record_photo_removal(name)
+        return []
+
+    with patch("core.cache.edge.purge_media_files", side_effect=recorded_again):
+        counts = photo_removal.purge_images()
+
     assert counts == {"removed": 0, "kept": 1}
+    assert recorded() == {name}
 
 
 def test_a_shared_photo_recorded_again_during_the_run_is_counted_as_kept(
@@ -227,17 +357,17 @@ def test_a_shared_photo_recorded_again_during_the_run_is_counted_as_kept(
     with patch.object(
         TenantFileSystemStorage, "delete", side_effect=recorded_again
     ):
-        counts = photo_removal.remove_recorded_photos()
+        counts = photo_removal.remove_files()
 
-    assert counts == {"removed": 1, "kept": 1}
-    assert recorded() == {shared}
+    assert counts == {"waiting": 1, "kept": 1}
+    assert recorded() == {shared, other}
 
 
 def test_replaced_and_cleared_photos_wait_for_the_daily_run(
     services, storage, committed
 ):
-    """A customer can change a photo at will, and removing one drops every
-    image the store has cached: one flush a day, however many changed."""
+    """A customer can change a photo at will, and Cloudflare takes a few
+    purges a minute for all stores: one a day, however many changed."""
     first, second = account(), account()
     replaced, cleared = first.image.name, second.image.name
 
@@ -255,7 +385,8 @@ def test_replaced_and_cleared_photos_wait_for_the_daily_run(
     assert not storage.exists(replaced)
     assert not storage.exists(cleared)
     assert storage.exists(first.image.name)
-    assert services.calls == removed(replaced, cleared)
+    run_after(PURGE_DELAY)
+    assert services.calls == [purged(replaced, cleared)]
     assert recorded() == set()
 
 
@@ -273,7 +404,8 @@ def test_erasure_takes_the_photos_the_account_had_replaced_too(
 
     assert not storage.exists(old)
     assert not storage.exists(newest)
-    assert services.calls == removed(old, newest)
+    run_after(PURGE_DELAY)
+    assert services.calls == [purged(old, newest)]
 
 
 def test_saving_something_else_keeps_the_photo(services, storage, committed):
@@ -312,22 +444,24 @@ def test_a_shared_photo_whose_last_account_goes_during_the_run_is_removed(
     anonymise_and_delete_user(first)
     anonymise_and_delete_user(other)
 
-    def last_account_goes(schema_name):
+    # The shared record is read and set aside before the other file goes.
+    def last_account_goes(name):
         anonymise_and_delete_user(User.objects.get(pk=last.pk))
-        return True
 
-    with patch(
-        "tenant.media_flush.flush_tenant_media", side_effect=last_account_goes
+    with (
+        patch.object(tasks.remove_profile_photos, "apply_async"),
+        patch.object(
+            TenantFileSystemStorage, "delete", side_effect=last_account_goes
+        ),
     ):
-        photo_removal.remove_recorded_photos()
+        photo_removal.remove_files()
 
     assert storage.exists(shared)
-    assert recorded() == {shared}
+    assert PhotoRemoval.objects.get(name=shared).purge_from is None
 
     daily_run()
 
     assert not storage.exists(shared)
-    assert recorded() == set()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -344,7 +478,7 @@ def test_the_run_waits_for_a_photo_being_recorded_again(services, storage):
         transaction.atomic(),
     ):
         User.objects.filter(pk=first.pk).delete()
-        run = in_thread(photo_removal.remove_recorded_photos, failures)
+        run = in_thread(photo_removal.remove_files, failures)
         waited = run.blocked_within(10)
     run.finish(30)
 
@@ -377,7 +511,6 @@ _CLOUDFLARE = (
 @pytest.mark.parametrize(
     ("unset", "missed"),
     [
-        ("MEDIA_STREAM_INTERNAL_SECRET", "the media service"),
         ("CLOUDFLARE_PLATFORM_API_TOKEN", "assets.example.shop"),
         ("own zone's token", "assets.own.example"),
     ],
@@ -395,13 +528,12 @@ def test_the_record_stays_while_a_copy_could_not_be_purged(
     user = account()
     name = user.image.name
 
-    with (
-        caplog.at_level(logging.ERROR, "user.services.photo_removal"),
-        committed(),
-    ):
+    with committed():
         anonymise_and_delete_user(user)
-
     assert not storage.exists(name)
+    with caplog.at_level(logging.ERROR, "user.services.photo_removal"):
+        assert run_after(PURGE_DELAY)["kept"] == 1
+
     record = PhotoRemoval.objects.get()
     assert record.name == name
     [error] = [
@@ -412,28 +544,6 @@ def test_the_record_stays_while_a_copy_could_not_be_purged(
     assert f"removals {record.pk} " in error
     assert missed in error
     assert name not in error
-
-
-def test_cloudflare_is_purged_only_after_the_media_service_dropped_its_copies(
-    services, committed, settings
-):
-    """The edge would fetch the copy the media service still holds."""
-    secret = settings.MEDIA_STREAM_INTERNAL_SECRET
-    settings.MEDIA_STREAM_INTERNAL_SECRET = ""
-    user = account()
-    name = user.image.name
-
-    with committed():
-        anonymise_and_delete_user(user)
-
-    assert services.calls == []
-    assert recorded() == {name}
-
-    settings.MEDIA_STREAM_INTERNAL_SECRET = secret
-    daily_run()
-
-    assert services.calls == removed(name)
-    assert recorded() == set()
 
 
 def test_an_own_assets_host_without_a_zone_has_nothing_to_purge(
@@ -447,26 +557,22 @@ def test_an_own_assets_host_without_a_zone_has_nothing_to_purge(
         anonymise_and_delete_user(user)
 
     assert not storage.exists(user.image.name)
-    assert services.calls == removed(user.image.name)
+    run_after(PURGE_DELAY)
+    assert services.calls == [purged(user.image.name)]
     assert recorded() == set()
 
 
-@pytest.mark.parametrize(
-    "unset",
-    [_CLOUDFLARE, (*_CLOUDFLARE, "MEDIA_STREAM_INTERNAL_SECRET")],
-    ids=["no Cloudflare", "no Cloudflare and no media service"],
-)
-def test_no_record_stays_where_there_is_no_cloudflare(
-    services, storage, committed, settings, unset
+def test_nothing_waits_where_there_is_no_cloudflare(
+    services, storage, settings
 ):
-    _unset(settings, *unset)
-    user = account()
+    _unset(settings, *_CLOUDFLARE)
+    name = storage.save("uploads/users/a.jpg", ContentFile(b"photo"))
+    photo_removal.record_photo_removal(name)
 
-    with committed():
-        anonymise_and_delete_user(user)
-
-    assert not storage.exists(user.image.name)
+    assert _queued_by(tasks.remove_recorded_photos) == []
+    assert not storage.exists(name)
     assert recorded() == set()
+    assert services.calls == []
 
 
 def test_a_missing_media_folder_is_a_failure_not_an_empty_one(
@@ -552,17 +658,23 @@ def test_the_command_lists_and_only_removes_when_told(services, storage):
     assert storage.exists(left)
     assert services.calls == []
 
-    call_command(
-        "remove_orphaned_profile_photos",
-        tenant="public",
-        delete=True,
-        stdout=io.StringIO(),
+    out = io.StringIO()
+    queued = _queued_by(
+        lambda: call_command(
+            "remove_orphaned_profile_photos",
+            tenant="public",
+            delete=True,
+            stdout=out,
+        )
     )
 
+    assert "1 file(s) gone; a task purges their images" in out.getvalue()
+    assert queued == [PURGE_RUN_DELAY.total_seconds()]
     assert not storage.exists(left)
     assert storage.exists(shown)
     assert storage.exists(fresh)
-    assert services.calls == removed(left)
+    run_after(PURGE_DELAY)
+    assert services.calls == [purged(left)]
 
 
 def test_a_rolled_back_upload_is_found_and_a_recorded_photo_has_one_owner(
@@ -587,17 +699,16 @@ def test_a_rolled_back_upload_is_found_and_a_recorded_photo_has_one_owner(
 
 
 def test_the_command_fails_for_a_photo_recorded_again_during_its_run(
-    services, storage
+    services, storage, settings, tmp_path
 ):
+    settings.MEDIA_ROOT = str(tmp_path / "media")
     left = _old_file(storage, "uploads/users/left-behind.jpg")
 
-    def recorded_again(schema_name):
-        photo_removal.record_photo_removal(left)
-        return True
-
     with (
-        patch(
-            "tenant.media_flush.flush_tenant_media", side_effect=recorded_again
+        patch.object(
+            TenantFileSystemStorage,
+            "delete",
+            side_effect=photo_removal.record_photo_removal,
         ),
         pytest.raises(CommandError, match="public"),
     ):

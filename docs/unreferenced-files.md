@@ -78,8 +78,8 @@ from the file until those expire.
 ## Profile photos
 
 The photo of a deleted account, and one an account replaced, is recorded as a
-`user.PhotoRemoval` and removed within a day, its cached copies with it, whether
-the store's setting is on or off ([`docs/gdpr-erasure.md`](gdpr-erasure.md)).
+`user.PhotoRemoval` and removed within a day, its cached copies ten minutes
+after the file, whether the store's setting is on or off ([`docs/gdpr-erasure.md`](gdpr-erasure.md)).
 Only other accounts are asked whether they show the file, never the texts of the
 store: a person's photo goes even when a text still links it. While a photo is
 recorded, its record names the file, so this sweep leaves it alone.

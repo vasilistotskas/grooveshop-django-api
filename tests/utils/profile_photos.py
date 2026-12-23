@@ -4,16 +4,23 @@ reaches them, and the accounts, records and runs they check."""
 from __future__ import annotations
 
 import io
+from datetime import timedelta
+from unittest.mock import patch
 
 import requests
 from django.core.files.base import ContentFile
+from django.utils import timezone
 from PIL import Image
 
 from user import tasks
 from user.factories.account import UserAccountFactory
 from user.models.photo_removal import PhotoRemoval
 
-FLUSH = "http://media-stream/admin/cache/flush-tenant"
+#: How long after a file went its images are purged: the 5 minutes
+#: media-stream may still hand out a copy, and 5 of margin.
+PURGE_DELAY = timedelta(minutes=10)
+#: When the run that purges is queued for: after that, however its timer drifts.
+PURGE_RUN_DELAY = timedelta(minutes=10, seconds=30)
 PURGE = "https://api.cloudflare.com/client/v4/zones/zone-1/purge_cache"
 IMAGES = "assets.example.shop/media_stream-image/media/public/"
 
@@ -50,11 +57,6 @@ def purged(*names: str) -> tuple[str, dict]:
     return PURGE, {"prefixes": [f"{IMAGES}{name}" for name in names]}
 
 
-def removed(*names: str) -> list[tuple[str, dict]]:
-    """What the services are told, in this order."""
-    return [(FLUSH, {"tenantSchema": "public"}), purged(*names)]
-
-
 def recorded() -> set[str]:
     return set(PhotoRemoval.objects.values_list("name", flat=True))
 
@@ -69,3 +71,10 @@ def upload(user, width: int, height: int) -> None:
 
 def daily_run() -> dict:
     return tasks.remove_profile_photos.apply().get()
+
+
+def run_after(wait: timedelta) -> dict:
+    """The run *wait* from now."""
+    now = timezone.now() + wait
+    with patch.object(timezone, "now", return_value=now):
+        return daily_run()

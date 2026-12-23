@@ -23,6 +23,7 @@ from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.confirmation import (
     CONFIRMATION_EMAIL_SENT_AT_KEY,
     backfill_confirmed_at,
@@ -472,7 +473,7 @@ class TestCancelOfAnUnconfirmedOrder:
     ):
         order = _created(_order(PayWayFactory.create_offline_payment()))
 
-        OrderLifecycleService.cancel_order(
+        OrderCancellation.cancel_order(
             order,
             reason="Customer asked",
             refund_payment=False,

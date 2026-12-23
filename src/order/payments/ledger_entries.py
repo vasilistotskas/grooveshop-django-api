@@ -256,7 +256,7 @@ class LedgerEntries:
         *provider* is who moved the money: the charge's own provider unless
         the refund was made outside it. The ledger row alone: a refund is
         booked, with its attempt, allocation and overcharge flag, by
-        ``order.refunds.service.RefundService.book_refund``.
+        ``order.refunds.booking.RefundBooking.book_refund``.
 
         The status is written here, from the ledger, whoever the writer is,
         so no path decides REFUNDED or PARTIALLY_REFUNDED for itself. A
@@ -286,7 +286,7 @@ class LedgerEntries:
         """The ledger holds the refund *attempt* was claimed for. A refund
         row already answering another attempt is not linked twice: this one
         is settled without a link. Returns whether it linked, which decides
-        the attempt's allocation (``RefundService.book_refund``)."""
+        the attempt's allocation (``RefundBooking.book_refund``)."""
         attempt.status = RefundAttemptStatus.SETTLED
         fields = ["status"]
         linked = (
@@ -318,7 +318,7 @@ class LedgerEntries:
         refund already reversed (providers redeliver) or when the ledger
         holds no refund on *charge* to reverse. The ledger row alone: the
         allocation and the overcharge flag follow in
-        ``RefundService.book_refund_reversal``."""
+        ``RefundBooking.book_refund_reversal``."""
         existing = PaymentTransaction.objects.filter(
             provider=charge.provider,
             provider_reference=reference,

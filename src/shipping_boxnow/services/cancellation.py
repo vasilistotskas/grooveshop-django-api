@@ -46,7 +46,7 @@ class BoxNowCancellation:
         creating its parcel.
 
         A staff or system order cancel goes on when the courier step is
-        refused (``OrderLifecycleService.cancel_attached_shipment`` never raises):
+        refused (``ShipmentCancellation.cancel_attached_shipment`` never raises):
         while a creation of uncertain outcome settles, or one is in
         flight. The order is then CANCELED while its shipment still waits
         for a parcel, and a pending retry of the creation would create one,

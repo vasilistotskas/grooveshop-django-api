@@ -16,7 +16,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.factories import OrderFactory, PaymentTransactionFactory
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.order import Order
 from order.refunds.service import RefundService
 from pay_way.factories import PayWayFactory
@@ -28,7 +28,7 @@ from pay_way.factories import PayWayFactory
 
 @pytest.mark.django_db
 class TestCancelOrderCascadesToShipment:
-    """``OrderLifecycleService.cancel_order`` calls ``ShippingService.cancel_shipment``.
+    """``OrderCancellation.cancel_order`` calls ``ShippingService.cancel_shipment``.
 
     The cancel-shipment path itself is provider-specific (ACS guard
     rejects post-pickup-list, BoxNow has its own rules) — the
@@ -46,7 +46,7 @@ class TestCancelOrderCascadesToShipment:
             "shipping.services.ShippingService.cancel_shipment",
             return_value=True,
         ) as mock_cancel:
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order, reason="cascade test", refund_payment=False
             )
         mock_cancel.assert_called_once()
@@ -65,7 +65,7 @@ class TestCancelOrderCascadesToShipment:
             "shipping.services.ShippingService.cancel_shipment",
             return_value=True,
         ):
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order, reason="m", refund_payment=False
             )
         order.refresh_from_db()
@@ -89,7 +89,7 @@ class TestCancelOrderCascadesToShipment:
                 "carrier rejected — already in pickup list"
             ),
         ):
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order,
                 reason="m",
                 refund_payment=False,
@@ -112,9 +112,7 @@ class TestCancelOrderCascadesToShipment:
             status=OrderStatus.PROCESSING,
             payment_status=PaymentStatus.PENDING,
         )
-        OrderLifecycleService.cancel_order(
-            order, reason="m", refund_payment=False
-        )
+        OrderCancellation.cancel_order(order, reason="m", refund_payment=False)
         order.refresh_from_db()
         cancellation = order.metadata.get("cancellation", {})
         shipment_cancel = cancellation.get("shipment_cancel", {})

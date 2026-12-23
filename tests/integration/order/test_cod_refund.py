@@ -43,6 +43,7 @@ from order.payments.payment_ledger import (
     REPAYMENT_REFERENCE_MAX_LENGTH,
     PaymentLedger,
 )
+from order.refunds.claim import RefundClaim
 from order.refunds.service import RefundService
 from order.tasks.mydata import (
     send_invoice_to_mydata,
@@ -537,13 +538,13 @@ class TestTheStaffAction:
 
         cod = _cod_order("50.00")
         assert (
-            RefundService.asks_repayment_reference(
+            RefundClaim.asks_repayment_reference(
                 cod, _eur("20.00"), by_lines=False, retry_request_id=None
             )
             is True
         )
         assert (
-            RefundService.asks_repayment_reference(
+            RefundClaim.asks_repayment_reference(
                 cod, _eur("0.00"), by_lines=False, retry_request_id=None
             )
             is False
@@ -567,13 +568,13 @@ class TestTheStaffAction:
             amount=_eur("40.00"),
         )
         assert (
-            RefundService.asks_repayment_reference(
+            RefundClaim.asks_repayment_reference(
                 mixed, _eur("60.00"), by_lines=False, retry_request_id=None
             )
             is False
         )
         assert (
-            RefundService.asks_repayment_reference(
+            RefundClaim.asks_repayment_reference(
                 mixed, _eur("60.01"), by_lines=False, retry_request_id=None
             )
             is True
@@ -587,7 +588,7 @@ class TestTheStaffAction:
             amount=_eur("15.00"),
         )
         assert (
-            RefundService.asks_repayment_reference(
+            RefundClaim.asks_repayment_reference(
                 cod, _eur("15.00"), by_lines=False, retry_request_id=None
             )
             is False

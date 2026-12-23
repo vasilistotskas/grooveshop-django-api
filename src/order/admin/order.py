@@ -208,7 +208,7 @@ class OrderAdmin(
         # Changed only through the actions below, never the form. A form
         # save wrote ``status`` straight to the row, skipping both the
         # transition table in ``OrderLifecycleService.update_order_status`` and
-        # ``OrderLifecycleService.cancel_order`` — so a CANCELED picked from the
+        # ``OrderCancellation.cancel_order`` — so a CANCELED picked from the
         # dropdown never restored stock (prod orders 242 and 213,
         # 2026-09-08). Every action routes through the service.
         "status",

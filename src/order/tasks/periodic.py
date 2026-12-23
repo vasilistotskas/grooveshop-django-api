@@ -42,9 +42,11 @@ from order.enum.status import (
 )
 from order.exceptions import PaymentStatusUnavailableError
 from order.inventory.reservations import StockReservations
-from order.lifecycle.service import (
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
-    OrderLifecycleService,
+    ShipmentCancellation,
     shipment_cancel_retry_until,
 )
 from order.models import (
@@ -271,7 +273,7 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
     past the point of no return (processing) leaves the order open: its
     webhook settles it.
 
-    Delegates to OrderLifecycleService.cancel_order which restores stock via
+    Delegates to OrderCancellation.cancel_order which restores stock via
     StockManager.increment_stock and releases any outstanding
     StockReservation records.
     """
@@ -406,7 +408,7 @@ def auto_cancel_stuck_pending_orders() -> dict[str, int]:
                     order.id,
                 )
                 return False
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 locked,
                 reason=reason,
                 refund_payment=False,
@@ -509,7 +511,7 @@ def finish_pending_shipment_cancels(
     that never got that far (#713).
 
     A staff or system cancel commits first and asks the courier
-    afterwards, with no row locked (``OrderLifecycleService.cancel_order``). A
+    afterwards, with no row locked (``OrderCancellation.cancel_order``). A
     worker that stops between the two leaves the order CANCELED, and
     refunded, with a voucher the courier still holds. The cancel marks
     the order in its own transaction
@@ -584,7 +586,7 @@ def finish_pending_shipment_cancels(
             order.status_updated_at,
         )
         cancellation = (order.metadata or {}).get("cancellation") or {}
-        unanswered = OrderLifecycleService.cancel_attached_shipment(
+        unanswered = ShipmentCancellation.cancel_attached_shipment(
             order, cancellation.get("reason", "")
         )
         if unanswered and order.shipping_provider_id is not None:

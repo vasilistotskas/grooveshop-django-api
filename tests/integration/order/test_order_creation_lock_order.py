@@ -41,7 +41,7 @@ from order.checkout.service import CheckoutService
 from order.checkout.stock_consumption import CheckoutStockConsumption
 from order.enum.status import OrderStatus
 from order.inventory.stock import StockManager
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.stock_reservation import StockReservation
@@ -303,7 +303,7 @@ class TestOtherMultiProductTransactionsLockInPkOrder:
             )
 
         with CaptureQueriesContext(connection) as capture:
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order, refund_payment=False, customer_initiated=False
             )
 

@@ -13,7 +13,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.signals import order_refunded
 from order.webhooks.idempotency import (
     already_processed,
@@ -95,7 +95,7 @@ class TestAnnounceReportedRefund:
             order=order, amount=CAPTURED, provider="stripe"
         )
         previous = order.payment_status
-        row, created = RefundService.book_refund(
+        row, created = RefundBooking.book_refund(
             order, charge=charge, amount=CAPTURED, reference="re_1"
         )
         assert created
@@ -106,7 +106,7 @@ class TestAnnounceReportedRefund:
         received = Mock()
         order_refunded.connect(received, weak=False)
         try:
-            RefundService.announce_reported_refund(
+            RefundBooking.announce_reported_refund(
                 order,
                 previous_payment_status=previous,
                 amount=CAPTURED,

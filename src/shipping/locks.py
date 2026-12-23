@@ -17,7 +17,7 @@ must not then write the order in the same transaction. An admin save takes
 the order and then its shipments before it reads either
 (:func:`lock_order_and_shipments`). An order cancel
 holds no shipment lock at all: it commits, and only then asks the courier
-(``OrderLifecycleService.cancel_attached_shipment``).
+(``ShipmentCancellation.cancel_attached_shipment``).
 """
 
 from __future__ import annotations

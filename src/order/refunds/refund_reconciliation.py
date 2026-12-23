@@ -5,11 +5,11 @@ ended without an answer (a timeout, a crash between the call and the
 booking), and a PENDING attempt keeps holding its money and its place on the
 receipt's VAT rates until something resolves it, however old it is. Three
 things resolve it, each through the same ledger paths a refund made in one
-go takes (``RefundService.book_share`` to settle, ``RefundAttempt`` to
+go takes (``RefundBooking.book_share`` to settle, ``RefundAttempt`` to
 decline):
 
 * the provider's own webhook, when it books the refund
-  (``RefundService.book_refund``);
+  (``RefundBooking.book_refund``);
 * :func:`reconcile_overdue`, which asks the provider once the attempt is
   overdue (``reconcile_after``) and settles or declines only when the answer
   is unambiguous;
@@ -41,7 +41,7 @@ from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment import get_payment_provider
 from order.payments.payment_ledger import is_cash_collection
 from order.payments.provider import ProviderRefund
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.signals import refund_attempt_declined
 
 logger = logging.getLogger(__name__)
@@ -126,7 +126,7 @@ def reconcile(attempt: RefundAttempt) -> Resolution:
         return Resolution.UNRESOLVED
     charge = attempt.charge
     if refund.made:
-        RefundService.book_share(
+        RefundBooking.book_share(
             attempt.order,
             attempt,
             refund.amount,
@@ -279,7 +279,7 @@ def _record_settled(attempt: RefundAttempt, user, reference: str) -> None:
         if locked is None:
             raise PaymentError(_("This refund has already been resolved."))
         paid: Money = locked.amount
-        RefundService.book_share(
+        RefundBooking.book_share(
             locked.order,
             locked,
             paid,

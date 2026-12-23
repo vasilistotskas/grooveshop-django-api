@@ -28,7 +28,7 @@ order_completed = Signal()
 # (``order_stored_value_returned``), never because this signal fired.
 order_refunded = Signal()
 # Dispatched once per refund share that went back onto gift cards and
-# loyalty points (``RefundService._return_stored_value``): value returned
+# loyalty points (``RefundPayout._return_stored_value``): value returned
 # without a provider moving money, so there is no ledger row and no
 # ``order_refunded``. Keyword arguments: ``amount`` (``Money``, the value
 # of the share), ``gift_card`` (``Money`` credited to cards), ``points``
@@ -76,7 +76,7 @@ payment_mismatch_flagged = Signal()
 # shipped" vs "here's how to track it").
 order_shipment_dispatched = Signal()
 # Dispatched once the courier's answer to the shipment cancel of a canceled
-# order is recorded (``OrderLifecycleService._record_shipment_cancel``), after the
+# order is recorded (``ShipmentCancellation._record_shipment_cancel``), after the
 # write commits: what the order's receipt becomes depends on it.
 order_shipment_cancel_answered = Signal()
 # Dispatched when a carrier reports that an order's undelivered parcel is back
@@ -87,7 +87,7 @@ order_shipment_cancel_answered = Signal()
 order_parcel_returned = Signal()
 # Dispatched when a refund attempt settles: its money moved
 # (``LedgerEntries.settle_attempt``, the stored-value return in
-# ``RefundService``), however the result arrived (the dialog, a provider's
+# ``RefundPayout``), however the result arrived (the dialog, a provider's
 # webhook, the reconciliation). Keyword argument: ``attempt``.
 refund_attempt_settled = Signal()
 # Dispatched when a refund lets go of money it claimed: the provider refused

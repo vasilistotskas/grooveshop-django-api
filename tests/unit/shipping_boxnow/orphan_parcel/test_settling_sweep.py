@@ -576,7 +576,7 @@ class TestANewAttemptIsAlertedAgain:
 
 class TestTheSweepLocksTheOrderFirst:
     """An order cancel locks the order, then the shipment
-    (``OrderLifecycleService._cancel_order_locked`` → ``cancel_shipment``). The
+    (``OrderCancellation._cancel_order_locked`` → ``cancel_shipment``). The
     sweep takes them in that order too, and decides on a live order's
     empty lookup and clears its stamp in one locked step, so a cancel
     cannot slip in between."""

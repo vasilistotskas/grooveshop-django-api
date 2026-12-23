@@ -1,7 +1,7 @@
 """An order cancel asks the courier with no row locked (#713), and a
 carrier sync and a staff cancel never wait on each other (#613).
 
-``OrderLifecycleService._cancel_order_locked`` locked the order (and the products it
+``OrderCancellation._cancel_order_locked`` locked the order (and the products it
 restocks) and then called the courier inside that transaction: every row
 stayed locked across the carrier's HTTP round trip, and the shipment was
 locked after the order while a tracking sync took the two the other way
@@ -33,10 +33,11 @@ from django.utils import timezone, translation
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.inventory.stock import StockManager
-from order.lifecycle.service import (
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
     SHIPMENT_CANCEL_UNANSWERED_KEY,
-    OrderLifecycleService,
+    ShipmentCancellation,
 )
 from order.models.history import OrderHistory
 from order.models.order import Order
@@ -188,7 +189,7 @@ def _courier(monkeypatch, shipment, **kwargs) -> Courier:
 
 
 def _staff_cancel(order: Order) -> Order:
-    canceled, _refund = OrderLifecycleService.cancel_order(
+    canceled, _refund = OrderCancellation.cancel_order(
         order,
         reason="out of stock",
         refund_payment=False,
@@ -337,7 +338,7 @@ class TestACancelWhoseWorkerStopped:
         courier = _courier(monkeypatch, shipment)
         with monkeypatch.context() as stopped:
             stopped.setattr(
-                OrderLifecycleService,
+                ShipmentCancellation,
                 "cancel_attached_shipment",
                 lambda *args, **kwargs: None,
             )

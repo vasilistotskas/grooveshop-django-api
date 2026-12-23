@@ -84,7 +84,7 @@ class AcsVoucherRepairs:
         cancelled the voucher, leaving local state inconsistent. That
         only holds with no transaction open around this call: an order
         cancel asks after its own has committed
-        (``OrderLifecycleService.cancel_attached_shipment``).
+        (``ShipmentCancellation.cancel_attached_shipment``).
 
         It locks the shipment alone and never writes the order
         (``shipping.locks``).

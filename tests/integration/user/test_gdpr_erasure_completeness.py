@@ -45,7 +45,7 @@ from order.factories import (
     PaymentTransactionFactory,
 )
 from order.inventory.stock import StockManager
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models import OrderItem
 from order.models.attribution import OrderAttribution
 from order.models.history import OrderHistory
@@ -318,7 +318,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
     erasure, so a copy under any key or in any table fails this test.
 
     The data gets there the way the code puts it: two orders are
-    canceled through ``OrderLifecycleService.cancel_order`` with a typed reason
+    canceled through ``OrderCancellation.cancel_order`` with a typed reason
     (one restocks a line and refunds its payment, both cancel their
     parcel), and the carriers' records carry what each carrier writes.
     A third order is soft-deleted, as an admin delete leaves it."""
@@ -440,7 +440,7 @@ def test_no_value_of_the_subject_survives_on_what_erasure_keeps(
         django_capture_on_commit_callbacks(execute=True),
     ):
         for order in (by_acs, by_boxnow):
-            OrderLifecycleService.cancel_order(
+            OrderCancellation.cancel_order(
                 order,
                 reason=reason,
                 refund_payment=True,

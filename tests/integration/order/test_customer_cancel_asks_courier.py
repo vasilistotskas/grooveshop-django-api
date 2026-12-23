@@ -45,9 +45,9 @@ from order.exceptions import (
     ParcelWithCourierError,
 )
 from order.factories.order import OrderFactory
-from order.lifecycle.service import (
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
-    OrderLifecycleService,
     shipment_cancel_wait_minutes,
 )
 from order.models.history import OrderHistory
@@ -412,7 +412,7 @@ class TestACustomerCancelTheCourierDoesNotConfirm:
         order, outcome = held
 
         with FakeVivaApi() as viva, pytest.raises(outcome.error):
-            OrderLifecycleService.cancel_order(order, reason="changed mind")
+            OrderCancellation.cancel_order(order, reason="changed mind")
 
         assert viva.sent == []
         assert _row(order)["status"] == OrderStatus.PROCESSING
@@ -465,7 +465,7 @@ class TestAFaultOfOursIsNotTheCouriersAnswer:
 
     def test_the_service_raises_it_as_itself(self, order):
         with FakeVivaApi(), pytest.raises(KeyError):
-            OrderLifecycleService.cancel_order(order, reason="changed mind")
+            OrderCancellation.cancel_order(order, reason="changed mind")
 
 
 @pytest.mark.assert_english
@@ -508,7 +508,9 @@ class TestTheOrderMovesOnWhileTheCourierAnswers:
 
         with (
             FakeVivaApi() as viva,
-            caplog.at_level(logging.ERROR, logger="order.lifecycle.service"),
+            caplog.at_level(
+                logging.ERROR, logger="order.lifecycle.shipment_cancel"
+            ),
         ):
             response = _cancel(_owner_client(order), order)
 
@@ -618,7 +620,7 @@ class TestAStaffCancelIsNotBoundByTheCourier:
         order = _acs_order(user=None, on_pickup_list=True)
 
         with FakeVivaApi() as viva:
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="auto", customer_initiated=False
             )
 

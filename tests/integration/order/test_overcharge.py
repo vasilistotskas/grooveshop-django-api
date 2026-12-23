@@ -36,7 +36,7 @@ from order.payments.payment_binding import PaymentPurpose, binding_metadata
 from order.payments.payment_ledger import PaymentLedger
 from order.payments.payment_review import PaymentReviewService
 from order.payments.viva_settlement import handle_payment_created
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
 from order.webhooks.stripe.disputes import handle_stripe_dispute_closed
 from order.webhooks.stripe.payments import handle_stripe_payment_succeeded
@@ -476,7 +476,7 @@ class TestTheFlagFollowsTheLedger:
             kind=PaymentTransactionKind.CHARGE, provider_reference=of
         )
         with patch("emails.send.send_email"):
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=charge,
                 amount=Money(amount, "EUR"),
@@ -509,7 +509,7 @@ class TestTheFlagFollowsTheLedger:
 
         charge = order.payment_transactions.get(provider_reference="viva_txn_b")
         with patch("emails.send.send_email"):
-            RefundService.book_refund_reversal(
+            RefundBooking.book_refund_reversal(
                 order,
                 charge=charge,
                 amount=Money(OWED, "EUR"),
@@ -527,7 +527,7 @@ class TestNormalOrdersAreNeverFlagged:
         _viva(order, "viva_txn_a", "OC1")
         charge = order.payment_transactions.get()
 
-        RefundService.book_refund(
+        RefundBooking.book_refund(
             order,
             charge=charge,
             amount=Money(Decimal(refunded), "EUR"),

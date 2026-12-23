@@ -34,7 +34,7 @@ Shipping is split over the rates the way the receipt splits it
 remainder), one piece per rate.
 
 :func:`plan_pieces` returns the *pieces* (``credit_allocation.pieces.Piece``: one
-per goods line or per shipping rate); ``RefundService`` lays them over the
+per goods line or per shipping rate); ``RefundClaimAllocation`` lays them over the
 shares a refund is paid in and stores them as the shares' allocation.
 """
 
@@ -136,7 +136,7 @@ class _LineRefund:
 def _line_refunds(order: Order) -> dict[int, list[_LineRefund]]:
     """Order line pk to the refund requests that hold some of its value,
     oldest first. Only a claim by lines writes a row with a line
-    (``RefundService._allocate_lines_claim``), so every such row has a
+    (``RefundClaimAllocation._allocate_lines_claim``), so every such row has a
     request, and each of its rows repeats what the request asked and claimed
     (``CreditAllocation.quantity``, ``line_claimed``, ``line_carried``):
     they are read once per request."""

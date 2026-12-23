@@ -30,7 +30,7 @@ class StockStatusFilter(DropdownFilter):
 
 class ManufacturerFilter(DropdownFilter):
     """The products whose page can name no manufacturer, theirs or their
-    brand's."""
+    brand's. A deleted product, which this list still holds, has no page."""
 
     title = _("Manufacturer")
     parameter_name = "manufacturer"
@@ -41,7 +41,7 @@ class ManufacturerFilter(DropdownFilter):
 
     def queryset(self, request, queryset):
         if self.value() == self.MISSING:
-            return queryset.without_manufacturer()
+            return queryset.exclude_deleted().without_manufacturer()
         return queryset
 
 

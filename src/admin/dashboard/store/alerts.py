@@ -22,6 +22,7 @@ from admin.dashboard.alert import alert, inbox_alerts
 from admin.dashboard.base import DashboardWidget
 from admin.displays import link_cell
 from admin.features import RETAIL_DOCUMENTS, store_features
+from admin.navigation import changelist_link
 from builder.models import BuilderScheduledPublish, document_label
 from builder.services.access import PUBLISH_PERMISSION
 from core import store_settings
@@ -89,7 +90,15 @@ class StoreAlerts(DashboardWidget):
         medicines, living plants and others (art. 2(2)), and nothing here
         knows what a product is. So only a store that has recorded a
         manufacturer is told; one whose goods are all left out never is."""
-        if not Manufacturer.objects.exists():
+        # None for staff of a store whose catalogue is off: they may change
+        # products, but their admin has no such page.
+        products = changelist_link(
+            self.request,
+            "product.Product",
+            f"{ManufacturerFilter.parameter_name}="
+            f"{ManufacturerFilter.MISSING}&active__exact=1",
+        )
+        if products is None or not Manufacturer.objects.exists():
             return []
         count = Product.objects.active().without_manufacturer().count()
         if not count:
@@ -113,14 +122,7 @@ class StoreAlerts(DashboardWidget):
                     count,
                 )
                 % {"count": count},
-                link=(
-                    self.changelist_url(
-                        "product.Product",
-                        f"{ManufacturerFilter.parameter_name}="
-                        f"{ManufacturerFilter.MISSING}&active__exact=1",
-                    ),
-                    _("Open the products"),
-                ),
+                link=(products, _("Open the products")),
             )
         ]
 

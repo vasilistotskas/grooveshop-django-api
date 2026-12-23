@@ -29,13 +29,12 @@ def _empty(fields: tuple[str, ...]) -> Q:
 
 
 def _complete(fields: tuple[str, ...]) -> Q:
-    """A name, a postal address and at least one electronic address."""
-    name, postal_address, email, website = fields
-    return (
-        ~Q(**{name: ""})
-        & ~Q(**{postal_address: ""})
-        & (~Q(**{email: ""}) | ~Q(**{website: ""}))
+    """A name, a postal address and at least one electronic address, each
+    with something other than white space in it."""
+    name, postal_address, email, website = (
+        Q(**{f"{field}__regex": r"\S"}) for field in fields
     )
+    return name & postal_address & (email | website)
 
 
 class Manufacturer(TimeStampMixinModel):

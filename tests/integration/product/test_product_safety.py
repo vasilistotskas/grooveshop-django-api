@@ -262,7 +262,9 @@ class TestDatabaseRules:
         "fields",
         [
             {"name": ""},
+            {"name": "  "},
             {"postal_address": ""},
+            {"postal_address": " \n "},
             {"email": ""},
             {"is_store": True},
             {"responsible_name": "Importer"},
@@ -271,6 +273,12 @@ class TestDatabaseRules:
                 "established_in_eu": False,
                 "responsible_name": "Importer",
                 "responsible_postal_address": "Athens",
+            },
+            {
+                "established_in_eu": False,
+                "responsible_name": " ",
+                "responsible_postal_address": "Athens",
+                "responsible_email": "a@importer.test",
             },
         ],
         ids=lambda fields: "-".join(fields),
@@ -480,6 +488,8 @@ def test_the_product_list_filter_counts_the_brands_manufacturer(admin_client):
     brand_without = _product(brand=BrandFactory())
     _product(manufacturer=ManufacturerFactory())
     _product(brand=BrandFactory(manufacturer=ManufacturerFactory()))
+    # Soft-deleted, so still on the list: the dashboard does not count it.
+    _product().delete()
 
     response = admin_client.get(
         reverse("admin:product_product_changelist"),

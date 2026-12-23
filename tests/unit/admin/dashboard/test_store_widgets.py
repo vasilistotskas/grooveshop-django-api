@@ -335,6 +335,37 @@ class TestAlerts:
 
         assert "Products without a manufacturer" not in alerts
 
+    @pytest.mark.parametrize(
+        ("role", "sees"),
+        [
+            (TenantMembershipRole.OWNER, True),
+            (TenantMembershipRole.STAFF, False),
+        ],
+    )
+    def test_with_the_catalogue_off_only_who_can_open_it_is_told(
+        self, bind_tenant, role, sees
+    ):
+        tenant = store_tenant(f"widget_manufacturer_{role}")
+        bind_tenant(tenant)
+        self._set("CATALOGUE_ENABLED", False)
+        ManufacturerFactory()
+        ProductFactory(active=True, brand=None)
+
+        alerts = self._alerts(store_staff(tenant, role))
+
+        assert ("Products without a manufacturer" in alerts) is sees
+
+    def test_staff_are_told_while_the_catalogue_is_on(self, bind_tenant):
+        tenant = store_tenant("widget_manufacturer_on")
+        bind_tenant(tenant)
+        self._set("CATALOGUE_ENABLED", True)
+        ManufacturerFactory()
+        ProductFactory(active=True, brand=None)
+
+        alerts = self._alerts(store_staff(tenant, TenantMembershipRole.STAFF))
+
+        assert "Products without a manufacturer" in alerts
+
     def test_no_line_while_every_product_on_sale_has_a_manufacturer(self):
         ProductFactory(active=False, brand=None)
         ProductFactory(active=True, manufacturer=ManufacturerFactory())

@@ -108,7 +108,8 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
   (`tenant.legal_identity`, the one its legal pages and invoices print) each
   time. A detail the store has not filled in is `null`, and an address missing
   its street, city, postcode or country is `null` as a whole. The row's admin
-  page says what is missing.
+  page says what is missing. A store outside the Union uses an ordinary row
+  with its own details instead, since it needs a responsible person too.
 - **A manufacturer is complete or it is not saved**: a name, a postal address
   and an email or a web address. `Manufacturer.clean_fields` says so field by field,
   and check constraints hold every other write path to it. One in use cannot be

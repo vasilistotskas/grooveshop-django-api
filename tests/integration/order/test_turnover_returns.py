@@ -18,7 +18,7 @@ import pytest
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.models import PaymentTransaction
 from order.payments.ledger_entries import LedgerEntries
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.reporting.turnover import Bucket, figures
 from tests.utils.mydata_lifecycle import (
     eur,
@@ -51,7 +51,7 @@ def _move(reference: str, kind: str, when: datetime) -> None:
 
 def _refund(order, charge, amount: str, reference: str, when: datetime):
     """Book a refund of *amount* on *charge*, dated *when*."""
-    RefundService.book_refund(
+    RefundBooking.book_refund(
         order, charge=charge, amount=eur(amount), reference=reference
     )
     _move(reference, PaymentTransactionKind.REFUND, when)
@@ -59,7 +59,7 @@ def _refund(order, charge, amount: str, reference: str, when: datetime):
 
 def _reverse(order, charge, amount: str, reference: str, when: datetime):
     """Book the provider's reversal of a refund, dated *when*."""
-    RefundService.book_refund_reversal(
+    RefundBooking.book_refund_reversal(
         order, charge=charge, amount=eur(amount), reference=reference
     )
     _move(reference, PaymentTransactionKind.REFUND_REVERSAL, when)

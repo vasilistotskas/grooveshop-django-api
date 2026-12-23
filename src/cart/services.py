@@ -16,9 +16,12 @@ from cart.models import Cart, CartAttribution, CartItem
 from core.cart_id import cart_token_from_request, cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
 from order.enum.attribution import OrderSourceType
+from order.inventory.reservations import StockReservations
 from order.models.order import CART_LINES_TAKEN_KEY, Order
-from order.models.stock_reservation import StockReservation
-from order.payments.cart_clear import ordered_cart_quantities
+from order.payments.cart_clear import (
+    UNITS_BROUGHT_KEY,
+    ordered_cart_quantities,
+)
 from order.payments.unpaid_orders import ReplaceableOrders
 from product.models.product import Product
 from promotion.coupons import CouponService
@@ -281,38 +284,77 @@ class CartService:
             self.header_cart_added = self.merge_carts(guest_cart, cart)
 
     @staticmethod
-    def _repoint_awaiting_orders(
-        *, source_uuid: uuid.UUID, target_cart: Cart
-    ) -> list[Order]:
-        orders = (
-            Order.objects.awaiting_online_payment()
-            .filter(
-                metadata__contains={
-                    "cart_snapshot": {"cart_uuid": str(source_uuid)}
-                }
+    def _join_awaiting_orders(*, source_cart: Cart, target_cart: Cart) -> int:
+        """Make the orders awaiting an online payment on either cart ready
+        for one cart to hold both carts' lines, before any line moves.
+        Returns how many moved from *source_cart* to *target_cart*.
+
+        A settlement finds an order's lines in its cart by product, and in
+        the joined cart the same product may be the other cart's. So an
+        order whose own cart no longer holds all it ordered (the shopper
+        took a line out after ordering) records the units it still holds
+        (``UNITS_BROUGHT_KEY``), and its settlement takes no more. The
+        caller holds both carts' locks; the orders are locked in one
+        statement, in pk order.
+        """
+        source_name = str(source_cart.uuid)
+        named = Q(
+            metadata__contains={"cart_snapshot": {"cart_uuid": source_name}}
+        ) | CartService._awaiting_on(target_cart)
+        held = {
+            cart.pk: dict(
+                CartItem.objects.filter(cart_id=cart.pk).values_list(
+                    "product_id", "quantity"
+                )
             )
+            for cart in (source_cart, target_cart)
+        }
+        moved = 0
+        for order in (
+            Order.objects.awaiting_online_payment()
+            .filter(named)
             .order_by("pk")
             .select_for_update(of=("self",))
-        )
-        moved = list(orders)
-        for order in moved:
-            order.metadata["cart_snapshot"]["cart_uuid"] = str(target_cart.uuid)
-            order.save(update_fields=["metadata"])
+        ):
+            snapshot = order.metadata.get("cart_snapshot", {})
+            moves = snapshot.get("cart_uuid") == source_name
+            lines = held[source_cart.pk if moves else target_cart.pk]
+            ordered = ordered_cart_quantities(order)
+            brought = {
+                product_id: min(units, lines[product_id])
+                for product_id, units in ordered.items()
+                if product_id in lines
+            }
+            if moves:
+                snapshot["cart_uuid"] = str(target_cart.uuid)
+                moved += 1
+            if brought != ordered:
+                snapshot[UNITS_BROUGHT_KEY] = {
+                    str(product_id): units
+                    for product_id, units in brought.items()
+                }
+            if moves or brought != ordered:
+                order.metadata["cart_snapshot"] = snapshot
+                order.save(update_fields=["metadata"])
         return moved
+
+    @staticmethod
+    def _awaiting_on(cart: Cart) -> Q:
+        named = Q(
+            metadata__contains={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
+        )
+        if cart.user_id is not None:
+            named |= Q(user_id=cart.user_id)
+        return named
 
     @staticmethod
     def orders_awaiting_on(cart: Cart) -> list[Order]:
         """The orders awaiting an online payment whose lines are in *cart*:
         its owner's (settlement finds a signed-in order's cart by its user)
         and the guest orders an earlier sign-in moved to it."""
-        named = Q(
-            metadata__contains={"cart_snapshot": {"cart_uuid": str(cart.uuid)}}
-        )
-        if cart.user_id is not None:
-            named |= Q(user_id=cart.user_id)
         return list(
             Order.objects.awaiting_online_payment()
-            .filter(named)
+            .filter(CartService._awaiting_on(cart))
             .exclude(metadata__has_key=CART_LINES_TAKEN_KEY)
         )
 
@@ -367,6 +409,24 @@ class CartService:
             return self._go_on_with(own), added
         self.merge_carts(own, claimed)
         return self._go_on_with(claimed), False
+
+    def lock_cart(self) -> Cart | None:
+        """Lock the row of the cart this request writes to, before any of its
+        lines (``Cart.lock_row``), and return the cart. ``None`` when it is
+        gone and the request names no other.
+
+        The request resolved its cart without a lock, so a sign-in can have
+        merged and deleted it since, or an order taken it. A request that
+        names the account goes on with the cart the account has now. A guest
+        cart's lines are in a cart the request does not name: the caller
+        refuses, and writes nothing.
+        """
+        if self.cart is None or self.cart.lock_row():
+            return self.cart
+        if self.owner is None:
+            return None
+        cart = self.get_or_create_cart()
+        return self._go_on_with(cart) if cart.lock_row() else None
 
     def _own_cart_with_lines(
         self, *, added: bool = False
@@ -441,8 +501,8 @@ class CartService:
         # a payment settling after the sign-in leaves its paid lines in the
         # shopper's cart for a second order. Locked after both carts and
         # before any cart line, the order settlement and checkout lock in.
-        repointed = self._repoint_awaiting_orders(
-            source_uuid=source_cart.uuid, target_cart=target_cart
+        repointed = self._join_awaiting_orders(
+            source_cart=source_cart, target_cart=target_cart
         )
         # Their units are out of ``stock`` already (checkout took them), as
         # are those of the target cart's own orders awaiting a payment, so
@@ -515,13 +575,9 @@ class CartService:
         # of a scarce product, by exactly their own quantity. They cannot
         # even be released, since `release_reservations` matches on
         # `reserved_by` (null for a guest) or the CURRENT cart's uuid.
-        # So they move with the cart, and gain the owner they now have.
-        rehomed = StockReservation.objects.filter(
-            session_id=str(source_uuid), consumed=False
-        ).update(
-            session_id=str(target_cart.uuid),
-            reserved_by=target_cart.user,
-        )
+        # So they move with the cart, and gain the owner they now have. Last:
+        # this locks their products, which checkout locks after the lines.
+        rehomed = StockReservations.rehome_cart_holds(source_cart, target_cart)
         source_cart.delete()
         # One line per merge answers "why did my cart change after
         # logging in" without DB archaeology — especially which lines
@@ -536,7 +592,7 @@ class CartService:
             lines_combined,
             lines_capped,
             rehomed,
-            len(repointed),
+            repointed,
         )
         return held_lines and bool(lines_moved or lines_raised)
 

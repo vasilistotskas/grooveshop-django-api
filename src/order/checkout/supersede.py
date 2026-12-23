@@ -63,7 +63,7 @@ from order.exceptions import (
     PaymentStatusUnavailableError,
 )
 from order.inventory.stock import StockManager
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments import payment as payment_module
@@ -326,7 +326,7 @@ def replace(orders: Collection[Order]) -> None:
     earlier orders stay as they were.
     """
     for order in orders:
-        canceled, _refund = OrderLifecycleService.cancel_order(
+        canceled, _refund = OrderCancellation.cancel_order(
             order,
             reason=REPLACED_REASON,
             refund_payment=False,

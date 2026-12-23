@@ -23,7 +23,7 @@ a refund by lines its own pieces at their own rates ("Refund by lines" in [§7.2
 laid over its shares in order, and the claim is REFUSED before any provider is
 called when the headroom cannot hold it); a **booked refund row no attempt
 claimed** (a provider's webhook or dashboard refund,
-`RefundService.book_refund`: allocated when booked, pro rata over the
+`RefundBooking.book_refund`: allocated when booked, pro rata over the
 headroom then, capped, the one rule for money nobody claimed); a
 **goods-returned chargeback** (`decide_chargebacks`: allocated at the staff
 decision, capped to the headroom, so the credit is for what the receipt can
@@ -68,7 +68,7 @@ too).
 
 **Who calls it.** `generate_invoice` (new receipts, before the VAT breakdown),
 `create_pending_credits`, a NEW refund claim (`_claim_refund`),
-`RefundService.book_refund` (a refund nobody claimed is decided there, over
+`RefundBooking.book_refund` (a refund nobody claimed is decided there, over
 the headroom of that moment) and `decide_chargebacks` (once, after it changed
 its decisions; `credit_allocation.records.drop(decision__in=...)` clears the changed
 ones first). A read path (a specimen render) never calls it; the admin
@@ -84,7 +84,7 @@ sources of an order that has a receipt it requests the credit documents. A gift
 card return booked without an allocation is found by `owing_sources` like any
 other source, valued from the gift-card ledger and moved when it put value
 back; one that moved before an existing receipt is left alone. `RefundAttempt` resolution
-books a refund only for an attempt still PENDING (`RefundService.book_share`
+books a refund only for an attempt still PENDING (`RefundBooking.book_share`
 re-reads it under the order lock): a refund the provider made for an attempt
 staff declined meanwhile is booked as a refund nobody claimed, never reviving
 the attempt. `receipt_deferred` means "waiting for undecided sources" and
@@ -252,7 +252,7 @@ is on the dashboard's chargebacks-to-settle worklist, and a decision requests
 the credit documents again), and what a chargeback took whose goods the
 customer kept is left out of it, so "goods kept" means no credit for that part,
 ever. A booked refund that a `RefundAttempt` later claims
-(`RefundService.book_refund`) drops its own allocation and the attempt's is
+(`RefundBooking.book_refund`) drops its own allocation and the attempt's is
 scaled to what really moved (`credit_allocation.records.link_attempt`). The settlement
 of a closed order is the one credit without an allocation: it takes what the
 receipt still holds at every rate.

@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
+from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
@@ -294,11 +295,13 @@ class CartViewSet(BaseModelViewSet):
         return self.update(request, *args, **kwargs)
 
     def destroy(self, request, *args, **kwargs):
-        cart = self.cart_service.get_or_create_cart()
-        if cart:
-            cart.delete()
-            return Response(status=status.HTTP_204_NO_CONTENT)
-        return self._cart_not_found()
+        if self.cart_service.cart is not None:
+            with transaction.atomic():
+                cart = self.cart_service.lock_cart()
+                if cart is None:
+                    return self._cart_not_found()
+                cart.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod
     def _cart_not_found() -> Response:

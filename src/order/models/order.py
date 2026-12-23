@@ -149,9 +149,12 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         The metadata field stores additional order information in JSON format:
         {
             "cart_snapshot": {
-                "items": [...],
-                "total": "...",
-                "created_at": "..."
+                "cart_id": ...,
+                "cart_uuid": "...",
+                "total_items": ...,
+                "total_price": "...",
+                "currency": "...",
+                "units_brought": {"<product id>": ...}
             },
             "cancellation": {
                 "reason": "...",
@@ -1387,7 +1390,7 @@ class Order(SoftDeleteModel, TimeStampMixinModel, UUIDModel, MetaDataModel):
         """Whether the customer's cancel button should be on offer.
 
         A customer cancel asks the courier to take the parcel back
-        before the order changes (``OrderLifecycleService.cancel_order``), so on
+        before the order changes (``OrderCancellation.cancel_order``), so on
         top of the status rule the offer ends once local data shows the
         courier would refuse: an ACS voucher already on an issued pickup
         list, a BoxNow parcel past ``NEW``. Read from local rows only —

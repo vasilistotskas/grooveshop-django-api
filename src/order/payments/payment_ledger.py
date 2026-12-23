@@ -324,7 +324,7 @@ class PaymentLedger:
         single payment's remainder is split across payments, oldest first.
         A share against cash a courier collected (:func:`is_cash_collection`)
         has no provider to refund it: the merchant pays it back and says
-        how (``RefundService.book_cod_refund``). The caller has already refused an
+        how (``RefundBooking.book_cod_refund``). The caller has already refused an
         amount above :meth:`refundable`.
         """
         plan: list[tuple[PaymentTransaction, Money]] = []

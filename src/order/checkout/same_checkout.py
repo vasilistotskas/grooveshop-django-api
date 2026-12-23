@@ -23,6 +23,7 @@ from order.inventory.reservations import StockReservations
 from order.models.order import (
     Order,
 )
+from order.payments.cart_clear import UNITS_BROUGHT_KEY
 from order.payments.unpaid_orders import (
     payment_undecided,
     unpaid_orders_of_cart,
@@ -64,7 +65,8 @@ class SameCheckout:
         The order takes the repeat's own consent and browser data, language
         and accepted legal texts while nothing was paid: they are the buyer's
         latest. The cart's stock holds are released, since the order has its
-        units.
+        units. What a merge recorded of the lines the order's cart still held
+        (``UNITS_BROUGHT_KEY``) is dropped in every payment state.
         """
         if PaySettlement(pay_way.settlement) != PaySettlement.ONLINE:
             return None
@@ -108,6 +110,11 @@ class SameCheckout:
             # at sign-in): one new order takes the place of them all.
             return None
         StockReservations.reserve_cart_stock(cart, {})
+        # The cart holds the order's lines, whatever it brought when it was
+        # joined with another: the settlement takes them all.
+        snapshot = order.metadata["cart_snapshot"]
+        if snapshot.pop(UNITS_BROUGHT_KEY, None) is not None:
+            order.save(update_fields=["metadata"])
         if payment_undecided(order):
             meta = CheckoutOrderFields._sanitise_meta_context(meta_context)
             if meta:

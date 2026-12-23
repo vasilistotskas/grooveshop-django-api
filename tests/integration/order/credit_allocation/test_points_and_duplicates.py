@@ -34,6 +34,8 @@ from order.models.refund_attempt import (
 )
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.overcharge import Overcharge
+from order.refunds.booking import RefundBooking
+from order.refunds.payout import RefundPayout
 from order.refunds.service import RefundService
 from order.tasks.periodic import allocate_credit_sources
 from tests.integration.order.credit_allocation.support import (
@@ -104,7 +106,7 @@ class TestPointsOweNoCredit:
             kind=RefundAttemptKind.STORED_VALUE,
             amount=eur("10.00"),
         )
-        RefundService._return_stored_value(order, attempt, "points back")
+        RefundPayout._return_stored_value(order, attempt, "points back")
 
         # 10.00 of points are back; the 90.00 that was paid is still held.
         assert not fully_refunded_before_receipt(order)
@@ -143,7 +145,7 @@ class TestADuplicatePaymentOwesNoCredit:
         with mydata_enabled(), FakeAade():
             registered_receipt_of(order)
             duplicate = duplicate_payment(order)
-            row, _ = RefundService.book_refund(
+            row, _ = RefundBooking.book_refund(
                 order,
                 charge=duplicate,
                 amount=eur("100.00"),
@@ -174,13 +176,13 @@ class TestTheExcessIsReadAtTheSourcesOwnMoment:
             registered_receipt_of(order)
             duplicate = duplicate_payment(order)
             # The duplicate is paid back, then 50.00 of the sale.
-            first, _ = RefundService.book_refund(
+            first, _ = RefundBooking.book_refund(
                 order,
                 charge=duplicate,
                 amount=eur("100.00"),
                 reference="re_dup",
             )
-            second, _ = RefundService.book_refund(
+            second, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("50.00"), reference="re_50"
             )
             CreditAllocation.objects.all().delete()
@@ -208,14 +210,14 @@ class TestASettledClaimKeepsItsExcessWhereverItsRowFalls:
             # The claim takes the duplicate (a zero row), then a dashboard
             # refund of the sale is booked while it is still PENDING.
             claim = pending_claim(order, "100.00")
-            row, _ = RefundService.book_refund(
+            row, _ = RefundBooking.book_refund(
                 order, charge=charge, amount=eur("60.00"), reference="re_60"
             )
             assert not credit_records.is_allocated(refund=row)
 
             # The claim settles: its refund row is written AFTER the
             # dashboard refund, and the claim is no longer live.
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=claim.charge,
                 amount=eur("100.00"),
@@ -257,7 +259,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
         )
         with mydata_enabled(auto_submit=False), FakeAade():
             with FakeStripeRefunds() as api:
-                RefundService.book_refund(
+                RefundBooking.book_refund(
                     order,
                     charge=charge,
                     amount=eur("80.00"),
@@ -273,17 +275,17 @@ class TestASourceOwesTheSameWheneverItIsDecided:
                     provider="stripe",
                     reference="pi_d",
                 )
-                RefundService.book_refund(
+                RefundBooking.book_refund(
                     order, charge=dup, amount=eur("50.00"), reference="re_dup"
                 )
-                RefundService.book_refund_reversal(
+                RefundBooking.book_refund_reversal(
                     order,
                     charge=charge,
                     amount=eur("70.00"),
                     reference="re_80",
                 )
                 order.refresh_from_db()
-                RefundService.book_share(
+                RefundBooking.book_share(
                     order, claim, claim.amount, "re_c", claim.reason
                 )
                 allocate_credit_sources()
@@ -317,7 +319,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
                 provider="stripe",
                 reference="pi_d",
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=dup, amount=eur("100.00"), reference="re_dup"
             )
             decide_chargebacks(order.id, goods_returned=True, user=staff)
@@ -349,7 +351,7 @@ class TestASourceOwesTheSameWheneverItIsDecided:
                 provider="stripe",
                 reference="pi_d",
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=dup, amount=eur("100.00"), reference="re_dup"
             )
             decide_chargebacks(order.id, goods_returned=False, user=staff)

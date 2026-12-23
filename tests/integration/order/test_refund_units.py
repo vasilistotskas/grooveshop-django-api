@@ -27,6 +27,7 @@ from order.exceptions import PaymentError
 from order.models import CreditAllocation, OrderWithdrawal
 from order.models.refund_attempt import RefundAttempt, RefundAttemptStatus
 from order.refunds import refund_reconciliation
+from order.refunds.booking import RefundBooking
 from order.refunds.refund_lines import (
     NO_UNITS,
     paid_units,
@@ -223,7 +224,7 @@ def _claim(order, item, units, withdrawal=None) -> list[RefundAttempt]:
 
 def _settle(*shares: RefundAttempt) -> None:
     for share in shares:
-        RefundService.book_share(
+        RefundBooking.book_share(
             share.order, share, share.amount, f"re_{uuid4().hex}", ""
         )
 
@@ -441,7 +442,7 @@ class TestARefundKeepsItsUnits:
         refund = order.payment_transactions.get(
             kind=PaymentTransactionKind.REFUND, amount=Money("5.00", "EUR")
         )
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order,
             charge=refund.charge,
             amount=refund.amount,
@@ -617,7 +618,7 @@ class TestARefundKeepsItsUnits:
             kind=PaymentTransactionKind.REFUND
         )
 
-        RefundService.book_refund_reversal(
+        RefundBooking.book_refund_reversal(
             order,
             charge=refund.charge,
             amount=Money("12.00", "EUR"),

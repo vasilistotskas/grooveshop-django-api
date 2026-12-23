@@ -16,7 +16,7 @@ from djmoney.money import Money
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models.history import OrderHistory
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from order.models.viva_webhook_event import VivaWebhookEvent
@@ -197,7 +197,7 @@ class TestVivaReversalWebhook:
         )
 
         with viva:
-            OrderLifecycleService.cancel_order(order, reason="changed mind")
+            OrderCancellation.cancel_order(order, reason="changed mind")
             assert len(refunded_signals) == 1
             deliver_reversal(refund_id=in_app_refund)
 

@@ -43,6 +43,7 @@ from order.payments.payment_ledger import (
 )
 from order.payments.stored_value import StoredValues
 from order.refunds import refund_reconciliation
+from order.refunds.booking import RefundBooking
 from order.refunds.refund_lines import (
     NO_UNITS,
     held_shipping,
@@ -200,7 +201,7 @@ class State:
                 return
             c, left = options[int(b * len(options)) % len(options)]
             amt = fraction_of(left, a)
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=c,
                 amount=as_money(amt),
@@ -235,7 +236,7 @@ class State:
                 .exists()
             )
             self.stands.setdefault(r.provider_reference, []).append(had_credit)
-            RefundService.book_refund_reversal(
+            RefundBooking.book_refund_reversal(
                 order,
                 charge=r.charge,
                 amount=as_money(amt),
@@ -501,11 +502,11 @@ class State:
     def resolve(self, att, how):
         order = self.o()
         if how == "settle_rec":
-            RefundService.book_share(
+            RefundBooking.book_share(
                 order, att, att.amount, f"re_rec_{next(next_ref)}", att.reason
             )
         elif how == "settle_wh":
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order,
                 charge=att.charge,
                 amount=att.amount,

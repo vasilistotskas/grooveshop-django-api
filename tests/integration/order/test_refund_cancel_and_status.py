@@ -31,6 +31,7 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import RefundOutstandingError
 from order.factories import OrderFactory, PaymentTransactionFactory
+from order.lifecycle.cancel import OrderCancellation
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.item import OrderItem
@@ -85,7 +86,7 @@ class TestACancelRefundsWhatIsStillRefundable:
         order.refresh_from_db()
 
         with FakeStripeRefunds() as stripe_api:
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="changed mind", customer_initiated=False
             )
 
@@ -106,7 +107,7 @@ class TestACancelRefundsWhatIsStillRefundable:
         )
 
         with FakeStripeRefunds() as stripe_api:
-            _canceled, refund_info = OrderLifecycleService.cancel_order(
+            _canceled, refund_info = OrderCancellation.cancel_order(
                 order, customer_initiated=False
             )
 
@@ -129,7 +130,7 @@ class TestADisputeHoldsTheRefundOfACancel:
         order = self._disputed()
 
         with FakeStripeRefunds() as stripe_api:
-            canceled, refund_info = OrderLifecycleService.cancel_order(
+            canceled, refund_info = OrderCancellation.cancel_order(
                 order, reason="fraud", customer_initiated=False
             )
 

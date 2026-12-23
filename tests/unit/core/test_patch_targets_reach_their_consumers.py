@@ -240,10 +240,7 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
     (
         "tests/integration/order/test_foreign_currency_payment.py",
         "order.payments.payment.registered_provider_codes",
-    ): (
-        "giftcard.serializers",
-        "order.refunds.service",
-    ),
+    ): ("giftcard.serializers",),
     (
         "tests/integration/order/test_one_checkout_total.py",
         "tenant.credentials.stripe_credentials",

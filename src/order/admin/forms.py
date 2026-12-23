@@ -37,6 +37,7 @@ from order.payments.payment_ledger import (
     is_cash_collection,
 )
 from order.payments.stored_value import StoredValues
+from order.refunds.claim import RefundClaim
 from order.refunds.refund_lines import (
     NO_UNITS,
     held_shipping,
@@ -45,7 +46,7 @@ from order.refunds.refund_lines import (
     plan_pieces,
     statement_refund_room,
 )
-from order.refunds.service import RefundService
+from order.refunds.resume import RefundResume
 
 #: The choice of the statement select that says the units are for no
 #: statement.
@@ -319,7 +320,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
     def _offer_stalled(self) -> None:
         """A gift card and points return of a bare amount that stopped
         before it finished is finished by refunding its own amount, so that
-        is the amount offered (``RefundService._attempts_to_resume``). The
+        is the amount offered (``RefundResume._attempts_to_resume``). The
         shares of a refund by lines are finished by retrying the request
         (``_offer_retry``), never by an amount."""
         stalled = (
@@ -353,7 +354,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
         # Offered only where the locked path would resume it: an overdue
         # attempt and cash are never called again, so staff are pointed to
         # the reason instead.
-        why = RefundService.unresumable_reason(self.pending.shares)
+        why = RefundResume.unresumable_reason(self.pending.shares)
         retry = self.fields["retry_pending"]
         if why is not None:
             retry.disabled = True
@@ -638,7 +639,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
             and amount is not None
             and "repayment_reference" in self.fields
             and not cleaned.get("repayment_reference")
-            and RefundService.asks_repayment_reference(
+            and RefundClaim.asks_repayment_reference(
                 self.order,
                 Money(amount, self.order.amount_due.currency),
                 by_lines=by_lines,

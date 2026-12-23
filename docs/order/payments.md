@@ -367,7 +367,7 @@ row to free its credit.
   Stripe redelivers it): the payment's own event may still be on its way.
 - Whatever the ledger records fires `order_refunded.send` with that row's
   `amount`, partial refunds included ([§7.2](refund-execution.md)). A refund a
-  webhook reports is announced by `RefundService.announce_reported_refund`
+  webhook reports is announced by `RefundBooking.announce_reported_refund`
   (the payment history entry, then the signal), the same call the Viva
   reversal makes.
 - `Order.status` is NOT auto-mutated (REFUNDED requires RETURNED first per the
@@ -388,7 +388,7 @@ move to `failed` later, the money returning to the merchant's Stripe balance,
 and the merchant must pay the customer another way: docs.stripe.com/refunds).
 
 - The ledger counted the refund when it was accepted, so the handler writes ONE
-  `REFUND_REVERSAL` row (`RefundService.book_refund_reversal`, writing it
+  `REFUND_REVERSAL` row (`RefundBooking.book_refund_reversal`, writing it
   through `LedgerEntries.record_refund_reversal`) keyed on the
   refund id: the three event types and redeliveries book it once. It is capped
   at what the ledger holds as refunded on that charge, and a refund the ledger

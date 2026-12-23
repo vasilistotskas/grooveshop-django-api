@@ -51,7 +51,7 @@ from order.models import (
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
 from order.payments.payment_ledger import PaymentLedger
-from order.refunds.service import RefundService
+from order.refunds.booking import RefundBooking
 from order.tasks.mydata import (
     send_invoice_to_mydata,
 )
@@ -161,7 +161,7 @@ class TestGoodsReturnedCreditsTheReceipt:
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("40.00"), reference="re_1"
             )
             create_pending_credits(order.id)
@@ -185,7 +185,7 @@ class TestGoodsReturnedCreditsTheReceipt:
             charge = order.payment_transactions.get(
                 kind=PaymentTransactionKind.CHARGE
             )
-            RefundService.book_refund(
+            RefundBooking.book_refund(
                 order, charge=charge, amount=eur("100.00"), reference="re_1"
             )
             create_pending_credits(order.id)

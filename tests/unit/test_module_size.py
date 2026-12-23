@@ -8,12 +8,6 @@ follows the module it tests), or it says in its docstring why it is one
 unit, in a paragraph that starts ``One unit:`` (a data catalogue, one
 model, one list of settings). Migrations are generated, never written by
 hand, so they are not measured.
-
-``_WAITING`` lists the modules over the limit on the day this test was
-written, each waiting for its #976 split. It only shrinks: the PR that
-splits a module, or gives it its ``One unit:`` paragraph, deletes its
-line, and an entry that no longer applies fails until it is deleted.
-Never add one.
 """
 
 from __future__ import annotations
@@ -26,13 +20,6 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ROOTS = ("src", "tests", "tests_mt")
 MAX_LINES = 1000
 ONE_UNIT = "One unit:"
-
-_WAITING = frozenset(
-    {
-        "src/order/lifecycle/service.py",
-        "src/order/refunds/service.py",
-    }
-)
 
 
 def _modules() -> list[Path]:
@@ -65,17 +52,9 @@ def _over_the_limit() -> set[str]:
 
 
 def test_no_module_is_over_the_limit_without_a_reason():
-    unexplained = sorted(_over_the_limit() - _WAITING)
+    unexplained = sorted(_over_the_limit())
     assert not unexplained, (
         f"Over {MAX_LINES} lines: split it by responsibility, or say why it "
         f"is one unit in a docstring paragraph starting {ONE_UNIT!r}: "
         f"{unexplained}"
-    )
-
-
-def test_the_waiting_list_only_holds_modules_still_waiting():
-    settled = sorted(_WAITING - _over_the_limit())
-    assert not settled, (
-        f"No longer over the limit, or now explained: delete from _WAITING: "
-        f"{settled}"
     )

@@ -12,7 +12,7 @@ from order.checkout.service import CheckoutService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import InvalidOrderDataError
 from order.inventory.reservations import StockReservations
-from order.lifecycle.service import OrderLifecycleService
+from order.lifecycle.cancel import OrderCancellation
 from order.models import Order, OrderItem
 from order.models.stock_log import StockLog
 from order.payments.service import PaymentSettlementService
@@ -284,7 +284,7 @@ class TestTransactionFailuresRollbackCompletely:
                 with pytest.raises(
                     Exception, match="Order status update failed"
                 ):
-                    OrderLifecycleService.cancel_order(
+                    OrderCancellation.cancel_order(
                         order, reason="Test cancellation"
                     )
 
@@ -355,7 +355,7 @@ class TestTransactionFailuresRollbackCompletely:
             side_effect=Exception("Stock increment failed"),
         ):
             # Service should NOT raise - it logs the error and continues
-            _canceled_order, _refund_info = OrderLifecycleService.cancel_order(
+            _canceled_order, _refund_info = OrderCancellation.cancel_order(
                 order, reason="Test cancellation", refund_payment=False
             )
 

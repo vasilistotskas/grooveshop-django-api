@@ -215,7 +215,7 @@ from tests.utils.emails import open_email_gates  # noqa: E402, F401
 
 migration_seed.connect()
 
-# ``--store-durations`` (CI's per-shard ``.test_durations``) drops a
+# ``--store-durations`` (what CI's shards are split from) drops a
 # setup or teardown only above 10 minutes. Creating an xdist worker's
 # test database takes 4-5 on a runner and is billed to whichever test
 # that worker runs first, so a trivial unit test was recorded at ~250 s

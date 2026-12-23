@@ -5,10 +5,9 @@ repos:
     hooks:
       - id: check-yaml
       - id: end-of-file-fixer
-        # Generated files, written without a final newline by their
-        # generators (the Tailwind build; pytest-split and
-        # .github/scripts/merge_test_durations.py), never edited by hand.
-        exclude: ^(src/static/css/styles\.css|\.test_durations)$|^tests/integration/emails/golden/
+        # Generated, written without a final newline by the Tailwind
+        # build, never edited by hand.
+        exclude: ^src/static/css/styles\.css$|^tests/integration/emails/golden/
       - id: trailing-whitespace
         # The golden email fixtures are the render's own bytes
         # (tests/utils/golden.py writes them with write_bytes), so the

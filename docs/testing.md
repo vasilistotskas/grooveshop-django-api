@@ -53,11 +53,4 @@ Building the schemas is nearly all of the lane's time: each is a full migration 
 
 **What to run before pushing.** A small PR runs the static gates (`ruff check`, `ruff format`, `ty check`, `lint-imports`) and the tests of the code it touched; CI runs the full suite on the pull request (a docs-only pull request runs only change detection and the `CI Gate` check, the one check branch protection requires; see the CI/CD section of `AGENTS.md`). A full local run is for a wide change (settings, a `conftest.py`, a shared base class, moved code) or for when CI is unavailable, and it needs its own `DB_NAME` beside any other session (above).
 
-**Refreshing `.test_durations`.** pytest-split cuts the suite into the CI shards from the committed `.test_durations`, and a test missing from it is weighted at the average. The timings come from CI, never from a local run (a developer machine's timings do not predict the CI runners'): each shard records the tests it ran and uploads `test-durations-shard-<n>`, and the Coverage Gate job merges them into one artifact, `test-durations`. To refresh, take a green pull_request run of the code as it is now and commit its file:
-
-```bash
-gh run download <run id> --name test-durations --dir /tmp/durations
-cp /tmp/durations/test-durations.json .test_durations
-```
-
-(`python .github/scripts/merge_test_durations.py --run-id <run id>` does the same from the per-shard artifacts.) Refresh after a change that moves every test's cost (the worker count, how the database is built) and when the "Run Tests (shard)" steps of one run differ by more than about 20%. A shard cannot be shorter than its longest file, since `--dist loadfile` keeps a file on one worker: when one shard stays slow after a refresh, look at that file, not at the split. Changing the shard count means changing the matrix, `--splits` and the merge step's `--shards` in `ci.yml` together.
+**CI balances its shards by itself** from the times its own newest runs recorded; there is no file to refresh ([`docs/ci.md`](ci.md#how-the-shards-are-balanced)).

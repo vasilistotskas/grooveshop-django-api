@@ -97,10 +97,12 @@ _WORKFLOW = yaml.safe_load(
 _JOBS = _WORKFLOW["jobs"]
 # ``coverage-figures`` and ``coverage-badge`` run after the tests, on a
 # push to ``main`` only, like ``release``: they draw the README badge and
-# gate nothing.
+# gate nothing. ``test-durations`` tests no code: ``testing`` needs it, so
+# when it fails the shards are skipped and the gate is red for that.
 _GATE_EXEMPT = {
     "changes",
     "tested-in-pr",
+    "test-durations",
     "gate",
     "release",
     "coverage-figures",
@@ -143,7 +145,7 @@ def test_every_job_that_tests_code_is_skipped_on_a_docs_only_change():
     coverage badge.
     ``coverage`` is skipped with ``testing``, which it needs.
     """
-    for name in set(_JOBS) - _GATE_EXEMPT:
+    for name in set(_JOBS) - _GATE_EXEMPT | {"test-durations"}:
         assert _skipped_with_the_change_detection(name), name
 
 

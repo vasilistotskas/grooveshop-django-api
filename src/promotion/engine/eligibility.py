@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
+from django.db.models import Q
 from django.utils import timezone
 
-from core.utils.customer import customer_mailboxes, customer_q
 from core.utils.email import fold_mailbox
 from order.closed_unpaid import closed_unpaid_q
 from order.models.order import Order
@@ -148,7 +148,7 @@ def check_eligibility(
             return str(CouponRejectionReason.MINIMUM_NOT_MET)
 
     if promotion.first_order_only:
-        identity = customer_q(user, email)
+        identity = _identity_q(user, email)
         if identity is not None:
             has_orders = (
                 Order.objects.filter(identity)
@@ -177,7 +177,7 @@ def check_eligibility(
         return str(CouponRejectionReason.USAGE_LIMIT_REACHED)
 
     if promotion.usage_limit_per_customer is not None:
-        identity = customer_q(user, email)
+        identity = _identity_q(user, email)
         used = (
             PromotionRedemption.objects.counted(without=replaceable.ids)
             .filter(identity, promotion=promotion)
@@ -201,6 +201,55 @@ def check_eligibility(
     return None
 
 
+def _identity_q(
+    user,
+    email: str | None,
+    *,
+    user_field: str = "user",
+    email_field: str = "email",
+):
+    """Match rows belonging to this shopper, by account OR by email.
+
+    Both signals have to be UNIONED, never chosen between. A guest
+    checkout writes `user=None, email=...`, and the account is set on
+    that row only once an account verifies the address
+    (`order.guest_claim`); a guest order placed after that, or one whose
+    shopper never verified, keeps `user=None`. So a check that looks
+    only at `user=` once someone is authenticated cannot see their own
+    guest history, and `first_order_only` and
+    `usage_limit_per_customer` each hand the discount out a second
+    time. `_is_code_owner` below already unions the two; these were
+    the sites that branched instead.
+
+    Returns None when the shopper is anonymous and no email is known
+    yet, so callers take their own "identity unknown" branch rather
+    than silently matching everything.
+    """
+    authenticated = user is not None and getattr(
+        user, "is_authenticated", False
+    )
+    emails = set()
+    if authenticated and user.email:
+        emails.add(fold_mailbox(user.email))
+    if email:
+        emails.add(fold_mailbox(email))
+
+    clauses = []
+    if authenticated:
+        clauses.append(Q(**{user_field: user}))
+    clauses.extend(
+        Q(**{f"{email_field}__same_mailbox": address})
+        for address in sorted(emails)
+    )
+    if not clauses:
+        return None
+
+    predicate = clauses[0]
+    for extra in clauses[1:]:
+        predicate |= extra
+    return predicate
+
+
 def _is_code_owner(code: PromotionCode, user, email: str) -> bool:
     """Whether the acting customer is the assignee of a personal
     coupon. Unknown identity at the anonymous cart stage is
@@ -209,7 +258,11 @@ def _is_code_owner(code: PromotionCode, user, email: str) -> bool:
     authenticated = user is not None and getattr(
         user, "is_authenticated", False
     )
-    identity_emails = customer_mailboxes(user, email)
+    identity_emails = set()
+    if authenticated and user.email:
+        identity_emails.add(fold_mailbox(user.email))
+    if email:
+        identity_emails.add(fold_mailbox(email))
 
     if not authenticated and not identity_emails:
         return True

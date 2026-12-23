@@ -147,8 +147,9 @@ class OrderDetailSerializer(OrderSerializer):
         read_only=True,
         help_text=(
             "True when the customer has no earlier non-canceled order: "
-            "for an account's order, the account's orders and those of "
-            "its email; for a guest's, the guest orders of its email. "
+            "for an account's order, the account's orders and, once the "
+            "account verified its email, the guest orders of that email; "
+            "for a guest's, the guest orders of its email. "
             "Feeds the ``new_customer`` parameter of the Google Ads "
             "purchase conversion, which Google asks to be calculated "
             "rather than hardcoded."

@@ -169,11 +169,11 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 5,
         "description": (
             "How many online-payment orders still waiting for their "
-            "payment one customer (their account and their email "
-            "address together) can have at once. Each holds its stock "
-            "until it is paid or auto-canceled "
-            "(ORDER_ONLINE_PAYMENT_HOLD_MINUTES), so this bounds the stock "
-            "a customer can lock without paying. 0 turns the limit off."
+            "payment one customer (the account, or the email for a "
+            "guest) can have at once. Each holds its stock until it is "
+            "paid or auto-canceled (ORDER_ONLINE_PAYMENT_HOLD_MINUTES), so "
+            "this bounds the stock a customer can lock without paying. "
+            "0 turns the limit off."
         ),
     },
     {

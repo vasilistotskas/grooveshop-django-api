@@ -40608,6 +40608,14 @@ components:
         userHasLiked:
           type: boolean
           readOnly: true
+        videos:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogPostVideo'
+          readOnly: true
+          description: Τα βίντεο YouTube που ενσωματώνει το κείμενο, με τη σειρά που
+            βρίσκονται σε αυτό, στη γλώσσα που ζητήθηκε. Κάθε βίντεο αναφέρεται μία
+            φορά. Ένα βίντεο του οποίου τα στοιχεία δεν είναι γνωστά παραλείπεται.
       required:
       - author
       - category
@@ -40629,6 +40637,7 @@ components:
       - updatedAt
       - userHasLiked
       - uuid
+      - videos
       - viewCount
     BlogPostFeed:
       type: object
@@ -40801,6 +40810,49 @@ components:
       - slug
       - subtitle
       - title
+    BlogPostVideo:
+      type: object
+      description: |-
+        A video a post embeds, as a search engine is told about it
+        (schema.org ``VideoObject``).
+      properties:
+        videoId:
+          type: string
+          readOnly: true
+          title: ID βίντεο YouTube
+        name:
+          type: string
+          readOnly: true
+          title: Όνομα
+        description:
+          type: string
+          readOnly: true
+          title: Περιγραφή
+        thumbnailUrl:
+          type: string
+          format: uri
+          readOnly: true
+          title: URL μικρογραφίας
+        uploadDate:
+          type: string
+          format: date-time
+          readOnly: true
+        duration:
+          type: string
+          readOnly: true
+          title: Διάρκεια
+        embedUrl:
+          type: string
+          format: uri
+          readOnly: true
+      required:
+      - description
+      - duration
+      - embedUrl
+      - name
+      - thumbnailUrl
+      - uploadDate
+      - videoId
     BlogPostWriteRequest:
       type: object
       description: Serializer that saves :class:`TranslatedFieldsField` automatically.

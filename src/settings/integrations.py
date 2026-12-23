@@ -14,6 +14,18 @@ INDEXNOW_ENDPOINT = getenv(
 )
 INDEXNOW_TIMEOUT_SECONDS = int(getenv("INDEXNOW_TIMEOUT_SECONDS", "15"))
 
+# YouTube Data API (``blog.youtube``, docs/blog-videos.md): the platform's one
+# key, for every store. Empty: no video details are fetched, and a post lists
+# no videos.
+YOUTUBE_DATA_API_KEY = getenv("YOUTUBE_DATA_API_KEY", "")
+YOUTUBE_DATA_API_TIMEOUT_SECONDS = int(
+    getenv("YOUTUBE_DATA_API_TIMEOUT_SECONDS", "15")
+)
+# Not an environment variable: YouTube's developer policies (III.E.4) let the
+# details be stored for 30 days. A day less for the daily purge that applies
+# it, and another for a run that is missed.
+YOUTUBE_DETAILS_MAX_AGE_DAYS = 28
+
 # PAYMENT SETTINGS
 # Stripe Configuration (dj-stripe format)
 # NOTE: there is deliberately NO STRIPE_LIVE_SECRET_KEY /

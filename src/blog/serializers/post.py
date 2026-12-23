@@ -18,7 +18,9 @@ from blog.models.tag import BlogTag
 from blog.serializers.author import BlogAuthorDetailSerializer
 from blog.serializers.category import BlogPostCategorySerializer
 from blog.serializers.tag import BlogTagDetailSerializer
+from blog.serializers.video import BlogPostVideoSerializer
 from blog.utils import calculate_reading_time
+from blog.youtube import videos_of
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
@@ -200,12 +202,20 @@ class BlogPostDetailSerializer(BlogPostSerializer):
     category = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
     user_has_liked = serializers.SerializerMethodField()
+    videos = serializers.SerializerMethodField(
+        help_text=_(
+            "The YouTube videos the body embeds, in the order they stand in "
+            "it, in the language asked for. Each video is listed once. A "
+            "video whose details are not known is left out."
+        )
+    )
 
     class Meta(BlogPostSerializer.Meta):
         fields = (
             *BlogPostSerializer.Meta.fields,
             "likes",
             "user_has_liked",
+            "videos",
         )
         read_only_fields = (
             *BlogPostSerializer.Meta.read_only_fields,
@@ -243,6 +253,12 @@ class BlogPostDetailSerializer(BlogPostSerializer):
         if request and request.user.is_authenticated:
             return obj.likes.filter(id=request.user.id).exists()
         return False
+
+    @extend_schema_field(BlogPostVideoSerializer(many=True))
+    def get_videos(self, obj: BlogPost):
+        return BlogPostVideoSerializer(
+            videos_of(obj), many=True, context=self.context
+        ).data
 
 
 class BlogPostWriteSerializer(

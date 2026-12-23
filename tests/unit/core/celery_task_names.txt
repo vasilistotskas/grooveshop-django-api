@@ -7,6 +7,9 @@ agent.tasks.purge_expired_agent_changes
 agent.tasks.purge_expired_agent_order_events
 b2b.tasks.send_admin_new_business_profile_email
 b2b.tasks.send_business_profile_status_email
+blog.tasks.fetch_new_youtube_videos
+blog.tasks.purge_expired_youtube_videos
+blog.tasks.refresh_youtube_videos
 builder.tasks.purge_expired_preview_links
 builder.tasks.run_due_publishes
 cart.tasks.purge_ended_checkout_visits
@@ -207,6 +210,7 @@ tenant.tasks.fanout_purge_expired_google_ads_dm_event_logs
 tenant.tasks.fanout_purge_expired_meta_capi_event_logs
 tenant.tasks.fanout_purge_expired_pending_payment_fees
 tenant.tasks.fanout_purge_expired_recommendation_events
+tenant.tasks.fanout_purge_expired_youtube_videos
 tenant.tasks.fanout_purge_unconfirmed_guest_alerts
 tenant.tasks.fanout_purge_unconfirmed_guest_subscriptions
 tenant.tasks.fanout_purge_unreferenced_files
@@ -216,6 +220,7 @@ tenant.tasks.fanout_reconcile_acs_cod_payouts
 tenant.tasks.fanout_reconcile_pending_refunds
 tenant.tasks.fanout_reevaluate_price_episodes
 tenant.tasks.fanout_refresh_stats_snapshots
+tenant.tasks.fanout_refresh_youtube_videos
 tenant.tasks.fanout_reindex_offer_window_changes
 tenant.tasks.fanout_release_due_publications
 tenant.tasks.fanout_remove_profile_photos

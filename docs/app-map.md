@@ -126,8 +126,8 @@ secrets), `src/tenant/provisioning.py`, `src/tenant/lifecycle.py`,
 `src/tenant/billing.py`, `src/tenant/cache.py` (`make_tenant_key`,
 `tenant_resolve_key`), `src/tenant/celery.py` (`TenantTask`,
 `run_for_all_tenants`, `dispatch_on_commit`), `src/tenant/tasks.py`
-(the beat fan-outs, a carrier's own excepted: those are in its app's
-`tasks.py` under their `tenant.tasks.fanout_*` names; the health monitor
+(the beat fan-outs, a carrier's own and the blog videos' excepted: those
+are in their app's `tasks.py` under their `tenant.tasks.fanout_*` names; the health monitor
 and the scheduled backup, which alert the operators through
 `src/tenant/emails.py`), `src/tenant/features.py` (`STORE_FEATURES`, the
 store feature table) and `src/tenant/customer_accounts.py` (a store
@@ -322,7 +322,9 @@ Read `docs/cart-agent-token.md` for the token,
 `BlogPost`, `BlogCategory` (MPTT), `BlogAuthor`, `BlogComment` and
 `BlogTag` under `src/blog/models/`, views per model under
 `src/blog/views/`. Indexed in Meilisearch beside the products. Read
-`docs/blog-related-posts.md`. A category's `icon` is one of the page
+`docs/blog-related-posts.md`, and `docs/blog-videos.md` for `YouTubeVideo`,
+the details of the YouTube videos the posts embed (`src/blog/youtube.py`).
+A category's `icon` is one of the page
 builder's icons, checked against the store's catalogue (`src/blog/icons.py`,
 `docs/builder/documents.md`). A category's translations also hold the SEO
 set (`seo_title`, `seo_description`, `seo_keywords`) and two rich texts,

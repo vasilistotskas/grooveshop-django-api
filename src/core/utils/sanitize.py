@@ -44,24 +44,18 @@ import re
 from collections import Counter
 from collections.abc import Mapping
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urljoin
 
 import nh3
+
+from core.utils.embeds import YOUTUBE_EMBED_ORIGINS, url_origin
 
 # Origins an embedded ``<iframe>`` may point at: the players TinyMCE's
 # ``media`` plugin emits for a pasted YouTube or Vimeo link. Must match
 # ``EMBED_IFRAME_ORIGINS`` in the storefront's ``shared/utils/embeds.ts``,
 # which re-sanitises the same markup and lists these origins in the CSP
 # ``frame-src``.
-EMBED_IFRAME_ORIGINS = frozenset(
-    {
-        # ``youtube-nocookie`` is what TinyMCE emits in privacy-enhanced
-        # mode, so both are needed or embeds depend on an editor toggle.
-        "https://www.youtube.com",
-        "https://www.youtube-nocookie.com",
-        "https://player.vimeo.com",
-    }
-)
+EMBED_IFRAME_ORIGINS = YOUTUBE_EMBED_ORIGINS | {"https://player.vimeo.com"}
 
 # The real pixel size of an uploaded image, written on save by
 # ``core.utils.rich_text_images`` and read by the storefront. Allowed
@@ -185,15 +179,8 @@ _SET_ATTRIBUTES = {"a": {"rel": "noopener noreferrer"}}
 
 
 def is_allowed_embed_url(src: str) -> bool:
-    """True when ``src`` is an absolute https URL on an embed origin.
-
-    Compares the parsed origin, never a substring: ``youtube.com`` in
-    ``https://youtube.com.evil.example/`` or in a query string must not
-    pass. A ``netloc`` carrying userinfo (``https://www.youtube.com@evil``)
-    cannot equal a listed origin either.
-    """
-    parts = urlsplit(src.strip())
-    return f"{parts.scheme}://{parts.netloc.lower()}" in EMBED_IFRAME_ORIGINS
+    """True when ``src`` is an absolute https URL on an embed origin."""
+    return url_origin(src) in EMBED_IFRAME_ORIGINS
 
 
 # Declarations a stored ``style`` never keeps:

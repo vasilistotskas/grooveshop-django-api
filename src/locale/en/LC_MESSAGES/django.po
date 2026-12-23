@@ -5043,6 +5043,9 @@ msgstr "Duplicate never-translate term."
 msgid "Duplicate the promotion"
 msgstr "Duplicate the promotion"
 
+msgid "Duration"
+msgstr "Duration"
+
 msgid "Duration (ms)"
 msgstr "Duration (ms)"
 
@@ -5763,6 +5766,9 @@ msgstr "Feeds the learning loop. Leave impression_id out of an impression: the r
 
 msgid "Fees"
 msgstr "Fees"
+
+msgid "Fetched at"
+msgstr "Fetched at"
 
 msgid "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 msgstr "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
@@ -16195,6 +16201,9 @@ msgstr "The VAT on the invoice, kept for your accountant."
 msgid "The Viva Wallet and Stripe credentials on each tenant are the merchant's own accounts for their shoppers' checkout — unrelated to what the merchant owes the platform. Stripe Connect Account ID is reserved for a future platform-billing rail and is dormant today."
 msgstr "The Viva Wallet and Stripe credentials on each tenant are the merchant's own accounts for their shoppers' checkout — unrelated to what the merchant owes the platform. Stripe Connect Account ID is reserved for a future platform-billing rail and is dormant today."
 
+msgid "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
+msgstr "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
+
 msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 msgstr "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 
@@ -17828,6 +17837,9 @@ msgstr "Threshold"
 
 msgid "Thumbnail Image"
 msgstr "Thumbnail Image"
+
+msgid "Thumbnail URL"
+msgstr "Thumbnail URL"
 
 msgid "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
 msgstr "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
@@ -19948,6 +19960,15 @@ msgstr "YouTube URL"
 
 msgid "YouTube channel URL. Must use https://. Empty → link hidden in storefront footer."
 msgstr "YouTube channel URL. Must use https://. Empty → link hidden in storefront footer."
+
+msgid "YouTube video"
+msgstr "YouTube video"
+
+msgid "YouTube video ID"
+msgstr "YouTube video ID"
+
+msgid "YouTube videos"
+msgstr "YouTube videos"
 
 #, python-format
 msgid "Your %(plan)s plan term ended on %(date)s. Your store is still running, but not for long."

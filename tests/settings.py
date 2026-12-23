@@ -56,6 +56,9 @@ _PINNED_ENVIRONMENT = {
     # the nightly dump is in ``CELERY_BEAT_SCHEDULE``; an ``.env`` copied
     # from staging would otherwise turn the dump off for the whole suite.
     "DATABASE_BACKUPS_ENABLED": "True",
+    # What CI has. With a key from ``.env``, every test that saves a post
+    # with a video would call YouTube. A test of the fetch sets its own.
+    "YOUTUBE_DATA_API_KEY": "",
 }
 environ.update(_PINNED_ENVIRONMENT)
 

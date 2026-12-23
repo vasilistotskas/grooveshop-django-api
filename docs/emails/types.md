@@ -351,8 +351,9 @@ the store's schema and the alert's uuid, and lasts the newsletter's week
 token or an alert no longer pending). Confirming activates the alert and is
 fresh consent from the address's own inbox: it lifts the address's opt-out
 of THAT alert's type only, through `set_address_preferences` (a `*` row
-excepts it), which clears the flag of the account that has the address, if any. Pending alerts whose link
-has expired are deleted daily (`purge-unconfirmed-guest-alerts`, every
+excepts it). The `marketing_opted_out_at` of the account that has the
+address, if any, is cleared only when no marketing type is declined any
+more. Pending alerts whose link has expired are deleted daily (`purge-unconfirmed-guest-alerts`, every
 store including suspended ones).
 
 A task treats a skip by what it protects. An alert, a delivery or a

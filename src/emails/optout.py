@@ -142,18 +142,16 @@ def _record(
     """The row that stops all of *type_key*. One that let some types through
     is replaced: declining again is a new choice, with a date and a source of
     its own, and it covers those types too."""
-    held = (
-        EmailOptOut.objects.select_for_update()
-        .filter(address_hash=hashed, type_key=type_key)
-        .first()
-    )
-    if held is not None:
-        if not held.except_types:
-            return held
-        held.delete()
-    row, _created = EmailOptOut.objects.get_or_create(
-        address_hash=hashed, type_key=type_key, defaults={"source": source}
-    )
+    rows = EmailOptOut.objects.select_for_update()
+    choice = {
+        "address_hash": hashed,
+        "type_key": type_key,
+        "defaults": {"source": source},
+    }
+    row, _created = rows.get_or_create(**choice)
+    if row.except_types:
+        row.delete()
+        row, _created = rows.get_or_create(**choice)
     return row
 
 

@@ -9446,6 +9446,9 @@ msgstr "Email marketing"
 msgid "Marketing emails the customer did not ask for"
 msgstr "Email marketing που δεν ζήτησε ο πελάτης"
 
+msgid "Marketing refused here"
+msgstr "Άρνηση marketing εδώ"
+
 msgid "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
 msgstr "Γενικός διακόπτης για αυτόν τον συνδυασμό (πάροχος, ζώνη, τρόπος αποστολής) — όταν είναι κλειστός, δεν εμφανίζεται στην ολοκλήρωση αγοράς, ανεξάρτητα από το ``is_active`` του παρόχου."
 
@@ -16788,6 +16791,9 @@ msgstr "Η πληρωμή από την οποία επιστρέφεται αυ
 
 msgid "The person kept this change from the editor's AI assistant."
 msgstr "Το πρόσωπο κράτησε αυτή την αλλαγή από τον βοηθό AI του Page Builder."
+
+msgid "The person refused marketing email where the store took this address: at this order's checkout, or at this account's sign-up or a checkout made with it. If the address is corrected, the refusal goes along."
+msgstr "Το άτομο αρνήθηκε τα email marketing εκεί όπου το κατάστημα πήρε αυτή τη διεύθυνση: στην ολοκλήρωση αυτής της παραγγελίας ή στην εγγραφή αυτού του λογαριασμού ή σε μια αγορά που έγινε με αυτόν. Αν η διεύθυνση διορθωθεί, η άρνηση ισχύει και για τη νέα."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."

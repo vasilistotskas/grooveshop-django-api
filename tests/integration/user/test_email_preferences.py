@@ -374,10 +374,14 @@ def test_a_refusal_for_two_addresses_takes_them_in_one_order():
     """Two orders naming the same two addresses, each its own way round,
     would otherwise wait for each other for ever."""
     taken = []
+    one, other = (
+        UserAccountFactory(email=address, num_addresses=0)
+        for address in ("a@x.gr", "b@x.gr")
+    )
     with patch.object(
         optout, "opt_out_hashed", side_effect=lambda h, *a, **k: taken.append(h)
     ):
-        for pair in (("a@x.gr", "b@x.gr"), ("b@x.gr", "a@x.gr")):
+        for pair in ((one, other), (other, one)):
             refuse_marketing_without_consent(
                 *pair, source=EmailOptOut.Source.CHECKOUT
             )
@@ -440,7 +444,7 @@ class TestAfterRefusingMailSentWithoutConsent:
     @pytest.fixture(autouse=True)
     def _refused(self, user):
         refuse_marketing_without_consent(
-            user.email, source=EmailOptOut.Source.CHECKOUT
+            user, source=EmailOptOut.Source.CHECKOUT
         )
 
     def test_the_page_shows_those_types_off_and_the_asked_for_on(self, client):
@@ -518,7 +522,7 @@ class TestAfterRefusingMailSentWithoutConsent:
         _patch(client, **{REVIEW: True})
 
         refuse_marketing_without_consent(
-            user.email, source=EmailOptOut.Source.CHECKOUT
+            user, source=EmailOptOut.Source.CHECKOUT
         )
 
         state = _state(client.get(_url()))

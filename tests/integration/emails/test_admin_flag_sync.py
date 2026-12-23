@@ -90,15 +90,22 @@ def test_a_save_that_cannot_change_the_field_keeps_the_row():
     assert EmailOptOut.objects.count() == 1
 
 
+def test_the_export_of_customers_does_not_say_which_ones_noted_a_refusal():
+    """A "no" there is no customer the store may write to."""
+    exported = model_admin()._get_exportable_fields(UserAccount._meta)
+
+    names = {field.name for field in exported}
+    assert "email" in names
+    assert "recorded_marketing_refusal" not in names
+
+
 @pytest.mark.assert_english
 def test_the_page_says_what_the_customer_refused_and_where():
     user = UserAccountFactory(num_addresses=0)
     page = model_admin()
     assert str(page.refused_marketing(user)) == "Nothing"
 
-    refuse_marketing_without_consent(
-        user.email, source=EmailOptOut.Source.CHECKOUT
-    )
+    refuse_marketing_without_consent(user, source=EmailOptOut.Source.CHECKOUT)
     row = EmailOptOut.objects.get()
 
     assert page.refused_marketing(user) == (
@@ -115,9 +122,7 @@ def test_the_page_says_what_the_customer_refused_and_where():
 @pytest.mark.assert_english
 def test_the_page_names_what_the_customer_turned_back_on():
     user = UserAccountFactory(num_addresses=0)
-    refuse_marketing_without_consent(
-        user.email, source=EmailOptOut.Source.CHECKOUT
-    )
+    refuse_marketing_without_consent(user, source=EmailOptOut.Source.CHECKOUT)
     review = registry.get("order.review_request")
     set_marketing_preferences(user.pk, choices={review.key: True})
     row = EmailOptOut.objects.get()

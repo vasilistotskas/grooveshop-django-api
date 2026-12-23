@@ -22,7 +22,7 @@ import enum
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-lazy from collections.abc import Collection, Iterable
+lazy from collections.abc import Iterable
 
 from allauth.account.models import EmailAddress
 from django.db import IntegrityError, models, transaction
@@ -42,6 +42,7 @@ from tenant.celery import dispatch_on_commit
 from user.models.account import UserAccount
 from user.models.subscription import SubscriptionTopic, UserSubscription
 lazy from user import tasks
+lazy from user.models.address_owner import AddressOwnerModel
 
 logger = logging.getLogger(__name__)
 
@@ -133,11 +134,16 @@ def opt_out_of_marketing(
 
 
 def refuse_marketing_without_consent(
-    *addresses: str, source: EmailOptOut.Source
+    *owners: AddressOwnerModel, source: EmailOptOut.Source
 ) -> None:
     """Record that a person refused, where the store collected an address of
     theirs, the marketing mail a store may send without asking first: the one
-    writer. *addresses* are the ones the store knows them by.
+    writer. *owners* are the rows that know them by an address, the account
+    before the order, each new in this transaction or locked by it.
+
+    Each row notes that the refusal is its own, also when its address refused
+    before: a correction of the address then takes it along
+    (``user.models.address_owner``).
 
     It covers every type of that kind, the later ones too, and nothing the
     person asked for: a confirmed newsletter, a product alert and a guest's
@@ -150,9 +156,18 @@ def refuse_marketing_without_consent(
     the account it came with. Refusing again covers the types turned back on
     since, and otherwise changes nothing.
     """
+    for owner in owners:
+        # Not ``save``: nothing that listens to an order or an account has
+        # anything to do for this.
+        type(owner)._base_manager.filter(pk=owner.pk).update(
+            recorded_marketing_refusal=True
+        )
+        owner.recorded_marketing_refusal = True
     # In one order, so that two refusals naming the same addresses wait for
     # each other instead of deadlocking.
-    for hashed in sorted({optout.address_hash(each) for each in addresses}):
+    for hashed in sorted(
+        {optout.address_hash(owner.email) for owner in owners if owner.email}
+    ):
         optout.opt_out_hashed(hashed, MARKETING_WITHOUT_CONSENT, source=source)
 
 
@@ -180,29 +195,19 @@ def carry_opt_outs(old_address: str, new_address: str) -> None:
     _carry(EmailOptOut.objects.all(), old_address, new_address)
 
 
-def carry_own_refusal(
-    old_address: str,
-    new_address: str,
-    *,
-    sources: Collection[EmailOptOut.Source],
-    since: datetime,
-) -> None:
-    """The refusal of the mail sent without consent that an order or an
-    account recorded itself holds for its *new_address* too. Called where its
-    email changes and nobody proved that the new one is theirs
-    (``user.models.address_owner``), in that transaction.
+def carry_refusal(old_address: str, new_address: str) -> None:
+    """The refusal of the mail sent without consent holds for *new_address*
+    too, as far as *old_address* still refuses: a type its owner turned back
+    on stays on. Called where the email of an order or an account that
+    recorded such a refusal itself changes and nobody proved that the new one
+    is theirs (``user.models.address_owner``), in that transaction.
 
-    Its own is one from *sources*, written *since* it was created. Nothing
-    else goes along: the old address may be somebody else's, whose choices
-    would show in the new one's preferences, and so may the new one, whose
-    consent to a mail (a guest's tick) a wider refusal would withdraw.
+    Nothing else goes along: the old address may be somebody else's, whose
+    choices would show in the new one's preferences, and so may the new one,
+    whose consent to a mail (a guest's tick) a wider refusal would withdraw.
     """
     _carry(
-        EmailOptOut.objects.filter(
-            type_key=MARKETING_WITHOUT_CONSENT,
-            source__in=sources,
-            created_at__gte=since,
-        ),
+        EmailOptOut.objects.filter(type_key=MARKETING_WITHOUT_CONSENT),
         old_address,
         new_address,
     )
@@ -228,13 +233,18 @@ def _carry(
         for refused in refusals.filter(address_hash=old_hash).order_by(
             "type_key"
         ):
-            row, created = EmailOptOut.objects.get_or_create(
-                address_hash=new_hash,
-                type_key=refused.type_key,
-                defaults={
-                    "source": refused.source,
-                    "except_types": refused.except_types,
-                },
+            # Locked where it exists, also one that another transaction added
+            # since the read above: its exceptions are narrowed from what
+            # they are now, never from what somebody else narrows meanwhile.
+            row, created = (
+                EmailOptOut.objects.select_for_update().get_or_create(
+                    address_hash=new_hash,
+                    type_key=refused.type_key,
+                    defaults={
+                        "source": refused.source,
+                        "except_types": refused.except_types,
+                    },
+                )
             )
             if created:
                 # Staff read when the person refused, not when they moved.

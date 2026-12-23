@@ -25,6 +25,7 @@ from emails import optout
 from emails.models import MARKETING_WITHOUT_CONSENT, EmailOptOut
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
+from user.signup_form import record_marketing_refusal
 
 pytestmark = pytest.mark.django_db
 
@@ -83,6 +84,7 @@ def test_a_refusal_is_recorded_with_the_account(view):
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
     account = UserAccount.objects.get(email=NEW)
     assert account.marketing_opted_out_at is None
+    assert account.recorded_marketing_refusal is True
     assert refusals() == REFUSED
 
 
@@ -225,7 +227,9 @@ class TestThroughAProvider:
         response = token(header, email=NEW, email_verified=True)
 
         assert response.status_code == status.HTTP_200_OK, response.json()
-        assert UserAccount.objects.get(email=NEW).marketing_opted_out_at is None
+        account = UserAccount.objects.get(email=NEW)
+        assert account.marketing_opted_out_at is None
+        assert account.recorded_marketing_refusal is bool(recorded)
         assert refusals() == recorded
 
     def test_signing_in_to_the_account_records_nothing(self, token):
@@ -318,12 +322,14 @@ class TestThroughAProvider:
         the account's own holds both."""
         written = []
 
-        def fails(user):
+        def record_then_fail(request, user):
+            record_marketing_refusal(request, user)
             written.extend(refusals())
             raise RuntimeError("the sign-up failed")
 
         with patch(
-            "user.services.mailbox_proof.claim_on_signup", side_effect=fails
+            "user.adapter.record_marketing_refusal",
+            side_effect=record_then_fail,
         ):
             response = token("1", email=NEW, email_verified=True)
 

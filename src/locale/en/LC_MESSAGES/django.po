@@ -9437,6 +9437,9 @@ msgstr "Marketing email"
 msgid "Marketing emails the customer did not ask for"
 msgstr "Marketing emails the customer did not ask for"
 
+msgid "Marketing refused here"
+msgstr "Marketing refused here"
+
 msgid "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
 msgstr "Master switch for this (provider, zone, kind) — off hides it from checkout regardless of the provider's own ``is_active``."
 
@@ -16786,6 +16789,9 @@ msgstr "The payment this share is refunded against; none for gift cards and poin
 
 msgid "The person kept this change from the editor's AI assistant."
 msgstr "The person kept this change from the editor's AI assistant."
+
+msgid "The person refused marketing email where the store took this address: at this order's checkout, or at this account's sign-up or a checkout made with it. If the address is corrected, the refusal goes along."
+msgstr "The person refused marketing email where the store took this address: at this order's checkout, or at this account's sign-up or a checkout made with it. If the address is corrected, the refusal goes along."
 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "The pickup point cannot be checked right now. Try again in a moment."

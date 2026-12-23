@@ -257,6 +257,40 @@ class TestWhenItIsRecorded:
         assert refusals() == REFUSED
         assert refusals(checkout.user.email) == REFUSED
 
+    def test_an_order_that_refused_nothing_takes_no_other_ones_along(self):
+        """Its address is corrected after another order of the address
+        refused."""
+        silent = place(_checkout(user=False))
+        place(_checkout(user=False), marketing_opt_out=True)
+
+        silent.email = "corrected@example.com"
+        silent.save()
+
+        assert refusals("corrected@example.com") == []
+
+    def test_an_order_that_refused_again_takes_it_along(self):
+        """The address keeps the row of the first refusal, which is older than
+        the order."""
+        place(_checkout(user=False), marketing_opt_out=True)
+        again = place(_checkout(user=False), marketing_opt_out=True)
+
+        again.email = "corrected@example.com"
+        again.save()
+
+        assert refusals("corrected@example.com") == REFUSED
+
+    @pytest.mark.parametrize("refuses", [True, False])
+    def test_the_order_and_the_buyers_account_note_it_as_their_own(
+        self, refuses
+    ):
+        checkout = _checkout()
+
+        order = place(checkout, marketing_opt_out=refuses)
+
+        checkout.user.refresh_from_db()
+        assert order.recorded_marketing_refusal is refuses
+        assert checkout.user.recorded_marketing_refusal is refuses
+
     def test_refusing_twice_is_one_row(self):
         place(_checkout(user=False), marketing_opt_out=True)
         place(_checkout(user=False), marketing_opt_out=True)
@@ -318,4 +352,5 @@ class TestWhenItIsRecorded:
             again = place(checkout, marketing_opt_out=True)
 
         assert again.pk == first.pk
+        assert again.recorded_marketing_refusal is True
         assert refusals() == REFUSED

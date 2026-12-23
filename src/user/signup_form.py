@@ -35,9 +35,7 @@ def record_marketing_refusal(
     marketing email sent without consent: on the sign-up form (*ticked*) or
     in the header. Runs in the transaction that saves the account."""
     if ticked or request.headers.get(MARKETING_OPT_OUT_HEADER) == REFUSED:
-        refuse_marketing_without_consent(
-            user.email, source=EmailOptOut.Source.SIGNUP
-        )
+        refuse_marketing_without_consent(user, source=EmailOptOut.Source.SIGNUP)
 
 
 class StoreSignupForm(forms.Form):

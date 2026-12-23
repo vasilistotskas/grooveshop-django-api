@@ -1,6 +1,7 @@
 """What a person refused goes along when their address is corrected or
 changed (``user.models.address_owner``): everything when they proved the new
-one, and otherwise the refusal the order or the account recorded itself. Rows
+one, and otherwise the refusal the order or the account recorded itself, as far
+as the old address still refuses. Rows
 are added to the new address, none is lifted, and the old address keeps its
 own.
 """
@@ -17,6 +18,7 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.db import connection, transaction
+from django.db.models import QuerySet
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -45,7 +47,12 @@ from tests.utils.staff import (
 from tests.utils.voucher_states import order_with_voucher
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
-from user.services.subscription import carry_opt_outs, set_marketing_preferences
+from user.services.subscription import (
+    _set_except_types,
+    carry_opt_outs,
+    refuse_marketing_without_consent,
+    set_marketing_preferences,
+)
 
 pytestmark = [
     pytest.mark.django_db,
@@ -99,6 +106,7 @@ def rows(address: str) -> list[tuple[str, str, list[str]]]:
 
 
 REFUSED = [(MARKETING_WITHOUT_CONSENT, Source.SIGNUP, [])]
+REFUSED_AT_CHECKOUT = [(MARKETING_WITHOUT_CONSENT, Source.CHECKOUT, [])]
 
 
 class TestTheSignUpAddressIsCorrected:
@@ -139,6 +147,23 @@ class TestTheSignUpAddressIsCorrected:
         assert UserAccount.objects.get().email == RIGHT
         assert not EmailOptOut.objects.exists()
 
+    @pytest.mark.parametrize(
+        ("extra", "carried"),
+        [({"marketing_opt_out": True}, REFUSED_AT_CHECKOUT), ({}, [])],
+        ids=["refuses", "silent"],
+    )
+    def test_at_an_address_that_refused_before(self, extra, carried):
+        """The row of the address keeps its first date and source; whether
+        this sign-up refused is known from the account."""
+        _refuse(TYPED, MARKETING_WITHOUT_CONSENT, Source.CHECKOUT)
+        session = self._sign_up(**extra)
+
+        corrected = _call("manage_email", {"email": RIGHT}, token=session)
+
+        assert corrected.status_code == status.HTTP_200_OK, corrected.json()
+        assert rows(TYPED) == REFUSED_AT_CHECKOUT
+        assert rows(RIGHT) == carried
+
     def test_an_address_that_has_an_account_is_left_alone(self):
         """allauth then changes nothing and answers the same."""
         owner = UserAccountFactory(email=RIGHT, num_addresses=0)
@@ -154,23 +179,14 @@ class TestTheSignUpAddressIsCorrected:
         assert rows(TYPED) == REFUSED
 
 
-#: The rows an address can hold that another mailbox must never learn of:
-#: a consent withdrawn, an unsubscribe from everything, and a refusal of the
-#: right kind that is older than the order or account being corrected.
-CHOSEN_BEFORE = [
+#: The rows an address can hold that another mailbox must never learn of: a
+#: consent withdrawn, an unsubscribe from everything, and a refusal of the
+#: right kind and source that another order or account recorded.
+RECORDED_ELSEWHERE = [
     (REVIEW, Source.ONE_CLICK),
     (EVERY_MARKETING_TYPE, Source.LINK),
     (MARKETING_WITHOUT_CONSENT, Source.CHECKOUT),
     (MARKETING_WITHOUT_CONSENT, Source.SIGNUP),
-]
-#: Refusals written after it that are not its own: from elsewhere, or of more
-#: than the mail sent without consent, whatever source they name.
-RECORDED_ELSEWHERE = [
-    (REVIEW, Source.ACCOUNT),
-    (EVERY_MARKETING_TYPE, Source.STAFF),
-    (MARKETING_WITHOUT_CONSENT, Source.STAFF),
-    (REVIEW, Source.CHECKOUT),
-    (EVERY_MARKETING_TYPE, Source.CHECKOUT),
 ]
 
 
@@ -240,8 +256,9 @@ class TestTheAccountsAddressIsEdited:
         customer = UserAccount.objects.create_user(
             email=TYPED, username="maria", password=PASSWORD
         )
-        _refuse(TYPED, MARKETING_WITHOUT_CONSENT, source)
+        refuse_marketing_without_consent(customer, source=source)
         _refuse(TYPED, REVIEW, Source.ACCOUNT)
+        _refuse(TYPED, EVERY_MARKETING_TYPE, Source.LINK)
 
         response = submit_change_page(
             staff_client,
@@ -255,10 +272,11 @@ class TestTheAccountsAddressIsEdited:
         assert customer.email == RIGHT
         assert rows(RIGHT) == [(MARKETING_WITHOUT_CONSENT, source, [])]
 
-    @pytest.mark.parametrize(("type_key", "source"), CHOSEN_BEFORE)
-    def test_nothing_the_old_mailbox_chose_before_shows(self, type_key, source):
+    @pytest.mark.parametrize(("type_key", "source"), RECORDED_ELSEWHERE)
+    def test_nothing_else_the_old_mailbox_refused_shows(
+        self, account, type_key, source
+    ):
         _refuse(TYPED, type_key, source)
-        account = UserAccountFactory(email=TYPED, num_addresses=0)
         assert not all(_preferences(account).values())
 
         account.email = RIGHT
@@ -267,20 +285,90 @@ class TestTheAccountsAddressIsEdited:
         assert rows(RIGHT) == []
         assert all(_preferences(account).values())
 
-    @pytest.mark.parametrize(("type_key", "source"), RECORDED_ELSEWHERE)
-    def test_nor_what_was_recorded_elsewhere_since(
-        self, account, type_key, source
-    ):
-        _refuse(TYPED, type_key, source)
+    def test_a_type_turned_back_on_since_stays_on(self, account):
+        """What the old address still refuses goes along, and no more."""
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
+        set_marketing_preferences(account.pk, choices={REVIEW: True})
 
         account.email = RIGHT
         account.save()
 
+        assert rows(RIGHT) == [
+            (MARKETING_WITHOUT_CONSENT, Source.SIGNUP, [REVIEW])
+        ]
+        assert _preferences(account)[REVIEW] is True
+
+    def test_a_refusal_the_copy_was_read_before_goes_along(self, account):
+        """Whether the account refused is read as its row is locked, and the
+        copy's save leaves the account's note of it."""
+        copy = UserAccount.objects.get(pk=account.pk)
+        refuse_marketing_without_consent(account, source=Source.CHECKOUT)
+
+        copy.email = RIGHT
+        copy.save()
+
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
+        account.refresh_from_db()
+        assert account.recorded_marketing_refusal is True
+
+    def test_a_copy_read_before_the_change_leaves_the_new_address(
+        self, account
+    ):
+        copy = UserAccount.objects.get(pk=account.pk)
+        account.email = RIGHT
+        account.save()
+
+        copy.first_name = "Maria"
+        copy.save()
+
+        account.refresh_from_db()
+        assert (account.email, account.first_name) == (RIGHT, "Maria")
+
+    def test_a_copy_that_names_the_old_address_takes_the_refusal_back(
+        self, account
+    ):
+        """allauth writes the address it was asked to make the account's by
+        name, also when its copy already has it. The row held another."""
+        copy = UserAccount.objects.get(pk=account.pk)
+        account.email = RIGHT
+        account.save()
+        refuse_marketing_without_consent(account, source=Source.CHECKOUT)
+
+        copy.save(update_fields=["email"])
+
+        account.refresh_from_db()
+        assert account.email == TYPED
+        assert rows(TYPED) == REFUSED_AT_CHECKOUT
+
+    def test_a_change_rolled_back_is_written_by_the_next_save(
+        self, account, committed
+    ):
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
+        account.email = RIGHT
+        with (
+            committed(),
+            pytest.raises(RuntimeError),
+            transaction.atomic(),
+        ):
+            account.save()
+            raise RuntimeError("the request failed")
         assert rows(RIGHT) == []
+
+        account.save()
+
+        assert UserAccount.objects.get().email == RIGHT
+        assert rows(RIGHT) == REFUSED
+
+    def test_an_address_removed_and_given_again_is_written(self, account):
+        for address in ("", TYPED):
+            account.email = address
+            account.save()
+
+        assert UserAccount.objects.get().email == TYPED
 
     def test_by_way_of_no_address(self, account):
         """allauth removes the old address before it writes the new one."""
-        _refuse(TYPED, MARKETING_WITHOUT_CONSENT, Source.SIGNUP)
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
 
         for address in ("", RIGHT):
             account.email = address
@@ -291,7 +379,7 @@ class TestTheAccountsAddressIsEdited:
     def test_what_was_lifted_since_stays_lifted(self, account):
         """A copy of the account read before the change, refreshed after it
         and saved, carries nothing a second time."""
-        _refuse(TYPED, MARKETING_WITHOUT_CONSENT, Source.SIGNUP)
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
         earlier = UserAccount.objects.get(pk=account.pk)
         account.email = RIGHT
         account.save()
@@ -316,7 +404,7 @@ class TestTheAccountsAddressIsEdited:
     def test_however_the_account_was_read(self, account, read):
         """Another field read between the change and the save, refreshed or
         loaded as deferred, does not hide the change."""
-        _refuse(TYPED, MARKETING_WITHOUT_CONSENT, Source.SIGNUP)
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
         copy = read(account.pk)
 
         copy.email = RIGHT
@@ -343,7 +431,7 @@ class TestTheAccountsAddressIsEdited:
         with transaction.atomic():
             first.email = between
             first.save(update_fields=["email"])
-            _refuse(between, MARKETING_WITHOUT_CONSENT, Source.CHECKOUT)
+            refuse_marketing_without_consent(first, source=Source.CHECKOUT)
             saving = in_thread(save_the_second, failures)
             waited = saving.blocked_within(WAIT)
         saving.finish(WAIT)
@@ -352,14 +440,14 @@ class TestTheAccountsAddressIsEdited:
         assert waited
         account.refresh_from_db()
         assert account.email == RIGHT
-        assert rows(RIGHT) == [(MARKETING_WITHOUT_CONSENT, Source.CHECKOUT, [])]
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
 
 
 class TestAnOrdersAddressIsCorrected:
     @pytest.fixture
     def order(self):
         order = order_with_voucher("acs", None, email=TYPED)
-        _refuse(TYPED, MARKETING_WITHOUT_CONSENT, Source.CHECKOUT)
+        refuse_marketing_without_consent(order, source=Source.CHECKOUT)
         return order
 
     def test_by_staff(self, order, staff_client):
@@ -372,7 +460,7 @@ class TestAnOrdersAddressIsCorrected:
         assert response.status_code == status.HTTP_302_FOUND
         order.refresh_from_db()
         assert order.email == RIGHT
-        assert rows(RIGHT) == [(MARKETING_WITHOUT_CONSENT, Source.CHECKOUT, [])]
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
 
     def _patch(self, order, **body):
         client = APIClient(raise_request_exception=False)
@@ -385,9 +473,9 @@ class TestAnOrdersAddressIsCorrected:
         response = self._patch(order, email=RIGHT)
 
         assert response.status_code == status.HTTP_200_OK, response.data
-        assert rows(RIGHT) == [(MARKETING_WITHOUT_CONSENT, Source.CHECKOUT, [])]
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
 
-    @pytest.mark.parametrize(("type_key", "source"), CHOSEN_BEFORE)
+    @pytest.mark.parametrize(("type_key", "source"), RECORDED_ELSEWHERE)
     def test_a_buyer_learns_nothing_of_the_address_they_typed(
         self, type_key, source
     ):
@@ -403,22 +491,6 @@ class TestAnOrdersAddressIsCorrected:
         assert response.status_code == status.HTTP_200_OK, response.data
         assert rows(RIGHT) == []
         assert all(_preferences(order.user).values())
-
-    @pytest.mark.parametrize(
-        ("type_key", "source"),
-        [*RECORDED_ELSEWHERE, (MARKETING_WITHOUT_CONSENT, Source.SIGNUP)],
-    )
-    def test_nor_does_what_was_recorded_elsewhere_go_along(
-        self, type_key, source
-    ):
-        order = order_with_voucher("acs", None, email=TYPED)
-        _refuse(TYPED, type_key, source)
-
-        assert self._patch(order, email=RIGHT).status_code == (
-            status.HTTP_200_OK
-        )
-
-        assert rows(RIGHT) == []
 
     def test_a_guests_tick_at_the_new_address_stands(self, order):
         """The buyer stopped every mail, the reminder by name too. The order's
@@ -443,22 +515,30 @@ class TestAnOrdersAddressIsCorrected:
         finally:
             unbind_store_tenant(previous)
 
-        assert rows(RIGHT) == [(MARKETING_WITHOUT_CONSENT, Source.CHECKOUT, [])]
+        assert rows(RIGHT) == REFUSED_AT_CHECKOUT
         visit.refresh_from_db()
         assert visit.email == RIGHT
         ticked = Recipient(RIGHT, "en", consented=True)
         assert not optout.is_declined_by(ticked, registry.get(REMINDER))
 
     def test_an_edit_that_leaves_the_address_moves_nothing(self, order):
-        with patch("user.models.address_owner.carry_own_refusal") as carry:
+        with patch("user.models.address_owner.carry_refusal") as carry:
             response = self._patch(order, customer_notes="Ring twice")
 
         assert response.status_code == status.HTTP_200_OK, response.data
         carry.assert_not_called()
 
+    def test_an_ordinary_save_asks_the_database_nothing_more(
+        self, order, django_assert_num_queries
+    ):
+        order = type(order).objects.get(pk=order.pk)
+        for fields in (None, ["customer_notes"]):
+            with django_assert_num_queries(1):
+                order.save(update_fields=fields)
+
     def test_the_address_and_the_refusals_change_together(self, order):
         with patch(
-            "user.models.address_owner.carry_own_refusal",
+            "user.models.address_owner.carry_refusal",
             side_effect=RuntimeError("the database went away"),
         ):
             order.email = RIGHT
@@ -527,23 +607,21 @@ class TestWhatTheNewAddressAlreadyRefused:
         failures: list[BaseException] = []
         second: list[Worker] = []
         waited: list[bool] = []
-        add = EmailOptOut.objects.get_or_create
+        add = QuerySet.get_or_create
 
         def carry_the_other() -> None:
             with schema_context(schema):
                 carry_opt_outs(others, RIGHT)
 
-        def add_then_let_the_other_start(**row):
-            added = add(**row)
+        def add_then_let_the_other_start(queryset, **row):
+            added = add(queryset, **row)
             if not second:
                 second.append(in_thread(carry_the_other, failures))
                 waited.append(second[0].blocked_within(WAIT))
             return added
 
         with patch.object(
-            EmailOptOut.objects,
-            "get_or_create",
-            side_effect=add_then_let_the_other_start,
+            QuerySet, "get_or_create", add_then_let_the_other_start
         ):
             carry_opt_outs(TYPED, RIGHT)
         second[0].finish(WAIT)
@@ -554,6 +632,70 @@ class TestWhatTheNewAddressAlreadyRefused:
             (REVIEW, Source.LINK, []),
             (RESTOCK, Source.LINK, []),
         ]
+
+    @pytest.mark.django_db(transaction=True)
+    def test_every_one_that_moves_there_narrows_what_is_let_through(self):
+        """The second carry read the new address before the first one's row was
+        there, and finds it as it adds its own. A third one that comes before
+        it has written what it read waits for it."""
+        second_leaves, third_leaves = "second@example.com", "third@example.com"
+        for address, allowed in (
+            (TYPED, (REVIEW, REMINDER)),
+            (second_leaves, (REVIEW,)),
+            (third_leaves, (REMINDER,)),
+        ):
+            _refuse(address, EVERY_MARKETING_TYPE, Source.LINK, *allowed)
+        schema = connection.schema_name
+        failures: list[BaseException] = []
+        third: list[Worker] = []
+        waited: list[bool] = []
+
+        def carry(old_address: str) -> None:
+            with schema_context(schema):
+                carry_opt_outs(old_address, RIGHT)
+
+        def let_the_third_come_first(row, except_types) -> None:
+            if not third:
+                third.append(in_thread(lambda: carry(third_leaves), failures))
+                waited.append(third[0].blocked_within(WAIT))
+            _set_except_types(row, except_types)
+
+        with patch(
+            "user.services.subscription._set_except_types",
+            side_effect=let_the_third_come_first,
+        ):
+            with transaction.atomic():
+                carry_opt_outs(TYPED, RIGHT)
+                second = in_thread(lambda: carry(second_leaves), failures)
+                waited.append(second.blocked_within(WAIT))
+            second.finish(WAIT)
+            third[0].finish(WAIT)
+
+        assert failures == []
+        assert waited == [True, True]
+        assert rows(RIGHT) == [(EVERY_MARKETING_TYPE, Source.LINK, [])]
+
+    @pytest.mark.django_db(transaction=True)
+    def test_a_refusal_of_everything_meanwhile_lets_nothing_through(self):
+        _refuse(TYPED, EVERY_MARKETING_TYPE, Source.LINK, REVIEW)
+        schema = connection.schema_name
+        failures: list[BaseException] = []
+
+        def refuse_everything() -> None:
+            with schema_context(schema):
+                optout.opt_out(
+                    RIGHT, EVERY_MARKETING_TYPE, source=Source.ONE_CLICK
+                )
+
+        with transaction.atomic():
+            carry_opt_outs(TYPED, RIGHT)
+            refusing = in_thread(refuse_everything, failures)
+            waited = refusing.blocked_within(WAIT)
+        refusing.finish(WAIT)
+
+        assert failures == []
+        assert waited
+        assert rows(RIGHT) == [(EVERY_MARKETING_TYPE, Source.ONE_CLICK, [])]
 
 
 @pytest.fixture

@@ -239,6 +239,11 @@ LOYALTY_FIELDS = (
 @admin.register(UserAccount)
 class UserAdmin(ExportActionMixin, BaseModelAdmin):
     actions = ["export_csv", "export_xml"]
+    # A "no" there is no customer the store may write to: what an address
+    # refused is in ``EmailOptOut``.
+    export_exclude_fields = ExportActionMixin.export_exclude_fields | {
+        "recorded_marketing_refusal"
+    }
 
     # Off the loyalty programme, a customer shows its points only if it
     # earned any; the newsletter filter only while there are subscriptions.

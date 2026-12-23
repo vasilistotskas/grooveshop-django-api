@@ -33,7 +33,6 @@ from user.managers.account import UserAccountManager
 from user.models.address_owner import AddressOwnerModel
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
-lazy from emails.models import EmailOptOut
 lazy from user.services import photo_removal
 
 #: Where a store keeps the photos uploaded for its accounts. A file here
@@ -262,12 +261,6 @@ class UserAccount(
             BTreeIndex(fields=["total_xp"], name="user_account_total_xp_ix"),
         ]
 
-    def refusal_sources(self) -> frozenset[EmailOptOut.Source]:
-        """Its sign-up and the checkouts its owner signed in for."""
-        return frozenset(
-            {EmailOptOut.Source.SIGNUP, EmailOptOut.Source.CHECKOUT}
-        )
-
     def has_proven(self, address: str) -> bool:
         """Whether *address* is one the account verified. allauth marks it
         so before it moves the account's email to it. In ``public`` there are
@@ -329,13 +322,17 @@ class UserAccount(
     def save(
         self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
     ) -> None:
-        """Save, writing the photo only when this instance changed it.
+        """Save, writing the photo and the address only when this instance
+        changed them.
 
         An instance loaded before another request's upload still names the
         photo that upload replaced. Written back, it would put a removed file
-        on the account and have the one in use removed. So an update names
-        its fields, and it raises ``NotUpdated`` for an account erased
-        meanwhile instead of inserting it again.
+        on the account and have the one in use removed. An address written
+        back would undo a change of it and lose the refusals that went along,
+        and ``recorded_marketing_refusal`` has a writer of its own
+        (``AddressOwnerModel``). So an update names its fields, and it raises
+        ``NotUpdated`` for an account erased meanwhile instead of inserting it
+        again.
 
         The photo an update replaces is recorded for removal in the same
         transaction, read under the row's lock: it is the one the update
@@ -358,7 +355,9 @@ class UserAccount(
                     field.name
                     for field in self._meta.concrete_fields
                     if not field.primary_key and field.attname not in deferred
-                }
+                } - {"recorded_marketing_refusal"}
+                if not self._address_changed():
+                    update_fields.discard("email")
             if not changed:
                 update_fields = set(update_fields) - _PHOTO_FIELDS
         if not changed or (

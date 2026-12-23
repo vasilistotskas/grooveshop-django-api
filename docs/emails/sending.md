@@ -333,7 +333,9 @@ old pods do not know it. Until the last one exits:
   stay as they are and still work: each stops its own type, and a type added
   later is not covered;
 - they do not know `*without_consent` either, and go on sending what it
-  refuses.
+  refuses. No refusal can be made before the storefront that offers it ships,
+  which is after this release has replaced every worker; so on a rollback, roll
+  back the storefront first.
 
 ### When the address changes
 
@@ -345,12 +347,18 @@ whether the person proved that the new address is theirs:
 | The change | What goes along | By |
 |---|---|---|
 | An account's email moves to an address the account verified (allauth's change of email, once its code is answered) | every row of the old address | `subscription.carry_opt_outs` |
-| Any other: a sign-up's address corrected before its code is answered (`POST /_allauth/app/v1/account/email`), an account's edited by a superuser, an order's edited by its buyer or by staff | only `*without_consent`, and only when that order or account recorded it itself | `subscription.carry_own_refusal` |
+| Any other: a sign-up's address corrected before its code is answered (`POST /_allauth/app/v1/account/email`), an account's edited by a superuser, an order's edited by its buyer or by staff | only `*without_consent`, and only when that order or account recorded such a refusal itself | `subscription.carry_refusal` |
 
-- **Recorded itself** is read off the row: written at or after the order or
-  account was created, with the source `checkout` for an order, `signup` or
-  `checkout` for an account. A refusal the address held before keeps its first
-  date when it is refused again, so it does not go along.
+- **Recorded itself** is a column of the order and of the account,
+  `recorded_marketing_refusal`. `subscription.refuse_marketing_without_consent`
+  sets it with the refusal: a checkout on the order and on the signed-in buyer's
+  account, a sign-up on the account, also when the address already refused. The
+  row of the address cannot say it: a second refusal leaves the first one's date
+  and source, and another order's refusal is the same row.
+- Nothing clears the column. What goes along is what the old address refuses at
+  that moment, its `except_types` included, so a type its owner turned back on
+  since stays on. No API answer, form or admin export shows it, because "no" there
+  does not mean that the customer may be written to.
 - An edited address proves nothing about either mailbox. A wider carry would show
   one person's choices in another's preferences (type a stranger's address, then
   correct it to yours), and would withdraw a consent the owner of the new address
@@ -360,20 +368,27 @@ whether the person proved that the new address is theirs:
   only the types both except stay excepted.
 - The old address keeps its rows: a mistyped one may be somebody else's, and a
   refusal only stops mail. A carried row keeps the date and the source.
-- The old address is the one the row holds once it is locked, not the one the
-  instance was read with, so of two saves at once the second leaves the address
-  the first one wrote.
+- The old address and the column are the ones the row holds once it is locked, not
+  the ones the instance was read with, so of two saves at once the second leaves the
+  address the first one wrote.
+- A save of an account writes the address only when that copy changed it, or when
+  the save names it (`UserAccount.save`): a copy read before a change does not write
+  the old address back. An order needs no such rule: the only saves of a whole
+  order, the API's `PUT`/`PATCH` and the admin form, read it under its row lock.
 - A queryset `update()` carries nothing: erasing a person's data uses it.
 - A sign-up corrected to an address that has an account carries nothing: allauth
   changes nothing then, and answers the same.
 
 ### Lock order
 
-An account, then the opt-outs of its address: the preferences, an unsubscribe from
-everything, a refusal at the checkout and a change of address all take the
-account's row first (`subscription.lock_account`), and use the address it has once
-locked. At the checkout the account comes right after the cart
-([`creation.md`](../order/creation.md)).
+The cart, the account, the orders, and last the opt-outs of an address: the
+preferences, an unsubscribe from everything, a refusal at the checkout and a change
+of address all take the account's row first (`subscription.lock_account`), and use
+the address it has once locked. At the checkout the account comes right after the
+cart ([`creation.md`](../order/creation.md)). A first sign-up through a provider
+claims the guest orders of its address before it records its refusal
+(`user.adapter.SocialAccountAdapter.save_user`), because a guest's repeated
+checkout holds one of them when it refuses.
 
 ### Refusing where the address is collected
 

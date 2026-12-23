@@ -57,7 +57,6 @@ from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
 from tenant.customer_accounts import customer_accounts_on
 from user.models.address_owner import AddressOwnerModel
-lazy from emails.models import EmailOptOut
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
 lazy from shipping.services import ShippingService
@@ -913,10 +912,6 @@ class Order(
         # from "it is unchanged", so the ``pay_way_key`` snapshot is
         # taken once and never silently rewritten afterwards.
         self._original_pay_way_id = self.pay_way_id
-
-    def refusal_sources(self) -> frozenset[EmailOptOut.Source]:
-        """The checkout that placed it."""
-        return frozenset({EmailOptOut.Source.CHECKOUT})
 
     def __str__(self) -> str:
         return gettext("Order %(id)s - %(first_name)s %(last_name)s") % {

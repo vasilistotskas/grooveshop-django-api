@@ -15,10 +15,11 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from celery.exceptions import Retry
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.management import CommandError, call_command
-from django.db import connection, transaction
+from django.db import OperationalError, connection, transaction
 from django.utils import timezone
 from PIL import Image
 
@@ -82,8 +83,8 @@ def test_erasure_removes_the_file_at_once_and_its_images_after_the_delay(
 
 
 def _queued_by(run) -> list[float]:
-    """The delays, in seconds, of the runs that *run* queues."""
-    with patch.object(tasks.remove_profile_photos, "apply_async") as queue:
+    """The delays, in seconds, of the purges that *run* queues."""
+    with patch.object(tasks.purge_profile_photo_images, "apply_async") as queue:
         run()
     return [call.kwargs["countdown"] for call in queue.call_args_list]
 
@@ -96,8 +97,90 @@ def test_the_run_that_removes_a_file_queues_the_one_that_purges(
     assert _queued_by(tasks.remove_recorded_photos) == [
         PURGE_RUN_DELAY.total_seconds()
     ]
-    # The next one, before its time, finds nothing it has to queue for.
-    assert _queued_by(tasks.remove_recorded_photos) == []
+
+
+def test_a_run_that_failed_after_it_removed_a_file_is_retried_with_the_purge(
+    services, storage
+):
+    """The retry finds the file gone and its record waiting."""
+    shown = account()
+    photo_removal.record_photo_removal("uploads/users/a.jpg")
+    photo_removal.record_photo_removal(shown.image.name)
+
+    with (
+        patch.object(photo_removal, "_forget", side_effect=OperationalError),
+        patch.object(
+            photo_removal, "images_wait", side_effect=OperationalError
+        ),
+        pytest.raises(OperationalError),
+    ):
+        tasks.remove_recorded_photos()
+    assert PhotoRemoval.objects.filter(purge_from__isnull=False).count() == 1
+
+    assert _queued_by(tasks.remove_recorded_photos) == [
+        PURGE_RUN_DELAY.total_seconds()
+    ]
+
+
+def test_the_queued_purge_purges_and_queues_nothing(services, storage):
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    photo_removal.record_photo_removal("uploads/users/waiting.jpg")
+    photo_removal.remove_files()
+
+    assert (
+        _queued_by(lambda: tasks.purge_profile_photo_images.apply().get()) == []
+    )
+    assert services.calls == [purged("uploads/users/due.jpg")]
+    assert recorded() == {"uploads/users/waiting.jpg"}
+
+
+def test_a_due_photo_is_purged_although_no_file_can_be_removed(
+    services, storage, settings, tmp_path
+):
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    photo_removal.record_photo_removal("uploads/users/new.jpg")
+    settings.MEDIA_ROOT = str(tmp_path / "not-mounted")
+
+    with pytest.raises(FileNotFoundError):
+        tasks.remove_recorded_photos()
+
+    assert services.calls == [purged("uploads/users/due.jpg")]
+    assert recorded() == {"uploads/users/new.jpg"}
+
+
+@pytest.mark.parametrize(
+    "task", [tasks.remove_profile_photos, tasks.purge_profile_photo_images]
+)
+def test_a_purge_cloudflare_refuses_is_tried_again_over_minutes(
+    services, storage, task
+):
+    """Five purges a minute for all stores: a retry seconds later meets the
+    same limit."""
+    photo_removal.record_photo_removal("uploads/users/due.jpg")
+    photo_removal.remove_files()
+    PhotoRemoval.objects.update(purge_from=timezone.now())
+    services.down.add(PURGE)
+
+    # The longest wait each retry can draw (Celery's full jitter).
+    with (
+        patch("celery.utils.time.random.randrange", lambda stop: stop - 1),
+        patch.object(task, "retry", side_effect=Retry) as retry,
+    ):
+        for attempt in range(task.max_retries):
+            with pytest.raises(Retry):
+                task.apply(retries=attempt, throw=True)
+
+    assert [call.kwargs["countdown"] for call in retry.call_args_list] == [
+        60,
+        120,
+        240,
+        480,
+        600,
+    ]
 
 
 def test_a_purge_that_fails_leaves_the_later_run_of_another_photo_queued(
@@ -203,7 +286,7 @@ def test_each_photo_waits_its_own_time(services, storage):
     photo_removal.record_photo_removal("uploads/users/second.jpg")
 
     # The run this one queues is not to purge the first photo for it.
-    with patch.object(tasks.remove_profile_photos, "apply_async"):
+    with patch.object(tasks.purge_profile_photo_images, "apply_async"):
         counts = tasks.remove_recorded_photos()
 
     assert counts == {"removed": 1, "waiting": 1, "kept": 0}

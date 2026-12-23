@@ -141,8 +141,9 @@ Django deletes rows, never files, so a photo is removed by
   a day: a removal ends in a Cloudflare purge, of which an account has a few a
   minute, and any customer can change their photo as often as they like.
 - **How.** In two steps. The task deletes the file at once. Ten minutes later
-  (`PURGE_DELAY`) another run, queued by the first, purges the file's images from
-  Cloudflare.
+  (`PURGE_DELAY`) `user.tasks.purge_profile_photo_images` purges the file's images
+  from Cloudflare. A run queues it whenever a record still waits, also one an
+  earlier run left behind when it failed half way.
 - **Why the wait.** The media service hands out a copy of a profile photo for at
   most 5 minutes from when it asked Django for the original
   (`PROFILE_PHOTO_LIFETIME_MS` in grooveshop-media-stream's
@@ -156,10 +157,17 @@ Django deletes rows, never files, so a photo is removed by
   (`purge_from`, empty while the file is there), and it is deleted only once
   Cloudflare purged them: a photo with a record is not removed yet. A photo
   recorded again meanwhile (the last account that showed a shared photo went
-  during the run) starts over. The task retries a Cloudflare that fails, and the
-  next daily run takes up whatever is left, a file that could not be deleted
-  included. With files to delete, the task fails when the store's media folder is
+  during the run) starts over. Both tasks retry a Cloudflare that fails, over
+  minutes: it takes 5 purges a minute for all stores together (after a burst of
+  25), whose daily runs come due at one time. The next daily run takes up
+  whatever is left, a file that could not be deleted included; such a file does
+  not hold back the photos whose time has come. With files to delete, the task fails when the store's media folder is
   missing: that is a volume that is not mounted, not a store without files.
+
+**Rolling back.** The wait is enough only while the media service keeps a
+profile photo for those 5 minutes. A release of it from before that rule (3.15.7
+and older) stores photos like any image, and nothing here asks it to drop them.
+So roll Django back first, or both together, never the media service alone.
 
 A save writes the photo only when that instance changed it. A request that
 loaded the account before another one uploaded a photo leaves the new photo

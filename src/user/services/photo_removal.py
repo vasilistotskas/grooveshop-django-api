@@ -13,8 +13,9 @@ customer can change a photo at will.
 It takes two steps. The file goes at once. media-stream may hand out a copy it
 made before for a while longer, and Cloudflare would fetch that one again, so
 Cloudflare is purged only ``PURGE_DELAY`` later: the record says from when
-(``purge_from``). The run that removed the file queues the one that purges, and
-the daily run takes up whatever is left. A record goes, and a photo counts as
+(``purge_from``). A run that leaves such a record queues the one that purges
+(``user.tasks.purge_profile_photo_images``), and the daily run takes up whatever
+is left. A record goes, and a photo counts as
 removed, only once Cloudflare dropped it.
 """
 
@@ -157,6 +158,11 @@ def remove_files() -> dict[str, int]:
             counts["waiting"] += 1
     counts["kept"] += _forget(shared)
     return counts
+
+
+def images_wait() -> bool:
+    """Whether a photo whose file is gone still waits for its purge."""
+    return PhotoRemoval.objects.filter(purge_from__gt=timezone.now()).exists()
 
 
 def purge_images() -> dict[str, int]:

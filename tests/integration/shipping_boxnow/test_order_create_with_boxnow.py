@@ -42,6 +42,7 @@ from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
+from tests.utils.staff import unbind_store_tenant
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.usefixtures("checkout_legal_documents")
@@ -189,7 +190,10 @@ class TestOrderCreateWithBoxNow(APITestCase):
             # sizes (``shipping_boxnow.catalogue.sizes_exist``).
             box_now_live_mode=live,
         )
-        self.addCleanup(setattr, connection, "tenant", previous)
+        # Not the attribute alone: placing an order enters
+        # ``schema_context``, whose exit moves ``schema_name`` onto this
+        # tenant, and a later migration test then finds no tables.
+        self.addCleanup(unbind_store_tenant, previous)
 
     @patch(
         "order.checkout.validation.CheckoutValidation.validate_cart_for_checkout"

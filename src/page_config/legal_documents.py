@@ -41,6 +41,8 @@ from page_config.legal_texts import (
     PRIVACY_COMPLAINTS,
     PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_EMAIL_LOG,
+    PRIVACY_EMAIL_LOG_PURPOSE,
+    PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TITLES,
@@ -158,8 +160,10 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     ),
     # The reminders to a shopper who left the checkout
     # (grooveshop-django-api#1092), the Authority's new address, the whole
-    # condition for messages to customers without prior consent, and the log
-    # of the store's emails.
+    # condition for messages to customers without prior consent, how long the
+    # log of the store's emails is kept and why, and what an order keeps of the
+    # visit it came from. One place of the document each, as the admin tells
+    # a merchant which of them a page already has.
     LegalTextUpdate(
         revision=6, slug="privacy", sections=PRIVACY_CHECKOUT_REMINDERS
     ),
@@ -168,6 +172,12 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
         revision=8, slug="privacy", sections=PRIVACY_CUSTOMER_MESSAGES
     ),
     LegalTextUpdate(revision=9, slug="privacy", sections=PRIVACY_EMAIL_LOG),
+    LegalTextUpdate(
+        revision=10, slug="privacy", sections=PRIVACY_EMAIL_LOG_PURPOSE
+    ),
+    LegalTextUpdate(
+        revision=11, slug="privacy", sections=PRIVACY_ORDER_ATTRIBUTION
+    ),
 )
 """Every platform change to a legal document, oldest first.
 

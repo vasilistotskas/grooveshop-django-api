@@ -591,10 +591,10 @@ def _marker_spans(body: str) -> list[tuple[int, int, str]]:
     return parser.spans
 
 
-def has_marker(body: str) -> bool:
-    """Whether *body* holds a marker, so that its code, not only its text,
-    must reach a page it is copied to."""
-    return bool(_marker_spans(body))
+def marked_blocks(body: str) -> frozenset[str]:
+    """The generated blocks *body* marks. With one, its code, not only its
+    text, must reach a page it is copied to."""
+    return frozenset(block for _start, _end, block in _marker_spans(body))
 
 
 def marker(block: str, note: str) -> str:

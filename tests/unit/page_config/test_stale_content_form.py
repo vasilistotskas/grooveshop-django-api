@@ -77,7 +77,7 @@ ROLLOUTS: dict[int, tuple[str, int | None, str, Callable[..., None]]] = {
         COMPLIANCE.rewrite_legal_texts,
     ),
     5: ("privacy", 3, BACKUPS.PREVIOUS["el"], BACKUPS.add_backups_retention),
-    9: (
+    11: (
         "privacy",
         5,
         REMINDERS.PREVIOUS["el"],

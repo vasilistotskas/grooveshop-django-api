@@ -13,6 +13,7 @@ from admin.base import (
     BaseTranslatableAdmin,
 )
 from core.store_settings import store_settings
+from core.utils.html_text import visible_text
 from core.utils.sanitize import sanitize_html
 from page_config.content_pages import (
     pending_legal_reviews,
@@ -24,7 +25,7 @@ from page_config.forms import (
     ContentPageForm,
     newest_legal_revision,
 )
-from page_config.legal_disclosures import has_marker
+from page_config.legal_disclosures import marked_blocks
 from page_config.legal_documents import (
     LEGAL_DOCUMENT_SLUGS,
     LEGAL_TEXT_UPDATES,
@@ -37,6 +38,7 @@ from page_config.legal_documents import (
 from page_config.legal_guard import (
     NOT_DELETABLE,
     is_legal_page,
+    served_locales,
     translation_deletable,
 )
 from page_config.models import (
@@ -207,11 +209,9 @@ class ContentPageAdmin(BaseTranslatableAdmin):
 
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
-        updates = (
-            pending_legal_updates(obj.slug, obj.legal_text_revision)
-            if obj is not None
-            else []
-        )
+        if obj is None:
+            return fieldsets
+        updates = pending_legal_updates(obj.slug, obj.legal_text_revision)
         if not updates:
             return fieldsets
         return (
@@ -219,13 +219,7 @@ class ContentPageAdmin(BaseTranslatableAdmin):
                 _("Platform update to review"),
                 {
                     "fields": ("legal_update_text",),
-                    # ``pending_legal_updates`` starts at the rewrite when
-                    # there is one, so the first update says which it is.
-                    "description": (
-                        LEGAL_REWRITE_HELP
-                        if updates[0].replaces_document
-                        else LEGAL_UPDATE_HELP
-                    ),
+                    "description": _update_help(obj, updates),
                 },
             ),
             *fieldsets,
@@ -237,16 +231,6 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         if not updates:
             return "-"
         site_host, store_name = tenant_document_context()
-        bodies = {
-            translation.language_code: sanitize_html(translation.body or "")
-            for translation in obj.translations.all()
-        }
-
-        def held(language: str, html: str) -> bool:
-            text = render_legal_fragment(
-                html, site_host=site_host, store_name=store_name
-            )
-            return sanitize_html(text).strip() in bodies.get(language, "")
 
         def shown(update: LegalTextUpdate, html: str) -> tuple[str, str]:
             # Platform-authored HTML, trusted; the two tenant values going
@@ -267,26 +251,26 @@ class ContentPageAdmin(BaseTranslatableAdmin):
                     LEGAL_BOX_HELP,
                     text,
                 )
-                if not update.replaces_document and has_marker(html)
+                if not update.replaces_document and marked_blocks(html)
                 else ""
             )
             return mark_safe(text), code
 
-        def block(update: LegalTextUpdate, language: str, html: str) -> str:
-            name = dict(settings.LANGUAGES).get(language, language)
-            # A rollout rewrites the languages still on the platform's text
-            # and leaves the merchant's: offered again, the text would be
-            # added to a language that has it.
-            if held(language, html):
+        def block(
+            update: LegalTextUpdate, language: str, html: str, *, held: bool
+        ) -> str:
+            # Offered again, the text would be added to a language that has
+            # it.
+            if held:
                 return format_html(
                     '<p class="font-semibold mb-6">{}</p>',
-                    LEGAL_TEXT_HELD % {"language": name},
+                    LEGAL_TEXT_HELD % {"language": _language_name(language)},
                 )
             return format_html(
                 '<div class="mb-6"><p class="font-semibold mb-2">{}</p>'
                 '<div class="prose dark:prose-invert max-w-none">{}</div>{}'
                 "</div>",
-                name,
+                _language_name(language),
                 *shown(update, html),
             )
 
@@ -294,8 +278,9 @@ class ContentPageAdmin(BaseTranslatableAdmin):
             "",
             "{}",
             (
-                (block(update, language, html),)
+                (block(update, language, html, held=language in holding),)
                 for update in updates
+                for holding in [_languages_holding(obj, update)]
                 for language, html in update.sections.items()
             ),
         )
@@ -359,6 +344,75 @@ class ContentPageAdmin(BaseTranslatableAdmin):
         )
 
 
+def _language_name(code: str) -> str:
+    return str(dict(settings.LANGUAGES).get(code, code))
+
+
+def _languages_holding(page: ContentPage, update: LegalTextUpdate) -> set[str]:
+    """The languages of *page* whose text has what *update* brings: a rollout
+    rewrites those still on the platform's text and leaves the merchant's,
+    and a merchant adds it to one after the other."""
+    site_host, store_name = tenant_document_context()
+    bodies = {
+        translation.language_code: translation.body or ""
+        for translation in page.translations.all()
+    }
+    return {
+        language
+        for language, html in update.sections.items()
+        if _holds(
+            bodies.get(language, ""),
+            render_legal_fragment(
+                html, site_host=site_host, store_name=store_name
+            ),
+        )
+    }
+
+
+def _holds(body: str, added: str) -> bool:
+    """Whether *body* has the words of *added* and its boxes. The markup
+    around them is the editor's: it lays every block out on lines of its own,
+    and a paste can put a list's item in a paragraph."""
+
+    def words(html: str) -> str:
+        return "".join((visible_text(html) or "").split())
+
+    return words(added) in words(body) and marked_blocks(
+        added
+    ) <= marked_blocks(body)
+
+
+def _update_help(page: ContentPage, updates: list[LegalTextUpdate]) -> str:
+    """What the merchant does with *updates*, naming the languages that still
+    lack one: of those the page is written in or the store serves."""
+    used = served_locales() | {
+        translation.language_code
+        for translation in page.translations.all()
+        if (translation.body or "").strip()
+    }
+    lacking = {
+        language
+        for update in updates
+        for language in update.sections.keys()
+        - _languages_holding(page, update)
+    }
+    names = [
+        _language_name(code)
+        for code, _name in settings.LANGUAGES
+        if code in used & lacking
+    ]
+    if not names:
+        return str(LEGAL_UPDATE_DONE_HELP)
+    # ``pending_legal_updates`` starts at the rewrite when there is one, so
+    # the first update says which it is.
+    text = (
+        LEGAL_REWRITE_HELP
+        if updates[0].replaces_document
+        else LEGAL_UPDATE_HELP
+    )
+    return text % {"languages": ", ".join(names)}
+
+
 RETURN_TERMS_REMINDER = _(
     "Google is told your return terms from Store Settings, not from this "
     "page: return window %(window)s (RETURN_WINDOW_DAYS), return "
@@ -378,19 +432,18 @@ RETURN_FEES_LABELS = {
 }
 
 LEGAL_UPDATE_NOTICE = _(
-    "The platform has updated its legal text, and these pages were not "
-    "changed automatically because their text is yours:"
+    "The platform has updated its legal text, and these pages wait for your "
+    "review, because their text is yours in at least one language:"
 )
 
 LEGAL_REWRITE_HELP = _(
-    "The platform rewrote its own version of this document; the new text "
-    "is below. Your page was not changed automatically, because its text "
-    "(or a translation of it) is yours. Replace your text with it in every "
-    "language your store serves, or bring yours in line with it, keeping "
-    "the boxes it says are filled in automatically: the store's details "
-    "and the lists of services appear there when the page is shown. Then "
-    'select this page in the list and run "Mark platform legal update as '
-    'reviewed".'
+    "The platform rewrote its own version of this document; the new text is "
+    "below. A language whose text is yours was not changed automatically. "
+    "Still without the new text: %(languages)s. There, replace your text with "
+    "it, or bring yours in line with it, keeping the boxes it says are filled "
+    "in automatically: the store's details and the lists of services appear "
+    "there when the page is shown. Then select this page in the list and run "
+    '"Mark platform legal update as reviewed".'
 )
 
 LEGAL_TEXT_HELD = _("%(language)s: your page already has this text.")
@@ -403,11 +456,14 @@ LEGAL_BOX_HELP = _(
 
 LEGAL_UPDATE_HELP = _(
     "The platform added the text below to its own version of this "
-    "document, or corrected it there. Your page was not changed "
-    "automatically, because its text (or a translation of it) is yours. In "
-    "every language your store serves that does not have the text yet, add "
-    "it, or put it in place of yours on the same matter, adjusting it if your "
-    "store works differently, "
-    'then select this page in the list and run "Mark platform legal '
-    'update as reviewed".'
+    "document, or corrected it there. A language whose text is yours was not "
+    "changed automatically. Still without all of the new text: %(languages)s. "
+    "There, add what is missing, or put it in place of yours on the same "
+    "matter, adjusting it if your store works differently, then select this "
+    'page in the list and run "Mark platform legal update as reviewed".'
+)
+
+LEGAL_UPDATE_DONE_HELP = _(
+    "Every language of this page already has the platform's new text. Select "
+    'the page in the list and run "Mark platform legal update as reviewed".'
 )

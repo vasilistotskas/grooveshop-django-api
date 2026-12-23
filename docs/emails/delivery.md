@@ -461,8 +461,10 @@ keeps everything, validator `emails.log.validate_retention_days_setting`).
 events cascade; suppressions, removal times and the owners' notice marks
 stay. The `email-log` block of a privacy policy (`src/page_config/legal_disclosures.py`,
 `src/core/templates/legal/email_log.html`) states the store's own number of
-days and what a row holds about the recipient, so a field added to `EmailLog`
-about them changes that text too. Staging anonymisation deletes every one of
+days and what a row holds about the recipient, and the policy's purposes say why
+the log is kept (`PRIVACY_EMAIL_LOG_PURPOSE`, `src/page_config/legal_texts.py`),
+so a field added to `EmailLog` about them, or a new use of it, changes that text
+too. Staging anonymisation deletes every one of
 these tables, the opt-outs included (`src/devtools/anonymise/rules.py`).
 
 ## Not built yet

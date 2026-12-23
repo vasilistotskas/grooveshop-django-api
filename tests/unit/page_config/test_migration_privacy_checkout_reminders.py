@@ -1,9 +1,9 @@
 """Exercises page_config/migrations/0045_privacy_checkout_reminders.
 
-The rollout of revisions 6 to 9 of the platform's legal text: the marker
+The rollout of revisions 6 to 11 of the platform's legal text: the marker
 of the section on the checkout reminders, the address the Data Protection
-Authority moved to, the whole condition for messages to customers, and the
-email log. The rule 0032 set holds, in both languages: a translation still on the platform's text is rewritten, a
+Authority moved to, the whole condition for messages to customers, the
+email log and why it is kept, and what an order keeps of its visit. The rule 0032 set holds, in both languages: a translation still on the platform's text is rewritten, a
 merchant's text is never touched, and the page is stamped only when the
 platform owns every translation of it.
 
@@ -32,6 +32,8 @@ from page_config.legal_texts import (
     PRIVACY_COMPLAINTS,
     PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_EMAIL_LOG,
+    PRIVACY_EMAIL_LOG_PURPOSE,
+    PRIVACY_ORDER_ATTRIBUTION,
 )
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
@@ -51,6 +53,16 @@ SERVER_LOGS_KEPT = {
     "el": "<li>Τα αρχεία καταγραφής διακομιστή: 14 ημέρες,",
     "en": "<li>Server logs: 14 days,",
 }
+#: The purpose the email log's stands before.
+SITE_SECURITY = {
+    "el": "<li><strong>Ασφάλεια του ιστοτόπου</strong>",
+    "en": "<li><strong>Security of the site</strong>",
+}
+#: The category of data an order's visit stands before.
+TECHNICAL_DETAILS = {
+    "el": "<li>Τεχνικά στοιχεία της επίσκεψής σας",
+    "en": "<li>Technical details of your visit",
+}
 #: The complaint paragraph with the address the Authority left.
 PREVIOUS_COMPLAINTS = {
     "el": PRIVACY_COMPLAINTS["el"].replace(
@@ -65,9 +77,14 @@ PREVIOUS_COMPLAINTS = {
 PREVIOUS_CUSTOMER_MESSAGES = {
     "el": PRIVACY_CUSTOMER_MESSAGES["el"]
     .replace("διάταξη: να σας", "διάταξη: σας")
+    .replace("στη συλλογή και τη χρησιμοποίηση", "στη χρησιμοποίηση")
     .replace("αυτό τόσο κατά τη συλλογή της όσο και σε", "αυτό σε"),
     "en": PRIVACY_CUSTOMER_MESSAGES["en"]
     .replace("sets: that you", "sets: you")
+    .replace(
+        "to the collection of your address and to such use of it",
+        "to such use of your address",
+    )
     .replace("both when it is collected and in every", "and this in every"),
 }
 
@@ -145,13 +162,15 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             migration_module.CURRENT,
         ) == (current_legal_revision("privacy"), PRIVACY)
 
-    def test_the_new_text_is_the_previous_one_with_the_four_changes(self):
+    def test_the_new_text_is_the_previous_one_with_the_six_changes(self):
         for language in LANGUAGES:
             previous = migration_module.PREVIOUS[language]
             assert previous.count(REQUIRED_DATA) == 1
             assert previous.count(PREVIOUS_COMPLAINTS[language]) == 1
             assert previous.count(PREVIOUS_CUSTOMER_MESSAGES[language]) == 1
             assert previous.count(SERVER_LOGS_KEPT[language]) == 1
+            assert previous.count(SITE_SECURITY[language]) == 1
+            assert previous.count(TECHNICAL_DETAILS[language]) == 1
             assert migration_module.CURRENT[language] == previous.replace(
                 REQUIRED_DATA,
                 f"\n{PRIVACY_CHECKOUT_REMINDERS[language]}{REQUIRED_DATA}",
@@ -163,6 +182,13 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             ).replace(
                 SERVER_LOGS_KEPT[language],
                 PRIVACY_EMAIL_LOG[language] + SERVER_LOGS_KEPT[language],
+            ).replace(
+                SITE_SECURITY[language],
+                PRIVACY_EMAIL_LOG_PURPOSE[language] + SITE_SECURITY[language],
+            ).replace(
+                TECHNICAL_DETAILS[language],
+                PRIVACY_ORDER_ATTRIBUTION[language]
+                + TECHNICAL_DETAILS[language],
             )
 
 
@@ -176,7 +202,7 @@ class TestPrivacyCheckoutReminders(TestCase):
 
         _run()
 
-        assert (_body(), _page().legal_text_revision) == (_current("el"), 9)
+        assert (_body(), _page().legal_text_revision) == (_current("el"), 11)
 
     def test_rewrites_the_english_platform_text_too(self):
         """The admin offers the English text for an English translation;
@@ -189,7 +215,7 @@ class TestPrivacyCheckoutReminders(TestCase):
         assert (
             {language: _body(language) for language in LANGUAGES},
             _page().legal_text_revision,
-        ) == ({language: _current(language) for language in LANGUAGES}, 9)
+        ) == ({language: _current(language) for language in LANGUAGES}, 11)
 
     def test_moves_the_last_updated_date(self):
         _seed(_previous("el"))
@@ -208,7 +234,7 @@ class TestPrivacyCheckoutReminders(TestCase):
 
         assert (_body(), _page().legal_text_revision, _page().updated_at) == (
             _current("el"),
-            9,
+            11,
             updated_at,
         )
 
@@ -241,15 +267,15 @@ class TestPrivacyCheckoutReminders(TestCase):
 
         _run()
 
-        assert _page().legal_text_revision == 9
+        assert _page().legal_text_revision == 11
 
     def test_skips_a_page_already_at_its_revision(self):
         _seed(_previous("el"))
-        _stamp(9)
+        _stamp(11)
 
         _run()
 
-        assert (_body(), _page().legal_text_revision) == (_previous("el"), 9)
+        assert (_body(), _page().legal_text_revision) == (_previous("el"), 11)
 
     def test_skips_the_public_schema(self):
         """Seeded under the fallback identity, the one a schema without a
@@ -312,7 +338,7 @@ class TestPrivacyCheckoutReminders(TestCase):
                 updated_at = _page().updated_at
                 migrate()
 
-                assert once == (_current("el"), 9)
+                assert once == (_current("el"), 11)
                 assert (_body(), _page().legal_text_revision) == once
                 assert _page().updated_at == updated_at
 
@@ -333,6 +359,8 @@ class TestPrivacyCheckoutReminders(TestCase):
                 ("privacy", 7),
                 ("privacy", 8),
                 ("privacy", 9),
+                ("privacy", 10),
+                ("privacy", 11),
             ]
 
     def test_a_store_without_the_page_is_left_as_it_is(self):

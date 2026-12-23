@@ -1,7 +1,7 @@
 """Stock reservations: holding stock for a cart while it checks out, and
 handing it back when the hold ends."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 
 from django.db import transaction
@@ -17,6 +17,7 @@ from order.exceptions import (
 )
 from order.inventory.stock import StockManager
 from order.models import StockLog, StockReservation
+from product.managers.product import active_reserved_quantity_expression
 from product.models import Product
 lazy from order.payments.unpaid_orders import ReplaceableOrders
 
@@ -611,44 +612,32 @@ class StockReservations:
         Raises:
             ProductNotFoundError: If product doesn't exist
         """
-        # Fetch the product to get total stock
-        # We don't use select_for_update here because this is a read-only operation
-        try:
-            product = Product.objects.get(id=product_id)
-        except Product.DoesNotExist:
+        available = cls.get_available_stocks(
+            [product_id], exclude_session_id=exclude_session_id
+        )
+        if product_id not in available:
             raise ProductNotFoundError(product_id=product_id)
+        return available[product_id]
 
-        # Get current time for expiration check
-        now = timezone.now()
-
-        # Calculate sum of active reservation quantities
-        # Active reservations are those that are:
-        # 1. Not consumed (consumed=False) - not yet converted to actual sale
-        # 2. Not expired (expires_at > now) - still within the store's
-        #    STOCK_RESERVATION_TTL_MINUTES
-        active_reservations = StockReservation.objects.filter(
-            product=product, consumed=False, expires_at__gt=now
-        )
-
-        # Exclude reservations belonging to a specific session (e.g. the
-        # cart that already reserved this stock during checkout)
-        if exclude_session_id:
-            active_reservations = active_reservations.exclude(
-                session_id=exclude_session_id
+    @staticmethod
+    def get_available_stocks(
+        product_ids: Iterable[int], exclude_session_id: str | None = None
+    ) -> dict[int, int]:
+        """:meth:`get_available_stock` of several products, by product id, in
+        one query however many they are. An id that names no product is left
+        out."""
+        return {
+            product_id: max(0, stock - held)
+            for product_id, stock, held in Product.objects.filter(
+                pk__in=product_ids
             )
-
-        # Sum up all active reservation quantities
-        # If no active reservations exist, sum returns 0
-        reserved_quantity = sum(
-            reservation.quantity for reservation in active_reservations
-        )
-
-        # Calculate and return available stock
-        # This is the quantity that can be reserved or purchased by new customers
-        # Ensure we don't return negative values (can happen if reservations exceed stock)
-        available_stock = max(0, product.stock - reserved_quantity)
-
-        return available_stock
+            .annotate(
+                held_quantity=active_reserved_quantity_expression(
+                    exclude_session_id=exclude_session_id
+                )
+            )
+            .values_list("pk", "stock", "held_quantity")
+        }
 
     @classmethod
     def cleanup_expired_reservations(cls) -> int:

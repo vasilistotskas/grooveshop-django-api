@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: staff
+feature: cart
+el:
+  title: Η υπενθύμιση καλαθιού δείχνει τις φωτογραφίες των προϊόντων
+  body: Το email υπενθύμισης δείχνει πλέον την κύρια φωτογραφία κάθε προϊόντος δίπλα στο όνομά του και δεν λέει πια «Βιαστείτε». Η προεπισκόπηση και η δοκιμαστική αποστολή δείχνουν έως δύο ενεργά προϊόντα του καταστήματός σας.
+en:
+  title: The cart reminder shows the products' photos
+  body: The reminder email now shows each product's main photo beside its name, and no longer says "Hurry". The preview and the test email show up to two of your store's own active products.

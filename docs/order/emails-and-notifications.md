@@ -139,7 +139,9 @@ to review (`order.emails.customer._review_links`),
 to the product page with the `#write-review` fragment that opens the
 storefront's review form. Each item also carries `image_url`, an absolute
 128×128 JPEG rendition URL of the product's main photo on the store's
-assets host (`core.utils.tenant_urls.email_product_thumbnail_url`, on the
+assets host (`product.email_photos.email_photo_urls`, which the checkout
+reminder of §6.8 uses too, through
+`core.utils.tenant_urls.email_product_thumbnail_url` on the
 host `get_tenant_assets_base_url` resolves once per email, falling
 back to `MEDIA_STREAM_BASE_URL` when the store has no dedicated `assets*`
 domain), or `None` when the product has no main image (and for the
@@ -535,6 +537,14 @@ guest's tick (below) is kept with its time alone, never the address. `src/cart/r
 - **What it offers.** Only lines the shopper can order now (`offered_lines`): a
   withdrawn product or one short of stock is left out, and with none left no
   email goes out.
+- **What it shows.** Each line's main photo beside its name, by the helper and
+  the template the review emails use (`product.email_photos.email_photo_urls`,
+  `emails/base/_product_photo.html`); a product without one shows its name alone,
+  with no gap. The number of queries does not grow with the lines. It says
+  nothing about stock running out: the store has not checked that. The admin's
+  preview and Send test show up to two of the store's own active products, those
+  with a main photo first and then the newest, and made-up ones only in a store
+  that has none (`cart.emails._sample_products`).
 - **Coming back.** An account's new visit within a day of a reminder
   (`SEQUENCE_REST`) goes on from the next step; after that it starts again from
   the first. A guest's goes on the same way within the day, and later ends the

@@ -70,19 +70,25 @@ def likes_count_expression(product: str = "pk") -> Coalesce:
     )
 
 
-def active_reserved_quantity_expression(product: str = "pk") -> Coalesce:
-    """The units held by a product's active stock reservations, 0 without any.
+def active_reserved_quantity_expression(
+    product: str = "pk", *, exclude_session_id: str | None = None
+) -> Coalesce:
+    """The units held by a product's active stock reservations, 0 without any;
+    those of ``exclude_session_id`` (a cart's uuid) left out.
 
     Active is ``StockReservationQuerySet.active`` (not consumed, not
     expired), the one definition the checkout and the admin share. A
     subquery, like ``likes_count_expression``, so it adds no join to a
     changelist that already filters on other relations.
     """
+    reservations = StockReservation.objects.active().filter(
+        product=OuterRef(product)
+    )
+    if exclude_session_id:
+        reservations = reservations.exclude(session_id=exclude_session_id)
     return Coalesce(
         Subquery(
-            StockReservation.objects.active()
-            .filter(product=OuterRef(product))
-            .order_by()
+            reservations.order_by()
             .annotate(total=Func(F("quantity"), function="SUM"))
             .values("total"),
             output_field=IntegerField(),

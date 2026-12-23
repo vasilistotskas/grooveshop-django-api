@@ -8115,9 +8115,6 @@ msgstr "Όνομα σε αναγνώσιμη μορφή για το θέμα"
 msgid "Human-readable reason for the stock change, when it has no reason code"
 msgstr "Αιτία της αλλαγής αποθέματος σε κείμενο, όταν δεν υπάρχει κωδικός αιτίας"
 
-msgid "Hurry — popular items may sell out quickly!"
-msgstr "Βιαστείτε — τα δημοφιλή προϊόντα εξαντλούνται γρήγορα!"
-
 msgid "I do not want emails about similar products and offers"
 msgstr "Δεν θέλω email για παρόμοια προϊόντα και προσφορές"
 
@@ -21522,6 +21519,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Human-readable reason for the stock change"
 #~ msgstr "Αιτιολογία σε αναγνώσιμη μορφή για τη μεταβολή αποθέματος"
+
+#~ msgid "Hurry — popular items may sell out quickly!"
+#~ msgstr "Βιαστείτε — τα δημοφιλή προϊόντα εξαντλούνται γρήγορα!"
 
 #~ msgid "ID of the selected PayWay (must be online Stripe)."
 #~ msgstr "ID της επιλεγμένης μεθόδου πληρωμής (πρέπει να είναι online Stripe)."

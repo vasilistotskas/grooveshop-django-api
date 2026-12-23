@@ -2,6 +2,8 @@ kind: new
 area: content
 audience: admin
 feature: blog_comments
+requires:
+  - grooveshop-storefront-ui-node-nuxt#772
 el:
   title: Εγκρίνετε τα σχόλια του Blog πριν εμφανιστούν
   body: Με τη ρύθμιση BLOG_COMMENTS_MODERATION_ENABLED ενεργή, κάθε νέο σχόλιο και κάθε αλλαγή πελάτη σε εγκεκριμένο σχόλιο περιμένει την έγκρισή σας και λαμβάνετε email. Είναι κλειστή ώσπου να την ανοίξετε.

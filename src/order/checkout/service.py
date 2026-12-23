@@ -20,7 +20,10 @@ from order.checkout.attribution import (
 )
 from order.checkout.attribution_service import OrderAttributionService
 from order.checkout.ga4_context import Ga4Context
-from order.checkout.google_ads_context import GoogleAdsContext
+from order.checkout.google_ads_context import (
+    GoogleAdsContext,
+    stored_context,
+)
 from order.checkout.legal_acceptance import (
     LegalAcceptance,
     OrderLegalAcceptanceService,
@@ -657,7 +660,9 @@ class CheckoutService:
             if ga4_context:
                 order.metadata["ga4"] = dict(ga4_context)
             if google_ads_context:
-                order.metadata["google_ads"] = dict(google_ads_context)
+                order.metadata["google_ads"] = stored_context(
+                    google_ads_context
+                )
 
             # Step 5: Create OrderItems from CartItems
             # Cart item pk -> the line written for it: the promotion

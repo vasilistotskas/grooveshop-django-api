@@ -4,6 +4,7 @@
 that walk a model's non-relational fields (plus, for django-parler
 ``TranslatableModel``s, every translated field per configured
 language) and stream the selected queryset to a downloadable file.
+Every CSV cell goes through ``csv_cell``.
 Mix it in ahead of ``BaseModelAdmin`` and list both names in
 ``actions``. Exporting reads, so the actions need only ``view`` — which
 is what keeps them on read-only ledgers.
@@ -12,6 +13,7 @@ is what keeps them on read-only ledgers.
 import csv
 import json
 import logging
+import re
 import traceback
 import xml.dom.minidom
 import xml.etree.ElementTree as ET
@@ -23,6 +25,7 @@ from django.db import models
 from django.db.models import QuerySet
 from django.db.models.options import Options
 from django.http import HttpRequest, HttpResponse
+from django.utils.http import content_disposition_header
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 from mptt.fields import TreeForeignKey
@@ -30,6 +33,48 @@ from parler.models import TranslatableModel
 from unfold.decorators import action
 
 logger = logging.getLogger(__name__)
+
+#: The most rows one export writes.
+MAX_EXPORT_ROWS = 10_000
+
+#: What ends a cell or a row for a program that reads the file with its own
+#: list separator: ``;`` (a Greek locale) or a tab, where we write ``,``.
+_CELL_ENDS = frozenset(";\t\r\n")
+#: A character that starts a formula, the full-width forms included, with the
+#: spaces, quotes and cell ends before it. The lookbehind keeps a long run of
+#: those linear.
+_FORMULA_START = re.compile(r'(?<![\s";])[\s";]*+(?=[=+\-@＝＋－＠])')
+# A signed number, such as a negative amount or a phone number.
+_SIGNED_NUMBER = re.compile(r"[+-]\d+( \d+)*(\.\d+)?")
+
+
+def csv_cell(value: str) -> str:
+    """*value* as a CSV cell whose text stays text: an apostrophe goes before
+    a character that starts a formula, at the start of the value and after
+    each ``;``, tab or line break in it, where a program with another list
+    separator starts a cell. A signed number stays as it is."""
+    if _SIGNED_NUMBER.fullmatch(value):
+        return value
+
+    def as_text(match: re.Match[str]) -> str:
+        before = match.group()
+        starts_cell = match.start() == 0 or not _CELL_ENDS.isdisjoint(before)
+        return f"{before}'" if starts_cell else before
+
+    return _FORMULA_START.sub(as_text, value)
+
+
+def over_export_limit(request: HttpRequest, queryset: QuerySet) -> bool:
+    """Whether *queryset* has more rows than one export writes; staff are
+    told so."""
+    if queryset.count() <= MAX_EXPORT_ROWS:
+        return False
+    messages.error(
+        request,
+        _("Export capped — refine filter to ≤ %(max)d rows")
+        % {"max": MAX_EXPORT_ROWS},
+    )
+    return True
 
 
 class ExportActionMixin:
@@ -70,30 +115,22 @@ class ExportActionMixin:
         ]
         if issubclass(self.model, TranslatableModel):
             lookups.append("translations")
-        return (
-            queryset.defer(None)
-            .select_related(*(f.name for f in relations))
-            .prefetch_related(*lookups)
-        )
+        queryset = queryset.defer(None).prefetch_related(*lookups)
+        if relations:
+            queryset = queryset.select_related(*(f.name for f in relations))
+        return queryset
 
     @action(description=_("Export selected to CSV"), permissions=["view"])
     def export_csv(self, request: HttpRequest, queryset: QuerySet):
-        MAX_EXPORT_ROWS = 10_000
-        if queryset.count() > MAX_EXPORT_ROWS:
-            self.message_user(
-                request,
-                _("Export capped — refine filter to ≤ %(max)d rows")
-                % {"max": MAX_EXPORT_ROWS},
-                level=messages.ERROR,
-            )
+        if over_export_limit(request, queryset):
             return
         opts = self.model._meta
         model_verbose_name_str = str(opts.verbose_name)
         response = HttpResponse(content_type="text/csv; charset=utf-8")
-        response["Content-Disposition"] = (
-            f"attachment; filename={model_verbose_name_str}.csv"
+        response["Content-Disposition"] = content_disposition_header(
+            True, f"{model_verbose_name_str}.csv"
         )
-        writer = csv.writer(response)
+        writer = csv.writer(response, quoting=csv.QUOTE_ALL)
 
         base_fields = self._get_exportable_fields(opts)
         queryset = self._export_queryset(queryset, base_fields)
@@ -144,7 +181,7 @@ class ExportActionMixin:
                         )
                         data_row.append(str(value) if value is not None else "")
 
-            writer.writerow(data_row)
+            writer.writerow([csv_cell(cell) for cell in data_row])
 
         messages.success(request, _("CSV export successful."))
         return response
@@ -257,26 +294,19 @@ class ExportActionMixin:
                 )
                 raise
 
-        response["Content-Disposition"] = (
-            f"attachment; filename={filename_base}.xml"
+        response["Content-Disposition"] = content_disposition_header(
+            True, f"{filename_base}.xml"
         )
         return response
 
     @action(description=_("Export selected to XML"), permissions=["view"])
     def export_xml(self, request: HttpRequest, queryset: QuerySet):
-        MAX_EXPORT_ROWS = 10_000
-        if queryset.count() > MAX_EXPORT_ROWS:
-            self.message_user(
-                request,
-                _("Export capped — refine filter to ≤ %(max)d rows")
-                % {"max": MAX_EXPORT_ROWS},
-                level=messages.ERROR,
-            )
+        if over_export_limit(request, queryset):
             return
         try:
             opts = self.model._meta
-            model_verbose_name_str = str(opts.verbose_name)
-            root_tag_name = model_verbose_name_str + "s"
+            # Never the display name: an element name holds no space.
+            element_name = opts.model_name
 
             base_fields = self._get_exportable_fields(opts)
             queryset = self._export_queryset(queryset, base_fields)
@@ -296,17 +326,17 @@ class ExportActionMixin:
                 messages.warning(request, _("No items selected for export."))
                 return HttpResponse(status=400)
 
-            root = ET.Element(root_tag_name)
+            root = ET.Element(f"{element_name}s")
 
             for obj in queryset:
-                obj_element = ET.SubElement(root, model_verbose_name_str)
+                obj_element = ET.SubElement(root, element_name)
                 self._add_base_fields_to_xml(obj, obj_element, base_fields)
                 if is_translatable and translated_field_names:
                     self._add_translated_fields_to_xml(
                         obj, obj_element, translated_field_names
                     )
 
-            response = self._generate_xml_response(root, model_verbose_name_str)
+            response = self._generate_xml_response(root, str(opts.verbose_name))
 
             messages.success(request, _("XML export successful."))
             return response

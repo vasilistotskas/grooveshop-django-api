@@ -23,12 +23,7 @@ def validate_xp_per_level_setting(value: object) -> bool:
 
 def validate_referral_setting(value: object) -> bool:
     """django-extra-settings validator for ``LOYALTY_REFERRAL_*``: whole
-    points, or friends, from 0 up.
-
-    Not named by the settings yet: a validator ships one release before its
-    path is attached (``docs/store-features.md``). Until then
-    ``loyalty.referrals.current_terms`` reads a negative amount as off.
-    """
+    points, or friends, from 0 up."""
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 

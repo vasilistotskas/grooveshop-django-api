@@ -18,7 +18,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce
+from django.db.models.functions import Coalesce, Least
 from djmoney.models.fields import MoneyField
 
 from core.managers import OptimizedManager, OptimizedQuerySet
@@ -38,6 +38,7 @@ from shipping.interfaces import order_detail_prefetches, shipment_relations
 lazy from order.accounting.taxation import ChargeKind
 lazy from order.lifecycle.follow_up import follow_up_q
 lazy from order.models.item import OrderItem
+lazy from order.models.payment_transaction import PaymentTransaction
 lazy from order.models.vat_line import OrderVatLine
 
 
@@ -111,6 +112,48 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             Q(status__in=ORDER_STATUSES_SHIPPING_NOTHING)
             | Q(status=OrderStatus.RETURNED)
             | Q(payment_status__in=PAYMENT_STATUSES_KEEPING_NOTHING)
+        )
+
+    def with_purchase_time(self) -> Self:
+        """Annotate ``purchase_time``: when the order became a purchase for
+        an ad platform, or ``NULL`` while it is none. What the server
+        reports to Google Ads (``google_ads_dm.tasks``) and what the order
+        admin's click ID export writes, so the two cannot disagree.
+
+        * Placed to be paid offline (``Order.placed_offline``): when it was
+          placed.
+        * Placed to be paid online: when it was paid. An order its discounts
+          and gift cards covered in full was paid as it was placed.
+
+        A later cancel or refund does not undo it, as neither takes back
+        what was reported.
+        """
+        paid = OrderHistory.objects.settlements().filter(order=OuterRef("pk"))
+        collected = PaymentTransaction.objects.filter(
+            order=OuterRef("pk"), kind=PaymentTransactionKind.COD_COLLECTION
+        )
+        return self.annotate(
+            purchase_time=Case(
+                When(
+                    ~Q(placed_settlement=PaySettlement.ONLINE)
+                    | Q(
+                        amount_due=0,
+                        payment_status__in=SETTLED_PAYMENT_STATUSES,
+                    ),
+                    then=F("created_at"),
+                ),
+                # PostgreSQL's LEAST skips a NULL.
+                default=Least(
+                    Subquery(
+                        paid.order_by("created_at").values("created_at")[:1]
+                    ),
+                    Subquery(
+                        collected.order_by("created_at").values("created_at")[
+                            :1
+                        ]
+                    ),
+                ),
+            )
         )
 
     def refund_owed(self) -> Self:

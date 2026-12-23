@@ -248,6 +248,11 @@ _FANOUTS = [
         "purge-expired-recommendation-events",
     ),
     (
+        "fanout_purge_expired_youtube_videos",
+        "blog.tasks.purge_expired_youtube_videos",
+        "purge-expired-youtube-videos",
+    ),
+    (
         "fanout_purge_expired_pending_payment_fees",
         "order.tasks.purge_expired_pending_payment_fees",
         "purge-expired-pending-payment-fees",

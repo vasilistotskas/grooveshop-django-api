@@ -248,6 +248,19 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_recommendation_events",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "refresh-youtube-videos": {
+            # Fanout: YouTubeVideo is per-tenant. Reads the details of every
+            # video the store's posts embed again, 50 to a request
+            # (``blog.youtube``); also what first fills a store.
+            "task": "tenant.tasks.fanout_refresh_youtube_videos",
+            "schedule": SCHEDULE_PRESETS["daily_3am"],
+        },
+        "purge-expired-youtube-videos": {
+            # Fanout: YouTubeVideo is per-tenant. Deletes the details no run
+            # could refresh for YOUTUBE_DETAILS_MAX_AGE_DAYS.
+            "task": "tenant.tasks.fanout_purge_expired_youtube_videos",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         "purge-expired-pending-payment-fees": {
             # Fanout: PendingPaymentFee is per-tenant. Deletes fees whose
             # payment was never booked, older than

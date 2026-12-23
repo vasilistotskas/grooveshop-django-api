@@ -123,6 +123,7 @@ class TestSuspendedStores:
         "agent.tasks.deliver_due_agent_order_events",
         "agent.tasks.purge_expired_agent_changes",
         "agent.tasks.purge_expired_agent_order_events",
+        "blog.tasks.purge_expired_youtube_videos",
         "builder.tasks.purge_expired_preview_links",
         "cart.tasks.purge_ended_checkout_visits",
         "contact.tasks.purge_expired_attachment_files",

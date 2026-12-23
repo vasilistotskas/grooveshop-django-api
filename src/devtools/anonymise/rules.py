@@ -598,6 +598,8 @@ NOT_PERSONAL: dict[str, str] = {
         "blog.BlogPostTranslation",
         "blog.BlogTag",
         "blog.BlogTagTranslation",
+        # YouTube's public details of the videos those posts embed.
+        "blog.YouTubeVideo",
         "tag.Tag",
         "tag.TagTranslation",
         "tag.TaggedItem",

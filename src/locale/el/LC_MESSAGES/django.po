@@ -5048,6 +5048,9 @@ msgstr "Διπλότυπος όρος που δεν μεταφράζεται."
 msgid "Duplicate the promotion"
 msgstr "Αντιγραφή της προσφοράς"
 
+msgid "Duration"
+msgstr "Διάρκεια"
+
 msgid "Duration (ms)"
 msgstr "Διάρκεια (ms)"
 
@@ -5768,6 +5771,9 @@ msgstr "Τροφοδοτεί τον βρόχο εκμάθησης. Μη στέλ
 
 msgid "Fees"
 msgstr "Χρεώσεις"
+
+msgid "Fetched at"
+msgstr "Λήφθηκε στις"
 
 msgid "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 msgstr "Φέρνει όλα τα ενεργά lockers από το BOX NOW και ενημερώνει τη λίστα: τα νέα προστίθενται και όσα αφαιρέθηκαν απενεργοποιούνται."
@@ -16197,6 +16203,9 @@ msgstr "Ο ΦΠΑ του τιμολογίου, για τον λογιστή σα
 msgid "The Viva Wallet and Stripe credentials on each tenant are the merchant's own accounts for their shoppers' checkout — unrelated to what the merchant owes the platform. Stripe Connect Account ID is reserved for a future platform-billing rail and is dormant today."
 msgstr "Τα διαπιστευτήρια Viva Wallet και Stripe κάθε tenant είναι οι δικοί του λογαριασμοί εμπόρου για την ολοκλήρωση αγοράς των πελατών του — άσχετα με το τι οφείλει ο έμπορος στην πλατφόρμα. Το Stripe Connect Account ID είναι δεσμευμένο για μελλοντικό κανάλι χρέωσης της πλατφόρμας και παραμένει αδρανές σήμερα."
 
+msgid "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
+msgstr "Τα βίντεο YouTube που ενσωματώνει το κείμενο, με τη σειρά που βρίσκονται σε αυτό, στη γλώσσα που ζητήθηκε. Κάθε βίντεο αναφέρεται μία φορά. Ένα βίντεο του οποίου τα στοιχεία δεν είναι γνωστά παραλείπεται."
+
 msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 msgstr "Το ``cartDigest`` του ``POST /cart/quote`` που είδε ο αγοραστής. Η παραγγελία δημιουργείται μόνο αν περιέχει ακριβώς ό,τι κοστολόγησε εκείνη η κοστολόγηση (γραμμές, προωθητικές ενέργειες, αποστολή, σημείο παραλαβής)· διαφορετικά η απάντηση είναι 409 ``cart_changed`` με τη νέα κοστολόγηση και δεν δημιουργείται τίποτα."
 
@@ -17830,6 +17839,9 @@ msgstr "Όριο"
 
 msgid "Thumbnail Image"
 msgstr "Εικόνα μικρογραφίας"
+
+msgid "Thumbnail URL"
+msgstr "URL μικρογραφίας"
 
 msgid "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
 msgstr "Επιλέξτε το ΜΟΝΟ αφού πιστοποιηθεί το domain αποστολής αυτού του καταστήματος στο mail relay της πλατφόρμας — με SPF και DKIM δημοσιευμένα και επιβεβαιωμένα από το relay. Μέχρι τότε το Email Αποστολέα αγνοείται και χρησιμοποιείται η διεύθυνση της πλατφόρμας, επειδή αυτό είναι το μόνο domain για το οποίο μπορεί να υπογράψει το relay. Αν το επιλέξετε νωρίτερα, κάθε μήνυμα από αυτό το κατάστημα αποτυγχάνει στον έλεγχο DMARC και καταλήγει στα spam."
@@ -19950,6 +19962,15 @@ msgstr "URL YouTube"
 
 msgid "YouTube channel URL. Must use https://. Empty → link hidden in storefront footer."
 msgstr "URL καναλιού YouTube. Πρέπει να χρησιμοποιεί https://. Κενό → ο σύνδεσμος κρύβεται στο footer του storefront."
+
+msgid "YouTube video"
+msgstr "Βίντεο YouTube"
+
+msgid "YouTube video ID"
+msgstr "ID βίντεο YouTube"
+
+msgid "YouTube videos"
+msgstr "Βίντεο YouTube"
 
 #, python-format
 msgid "Your %(plan)s plan term ended on %(date)s. Your store is still running, but not for long."

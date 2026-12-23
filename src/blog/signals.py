@@ -6,8 +6,9 @@ from django.dispatch import receiver
 
 from blog.models import BlogAuthor, BlogCategory, BlogComment
 from blog.models.post import BlogPost, BlogPostTranslation
-from blog.tasks import notify_comment_liked_task
+from blog.tasks import fetch_new_youtube_videos, notify_comment_liked_task
 from core.publication import went_live
+from core.utils.embeds import youtube_video_ids
 from core.utils.tenant_urls import storefront_path
 from meili import tasks as meili_tasks
 from tenant.celery import dispatch_on_commit
@@ -64,6 +65,22 @@ def _reindex_translations(post: BlogPost) -> None:
                 "model_name": "blogposttranslation",
                 "pk": pk,
             },
+        )
+
+
+@receiver(
+    post_save,
+    sender=BlogPostTranslation,
+    dispatch_uid="blog.fetch_videos_of_saved_post",
+)
+def fetch_videos_of_saved_post(sender, instance, **kwargs):
+    """A saved body that embeds YouTube videos gets their details once the
+    save commits (``blog.youtube``), so no save waits for YouTube or fails
+    with it. A video taken out of a body is dropped by the daily refresh."""
+    video_ids = youtube_video_ids(instance.body)
+    if video_ids:
+        dispatch_on_commit(
+            fetch_new_youtube_videos, kwargs={"video_ids": video_ids}
         )
 
 

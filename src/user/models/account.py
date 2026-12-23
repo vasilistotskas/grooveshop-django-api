@@ -411,6 +411,21 @@ class UserAccount(
     def get_short_name(self):
         return self.username
 
+    @property
+    def staff_label(self) -> str:
+        """The account as staff read it: first name and last initial.
+
+        Falls back to the username for an account with no name, never to
+        the email address: the label goes into staff emails and
+        changelists, where an address is personal data nobody needs.
+        """
+        first = (self.first_name or "").strip()
+        last = (self.last_name or "").strip()
+        if not first and not last:
+            return self.username or ""
+        initial = f" {last[0]}." if last else ""
+        return f"{first}{initial}".strip()
+
     # Django permissions belong to platform identities only
     # (``tenant.membership.is_platform_identity``). A tenant-schema row
     # is a customer record, so neither its flags nor any stored grant

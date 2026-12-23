@@ -3,9 +3,15 @@ import logging
 from django.contrib.auth import get_user_model
 
 from blog import youtube
+from blog.models.comment import BlogComment
 from core import celery_app
 from core.monitored_task import MonitoredTask
-from core.retry import TRANSIENT_ERRORS, TRANSIENT_HTTP_ERRORS
+from core.retry import (
+    MAIL_TRANSIENT_ERRORS,
+    TRANSIENT_ERRORS,
+    TRANSIENT_HTTP_ERRORS,
+)
+from emails import send as email_send
 from notification.enum import (
     NotificationCategoryEnum,
     NotificationKindEnum,
@@ -73,6 +79,38 @@ def fanout_purge_expired_youtube_videos():
     return run_for_all_tenants(
         "blog.tasks.purge_expired_youtube_videos", include_suspended=True
     )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_comment_pending_alert(comment_id: int) -> dict:
+    """Email the store's operators that a blog comment waits for approval.
+
+    One mail per entry into waiting (see ``BlogCommentWriteSerializer.save``),
+    as the ``ops.comment_pending`` email type, so the store's switch and
+    recipients apply. A comment approved before this ran, or whose post was
+    deleted, is skipped: there is nothing left to approve.
+    """
+    comment = (
+        BlogComment.objects.with_translations()
+        .with_user()
+        .with_post()
+        .with_post_translations()
+        .filter(pk=comment_id, approved=False, post__isnull=False)
+        .first()
+    )
+    if comment is None:
+        return {"status": "skipped", "reason": "not_waiting"}
+
+    sent = email_send.was_sent(
+        email_send.send_email("ops.comment_pending", comment)
+    )
+    return {"status": "sent" if sent else "skipped", "comment_id": comment.pk}
 
 
 @celery_app.task(

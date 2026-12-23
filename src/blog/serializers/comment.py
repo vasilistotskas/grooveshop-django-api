@@ -1,7 +1,6 @@
 from datetime import timedelta
 from typing import Any
 
-from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
@@ -15,11 +14,14 @@ from rest_framework.relations import (
     RelatedField,
 )
 
+from blog import tasks as blog_tasks
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
 from blog.serializers.post import BlogPostSerializer
+from core import store_settings
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from tenant import celery as tenant_celery
 from tenant.membership import is_store_staff
 from user.serializers.account import UserPublicSerializer
 
@@ -175,14 +177,20 @@ class BlogCommentDetailSerializer(BlogCommentSerializer):
         }
     )
     def get_parent_comment(self, obj: BlogComment):
-        if obj.parent:
-            return {
-                "id": obj.parent.id,
-                "content_preview": self.get_content_preview(obj.parent),
-                "user": _author(obj.parent),
-                "created_at": obj.parent.created_at,
-            }
-        return None
+        parent = obj.parent
+        if parent is None:
+            return None
+        request = self.context.get("request")
+        if not parent.approved and not (
+            request and is_store_staff(request.user)
+        ):
+            return None
+        return {
+            "id": parent.id,
+            "content_preview": self.get_content_preview(parent),
+            "user": _author(parent),
+            "created_at": parent.created_at,
+        }
 
     @extend_schema_field(
         lazy_serializer("blog.serializers.comment.BlogCommentSerializer")(
@@ -325,10 +333,65 @@ class BlogCommentWriteSerializer(
         if "user" not in validated_data:
             validated_data["user"] = self.context["request"].user
 
-        if getattr(settings, "BLOG_COMMENT_AUTO_APPROVE", False):
-            validated_data["approved"] = True
-
         return super().create(validated_data)
+
+    def save(self, **kwargs):
+        """Publish a new comment, or hold it for the store's approval.
+
+        With ``BLOG_COMMENTS_MODERATION_ENABLED`` on, a new comment
+        waits, and an owner's change to the text, post or parent of an
+        approved one sends it back to waiting; an update that changes
+        nothing, and a staff edit, leave it alone. Staff are emailed once
+        per entry into waiting. With it off a new comment is published
+        and an edit never changes ``approved``, so a comment held earlier
+        stays held until staff approve it.
+
+        The rule lives here because this is the one write path for a
+        shopper, and because parler pops the translations out of
+        ``validated_data`` inside ``super().save()``.
+        """
+        created = self.instance is None
+        moderated = store_settings.store_setting(
+            "BLOG_COMMENTS_MODERATION_ENABLED"
+        )
+        held = moderated and (created or self._owner_changed_the_comment())
+        if held:
+            kwargs["approved"] = False
+        elif created:
+            kwargs["approved"] = True
+
+        comment = super().save(**kwargs)
+        if held:
+            tenant_celery.dispatch_on_commit(
+                blog_tasks.send_comment_pending_alert,
+                kwargs={"comment_id": comment.pk},
+            )
+        return comment
+
+    def _owner_changed_the_comment(self) -> bool:
+        comment = self.instance
+        if not comment.approved:
+            return False
+        if comment.user_id != self.context["request"].user.pk:
+            return False
+        data = self.validated_data
+        # Moving it to another post or thread is a change too: it was
+        # approved where it stood.
+        if "post" in data and data["post"].pk != comment.post_id:
+            return True
+        if "parent" in data:
+            parent_id = data["parent"].pk if data["parent"] else None
+            if parent_id != comment.parent_id:
+                return True
+        for language, fields in (data.get("translations") or {}).items():
+            if "content" not in fields:
+                continue
+            current = comment.safe_translation_getter(
+                "content", language_code=language, any_language=False
+            )
+            if (fields["content"] or "") != (current or ""):
+                return True
+        return False
 
     class Meta:
         model = BlogComment

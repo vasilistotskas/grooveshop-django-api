@@ -480,6 +480,7 @@ is the whole list:
 | `ops.overcharged` | `Overcharge.sync_overcharge` | "Orders paid twice" (`OrderQuerySet.overcharged`), until refunds bring the ledger back; plus the order note |
 | `ops.refund_failed` | `handle_stripe_refund_failed` | A NOTE on the order and a `REFUND_REVERSAL` row on its ledger |
 | `ops.review_pending` | `product.tasks.send_review_pending_alert`, queued after commit by `ProductReviewWriteSerializer.save` | Dashboard "Reviews to approve" and the sidebar badge (`pending_reviews`) |
+| `ops.comment_pending` | `blog.tasks.send_comment_pending_alert`, queued after commit by `BlogCommentWriteSerializer.save` | Dashboard "Blog comments to approve" and the sidebar badge (`pending_comments`) |
 
 - **One gate.** Every sender calls `send_email("ops.<kind>", ...)`, which
   skips the mail when the store switched the type off or has no recipient.
@@ -520,5 +521,9 @@ is the whole list:
   host. `ProductReview.sync_publication` and
   `ProductReviewQuerySet.moderate` keep `is_published` / `published_at`
   in step with the status on every path that changes it.
+- **`comment_pending`** is one mail per blog comment that starts waiting while
+  the store's moderation is on (`docs/store-features.md`, Blog comment
+  moderation). The task skips a comment approved before it ran and links the
+  comment's admin page.
 - To keep one alert on a store, switch the others off on the store's
   email page; the recipients stay `store_operators()`.

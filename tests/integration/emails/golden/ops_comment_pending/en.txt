@@ -1,0 +1,16 @@
+A blog comment is waiting for approval
+Acme Gadgets
+================================================================================
+
+It stays hidden from readers until you approve it.
+
+How to choose headphones
+Customer: Maria P.
+Comment: Thank you, this helped me decide.
+
+See the comment in the admin
+--------------------------------------------------------------------------------
+https://api.shop.example/en/admin/blog/blogcomment/900101/change/
+
+================================================================================
+Acme Gadgets

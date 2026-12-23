@@ -847,6 +847,9 @@ msgstr "A Google Ads customer ID is 10 digits without dashes (123-456-7890 is wr
 msgid "A VAT rate with this value already exists."
 msgstr "A VAT rate with this value already exists."
 
+msgid "A blog comment is waiting for approval"
+msgstr "A blog comment is waiting for approval"
+
 msgid "A booked refund no attempt claimed (the provider's webhook)."
 msgstr "A booked refund no attempt claimed (the provider's webhook)."
 
@@ -2648,6 +2651,12 @@ msgstr "Blog category list"
 
 msgid "Blog comment liked"
 msgstr "Blog comment liked"
+
+msgid "Blog comment waiting for approval"
+msgstr "Blog comment waiting for approval"
+
+msgid "Blog comments feature"
+msgstr "Blog comments feature"
 
 msgid "Blog comments to approve"
 msgstr "Blog comments to approve"
@@ -8683,6 +8692,9 @@ msgstr "It conflicts with data the store already holds. Ask for it again."
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 
+msgid "It stays hidden from readers until you approve it."
+msgstr "It stays hidden from readers until you approve it."
+
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "It stays hidden from shoppers until you approve it."
 
@@ -14348,6 +14360,9 @@ msgstr "Security key added"
 msgid "Security key removed"
 msgstr "Security key removed"
 
+msgid "See the comment in the admin"
+msgstr "See the comment in the admin"
+
 msgid "Seed product"
 msgstr "Seed product"
 
@@ -15920,6 +15935,9 @@ msgstr "Tells the store's staff that a confirmed payment has no order behind it,
 
 msgid "Tells the store's staff that a customer withdrew."
 msgstr "Tells the store's staff that a customer withdrew."
+
+msgid "Tells the store's staff that a customer's comment on a blog post waits for their approval before readers see it."
+msgstr "Tells the store's staff that a customer's comment on a blog post waits for their approval before readers see it."
 
 msgid "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
 msgstr "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
@@ -20313,6 +20331,10 @@ msgstr "[{site}] ACS: {n} voucher(s) matching no order"
 #, python-brace-format
 msgid "[{site}] ALERT: Scheduled Database Backup Failed"
 msgstr "[{site}] ALERT: Scheduled Database Backup Failed"
+
+#, python-brace-format
+msgid "[{site}] Blog comment waiting for approval: {post_title}"
+msgstr "[{site}] Blog comment waiting for approval: {post_title}"
 
 #, python-brace-format
 msgid "[{site}] CRITICAL: System Health Check Failed ({components})"

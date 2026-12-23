@@ -26,6 +26,8 @@ from b2b.tasks import (
     send_admin_new_business_profile_email,
     send_business_profile_status_email,
 )
+from blog.factories.comment import BlogCommentFactory
+from blog.tasks import send_comment_pending_alert
 from contact.factories import ContactFactory, FeedbackFactory
 from contact.tasks import (
     send_contact_notification_email_task,
@@ -193,6 +195,11 @@ def _review_pending(tenant) -> Dispatch:
     return Dispatch(send_review_pending_alert, [review.pk], {})
 
 
+def _comment_pending(tenant) -> Dispatch:
+    comment = BlogCommentFactory(approved=False)
+    return Dispatch(send_comment_pending_alert, [comment.pk], {})
+
+
 def _subscription_confirmation(tenant) -> Dispatch:
     subscription = UserSubscriptionFactory(
         status=UserSubscription.SubscriptionStatus.PENDING,
@@ -243,6 +250,7 @@ DISPATCHES: dict[str, Callable[[Any], Dispatch]] = {
     "data export": _data_export,
     "alert confirmation": _alert_confirmation,
     "review pending": _review_pending,
+    "comment pending": _comment_pending,
     "subscription confirmation": _subscription_confirmation,
     "already subscribed": _already_subscribed,
     "acs out for delivery": _acs_out_for_delivery,

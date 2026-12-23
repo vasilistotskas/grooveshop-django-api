@@ -1,0 +1,10 @@
+kind: new
+area: content
+audience: admin
+feature: blog_comments
+el:
+  title: Εγκρίνετε τα σχόλια του Blog πριν εμφανιστούν
+  body: Με τη ρύθμιση BLOG_COMMENTS_MODERATION_ENABLED ενεργή, κάθε νέο σχόλιο και κάθε αλλαγή πελάτη σε εγκεκριμένο σχόλιο περιμένει την έγκρισή σας και λαμβάνετε email. Είναι κλειστή ώσπου να την ανοίξετε.
+en:
+  title: Approve Blog comments before they show
+  body: With the BLOG_COMMENTS_MODERATION_ENABLED setting on, each new comment, and each customer change to an approved one, waits for your approval and you get an email. It is off until you turn it on.

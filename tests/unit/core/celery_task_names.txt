@@ -10,6 +10,7 @@ b2b.tasks.send_business_profile_status_email
 blog.tasks.fetch_new_youtube_videos
 blog.tasks.purge_expired_youtube_videos
 blog.tasks.refresh_youtube_videos
+blog.tasks.send_comment_pending_alert
 builder.tasks.purge_expired_preview_links
 builder.tasks.run_due_publishes
 cart.tasks.purge_ended_checkout_visits

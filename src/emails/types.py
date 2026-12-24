@@ -21,6 +21,8 @@ from django_stubs_ext import StrOrPromise
 
 from emails.gates import Gate
 from emails.recipients import Recipient
+from emails.status import Status
+lazy from emails.models import EmailLog
 lazy from emails.transport import Attachment
 
 #: ``order.shipped``: lower-case ASCII words joined by dots. It is also the
@@ -135,6 +137,16 @@ class EmailType:
     #: mail that is no marketing itself: one that tells of the consent to that
     #: type. Its one-click unsubscribe is then that type's.
     unsubscribes_from: str = ""
+    #: Called with the log row and its new status (``BOUNCED``, a permanent
+    #: bounce, or ``COMPLAINED``) when the provider reports one about a mail
+    #: of this type, in the event's transaction: what it means for the
+    #: domain's own rows (a campaign's subscription ends).
+    on_refusal: Callable[[EmailLog, Status], None] | None = None
+    #: Whether a request with the mail of this ``QUEUED`` log row may have
+    #: reached the provider though its answer is not known. An event about it
+    #: is then applied (``emails.events.process``). None for a type whose row
+    #: is ``QUEUED`` only until its own send answers.
+    may_have_left: Callable[[EmailLog], bool] | None = None
     #: RFC 2919 list label; the key with dashes for dots when omitted.
     list_id: str = field(default="")
     #: The recipients are the store's own inboxes (the addresses its

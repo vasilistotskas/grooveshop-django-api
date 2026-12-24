@@ -15,10 +15,10 @@ from emails.recipients import Recipient
 from emails.render import render
 from emails.sender import own_sender
 from emails.types import RenderEnv
+from newsletter.audience import subscriber_languages
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign
-from newsletter.recipients import subscriber_languages
 from product.enum.stock import StockState
 from tenant import legal_identity
 
@@ -33,29 +33,40 @@ def _language_name(code: str) -> str:
     return str(dict(settings.LANGUAGES).get(code, code))
 
 
-def _missing_texts(campaign: NewsletterCampaign) -> list[str]:
+def _missing_main_text(campaign: NewsletterCampaign) -> list[str]:
+    default = store_language()
+    if has_text(campaign, default):
+        return []
+    return [
+        gettext(
+            "There is no subject and body in %(language)s, the store's "
+            "main language."
+        )
+        % {"language": _language_name(default)}
+    ]
+
+
+def _missing_translations(campaign: NewsletterCampaign) -> list[str]:
+    """The languages subscribers read that the campaign is not written in:
+    they get the store's main one."""
     readers = subscriber_languages(campaign.topic)
     default = store_language()
     problems = []
-    if not has_text(campaign, default):
-        problems.append(
-            gettext(
-                "There is no subject and body in %(language)s, the store's "
-                "main language."
-            )
-            % {"language": _language_name(default)}
-        )
     for language, count in sorted(readers.items()):
         if language != default and not has_text(campaign, language):
             problems.append(
                 ngettext(
                     "%(count)d subscriber reads %(language)s, and there is "
-                    "no subject and body in it.",
+                    "no subject and body in it: they get it in %(main)s.",
                     "%(count)d subscribers read %(language)s, and there is "
-                    "no subject and body in it.",
+                    "no subject and body in it: they get it in %(main)s.",
                     count,
                 )
-                % {"count": count, "language": _language_name(language)}
+                % {
+                    "count": count,
+                    "language": _language_name(language),
+                    "main": _language_name(default),
+                }
             )
     return problems
 
@@ -134,7 +145,7 @@ class Readiness:
 
 def readiness(campaign: NewsletterCampaign) -> Readiness:
     """What the campaign lacks, in the language of the person reading."""
-    found = _missing_texts(campaign)
+    found = _missing_main_text(campaign)
     identity = legal_identity.merchant_legal_identity()
     if missing := legal_identity.missing_disclosure_fields(identity):
         labels = ", ".join(
@@ -158,5 +169,5 @@ def readiness(campaign: NewsletterCampaign) -> Readiness:
         )
     return Readiness(
         blockers=found + _too_long(campaign),
-        warnings=_product_warnings(campaign),
+        warnings=_missing_translations(campaign) + _product_warnings(campaign),
     )

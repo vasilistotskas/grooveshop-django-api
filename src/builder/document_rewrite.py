@@ -58,9 +58,9 @@ from builder.services.publishing import lock_release_sequence
 from builder.services.releases import published_versions
 from tenant.features import STORE_FEATURES
 
-#: A document, its overlay and how a report names it (``template:home version
-#: 3``), to copies of both and what moved, by a label.
-Transform = Callable[[Any, Any, str], tuple[Any, Any, Counter[str]]]
+#: A document's key, the document and its overlay, to copies of both and what
+#: moved, by a label.
+Transform = Callable[[str, Any, Any], tuple[Any, Any, Counter[str]]]
 
 
 #: Management command name for persisting block upgrades (shared with the
@@ -235,7 +235,7 @@ def _rewritten(
             )
 
     try:
-        new_data, new_i18n, moved = transform(data, i18n, label)
+        new_data, new_i18n, moved = transform(key, data, i18n)
     except DocumentRefused as exc:
         refuse([str(reason) for reason in exc.args])
         return None
@@ -439,6 +439,8 @@ class Restored:
     left: list[str] = field(default_factory=list)
     #: Backups whose document or version no longer exists, removed.
     gone: int = 0
+    #: ``(document key, data)`` of each row put back, as it is stored now.
+    put_back: list[tuple[str, dict[str, Any]]] = field(default_factory=list)
 
     @property
     def changed(self) -> bool:
@@ -523,8 +525,11 @@ def restore_run(run: UUID, *, leave_changed: bool) -> Restored:
         if isinstance(row, BuilderDocument):
             _move_revision(row)
             result.drafts += 1
+            data = backup.original["draft"]
         else:
             result.versions += 1
+            data = backup.original["data"]
+        result.put_back.append((documents[backup.document_id].key, data))
     BuilderRewriteBackup.objects.filter(
         pk__in=[*gone, *(backup.pk for backup, _row in ready)]
     ).delete()

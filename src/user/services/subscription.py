@@ -318,6 +318,50 @@ def _named_by(
     return list(subscriptions.filter(named).values_list("pk", flat=True))
 
 
+def _of_topic(topic_id: int, address_hash: str) -> list[int]:
+    """The pks of the topic's live rows that write to the mailbox."""
+    return _of_mailbox(
+        UserSubscription.objects.filter(topic_id=topic_id, status__in=_LIVE),
+        address_hash,
+    )
+
+
+@transaction.atomic
+def end_topic(address_hash: str, topic_id: int) -> None:
+    """The mailbox marked the topic's mail as spam: it ends there, a guest's
+    row and an account's alike."""
+    _end(_of_topic(topic_id, address_hash))
+
+
+@transaction.atomic
+def end_bounced(address_hash: str, topic_id: int) -> None:
+    """The topic's mail came back because the mailbox does not exist: the
+    rows that still write to it are BOUNCED."""
+    for subscription in (
+        UserSubscription.objects.select_for_update()
+        .filter(pk__in=_of_topic(topic_id, address_hash))
+        .order_by("pk")
+    ):
+        subscription.mark_bounced()
+
+
+@transaction.atomic
+def unsubscribe_account(user, topic: SubscriptionTopic) -> bool:
+    """The account ends its ACTIVE subscription to the topic, and with it
+    every other row of the topic that writes to its mailbox, as the mail's own
+    link does: a guest's row left behind would keep the newsletter coming.
+    False when the account has no such subscription."""
+    own = list(
+        UserSubscription.objects.filter(
+            user=user, topic=topic, status=Status.ACTIVE
+        ).values_list("pk", flat=True)
+    )
+    if not own:
+        return False
+    _end([*own, *_of_topic(topic.pk, optout.address_hash(user.email))])
+    return True
+
+
 def unsubscribe_by_mail(
     claims: optout.TokenClaims, *, source: EmailOptOut.Source
 ) -> None:

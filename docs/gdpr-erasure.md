@@ -120,6 +120,15 @@ the address's keyed hash.
    - `PERSONAL_METADATA` is dropped, and the order is stamped
      `personal_data_erased_at`.
 
+## Personal discount codes
+
+A promotion code assigned to one customer ends with their account: it is
+switched off and keeps its row, so the orders that used it still name it.
+`promotion.models.code.end_with_account` is the `on_delete` of
+`PromotionCode.assigned_to`, so every delete of an account does it, and the
+erasure also ends a code bound only to one of the account's verified addresses
+(`assigned_to_email`).
+
 ## Profile photos
 
 Django deletes rows, never files, so a photo is removed by

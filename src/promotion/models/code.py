@@ -4,6 +4,27 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
 from core.models import TimeStampMixinModel
+from promotion.managers.code import PromotionCodeManager
+
+
+def end_with_account(collector, field, sub_objs, using):
+    """``on_delete`` of ``PromotionCode.assigned_to``: a personal code ends
+    with its account, however the account is deleted.
+
+    The delete that takes the owner away (``is_personal``) switches the code
+    off in the same transaction. The row stays: redemptions name it.
+    """
+    # In this order: the second update empties the column the first is
+    # filtered by.
+    collector.add_field_update(
+        field.model._meta.get_field("is_active"), False, sub_objs
+    )
+    collector.add_field_update(field, None, sub_objs)
+
+
+# Like Django's ``SET_NULL``: the collector hands over an unevaluated
+# queryset and the updates run in the database.
+end_with_account.lazy_sub_objs = True
 
 
 class PromotionCode(TimeStampMixinModel):
@@ -34,7 +55,7 @@ class PromotionCode(TimeStampMixinModel):
         related_name="assigned_promotion_codes",
         null=True,
         blank=True,
-        on_delete=models.SET_NULL,
+        on_delete=end_with_account,
         help_text=_(
             "When set, only this customer can redeem the code (personal coupon)"
         ),
@@ -50,6 +71,8 @@ class PromotionCode(TimeStampMixinModel):
         ),
     )
     is_active = models.BooleanField(_("Active"), default=True)
+
+    objects: PromotionCodeManager = PromotionCodeManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Promotion Code")

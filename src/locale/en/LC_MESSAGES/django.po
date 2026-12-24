@@ -9296,8 +9296,8 @@ msgstr "Lists the blog's categories as a tree (each with its parent's id), with 
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 
-msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. A product takes a category by its id."
-msgstr "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. A product takes a category by its id."
+msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+msgstr "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
 
 msgid "Lists the product tags, switched off ones included, with their labels per language."
 msgstr "Lists the product tags, switched off ones included, with their labels per language."
@@ -13244,11 +13244,11 @@ msgstr "Reads an order's status and the statuses it can move to from there: proc
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 
-msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
-msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
 
-msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Codes reserved for a customer are only counted."
-msgstr "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Codes reserved for a customer are only counted."
+msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
+msgstr "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
 
 msgid "Ready"
 msgstr "Ready"
@@ -22166,6 +22166,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Random token carried by the download URL."
 #~ msgstr "Random token carried by the download URL."
+
+#~ msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+#~ msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
 
 #~ msgid "Recent"
 #~ msgstr "Recent"

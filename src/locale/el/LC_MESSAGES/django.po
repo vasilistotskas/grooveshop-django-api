@@ -9305,8 +9305,8 @@ msgstr "Δείχνει τις κατηγορίες του Blog ως δέντρο
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Εμφανίζει τα παραδομένα δέματα αντικαταβολής που το ACS δεν έχει αποδώσει, με τα voucher τους για να τα διεκδικήσετε."
 
-msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. A product takes a category by its id."
-msgstr "Δείχνει τις κατηγορίες προϊόντων ως δέντρο (κάθε μία με το αναγνωριστικό της γονικής), και τις κρυφές, με τα ονόματά τους σε κάθε γλώσσα. Ένα προϊόν παίρνει κατηγορία με το αναγνωριστικό της."
+msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+msgstr "Δείχνει τις κατηγορίες προϊόντων ως δέντρο (κάθε μία με το αναγνωριστικό της γονικής), και τις κρυφές, με τα ονόματά τους σε κάθε γλώσσα. Το active είναι ο διακόπτης της ίδιας της κατηγορίας: μια κατηγορία κάτω από κρυφή είναι κι αυτή κρυφή. Ένα προϊόν παίρνει κατηγορία με το αναγνωριστικό της."
 
 msgid "Lists the product tags, switched off ones included, with their labels per language."
 msgstr "Δείχνει τις ετικέτες προϊόντων, και τις απενεργοποιημένες, με τις ονομασίες τους σε κάθε γλώσσα."
@@ -13253,11 +13253,11 @@ msgstr "Διαβάζει την κατάσταση μιας παραγγελία
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Διαβάζει ένα άρθρο blog: την κατάστασή του, τα κείμενα κάθε γλώσσας, την κατηγορία, τις ετικέτες και το εξώφυλλο."
 
-msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
-msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, την τιμή χωρίς ΦΠΑ, την τιμή που πληρώνει ο πελάτης, το απόθεμα, αν πωλείται και τις φωτογραφίες του."
+msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, το απόθεμα, αν εμφανίζεται στο κατάστημα (active) και τις φωτογραφίες του. Έχει τρεις τιμές: το price είναι χωρίς ΦΠΑ· το finalPrice προσθέτει ΦΠΑ και αφαιρεί την έκπτωση του προϊόντος· το effectivePrice είναι όσα πληρώνει τώρα ο πελάτης, μαζί με τις αυτόματες προσφορές (κενό ώσπου να υπολογιστεί)."
 
-msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Codes reserved for a customer are only counted."
-msgstr "Διαβάζει μια προσφορά: τα κείμενα, την κατάσταση, το όφελος, σε τι ισχύει, τους όρους και τα όριά της και τους κωδικούς κουπονιού. Οι κωδικοί που έχουν δοθεί σε συγκεκριμένο πελάτη μόνο μετρώνται."
+msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
+msgstr "Διαβάζει μια προσφορά: τα κείμενα, την κατάσταση, το όφελος, σε τι ισχύει, τους όρους και τα όριά της και τους κωδικούς κουπονιού. Κάθε λίστα προϊόντων ή κατηγοριών δίνει τα πρώτα αναγνωριστικά και το πλήθος τους· οι κωδικοί είναι οι νεότεροι και το codeCount λέει πόσοι είναι συνολικά. Οι κωδικοί που έχουν δοθεί σε συγκεκριμένο πελάτη μόνο μετρώνται."
 
 msgid "Ready"
 msgstr "Έτοιμο"
@@ -22738,6 +22738,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Random token carried by the download URL."
 #~ msgstr "Τυχαίο token που φέρει το URL λήψης."
+
+#~ msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+#~ msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, την τιμή χωρίς ΦΠΑ, την τιμή που πληρώνει ο πελάτης, το απόθεμα, αν πωλείται και τις φωτογραφίες του."
 
 #~ msgid "Ready Status"
 #~ msgstr "Κατάσταση Ετοιμότητας"

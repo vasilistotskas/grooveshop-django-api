@@ -12,6 +12,9 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
+from django.db import connection
+from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework import status
@@ -24,7 +27,7 @@ from order.factories.order import OrderFactory
 from product.factories.brand import BrandFactory
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
-from promotion.enum import PromotionState
+from promotion.enum import PromotionState, PromotionTrigger
 from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
@@ -169,6 +172,53 @@ class ListTests(AreaReadTestCase):
         self.assertIn({"id": vat.pk, "value": 24.0}, result["results"])
 
 
+class TreeAndQueryTests(AreaReadTestCase):
+    def test_categories_follow_the_tree_not_the_ids(self) -> None:
+        first = ProductCategoryFactory()
+        second = ProductCategoryFactory()
+        # Made last, shown under the first.
+        child = ProductCategoryFactory(parent=first)
+
+        rows = self._read("list_product_categories")["results"]
+
+        self.assertEqual(
+            [row["id"] for row in rows], [first.pk, child.pk, second.pk]
+        )
+
+    def test_a_list_reads_its_names_in_one_query(self) -> None:
+        def queries() -> int:
+            with CaptureQueriesContext(connection) as captured:
+                self._read("list_product_categories")
+            return len(captured.captured_queries)
+
+        ProductCategoryFactory()
+        one = queries()
+        ProductCategoryFactory.create_batch(3)
+
+        self.assertEqual(queries(), one)
+
+
+class RoleAndScopeTests(AreaReadTestCase):
+    def test_the_staff_role_may_read_them(self) -> None:
+        self._bearer(self._member(TenantMembershipRole.STAFF))
+
+        self.assertLessEqual(set(READS), self._catalogue())
+
+    def test_one_read_scope_opens_one_area(self) -> None:
+        for scope, names in (
+            ("admin:blog:read", {"list_blog_categories", "list_blog_tags"}),
+            ("admin:orders:read", {"get_order_next_statuses"}),
+            (
+                "admin:promotions:read",
+                {"list_promotions", "get_promotion"},
+            ),
+        ):
+            with self.subTest(scope=scope):
+                self._bearer(self.owner, [scope])
+
+                self.assertEqual(self._catalogue() & set(READS), names)
+
+
 class ProductTests(AreaReadTestCase):
     def test_one_product_in_full_without_its_cost(self) -> None:
         category = ProductCategoryFactory()
@@ -200,8 +250,30 @@ class ProductTests(AreaReadTestCase):
         self.assertEqual((result["stock"], result["active"]), (7, False))
         self.assertEqual(len(result["imagePaths"]), 1)
         self.assertEqual(set(result["translations"]), {"el", "en"})
+        # No automatic promotion: a shopper pays the final price.
+        self.assertEqual(result["effectivePrice"], 11.16)
         self.assertNotIn("costPrice", result)
         self.assertNotIn("3.33", json.dumps(result))
+
+    def test_an_automatic_promotion_is_in_the_price_a_shopper_pays(
+        self,
+    ) -> None:
+        PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC, benefit_value=Decimal(20)
+        )
+        product = ProductFactory(
+            vat=VatFactory(value=24),
+            price=Decimal("10.00"),
+            discount_percent=Decimal("10.0"),
+            num_images=0,
+            num_reviews=0,
+        )
+
+        result = self._read("get_product", product=product.pk)
+
+        self.assertEqual(
+            (result["finalPrice"], result["effectivePrice"]), (11.16, 8.93)
+        )
 
     def test_a_deleted_product_is_not_found(self) -> None:
         product = ProductFactory(num_images=0, num_reviews=0)
@@ -252,6 +324,24 @@ class PromotionTests(AreaReadTestCase):
             {row["id"]: row["state"] for row in result["results"]}, expected
         )
 
+    def test_long_lists_are_cut_and_counted(self) -> None:
+        promotion = PromotionFactory()
+        products = ProductFactory.create_batch(3, num_images=0, num_reviews=0)
+        promotion.products.add(*products)
+        products[0].delete()
+        for n in range(3):
+            PromotionCodeFactory(promotion=promotion, code=f"OPEN{n}")
+
+        with override_settings(STAFF_AGENT_LIST_LIMIT=1):
+            result = self._read("get_promotion", promotion=promotion.pk)
+
+        # The deleted product is neither listed nor counted.
+        self.assertEqual(
+            result["products"], {"ids": [products[1].pk], "count": 2}
+        )
+        self.assertEqual(len(result["codes"]), 1)
+        self.assertEqual(result["codeCount"], 3)
+
     def test_personal_codes_are_counted_never_named(self) -> None:
         promotion = PromotionFactory()
         product = ProductFactory(num_images=0, num_reviews=0)
@@ -277,7 +367,7 @@ class PromotionTests(AreaReadTestCase):
         self.assertEqual(
             (result["codeCount"], result["personalCodeCount"]), (1, 2)
         )
-        self.assertEqual(result["products"], [product.pk])
+        self.assertEqual(result["products"], {"ids": [product.pk], "count": 1})
         self.assertIsNone(result["minSubtotal"])
         answer = json.dumps(result)
         for secret in ("MARIA10", "GUEST10", "guest-secret@example.com"):

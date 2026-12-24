@@ -167,8 +167,9 @@ LIST_PRODUCT_CATEGORIES = _list_action(
     _("List product categories"),
     _(
         "Lists the product categories as a tree (each with its parent's id), "
-        "hidden ones included, with their names per language. A product "
-        "takes a category by its id."
+        "hidden ones included, with their names per language. active is a "
+        "category's own switch: one under a hidden category is hidden too. A "
+        "product takes a category by its id."
     ),
     CategoryRowSerializer,
     list_product_categories,
@@ -206,8 +207,11 @@ GET_PRODUCT = Action(
     title=_("Read a product"),
     description=_(
         "Reads one product: its texts in every language, category, brand, "
-        "tags, VAT rate, price before VAT, the price a shopper pays, stock, "
-        "whether it is on sale, and its photos."
+        "tags, VAT rate, stock, whether it is shown in the store (active) and "
+        "its photos. It has three prices: price is before VAT; finalPrice "
+        "adds VAT and takes off the product's own discount; effectivePrice is "
+        "what a shopper pays now, automatic promotions included (empty until "
+        "computed)."
     ),
     scope=SCOPE_STAFF_CATALOG_READ,
     permission=VIEW_PERMISSION,

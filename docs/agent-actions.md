@@ -193,7 +193,7 @@ and answers `{count, results}`.
 | `get_product` | the same | Texts, ids (`category`, `brand`, `tags`, `vat`), `sku`, `slug`, `gtin`, `mpn`, `price` (before VAT), `discountPercent`, `finalPrice` (with VAT and the discount), `effectivePrice` (an automatic promotion included; null until computed), `stock`, `active`, `imagePaths`. Never the cost price (`product.manage_cost_price` is the owner's). A deleted product is a 400 on `product`. |
 | `get_order_next_statuses` | `admin:orders:read`, `order.view_order` | `status` and `nextStatuses`: the moves `ALLOWED_TRANSITIONS` (`order.lifecycle.service`) admits, kept to processing, shipped, delivered and completed. |
 | `list_promotions` | `admin:promotions:read`, `promotion.view_promotion`, `promotions` | Newest first: name, `state` (draft, scheduled, live or ended: `Promotion.state`), benefit, scope, window. |
-| `get_promotion` | the same | All of the above, the description, the products and categories it names and excludes, its conditions and limits, and the coupon codes no customer is named on (at most `STAFF_AGENT_LIST_LIMIT`, with `codeCount`). A personal code is only counted (`personalCodeCount`). |
+| `get_promotion` | the same | All of the above, the description, the products and categories it names and excludes (each list as `{ids, count}`, at most `STAFF_AGENT_LIST_LIMIT` ids, deleted products left out), its conditions and limits, and the newest coupon codes no customer is named on (at most `STAFF_AGENT_LIST_LIMIT`, with `codeCount`). A personal code is only counted (`personalCodeCount`). |
 
 A registry read takes a permission of its scope's own app only, so tags and
 VAT rates are read under `product.view_product`. A name never repeats one of

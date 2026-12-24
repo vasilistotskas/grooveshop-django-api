@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import tempfile
 from decimal import Decimal
+from zipfile import ZipFile
 
 import pytest
 from django.db import connection
@@ -11,8 +13,9 @@ from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
 from openpyxl import load_workbook
+from openpyxl.worksheet._writer import WorksheetWriter
 
-from product.catalogue import rows
+from product.catalogue import jobs, rows
 from product.catalogue.columns import COLUMNS
 from product.catalogue.rows import Shared
 from product.enum.catalogue import CatalogueFileFormat
@@ -343,6 +346,82 @@ def test_what_products_share_costs_the_same_for_more_of_it(owner):
     more("en")
 
     assert queries() == few
+
+
+@FORMATS
+@pytest.mark.parametrize(
+    ("cost", "read"),
+    [(Money(0, "EUR"), Decimal(0)), (None, None)],
+    ids=["free", "unknown"],
+)
+def test_a_cost_price_of_zero_is_not_an_unknown_one(
+    owner, file_format, cost, read
+):
+    product = ProductFactory(cost_price=cost)
+
+    job = export(owner, [product], file_format, with_cost_price=True)
+
+    [row] = values_of(job)
+    assert row["cost_price"] == read
+
+
+def _chunks_fail(monkeypatch):
+    def rows_then_nothing(product_ids, shared):
+        yield from rows.rows(product_ids, shared)
+        raise OSError("the export failed")
+
+    monkeypatch.setattr(jobs, "rows", rows_then_nothing)
+
+
+def _a_row_fails(monkeypatch):
+    write_row = WorksheetWriter.write_row
+
+    def only_the_first(writer, xf, row, row_idx):
+        if row_idx == 2:
+            raise OSError("the export failed")
+        write_row(writer, xf, row, row_idx)
+
+    monkeypatch.setattr(WorksheetWriter, "write_row", only_the_first)
+
+
+def _the_save_fails(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("the export failed")
+
+    monkeypatch.setattr(ZipFile, "write", refuse)
+
+
+def _the_sheets_do_not_close(monkeypatch):
+    def refuse(writer):
+        raise OSError("a sheet did not close")
+
+    _chunks_fail(monkeypatch)
+    monkeypatch.setattr(WorksheetWriter, "write_tail", refuse)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [_chunks_fail, _a_row_fails, _the_save_fails, _the_sheets_do_not_close],
+)
+def test_a_failed_export_leaves_no_temporary_file(
+    owner, tmp_path, monkeypatch, failure
+):
+    job = jobs.request_export(
+        owner,
+        [ProductFactory().pk, ProductFactory().pk],
+        file_format=CatalogueFileFormat.XLSX,
+        with_cost_price=False,
+        language="en",
+    )
+    claimed = jobs.claim(job.pk, retrying=False)
+    assert claimed is not None
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    failure(monkeypatch)
+
+    with pytest.raises(OSError, match="the export failed"):
+        jobs.write_export(claimed)
+
+    assert list(tmp_path.iterdir()) == []
 
 
 @FORMATS

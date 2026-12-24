@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import csv
+import logging
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Generator, Iterable, Sequence
+from contextlib import contextmanager
 from decimal import Decimal
 from itertools import zip_longest
 from pathlib import Path
@@ -22,6 +24,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
+from openpyxl.worksheet._writer import ALL_TEMP_FILES
 
 from admin.export import csv_cell
 from product.catalogue import cells
@@ -34,6 +37,8 @@ from product.catalogue.columns import (
 from product.catalogue.rows import Row, Shared, brand_names, vat_rates
 from product.enum.catalogue import CatalogueFileFormat
 
+logger = logging.getLogger(__name__)
+
 #: What Excel holds in one cell, in UTF-16 units
 #: (https://support.microsoft.com/office/excel-specifications-and-limits).
 XLSX_CELL_LENGTH = 32_767
@@ -45,7 +50,10 @@ CSV_DELIMITER = ";"
 
 #: Apostrophes before a character that starts a formula, with the spaces,
 #: quotes and cell ends before them, as ``admin.export.csv_cell`` reads them.
-_APOSTROPHES = re.compile(r"""(?<![\s";])([\s";]*+)('+)(?=[=+\-@＝＋－＠])""")
+#: The second lookaround and the possessive quantifiers keep a long run linear.
+_APOSTROPHES = re.compile(
+    r"""(?<![\s";])(?!(?<=')')([\s";]*+)('++)(?=[=+\-@＝＋－＠])"""
+)
 _CELL_ENDS = frozenset(";\t\r\n")
 
 
@@ -200,6 +208,33 @@ def _lists(shared: Shared) -> list[Sequence[Cell]]:
     return [tuple(names), *zip_longest(*names.values())]
 
 
+def _remove_sheet_file(sheet: Any) -> None:
+    """Delete the temporary file a write-only *sheet* is still kept in."""
+    writer = sheet._writer
+    if writer is None or writer.out not in ALL_TEMP_FILES:
+        return
+    try:
+        if not sheet.closed:
+            sheet.close()
+    except Exception:
+        # The export's own error is the one to raise.
+        logger.exception("Could not close a sheet of a failed export")
+    finally:
+        writer.cleanup()
+
+
+@contextmanager
+def _write_only_workbook() -> Generator[Workbook]:
+    """A workbook written sheet by sheet. openpyxl keeps each in a temporary
+    file of its own, which only a completed save removes."""
+    workbook = Workbook(write_only=True)
+    try:
+        yield workbook
+    finally:
+        for sheet in workbook.worksheets:
+            _remove_sheet_file(sheet)
+
+
 def write_xlsx(
     path: Path,
     columns: Sequence[Column],
@@ -210,46 +245,49 @@ def write_xlsx(
     too long for a cell. openpyxl would cut one and an import would then
     store the cut text, so its cell is empty, which changes nothing."""
     texts_left_out = 0
-    workbook = Workbook(write_only=True)
-    products = workbook.create_sheet(PRODUCTS_SHEET)
-    products.freeze_panes = "B2"
-    products.append([column.key for column in columns])
-    for rows in chunks:
-        for row in rows:
-            written = []
-            for column in columns:
-                value = column.kind.write(column.value(row))
-                if _too_long(value):
-                    texts_left_out += 1
-                    value = None
-                written.append(
-                    _xlsx_cell(products, value, column.kind.number_format)
-                )
-            products.append(written)
-    _add_sheet(
-        workbook,
-        gettext("Instructions"),
-        _instructions(columns, texts_left_out),
-    )
-    _add_sheet(
-        workbook,
-        gettext("Lists"),
-        (
-            [None if _too_long(name) else name for name in row]
-            for row in _lists(shared)
-        ),
-    )
-    meta = _add_sheet(
-        workbook,
-        META_SHEET,
-        [
-            ("contract_version", CONTRACT_VERSION),
-            ("languages", ",".join(code for code, _name in settings.LANGUAGES)),
-            ("exported_at", timezone.now().isoformat(timespec="seconds")),
-        ],
-    )
-    meta.sheet_state = "hidden"
-    workbook.save(path)
+    with _write_only_workbook() as workbook:
+        products = workbook.create_sheet(PRODUCTS_SHEET)
+        products.freeze_panes = "B2"
+        products.append([column.key for column in columns])
+        for rows in chunks:
+            for row in rows:
+                written = []
+                for column in columns:
+                    value = column.kind.write(column.value(row))
+                    if _too_long(value):
+                        texts_left_out += 1
+                        value = None
+                    written.append(
+                        _xlsx_cell(products, value, column.kind.number_format)
+                    )
+                products.append(written)
+        _add_sheet(
+            workbook,
+            gettext("Instructions"),
+            _instructions(columns, texts_left_out),
+        )
+        _add_sheet(
+            workbook,
+            gettext("Lists"),
+            (
+                [None if _too_long(name) else name for name in row]
+                for row in _lists(shared)
+            ),
+        )
+        meta = _add_sheet(
+            workbook,
+            META_SHEET,
+            [
+                ("contract_version", CONTRACT_VERSION),
+                (
+                    "languages",
+                    ",".join(code for code, _name in settings.LANGUAGES),
+                ),
+                ("exported_at", timezone.now().isoformat(timespec="seconds")),
+            ],
+        )
+        meta.sheet_state = "hidden"
+        workbook.save(path)
     return texts_left_out
 
 

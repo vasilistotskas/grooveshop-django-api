@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import time
 from decimal import Decimal
 
 import pytest
@@ -128,6 +129,15 @@ class TestCsvText:
     def test_a_formula_is_marked(self, text, cell):
         assert csv_text(text) == cell
         assert read_csv_text(cell) == text
+
+    def test_a_long_run_of_apostrophes_is_read_once(self):
+        # Rescanned from each apostrophe, this takes most of a minute.
+        text = "'" * 50_000 + "a"
+        started = time.perf_counter()
+
+        assert csv_text(text) == text
+        assert read_csv_text(text) == text
+        assert time.perf_counter() - started < 5
 
     def test_any_text_comes_back(self):
         random_ = random.Random(1249)

@@ -3,6 +3,12 @@
 
 
 
+## v3.343.1 (2026-12-24)
+
+### Bug fixes
+
+* fix(user): the personal data export lists the gift cards linked to the account (#1340) ([`6ac177f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6ac177fe592a7a5204a45f29a77f5a2f38a9861a))
+
 ## v3.343.0 (2026-12-24)
 
 ### Bug fixes

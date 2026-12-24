@@ -214,9 +214,9 @@ are upgraded (below), no version lacks it.
 A page stored before it had an anchor gains it from the persist run below:
 `with_anchor` puts the default document's anchor after the page's sections,
 where the storefront draws it for such a page (`withPageAnchor`).
-`tests/fixtures/builder/template-cases.json` holds the cases of both rules, for
-the storefront's `drawn` and Django's `stored` or `refused`
-(`tests/unit/builder/test_anchors.py`).
+`tests/fixtures/builder/template-cases.json` (the storefront's, copied and
+pinned) holds the cases of both rules, for the storefront's `drawn` and Django's
+`stored` or `refused` (`tests/unit/builder/test_anchors.py`).
 
 **Before the storefront names a new page type**, run
 `manage.py builder_page_keys_taken <key> ... --all-tenants`: it lists the pages a

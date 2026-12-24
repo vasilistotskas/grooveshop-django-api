@@ -9,9 +9,11 @@ runs ``builderPlacementAllowed`` over. Running ``_placement_allowed`` over the
 same cases means a change to the rule on one side that the other does not make
 fails one of the two suites.
 
-A case is ``{groups, templates, document, allowed}``: the block's ``groups``
-and ``templates`` (``null``: not declared; ``anchorOf`` may be left out), the document key it is placed at
-the top of, and whether that is allowed.
+A case is ``{groups, templates, anchorOf, document, allowed}``: the block's
+``groups`` and ``templates`` (``null``: not declared), the pages it is the
+anchor of (left out: none), the document key it is placed at the top of, and
+whether that is allowed. An anchor goes on its page under either key:
+``page:contact`` is drawn on the contact page too.
 """
 
 from __future__ import annotations
@@ -34,28 +36,6 @@ CASES: list[dict[str, Any]] = json.loads(
         / "placement-cases.json"
     ).read_text(encoding="utf-8")
 )
-
-
-#: The same kind of case for a page's anchor (``anchorOf``), which goes on its
-#: page under either key: ``page:contact`` is drawn on the contact page too. The
-#: storefront's list does not hold them yet (storefront #806).
-ANCHOR_CASES: list[dict[str, Any]] = [
-    {
-        "groups": None,
-        "templates": ["contact"],
-        "anchorOf": ["contact"],
-        "document": document,
-        "allowed": allowed,
-    }
-    for document, allowed in (
-        ("template:contact", True),
-        ("page:contact", True),
-        ("template:feedback", False),
-        ("page:summer-sale", False),
-        ("group:contact", False),
-        ("theme", False),
-    )
-]
 
 
 def block(
@@ -95,7 +75,7 @@ def test_the_cases_cover_the_rule():
 
 @pytest.mark.parametrize(
     "case",
-    [*CASES, *ANCHOR_CASES],
+    CASES,
     ids=lambda case: (
         f"{case['document']} groups={case['groups']} "
         f"templates={case['templates']} anchorOf={case.get('anchorOf')}"

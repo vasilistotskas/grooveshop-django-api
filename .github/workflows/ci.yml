@@ -453,7 +453,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5]
+        group: [1, 2, 3, 4, 5, 6, 7, 8]
     # PostgreSQL runs as a docker-run STEP, not a service container:
     # PG18 needs max_locks_per_transaction raised for this suite's
     # parallel DDL (validated: defaults exhaust the lock table under
@@ -608,9 +608,7 @@ jobs:
         # uploads it, the Coverage Gate job merges the shards', and later
         # runs split from the result.
         # Tests missing from the file are assumed average, so drift
-        # costs balance, never correctness. Five shards: a runner can be
-        # twice as slow as another, so with four, balanced ones too, a
-        # shard on a slow runner reached the 18 minutes (docs/ci.md has
+        # costs balance, never correctness. Eight shards (docs/ci.md has
         # the figures). A shard cannot be shorter than its longest file,
         # which ``loadfile`` keeps on one worker: ``--durations`` prints
         # the slowest setups, tests and teardowns of the shard, for the
@@ -862,7 +860,7 @@ jobs:
         continue-on-error: true
         run: >
           python .github/scripts/merge_test_durations.py
-          --from-dir shard-durations --shards 5
+          --from-dir shard-durations --shards 8
           --output test-durations.json
 
       - name: Warn when the durations were not merged

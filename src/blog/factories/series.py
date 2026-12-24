@@ -1,16 +1,17 @@
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
 from blog.models.series import BlogSeries
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 
 available_languages = [
     lang["code"] for lang in settings.PARLER_LANGUAGES[settings.SITE_ID]
 ]
 
 
-class BlogSeriesTranslationFactory(factory.django.DjangoModelFactory):
+class BlogSeriesTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker("sentence", nb_words=3)
     master = factory.SubFactory("blog.factories.series.BlogSeriesFactory")
@@ -20,7 +21,7 @@ class BlogSeriesTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class BlogSeriesFactory(CustomDjangoModelFactory):
+class BlogSeriesFactory(CustomDjangoModelFactory[BlogSeries]):
     auto_translations = False
 
     class Meta:

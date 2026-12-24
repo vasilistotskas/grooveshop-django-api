@@ -255,14 +255,17 @@ and the closing test alike, from recorded facts:
 
 ```text
 used     = what orders took from the card - what they gave back
-given    = max(staff removals net of staff additions,
-               refunded at the provider + paid by staff)
+paid     = refunded at the provider + paid by staff
+before   = paid, or with a statement the lesser of paid and what was paid
+           when it was sent
+given    = max(staff removals net of staff additions, before) + (paid - before)
 owed     = max(0, value - used - given)     0 once the payment is reversed
 ```
 
-A staff removal and a refund can be two records of the same money (staff take
-off the card what they refunded), so the larger counts, not their sum. An
-expiry is not a use. "Refunded at the provider" is the sum of the payment's
+A staff removal and a refund made before the statement can be two records of
+the same money (staff take off the card what they refunded), so the larger of
+them counts, not their sum. Money paid back after the statement is paid for it,
+and counts beside the removal. An expiry is not a use. "Refunded at the provider" is the sum of the payment's
 refunds as the provider holds them now; "paid by staff" is what was owed when
 staff marked a statement refunded.
 
@@ -302,6 +305,12 @@ was sent, the store's alert what is owed when it is sent.
 | spend 30, statement, provider refunds 5, reject | 20 | 5 | 15 | submitted | 404 | refused |
 | spend 30, statement, erasure of the buyer's account | 20 | 0 | 20 | submitted | 404 | none more |
 | statement, payment reversed by a dispute | 0 | 0 | 0 | refunded | 404 | none more |
+| staff remove 10, statement, provider refunds 40 | 0 | 40 | 0 | refunded | 404 | buyer 40, store 40 |
+| staff remove 10, statement, staff paid by hand | 0 | 40 | 0 | refunded | 404 | buyer 40, store 40 |
+| staff remove 10, spend 20, statement, staff paid by hand, order returned | 20 | 20 | 20 | submitted again | 404 | buyer 20, store 20, store 20 |
+| staff remove 10, provider refunds 10, statement, staff adjust the balance, provider refunds 40 | 0 | 50 | 0 | refunded | 404 | buyer 40, store 40 |
+| statement, provider refunds 50, the refund fails, reject | 50 | 0 | 50 | rejected | 50 | store 50, payment alert |
+| spend 30, statement, provider refunds 20, the refund fails, reject | 20 | 0 | 20 | rejected | 20 | store 20, payment alert |
 
 ### The other cases
 
@@ -317,7 +326,9 @@ was sent, the store's alert what is owed when it is sent.
 | Another person's number, a wrong email, an unknown number, an unpaid or failed purchase, a period that is over | One `404 withdrawal_not_available`. |
 | A platform staff account | Never the buyer. |
 | Staff re-enable the card or adjust its balance while a statement stands | Refused. |
-| Staff reject a statement | The card is as it was, its expiry moved on by the time it was blocked. Refused once money was paid back since the statement. The note is optional once the buyer's data is erased. |
+| Staff reject a statement | The card is as it was (what a closing had taken off it is written back), its expiry moved on by the time it was blocked. Refused once money was paid back since the statement. The note is optional once the buyer's data is erased. |
+| A full refund fails and no statement stands | The purchase stays cancelled and its card voided; the store's alert says the buyer must be paid. |
+| The payment is reversed after money was paid back by staff | That money is part of what cannot be recovered. |
 | Gift cards switched off in the store | Still available: the right does not depend on the switch. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
 

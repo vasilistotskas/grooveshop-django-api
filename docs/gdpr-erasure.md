@@ -111,6 +111,14 @@ hours that email counted), and the erasure deletes them. Both cover the proof ke
 consent a reminder went out under too (`checkout_reminder_consents`), found by
 the address's keyed hash.
 
+## Newsletter campaigns
+
+`newsletter.CampaignRecipient` says which mailbox a campaign was sent to, by its
+keyed hash. The export lists the campaigns of the account's subscriptions and
+of its verified addresses (`newsletter_campaigns`). The erasure deletes the
+subscriptions, which clears the rows' link to the person; the hash stays, as in
+the email log, until `EMAIL_LOG_RETENTION_DAYS` after the campaign ended.
+
 ## What erasure does to an order
 
 `order.privacy.erase_orders`:

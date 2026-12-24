@@ -62,6 +62,7 @@ from user.services.subscription import (
     confirm_subscription,
     holds_active_newsletter_subscription,
     subscribe_account,
+    unsubscribe_account,
 )
 from user.throttles import NewsletterSubscribeThrottle
 
@@ -243,21 +244,7 @@ class SubscriptionTopicViewSet(BaseModelViewSet):
 
     @action(detail=True, methods=["POST"])
     def unsubscribe(self, request, pk=None):
-        topic = self.get_object()
-        user = request.user
-
-        try:
-            subscription = UserSubscription.objects.get(
-                user=user,
-                topic=topic,
-                status=UserSubscription.SubscriptionStatus.ACTIVE,
-            )
-            subscription.unsubscribe()
-            return Response(
-                {"detail": _("Successfully unsubscribed.")},
-                status=status.HTTP_200_OK,
-            )
-        except UserSubscription.DoesNotExist:
+        if not unsubscribe_account(request.user, self.get_object()):
             return Response(
                 {
                     "detail": _("You are not subscribed to this topic."),
@@ -265,6 +252,10 @@ class SubscriptionTopicViewSet(BaseModelViewSet):
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        return Response(
+            {"detail": _("Successfully unsubscribed.")},
+            status=status.HTTP_200_OK,
+        )
 
 
 user_subscription_config: SerializersConfig = {
@@ -352,6 +343,13 @@ class UserSubscriptionViewSet(BaseModelViewSet):
         if "metadata" in serializer.validated_data:
             serializer.save()
 
+    def perform_destroy(self, instance):
+        # Deleting an ACTIVE row is an unsubscribe too: the mailbox's other
+        # rows of the topic end with it.
+        with transaction.atomic():
+            unsubscribe_account(self.request.user, instance.topic)
+            super().perform_destroy(instance)
+
     @action(detail=False, methods=["POST"])
     def bulk_update(self, request):
         request_serializer_class = self.get_request_serializer()
@@ -398,17 +396,10 @@ class UserSubscriptionViewSet(BaseModelViewSet):
                         else:
                             results["already_processed"].append(topic.name)
 
+                    elif unsubscribe_account(user, topic):
+                        results["success"].append(topic.name)
                     else:
-                        try:
-                            subscription = UserSubscription.objects.get(
-                                user=user,
-                                topic=topic,
-                                status=UserSubscription.SubscriptionStatus.ACTIVE,
-                            )
-                            subscription.unsubscribe()
-                            results["success"].append(topic.name)
-                        except UserSubscription.DoesNotExist:
-                            results["already_processed"].append(topic.name)
+                        results["already_processed"].append(topic.name)
 
                 except Exception:
                     # Log the real error server-side; exception text must

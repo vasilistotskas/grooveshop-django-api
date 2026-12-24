@@ -44,8 +44,10 @@ from emails.models import (
     EmailOptOut,
     EmailSuppression,
 )
+from emails.registry import UnknownEmailType, registry
 from emails.resend import LOG_TAG, SCHEMA_TAG
 from emails.status import Status
+from emails.types import EmailType
 from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -397,15 +399,13 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
     email_id = data.get("email_id")
     if log_uuid is None or not email_id:
         raise EmailLogNotFound(kind)
-    # A sent row with no id was accepted by an attempt whose answer was lost
-    # (``emails.resend.send``): the event brings the id. One still being sent
-    # is not matched: its status is yet to be written.
+    # A row with no id was accepted by an attempt whose answer was lost: the
+    # event brings the id.
     log = EmailLog.objects.filter(
-        Q(provider_message_id=email_id)
-        | Q(provider_message_id__isnull=True, status=Status.SENT),
+        Q(provider_message_id=email_id) | Q(provider_message_id__isnull=True),
         uuid=log_uuid,
     ).first()
-    if log is None:
+    if log is None or not (log.provider_message_id or _may_have_left(log)):
         raise EmailLogNotFound(kind)
     detail = _detail(kind, payload)
     occurred_at = parse_datetime(payload["created_at"])
@@ -436,7 +436,43 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
         log.refresh_from_db()
         _move(log, kind, detail, occurred_at)
         _suppress(log, kind, detail, team=team, occurred_at=occurred_at)
+        _tell_type(log, _target_status(kind, detail))
     return True
+
+
+def _type_of(log: EmailLog) -> EmailType | None:
+    """The mail's type; None for one that no longer exists."""
+    try:
+        return registry.get(log.type_key)
+    except UnknownEmailType:
+        return None
+
+
+def _may_have_left(log: EmailLog) -> bool:
+    """Whether the provider can have the mail of a row without its id: one
+    taken by an attempt whose answer was lost (``SENT``,
+    ``emails.resend.send``), or a ``QUEUED`` one whose type says so
+    (``EmailType.may_have_left``). Any other ``QUEUED`` row is still being
+    sent: its status is yet to be written."""
+    if log.status == Status.SENT:
+        return True
+    email_type = _type_of(log)
+    return (
+        log.status == Status.QUEUED
+        and email_type is not None
+        and email_type.may_have_left is not None
+        and email_type.may_have_left(log)
+    )
+
+
+def _tell_type(log: EmailLog, reported: Status | None) -> None:
+    """Let the mail's type apply a permanent bounce or a complaint to its own
+    rows (``EmailType.on_refusal``)."""
+    if reported not in (Status.BOUNCED, Status.COMPLAINED):
+        return
+    email_type = _type_of(log)
+    if email_type is not None and email_type.on_refusal is not None:
+        email_type.on_refusal(log, reported)
 
 
 def _move(

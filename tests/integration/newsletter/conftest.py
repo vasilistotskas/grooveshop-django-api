@@ -6,20 +6,31 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.utils import timezone
 from djmoney.money import Money
+from extra_settings.models import Setting
 
-from newsletter.models import CampaignProduct, NewsletterCampaign
+from newsletter import sending
+from newsletter.models import (
+    CampaignProduct,
+    CampaignRecipient,
+    NewsletterCampaign,
+)
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models import Product
 from product.models.image import ProductImage
 from tests.utils.staff import (
     bind_store_tenant,
+    store_staff,
     store_tenant,
     unbind_store_tenant,
 )
 from tests.utils.store_settings import switch_store_settings
-from user.factories.subscription import SubscriptionTopicFactory
+from user.factories.subscription import (
+    SubscriptionTopicFactory,
+    UserSubscriptionFactory,
+)
 from user.models.subscription import SubscriptionTopic
 from vat.factories import VatFactory
 
@@ -119,3 +130,69 @@ def shown_product(
         )
     CampaignProduct.objects.create(campaign=campaign, product=product)
     return product
+
+
+def legal_details() -> None:
+    """What every newsletter must say about its sender."""
+    for key, value in {
+        "INVOICE_SELLER_NAME": "Acme",
+        "INVOICE_SELLER_ADDRESS_LINE_1": "Ermou 1",
+        "INVOICE_SELLER_CITY": "Athens",
+        "INVOICE_SELLER_POSTAL_CODE": "10563",
+        "INVOICE_SELLER_VAT_ID": "123456789",
+        "INVOICE_SELLER_TAX_OFFICE": "Athens",
+        "INVOICE_SELLER_LEGAL_FORM": "IKE",
+        "INVOICE_SELLER_REGISTRATION_NUMBER": "1",
+        "INVOICE_SELLER_PHONE": "2100000000",
+        "INVOICE_SELLER_EMAIL": "seller@store.test",
+        "INVOICE_SELLER_COUNTRY": "GR",
+        "INVOICE_SELLER_BUSINESS_ACTIVITY": "Retail",
+    }.items():
+        Setting.objects.update_or_create(
+            name=key, defaults={"value_type": "string", "value_string": value}
+        )
+
+
+@pytest.fixture
+def sender(store):
+    """A store that may send: its legal details, and a domain of its own."""
+    legal_details()
+    store.from_email = "news@acme.example"
+    store.from_email_verified = True
+    store.save()
+    return store_staff(store, "OWNER")
+
+
+def subscriber(topic, email: str, **fields):
+    """A guest who confirmed *topic*."""
+    return UserSubscriptionFactory(
+        **{
+            "user": None,
+            "email": email,
+            "topic": topic,
+            "language": "el",
+            "confirmed_at": timezone.now(),
+            **fields,
+        }
+    )
+
+
+def started(topic, staff, **fields) -> NewsletterCampaign:
+    """A campaign on *topic* that somebody pressed Send on."""
+    campaign = campaign_of(topic, **fields)
+    return sending.start(campaign.pk, staff=staff, seen=campaign.updated_at)
+
+
+def outcomes(campaign) -> dict[str, str]:
+    """What became of each recipient, by the address of the subscription they
+    were written down for (or their row's pk, when it is gone)."""
+    return {
+        (
+            row.subscription.recipient_email
+            if row.subscription
+            else str(row.pk)
+        ): f"{row.status}:{row.skip_reason}" if row.skip_reason else row.status
+        for row in CampaignRecipient.objects.filter(
+            campaign=campaign
+        ).select_related("subscription__user")
+    }

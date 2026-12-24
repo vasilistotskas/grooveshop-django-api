@@ -7,6 +7,10 @@
     [
       "terms-of-use-900001.pdf",
       "application/pdf"
+    ],
+    [
+      "legal-guarantee-900001.pdf",
+      "application/pdf"
     ]
   ],
   "from": "Acme Gadgets <noreply@platform.test>",

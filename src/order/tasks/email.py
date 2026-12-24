@@ -181,8 +181,9 @@ def send_order_confirmation_email(self, order_id: int) -> bool:
             else "order.received"
         )
         # The confirmation is the contract's durable record: the model
-        # withdrawal form and the terms the order was placed under travel
-        # with it (``order.confirmation_documents``).
+        # withdrawal form, the terms the order was placed under and the notice
+        # of the legal guarantee travel with it
+        # (``order.confirmation_documents``).
         deliveries = send_email(
             email_type,
             order,

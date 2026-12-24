@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from country.address import NO_STREET_NUMBER
 from country.factories import CountryFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
@@ -563,6 +564,23 @@ class TestDeliveryNotesInPayload:
 
         assert "last_error" not in result.metadata
         assert "create_request" in result.metadata
+
+
+class TestAStreetWithoutANumber:
+    def test_the_courier_reads_the_words(self, acs_client_mock):
+        order = courier_cash_order(
+            status=OrderStatus.PENDING,
+            payment_status=PaymentStatus.PENDING,
+            floor="",
+            street="Πλατεία Χωριού",
+            street_number=NO_STREET_NUMBER,
+        )
+        AcsShipmentFactory(order=order)
+
+        AcsVoucherMinting.create_voucher_for_order(order)
+
+        sent = acs_client_mock.last_create_payload
+        assert sent["Recipient_Address_Number"] == NO_STREET_NUMBER
 
 
 class TestTheOrderTheRequestIsBuiltFrom:

@@ -476,8 +476,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": False,
         "description": (
             "Let a reader listen to a blog article, read aloud by the "
-            "voice of their own device. A store UI preference, off by "
-            "default, served in TenantConfig.preferences."
+            "voice of their browser or device. A store UI preference, off "
+            "by default, served in TenantConfig.preferences."
         ),
     },
     {

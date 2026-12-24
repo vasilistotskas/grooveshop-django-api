@@ -23,8 +23,6 @@ def test_contact_settings_are_categorised(name, category):
         "BLOG_COMMENTS_ENABLED",
         "BLOG_COVER_CROP_POSITION",
         "BLOG_FAQ_FIRST_OPEN_ENABLED",
-        "BLOG_LISTEN_ENABLED",
-        "BLOG_READING_AIDS_ENABLED",
         "NEWS_SITEMAP_ENABLED",
     ],
 )

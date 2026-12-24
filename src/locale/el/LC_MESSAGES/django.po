@@ -2196,6 +2196,9 @@ msgstr "Ζητά τώρα από την ACS τα τελευταία σημεία
 msgid "Asks VIES again whether this business's VAT number is valid and records the answer."
 msgstr "Ρωτά ξανά το VIES αν το ΑΦΜ αυτής της επιχείρησης είναι έγκυρο και καταγράφει την απάντηση."
 
+msgid "Asks to change a published or scheduled blog post: texts, category, tags or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
+msgstr "Ζητά να αλλάξει ένα δημοσιευμένο ή προγραμματισμένο άρθρο blog: κείμενα, κατηγορία, ετικέτες ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται και οι πελάτες δεν βλέπουν τίποτα νέο ώσπου να το εγκρίνει άτομο στο διαχειριστικό του καταστήματος (η απάντηση δίνει τη σελίδα, adminUrl). Ένα πρόχειρο απορρίπτεται (post_is_draft): αλλάξτε το με το update_draft_post."
+
 msgid "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 msgstr "Αναθέστε μια ομάδα παραλλαγών για να συνδέσετε αυτό το προϊόν με τις αδερφές παραλλαγές του (π.χ. άλλα χρώματα). Επισημάνετε τα σχετικά χαρακτηριστικά (Χρώμα, Μνήμη) ως άξονες παραλλαγής στα Χαρακτηριστικά ώστε να εμφανίζονται ως επιλογείς στο κατάστημα."
 
@@ -3503,6 +3506,9 @@ msgstr "Τύπος Αλλαγής"
 msgid "Change a blog post draft"
 msgstr "Αλλαγή πρόχειρου άρθρου blog"
 
+msgid "Change a published blog post"
+msgstr "Αλλαγή δημοσιευμένου άρθρου blog"
+
 msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 msgstr "Αλλαγή της κατάστασης μιας παραγγελίας και προσθήκη της αποστολής της, κάθε φορά αφού το επιβεβαιώσετε στο διαχειριστικό του καταστήματος (ο πελάτης λαμβάνει email)"
 
@@ -3536,8 +3542,8 @@ msgstr "Μόνο όσα άλλαξαν"
 msgid "Changelog"
 msgstr "Ιστορικό αλλαγών"
 
-msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
-msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, κατηγορία, ετικέτες ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται. Ένα άρθρο που είναι δημοσιευμένο ή προγραμματισμένο απορρίπτεται (post_is_published): ένας άνθρωπος το επεξεργάζεται στο διαχειριστικό."
+msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
+msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, κατηγορία, ετικέτες ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται. Ένα άρθρο που είναι δημοσιευμένο ή προγραμματισμένο απορρίπτεται (post_is_published): αλλάξτε το με το update_published_post, που το εγκρίνει άτομο."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Δεν αλλάζει τίποτα: ανακατευθύνει στη σελίδα του καταστήματος όπου ο παραλήπτης επιβεβαιώνει την απεγγραφή με ένα κουμπί."
@@ -4282,6 +4288,9 @@ msgstr "Δεν ήταν δυνατή η επικοινωνία με τον couri
 
 msgid "Courier rejected a shipment"
 msgstr "Η εταιρεία courier απέρριψε μια αποστολή"
+
+msgid "Cover"
+msgstr "Εξώφυλλο"
 
 msgid "Covers"
 msgstr "Καλύπτει"
@@ -16343,6 +16352,9 @@ msgstr "Κείμενο που εμφανίζεται κάτω από τα άρθ
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Κείμενο που εμφανίζεται κάτω από τα προϊόντα της κατηγορίας, όπως συμβουλές αγοράς ή συχνές ερωτήσεις. Η περιγραφή παραμένει πάνω από τα προϊόντα."
 
+msgid "Texts"
+msgstr "Κείμενα"
+
 msgid "Thank You for Your Purchase!"
 msgstr "Ευχαριστούμε για την Αγορά σας!"
 
@@ -16890,8 +16902,8 @@ msgstr "Το αναγνωριστικό του OAuth client της εφαρμο�
 msgid "The id of the AI app's OAuth client."
 msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI."
 
-msgid "The id of the draft to change."
-msgstr "Το αναγνωριστικό του πρόχειρου που θα αλλάξει."
+msgid "The id of the post to change."
+msgstr "Το αναγνωριστικό του άρθρου που θα αλλάξει."
 
 msgid "The id of the post to read."
 msgstr "Το αναγνωριστικό του άρθρου που θα διαβαστεί."
@@ -18079,8 +18091,11 @@ msgstr "Αυτό το σημείο παραλαβής δεν είναι διαθ
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "Αυτό το σημείο παραλαβής δεν βρίσκεται στη χώρα παράδοσης. Επιλέξτε άλλο."
 
-msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
-msgstr "Το άρθρο είναι δημοσιευμένο ή προγραμματισμένο, οπότε δεν μπορεί να αλλάξει εδώ. Επεξεργάσου το στο διαχειριστικό."
+msgid "This post is a draft, so its changes need no confirmation. Change it with update_draft_post."
+msgstr "Το άρθρο είναι πρόχειρο, οπότε οι αλλαγές του δεν χρειάζονται έγκριση. Αλλάξτε το με το update_draft_post."
+
+msgid "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
+msgstr "Το άρθρο είναι δημοσιευμένο ή προγραμματισμένο, οπότε δεν αλλάζει ως πρόχειρο. Προτείνετε την αλλαγή με το update_published_post ή επεξεργαστείτε το στο διαχειριστικό."
 
 msgid "This product has no barcode or manufacturer part number"
 msgstr "Το προϊόν δεν έχει barcode ή κωδικό κατασκευαστή"

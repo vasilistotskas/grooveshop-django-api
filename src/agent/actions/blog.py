@@ -1,5 +1,5 @@
-"""The blog actions: an AI app finds posts, writes one as a draft, and
-edits a draft.
+"""The blog actions: an AI app finds posts, writes one as a draft, edits a
+draft, and proposes a change to a published post.
 
 ``list_posts`` and ``get_post`` are reads (``Action.read_only``): they find
 data under ``admin:blog:read`` and change nothing.
@@ -7,11 +7,13 @@ data under ``admin:blog:read`` and change nothing.
 ``create_post`` and ``update_draft_post`` are tier A: a draft is invisible
 to shoppers (search indexes only live posts, ``BlogPostTranslation.meili_filter``,
 and every public read hides it, ``BlogPost.objects.visible_to``), and a
-person publishes it in the admin. Publishing is never an action, so neither
-input has a way to set ``is_published`` or ``published_at``, and
+person publishes it in the admin. Publishing is never an action, so no
+input has a way to set ``is_published`` or ``published_at``.
 ``update_draft_post`` refuses a post that is published or scheduled
-(``post_is_published``): changing what shoppers read is tier B
-(``update_published_post``, proposed for a person to confirm, django#1039).
+(``post_is_published``): changing what shoppers read is tier B,
+``update_published_post``, the same input, proposed for a person to
+confirm. It refuses a draft (``post_is_draft``), so each action keeps one
+tier.
 
 A post's author is a tenant account (``BlogAuthor.user``) and an AI app acts
 for a platform identity, so a draft has none until a person sets it in the
@@ -21,12 +23,11 @@ admin, like the category and tags the app left out. Read
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
 from django.conf import settings
 from django.core.files import File
-from django.core.validators import MaxLengthValidator
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -35,8 +36,9 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
-from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
+from rest_framework.relations import PrimaryKeyRelatedField
 
+from agent.actions.inputs import BoundedListField, texts_input
 from agent.actions.registry import Action
 from agent.enum import PostState, Tier
 from agent.staff import SCOPE_STAFF_BLOG_READ, SCOPE_STAFF_BLOG_WRITE
@@ -55,6 +57,7 @@ ADD_PERMISSION = "blog.add_blogpost"
 CHANGE_PERMISSION = "blog.change_blogpost"
 
 POST_IS_PUBLISHED = "post_is_published"
+POST_IS_DRAFT = "post_is_draft"
 
 #: The longest search text and the furthest page a list read accepts.
 SEARCH_MAX_LENGTH = 100
@@ -68,53 +71,48 @@ class PostIsPublished(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = POST_IS_PUBLISHED
     default_detail = _(
-        "This post is published or scheduled, so it cannot be changed here. "
-        "Edit it in the admin."
+        "This post is published or scheduled, so it is not changed as a "
+        "draft. Propose the change with update_published_post, or edit it in "
+        "the admin."
     )
 
 
-class _BoundedManyRelatedField(ManyRelatedField):
-    """A ``ManyRelatedField`` that refuses an oversized list before resolving
-    any primary key against the database.
+class PostIsDraft(APIException):
+    """The post is a draft: ``update_draft_post`` changes it at once, and
+    needs no confirmation."""
 
-    DRF's ``ManyRelatedField`` takes no ``max_length`` argument (and
-    ``ListField(max_length=...)`` runs ``MaxLengthValidator`` only after
-    resolving every child). Checking the length in ``to_internal_value``
-    skips the per-item lookups, and registering ``MaxLengthValidator`` makes
-    drf-spectacular publish ``maxItems``.
-    """
+    status_code = status.HTTP_409_CONFLICT
+    default_code = POST_IS_DRAFT
+    default_detail = _(
+        "This post is a draft, so its changes need no confirmation. Change it "
+        "with update_draft_post."
+    )
 
-    def __init__(self, *, max_length: int, **kwargs: Any) -> None:
-        self.max_length = max_length
-        super().__init__(**kwargs)
-        self.validators.append(MaxLengthValidator(max_length))
 
-    def to_internal_value(self, data: Any) -> Iterable[Any]:
-        if isinstance(data, (str, Mapping)) or not hasattr(data, "__iter__"):
-            self.fail("not_a_list", input_type=type(data).__name__)
-        if len(data) > self.max_length:
-            raise serializers.ValidationError(
-                _("Maximum %(max)d tags allowed per post.")
-                % {"max": self.max_length},
-                code="too_many_tags",
-            )
-        return super().to_internal_value(data)
+class _TagIds(BoundedListField):
+    def refuse_too_long(self) -> None:
+        raise serializers.ValidationError(
+            _("Maximum %(max)d tags allowed per post.") % {"max": self.bound},
+            code="too_many_tags",
+        )
 
 
 class _PostFieldsSerializer(serializers.Serializer):
-    """What a draft's input says beside its texts."""
+    """What a post's input says beside its texts."""
 
     category = PrimaryKeyRelatedField(
         queryset=BlogCategory.objects.all(),
         required=False,
+        label=_("Category"),
         help_text=_("The id of the post's category."),
     )
-    tags = _BoundedManyRelatedField(
-        child_relation=PrimaryKeyRelatedField(
+    tags = _TagIds(
+        child=PrimaryKeyRelatedField(
             queryset=BlogTag.objects.filter(active=True),
         ),
         max_length=MAX_TAGS_PER_POST,
         required=False,
+        label=_("Tags"),
         help_text=format_lazy(
             _(
                 "The ids of the post's tags: at most {max}. Replaces the "
@@ -126,12 +124,24 @@ class _PostFieldsSerializer(serializers.Serializer):
     cover = PrimaryKeyRelatedField(
         queryset=MediaAsset.objects.all(),
         required=False,
+        label=_("Cover"),
         help_text=_(
             "The id of an image in the store's media library, used as the "
             "post's cover. An image cannot be added from a web link."
         ),
     )
 
+
+#: The texts of a post an AI app writes.
+_TEXT_NAMES = (
+    "title",
+    "subtitle",
+    "body",
+    "seo_title",
+    "seo_description",
+    "seo_keywords",
+)
+_PostTexts = texts_input(BlogPost, _TEXT_NAMES)
 
 _TRANSLATIONS_HELP = _(
     "The post's texts by language code: title, subtitle (the excerpt), body "
@@ -158,10 +168,7 @@ def _untitled(
 
 
 class CreatePostInputSerializer(_PostFieldsSerializer):
-    translations = TranslatedFieldsFieldExtend(
-        shared_model=BlogPost,
-        help_text=_TRANSLATIONS_HELP,
-    )
+    translations = _PostTexts(label=_("Texts"), help_text=_TRANSLATIONS_HELP)
 
     def validate_translations(
         self, value: dict[str, dict[str, Any]]
@@ -171,14 +178,15 @@ class CreatePostInputSerializer(_PostFieldsSerializer):
         return value
 
 
-class UpdateDraftPostInputSerializer(_PostFieldsSerializer):
+class UpdatePostInputSerializer(_PostFieldsSerializer):
     post = PrimaryKeyRelatedField(
         queryset=BlogPost.objects.all(),
-        help_text=_("The id of the draft to change."),
+        label=_("Post"),
+        help_text=_("The id of the post to change."),
     )
-    translations = TranslatedFieldsFieldExtend(
-        shared_model=BlogPost,
+    translations = _PostTexts(
         required=False,
+        label=_("Texts"),
         help_text=_(
             "The texts to change, by language code. A text left out stays as "
             "it is; a language the post lacks is added."
@@ -200,15 +208,15 @@ class UpdateDraftPostInputSerializer(_PostFieldsSerializer):
         return attrs
 
 
-#: The inputs of ``update_draft_post`` beside the texts.
+#: The inputs of an update beside the texts.
 _CHANGES = ("category", "tags", "cover")
 
 
-class DraftPostOutputSerializer(serializers.Serializer):
+class PostWriteOutputSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     slug = serializers.CharField()
     is_published = serializers.BooleanField(
-        help_text="Always false: a person publishes in the admin."
+        help_text="False for a draft: a person publishes in the admin."
     )
     category = serializers.PrimaryKeyRelatedField(read_only=True)
     tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
@@ -351,29 +359,32 @@ def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
     return post
 
 
-def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
-    with transaction.atomic():
-        # Locked, and read again here: it may have been published since
-        # the input was checked.
-        post = (
-            BlogPost.objects.select_for_update()
-            .filter(pk=data["post"].pk)
-            .first()
+def _locked_post(post: BlogPost) -> BlogPost:
+    """*post* read again under a row lock: it may have been published,
+    changed or deleted since the input was checked."""
+    locked = BlogPost.objects.select_for_update().filter(pk=post.pk).first()
+    if locked is None:
+        # Deleted since: the answer an unknown post gets.
+        raise serializers.ValidationError(
+            {
+                "post": [
+                    PrimaryKeyRelatedField.default_error_messages[
+                        "does_not_exist"
+                    ].format(pk_value=post.pk)
+                ]
+            },
+            code="does_not_exist",
         )
-        if post is None:
-            # Deleted since: the answer an unknown post gets.
-            raise serializers.ValidationError(
-                {
-                    "post": [
-                        PrimaryKeyRelatedField.default_error_messages[
-                            "does_not_exist"
-                        ].format(pk_value=data["post"].pk)
-                    ]
-                },
-                code="does_not_exist",
-            )
-        if post.is_published:
-            raise PostIsPublished()
+    return locked
+
+
+def _change_post(data: dict[str, Any], *, published: bool) -> BlogPost:
+    """Change the post *data* names, which must be live or scheduled
+    (*published*) or a draft."""
+    with transaction.atomic():
+        post = _locked_post(data["post"])
+        if post.is_published != published:
+            raise PostIsDraft() if published else PostIsPublished()
         _set_texts(post, data.get("translations", {}))
         if "category" in data:
             post.category = data["category"]
@@ -382,6 +393,45 @@ def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
         post.save()
         _set_relations(post, data)
     return post
+
+
+def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
+    return _change_post(data, published=False)
+
+
+def update_published_post(user: Any, data: dict[str, Any]) -> BlogPost:
+    return _change_post(data, published=True)
+
+
+def published_post_now(data: dict[str, Any]) -> dict[str, Any]:
+    """What ``update_published_post`` would overwrite, by input field, read
+    under the post's row lock. A draft is refused here, so it is never
+    proposed (``post_is_draft``).
+
+    The admin saves the post before its translations and tags, so the lock
+    on the post holds back an edit of those too.
+    """
+    post = _locked_post(data["post"])
+    if not post.is_published:
+        raise PostIsDraft()
+    now: dict[str, Any] = {}
+    if "translations" in data:
+        rows = {row.language_code: row for row in post.translations.all()}
+        now["translations"] = {
+            language: {
+                name: getattr(rows.get(language), name, None) for name in texts
+            }
+            for language, texts in data["translations"].items()
+        }
+    if "category" in data:
+        now["category"] = post.category_id
+    if "tags" in data:
+        now["tags"] = list(
+            post.tags.order_by("pk").values_list("pk", flat=True)
+        )
+    if "cover" in data:
+        now["cover"] = post.main_image_path
+    return now
 
 
 LIST_POSTS = Action(
@@ -437,7 +487,7 @@ CREATE_POST = Action(
     permission=ADD_PERMISSION,
     tier=Tier.A,
     input_serializer=CreatePostInputSerializer,
-    output_serializer=DraftPostOutputSerializer,
+    output_serializer=PostWriteOutputSerializer,
     run=create_post,
     features=("blog",),
     # It adds a draft and changes nothing that exists; a second call adds
@@ -453,17 +503,41 @@ UPDATE_DRAFT_POST = Action(
     description=_(
         "Changes a draft blog post: texts, category, tags or cover image. "
         "Only what is given changes. A post that is published or scheduled "
-        "is refused (post_is_published): a person edits it in the admin."
+        "is refused (post_is_published): change it with "
+        "update_published_post, which a person approves."
     ),
     scope=SCOPE_STAFF_BLOG_WRITE,
     permission=CHANGE_PERMISSION,
     tier=Tier.A,
-    input_serializer=UpdateDraftPostInputSerializer,
-    output_serializer=DraftPostOutputSerializer,
+    input_serializer=UpdatePostInputSerializer,
+    output_serializer=PostWriteOutputSerializer,
     run=update_draft_post,
     features=("blog",),
     # It overwrites the draft's texts; the same call again changes nothing
     # more.
+    destructive_hint=True,
+    idempotent_hint=True,
+    audit_fields=("post", "category", "tags", "cover"),
+)
+
+UPDATE_PUBLISHED_POST = Action(
+    name="update_published_post",
+    title=_("Change a published blog post"),
+    description=_(
+        "Asks to change a published or scheduled blog post: texts, category, "
+        "tags or cover image. Only what is given changes, and shoppers see "
+        "nothing new until a person approves it in the store admin (the "
+        "answer gives the page, adminUrl). A draft is refused "
+        "(post_is_draft): change it with update_draft_post."
+    ),
+    scope=SCOPE_STAFF_BLOG_WRITE,
+    permission=CHANGE_PERMISSION,
+    tier=Tier.B,
+    input_serializer=UpdatePostInputSerializer,
+    output_serializer=PostWriteOutputSerializer,
+    run=update_published_post,
+    current_state=published_post_now,
+    features=("blog",),
     destructive_hint=True,
     idempotent_hint=True,
     audit_fields=("post", "category", "tags", "cover"),
@@ -474,4 +548,5 @@ ACTIONS: tuple[Action, ...] = (
     GET_POST,
     CREATE_POST,
     UPDATE_DRAFT_POST,
+    UPDATE_PUBLISHED_POST,
 )

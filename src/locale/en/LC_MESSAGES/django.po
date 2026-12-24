@@ -2191,6 +2191,9 @@ msgstr "Asks ACS for this parcel's latest tracking checkpoints now."
 msgid "Asks VIES again whether this business's VAT number is valid and records the answer."
 msgstr "Asks VIES again whether this business's VAT number is valid and records the answer."
 
+msgid "Asks to change a published or scheduled blog post: texts, category, tags or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
+msgstr "Asks to change a published or scheduled blog post: texts, category, tags or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
+
 msgid "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 msgstr "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 
@@ -3496,6 +3499,9 @@ msgstr "Change Type"
 msgid "Change a blog post draft"
 msgstr "Change a blog post draft"
 
+msgid "Change a published blog post"
+msgstr "Change a published blog post"
+
 msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 msgstr "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 
@@ -3529,8 +3535,8 @@ msgstr "Changed only"
 msgid "Changelog"
 msgstr "Changelog"
 
-msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
-msgstr "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
+msgstr "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
@@ -4278,6 +4284,9 @@ msgstr "Courier could not be reached"
 
 msgid "Courier rejected a shipment"
 msgstr "Courier rejected a shipment"
+
+msgid "Cover"
+msgstr "Cover"
 
 msgid "Covers"
 msgstr "Covers"
@@ -16340,6 +16349,9 @@ msgstr "Text shown below the category's posts, such as tips or frequently asked 
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 
+msgid "Texts"
+msgstr "Texts"
+
 msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
 
@@ -16887,8 +16899,8 @@ msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends
 msgid "The id of the AI app's OAuth client."
 msgstr "The id of the AI app's OAuth client."
 
-msgid "The id of the draft to change."
-msgstr "The id of the draft to change."
+msgid "The id of the post to change."
+msgstr "The id of the post to change."
 
 msgid "The id of the post to read."
 msgstr "The id of the post to read."
@@ -18076,8 +18088,11 @@ msgstr "This pickup point is not available. Choose another one."
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "This pickup point is not in the delivery country. Choose another one."
 
-msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
-msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+msgid "This post is a draft, so its changes need no confirmation. Change it with update_draft_post."
+msgstr "This post is a draft, so its changes need no confirmation. Change it with update_draft_post."
+
+msgid "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
+msgstr "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
 
 msgid "This product has no barcode or manufacturer part number"
 msgstr "This product has no barcode or manufacturer part number"

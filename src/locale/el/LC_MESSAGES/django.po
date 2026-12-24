@@ -3104,8 +3104,8 @@ msgstr "PDF εκτύπωσης σε cache (base64), λίστα μη εκτυπω
 msgid "Calculations"
 msgstr "Υπολογισμοί"
 
-msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
-msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και, για λογαριασμό, λήγουν οι ενεργές συνδρομές του. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
+msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
+msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και λήγουν οι συνδρομές της διεύθυνσης, και όσες εκκρεμούν. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
 
 msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
 msgstr "Καλείται από τον διακομιστή του καταστήματος όταν ανοίγει σελίδα προϊόντος ένας επισκέπτης που έχει επιτρέψει τη διαφήμιση. Βάζει στην ουρά το ViewContent της Meta για κατάστημα με pixel και token του Conversions API· διαφορετικά, ή χωρίς συγκατάθεση και αναγνωριστικό συμβάντος, δεν μπαίνει τίποτα στην ουρά. Η συγκατάθεση και το αναγνωριστικό συμβάντος είναι κεφαλίδες του αιτήματος."
@@ -8727,8 +8727,8 @@ msgstr "Αίτημα τιμολογίου"
 msgid "Invoicing & myDATA"
 msgstr "Τιμολόγηση & myDATA"
 
-msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. Idempotent: repeating it changes nothing."
-msgstr "Καλείται από πελάτες αλληλογραφίας που υποστηρίζουν το List-Unsubscribe-Post=One-Click. Το διακριτικό ορίζει τον τύπο email, ή όλους τους τύπους προωθητικών μηνυμάτων, και ισχύει μόνο για το κατάστημα που το έστειλε. Η επανάληψη της κλήσης δεν αλλάζει τίποτα."
+msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. For a newsletter of a topic it ends the subscription to that topic. Idempotent: repeating it changes nothing."
+msgstr "Καλείται από πελάτες αλληλογραφίας που υποστηρίζουν το List-Unsubscribe-Post=One-Click. Το διακριτικό ορίζει τον τύπο email, ή όλους τους τύπους προωθητικών μηνυμάτων, και ισχύει μόνο για το κατάστημα που το έστειλε. Για newsletter ενός θέματος τερματίζει τη συνδρομή στο θέμα. Η επανάληψη της κλήσης δεν αλλάζει τίποτα."
 
 msgid "Is Active"
 msgstr "Ενεργό"

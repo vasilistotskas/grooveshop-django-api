@@ -261,6 +261,10 @@ There is no fallback between the two secrets, and a host with none answers
 | `email.suppressed` | `provider_suppressed` | `EmailSuppression` (provider, scope all) |
 | `suppression.removed` | (no row: the event is about an address) | the endpoint team's holds of that address made before it are deleted (see Store inboxes on the suppression list) |
 
+   A permanent bounce and a complaint are also handed to the mail's type
+   (`EmailType.on_refusal`), in the same transaction: a campaign ends the
+   subscription it was sent for (`newsletter.outcomes`).
+
    The status only moves forward (`events.RANK`: sent, delayed, delivered,
    failed, bounced or suppressed, complained), because events arrive out of
    order. `detail` keeps the bounce type and sub-type, the failure reason or
@@ -473,9 +477,7 @@ these tables, the opt-outs included (`src/devtools/anonymise/rules.py`).
 
 - A deferred (`defer`) send; there is no `X-Entity-Ref-ID`.
 - The order note that tells staff a receipt was not sent because the address
-  is suppressed (it needs a hook on `EmailType` the order types implement),
-  and moving a newsletter subscription to `BOUNCED` on a hard bounce (the
-  event carries an address, the log only its hash).
+  is suppressed (it needs a hook on `EmailType` the order types implement).
 - "Edit the wording" on an email's page (Step 4). A real object is chosen only
   for the order types, every other type previews its `sample`.
 

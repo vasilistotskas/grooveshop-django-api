@@ -16,6 +16,7 @@ from django_stubs_ext import StrOrPromise
 from emails.gates import Gate
 from emails.recipients import Recipient, platform_operators, store_operators
 from emails.registry import registry
+from emails.status import Status
 from emails.types import (
     Audience,
     EmailType,
@@ -24,6 +25,7 @@ from emails.types import (
     Owner,
     RenderEnv,
 )
+lazy from emails.models import EmailLog
 
 BuildContext = Callable[[Any, RenderEnv], Mapping[str, object]]
 
@@ -45,6 +47,7 @@ def customer_email(
     basis: MarketingBasis | None = None,
     unsubscribes_from: str = "",
     by_topic: bool = False,
+    on_refusal: Callable[[EmailLog, Status], None] | None = None,
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
@@ -71,6 +74,7 @@ def customer_email(
             list_id=list_id,
             unsubscribes_from=unsubscribes_from,
             by_topic=by_topic,
+            on_refusal=on_refusal,
         )
     )
 

@@ -336,10 +336,10 @@ msgid "%(count)d shipment(s) skipped — only parcels in 'new' state can be canc
 msgstr "%(count)d shipment(s) skipped — only parcels in 'new' state can be canceled via BoxNow API."
 
 #, python-format
-msgid "%(count)d subscriber reads %(language)s, and there is no subject and body in it."
-msgid_plural "%(count)d subscribers read %(language)s, and there is no subject and body in it."
-msgstr[0] "%(count)d subscriber reads %(language)s, and there is no subject and body in it."
-msgstr[1] "%(count)d subscribers read %(language)s, and there is no subject and body in it."
+msgid "%(count)d subscriber reads %(language)s, and there is no subject and body in it: they get it in %(main)s."
+msgid_plural "%(count)d subscribers read %(language)s, and there is no subject and body in it: they get it in %(main)s."
+msgstr[0] "%(count)d subscriber reads %(language)s, and there is no subject and body in it: they get it in %(main)s."
+msgstr[1] "%(count)d subscribers read %(language)s, and there is no subject and body in it: they get it in %(main)s."
 
 #, python-format
 msgid "%(count)d subscriptions were deactivated."
@@ -1889,6 +1889,9 @@ msgstr "Address line 1"
 msgid "Address line 2"
 msgstr "Address line 2"
 
+msgid "Address suppressed"
+msgstr "Address suppressed"
+
 msgid "Addresses"
 msgstr "Addresses"
 
@@ -2186,6 +2189,9 @@ msgstr "Anonymises the user's orders (kept for tax/accounting) and hard-deletes 
 msgid "Anonymous"
 msgstr "Anonymous"
 
+msgid "Another campaign is being sent. Wait until it ends, or pause it."
+msgstr "Another campaign is being sent. Wait until it ends, or pause it."
+
 #, python-format
 msgid "Another refund of this order is waiting for %(blockers)s to be settled, so nothing more can be refunded until then."
 msgstr "Another refund of this order is waiting for %(blockers)s to be settled, so nothing more can be refunded until then."
@@ -2384,6 +2390,9 @@ msgstr "Attachment not found."
 
 msgid "Attachments are not accepted."
 msgstr "Attachments are not accepted."
+
+msgid "Attempted at"
+msgstr "Attempted at"
 
 msgid "Attempts"
 msgstr "Attempts"
@@ -2619,6 +2628,9 @@ msgstr "Basic Information"
 
 msgid "Basic information about the blog post"
 msgstr "Basic information about the blog post"
+
+msgid "Batch"
+msgstr "Batch"
 
 msgid "Batch reorder categories by updating their sort_order values."
 msgstr "Batch reorder categories by updating their sort_order values."
@@ -3247,6 +3259,12 @@ msgstr "Campaign product"
 
 msgid "Campaign products"
 msgstr "Campaign products"
+
+msgid "Campaign recipient"
+msgstr "Campaign recipient"
+
+msgid "Campaign recipients"
+msgstr "Campaign recipients"
 
 msgid "Campaigns"
 msgstr "Campaigns"
@@ -9006,6 +9024,9 @@ msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total
 msgid "Its confirmed subscribers receive the campaign."
 msgstr "Its confirmed subscribers receive the campaign."
 
+msgid "Its topic no longer takes campaigns"
+msgstr "Its topic no longer takes campaigns"
+
 msgid "Kept from the assistant"
 msgstr "Kept from the assistant"
 
@@ -10490,6 +10511,9 @@ msgstr "Next Number"
 msgid "Next attempt at"
 msgstr "Next attempt at"
 
+msgid "Next batch at"
+msgstr "Next batch at"
+
 msgid "Next poll at"
 msgstr "Next poll at"
 
@@ -10595,6 +10619,9 @@ msgstr "No items selected for export."
 
 msgid "No location"
 msgstr "No location"
+
+msgid "No longer a subscriber"
+msgstr "No longer a subscriber"
 
 msgid "No manufacturer"
 msgstr "No manufacturer"
@@ -11280,6 +11307,9 @@ msgstr "Operator who recorded the settlement. Id of a platform staff account (pu
 msgid "Operator who resolved the voucher. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Operator who resolved the voucher. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 
+msgid "Opted out of marketing emails"
+msgstr "Opted out of marketing emails"
+
 msgid "Optional ISO 3166-1 alpha-2 filter applied against each provider's ``metadata['supported_countries']`` list."
 msgstr "Optional ISO 3166-1 alpha-2 filter applied against each provider's ``metadata['supported_countries']`` list."
 
@@ -11813,6 +11843,9 @@ msgstr "Out of stock"
 msgid "Outcome"
 msgstr "Outcome"
 
+msgid "Outcome unknown"
+msgstr "Outcome unknown"
+
 msgid "Output tokens"
 msgstr "Output tokens"
 
@@ -12101,6 +12134,12 @@ msgstr "Path under MEDIA_ROOT/_private/exports/."
 
 msgid "Pattern"
 msgstr "Pattern"
+
+msgid "Paused"
+msgstr "Paused"
+
+msgid "Paused by your team"
+msgstr "Paused by your team"
 
 msgid "Pay On Delivery"
 msgstr "Pay On Delivery"
@@ -15045,6 +15084,9 @@ msgstr "Send the version of both the terms of use and the privacy policy."
 msgid "Sender Name"
 msgstr "Sender Name"
 
+msgid "Sending"
+msgstr "Sending"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 
@@ -15059,6 +15101,9 @@ msgstr "Sent after sign-up to confirm the address, with a link or a code."
 
 msgid "Sent at"
 msgstr "Sent at"
+
+msgid "Sent by"
+msgstr "Sent by"
 
 msgid "Sent from the admin's Send test, to the staff member."
 msgstr "Sent from the admin's Send test, to the staff member."
@@ -15925,6 +15970,9 @@ msgstr "Status Updated At"
 
 msgid "Stay connected until you disconnect"
 msgstr "Stay connected until you disconnect"
+
+msgid "Step"
+msgstr "Step"
 
 #, python-format
 msgid "Step %(current)s of %(total)s"
@@ -16895,6 +16943,15 @@ msgstr "The buyer refuses the marketing email the store may send to its customer
 msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 msgstr "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 
+msgid "The campaign has moved on since you opened the page."
+msgstr "The campaign has moved on since you opened the page."
+
+msgid "The campaign was cancelled"
+msgstr "The campaign was cancelled"
+
+msgid "The campaign was changed since you opened the page. Look at it again before you send it."
+msgstr "The campaign was changed since you opened the page. Look at it again before you send it."
+
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "The card can no longer be used to pay. Its balance is kept."
 
@@ -17084,6 +17141,12 @@ msgstr "The document is larger than %(limit)s KB."
 
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
+
+msgid "The email provider refused the store's sending setup"
+msgstr "The email provider refused the store's sending setup"
+
+msgid "The email provider refused too many messages"
+msgstr "The email provider refused too many messages"
 
 #, python-format
 msgid "The email provider refuses this address (%(settings)s), so the alerts for your team sent to it are skipped: %(skipped)s since %(since)s. The platform has been told and unblocks the address at the provider; check that the mailbox exists and accepts mail, or change the address in the store profile."
@@ -17370,6 +17433,9 @@ msgstr "The link search is not valid."
 msgid "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
 msgstr "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
 
+msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
+msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
+
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 
@@ -17392,6 +17458,9 @@ msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty View
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
+msgid "The mailbox is in the campaign already"
+msgstr "The mailbox is in the campaign already"
+
 msgid "The manufacturer is established in the European Union"
 msgstr "The manufacturer is established in the European Union"
 
@@ -17403,6 +17472,9 @@ msgstr "The manufacturer's part number, as the manufacturer prints it. Use it fo
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
+
+msgid "The message cannot be built"
+msgstr "The message cannot be built"
 
 #, python-format
 msgid "The message in %(language)s cannot be built. Tell us if it stays so."
@@ -17427,6 +17499,9 @@ msgstr "The moment ``estimatedDelivery`` stops holding: the dispatch cutoff of i
 msgid "The money beyond the receipt and the goods short of it are acknowledged."
 msgstr "The money beyond the receipt and the goods short of it are acknowledged."
 
+msgid "The month's emails are used up at the email provider"
+msgstr "The month's emails are used up at the email provider"
+
 msgid "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
 msgstr "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
 
@@ -17442,6 +17517,9 @@ msgstr "The newest published posts with their full body, in one response, for th
 
 msgid "The newsletter topic to subscribe to. The store's default when left out."
 msgstr "The newsletter topic to subscribe to. The store's default when left out."
+
+msgid "The newsletter, or its email, is switched off"
+msgstr "The newsletter, or its email, is switched off"
 
 msgid "The number of the version this one restores (kind restore)."
 msgstr "The number of the version this one restores (kind restore)."
@@ -17965,11 +18043,17 @@ msgstr "The store does not use cookies or similar technologies of third parties 
 msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 msgstr "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 
+msgid "The store has no sending domain of its own"
+msgstr "The store has no sending domain of its own"
+
 msgid "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
 msgstr "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
 
 msgid "The store in the platform admin"
 msgstr "The store in the platform admin"
+
+msgid "The store is suspended"
+msgstr "The store is suspended"
 
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
@@ -18090,6 +18174,9 @@ msgstr "The time to pay for this order has run out. Place a new order from your 
 
 msgid "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 msgstr "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
+
+msgid "The topic has no confirmed subscribers."
+msgstr "The topic has no confirmed subscribers."
 
 msgid "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
 msgstr "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
@@ -18798,6 +18885,9 @@ msgstr "Told of the consent at"
 msgid "Tone is required for every language the store serves."
 msgstr "Tone is required for every language the store serves."
 
+msgid "Too many addresses do not exist"
+msgstr "Too many addresses do not exist"
+
 msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 msgstr "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 
@@ -18807,6 +18897,9 @@ msgstr "Too many failed sign-in attempts. Try again later."
 #, python-brace-format
 msgid "Too many ids — request at most {max} per call."
 msgstr "Too many ids — request at most {max} per call."
+
+msgid "Too many people marked it as spam"
+msgstr "Too many people marked it as spam"
 
 msgid "Too many requests. Try again in a while."
 msgstr "Too many requests. Try again in a while."
@@ -19917,6 +20010,9 @@ msgstr "WHAT THE CONSENT IS FOR"
 msgid "WHAT YOU'LL RECEIVE"
 msgstr "WHAT YOU'LL RECEIVE"
 
+msgid "Waiting"
+msgstr "Waiting"
+
 msgid "Waiting for approval"
 msgstr "Waiting for approval"
 
@@ -20476,11 +20572,17 @@ msgstr "Why"
 msgid "Why it could not be released: [{path, code, message}]"
 msgstr "Why it could not be released: [{path, code, message}]"
 
+msgid "Why it is paused"
+msgstr "Why it is paused"
+
 msgid "Why it is rejected"
 msgstr "Why it is rejected"
 
 msgid "Why it was not paid"
 msgstr "Why it was not paid"
+
+msgid "Why it was skipped"
+msgstr "Why it was skipped"
 
 msgid "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 msgstr "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
@@ -22851,9 +22953,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Unsubscribe from a topic via email link (GET)"
 #~ msgstr "Unsubscribe from a topic via email link (GET)"
-
-#~ msgid "Unused"
-#~ msgstr "Unused"
 
 #~ msgid "Update the API key on the AI tab instead of the legacy Chat API Key field."
 #~ msgstr "Update the API key on the AI tab instead of the legacy Chat API Key field."

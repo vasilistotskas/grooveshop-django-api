@@ -8,7 +8,6 @@ from django.core import mail
 from django.test import Client
 from django.urls import reverse
 from django.utils import translation
-from extra_settings.models import Setting
 
 from emails.models import EmailLog
 from newsletter.models import (
@@ -19,7 +18,7 @@ from newsletter.models import (
 from product.factories.product import ProductFactory
 from product.models import Product
 from tenant.enum import TenantMembershipRole
-from tests.integration.newsletter.conftest import campaign_of
+from tests.integration.newsletter.conftest import campaign_of, legal_details
 from tests.integration.texts.conftest import staff_client
 from tests.utils.store_settings import switch_store_settings
 from user.factories.subscription import UserSubscriptionFactory
@@ -66,26 +65,6 @@ def _form(topic, *, products=(), **fields):
 
 def _products(count: int):
     return ProductFactory.create_batch(count, num_images=0, num_reviews=0)
-
-
-def _identity():
-    for key, value in {
-        "INVOICE_SELLER_NAME": "Acme",
-        "INVOICE_SELLER_ADDRESS_LINE_1": "Ermou 1",
-        "INVOICE_SELLER_CITY": "Athens",
-        "INVOICE_SELLER_POSTAL_CODE": "10563",
-        "INVOICE_SELLER_VAT_ID": "123456789",
-        "INVOICE_SELLER_TAX_OFFICE": "Athens",
-        "INVOICE_SELLER_LEGAL_FORM": "IKE",
-        "INVOICE_SELLER_REGISTRATION_NUMBER": "1",
-        "INVOICE_SELLER_PHONE": "2100000000",
-        "INVOICE_SELLER_EMAIL": "seller@store.test",
-        "INVOICE_SELLER_COUNTRY": "GR",
-        "INVOICE_SELLER_BUSINESS_ACTIVITY": "Retail",
-    }.items():
-        Setting.objects.update_or_create(
-            name=key, defaults={"value_type": "string", "value_string": value}
-        )
 
 
 def _problems(client, campaign) -> str:
@@ -192,7 +171,7 @@ def test_a_complete_campaign_of_a_store_with_a_domain_lacks_nothing(
 ):
     client, _user = writer
     campaign = campaign_of(topic)
-    _identity()
+    legal_details()
     store.from_email = "news@store.test"
     store.from_email_verified = True
     store.save(update_fields=["from_email", "from_email_verified"])

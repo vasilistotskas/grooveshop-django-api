@@ -46,7 +46,8 @@ what may be mailed after it. A row is one mailbox on one topic.
 **A campaign may be mailed only** to an ACTIVE row, confirmed by the link
 mailed to it where its topic requires confirmation (`confirmed_at` is set),
 whose address has no refusal for the mail (`optout.is_opted_out`) and no
-suppression. Whatever sends one reads all of these right before sending. The
+suppression, on an active topic of a campaign category. `newsletter.audience`
+is the one place that reads all of these, right before each batch is sent. The
 confirmation mail and the "already subscribed" notice are not marketing: they
 answer a request and go out whatever the address refused.
 
@@ -68,8 +69,10 @@ to confirm (`needs_asking`), as for a refused one.
 | Staff deactivate | - | stays | UNSUBSCRIBED | stays |
 | "Stop all" in any mail | refusal recorded | UNSUBSCRIBED; its link is dead | UNSUBSCRIBED | stays |
 | Objection recorded by staff | refusal recorded | stays; its link confirms but lifts nothing | stays; gets no marketing | stays |
-| Spam complaint | refusal and suppression | stays | stays; gets no marketing | stays |
-| Hard bounce | suppression | stays | stays; gets nothing | stays |
+| Spam complaint about any other mail | refusal and suppression | stays | stays; gets no marketing | stays |
+| Hard bounce of any other mail | suppression | stays | stays; gets nothing | stays |
+| Spam complaint about a campaign on the topic | - | UNSUBSCRIBED; its link is dead | UNSUBSCRIBED | stays |
+| Hard bounce of a campaign on the topic | - | BOUNCED | BOUNCED | stays |
 | Staff resends the confirmation | - | a new link; the old one is dead. Nothing for an address that stopped all | nothing | nothing |
 | Account verifies its address, then changes it | - | follows the account | follows the account; its refusals go along | follows |
 | Account's address changes unproven (staff, a sign-up's correction) | - | a new link to the new address; the old one is dead. No mail where the new address refused the topic's mail | a topic that needs the click: PENDING, a new link to the new address, no mail where it refused. Else follows | follows |
@@ -88,6 +91,9 @@ to confirm (`needs_asking`), as for a refused one.
   uuid, so the links mailed for the guest's row still reach it.
 - A refusal said again replaces its row, so it is dated again: a link sent
   between the two lifts nothing.
+- A complaint about a campaign, or its hard bounce, also writes the refusal
+  and the suppression of any other mail's, and reaches every row of the topic
+  that writes to that mailbox (`newsletter.outcomes`).
 - "Refusal" is `EmailOptOut("*")`: it outlives every row, the account's
   deletion included.
 - "Lifts a refusal" applies to the types sent by topic and to a topic of a

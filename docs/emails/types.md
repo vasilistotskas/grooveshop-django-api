@@ -80,6 +80,10 @@ module (`autodiscover_modules`), then freezes the registry.
   subscription. Its unsubscribe ends that subscription and records no opt-out,
   and the account page offers no switch for it (see
   [`topics.md`](topics.md)).
+- `on_refusal`: called, in the event's transaction, with the log row and its
+  new status when the provider reports a permanent bounce or a complaint about
+  a mail of the type: what it means for the domain's own rows. A campaign's
+  subscription ends ([`topics.md`](topics.md)).
 - `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
   of, for a mail to customers that is not marketing itself but tells of the
   consent to that type (`cart.reminder_consent_notice`): it gets that type's

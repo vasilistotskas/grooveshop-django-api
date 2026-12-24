@@ -44,6 +44,7 @@ from emails.models import (
     EmailOptOut,
     EmailSuppression,
 )
+from emails.registry import UnknownEmailType, registry
 from emails.resend import LOG_TAG, SCHEMA_TAG
 from emails.status import Status
 from tenant.models import Tenant
@@ -436,7 +437,21 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
         log.refresh_from_db()
         _move(log, kind, detail, occurred_at)
         _suppress(log, kind, detail, team=team, occurred_at=occurred_at)
+        _tell_type(log, _target_status(kind, detail))
     return True
+
+
+def _tell_type(log: EmailLog, reported: Status | None) -> None:
+    """Let the mail's type apply a permanent bounce or a complaint to its own
+    rows (``EmailType.on_refusal``). A type that no longer exists has none."""
+    if reported not in (Status.BOUNCED, Status.COMPLAINED):
+        return
+    try:
+        email_type = registry.get(log.type_key)
+    except UnknownEmailType:
+        return
+    if email_type.on_refusal is not None:
+        email_type.on_refusal(log, reported)
 
 
 def _move(

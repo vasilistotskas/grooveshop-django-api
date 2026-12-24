@@ -304,14 +304,20 @@ def test_the_email_log_is_kept_for_the_days_the_store_set(
                 "<li>The log of the emails the store sends you (for each one its "
                 "type, subject and language, when it was sent and whether it was "
                 "delivered, with your address in a partly hidden and in a hashed "
-                f"form, without the text of the email): {kept}\n</li>"
+                f"form, without the text of the email): {kept} The list of who "
+                "each newsletter went to (your address in a hashed form, the "
+                "language, when it was sent and what became of it) is kept as "
+                "long, counted from the end of its sending.\n</li>"
             ),
             "el": (
                 "<li>Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε "
                 "email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν "
                 "παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε "
                 "κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email): "
-                f"{kept}\n</li>"
+                f"{kept} Η λίστα με το σε ποιους στάλθηκε κάθε newsletter (η "
+                "διεύθυνσή σας σε κατακερματισμένη (hashed) μορφή, η γλώσσα, "
+                "πότε στάλθηκε και τι απέγινε) τηρείται για το ίδιο διάστημα, "
+                "από το τέλος της αποστολής του.\n</li>"
             ),
         }[language]
     )

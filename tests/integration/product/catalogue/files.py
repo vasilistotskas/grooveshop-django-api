@@ -10,7 +10,11 @@ from openpyxl import load_workbook
 
 from product.catalogue import jobs
 from product.catalogue.columns import COLUMNS
-from product.catalogue.files import CSV_DELIMITER, read_csv_text
+from product.catalogue.files import (
+    CSV_DELIMITER,
+    read_csv_text,
+    read_xlsx_text,
+)
 from product.enum.catalogue import CatalogueFileFormat
 from product.models import CatalogueJob, Product
 
@@ -54,10 +58,16 @@ def cells_of(job: CatalogueJob) -> list[dict[str, Any]]:
 
 def values_of(job: CatalogueJob) -> list[dict[str, Any]]:
     """The products of *job*'s file, each cell read by its column."""
-    from_csv = job.file_format == CatalogueFileFormat.CSV
+    unmarked = (
+        read_csv_text
+        if job.file_format == CatalogueFileFormat.CSV
+        else read_xlsx_text
+    )
     return [
         {
-            key: KINDS[key].read(read_csv_text(cell) if from_csv else cell)
+            key: KINDS[key].read(
+                unmarked(cell) if isinstance(cell, str) else cell
+            )
             for key, cell in row.items()
         }
         for row in cells_of(job)

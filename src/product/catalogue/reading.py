@@ -30,6 +30,7 @@ from product.catalogue.files import (
     PRODUCTS_SHEET,
     VERSION,
     read_csv_text,
+    read_xlsx_text,
 )
 from product.enum.catalogue import CatalogueFileFormat
 
@@ -319,7 +320,11 @@ def _xlsx(
 
     def refusing(rows: Iterator[Sequence[Any]]) -> Iterator[Sequence[Any]]:
         try:
-            yield from rows
+            for row in rows:
+                yield [
+                    read_xlsx_text(cell) if isinstance(cell, str) else cell
+                    for cell in row
+                ]
         except _DAMAGED as error:
             raise FileRefused(_UNREADABLE) from error
 

@@ -111,16 +111,40 @@ def write_csv(
     return 0
 
 
+#: What an XLSX reads as one character: ``_x0041_`` is an A (ECMA-376,
+#: ST_Xstring), so a text that has it by itself is written ``_x005F_x0041_``.
+_CODED = re.compile(r"_(?=x[0-9A-Fa-f]{4}_)")
+_WRITTEN_OUT = re.compile(r"_x005F_(?=x[0-9A-Fa-f]{4}_)")
+#: The control characters Excel writes that way, a carriage return in a cell
+#: above all; openpyxl leaves them as they are written.
+_CODED_CONTROL = re.compile(r"(?<!_x005F)_x00([01][0-9A-Fa-f])_")
+
+
+def xlsx_text(value: str) -> str:
+    """*value* so that a spreadsheet shows it as it is."""
+    return _CODED.sub("_x005F_", value)
+
+
+def read_xlsx_text(cell: str) -> str:
+    shown = _CODED_CONTROL.sub(lambda code: chr(int(code[1], 16)), cell)
+    return _WRITTEN_OUT.sub("_", shown)
+
+
 def utf16_length(text: str) -> int:
     """The length of *text* as Excel counts it."""
     return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def too_long(value: Cell) -> bool:
-    return isinstance(value, str) and utf16_length(value) > XLSX_CELL_LENGTH
+    return (
+        isinstance(value, str)
+        and utf16_length(xlsx_text(value)) > XLSX_CELL_LENGTH
+    )
 
 
 def xlsx_cell(sheet: Any, value: Cell, number_format: str) -> Any:
+    if isinstance(value, str):
+        value = xlsx_text(value)
     cell = WriteOnlyCell(sheet, value=value)
     cell.number_format = number_format
     if isinstance(value, str):
@@ -164,7 +188,8 @@ def _instructions(
             (
                 gettext(
                     "Some texts are longer than an Excel cell can hold, so "
-                    "their cells are empty. Export as CSV to get them."
+                    "their cells are empty. A CSV has them whole, for programs "
+                    "other than Excel."
                 ),
             ),
         ]

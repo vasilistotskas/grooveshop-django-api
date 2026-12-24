@@ -49,8 +49,9 @@ class ExportCatalogueForm(BaseDialogForm):
         choices=CatalogueFileFormat.choices,
         widget=UnfoldAdminSelectWidget,
         help_text=_(
-            "Excel keeps codes that start with a zero and comes with "
-            "instructions. CSV is for other programs."
+            "Excel keeps every code as it is and comes with instructions. CSV "
+            "is for other programs: a spreadsheet that opens it can shorten "
+            "codes or turn them into dates."
         ),
     )
     with_cost_price = forms.BooleanField(

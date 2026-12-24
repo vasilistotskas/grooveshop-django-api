@@ -112,6 +112,26 @@ def test_a_formula_kept_a_text_is_no_change_in_another_kind_of_file(owner, mug):
     assert read(owner, xlsx_file(HEAD, ["mug", None, "'=Mug"])) == {}
 
 
+def test_a_line_break_as_excel_writes_it(owner, mug):
+    mug.description = "<p>a\nb</p>"
+    mug.save()
+    content = xlsx_file(
+        ["sku", "description_el"], ["mug", "<p>a_x000D_\nb</p>"]
+    )
+
+    assert read(owner, content) == {}
+
+
+def test_a_text_that_looks_like_a_coded_character(owner, mug):
+    mug.name = "size _x0041_"
+    mug.save()
+    content = export(owner, [mug]).file.read()
+
+    [row] = rows_of(uploaded(owner, content))
+
+    assert (row.action, row.changes) == ("UNCHANGED", {})
+
+
 def refusal(owner, content: bytes) -> str:
     this = uploaded(owner, content)
     assert this.job.status == CatalogueJobStatus.FAILED

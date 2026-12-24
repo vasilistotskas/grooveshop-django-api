@@ -48,7 +48,12 @@ key means, or how it is written, and `CONTRACT_VERSION` goes up.
   and one with none at all by `#<id>`.
 
 A value read back is the value written, but for what no spreadsheet keeps: a
-line break is `\n` and a control character is gone (`cells.plain`).
+line break is `\n` and a character XML cannot hold is gone (`cells.plain`). In
+a name or a value of a list, every run of spaces and line breaks is one space.
+
+Two categories with the same name under the same parent have the same path, and
+two attributes or tags with the same name look the same: the file cannot tell
+them apart.
 
 Not in the file: related products, loyalty points, counters, reviews, wholesale
 prices, the manufacturer and the safety information, price-drop alerts. A
@@ -67,8 +72,10 @@ such texts and its page says so.
 a date. A text goes through `admin.export.csv_cell`, which puts an apostrophe
 before a formula. A text that has that apostrophe already gets a second one, so
 `read_csv_text` always gives back what was there. A spreadsheet that opens the
-CSV drops the zeros a code starts with (checked in LibreOffice with Greek settings);
-the XLSX keeps them.
+CSV and saves it changes it: it drops the zeros a code starts with (checked in
+LibreOffice with Greek settings), and Excel also shortens a long number to
+`5,20E+12`, turns `10-12` into a date and cuts a text at 32,767 characters. The
+XLSX keeps them.
 
 ## An export
 
@@ -88,6 +95,10 @@ A chunk costs the same queries whatever it holds; what products share is read
 once per file. The row decides at each step whether the work goes on, so a task
 delivered twice stores one file, and a job the sweep gave up on is not finished
 later.
+
+A worker of the release before the first one with exports does not know the
+task and drops its message, so a job made while that release rolls out waits until
+the nightly sweep fails it: export again.
 
 `product.tasks.cleanup_catalogue_files` runs every night in every store,
 suspended ones too. It deletes the files past `jobs.FILE_TTL` (7 days), keeping

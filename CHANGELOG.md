@@ -3,6 +3,46 @@
 
 
 
+## v3.337.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(order): a refused parcel's sale stays out of turnover once its gift card or points are returned (#1283) ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): store when an order closed unpaid, and keep its payment status when a gift card goes back ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): a refused parcel's sale stays out of turnover once its gift card or points are returned ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): compare only registered receipts, and list no parcel refunded in full as it left ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): a payment after part of a gift card went back is partly refunded on every path ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): the backfill reopens unpaid orders in transit and never stamps one that may have been paid ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): a part refund of a mismatched charge does not announce the order as paid ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): the payment gateway of an order is read-only in the admin ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+### Documentation
+
+* docs(order): the turnover report cites the tax point and describes receipts and months ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): a return's net and VAT can differ from its credit document's ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): describe when a closed unpaid order leaves the turnover ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): say what a cut month compares, what the lists leave out, and quote the law whole ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): what the backfill reopens and names, and the one step that marks an order paid ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): what says that an order was paid, and the six return sources ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+### Features
+
+* feat(order): name the receipts and credits myDATA has in another month than turnover ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* feat(admin): show receipts and months on the turnover page and in its exports ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
 ## v3.336.1 (2026-12-24)
 
 ### Bug fixes

@@ -49,11 +49,14 @@ _MIN_POSTCODE_LOOKALIKE_LENGTH = 4
 # them, and an optional second number after a dash or a slash.
 _LETTER = r"[^\W\d_]"
 # The letter may be written apart ("Ερμού 12 Α").
-_ONE_NUMBER = rf"[0-9]+(?: ?{_LETTER}(?!{_LETTER}))?"
+# Never four digits: a long number is a year in a name ("Πλατεία 1821") or a
+# postcode.
+_ONE_NUMBER = rf"[0-9]{{1,3}}(?: ?{_LETTER}(?!{_LETTER}))?"
 _HOUSE_NUMBER = rf"{_ONE_NUMBER}(?:[-/]{_ONE_NUMBER})?"
 _STREET_LINE = re.compile(rf"(?P<street>.+?)[ ,]+(?P<number>{_HOUSE_NUMBER})")
-# A range or a slash written with spaces is one number: "12 - 14".
-_SPACED_RANGE = re.compile(r"(?<=[0-9])\s*([-/])\s*(?=[0-9])")
+# A range or a slash written with spaces is one number when it ends the line:
+# "12 - 14".
+_SPACED_RANGE = re.compile(r"(?<=[0-9])\s*([-/])\s*(?=[0-9]+(?: ?[^\W\d_])?$)")
 # Dashes keyboards and phones type for "-" in a range ("12–14").
 _DASHES = str.maketrans(
     {"‐": "-", "‑": "-", "‒": "-", "–": "-", "—": "-", "−": "-"}
@@ -90,6 +93,39 @@ STREET_KINDS = (
     "pl",
     "parodos",
     "eo",
+)
+# What else an address line counts ("χλμ. 12", "Τ.Θ. 40", "PO Box 40"): the
+# number right after it is its own, never the house's. The last ones name a
+# flat, a gate or a shop, though a street's name can hold them ("Ap. Pavlou").
+COUNTED_WORDS = (
+    "τομεας",
+    "τετραγωνο",
+    "οτ",
+    "χλμ",
+    "χιλιομετρο",
+    "τθ",
+    "θυριδα",
+    "τκ",
+    "στρατοπεδο",
+    "tomeas",
+    "tetragono",
+    "ot",
+    "xlm",
+    "hlm",
+    "km",
+    "box",
+    "tk",
+    "highway",
+    "route",
+    "stratopedo",
+    "ap",
+    "or",
+    "κατ",
+    "πυλη",
+    "σκαλα",
+    "κλιμακιο",
+    "μαγαζι",
+    "μπλοκ",
 )
 # The months of a date in a street's name, the demotic ones included ("17
 # Νοέμβρη").
@@ -190,6 +226,8 @@ _UNIT_MARKERS = frozenset(map(_folded, UNIT_MARKERS))
 _NUMBER_MARKERS = frozenset(map(_folded, NUMBER_MARKERS))
 _MONTHS_GENITIVE = frozenset(map(_folded, MONTHS_GENITIVE))
 _STREET_KINDS = frozenset(map(_folded, STREET_KINDS))
+# A street's name never ends in one of these.
+_BEFORE_ANOTHER_NUMBER = _STREET_KINDS | frozenset(map(_folded, COUNTED_WORDS))
 
 
 def _normalised_line(line: str) -> str:
@@ -257,15 +295,19 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     explicit:
 
     1. The line is normalised first (``_normalised_line``).
-    2. It ends in the house number (``_STREET_LINE``); a number written
-       first ("12 Main St") is never read.
-    3. A comma in the street is allowed only directly before the number
-       ("Ερμού, 12"); one anywhere else ("Ερμού 12, όροφος 3",
-       "Εγνατίας 12, 546 22") refuses the line.
+    2. It ends in the house number (``_STREET_LINE``), of one to three
+       digits: "Ηρώων 1940" and "Εγνατίας 54622" end in none. A number
+       written first ("12 Main St") is never read.
+    3. A comma or a semicolon in the street is allowed only as a comma
+       directly before the number ("Ερμού, 12"); one anywhere else ("Ερμού
+       12, όροφος 3", "Εγνατίας 12, 546 22") refuses the line.
     4. A floor or flat word (``UNIT_MARKERS``) in the street refuses it:
        the number after it is not the house's ("Ερμού, όροφος 3").
     5. A word that only says "number" before it (``NUMBER_MARKERS``) is
-       dropped from the street ("Ερμού αρ. 12" -> "Ερμού", "12").
+       dropped from the street ("Ερμού αρ. 12" -> "Ερμού", "12"). What is
+       left does not end in a kind of street or in a word that counts
+       something else (``STREET_KINDS``, ``COUNTED_WORDS``): "Οδός 25" is a
+       street's name, "Τ.Θ. 40" a post-office box.
     6. The street holds no number but one that is a part of its name
        (``_is_in_name``): "28η Οκτωβρίου 15", "Οδός 1ης Μαΐου 3",
        "Λεωφόρος 62 Μαρτύρων 100", "2ας Μεραρχίας 14", "Πλατεία 1821 5".
@@ -278,7 +320,7 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     if match is None:
         return None
     street = match["street"].rstrip(" ,")
-    if "," in street:
+    if "," in street or ";" in street:
         return None
     words = street.split()
     folded = [_folded(word) for word in words]
@@ -287,6 +329,8 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     while folded and folded[-1] in _NUMBER_MARKERS:
         words.pop()
         folded.pop()
+    if folded and folded[-1] in _BEFORE_ANOTHER_NUMBER:
+        return None
     if not all(
         _is_in_name(folded, index)
         for index, word in enumerate(words)
@@ -294,7 +338,9 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     ):
         return None
     street = " ".join(words)
-    last = street.rstrip(".")[-1:] if street else ""
+    if not any(char.isalpha() for char in street):
+        return None
+    last = street.rstrip(".")[-1:]
     if not (last.isalpha() or (words and _YEAR.fullmatch(words[-1]))):
         return None
     number = match["number"]

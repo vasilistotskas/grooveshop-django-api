@@ -27,12 +27,14 @@ address it cannot place (prod order #316: street "1", street number
   1. The line is normalised: NFC, every Unicode space a plain space,
      typographic dashes `-`, a range written with spaces one number
      ("12 - 14" -> "12-14").
-  2. It ends in the house number: ASCII digits, at most one letter, which
-     may be written apart ("12 Α"), and an optional second number after
-     `-` or `/`. A number written first ("12 Main St") is never read.
+  2. It ends in the house number: one to three ASCII digits, at most one
+     letter, which may be written apart ("12 Α"), and an optional second
+     number after `-` or `/`. A longer number is a year or a postcode
+     ("Ηρώων 1940", "Εγνατίας 54622"), and a number written first ("12 Main
+     St") is never read.
   3. A comma is allowed only directly before the number ("Ερμού, 12");
-     elsewhere ("Ερμού 12, όροφος 3", "Εγνατίας 12, 546 22") the line is
-     refused.
+     a comma or a semicolon elsewhere ("Ερμού 12, όροφος 3", "Εγνατίας 12,
+     546 22") refuses the line.
   4. A floor, flat, door or bell word (`UNIT_MARKERS`: όροφος, ισόγειο,
      υπόγειο, διαμέρισμα, κτίριο, πόρτα, κουδούνι, γραφείο and the others,
      their short forms and Latin spellings; compared without accents, case
@@ -40,23 +42,25 @@ address it cannot place (prod order #316: street "1", street number
      ("Ερμού, όροφος 3").
   5. A word that only says "number" (`NUMBER_MARKERS`: αρ., αριθμός, Νο,
      No, nr) is dropped from the street ("Ερμού αρ. 12" -> "Ερμού", "12").
+     What is left does not end in a kind of street (`STREET_KINDS`: "Οδός
+     25" is a street's name) or in a word that counts something else
+     (`COUNTED_WORDS`: "Τ.Θ. 40", "PO Box 40", "χλμ. 12").
   6. The street holds no number but one that is a part of its name: a day
      (1 to 31) before a month in the genitive, demotic ones included ("28η
      Οκτωβρίου 15", "17 Νοέμβρη 9"); a year anywhere but at the start
      ("Πλατεία 1821 5"); and, at the start of the name or right after a
      kind of street, a genitive ordinal or a count before a genitive plural
      ("2ας Μεραρχίας 14", "Λεωφόρος 62 Μαρτύρων 100").
-  7. The street ends in a letter, an abbreviation's dot after one
-     ("Main St. 12") or a year.
+  7. The street has a letter and ends in one, in an abbreviation's dot
+     after one ("Main St. 12") or in a year.
 
   The storefront takes a typed line apart by the same rules
-  (`app/utils/streetNumber.ts`), which also refuse a few lines this side
-  still splits and split a few it refuses.
+  (`app/utils/streetNumber.ts`) and splits a few lines this side refuses
+  ("Ερμού 12 και 14").
 
   A line it cannot split is a 400 with `fields.street` code
-  `street_number_missing`, and the errors of a split number
-  (`street_number_is_postcode`) are reported on `street`: the caller sent
-  no number field. A sent `streetNumber` is used as sent. The agent
+  `street_number_missing`, and any error of a split number is reported on
+  `street`: the caller sent no number field. A sent `streetNumber` is used as sent. The agent
   gateway sends the UCP and ACP destination's single street line this way.
 - **Address line 2** (#641). `addressLine2` is optional free text for what
   the street line does not hold (a flat, a floor, a building; UCP's

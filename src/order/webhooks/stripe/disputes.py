@@ -81,7 +81,7 @@ def handle_stripe_dispute_created(sender, **kwargs):
         with transaction.atomic():
             purchase = _gift_card_purchase_for_intent(payment_intent_id)
             if purchase is not None:
-                GiftCardService.alert_purchase_disputed(purchase, dispute_id)
+                GiftCardService.open_dispute(purchase, dispute_id)
                 return
 
             order = _locked_order_for_stripe_intent(payment_intent_id)
@@ -189,7 +189,9 @@ def handle_stripe_dispute_closed(sender, **kwargs):
             purchase = _gift_card_purchase_for_intent(payment_intent_id)
             if purchase is not None:
                 if dispute_status == "lost":
-                    GiftCardService.handle_purchase_reversal(purchase)
+                    GiftCardService.lose_dispute(purchase, dispute_id)
+                else:
+                    GiftCardService.win_dispute(purchase, dispute_id)
                 return
 
             order = _locked_order_for_stripe_intent(payment_intent_id)

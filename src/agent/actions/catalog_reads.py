@@ -23,6 +23,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from tag.models.tag import Tag
 from vat.models import Vat
+from videos.serializers import EmbeddedVideosMixin
 
 #: Every catalogue read's permission: the registry admits a read's
 #: permission only from the scope's own app, so tags and VAT rates are read
@@ -64,7 +65,7 @@ class GetProductInputSerializer(serializers.Serializer):
     )
 
 
-class ProductDetailSerializer(serializers.Serializer):
+class ProductDetailSerializer(EmbeddedVideosMixin, serializers.Serializer):
     id = serializers.IntegerField()
     sku = serializers.CharField()
     slug = serializers.CharField()

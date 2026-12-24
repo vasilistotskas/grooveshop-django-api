@@ -115,6 +115,10 @@ PUBLIC_SETTING_KEYS = frozenset(
         "LOYALTY_POINTS_EXPIRATION_DAYS",
         "LOYALTY_NEW_CUSTOMER_BONUS_ENABLED",
         "LOYALTY_NEW_CUSTOMER_BONUS_POINTS",
+        # What finishing a post's quiz earns, and how often a day: a
+        # visitor is asked to sign in only where there are points.
+        "LOYALTY_QUIZ_POINTS",
+        "LOYALTY_QUIZ_DAILY_LIMIT",
         # What an invitation pays. Referral rewards are off while the
         # friend's points are 0 (``loyalty.referrals.current_terms``).
         "LOYALTY_REFERRAL_REFERRER_POINTS",

@@ -327,7 +327,8 @@ Read `docs/cart-agent-token.md` for the token,
 `BlogTag` and `BlogSeries` under `src/blog/models/`, views per model under
 `src/blog/views/`. A post may name one series and its place in it, and a
 `level`; only the post detail carries `series`, counted over the parts the
-caller may see (`src/blog/series_place.py`). Indexed in Meilisearch beside the products. Read
+caller may see (`src/blog/series_place.py`). A post's quiz and what finishing
+it pays are in [`blog-quiz.md`](blog-quiz.md). Indexed in Meilisearch beside the products. Read
 `docs/blog-related-posts.md`, and `docs/youtube-videos.md` for the videos a post
 describes to a search engine (`src/blog/videos.py`).
 A category's `icon` is one of the page
@@ -349,8 +350,9 @@ is indexed in Meilisearch.
   seam), and the services that call it are `src/promotion/coupons.py`,
   `src/promotion/coupon_picker.py` and `src/promotion/product_offers.py`.
 - `giftcard/`: `GiftCard`, `GiftCardPurchase`, `GiftCardTransaction` (the
-  ledger) and `GiftCardPause`; the rules are in
-  `src/giftcard/services.py`.
+  ledger), `GiftCardPause` and `GiftCardWithdrawal`; the rules are in
+  `src/giftcard/services.py`, a purchase's withdrawal in
+  `src/giftcard/withdrawals.py` ([`docs/order/withdrawal.md`](order/withdrawal.md) §7.6).
 - `b2b/`: `BusinessProfile`, `CustomerGroup` and `PriceListItem`; VIES
   validation in `src/b2b/vies.py`, the rest in `src/b2b/services.py`.
 

@@ -19,7 +19,12 @@ from __future__ import annotations
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
-from parler.admin import TranslatableAdmin, TranslatableTabularInline
+from parler.admin import (
+    TranslatableAdmin,
+    TranslatableStackedInline,
+    TranslatableTabularInline,
+)
+from parler.forms import TranslatableModelForm
 from parler.models import TranslatableModel
 from tinymce.models import HTMLField
 from tinymce.widgets import AdminTinyMCE
@@ -233,6 +238,37 @@ class BaseTranslatableAdmin(TranslatableAdmin, BaseModelAdmin):
     """
 
 
+class TranslatableRowForm(TranslatableModelForm):
+    """A row of a translated inline, in the language of the page's tab.
+
+    A row written in another language may have no text in this one: with
+    every translated field left empty, none is required and no translation
+    is stored. Else a row written only in Greek would refuse the save of the
+    whole page in English. A row that is new, or whose text in this language
+    was emptied, still needs its required fields.
+    """
+
+    def _clean_fields(self):
+        self.left_untranslated = self._is_left_untranslated()
+        if self.left_untranslated:
+            for name in self._translated_fields:
+                self.fields[name].required = False
+        super()._clean_fields()
+
+    def _is_left_untranslated(self) -> bool:
+        if self.instance.pk is None or any(
+            str(self[name].data or "").strip()
+            for name in self._translated_fields
+        ):
+            return False
+        written = set(self.instance.get_available_languages())
+        return bool(written) and self.language_code not in written
+
+    def save_translated_fields(self):
+        if not self.left_untranslated:
+            super().save_translated_fields()
+
+
 class BaseTranslatableTabularInline(
     BaseInlineMixin, FormFieldModelAdminMixin, TranslatableTabularInline
 ):
@@ -245,3 +281,14 @@ class BaseTranslatableTabularInline(
     parler's ``TranslatableTabularInline`` so translated inlines render
     with the same chrome as every other inline.
     """
+
+    form = TranslatableRowForm
+
+
+class BaseTranslatableStackedInline(
+    BaseInlineMixin, FormFieldModelAdminMixin, TranslatableStackedInline
+):
+    """``BaseTranslatableTabularInline`` for rows with too many fields to
+    stand side by side."""
+
+    form = TranslatableRowForm

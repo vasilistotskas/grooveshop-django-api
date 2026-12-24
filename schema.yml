@@ -7115,6 +7115,67 @@ paths:
               schema:
                 $ref: '#/components/schemas/BlogLikeResponse'
           description: ''
+  /api/v1/blog/post/{id}/quiz/complete:
+    post:
+      operationId: completeBlogPostQuiz
+      description: Καταγράφει ότι ο συνδεδεμένος πελάτης ολοκλήρωσε το κουίζ του άρθρου
+        και δίνει τους πόντους του καταστήματος γι' αυτό, μία φορά ανά άρθρο. Δεν
+        δέχεται σώμα αιτήματος. Όταν δεν δίνονται πόντοι, η απάντηση λέει γιατί.
+      summary: Ολοκλήρωση του κουίζ ενός άρθρου
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - Blog Posts
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BlogQuizReward'
+          description: ''
   /api/v1/blog/post/{id}/related_posts:
     get:
       operationId: listBlogPostRelated
@@ -16552,6 +16613,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GiftCardPurchaseStatusResponse'
+          description: ''
+  /api/v1/giftcard/withdrawal:
+    post:
+      operationId: createGiftCardWithdrawal
+      description: Στείλτε δήλωση υπαναχώρησης για μια αγορά δωροκάρτας. Η κάρτα δεσμεύεται
+        αμέσως και ο αγοραστής λαμβάνει με email επιβεβαίωση.
+      summary: Υπαναχώρηση από αγορά δωροκάρτας
+      tags:
+      - Gift Cards
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GiftCardWithdrawalCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GiftCardWithdrawalCreateRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiftCardWithdrawalCreateRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardWithdrawal'
+          description: ''
+  /api/v1/giftcard/withdrawal/lookup:
+    post:
+      operationId: lookupGiftCardWithdrawal
+      description: Η τελευταία ημέρα υπαναχώρησης από μια αγορά δωροκάρτας και τι
+        θα επιστρεφόταν, με τον αριθμό της και το email του αγοραστή ή από τον συνδεδεμένο
+        αγοραστή της. Ό,τι δεν ανοίγει τίποτα απαντά με το ίδιο 404.
+      summary: Τι μπορεί να υπαναχωρηθεί από μια αγορά δωροκάρτας
+      tags:
+      - Gift Cards
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/GiftCardWithdrawalLookupRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/GiftCardWithdrawalLookupRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiftCardWithdrawalLookupRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GiftCardWithdrawalOffer'
           description: ''
   /api/v1/health:
     get:
@@ -40436,6 +40626,13 @@ components:
           readOnly: true
           description: Η σειρά στην οποία ανήκει το άρθρο, με τη θέση του σε αυτή
             και το προηγούμενο και επόμενο μέρος. Null για άρθρο εκτός σειράς.
+        quiz:
+          type: array
+          items:
+            $ref: '#/components/schemas/BlogQuizQuestion'
+          readOnly: true
+          description: Οι ερωτήσεις του κουίζ του άρθρου, με τη σειρά τους. Κενό για
+            άρθρο χωρίς κουίζ.
         embeddedVideos:
           type: array
           items:
@@ -40465,6 +40662,7 @@ components:
       - mainImagePath
       - mainImageWidth
       - publishedAt
+      - quiz
       - readingTime
       - series
       - slug
@@ -40835,6 +41033,93 @@ components:
       - category
       - slug
       - translations
+    BlogQuizQuestion:
+      type: object
+      description: |-
+        One question, its right answer included: everyone may answer, and
+        the reward is for finishing. An option left empty is not one.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        correctOption:
+          allOf:
+          - $ref: '#/components/schemas/CorrectOptionEnum'
+          readOnly: true
+          title: Σωστή απάντηση
+          description: |-
+            Ο αριθμός της σωστής επιλογής.
+
+            * `1` - 1
+            * `2` - 2
+            * `3` - 3
+            * `4` - 4
+        translations:
+          type: object
+          properties:
+            el:
+              type: object
+              properties:
+                question:
+                  type: string
+                option1:
+                  type: string
+                option2:
+                  type: string
+                option3:
+                  type: string
+                option4:
+                  type: string
+                explanation:
+                  type: string
+            en:
+              type: object
+              properties:
+                question:
+                  type: string
+                option1:
+                  type: string
+                option2:
+                  type: string
+                option3:
+                  type: string
+                option4:
+                  type: string
+                explanation:
+                  type: string
+          additionalProperties: false
+      required:
+      - correctOption
+      - id
+      - translations
+    BlogQuizReasonEnum:
+      enum:
+      - already_completed
+      - loyalty_off
+      - no_points
+      - unverified_email
+      - daily_limit
+      type: string
+      description: |-
+        * `already_completed` - already_completed
+        * `loyalty_off` - loyalty_off
+        * `no_points` - no_points
+        * `unverified_email` - unverified_email
+        * `daily_limit` - daily_limit
+    BlogQuizReward:
+      type: object
+      description: 'What finishing the quiz paid: ``reason`` says why it paid nothing.'
+      properties:
+        points:
+          type: integer
+        reason:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/BlogQuizReasonEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - points
+      - reason
     BlogTag:
       type: object
       description: Serializer that saves :class:`TranslatedFieldsField` automatically.
@@ -44198,6 +44483,18 @@ components:
       required:
       - slug
       - translations
+    CorrectOptionEnum:
+      enum:
+      - 1
+      - 2
+      - 3
+      - 4
+      type: integer
+      description: |-
+        * `1` - 1
+        * `2` - 2
+        * `3` - 3
+        * `4` - 4
     Country:
       type: object
       description: Serializer that saves :class:`TranslatedFieldsField` automatically.
@@ -45465,6 +45762,159 @@ components:
         * `REFUND_CREDIT` - Πίστωση επιστροφής
         * `ADJUST` - Προσαρμογή
         * `EXPIRE` - Λήξη
+    GiftCardWithdrawal:
+      type: object
+      description: 'A statement as its sender reads it: no staff note.'
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        purchaseId:
+          type: integer
+          readOnly: true
+        fullName:
+          type: string
+          readOnly: true
+          title: Ονοματεπώνυμο
+        email:
+          type: string
+          format: email
+          readOnly: true
+          description: Πού στάλθηκε η επιβεβαίωση της δήλωσης.
+        reason:
+          type: string
+          readOnly: true
+          title: Αιτία
+          description: 'Προαιρετική: ο πελάτης δεν είναι ποτέ υποχρεωμένος να δώσει
+            αιτία.'
+        status:
+          allOf:
+          - $ref: '#/components/schemas/GiftCardWithdrawalStatusEnum'
+          readOnly: true
+          title: Κατάσταση
+        statusDisplay:
+          type: string
+          readOnly: true
+        submittedAt:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Υποβλήθηκε στις
+        refundAmount:
+          type: number
+          format: double
+          maximum: 1000000000
+          minimum: -1000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          readOnly: true
+          description: Το ποσό προς επιστροφή όταν στάλθηκε η δήλωση.
+        currency:
+          type: string
+          readOnly: true
+      required:
+      - currency
+      - email
+      - fullName
+      - id
+      - purchaseId
+      - reason
+      - refundAmount
+      - status
+      - statusDisplay
+      - submittedAt
+    GiftCardWithdrawalCreateRequest:
+      type: object
+      properties:
+        purchaseId:
+          type: integer
+          minimum: 1
+          description: Ο αριθμός της αγοράς δωροκάρτας στην επιβεβαίωση.
+        email:
+          type: string
+          format: email
+          minLength: 1
+          description: Το email του αγοραστή. Απαιτείται, εκτός αν ρωτά ο συνδεδεμένος
+            αγοραστής.
+          maxLength: 255
+        key:
+          type: string
+          format: uuid
+          description: Ένα κλειδί που δημιουργεί ο πελάτης μία φορά για αυτή τη δήλωση.
+            Αν σταλεί ξανά το ίδιο κλειδί, επιστρέφεται η δήλωση που καταγράφηκε την
+            πρώτη φορά.
+        fullName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        reason:
+          type: string
+          default: ''
+          description: 'Προαιρετικό: δεν απαιτείται ποτέ αιτία.'
+          maxLength: 1000
+      required:
+      - fullName
+      - key
+      - purchaseId
+    GiftCardWithdrawalLookupRequest:
+      type: object
+      properties:
+        purchaseId:
+          type: integer
+          minimum: 1
+          description: Ο αριθμός της αγοράς δωροκάρτας στην επιβεβαίωση.
+        email:
+          type: string
+          format: email
+          minLength: 1
+          description: Το email του αγοραστή. Απαιτείται, εκτός αν ρωτά ο συνδεδεμένος
+            αγοραστής.
+          maxLength: 255
+      required:
+      - purchaseId
+    GiftCardWithdrawalOffer:
+      type: object
+      description: |-
+        What a gift card purchase can still be withdrawn from
+        (``giftcard.withdrawals.Offer``).
+      properties:
+        deadline:
+          type: string
+          format: date
+          description: Η τελευταία ημέρα που μπορεί να σταλεί δήλωση.
+        amount:
+          type: number
+          format: double
+          maximum: 1000000000
+          minimum: -1000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        refundAmount:
+          type: number
+          format: double
+          maximum: 1000000000
+          minimum: -1000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          description: 'Τι θα επιστρεφόταν: η αξία που δεν χρησιμοποιήθηκε.'
+        currency:
+          type: string
+          maxLength: 3
+      required:
+      - amount
+      - currency
+      - deadline
+      - refundAmount
+    GiftCardWithdrawalStatusEnum:
+      enum:
+      - SUBMITTED
+      - REFUNDED
+      - REJECTED
+      type: string
+      description: |-
+        * `SUBMITTED` - Υποβλήθηκε
+        * `REFUNDED` - Επιστράφηκαν τα χρήματα
+        * `REJECTED` - Απορρίφθηκε
     GoogleAdsContextRequest:
       type: object
       description: |-
@@ -55672,6 +56122,10 @@ components:
         loyaltyPointsFactor:
           type: number
           format: double
+        loyaltyQuizDailyLimit:
+          type: integer
+        loyaltyQuizPoints:
+          type: integer
         loyaltyRedemptionRatioEur:
           type: number
           format: double
@@ -55715,6 +56169,8 @@ components:
       - loyaltyNewCustomerBonusPoints
       - loyaltyPointsExpirationDays
       - loyaltyPointsFactor
+      - loyaltyQuizDailyLimit
+      - loyaltyQuizPoints
       - loyaltyRedemptionRatioEur
       - loyaltyReferralFriendPoints
       - loyaltyReferralMaxFriends

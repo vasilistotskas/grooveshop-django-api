@@ -1,0 +1,11 @@
+kind: new
+area: marketing
+audience: staff
+feature: gift_cards
+guide: /admin/marketing/gift-cards
+el:
+  title: Υπαναχώρηση από αγορά δωροκάρτας
+  body: 'Ο αγοραστής μπορεί να υπαναχωρήσει από αγορά δωροκάρτας. Η κάρτα δεσμεύεται αμέσως και λαμβάνετε email με το ποσό προς επιστροφή. Κάνετε την επιστροφή στον πάροχο πληρωμών.'
+en:
+  title: Withdrawal from a gift card purchase
+  body: 'A buyer can withdraw from a gift card purchase. The card is blocked at once and you get an email with the amount to refund. Refund it in your payment provider.'

@@ -373,7 +373,7 @@ class AgentChangeAdmin(BaseModelAdmin):
         proposal = read_proposal(action_, obj.input)
         return format_html(
             "{}<table><thead><tr><th>{}</th><th>{}</th><th>{}</th></tr>"
-            "</thead><tbody>{}</tbody></table>",
+            "</thead><tbody>{}</tbody></table><ul>{}</ul>",
             format_html("<p><strong>{}</strong></p>", proposal.refusal)
             if proposal.refusal
             else "",
@@ -384,6 +384,11 @@ class AgentChangeAdmin(BaseModelAdmin):
                 "",
                 "<tr><th>{}</th><td>{}</td><td>{}</td></tr>",
                 proposal.rows,
+            ),
+            format_html_join(
+                "",
+                "<li>{}</li>",
+                ((line,) for line in proposal.effects),
             ),
         )
 

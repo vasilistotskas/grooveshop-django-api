@@ -28,7 +28,7 @@ the terms to a visitor. They are served as the store set them: a client shows an
 invitation, or keeps a code, only while the `loyalty` feature is on and
 `loyaltyReferralFriendPoints` is above 0.
 
-A save takes whole numbers from 0 up
+A save takes whole numbers from 0 to 2,147,483,647, what the column holds
 (`loyalty.setting_validators.validate_referral_setting`).
 
 ## From the link to the points

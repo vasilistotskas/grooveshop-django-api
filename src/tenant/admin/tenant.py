@@ -16,6 +16,8 @@ from django.contrib import admin, messages
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import ngettext
+from django_tenants import utils as tenant_utils
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import ChoicesRadioFilter
 from unfold.decorators import display
@@ -28,6 +30,7 @@ from admin.displays import format_dt, header_two_line
 from core.db.encrypted_fields import EncryptedCharField
 from emails import inboxes
 from google_ads_dm import client as google_ads_dm_client
+from redirects import services as redirect_services
 from tenant import membership as tenant_membership
 from tenant import provisioning as tenant_provisioning
 from tenant.admin.inbox_test import InboxTestMixin
@@ -43,6 +46,12 @@ from tenant.models import (
     TenantDomain,
 )
 from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
+
+#: What decides the languages a store's pages are served in.
+_LANGUAGE_FIELDS = frozenset({"available_locales", "default_locale"})
+
+#: Looping redirects named in one message; an address can be 512 characters.
+_NAMED_REDIRECTS = 5
 
 
 class TenantDomainInline(TabularInline):
@@ -393,6 +402,46 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         if self_service_tenant(request) is not None:
             return []
         return super().get_inlines(request, obj)
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if change and not _LANGUAGE_FIELDS.isdisjoint(form.changed_data):
+            self._warn_of_looping_redirects(request, obj)
+
+    def _warn_of_looping_redirects(self, request, tenant) -> None:
+        """Name the store's redirects that loop in its new languages.
+
+        A warning, not a refusal: the platform changes the languages on its
+        own host, where the store's redirects cannot be edited."""
+        schema = tenant.schema_name
+        if (
+            schema == tenant_utils.get_public_schema_name()
+            or not tenant_utils.schema_exists(schema)
+        ):
+            return
+        with tenant_utils.tenant_context(tenant):
+            looping = redirect_services.looping_redirects()
+        if not looping:
+            return
+        named = ", ".join(looping[:_NAMED_REDIRECTS])
+        if len(looping) > _NAMED_REDIRECTS:
+            named += ", …"
+        self.message_user(
+            request,
+            ngettext(
+                "In the store's new languages %(count)d redirect sends "
+                "visitors round in a loop: %(redirects)s. Change it or "
+                "switch it off in the store's admin, under Content, "
+                "Redirects.",
+                "In the store's new languages %(count)d redirects send "
+                "visitors round in a loop: %(redirects)s. Change them or "
+                "switch them off in the store's admin, under Content, "
+                "Redirects.",
+                len(looping),
+            )
+            % {"count": len(looping), "redirects": named},
+            level=messages.WARNING,
+        )
 
     def save_related(self, request, form, formsets, change):
         """Provision a brand-new tenant the same way ``tenant_create`` does.

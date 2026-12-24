@@ -188,6 +188,8 @@ class BlogCommentViewSet(BlogLikeViewSet):
             if user.is_authenticated and self.action in OWN_WAITING_ACTIONS:
                 shown |= Q(user=user)
             queryset = queryset.filter(shown)
+            if self.action == "list":
+                queryset = queryset.reachable()
             # A comment on a post the caller cannot see must not be
             # reachable either. Gating here rather than in each
             # serializer closes three doors at once: the `post` action

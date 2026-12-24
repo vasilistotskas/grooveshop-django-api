@@ -300,7 +300,7 @@ was sent, the store's alert what is owed when it is sent.
 | spend 30, statement, provider refunds 10, the refund fails | 20 | 0 | 20 | submitted | 404 | payment alert |
 | statement, reject | 50 | 0 | 50 | rejected | 50 | none more |
 | spend 30, statement, provider refunds 5, reject | 20 | 5 | 15 | submitted | 404 | refused |
-| spend 30, statement, erasure | 20 | 0 | 20 | submitted | no buyer left | none more |
+| spend 30, statement, erasure of the buyer's account | 20 | 0 | 20 | submitted | 404 | none more |
 | statement, payment reversed by a dispute | 0 | 0 | 0 | refunded | 404 | none more |
 
 ### The other cases

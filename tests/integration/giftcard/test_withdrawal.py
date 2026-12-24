@@ -39,6 +39,7 @@ from giftcard.withdrawals import (
 from order.enum.withdrawal import OrderWithdrawalRefundedBy
 from order.factories.order import OrderFactory
 from order.webhooks.stripe.refunds import handle_stripe_charge_refunded
+from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -115,7 +116,7 @@ def _state(card):
 
 
 def _refunded(cents):
-    """Stripe's ``charge.refunded``: *cents* refunded of the charge so far."""
+    """Stripe's ``charge.refunded``, *cents* of the charge refunded so far."""
     event = Mock(spec=Event)
     event.id = f"evt_{cents}"
     event.type = "charge.refunded"
@@ -128,7 +129,9 @@ def _refunded(cents):
             "amount_refunded": cents,
         }
     }
-    handle_stripe_charge_refunded(sender=None, event=event)
+    with FakeStripeRefunds() as stripe:
+        stripe.refunded(INTENT, cents)
+        handle_stripe_charge_refunded(sender=None, event=event)
 
 
 @pytest.mark.parametrize(
@@ -332,12 +335,10 @@ def test_the_refund_of_the_rest_closes_the_statement_and_empties_the_card():
     assert (
         closed.status,
         closed.refunded_by,
-        closed.settled_unused,
         _state(card),
     ) == (
         GiftCardWithdrawalStatus.REFUNDED,
         OrderWithdrawalRefundedBy.REFUNDS,
-        Decimal(20),
         (GiftCardStatus.DISABLED, Decimal(0)),
     )
 

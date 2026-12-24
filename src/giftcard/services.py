@@ -34,6 +34,7 @@ from giftcard.enum import (
     GiftCardSource,
     GiftCardStatus,
     GiftCardTransactionKind,
+    GiftCardWithdrawalStatus,
 )
 from giftcard.models import (
     GiftCard,
@@ -523,10 +524,21 @@ class GiftCardService:
             return "skipped"
 
         purchase.status = GiftCardPurchaseStatus.CANCELED
+        # A standing withdrawal's card is emptied for the statement: the
+        # entries that do are not value the card was used for.
+        statement = purchase.withdrawals.exclude(
+            status=GiftCardWithdrawalStatus.REJECTED
+        ).first()
         unrecovered = Decimal(0)
         for card in purchase.gift_cards.all():
             balance = Decimal(card.balance.amount)
             initial = Decimal(card.initial_value.amount)
+            emptied = -(
+                card.transactions.filter(withdrawal__isnull=False).aggregate(
+                    total=Sum("amount")
+                )["total"]
+                or Decimal(0)
+            )
             if balance > 0:
                 # Void what is left: zero the ledger and disable, keeping
                 # the audit trail append-only.
@@ -534,6 +546,7 @@ class GiftCardService:
                     gift_card=card,
                     kind=GiftCardTransactionKind.ADJUST,
                     amount=-balance,
+                    withdrawal=statement,
                     description=(
                         f"Voided — payment reversed (purchase {purchase.uuid})"
                     ),
@@ -545,8 +558,8 @@ class GiftCardService:
                 card.code,
                 purchase.uuid,
             )
-            if balance < initial:
-                unrecovered += initial - balance
+            if balance + emptied < initial:
+                unrecovered += initial - balance - emptied
         purchase.unrecovered_amount = unrecovered
         purchase.save(update_fields=["status", "unrecovered_amount"])
         # A withdrawal statement waiting for this money is answered by it.
@@ -554,6 +567,57 @@ class GiftCardService:
         if unrecovered > 0:
             cls._alert_unrecovered(purchase, unrecovered)
         return "processed"
+
+    @classmethod
+    def record_provider_refunds(
+        cls, purchase: GiftCardPurchase, refunded: Decimal
+    ) -> None:
+        """The provider's refunds of a purchase's payment now add up to
+        *refunded*. The purchase row must be locked by the caller.
+
+        Reaching the price reverses the purchase; less than the price leaves
+        the card the value the buyer still owns, and answers a withdrawal
+        statement. Fewer than recorded means a refund failed: staff are told,
+        and a purchase those refunds had cancelled is paid again when the
+        buyer withdrew from it, so what is owed counts once more (its card
+        stays blocked)."""
+        previous = purchase.refunded_amount
+        price = purchase.amount.amount
+        purchase.refunded_amount = refunded
+        fields = ["refunded_amount"]
+        if (
+            refunded < price <= previous
+            and purchase.status == GiftCardPurchaseStatus.CANCELED
+            and purchase.withdrawals.exclude(
+                status=GiftCardWithdrawalStatus.REJECTED
+            ).exists()
+        ):
+            purchase.status = GiftCardPurchaseStatus.PAID
+            fields.append("status")
+        purchase.save(update_fields=fields)
+        if refunded >= price:
+            cls.handle_purchase_reversal(purchase)
+            return
+        GiftCardWithdrawalService.recheck(purchase.pk)
+        if refunded < previous:
+            cls._alert_failed_refund(purchase, previous - refunded)
+
+    @classmethod
+    def _alert_failed_refund(cls, purchase, failed: Decimal) -> None:
+        logger.error(
+            "A refund of %s of gift card purchase %s FAILED",
+            failed,
+            purchase.uuid,
+        )
+        try:
+            send.send_email(
+                "ops.gift_card_reversal",
+                GiftCardReversal(purchase, failed=failed),
+            )
+        except Exception:
+            logger.exception(
+                "Could not send the failed-refund alert for %s", purchase.uuid
+            )
 
     @classmethod
     def _alert_unrecovered(cls, purchase, unrecovered: Decimal) -> None:

@@ -8,7 +8,6 @@ from djstripe.models import Event
 
 from emails import send
 from giftcard.services import GiftCardService
-from giftcard.withdrawals import GiftCardWithdrawalService
 from order.emails.ops import RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
@@ -34,17 +33,31 @@ from order.withdrawals.service import WithdrawalService
 logger = logging.getLogger(__name__)
 
 
+def _record_gift_card_refunds(payment_intent_id: str) -> bool:
+    """Bring the gift card purchase paid by this intent in line with its
+    refunds as Stripe holds them now; ``False`` when it paid for none. Read
+    under the purchase's lock, so an older answer never overwrites a newer
+    one. A Stripe error propagates, so Stripe redelivers the event."""
+    with transaction.atomic():
+        purchase = _gift_card_purchase_for_intent(payment_intent_id)
+        if purchase is None:
+            return False
+        GiftCardService.record_provider_refunds(
+            purchase,
+            StripePaymentProvider().refunded_total(payment_intent_id),
+        )
+    return True
+
+
 @djstripe_receiver("charge.refunded")
 @with_tenant_schema_from_event
 def handle_stripe_charge_refunded(sender, **kwargs):
     """Handle Stripe ``charge.refunded`` for a gift card PURCHASE.
 
-    The event carries the charge's CUMULATIVE ``amount_refunded`` and no
-    refund id: enough to void a purchased gift card once the refunds reach
-    the purchase amount, and not enough to book a refund on an order's
-    ledger, which is keyed on the refund id. An order's refunds are booked
-    from the refund events (:func:`handle_stripe_refund_made`), one row per
-    refund id, the key every other path books under.
+    The event names no refund id, so it is not enough to book a refund on an
+    order's ledger, which is keyed on it: an order's refunds are booked from
+    the refund events (:func:`handle_stripe_refund_made`), one row per refund
+    id, the key every other path books under.
     """
     logger.debug("Processing charge.refunded webhook")
 
@@ -52,28 +65,9 @@ def handle_stripe_charge_refunded(sender, **kwargs):
         event: Event = kwargs["event"]
         charge = event.data["object"]
         payment_intent_id = charge.get("payment_intent") or ""
-        currency = charge["currency"]
-        refunded_to_date = money_from_minor_units(
-            int(charge["amount_refunded"]), currency
-        )
         if not payment_intent_id:
             return
-
-        with transaction.atomic():
-            purchase = _gift_card_purchase_for_intent(payment_intent_id)
-            if purchase is None:
-                return
-            # A gift card is the whole purchase: it is voided once the
-            # refunds reach the purchase amount (cumulative on the
-            # charge), exactly as for a Viva refund.
-            purchase.refunded_amount = max(
-                purchase.refunded_amount, refunded_to_date.amount
-            )
-            purchase.save(update_fields=["refunded_amount"])
-            if purchase.refunded_amount >= purchase.amount.amount:
-                GiftCardService.handle_purchase_reversal(purchase)
-            else:
-                GiftCardWithdrawalService.recheck(purchase.pk)
+        _record_gift_card_refunds(payment_intent_id)
 
     except KeyError, TypeError:
         # Malformed payload only. Everything else must PROPAGATE (G0231):
@@ -255,6 +249,8 @@ def handle_stripe_refund_failed(sender, **kwargs):
             int(refund["amount"]), refund["currency"]
         )
         reason = refund.get("failure_reason") or "unknown"
+        if _record_gift_card_refunds(payment_intent_id):
+            return
 
         with transaction.atomic():
             order = _locked_order_for_stripe_intent(payment_intent_id)

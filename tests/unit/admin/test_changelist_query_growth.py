@@ -150,7 +150,7 @@ def _gift_card_withdrawal():
         email=purchase.buyer_email,
         card_was_active=True,
         refunded_before=Decimal(0),
-        unused_at_submit=purchase.amount.amount,
+        owed_at_submit=purchase.amount.amount,
     )
 
 

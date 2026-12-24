@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from typing import Any, ClassVar, cast
 
 import stripe
@@ -760,6 +761,23 @@ class StripePaymentProvider(PaymentProvider):
             )
             return None
         return found
+
+    def refunded_total(self, payment_intent_id: str) -> Decimal:
+        """What the refunds of a PaymentIntent return NOW: the succeeded and
+        pending ones, so a refund that failed counts no longer, whichever
+        event is read first. Raises ``stripe.StripeError``."""
+        return sum(
+            (
+                money_from_minor_units(refund.amount, refund.currency).amount
+                for refund in stripe.Refund.list(
+                    payment_intent=payment_intent_id,
+                    limit=100,
+                    api_key=self.api_key,
+                ).auto_paging_iter()
+                if refund.status in self._ACCEPTED_REFUND_STATUSES
+            ),
+            Decimal(0),
+        )
 
     @staticmethod
     def refund_attempt_key(refund) -> str | None:

@@ -249,11 +249,11 @@ class GiftCardWithdrawalSerializer(serializers.ModelSerializer):
         source="get_status_display", read_only=True
     )
     refund_amount = serializers.DecimalField(
-        source="unused_at_submit",
+        source="owed_at_submit",
         max_digits=11,
         decimal_places=2,
         read_only=True,
-        help_text=_("The value not used when the statement was sent."),
+        help_text=_("What was to be refunded when the statement was sent."),
     )
     currency = serializers.CharField(
         source="purchase.amount.currency.code", read_only=True

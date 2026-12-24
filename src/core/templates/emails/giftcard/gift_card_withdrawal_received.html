@@ -18,5 +18,5 @@
     {% if withdrawal.reason %}<p><strong>{% trans "Reason" %}:</strong> {{ withdrawal.reason }}</p>{% endif %}
 </div>
 
-<p>{% blocktrans %}The gift card can no longer be used. We refund the value that was not used, which is {{ unused }}, to the payment method you used.{% endblocktrans %}</p>
+<p>{% blocktrans %}The gift card can no longer be used. We refund the value that was not used, which is {{ refund }}, to the payment method you used.{% endblocktrans %}</p>
 {% endblock %}

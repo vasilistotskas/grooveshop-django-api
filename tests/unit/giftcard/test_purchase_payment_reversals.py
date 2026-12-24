@@ -37,6 +37,7 @@ from order.webhooks.viva.disputes import (
 )
 from order.webhooks.viva.gift_cards import _process_gift_card_purchase_event
 from order.webhooks.viva.tenants import _tenants_holding_sale
+from tests.utils.stripe_refunds import FakeStripeRefunds
 from tests.utils.viva import (
     REVERSAL_CREATED_EVENT,
     FakeVivaApi,
@@ -97,6 +98,12 @@ def _stripe_purchase():
     return purchase, card
 
 
+@pytest.fixture(autouse=True)
+def stripe_refunds():
+    with FakeStripeRefunds() as stripe:
+        yield stripe
+
+
 def _event(event_type, data):
     event = Mock(spec=Event)
     event.id = f"evt_{event_type}_{data.get('id', 'x')}"
@@ -106,8 +113,9 @@ def _event(event_type, data):
 
 
 class TestStripeReversals:
-    def test_a_full_refund_voids_the_card(self):
+    def test_a_full_refund_voids_the_card(self, stripe_refunds):
         purchase, card = _stripe_purchase()
+        stripe_refunds.refunded(INTENT, 4000)
 
         handle_stripe_charge_refunded(
             sender=None,
@@ -129,8 +137,9 @@ class TestStripeReversals:
         assert card.status == GiftCardStatus.DISABLED
         assert card.balance.amount == 0
 
-    def test_a_part_refund_leaves_the_card_alone(self):
+    def test_a_part_refund_leaves_the_card_alone(self, stripe_refunds):
         purchase, card = _stripe_purchase()
+        stripe_refunds.refunded(INTENT, 1000)
 
         handle_stripe_charge_refunded(
             sender=None,

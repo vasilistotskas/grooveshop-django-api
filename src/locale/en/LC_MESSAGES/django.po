@@ -1066,6 +1066,10 @@ msgstr "A refund for a withdrawal statement is made by its lines: choose the uni
 msgid "A refund of %(amount)s was sent to the payment provider and its result is not known yet. Retry it with the same key: the provider hands back the refund it already made instead of making another. Choose this on its own, without lines."
 msgstr "A refund of %(amount)s was sent to the payment provider and its result is not known yet. Retry it with the same key: the provider hands back the refund it already made instead of making another. Choose this on its own, without lines."
 
+#, python-format
+msgid "A refund of %(failed)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer. Pay it back another way or refund again."
+msgstr "A refund of %(failed)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer. Pay it back another way or refund again."
+
 msgid "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
 msgstr "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
 
@@ -1228,6 +1232,9 @@ msgstr "A voucher request is in progress and voucher %(voucher)s may be its answ
 
 msgid "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
 msgstr "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
+
+msgid "A withdrawal statement stands for this card's purchase, so its balance cannot be adjusted."
+msgstr "A withdrawal statement stands for this card's purchase, so its balance cannot be adjusted."
 
 #, python-format
 msgid "A withdrawal that is %(from)s cannot become %(to)s."
@@ -7729,6 +7736,9 @@ msgstr "Gift card purchase confirmation"
 msgid "Gift card purchase is not available for this store."
 msgstr "Gift card purchase is not available for this store."
 
+msgid "Gift card refund failed"
+msgstr "Gift card refund failed"
+
 msgid "Gift card spent before its payment was reversed"
 msgstr "Gift card spent before its payment was reversed"
 
@@ -8416,6 +8426,9 @@ msgstr "If the address belongs to a staff account that can sign in here, a link 
 
 msgid "If the button doesn't work, copy and paste this link into your browser:"
 msgstr "If the button doesn't work, copy and paste this link into your browser:"
+
+msgid "If the recipient paid for an order with this card and returns it, the value goes back on the blocked card and is added to what you refund the buyer."
+msgstr "If the recipient paid for an order with this card and returns it, the value goes back on the blocked card and is added to what you refund the buyer."
 
 #, python-format
 msgid "If the term lapses, your store keeps running for a grace period of %(grace)s days before it is suspended."
@@ -11709,6 +11722,9 @@ msgstr "Overcharged at"
 msgid "Override the slot's limit, capped at 12."
 msgstr "Override the slot's limit, capped at 12."
 
+msgid "Owed at the statement"
+msgstr "Owed at the statement"
+
 msgid "Owed to myDATA"
 msgstr "Owed to myDATA"
 
@@ -11792,6 +11808,12 @@ msgstr "Paid Until is a date, read as inclusive: the term covers that day and la
 
 msgid "Paid amount of every order whose payment completed."
 msgstr "Paid amount of every order whose payment completed."
+
+msgid "Paid back before the statement"
+msgstr "Paid back before the statement"
+
+msgid "Paid by staff"
+msgstr "Paid by staff"
 
 msgid "Paid more than the order is for"
 msgstr "Paid more than the order is for"
@@ -13736,9 +13758,6 @@ msgstr "Refunded Amount"
 msgid "Refunded Quantity"
 msgstr "Refunded Quantity"
 
-msgid "Refunded before the statement"
-msgstr "Refunded before the statement"
-
 msgid "Refunded by"
 msgstr "Refunded by"
 
@@ -13937,6 +13956,9 @@ msgstr "Removed"
 
 msgid "Removed at"
 msgstr "Removed at"
+
+msgid "Removed by staff"
+msgstr "Removed by staff"
 
 msgid "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
 msgstr "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
@@ -16439,8 +16461,8 @@ msgstr "Tells the store's staff that someone left feedback."
 msgid "Tells the store's staff that someone used the contact form."
 msgstr "Tells the store's staff that someone used the contact form."
 
-msgid "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent."
-msgstr "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent."
+msgid "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent, or that a refund of it failed."
+msgstr "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent, or that a refund of it failed."
 
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Tells the store's staff which products have run down to their low-stock threshold."
@@ -17037,8 +17059,8 @@ msgid "The friend's first completed order."
 msgstr "The friend's first completed order."
 
 #, python-format
-msgid "The gift card can no longer be used. We refund the value that was not used, which is %(unused)s, to the payment method you used."
-msgstr "The gift card can no longer be used. We refund the value that was not used, which is %(unused)s, to the payment method you used."
+msgid "The gift card can no longer be used. We refund the value that was not used, which is %(refund)s, to the payment method you used."
+msgstr "The gift card can no longer be used. We refund the value that was not used, which is %(refund)s, to the payment method you used."
 
 msgid "The gift card cannot be used."
 msgstr "The gift card cannot be used."
@@ -17927,9 +17949,6 @@ msgstr "The value every free-above threshold is judged on: the products after di
 
 msgid "The value free shipping and a free payment fee are judged on: the products after promotion and coupon discounts, excluding shipping and fees. Compare a free-above threshold with this, never with total_price."
 msgstr "The value free shipping and a free payment fee are judged on: the products after promotion and coupon discounts, excluding shipping and fees. Compare a free-above threshold with this, never with total_price."
-
-msgid "The value not used when the statement was sent."
-msgstr "The value not used when the statement was sent."
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
@@ -19086,15 +19105,6 @@ msgstr "Unused Tags"
 msgid "Unused answer for shipment"
 msgstr "Unused answer for shipment"
 
-msgid "Unused value"
-msgstr "Unused value"
-
-msgid "Unused value at the statement"
-msgstr "Unused value at the statement"
-
-msgid "Unused value refunded"
-msgstr "Unused value refunded"
-
 #, python-format
 msgid "Update %(name)s information. Requires authentication."
 msgstr "Update %(name)s information. Requires authentication."
@@ -19230,6 +19240,9 @@ msgstr "Use when staff shipped the parcel under a voucher made in the ACS portal
 
 msgid "Used Tags"
 msgstr "Used Tags"
+
+msgid "Used on orders"
+msgstr "Used on orders"
 
 msgid "User"
 msgstr "User"
@@ -19989,6 +20002,9 @@ msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ..
 
 msgid "What to do"
 msgstr "What to do"
+
+msgid "What was to be refunded when the statement was sent."
+msgstr "What was to be refunded when the statement was sent."
 
 msgid "What would be refunded: the value not used."
 msgstr "What would be refunded: the value not used."
@@ -22272,9 +22288,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Pages & navigation"
 #~ msgstr "Pages & navigation"
 
-#~ msgid "Paid orders"
-#~ msgstr "Paid orders"
-
 #, python-format
 #~ msgid "Partial (%(refunded)s/%(qty)s)"
 #~ msgstr "Partial (%(refunded)s/%(qty)s)"
@@ -22695,6 +22708,12 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Unused"
 #~ msgstr "Unused"
+
+#~ msgid "Unused value"
+#~ msgstr "Unused value"
+
+#~ msgid "Unused value refunded"
+#~ msgstr "Unused value refunded"
 
 #~ msgid "Update the API key on the AI tab instead of the legacy Chat API Key field."
 #~ msgstr "Update the API key on the AI tab instead of the legacy Chat API Key field."

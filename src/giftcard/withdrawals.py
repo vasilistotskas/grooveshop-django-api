@@ -21,13 +21,11 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
-from django import db as django_db
 from django.db import IntegrityError, transaction
 from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
-from django_tenants import utils as tenant_utils
 
 from core.utils.email import is_same_mailbox
 from giftcard.enum import (
@@ -65,6 +63,33 @@ class GiftCardWithdrawalStatusError(Exception):
     def __init__(self, message: StrOrPromise) -> None:
         super().__init__(message)
         self.message = message
+
+
+@dataclass(frozen=True, slots=True)
+class Facts:
+    """The recorded facts of a purchase's money."""
+
+    value: Decimal
+    #: What orders took from the card, and gave back to it.
+    spent: Decimal
+    returned: Decimal
+    #: Staff removals net of staff additions.
+    removed: Decimal
+    #: The provider's refunds of the payment, and what staff paid another way.
+    refunded: Decimal
+    paid_by_staff: Decimal
+
+
+def owed_amount(facts: Facts) -> Decimal:
+    """What of a withdrawn purchase is still to be paid to the buyer.
+
+    The value less what orders used and less what has been given back. A
+    staff removal and a refund can record the same money (staff take off the
+    card what they refunded), so the larger of the two counts, not their sum
+    (``docs/order/withdrawal.md`` §7.6)."""
+    used = facts.spent - facts.returned
+    given = max(facts.removed, facts.refunded + facts.paid_by_staff)
+    return max(ZERO, facts.value - used - given)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,43 +137,46 @@ class GiftCardWithdrawalService:
     # ── how much, until when ───────────────────────────────────────
 
     @staticmethod
-    def unused_value(purchase: GiftCardPurchase) -> Decimal:
-        """The price less the value the card was used for: what orders took
-        less what they gave back, and what staff removed. An expiry is not a
-        use, nor is the entry that empties a refunded card."""
+    def facts(purchase: GiftCardPurchase) -> Facts:
+        """What is recorded of *purchase*'s money: its ledger and its
+        refunds. An expiry is not a use, and the entries that empty a
+        withdrawn card are not staff's removals."""
         totals = GiftCardTransaction.objects.filter(
             gift_card__purchase=purchase
         ).aggregate(
-            orders=Sum(
-                "amount",
-                filter=Q(
-                    kind__in=(
-                        GiftCardTransactionKind.REDEEM,
-                        GiftCardTransactionKind.REFUND_CREDIT,
-                    )
-                ),
+            spent=Sum("amount", filter=Q(kind=GiftCardTransactionKind.REDEEM)),
+            returned=Sum(
+                "amount", filter=Q(kind=GiftCardTransactionKind.REFUND_CREDIT)
             ),
-            removed=Sum(
+            adjusted=Sum(
                 "amount",
                 filter=Q(
                     kind=GiftCardTransactionKind.ADJUST,
-                    amount__lt=0,
                     withdrawal__isnull=True,
                 ),
             ),
         )
-        price = purchase.amount.amount
-        used = -((totals["orders"] or ZERO) + (totals["removed"] or ZERO))
-        return min(price, max(ZERO, price - used))
+        return Facts(
+            value=purchase.amount.amount,
+            spent=-(totals["spent"] or ZERO),
+            returned=totals["returned"] or ZERO,
+            removed=max(ZERO, -(totals["adjusted"] or ZERO)),
+            refunded=purchase.refunded_amount,
+            paid_by_staff=purchase.refunded_by_staff,
+        )
 
     @classmethod
     def owed(cls, purchase: GiftCardPurchase) -> Decimal:
-        """What of the unused value the provider has not refunded yet. A
-        purchase whose payment was reversed owes nothing: all of it went
-        back."""
+        """What the buyer is still to be paid: :func:`owed_amount` of the
+        recorded facts, nothing once the payment is reversed."""
         if purchase.status != GiftCardPurchaseStatus.PAID:
             return ZERO
-        return max(ZERO, cls.unused_value(purchase) - purchase.refunded_amount)
+        return owed_amount(cls.facts(purchase))
+
+    @staticmethod
+    def paid_back(purchase: GiftCardPurchase) -> Decimal:
+        """What has gone back to the buyer, by the provider or by staff."""
+        return purchase.refunded_amount + purchase.refunded_by_staff
 
     @classmethod
     def offer(
@@ -221,8 +249,8 @@ class GiftCardWithdrawalService:
                     card_was_active=any(
                         card.status == GiftCardStatus.ACTIVE for card in cards
                     ),
-                    refunded_before=locked.refunded_amount,
-                    unused_at_submit=cls.unused_value(locked),
+                    refunded_before=cls.paid_back(locked),
+                    owed_at_submit=offer.refund,
                 )
         except IntegrityError:
             # The other purchase's lock is another: its key won.
@@ -262,7 +290,7 @@ class GiftCardWithdrawalService:
             )
         if (
             purchase.status != GiftCardPurchaseStatus.PAID
-            or purchase.refunded_amount > locked.refunded_before
+            or cls.paid_back(purchase) > locked.refunded_before
         ):
             raise GiftCardWithdrawalStatusError(
                 _(
@@ -291,11 +319,13 @@ class GiftCardWithdrawalService:
     @classmethod
     @transaction.atomic
     def mark_refunded(cls, withdrawal: GiftCardWithdrawal) -> None:
-        """Staff record that the buyer has been paid back another way. Moves
-        no money; the card is emptied."""
+        """Staff record that the buyer has been paid what is owed another
+        way. Moves no money; the amount is recorded and the card emptied."""
         purchase, cards = cls._lock(withdrawal.purchase_id)
         locked = cls._submitted(withdrawal)
-        cls._close(locked, purchase, cards, OrderWithdrawalRefundedBy.STAFF)
+        purchase.refunded_by_staff += cls.owed(purchase)
+        purchase.save(update_fields=["refunded_by_staff"])
+        cls._close(locked, cards, OrderWithdrawalRefundedBy.STAFF)
         withdrawal.status = locked.status
         withdrawal.refunded_by = locked.refunded_by
 
@@ -303,9 +333,9 @@ class GiftCardWithdrawalService:
     @transaction.atomic
     def recheck(cls, purchase_id: int) -> None:
         """Bring the purchase's statement in line with the money: close it
-        once the provider has refunded what is owed (or reversed the whole
-        payment), and open it again when value has come back to the card
-        since."""
+        once nothing is owed after a refund (or the payment is reversed), and
+        open it again when something is owed once more: value back on the
+        card, or a refund that failed."""
         purchase, cards = cls._lock(purchase_id)
         statement = (
             GiftCardWithdrawal.objects.select_for_update()
@@ -315,34 +345,18 @@ class GiftCardWithdrawalService:
         )
         if statement is None:
             return
-        reversed_ = purchase.status != GiftCardPurchaseStatus.PAID
+        owed = cls.owed(purchase)
         if statement.status == GiftCardWithdrawalStatus.SUBMITTED:
-            refunded_since = (
-                purchase.refunded_amount > statement.refunded_before
-                and purchase.refunded_amount >= cls.unused_value(purchase)
-            )
-            if reversed_ or refunded_since:
-                cls._close(
-                    statement,
-                    purchase,
-                    cards,
-                    OrderWithdrawalRefundedBy.REFUNDS,
-                )
-        elif (
-            not reversed_
-            and statement.settled_unused is not None
-            and cls.unused_value(purchase) > statement.settled_unused
-        ):
+            if purchase.status != GiftCardPurchaseStatus.PAID or (
+                owed <= 0
+                and cls.paid_back(purchase) > statement.refunded_before
+            ):
+                cls._close(statement, cards, OrderWithdrawalRefundedBy.REFUNDS)
+        elif owed > 0:
             statement.status = GiftCardWithdrawalStatus.SUBMITTED
             statement.refunded_by = ""
-            statement.settled_unused = None
             statement.save(
-                update_fields=[
-                    "status",
-                    "refunded_by",
-                    "settled_unused",
-                    "updated_at",
-                ]
+                update_fields=["status", "refunded_by", "updated_at"]
             )
             cls._block(cards)
             tenant_celery.dispatch_on_commit(
@@ -351,24 +365,21 @@ class GiftCardWithdrawalService:
                 {"reopened": True},
             )
             logger.warning(
-                "Gift card withdrawal %s opened again: value returned to the "
-                "card of purchase %s",
+                "Gift card withdrawal %s opened again: %s is owed on "
+                "purchase %s",
                 statement.pk,
+                owed,
                 purchase.pk,
             )
 
     @classmethod
     def recheck_after_commit(cls, purchase_id: int) -> None:
-        """:meth:`recheck` once the caller's transaction has committed, in one
-        of its own, in the store's schema. The caller holds card locks, which
-        ``recheck`` must not wait for with the purchase's."""
-        schema_name = django_db.connection.schema_name
-
-        def recheck() -> None:
-            with tenant_utils.schema_context(schema_name):
-                cls.recheck(purchase_id)
-
-        transaction.on_commit(recheck, robust=True)
+        """Queue :meth:`recheck` for after the caller's transaction. The
+        caller holds card locks, which ``recheck`` must not wait for with the
+        purchase's; a task, so a failed attempt is made again."""
+        tenant_celery.dispatch_on_commit(
+            tasks.recheck_gift_card_withdrawal, [purchase_id]
+        )
 
     # ── internals ──────────────────────────────────────────────────
 
@@ -408,17 +419,11 @@ class GiftCardWithdrawalService:
     def _close(
         cls,
         statement: GiftCardWithdrawal,
-        purchase: GiftCardPurchase,
         cards: list[GiftCard],
         refunded_by: str,
     ) -> None:
         """Close *statement* as refunded and empty its cards: the value left
         on them went back to the buyer."""
-        statement.settled_unused = (
-            purchase.amount.amount
-            if purchase.status != GiftCardPurchaseStatus.PAID
-            else cls.unused_value(purchase)
-        )
         cls._block(cards)
         for card in cards:
             balance = card.balance.amount
@@ -432,14 +437,7 @@ class GiftCardWithdrawalService:
                 )
         statement.status = GiftCardWithdrawalStatus.REFUNDED
         statement.refunded_by = refunded_by
-        statement.save(
-            update_fields=[
-                "status",
-                "refunded_by",
-                "settled_unused",
-                "updated_at",
-            ]
-        )
+        statement.save(update_fields=["status", "refunded_by", "updated_at"])
 
     @staticmethod
     def _deliver_if_due(card: GiftCard, now: datetime) -> None:

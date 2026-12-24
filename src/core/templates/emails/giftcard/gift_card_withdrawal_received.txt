@@ -9,7 +9,7 @@
 - {% trans "Sent on" %}: {{ submitted_at|date:"SHORT_DATETIME_FORMAT" }} {{ submitted_at|date:"T" }}{% if withdrawal.reason %}
 - {% trans "Reason" %}: {{ withdrawal.reason }}{% endif %}
 
-{% blocktrans %}The gift card can no longer be used. We refund the value that was not used, which is {{ unused }}, to the payment method you used.{% endblocktrans %}
+{% blocktrans %}The gift card can no longer be used. We refund the value that was not used, which is {{ refund }}, to the payment method you used.{% endblocktrans %}
 
 {% trans "Best regards" %},
 {{ SITE_NAME }} {% trans "Team" %}

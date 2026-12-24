@@ -131,6 +131,16 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         db_default=0,
     )
 
+    # What staff recorded as paid to the buyer outside the provider, when
+    # they marked a withdrawal refunded.
+    refunded_by_staff = models.DecimalField(
+        _("Paid by staff"),
+        max_digits=11,
+        decimal_places=2,
+        default=0,
+        db_default=0,
+        editable=False,
+    )
     #: How long the buyer may withdraw from the purchase, fixed when it was
     #: made (the term they were shown), as ``Order.withdrawal_period_days``.
     withdrawal_period_days = models.SmallIntegerField(
@@ -502,25 +512,15 @@ class GiftCardWithdrawal(TimeStampMixinModel, UUIDModel):
         help_text=_("Whether the card was active when it was blocked."),
     )
     refunded_before = models.DecimalField(
-        _("Refunded before the statement"),
+        _("Paid back before the statement"),
         max_digits=11,
         decimal_places=2,
         editable=False,
     )
-    unused_at_submit = models.DecimalField(
-        _("Unused value at the statement"),
+    owed_at_submit = models.DecimalField(
+        _("Owed at the statement"),
         max_digits=11,
         decimal_places=2,
-        editable=False,
-    )
-    # The unused value the refund closed: more returning to the card
-    # afterwards opens the statement again.
-    settled_unused = models.DecimalField(
-        _("Unused value refunded"),
-        max_digits=11,
-        decimal_places=2,
-        null=True,
-        blank=True,
         editable=False,
     )
     personal_data_erased_at = models.DateTimeField(

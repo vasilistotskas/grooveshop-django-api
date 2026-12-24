@@ -42,14 +42,16 @@ class GiftCardWithdrawalAlert:
 class GiftCardReversal:
     """A gift card purchase whose payment went wrong. *unrecovered* is the
     value of the card already spent when the provider reversed the payment;
-    ``None`` means the payment is only disputed, and nothing is voided yet."""
+    *failed* what a failed refund did not pay back. With neither, the payment
+    is only disputed, and nothing is voided yet."""
 
     purchase: GiftCardPurchase
     unrecovered: Decimal | None = None
+    failed: Decimal | None = None
 
     @property
     def disputed(self) -> bool:
-        return self.unrecovered is None
+        return self.unrecovered is None and self.failed is None
 
 
 def _card(card: GiftCard, env: RenderEnv) -> dict[str, Any]:
@@ -132,9 +134,8 @@ def _withdrawal(
         "withdrawal": withdrawal,
         "purchase": purchase,
         "submitted_at": withdrawal.submitted_at,
-        # What the buyer was owed when they sent it; value returning to the
-        # card since only adds to it.
-        "unused": Money(withdrawal.unused_at_submit, purchase.amount.currency),
+        # What the buyer was owed when they sent it.
+        "refund": Money(withdrawal.owed_at_submit, purchase.amount.currency),
     }
 
 
@@ -167,7 +168,7 @@ def _sample_withdrawal(env: RenderEnv) -> GiftCardWithdrawal:
         reason="Changed my mind.",
         submitted_at=datetime(2030, 1, 2, 9, 0, tzinfo=UTC),
         refunded_before=Decimal(0),
-        unused_at_submit=Decimal("50.00"),
+        owed_at_submit=Decimal("50.00"),
         card_was_active=True,
     )
 
@@ -175,28 +176,33 @@ def _sample_withdrawal(env: RenderEnv) -> GiftCardWithdrawal:
 def _sample_withdrawal_alert(env: RenderEnv) -> GiftCardWithdrawalAlert:
     withdrawal = _sample_withdrawal(env)
     return GiftCardWithdrawalAlert(
-        withdrawal, owed=withdrawal.unused_at_submit, reopened=False
+        withdrawal, owed=withdrawal.owed_at_submit, reopened=False
     )
 
 
 def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
     purchase = alert.purchase
-    disputed = alert.disputed
+    currency = purchase.amount.currency
+    # The outcomes share one type, one switch and one template.
+    if alert.failed is not None:
+        headline = gettext("Gift card refund failed")
+    elif alert.disputed:
+        headline = gettext("Gift card payment disputed")
+    else:
+        headline = gettext("Gift card spent before its payment was reversed")
     return {
         "site": tenant_site_name(),
-        "disputed": disputed,
-        # The two outcomes share one type, one switch and one template.
-        "headline": (
-            gettext("Gift card payment disputed")
-            if disputed
-            else gettext("Gift card spent before its payment was reversed")
-        ),
+        "disputed": alert.disputed,
+        "headline": headline,
         "purchase_uuid": purchase.uuid,
         "amount": purchase.amount,
         "unrecovered": (
             None
-            if disputed
-            else Money(alert.unrecovered, purchase.amount.currency)
+            if alert.unrecovered is None
+            else Money(alert.unrecovered, currency)
+        ),
+        "failed": (
+            None if alert.failed is None else Money(alert.failed, currency)
         ),
     }
 
@@ -288,7 +294,8 @@ staff_email(
     title=_("Gift card whose payment was reversed or disputed"),
     description=_(
         "Tells the store's staff that the payment of a gift card purchase "
-        "was disputed, or reversed after the card was partly spent."
+        "was disputed, or reversed after the card was partly spent, or that "
+        "a refund of it failed."
     ),
     templates="emails/ops/gift_card_reversal",
     subject=gettext_noop("[{site}] {headline}"),

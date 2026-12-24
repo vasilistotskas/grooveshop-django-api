@@ -45508,7 +45508,7 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
-          description: Η αξία που δεν είχε χρησιμοποιηθεί όταν στάλθηκε η δήλωση.
+          description: Το ποσό προς επιστροφή όταν στάλθηκε η δήλωση.
         currency:
           type: string
           readOnly: true

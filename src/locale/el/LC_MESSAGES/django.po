@@ -1071,6 +1071,10 @@ msgstr "Η επιστροφή χρημάτων για δήλωση υπαναχ�
 msgid "A refund of %(amount)s was sent to the payment provider and its result is not known yet. Retry it with the same key: the provider hands back the refund it already made instead of making another. Choose this on its own, without lines."
 msgstr "Μια επιστροφή %(amount)s στάλθηκε στον πάροχο πληρωμών και το αποτέλεσμά της δεν είναι ακόμη γνωστό. Επαναλάβετέ την με το ίδιο κλειδί: ο πάροχος επιστρέφει την επιστροφή που έκανε ήδη αντί να κάνει νέα. Επιλέξτε το μόνο του, χωρίς γραμμές."
 
+#, python-format
+msgid "A refund of %(failed)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer. Pay it back another way or refund again."
+msgstr "Μια επιστροφή χρημάτων %(failed)s από την πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) απέτυχε: τα χρήματα δεν έφτασαν στον αγοραστή. Επιστρέψτε τα με άλλον τρόπο ή κάντε ξανά την επιστροφή."
+
 msgid "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
 msgstr "Μια επιστροφή αυτού του ποσού στάλθηκε στον πάροχο πληρωμών πριν από αρκετή ώρα και το αποτέλεσμά της παραμένει άγνωστο. Αναζητείται αυτόματα· αν παραμείνει άγνωστο, καταγράψτε το αποτέλεσμά της με την «Καταγραφή αποτελέσματος επιστροφής» στην παραγγελία πριν ξαναδοκιμάσετε."
 
@@ -1233,6 +1237,9 @@ msgstr "Ένα αίτημα voucher βρίσκεται σε εξέλιξη κα�
 
 msgid "A voucher request or cancellation for this shipment is already in progress. Try again in a few minutes."
 msgstr "Βρίσκεται ήδη σε εξέλιξη αίτημα ή ακύρωση voucher για αυτή την αποστολή. Δοκιμάστε ξανά σε λίγα λεπτά."
+
+msgid "A withdrawal statement stands for this card's purchase, so its balance cannot be adjusted."
+msgstr "Υπάρχει δήλωση υπαναχώρησης για την αγορά αυτής της κάρτας, οπότε το υπόλοιπό της δεν μπορεί να προσαρμοστεί."
 
 #, python-format
 msgid "A withdrawal that is %(from)s cannot become %(to)s."
@@ -7736,6 +7743,9 @@ msgstr "Επιβεβαίωση αγοράς δωροκάρτας"
 msgid "Gift card purchase is not available for this store."
 msgstr "Η αγορά δωροκάρτας δεν είναι διαθέσιμη για αυτό το κατάστημα."
 
+msgid "Gift card refund failed"
+msgstr "Αποτυχία επιστροφής χρημάτων δωροκάρτας"
+
 msgid "Gift card spent before its payment was reversed"
 msgstr "Δωροκάρτα που ξοδεύτηκε πριν ανατραπεί η πληρωμή της"
 
@@ -8424,6 +8434,9 @@ msgstr "Αν η διεύθυνση ανήκει σε λογαριασμό προ
 
 msgid "If the button doesn't work, copy and paste this link into your browser:"
 msgstr "Αν το κουμπί δεν λειτουργεί, αντιγράψτε και επικολλήστε αυτόν τον σύνδεσμο στο πρόγραμμα περιήγησής σας:"
+
+msgid "If the recipient paid for an order with this card and returns it, the value goes back on the blocked card and is added to what you refund the buyer."
+msgstr "Αν ο παραλήπτης πλήρωσε παραγγελία με αυτή την κάρτα και την επιστρέψει, η αξία επιστρέφει στη δεσμευμένη κάρτα και προστίθεται σε όσα επιστρέφετε στον αγοραστή."
 
 #, python-format
 msgid "If the term lapses, your store keeps running for a grace period of %(grace)s days before it is suspended."
@@ -11718,6 +11731,9 @@ msgstr "Υπερχρεώθηκε στις"
 msgid "Override the slot's limit, capped at 12."
 msgstr "Παράκαμψη του ορίου της θέσης, με μέγιστο το 12."
 
+msgid "Owed at the statement"
+msgstr "Οφειλόμενο κατά τη δήλωση"
+
 msgid "Owed to myDATA"
 msgstr "Οφείλεται στο myDATA"
 
@@ -11801,6 +11817,12 @@ msgstr "Το «Πληρωμένο έως» είναι ημερομηνία, συ
 
 msgid "Paid amount of every order whose payment completed."
 msgstr "Καταβληθέν ποσό κάθε παραγγελίας της οποίας η πληρωμή ολοκληρώθηκε."
+
+msgid "Paid back before the statement"
+msgstr "Επιστροφές πριν από τη δήλωση"
+
+msgid "Paid by staff"
+msgstr "Πληρώθηκαν από το προσωπικό"
 
 msgid "Paid more than the order is for"
 msgstr "Πληρώθηκε περισσότερο από την αξία της παραγγελίας"
@@ -13745,9 +13767,6 @@ msgstr "Επιστραφέν ποσό"
 msgid "Refunded Quantity"
 msgstr "Επιστραφείσα ποσότητα"
 
-msgid "Refunded before the statement"
-msgstr "Επιστροφές πριν από τη δήλωση"
-
 msgid "Refunded by"
 msgstr "Επιστροφή χρημάτων από"
 
@@ -13946,6 +13965,9 @@ msgstr "Αφαιρέθηκε"
 
 msgid "Removed at"
 msgstr "Αφαιρέθηκε στις"
+
+msgid "Removed by staff"
+msgstr "Αφαιρέθηκαν από το προσωπικό"
 
 msgid "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
 msgstr "Αφαιρεί την επισήμανση του συνδεδεμένου λογαριασμού από το σχόλιο. Αν το σχόλιο δεν έχει επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή."
@@ -16442,8 +16464,8 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that someone used the contact form."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι κάποιος χρησιμοποίησε τη φόρμα επικοινωνίας."
 
-msgid "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent."
-msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι η πληρωμή μιας αγοράς δωροκάρτας αμφισβητήθηκε ή ανατράπηκε αφού η κάρτα είχε ξοδευτεί εν μέρει."
+msgid "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent, or that a refund of it failed."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι η πληρωμή μιας αγοράς δωροκάρτας αμφισβητήθηκε, ανατράπηκε αφού η κάρτα είχε ξοδευτεί εν μέρει, ή ότι μια επιστροφή της απέτυχε."
 
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ποια προϊόντα έφτασαν στο όριο χαμηλού αποθέματος."
@@ -17040,8 +17062,8 @@ msgid "The friend's first completed order."
 msgstr "Η πρώτη ολοκληρωμένη παραγγελία του φίλου."
 
 #, python-format
-msgid "The gift card can no longer be used. We refund the value that was not used, which is %(unused)s, to the payment method you used."
-msgstr "Η δωροκάρτα δεν μπορεί πλέον να χρησιμοποιηθεί. Σας επιστρέφουμε την αξία που δεν χρησιμοποιήθηκε, δηλαδή %(unused)s, με το μέσο πληρωμής που χρησιμοποιήσατε."
+msgid "The gift card can no longer be used. We refund the value that was not used, which is %(refund)s, to the payment method you used."
+msgstr "Η δωροκάρτα δεν μπορεί πλέον να χρησιμοποιηθεί. Σας επιστρέφουμε την αξία που δεν χρησιμοποιήθηκε, δηλαδή %(refund)s, με το μέσο πληρωμής που χρησιμοποιήσατε."
 
 msgid "The gift card cannot be used."
 msgstr "Η δωροκάρτα δεν μπορεί να χρησιμοποιηθεί."
@@ -17930,9 +17952,6 @@ msgstr "Η αξία με την οποία κρίνεται κάθε όριο «
 
 msgid "The value free shipping and a free payment fee are judged on: the products after promotion and coupon discounts, excluding shipping and fees. Compare a free-above threshold with this, never with total_price."
 msgstr "Η αξία με την οποία κρίνονται τα δωρεάν μεταφορικά και το δωρεάν τέλος πληρωμής: τα προϊόντα μετά τις εκπτώσεις προωθήσεων και κουπονιών, χωρίς μεταφορικά και τέλη. Συγκρίνετε ένα όριο «δωρεάν πάνω από» με αυτήν, ποτέ με το total_price."
-
-msgid "The value not used when the statement was sent."
-msgstr "Η αξία που δεν είχε χρησιμοποιηθεί όταν στάλθηκε η δήλωση."
 
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "Η κρίση για κάθε κωδικό κουπονιού που είναι συνδεδεμένος με το καλάθι, όπως την αποφάσισαν οι προωθήσεις αυτής της προσφοράς τιμής."
@@ -19089,15 +19108,6 @@ msgstr "Μη χρησιμοποιημένες ετικέτες"
 msgid "Unused answer for shipment"
 msgstr "Αχρησιμοποίητη απάντηση για την αποστολή"
 
-msgid "Unused value"
-msgstr "Αξία που δεν χρησιμοποιήθηκε"
-
-msgid "Unused value at the statement"
-msgstr "Αχρησιμοποίητη αξία κατά τη δήλωση"
-
-msgid "Unused value refunded"
-msgstr "Αχρησιμοποίητη αξία που επιστράφηκε"
-
 #, python-format
 msgid "Update %(name)s information. Requires authentication."
 msgstr "Ενημέρωση πληροφοριών %(name)s. Απαιτεί ταυτοποίηση."
@@ -19233,6 +19243,9 @@ msgstr "Χρησιμοποιήστε το όταν το προσωπικό έσ�
 
 msgid "Used Tags"
 msgstr "Χρησιμοποιημένες ετικέτες"
+
+msgid "Used on orders"
+msgstr "Χρησιμοποιήθηκαν σε παραγγελίες"
 
 msgid "User"
 msgstr "Χρήστης"
@@ -19992,6 +20005,9 @@ msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλ
 
 msgid "What to do"
 msgstr "Τι να κάνετε"
+
+msgid "What was to be refunded when the statement was sent."
+msgstr "Το ποσό προς επιστροφή όταν στάλθηκε η δήλωση."
 
 msgid "What would be refunded: the value not used."
 msgstr "Τι θα επιστρεφόταν: η αξία που δεν χρησιμοποιήθηκε."
@@ -22766,9 +22782,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Pages & navigation"
 #~ msgstr "Σελίδες & πλοήγηση"
 
-#~ msgid "Paid orders"
-#~ msgstr "Πληρωμένες παραγγελίες"
-
 #~ msgid "Pair with ``shippingProviderCode`` to filter pay ways by the carrier's compatibility rules for that kind."
 #~ msgstr "Συνδυάστε με το ``shippingProviderCode`` για να φιλτράρετε τις μεθόδους πληρωμής βάσει των κανόνων συμβατότητας του μεταφορέα για αυτόν τον τύπο."
 
@@ -23402,6 +23415,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Unused"
 #~ msgstr "Δεν χρησιμοποιείται"
+
+#~ msgid "Unused value"
+#~ msgstr "Αξία που δεν χρησιμοποιήθηκε"
+
+#~ msgid "Unused value refunded"
+#~ msgstr "Αχρησιμοποίητη αξία που επιστράφηκε"
 
 #~ msgid "Update the API key on the AI tab instead of the legacy Chat API Key field."
 #~ msgstr "Ενημερώστε το κλειδί API στην καρτέλα AI αντί για το παλιό πεδίο Κλειδί API Chat."

@@ -322,3 +322,18 @@ def send_gift_card_withdrawal_alert_email(
             reopened=reopened,
         ),
     )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=5,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def recheck_gift_card_withdrawal(self, purchase_id: int) -> None:
+    """Bring a purchase's withdrawal statement in line with its money after
+    value returned to its card (``GiftCardWithdrawalService.recheck``). Safe
+    to run again."""
+    GiftCardWithdrawalService.recheck(purchase_id)

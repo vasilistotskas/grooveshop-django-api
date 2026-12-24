@@ -31,9 +31,8 @@ class Migration(migrations.Migration):
                 ('refunded_by', models.CharField(blank=True, choices=[('refunds', 'Settled refunds'), ('staff', 'Staff')], db_default='', default='', editable=False, max_length=10, verbose_name='Refunded by')),
                 ('staff_note', models.TextField(blank=True, db_default='', default='', help_text="For the store's staff only; never shown to the customer.", verbose_name='Staff note')),
                 ('card_was_active', models.BooleanField(editable=False, help_text='Whether the card was active when it was blocked.', verbose_name='Card was active')),
-                ('refunded_before', models.DecimalField(decimal_places=2, editable=False, max_digits=11, verbose_name='Refunded before the statement')),
-                ('unused_at_submit', models.DecimalField(decimal_places=2, editable=False, max_digits=11, verbose_name='Unused value at the statement')),
-                ('settled_unused', models.DecimalField(blank=True, decimal_places=2, editable=False, max_digits=11, null=True, verbose_name='Unused value refunded')),
+                ('refunded_before', models.DecimalField(decimal_places=2, editable=False, max_digits=11, verbose_name='Paid back before the statement')),
+                ('owed_at_submit', models.DecimalField(decimal_places=2, editable=False, max_digits=11, verbose_name='Owed at the statement')),
                 ('personal_data_erased_at', models.DateTimeField(blank=True, editable=False, null=True, verbose_name='Personal data erased at')),
             ],
             options={
@@ -42,6 +41,11 @@ class Migration(migrations.Migration):
                 'db_table': 'giftcard_withdrawal',
                 'ordering': ['-submitted_at', '-id'],
             },
+        ),
+        migrations.AddField(
+            model_name='giftcardpurchase',
+            name='refunded_by_staff',
+            field=models.DecimalField(db_default=0, decimal_places=2, default=0, editable=False, max_digits=11, verbose_name='Paid by staff'),
         ),
         migrations.AddField(
             model_name='giftcardpurchase',

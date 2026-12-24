@@ -325,13 +325,24 @@ class GiftCardAdmin(BaseModelAdmin):
     def adjust_balance(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        card = GiftCard.objects.get(pk=object_id)
         amount = form.cleaned_data["amount"]
         # One transaction from the daily total read to the row written,
         # under the staff member's lock, so two adjustments cannot both
         # pass on the same total.
         with transaction.atomic():
-            if amount > 0 and GiftCardService.over_staff_limit(
+            # The card's lock, which a withdrawal statement takes: one
+            # sent meanwhile is seen here.
+            card = GiftCard.objects.select_for_update().get(pk=object_id)
+            if _blocked_by_withdrawal(card):
+                self.message_user(
+                    request,
+                    _(
+                        "A withdrawal statement stands for this card's "
+                        "purchase, so its balance cannot be adjusted."
+                    ),
+                    messages.ERROR,
+                )
+            elif amount > 0 and GiftCardService.over_staff_limit(
                 request.user, amount
             ):
                 _refuse_over_limit(request, amount)
@@ -504,6 +515,14 @@ class RejectGiftCardWithdrawalForm(BaseDialogForm):
         ),
     )
 
+    def __init__(self, request, object_id=None, *args, **kwargs):
+        super().__init__(request, object_id, *args, **kwargs)
+        # An erased statement takes no note, so none can be asked for.
+        if GiftCardWithdrawal.objects.filter(
+            pk=object_id, personal_data_erased_at__isnull=False
+        ).exists():
+            del self.fields["note"]
+
 
 @admin.register(GiftCardWithdrawal)
 class GiftCardWithdrawalAdmin(BaseModelAdmin):
@@ -525,21 +544,35 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
     search_fields = ("=purchase__id", "full_name", "email")
     ordering = ("-submitted_at", "-id")
     list_select_related = ("purchase",)
-    fields = (
+    readonly_fields = (
         "purchase_link",
         "full_name",
         "email",
         "reason",
         "submitted_at",
         "price",
-        "unused_value",
+        "used_value",
+        "removed_by_staff",
         "provider_refunded",
+        "paid_by_staff",
         "to_refund",
         "status",
         "refunded_by",
         "staff_note",
     )
-    readonly_fields = fields
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": readonly_fields,
+                "description": _(
+                    "If the recipient paid for an order with this card and "
+                    "returns it, the value goes back on the blocked card and "
+                    "is added to what you refund the buyer."
+                ),
+            },
+        ),
+    )
     actions_detail = ["reject_withdrawal", "mark_withdrawal_refunded"]
 
     status_label = choice_label(
@@ -571,13 +604,22 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
     def price(self, obj):
         return money(obj.purchase.amount.amount)
 
-    @display(description=_("Unused value"), formatting="price")
-    def unused_value(self, obj):
-        return money(GiftCardWithdrawalService.unused_value(obj.purchase))
+    @display(description=_("Used on orders"), formatting="price")
+    def used_value(self, obj):
+        facts = GiftCardWithdrawalService.facts(obj.purchase)
+        return money(facts.spent - facts.returned)
+
+    @display(description=_("Removed by staff"), formatting="price")
+    def removed_by_staff(self, obj):
+        return money(GiftCardWithdrawalService.facts(obj.purchase).removed)
 
     @display(description=_("Refunded by the provider"), formatting="price")
     def provider_refunded(self, obj):
         return money(obj.purchase.refunded_amount)
+
+    @display(description=_("Paid by staff"), formatting="price")
+    def paid_by_staff(self, obj):
+        return money(obj.purchase.refunded_by_staff)
 
     @display(description=_("Still to refund"), formatting="price")
     def to_refund(self, obj):
@@ -607,7 +649,7 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
     ) -> HttpResponse:
         def reject(withdrawal: GiftCardWithdrawal) -> StrOrPromise:
             GiftCardWithdrawalService.reject(
-                withdrawal, form.cleaned_data["note"]
+                withdrawal, form.cleaned_data.get("note", "")
             )
             return _("Withdrawal rejected.")
 

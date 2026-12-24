@@ -7,6 +7,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Model
 from django.utils.text import slugify
 
+from core.greeklish import greek_to_greeklish
+
 
 def default_random_string_generator(size: int = 5) -> str:
     chars = string.ascii_lowercase + string.digits
@@ -27,7 +29,9 @@ class SlugifyConfig:
 
 
 def unique_slugify(config: SlugifyConfig) -> str:
-    base_slug = slugify(getattr(config.instance, config.title_field, ""))
+    # ``slugify`` drops what is not ASCII: "Κούπα 12" would be "12".
+    title = getattr(config.instance, config.title_field, None) or ""
+    base_slug = slugify(greek_to_greeklish(title))
     if base_slug == config.invalid_slug or not base_slug:
         base_slug = f"{config.invalid_slug}-{config.random_string_generator(config.size)}"
 

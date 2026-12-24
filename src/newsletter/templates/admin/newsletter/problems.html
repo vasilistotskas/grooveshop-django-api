@@ -1,0 +1,9 @@
+{% load i18n unfold %}
+{% if campaign_problems %}
+    {% trans "Before this campaign can be sent" as problems_title %}
+    {% component "unfold/components/card.html" with title=problems_title class="mb-4" %}
+        <ul class="list-disc pl-5 text-sm">
+            {% for problem in campaign_problems %}<li>{{ problem }}</li>{% endfor %}
+        </ul>
+    {% endcomponent %}
+{% endif %}

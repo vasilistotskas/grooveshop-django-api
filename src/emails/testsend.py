@@ -53,21 +53,31 @@ def send_test(
     order_id: int | None,
     language: str,
 ) -> Delivery:
-    """Send *email_type* to *user*'s address. Raises :class:`NoAddress`,
-    :class:`Throttled`, or ``order.emails.context.NothingToPreview`` for an order
-    with no record this email is about."""
-    if not user.email:
-        raise NoAddress
-    spend(user)
+    """Send *email_type* about its sample, or a chosen order, to *user*'s
+    address. Raises :class:`NoAddress`, :class:`Throttled`, or
+    ``order.emails.context.NothingToPreview`` for an order with no record this
+    email is about."""
     # A platform email is read, logged and sent from ``public``, as
     # ``send_email`` does it, whichever schema the admin request is in.
     with owner_schema(email_type), translation.override(language):
         obj, _env = preview_subject(
             email_type, order_id=order_id, language=language
         )
-        return deliver_to(
-            email_type,
-            obj,
-            Recipient(address=user.email, language=language),
-            test_by=user,
-        )
+        return send_test_of(user, email_type, obj, language=language)
+
+
+def send_test_of(
+    user: Any, email_type: EmailType, obj: object, *, language: str
+) -> Delivery:
+    """Send *email_type* about *obj*, a row of the caller's (a campaign being
+    written), to *user*'s own address. Raises :class:`NoAddress` or
+    :class:`Throttled`."""
+    if not user.email:
+        raise NoAddress
+    spend(user)
+    return deliver_to(
+        email_type,
+        obj,
+        Recipient(address=user.email, language=language),
+        test_by=user,
+    )

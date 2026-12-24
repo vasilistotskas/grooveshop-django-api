@@ -46,6 +46,8 @@ class ContentPageViewSet(BaseModelViewSet):
     this deliberately does not use the project's blanket default.
     """
 
+    staff_actions = frozenset({"list", "retrieve"})
+
     queryset = ContentPage.objects.all()
     serializers_config = content_page_serializers_config
     lookup_field = "slug"

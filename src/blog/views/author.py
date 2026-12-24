@@ -63,6 +63,7 @@ serializers_config: SerializersConfig = {
     settings.DEFAULT_CACHE_TTL, methods=["list", "retrieve", "posts"]
 )
 class BlogAuthorViewSet(BaseModelViewSet):
+    staff_actions = frozenset({"list", "retrieve", "posts"})
     queryset = BlogAuthor.objects.none()
     serializers_config = serializers_config
 

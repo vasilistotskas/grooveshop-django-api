@@ -86,6 +86,9 @@ PRODUCT_REVIEW_ORDERING = ActionOrdering(
     )
 )
 class ProductReviewViewSet(BaseModelViewSet):
+    staff_actions = frozenset(
+        {"list", "retrieve", "update", "partial_update", "destroy", "product"}
+    )
     filterset_class = ProductReviewFilter
     ordering_fields = list(PRODUCT_REVIEW_ORDERING.fields)
     ordering = list(PRODUCT_REVIEW_ORDERING.default)

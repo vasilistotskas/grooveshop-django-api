@@ -51,6 +51,7 @@ from order.throttles import (
     VivaReturnThrottle,
 )
 from order.webhooks.viva.tenants import viva_order_code_q
+from tenant.membership import owns_rows_here
 
 logger = logging.getLogger(__name__)
 
@@ -233,8 +234,13 @@ class OrderPaymentMixin:
                 description=validated_data.get(
                     "description", f"Payment for Order #{order.id}"
                 ),
+                # The account the provider's customer is linked to: only
+                # one that owns rows here.
                 subscriber_id=(
-                    request.user.id if request.user.is_authenticated else None
+                    request.user.id
+                    if request.user.is_authenticated
+                    and owns_rows_here(request.user)
+                    else None
                 ),
             )
         except PaymentWindowExpiredError:

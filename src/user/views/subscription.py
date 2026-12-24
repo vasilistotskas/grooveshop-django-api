@@ -139,6 +139,8 @@ subscription_topic_config: SerializersConfig = {
     )
 )
 class SubscriptionTopicViewSet(BaseModelViewSet):
+    # A topic is the store's configuration: its staff read it as they write it.
+    staff_actions = frozenset({"list", "retrieve"})
     queryset = SubscriptionTopic.objects.filter(is_active=True)
     serializers_config = subscription_topic_config
     permission_classes = [IsAuthenticated]

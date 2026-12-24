@@ -138,6 +138,18 @@ serializers_config: SerializersConfig = {
     )
 )
 class BlogCommentViewSet(BlogLikeViewSet):
+    staff_actions = frozenset(
+        {
+            "list",
+            "retrieve",
+            "update",
+            "partial_update",
+            "destroy",
+            "replies",
+            "thread",
+            "post",
+        }
+    )
     queryset = BlogComment.objects.all()
     serializers_config = serializers_config
 

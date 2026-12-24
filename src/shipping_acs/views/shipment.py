@@ -44,6 +44,8 @@ class AcsLabelView(APIView):
     (``IsOwnerOrAdminOrGuest`` checked against the related Order).
     """
 
+    staff_actions = frozenset({"get"})
+
     permission_classes = [IsOwnerOrAdminOrGuest]
     serializer_class = AcsShipmentDetailSerializer
 
@@ -173,6 +175,8 @@ class AcsCancelView(APIView):
 
 class AcsTrackingView(APIView):
     """Return the shipment + last 50 events for ``voucher_no``."""
+
+    staff_actions = frozenset({"get"})
 
     permission_classes = [IsOwnerOrAdminOrGuest]
     serializer_class = AcsShipmentDetailSerializer

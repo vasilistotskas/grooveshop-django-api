@@ -129,6 +129,7 @@ serializers_config: SerializersConfig = {
     )
 )
 class CartItemViewSet(BaseModelViewSet):
+    staff_actions = frozenset({"list"})
     queryset = CartItem.objects.all()
     serializers_config = serializers_config
     filterset_class = CartItemFilter

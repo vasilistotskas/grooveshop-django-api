@@ -237,6 +237,18 @@ BLOG_POST_ORDERING = ActionOrdering(
 )
 @cache_methods(settings.DEFAULT_CACHE_TTL, methods=["list", "retrieve", "feed"])
 class BlogPostViewSet(BlogLikeViewSet):
+    staff_actions = frozenset(
+        {
+            "list",
+            "retrieve",
+            "comments",
+            "related_posts",
+            "trending",
+            "popular",
+            "feed",
+            "featured",
+        }
+    )
     queryset = BlogPost.objects.all()
     serializers_config = serializers_config
 

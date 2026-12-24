@@ -171,6 +171,10 @@ def get_setting_by_key(request):
         )
 
 
+# Staff of the store read the settings that are not public here.
+get_setting_by_key.cls.staff_actions = frozenset({"get"})
+
+
 def _serialize_setting_value(value) -> str:
     # json-typed settings hold dicts/lists — ``str()`` would produce a
     # Python repr (single quotes) the storefront can't JSON.parse.

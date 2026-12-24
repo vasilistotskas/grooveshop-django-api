@@ -53,6 +53,8 @@ class StaffSessionView(APIView):
     """``POST``: open a session from a ticket. ``GET``: who it is.
     ``DELETE``: end it."""
 
+    staff_actions = frozenset({"get", "delete"})
+
     authentication_classes = [PlatformStaffTokenAuthentication]
 
     def get_permissions(self):

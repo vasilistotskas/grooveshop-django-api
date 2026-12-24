@@ -4,6 +4,7 @@ import logging
 import uuid
 from datetime import datetime
 
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest
@@ -27,6 +28,7 @@ from product.models.product import Product
 from promotion.coupons import CouponService
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
+from tenant.membership import owns_rows_here
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +189,12 @@ class CartService:
             yield from self.cart_items
 
     @property
+    def _user(self):
+        """The caller as a cart's owner: a platform identity owns none."""
+        user = self.request.user
+        return user if owns_rows_here(user) else AnonymousUser()
+
+    @property
     def owner(self):
         """Whom the cart belongs to as far as this request is concerned.
 
@@ -197,13 +205,13 @@ class CartService:
         """
         if self.token_cart is not None:
             return self.token_cart.user
-        user = self.request.user
+        user = self._user
         return user if user.is_authenticated else None
 
     def _initialize_cart(self):
         if self.token_cart is not None:
             self.cart = self.get_existing_cart()
-        elif self.request.user.is_authenticated and self.cart_id:
+        elif self._user.is_authenticated and self.cart_id:
             guest_cart = (
                 Cart.objects.guest_carts().filter(uuid=self.cart_id).first()
             )
@@ -238,7 +246,7 @@ class CartService:
         if self.token_cart is not None:
             return self._bind_pricing(self.token_cart)
 
-        user = self.request.user
+        user = self._user
 
         if user.is_authenticated:
             cart = Cart.objects.filter(user=user).first()
@@ -257,7 +265,7 @@ class CartService:
         if self.token_cart is not None:
             return self._bind_pricing(self.token_cart)
 
-        user = self.request.user
+        user = self._user
 
         if user.is_authenticated:
             cart, _created = Cart.objects.get_or_create(user=user)
@@ -382,7 +390,7 @@ class CartService:
                 added=self.header_cart_added and cart_uuid == self.cart_id
             )
         own = self.cart
-        if own is None and self.request.user.is_authenticated:
+        if own is None and self._user.is_authenticated:
             own = self.get_or_create_cart()
 
         # Both rows, in the order every merge takes them. One that went
@@ -646,10 +654,10 @@ class CartService:
                 .filter(uuid=normalized, pk=self.token_cart.pk)
                 .first()
             )
-        if self.request.user.is_authenticated:
+        if self._user.is_authenticated:
             return (
                 Cart.objects.for_detail()
-                .filter(uuid=normalized, user=self.request.user)
+                .filter(uuid=normalized, user=self._user)
                 .first()
             )
         if self.cart_id == normalized:

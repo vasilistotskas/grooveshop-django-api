@@ -31,7 +31,7 @@ holds `PERSONAL_FIELDS` to the staging anonymiser's list.
 
 A statement about a gift card purchase (`GiftCardWithdrawal`: name, email,
 reason, staff's note) is the buyer's. The export lists the statements of the
-purchases the account bought (`gift_card_withdrawals`); erasure replaces the
+purchases the subject bought (`gift_card_withdrawals`); erasure replaces the
 name and email with the placeholders, empties the reason and the note, and
 stamps the statement, which then takes no new note. What is owed on it stays
 visible to staff. `src/giftcard/privacy.py` does both.
@@ -48,6 +48,32 @@ claim having run. Soft-deleted ones are included (`all_with_deleted`), because a
 delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
+
+## Gift card purchases in the export
+
+`gift_card_purchases` lists the gift cards the subject bought: the account's
+purchases, and the guest purchases made with one of its verified addresses
+(`giftcard.privacy.export_purchases`). Each carries the amount, the status, who
+it was for, the message and when. A gift card's code is not in it.
+
+## Gift cards in the erasure
+
+`giftcard.privacy.erase_gift_cards` never touches a card's value or code. It
+locks the same purchases first, so a payment landing meanwhile is waited for.
+
+- **A paid or canceled purchase** loses the buyer's address and name, the
+  recipient and the message. A minted card holds its own copy.
+- **A pending or failed purchase** can still be paid. It loses the buyer's
+  address and name, so no receipt is sent and the card's email names no sender.
+  It keeps the recipient and the message, which its card is minted from, unless
+  the recipient is the account itself.
+- **A card bought for oneself** (the recipient is one of the account's
+  addresses, or the purchase's buyer address), guest or not, loses the
+  recipient, the sender and the message.
+- **A card bought for somebody else** keeps all of them: the address is the
+  recipient's, its delivery and its expiry reminder go there, and the sender's
+  name and the message are part of the gift they hold.
+- **A card the store issued to the account** loses its recipient fields.
 
 ## The profile photo in the export
 

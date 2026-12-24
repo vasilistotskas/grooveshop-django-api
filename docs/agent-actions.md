@@ -8,10 +8,11 @@ Django-only change. An action either writes or, if it only finds data, reads
 (`Action.read_only`).
 
 Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
-`run.py`, `proposals.py`, `views.py`, `serializers.py`, `paging.py`,
-`names.py`, and the area modules: `blog.py`, `blog_reads.py`,
+`run.py`, `proposals.py`, `views.py`, `serializers.py`, `inputs.py`,
+`paging.py`, `names.py`, and the area modules: `blog.py`, `blog_reads.py`,
 `catalog_reads.py`, `order_reads.py`, `promotion_reads.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
-its admin in `src/agent/admin.py`, `role_has_permission` in
+its admin in `src/agent/admin.py` (the page of a proposal
+in `src/agent/proposal_page.py`), `role_has_permission` in
 `src/agent/staff.py` and `StaffAgentWriteThrottle` in
 `src/agent/throttles.py`. Tests: `tests/unit/agent/actions/`,
 `tests/integration/agent/actions/` and
@@ -36,7 +37,7 @@ this page.
 | `idempotent_hint` | MCP `ToolAnnotations.idempotentHint`: `True` when calling it again with the same arguments has no further effect on the store (setting a value), `False` when each call adds (creating a draft). Required. The `AgentChange` record each run leaves is the audit trail, not an effect of the action. |
 | `read_only` | `True` for a **read**: it finds data and changes nothing. A read needs a read scope (`admin:<area>:read`) and a `view_*` permission of that scope's own app, is always tier A (so it is never proposed), is not destructive and is idempotent, has no `audit_fields`, writes no `AgentChange`, and returns plain data for its `output_serializer` instead of a model. It is run at `POST .../actions/<name>/read`. Default `False`. |
 | `audit_fields` | The input fields recorded on the change: id fields only. |
-| `current_state` | `current_state(validated_data) -> Mapping`: what a tier B or C action would overwrite, as JSON (a price, a status), nothing when it only adds. It takes no user: it is read for the proposer, for whoever opens the proposal in the admin and for the approver, and answers the same for each. Required for B and C, refused for A. A value under an input field's name is shown beside the proposed one in the admin. See "Proposals". |
+| `current_state` | `current_state(validated_data) -> Mapping`: what a tier B or C action would overwrite, as JSON (a price, a status), nothing when it only adds. It takes no user: it is read for the proposer, for whoever opens the proposal in the admin and for the approver, and answers the same for each. It may refuse (an `APIException`) a target the action no longer applies to, which then is neither proposed nor applied. Required for B and C, refused for A. A value under an input field's name, at any depth of a nested input, is shown beside the proposed one in the admin. See "Proposals". |
 | `features` | The store features (`tenant.features.STORE_FEATURES`) it needs; empty by default. While one is off, the action is missing from the catalogue and a call answers the feature's own 404. |
 
 `Registry` checks every declaration when it is built and refuses, naming
@@ -46,7 +47,8 @@ scope's ceiling, an unknown store feature, an audit field that is no id field
 (`PrimaryKeyRelatedField`, `IntegerField`, `UUIDField`, or a
 `ManyRelatedField` or `ListField` whose child is one)
 or reads another source, a tier B or C action without a `current_state` and
-a tier A action with one. A read has its own checks (`_read_problems`): a
+a tier A action with one, and, for tier B or C, an input field of a type
+these checks do not know (`CHECKED_FIELDS`; below). A read has its own checks (`_read_problems`): a
 read scope, a `view_*` permission of that scope's app, tier A, not
 destructive, idempotent, and no `audit_fields` or `current_state`. A test
 checks that every action's permission exists as a `Permission` row.
@@ -79,6 +81,24 @@ applied later, so its input serializer is held to more, at any depth
 
 A tier A action applies at once and stores no input, so none of these
 apply to it.
+
+A field of any other type than the ones `CHECKED_FIELDS` lists is refused
+too: nothing would check what it stores. parler-rest's
+`TranslatedFieldsField` is one (a proposal cannot even read it back), so an
+action that may be proposed takes texts through `inputs.texts_input`, and a
+list of ids that may be long through `inputs.BoundedListField`, which refuses
+an oversized list before it looks any id up.
+
+**Texts per language** (`inputs.texts_input(model, names)`): one optional
+object per language of `settings.LANGUAGES`, each text optional and bounded by
+its column's length, or by `STAFF_AGENT_TEXT_MAX_LENGTH` (100000 by default)
+where the column has none, with the column's validators. A language the
+platform does not have (`settings.LANGUAGES`), a text name that is none of
+`names` and a language with no text are refused, never dropped. Rich and
+plain text are turned into what a save would store (`stored_rich_text`,
+`normalize_plain_text`) before the proposal is stored, so the person approves
+what is written; a text that would be saved empty is refused
+(`saved_empty`).
 
 Each write scope is bound to its area in `agent.staff.STAFF_WRITE_SCOPES`
 (`WriteScope`): the app labels whose permissions an action under it may
@@ -124,14 +144,24 @@ call the builder's own staff routes.
 |---|---|---|---|
 | `create_post` | A | `blog.add_blogpost` | Creates a post as a draft: its texts by language (`title` required in each language given, `subtitle` as the excerpt, `body`, the SEO fields), and optionally a `category`, `tags` (active ones, at most `MAX_TAGS_PER_POST`), a `level` (1 easy, 2 medium, 3 advanced) and a `cover`. |
 | `update_draft_post` | A | `blog.change_blogpost` | Changes a draft: only what is given. A `level` is set, not removed: a person removes one in the admin. `tags` replaces the post's tags; a language the post lacks is added. A post that is published or scheduled is refused: 409 `post_is_published`. |
+| `update_published_post` | B | `blog.change_blogpost` | The same input and rules for a published or scheduled post, proposed for a person to approve. A draft is refused: 409 `post_is_draft`. |
 
-- **A draft only.** Neither input can set `is_published`, `published_at` or
+- **Nothing publishes.** No input can set `is_published`, `published_at` or
   `featured` (a field the serializer does not declare is dropped), so there
   is no way to publish: a person does it in the admin. A draft is not in
   search (`BlogPostTranslation.meili_filter`) and every public read hides it.
-- **Editing live text is tier B.** `update_published_post` will be a
-  proposal a person confirms (django#1039); `update_draft_post` re-reads the
-  post under a row lock and refuses it once published.
+- **Editing live text is tier B.** `update_published_post` is a proposal a
+  person approves; `update_draft_post` applies at once. Both write through one
+  function that reads the post again under a row lock and refuses the state
+  that is not theirs, so a draft published meanwhile, or a post returned to
+  draft, is left as it is. Its `current_state` (`blog.published_post_now`)
+  holds what the input names: the texts given, the category, the level, the
+  tags and the cover, so an edit of one of those made in the admin since answers 409
+  `proposal_stale`, and an edit of anything else does not. It refuses a draft
+  itself (`post_is_draft`), so nothing is proposed for one. The post stays
+  published, with its author and category. Only the texts the input names are
+  written (`inputs.save_texts`): saving a whole translation row would
+  normalise its other columns again.
 - **The cover is a library image.** `cover` is the id of a `MediaAsset`
   (`builder`); its file is copied to the post's own image, so deleting the
   asset later leaves the cover. An AI app never fetches an image from a link
@@ -151,15 +181,16 @@ call the builder's own staff routes.
   `published_at`) in the same transaction (`pre_delete` receivers in
   `src/blog/signals.py`). Each post is saved, so a live one leaves search and
   the caches like any unpublished post.
-- **Texts.** `create_post` needs a title in every language it gives.
-  `update_draft_post` refuses a title given blank and needs one for a language
-  the post does not have yet (400 `title_required` under `translations`); a
+- **Texts.** Title, subtitle, body and the SEO fields, through
+  `inputs.texts_input`. `create_post` needs a title in every language it
+  gives. Both updates refuse a title given with nothing visible in it and need
+  one for a language the post does not have yet (400 `title_required` under `translations`); a
   language the post has keeps its title when the input leaves it out. A post
   deleted between the check of the input and the locked read answers the 400
   an unknown `post` gets (`does_not_exist`).
 - Body HTML goes through the same `RichTextField` policy as the admin: markup
   it would drop is refused (400), never silently lost.
-- The `AgentChange` record keeps `category`, `tags`, `cover` and, for an
+- The `AgentChange` record keeps `category`, `tags`, `cover` and, for either
   update, `post`: ids, never the text.
 - **Reads** are read actions under `admin:blog:read` (`blog.view_blogpost`),
   behind the blog plan:
@@ -282,6 +313,7 @@ The body is the tool call's arguments, JSON only. In order:
 | The role lacks the scope's or the action's permission | 403 `permission_denied` |
 | The input serializer refuses the body | 400 with `code` and `fields` (`docs/error-contract.md`) |
 | A tier B or C action, and the AI app already has `STAFF_AGENT_WAITING_PROPOSALS_LIMIT` proposals waiting for its person in this store | 409 `too_many_proposals` (decide some in the admin or let them expire) |
+| A tier B or C action's `current_state` refuses the target | its own error, for example 409 `post_is_draft`; nothing is proposed |
 | The service's own error | passes through unchanged, for example 409 `revision_conflict` |
 
 A tier A action then applies and answers 200:
@@ -508,12 +540,20 @@ last named itself, with the id; the name is the app's own choice) and date.
   once its action has been removed, or once it is past its time, swept or
   not). A proposal whose action has been removed since can only be
   declined.
-- It is shown field by field (`admin.proposal_rows`): the field's label, the
-  proposed value (a primary-key relation by the related object's name and
-  its id, since two can share a name, a list of them by theirs) and, where the action's `current_state` returns a value under
-  the field's name, the value now, read in a transaction of its own since
-  it locks the rows it reads. Every value is
-  escaped. An input that no longer validates is shown as stored, with no
+- It is shown value by value (`src/agent/proposal_page.py`): the field's label (a
+  nested input field by field, "Texts / Greek / Title"), the proposed
+  value (a primary-key relation by the related object's name and its id, since
+  two can share a name, a list of them by theirs) and, where the action's
+  `current_state` returns a value under the same name, the value now, read in
+  a transaction of its own since it locks the rows it reads. An integer it
+  returns for a relation field is that relation's id and is named the same
+  way. A long text or markup shows its changed parts only (`<ins>`, `<del>`),
+  with the link and image addresses it adds and removes, each as a browser
+  reads it and its host in ASCII (a look-alike letter reads as punycode).
+  Invisible and direction characters are printed (`⟨U+202E⟩`, a changed line
+  break as `⏎`), a cleared value reads "(empty)", and an image is shown.
+  Every value is escaped. An input that no longer validates, or a
+  target the action no longer applies to, is shown with why and with no
   current values.
 - The store-user filter takes a staff id; any other value is a bad lookup,
   and the list answers its own `?e=1` page.

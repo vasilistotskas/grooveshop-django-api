@@ -31,7 +31,8 @@ and reads the second back as null when it was left out), no text or list
 without a ``max_length``, no list whose items no field checks, no mapping
 and no ``many=True`` relation (what a proposal stores is bounded: a list of
 primary keys with a ``max_length`` instead), and no relation found by anything but its primary key (the
-stored id names the same object when it is applied).
+stored id names the same object when it is applied), and no field of a type
+these checks do not know (``CHECKED_FIELDS``).
 """
 
 from __future__ import annotations
@@ -93,6 +94,35 @@ SIZED_FIELDS: tuple[type[serializers.Field], ...] = (
 UNBOUNDED_FIELDS: tuple[type[serializers.Field], ...] = (
     serializers.DictField,
     serializers.JSONField,
+)
+
+#: The fields a proposal's checks know how to hold. A tier B or C input of
+#: any other type is refused: nothing would check what it stores.
+CHECKED_FIELDS: tuple[type[serializers.Field], ...] = (
+    serializers.BooleanField,
+    serializers.CharField,
+    serializers.ChoiceField,
+    serializers.DateField,
+    serializers.DateTimeField,
+    serializers.DecimalField,
+    serializers.DurationField,
+    serializers.FloatField,
+    serializers.IntegerField,
+    serializers.ListField,
+    serializers.ListSerializer,
+    serializers.Serializer,
+    serializers.TimeField,
+    serializers.UUIDField,
+    PrimaryKeyRelatedField,
+)
+
+#: The field types with a refusal of their own below, so they are not
+#: also reported as unknown.
+REFUSED_FIELDS: tuple[type[serializers.Field], ...] = (
+    *UNBOUNDED_FIELDS,
+    ManyRelatedField,
+    RelatedField,
+    _UnvalidatedField,
 )
 
 #: How many hex characters of the catalogue's sha256 make its version.
@@ -295,6 +325,11 @@ def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
             yield f"input field {path!r} has no max_length"
         if isinstance(field, UNBOUNDED_FIELDS):
             yield f"input field {path!r} takes a mapping of any size"
+        if not isinstance(field, CHECKED_FIELDS + REFUSED_FIELDS):
+            yield (
+                f"input field {path!r} is a {type(field).__name__}, which "
+                "nothing here can check"
+            )
         if isinstance(field, RelatedField) and not isinstance(
             field, PrimaryKeyRelatedField
         ):

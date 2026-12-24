@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: admin
+feature: gift_cards
+el:
+  title: Δωροκάρτες στην εξαγωγή και τη διαγραφή δεδομένων
+  body: Η εξαγωγή δεδομένων ενός πελάτη περιλαμβάνει τις δωροκάρτες που αγόρασε. Η διαγραφή λογαριασμού σβήνει τα στοιχεία του και από αγορές ως επισκέπτη, και μια δωροκάρτα προς άλλον φτάνει κανονικά.
+en:
+  title: Gift cards in data export and account deletion
+  body: A customer's data export includes the gift cards they bought. Deleting an account also clears their details from guest purchases, and a gift card bought for someone else still reaches them.

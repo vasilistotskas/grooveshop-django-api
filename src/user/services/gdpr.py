@@ -51,7 +51,11 @@ from cart.models.checkout_visit import (
 )
 from contact.models import Contact
 from emails import optout
-from giftcard.privacy import erase_gift_cards, export_withdrawals
+from giftcard.privacy import (
+    erase_gift_cards,
+    export_purchases,
+    export_withdrawals,
+)
 from loyalty.models import (
     PointsTransaction,
     Referral,
@@ -570,7 +574,10 @@ def compile_user_data(user) -> dict[str, Any]:
         "profile": profile,
         "addresses": addresses,
         "orders": orders,
-        "gift_card_withdrawals": export_withdrawals(user),
+        "gift_card_purchases": export_purchases(user, _verified_emails(user)),
+        "gift_card_withdrawals": export_withdrawals(
+            user, _verified_emails(user)
+        ),
         "favourites": favourites,
         "reviews": reviews,
         "blog_comments": blog_comments,
@@ -924,9 +931,11 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
         )
     )
 
+    # Gift cards: the card and its value stay (``giftcard.privacy``).
     counts.update(
         erase_gift_cards(
             user,
+            _verified_emails(user),
             placeholder_name=placeholder_name,
             placeholder_email=placeholder_email,
         )

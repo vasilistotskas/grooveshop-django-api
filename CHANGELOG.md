@@ -3,6 +3,34 @@
 
 
 
+## v3.337.2 (2026-12-24)
+
+### Bug fixes
+
+* fix(builder): no link names a page type without an address of its own (#1293) ([`216360f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/216360f4e20e70d0c6f180de05560223e1db2da9))
+
+* fix(builder): no link names a page type without an address of its own ([`216360f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/216360f4e20e70d0c6f180de05560223e1db2da9))
+
+* fix(builder): a schedule waiting for the catalogue holds the later ones of its pages
+
+An older schedule with a page link waited while the storefront was down, a newer one of the same page went out, and the next sweep released the older over it. The catalogue is now read before the release lock, once per sweep, and releasing a stored version declares its 503.
+
+Refs #1152 ([`216360f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/216360f4e20e70d0c6f180de05560223e1db2da9))
+
+### Documentation
+
+* docs(tenant): a storefront caller is any call through our server
+
+The storefront's server proves itself on every call to this API, not with Meta's events only.
+
+Refs #1184 ([`216360f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/216360f4e20e70d0c6f180de05560223e1db2da9))
+
+### Testing
+
+* test(builder): watch the release lock in SQL, not through a patched name
+
+Refs #1152 ([`216360f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/216360f4e20e70d0c6f180de05560223e1db2da9))
+
 ## v3.337.1 (2026-12-24)
 
 ### Refactoring

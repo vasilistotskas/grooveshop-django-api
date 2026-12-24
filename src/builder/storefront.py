@@ -195,6 +195,10 @@ class Catalogue:
     #: The page types that are fixed templates (home, about, ...); any
     #: other page is a custom ``page:<key>``. The storefront's routing.
     templates: frozenset[str] = frozenset()
+    #: Those of ``templates`` no route renders by itself
+    #: (``templatesWithoutAddress``, the storefront's ``staticLayoutPath``): a
+    #: link can name none of them (``builder.references``).
+    templates_without_address: frozenset[str] = frozenset()
     #: The section groups declared by blocks of this design (e.g. header,
     #: footer, mobile), excluding ``theme`` whose document key is ``theme``.
     groups: frozenset[str] = frozenset()
@@ -434,6 +438,9 @@ def parse_catalogue(payload: Any) -> Catalogue:
             blocks=blocks,
             roots=roots,
             templates=frozenset(str(t) for t in payload.get("templates") or ()),
+            templates_without_address=frozenset(
+                str(t) for t in payload["templatesWithoutAddress"]
+            ),
             groups=frozenset(
                 group
                 for block in blocks

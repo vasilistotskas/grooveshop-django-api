@@ -250,7 +250,9 @@ def search(
         built.append(item)
         refs_to_check.setdefault(kind.value, {})[str(item["ref"]["id"])] = []
 
-    gone = references.missing(refs_to_check) if refs_to_check else {}
+    gone = references.missing(
+        refs_to_check, references.catalogue_for(refs_to_check)
+    )
     results = [
         item
         for item in built

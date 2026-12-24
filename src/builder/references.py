@@ -24,6 +24,7 @@ from django.db.models import QuerySet
 
 from blog.models.category import BlogCategory
 from blog.models.post import BlogPost
+from builder.errors import StorefrontUnavailableError
 from builder.models import (
     BuilderDocument,
     BuilderReference,
@@ -37,6 +38,10 @@ from page_config.models import ContentPage
 from product.models.category import ProductCategory
 from product.models.product import Product
 from user.models.subscription import SubscriptionTopic
+
+# The services import this module (through the validation): resolved on use.
+lazy from builder.services.review import current_catalogue
+lazy from builder.storefront import Catalogue
 
 #: ``{kind: {target id: [node pointers]}}``, what a version records.
 Refs = dict[str, dict[str, list[str]]]
@@ -95,13 +100,35 @@ def _content_pages() -> QuerySet[Any]:
     return ContentPage.objects.all()
 
 
+def catalogue_for(refs: Refs) -> Catalogue | None:
+    """The store's catalogue when ``refs`` name a page, else ``None``: what
+    ``missing`` judges them against. It asks the storefront, so it is read
+    before a transaction takes the release lock."""
+    return current_catalogue() if ReferenceKind.PAGE in refs else None
+
+
 def _pages() -> QuerySet[Any]:
+    return _pages_with_an_address(current_catalogue())
+
+
+def _pages_with_an_address(catalogue: Catalogue) -> QuerySet[Any]:
     """A page is named by its key: the store's ``page:<key>`` document or
     the ``template:<key>`` of a fixed page type (home, about, ...), draft
     or released. Whether it is released is the storefront's to check when
-    it renders the link."""
+    it renders the link.
+
+    A page type the store's catalogue lists under
+    ``templatesWithoutAddress`` (a template every blog post draws) has no
+    address of its own, so no link names it under either key."""
+    names = catalogue.templates_without_address
     return BuilderDocument.objects.filter(
         kind__in=[DocumentKind.PAGE, DocumentKind.TEMPLATE]
+    ).exclude(
+        key__in=[
+            f"{kind}:{name}"
+            for name in names
+            for kind in (DocumentKind.PAGE, DocumentKind.TEMPLATE)
+        ]
     )
 
 
@@ -133,7 +160,7 @@ def _existing_by_key(kind: str, targets: set[str]) -> set[str]:
     }
 
 
-def _existing_pages(targets: set[str]) -> set[str]:
+def _existing_pages(targets: set[str], catalogue: Catalogue) -> set[str]:
     keys = {
         key
         for target in targets
@@ -144,7 +171,9 @@ def _existing_pages(targets: set[str]) -> set[str]:
     }
     return {
         key.partition(":")[2]
-        for key in _pages().filter(key__in=keys).values_list("key", flat=True)
+        for key in _pages_with_an_address(catalogue)
+        .filter(key__in=keys)
+        .values_list("key", flat=True)
     }
 
 
@@ -157,27 +186,36 @@ def _existing_media(targets: set[str]) -> set[str]:
     }
 
 
+#: Every kind but a page, which needs the catalogue too.
 _EXISTS: dict[str, Callable[[set[str]], set[str]]] = {
     **{
         kind: partial(_existing_by_key, kind)
         for kind in VISIBLE
         if kind != ReferenceKind.PAGE
     },
-    ReferenceKind.PAGE: _existing_pages,
     ReferenceKind.MEDIA: _existing_media,
 }
 
 
-def missing(refs: Refs) -> dict[str, set[str]]:
+def missing(refs: Refs, catalogue: Catalogue | None) -> dict[str, set[str]]:
     """The targets of ``refs`` that do not exist in this store, by kind.
-    One query per kind, whatever the number of references."""
-    return {
-        kind: gone
-        for kind, targets in refs.items()
-        # A query kind names a facet of a list, not a record.
-        if kind in _EXISTS
-        and (gone := set(targets) - _EXISTS[kind](set(targets)))
-    }
+    One query per kind, whatever the number of references. *catalogue* is
+    ``catalogue_for(refs)``: references to a page with none are refused as
+    ``storefront_unavailable``."""
+    gone: dict[str, set[str]] = {}
+    for kind, targets in refs.items():
+        if kind == ReferenceKind.PAGE:
+            if catalogue is None:
+                raise StorefrontUnavailableError()
+            existing = _existing_pages(set(targets), catalogue)
+        elif kind in _EXISTS:
+            existing = _EXISTS[kind](set(targets))
+        else:
+            # A query kind names a facet of a list, not a record.
+            continue
+        if absent := set(targets) - existing:
+            gone[kind] = absent
+    return gone
 
 
 def merge(refs: Iterable[tuple[str, str, str]]) -> Refs:

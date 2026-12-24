@@ -1,5 +1,6 @@
 """What a catalogue states about a page's address (``reservedSegments``,
-``pageSlugPattern``, ``templates``) and the rule read from it."""
+``pageSlugPattern``, ``templates``, ``templatesWithoutAddress``) and the
+rule read from it."""
 
 from __future__ import annotations
 
@@ -23,12 +24,16 @@ def payload(**extra):
         "documentKinds": default_document_kinds(),
         "templates": ["home", "about"],
         "reservedSegments": ["about", "cart", "home"],
+        "templatesWithoutAddress": [],
         "pageSlugPattern": PAGE_SLUG_PATTERN,
         **extra,
     }
 
 
-@pytest.mark.parametrize("missing", ["reservedSegments", "pageSlugPattern"])
+@pytest.mark.parametrize(
+    "missing",
+    ["reservedSegments", "pageSlugPattern", "templatesWithoutAddress"],
+)
 def test_a_catalogue_that_leaves_out_what_decides_an_address_is_refused(
     missing,
 ):

@@ -88,7 +88,8 @@ translation catalogue), `SweepCursor`, `UnreferencedFile` and `CachePurgeLog`
   the retry sets (`src/core/retry.py`), the retention helper
   (`src/core/retention.py`) and the sweep of uploaded files nothing uses
   (`src/core/unreferenced_files.py`);
-- the cache backend (`src/core/cache_backend.py`) and the cache surface registry
+- the session engine (`src/core/session_store.py`), the cache backend
+  (`src/core/cache_backend.py`) and the cache surface registry
   (`src/core/cache/`), with the surfaces no single app owns (settings,
   storefront pages, sitemap and SEO);
 - middleware (`src/core/middleware/`) and the email templates

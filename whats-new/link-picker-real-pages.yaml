@@ -1,0 +1,13 @@
+kind: fixed
+area: content
+audience: staff
+feature: null
+guide: /admin/content/page-builder
+requires:
+  - grooveshop-storefront-ui-node-nuxt#772
+el:
+  title: Οι σύνδεσμοι προτείνουν μόνο σελίδες με δική τους διεύθυνση
+  body: Τα πρότυπα άρθρου δεν εμφανίζονται πλέον ως σελίδες στους συνδέσμους, γιατί οδηγούσαν στη λίστα του Blog. Αν μια σελίδα έχει τέτοιο σύνδεσμο, επιλέξτε το Blog ή άλλη σελίδα πριν από τη δημοσίευση.
+en:
+  title: Links now offer only pages that have their own address
+  body: The blog post templates are no longer offered as pages to link to, because such a link led to the Blog list. If a page holds one, choose the Blog or another page before you publish it.

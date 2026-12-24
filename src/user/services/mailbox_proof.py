@@ -59,16 +59,12 @@ from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.authentication import get_authentication_records
 from allauth.account.internal import stagekit
 from allauth.account.models import EmailAddress
-from allauth.idp.oidc.models import Token as AgentToken
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
-from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
-from allauth.usersessions.models import UserSession
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest
-from knox.models import get_token_model
 
 from core.utils.email import is_same_mailbox
 from loyalty import referrals
@@ -78,6 +74,7 @@ from tenant import celery as tenant_celery
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from user import tasks
 from user.models.account import UserAccount
+from user.services import logins
 from user.services.subscription import claim_guest_subscriptions
 
 logger = logging.getLogger(__name__)
@@ -247,6 +244,7 @@ def on_address_verified(
         keep_links = _links_signed_in_with(request, user)
         pending = stagekit.unstash_login(request, peek=True)
         ended = end_prior_access(
+            request,
             user,
             keep_password=(
                 getattr(request, _RESET_SET_PASSWORD, None) == user.pk
@@ -292,12 +290,13 @@ def _links_signed_in_with(request: HttpRequest | None, user: UserAccount) -> Q:
 
 
 def end_prior_access(
+    request: HttpRequest,
     user: UserAccount,
     *,
     keep_password: bool,
     keep_links: Q,
 ) -> dict[str, int]:
-    """End every way into *user* but the current request's session and what
+    """End every way into *user* but *request*'s session and what
     the caller keeps. Returns what was ended, by kind, for the log line."""
     password = 0
     if not keep_password and user.has_usable_password():
@@ -308,14 +307,7 @@ def end_prior_access(
         SocialAccount.objects.filter(user=user).exclude(keep_links).delete()[0]
     )
     authenticators = Authenticator.objects.filter(user=user).delete()[0]
-    sessions = [
-        session
-        for session in UserSession.objects.filter(user_id=user.pk)
-        if not session.is_current()
-    ]
-    get_sessions_adapter().end_sessions(sessions)
-    api_tokens = get_token_model().objects.filter(user=user).delete()[0]
-    agent_tokens = AgentToken.objects.filter(user=user).delete()[0]
+    ended = logins.end_other_logins(request, user)
     tenant_celery.dispatch_on_commit(
         tasks.push_force_logout, [user.pk, time.time()]
     )
@@ -323,7 +315,5 @@ def end_prior_access(
         "password": password,
         "social_accounts": social,
         "authenticators": authenticators,
-        "sessions": len(sessions),
-        "api_tokens": api_tokens,
-        "agent_tokens": agent_tokens,
+        **ended,
     }

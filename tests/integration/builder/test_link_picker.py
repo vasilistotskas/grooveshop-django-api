@@ -4,6 +4,7 @@ pickers. Both answer by the rule a publish checks references with."""
 from __future__ import annotations
 
 import pytest
+import requests
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -20,7 +21,11 @@ from user.factories.account import UserAccountFactory
 from user.factories.subscription import SubscriptionTopicFactory
 from user.models.subscription import SubscriptionTopic
 
-pytestmark = pytest.mark.django_db
+pytestmark = [
+    pytest.mark.django_db,
+    # Which pages a link may name is the store's catalogue's to say.
+    pytest.mark.usefixtures("catalogue"),
+]
 
 
 def named(obj, field: str = "name", **by_language: str):
@@ -187,6 +192,33 @@ class TestSearching:
             ("about-us", "Σχετικά με εμάς", "page", "about-us", True),
         ]
         assert "About us" in {r["label"] for r in english.json()["results"]}
+
+    def test_a_page_type_without_an_address_is_never_offered(
+        self, admin, tenant, catalogue
+    ):
+        catalogue.templates_without_address = ["blog-post"]
+        for key, kind in (
+            ("template:blog-post", DocumentKind.TEMPLATE),
+            ("page:blog-post", DocumentKind.PAGE),
+            ("template:blog", DocumentKind.TEMPLATE),
+        ):
+            BuilderDocumentFactory(kind=kind, key=key, draft={})
+
+        offered = search(admin, q="blog", kinds="page")
+
+        assert [r["id"] for r in offered.json()["results"]] == ["blog"]
+        assert labels(admin, page="blog-post").json()["page"] == {
+            "blog-post": {"label": None, "active": False}
+        }
+
+    def test_while_the_storefront_is_down_no_page_is_offered(
+        self, admin, tenant, catalogue
+    ):
+        catalogue.failure = requests.ConnectionError("down")
+
+        response = search(admin, q="about", kinds="page")
+
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
 
     def test_a_short_query_finds_nothing_rather_than_failing(
         self, admin, tenant, settings

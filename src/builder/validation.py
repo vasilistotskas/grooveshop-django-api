@@ -867,7 +867,7 @@ def check_before_release(
     to something that does not exist, and a theme whose colours miss a
     contrast the catalogue requires (``severity: error`` rules only; a
     warning is the editor's)."""
-    issues = check_references(validated.refs)
+    issues = check_references(validated.refs, catalogue)
     kind = kind_of_key(key)
     root = catalogue.roots.get(kind.value) if kind else None
     if root is not None and root.contrast:
@@ -901,10 +901,12 @@ def check_before_release(
     return issues
 
 
-def check_references(refs: references.Refs) -> list[Issue]:
+def check_references(
+    refs: references.Refs, catalogue: Catalogue | None
+) -> list[Issue]:
     """One issue per reference to something that does not exist here. The
     pointers a document recorded are already absolute within it."""
-    gone = references.missing(refs)
+    gone = references.missing(refs, catalogue)
     return [
         Issue(
             path=pointer,

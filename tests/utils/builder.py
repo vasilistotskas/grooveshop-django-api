@@ -11,10 +11,13 @@ settings.
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any
 from unittest import mock
 
 import requests
+from django.db import connection
 
 from builder.models import BuilderDocument
 
@@ -271,11 +274,13 @@ def default_icons() -> list[dict[str, Any]]:
 
 
 #: What a catalogue states about a page's address (``reservedSegments``,
-#: ``pageSlugPattern``), for a payload a test builds by hand.
+#: ``pageSlugPattern``, ``templatesWithoutAddress``), for a payload a test
+#: builds by hand.
 PAGE_SLUG_PATTERN = "^[a-z0-9-]+$"
 PAGE_ADDRESS: dict[str, Any] = {
     "reservedSegments": [],
     "pageSlugPattern": PAGE_SLUG_PATTERN,
+    "templatesWithoutAddress": [],
 }
 
 
@@ -287,6 +292,7 @@ class FakeCatalogue:
         self.document_kinds = default_document_kinds()
         self.icons = default_icons()
         self.reserved_segments = ["about", "api", "cart", "el", "en", "home"]
+        self.templates_without_address: list[str] | None = []
         self.hash = HASH
         self.calls: list[dict[str, Any]] = []
         self.failure: Exception | None = None
@@ -315,6 +321,9 @@ class FakeCatalogue:
             "pageSlugPattern": PAGE_SLUG_PATTERN,
             "icons": self.icons,
         }
+        # ``None`` is a storefront from before the key.
+        if self.templates_without_address is not None:
+            body["templatesWithoutAddress"] = self.templates_without_address
         if self.data_limits is not None:
             body["dataLimits"] = self.data_limits
         response.json.return_value = body
@@ -349,3 +358,20 @@ def reviewed_now(*keys: str) -> dict[str, int]:
             "key", "draft_revision"
         )
     )
+
+
+@contextmanager
+def catalogue_reads_at_release_locks(
+    catalogue: FakeCatalogue,
+) -> Generator[list[int]]:
+    """How often the storefront had been asked for the catalogue each time the
+    store's release lock (``publishing.lock_release_sequence``) was taken."""
+    seen: list[int] = []
+
+    def watch(execute, sql, params, many, context):
+        if "pg_advisory_xact_lock" in sql:
+            seen.append(len(catalogue.calls))
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(watch):
+        yield seen

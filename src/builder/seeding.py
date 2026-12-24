@@ -257,7 +257,9 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
         for seed in seeds:
             problems.extend(
                 replace(issue, document=seed.key)
-                for issue in validation.check_references(checked[seed.key].refs)
+                for issue in validation.check_references(
+                    checked[seed.key].refs, catalogue
+                )
             )
         if problems:
             raise DocumentInvalid(problems)

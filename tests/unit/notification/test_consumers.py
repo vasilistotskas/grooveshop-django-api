@@ -234,27 +234,28 @@ class TestNotificationConsumer(SimpleTestCase):
         consumer.send.assert_not_called()
 
 
+async def _connected(**scope):
+    consumer = NotificationConsumer()
+    consumer.scope = {"user": _user(), **scope}
+    consumer.channel_layer = MagicMock()
+    consumer.channel_layer.group_add = AsyncMock()
+    consumer.channel_layer.group_discard = AsyncMock()
+    consumer.channel_name = "test_channel"
+    consumer.accept = AsyncMock()
+    consumer.close = AsyncMock()
+    await consumer.connect()
+    return consumer
+
+
 class TestForceLogoutKeepsALaterSignIn(SimpleTestCase):
     """The force.logout push follows the change on Celery, so it can arrive
     after the user signed in again. A socket that authenticated after the
     revocation is the new sign-in, not a revoked session."""
 
-    async def _connected(self):
-        consumer = NotificationConsumer()
-        consumer.scope = {"user": _user()}
-        consumer.channel_layer = MagicMock()
-        consumer.channel_layer.group_add = AsyncMock()
-        consumer.channel_layer.group_discard = AsyncMock()
-        consumer.channel_name = "test_channel"
-        consumer.accept = AsyncMock()
-        consumer.close = AsyncMock()
-        await consumer.connect()
-        return consumer
-
     async def test_a_logout_revoked_before_the_socket_signed_in_is_ignored(
         self,
     ):
-        consumer = await self._connected()
+        consumer = await _connected()
 
         await consumer.force_logout(
             {"type": "force.logout", "revoked_at": time.time() - 60}
@@ -265,11 +266,62 @@ class TestForceLogoutKeepsALaterSignIn(SimpleTestCase):
     async def test_a_logout_revoked_after_the_socket_signed_in_closes_it(
         self,
     ):
-        consumer = await self._connected()
+        consumer = await _connected()
 
         await consumer.force_logout(
             {"type": "force.logout", "revoked_at": time.time() + 60}
         )
+
+        consumer.close.assert_awaited_once_with(code=4003)
+
+
+class TestForceLogoutSparesTheLoginThatMadeTheChange(SimpleTestCase):
+    @staticmethod
+    def _logout(kept, renewed):
+        return {
+            "type": "force.logout",
+            "revoked_at": time.time() + 60,
+            "kept_login": kept,
+            "renewed_login": renewed,
+        }
+
+    async def test_its_socket_stays_open_through_one_change_after_another(
+        self,
+    ):
+        consumer = await _connected(login="first")
+
+        await consumer.force_logout(self._logout("first", "second"))
+        await consumer.force_logout(self._logout("second", "third"))
+
+        consumer.close.assert_not_called()
+
+    async def test_its_socket_stays_open_when_the_push_arrives_twice(self):
+        consumer = await _connected(login="first")
+
+        await consumer.force_logout(self._logout("first", "second"))
+        await consumer.force_logout(self._logout("first", "second"))
+
+        consumer.close.assert_not_called()
+
+    async def test_its_socket_closes_when_another_login_makes_the_next(self):
+        consumer = await _connected(login="first")
+
+        await consumer.force_logout(self._logout("first", "second"))
+        await consumer.force_logout(self._logout("first", "third"))
+
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    async def test_the_socket_of_another_login_closes(self):
+        consumer = await _connected(login="other")
+
+        await consumer.force_logout(self._logout("first", "second"))
+
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    async def test_no_login_is_never_the_kept_one(self):
+        consumer = await _connected(login=None)
+
+        await consumer.force_logout(self._logout(None, None))
 
         consumer.close.assert_awaited_once_with(code=4003)
 

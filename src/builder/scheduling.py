@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping
+from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -28,19 +29,21 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import status
 
-from builder import validation
+from builder import storefront, validation
 from builder.emails import ScheduleFailed
 from builder.errors import (
     BuilderError,
     DocumentInvalid,
     Issue,
     NotFoundError,
+    StorefrontUnavailableError,
     message_for,
 )
 from builder.models import (
     BuilderDocument,
     BuilderScheduledPublish,
     BuilderVersion,
+    ReferenceKind,
     ScheduleStatus,
     VersionKind,
 )
@@ -241,10 +244,14 @@ def _fail(schedule: BuilderScheduledPublish, issues: list[Issue]) -> None:
     )
 
 
-def execute(pk: int) -> int | None:
+def execute(pk: int, catalogue: storefront.Catalogue | None) -> int | None:
     """Release schedule *pk* if it is pending and due; its release number,
     or ``None`` when there was nothing to do or it failed (recorded on the
-    row). Safe to call twice and from two workers."""
+    row). Safe to call twice and from two workers.
+
+    *catalogue* is what a link to a page is checked against, read before the
+    release lock (``run_due``). A schedule that needs it and gets none
+    raises ``StorefrontUnavailableError`` and stays pending."""
     with transaction.atomic():
         lock_release_sequence()
         schedule = (
@@ -293,7 +300,7 @@ def execute(pk: int) -> int | None:
                         params=issue.params,
                     )
                     for issue in validation.check_references(
-                        versions[schedule.versions[key]].refs
+                        versions[schedule.versions[key]].refs, catalogue
                     )
                 ]
         previous = published_versions()
@@ -333,14 +340,41 @@ def execute(pk: int) -> int | None:
 
 
 def run_due() -> dict[str, int]:
-    """The sweep for the store being served: every due schedule, each in
-    its own transaction so one failure never holds up the others."""
+    """The sweep for the store being served: every due schedule in the order
+    of its time, each in its own transaction so one failure never holds up
+    the others.
+
+    Schedules that name a page are checked against the storefront's
+    catalogue, read once per sweep and before any lock. While the storefront
+    does not answer, such a schedule stays pending, and so does every later
+    one that shares a document with a waiting one: released first, it would
+    be replaced by the older one on the next sweep."""
     due = list(
         BuilderScheduledPublish.objects.filter(
             status=ScheduleStatus.PENDING, scheduled_for__lte=timezone.now()
         )
-        .order_by("scheduled_for")
-        .values_list("pk", flat=True)
+        .order_by("scheduled_for", "pk")
+        .values_list("pk", "versions")
     )
-    published = sum(execute(pk) is not None for pk in due)
+    catalogue = None
+    if BuilderVersion.objects.filter(
+        pk__in=[pk for _, versions in due for pk in versions.values()],
+        refs__has_key=ReferenceKind.PAGE,
+    ).exists():
+        with suppress(StorefrontUnavailableError):
+            catalogue = current_catalogue()
+    published = 0
+    #: The documents of the schedules that wait.
+    waiting: set[str] = set()
+    for pk, versions in due:
+        if waiting.isdisjoint(versions):
+            try:
+                published += execute(pk, catalogue) is not None
+                continue
+            except StorefrontUnavailableError:
+                pass
+        waiting.update(versions)
+        logger.warning(
+            "Scheduled publish %s waits: the storefront does not answer", pk
+        )
     return {"due": len(due), "published": published}

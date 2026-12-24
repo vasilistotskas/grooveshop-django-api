@@ -2,7 +2,6 @@ from datetime import timedelta
 
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
-from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, get_random_string
 from django.utils.translation import gettext
@@ -294,12 +293,6 @@ class UserSubscription(TimeStampMixinModel, UUIDModel):
                 fields=["user", "topic"],
                 condition=models.Q(user__isnull=False),
                 name="user_sub_unique_user_topic",
-            ),
-            models.UniqueConstraint(
-                Lower("email"),
-                "topic",
-                condition=models.Q(user__isnull=True),
-                name="user_sub_unique_guest_email_topic",
             ),
             # One guest row per mailbox and topic, ASCII case aside as
             # ``email__same_mailbox`` compares.

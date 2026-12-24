@@ -8193,11 +8193,11 @@ msgstr "Για πόσο τηρούνται."
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
 
-msgid "How many posts to return."
-msgstr "Πόσα άρθρα να επιστραφούν."
+msgid "How many rows to return."
+msgstr "Πόσες γραμμές να επιστραφούν."
 
-msgid "How many posts to skip, to read the next page."
-msgstr "Πόσα άρθρα να παραλειφθούν, για να διαβαστεί η επόμενη σελίδα."
+msgid "How many rows to skip, to read the next page."
+msgstr "Πόσες γραμμές να παραλειφθούν, για την επόμενη σελίδα."
 
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "Πόσες φορές χάθηκε η απάντηση και στο ένα αίτημα που στάλθηκε πρώτο. Κάθε φορά διπλασιάζεται η αναμονή πριν ελεγχθεί ξανά η ACS."
@@ -9214,6 +9214,9 @@ msgstr "Λίστα %(name)s"
 msgid "List GDPR data exports"
 msgstr "Λίστα εξαγωγών δεδομένων GDPR"
 
+msgid "List VAT rates"
+msgstr "Λίστα συντελεστών ΦΠΑ"
+
 msgid "List all available settings"
 msgstr "Λίστα όλων των ρυθμίσεων"
 
@@ -9223,8 +9226,17 @@ msgstr "Λίστα όλων των βαθμίδων Loyalty"
 msgid "List an order's withdrawal statements"
 msgstr "Λίστα δηλώσεων υπαναχώρησης μιας παραγγελίας"
 
+msgid "List blog categories"
+msgstr "Λίστα κατηγοριών Blog"
+
 msgid "List blog posts"
 msgstr "Λίστα άρθρων blog"
+
+msgid "List blog tags"
+msgstr "Λίστα ετικετών Blog"
+
+msgid "List brands"
+msgstr "Λίστα μαρκών"
 
 msgid "List cart items"
 msgstr "Λίστα αντικειμένων καλαθιού"
@@ -9269,6 +9281,15 @@ msgstr "Λίστα ID δεσμεύσεων προς αποδέσμευση (έω
 msgid "List of topic IDs to subscribe/unsubscribe"
 msgstr "Λίστα ID θεμάτων για εγγραφή/απεγγραφή"
 
+msgid "List product categories"
+msgstr "Λίστα κατηγοριών προϊόντων"
+
+msgid "List product tags"
+msgstr "Λίστα ετικετών προϊόντων"
+
+msgid "List promotions"
+msgstr "Λίστα προσφορών"
+
 msgid "List public offers"
 msgstr "Λίστα δημόσιων προσφορών"
 
@@ -9296,11 +9317,32 @@ msgstr "Τι μπορεί να υπαναχωρηθεί από μια παραγ
 msgid "Lists the ACS parcels that have shown no tracking movement for several days."
 msgstr "Εμφανίζει τα δέματα ACS που δεν έχουν κίνηση στην παρακολούθηση εδώ και αρκετές ημέρες."
 
+msgid "Lists the blog's active tags with their names per language. A post takes tags by their ids."
+msgstr "Δείχνει τις ενεργές ετικέτες του Blog με τα ονόματά τους σε κάθε γλώσσα. Ένα άρθρο παίρνει ετικέτες με τα αναγνωριστικά τους."
+
+msgid "Lists the blog's categories as a tree (each with its parent's id), with their names per language. A post takes a category by its id."
+msgstr "Δείχνει τις κατηγορίες του Blog ως δέντρο (κάθε μία με το αναγνωριστικό της γονικής), με τα ονόματά τους σε κάθε γλώσσα. Ένα άρθρο παίρνει κατηγορία με το αναγνωριστικό της."
+
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Εμφανίζει τα παραδομένα δέματα αντικαταβολής που το ACS δεν έχει αποδώσει, με τα voucher τους για να τα διεκδικήσετε."
 
+msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+msgstr "Δείχνει τις κατηγορίες προϊόντων ως δέντρο (κάθε μία με το αναγνωριστικό της γονικής), και τις κρυφές, με τα ονόματά τους σε κάθε γλώσσα. Το active είναι ο διακόπτης της ίδιας της κατηγορίας: μια κατηγορία κάτω από κρυφή είναι κι αυτή κρυφή. Ένα προϊόν παίρνει κατηγορία με το αναγνωριστικό της."
+
+msgid "Lists the product tags, switched off ones included, with their labels per language."
+msgstr "Δείχνει τις ετικέτες προϊόντων, και τις απενεργοποιημένες, με τις ονομασίες τους σε κάθε γλώσσα."
+
+msgid "Lists the store's VAT rates. A product needs one, taken by its id."
+msgstr "Δείχνει τους συντελεστές ΦΠΑ του καταστήματος. Ένα προϊόν χρειάζεται έναν, με το αναγνωριστικό του."
+
 msgid "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
 msgstr "Εμφανίζει τα άρθρα blog του καταστήματος, με πρώτα τα πιο πρόσφατα αλλαγμένα, μαζί με την κατάστασή τους (πρόχειρο, προγραμματισμένο ή δημοσιευμένο). Χρησιμοποίησέ την για να βρεις ένα πρόχειρο να συνεχίσεις πριν δημιουργήσεις άλλο. Τα κείμενα ενός άρθρου τα διαβάζεις με το get_post."
+
+msgid "Lists the store's brands. A product takes a brand by its id."
+msgstr "Δείχνει τις μάρκες του καταστήματος. Ένα προϊόν παίρνει μάρκα με το αναγνωριστικό της."
+
+msgid "Lists the store's promotions, newest first, with their state (draft, scheduled, live or ended) and what they give. Read one in full with get_promotion."
+msgstr "Δείχνει τις προσφορές του καταστήματος, τις νεότερες πρώτα, με την κατάστασή τους (πρόχειρη, προγραμματισμένη, ενεργή ή ληγμένη) και τι δίνουν. Διαβάστε μία ολόκληρη με το get_promotion."
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Παραθέτει τα voucher που ανέφερε η ACS για το κατάστημα και δεν αντιστοιχούν σε καμία αποστολή του, για υιοθέτηση, διαγραφή στην ACS ή σήμανση ως ελεγμένα."
@@ -13214,14 +13256,29 @@ msgstr "Επανέλεγχος παρακολούθησης για τις επι
 msgid "Read a blog post"
 msgstr "Ανάγνωση άρθρου blog"
 
+msgid "Read a product"
+msgstr "Ανάγνωση προϊόντος"
+
+msgid "Read a promotion"
+msgstr "Ανάγνωση προσφοράς"
+
 msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 msgstr "Δείτε τη διεύθυνση στις ρυθμίσεις του καταστήματος, ελέγξτε με το κατάστημα ότι το γραμματοκιβώτιο υπάρχει και δέχεται email και μετά, στον πίνακα ελέγχου του παρόχου, επιλέξτε κάθε ομάδα στης οποίας τη λίστα είναι η διεύθυνση (παραπάνω) και αφαιρέστε τη διεύθυνση στη σελίδα αποκλεισμών αυτής της ομάδας. Ο πάροχος αναφέρει την αφαίρεση πίσω και η προειδοποίηση του καταστήματος φεύγει."
 
 msgid "Read the guide"
 msgstr "Διαβάστε τον οδηγό"
 
+msgid "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
+msgstr "Διαβάζει την κατάσταση μιας παραγγελίας και τις καταστάσεις στις οποίες μπορεί να περάσει από εκεί: σε επεξεργασία, απεσταλμένη, παραδομένη ή ολοκληρωμένη. Ακυρώσεις, επιστροφές προϊόντων και επιστροφές χρημάτων γίνονται στο διαχειριστικό."
+
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Διαβάζει ένα άρθρο blog: την κατάστασή του, τα κείμενα κάθε γλώσσας, την κατηγορία, τις ετικέτες και το εξώφυλλο."
+
+msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, το απόθεμα, αν εμφανίζεται στο κατάστημα (active) και τις φωτογραφίες του. Έχει τρεις τιμές: το price είναι χωρίς ΦΠΑ· το finalPrice προσθέτει ΦΠΑ και αφαιρεί την έκπτωση του προϊόντος· το effectivePrice είναι όσα πληρώνει τώρα ο πελάτης, μαζί με τις αυτόματες προσφορές (κενό ώσπου να υπολογιστεί)."
+
+msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
+msgstr "Διαβάζει μια προσφορά: τα κείμενα, την κατάσταση, το όφελος, σε τι ισχύει, τους όρους και τα όριά της και τους κωδικούς κουπονιού. Κάθε λίστα προϊόντων ή κατηγοριών δίνει τα πρώτα αναγνωριστικά και το πλήθος τους· οι κωδικοί είναι οι νεότεροι και το codeCount λέει πόσοι είναι συνολικά. Οι κωδικοί που έχουν δοθεί σε συγκεκριμένο πελάτη μόνο μετρώνται."
 
 msgid "Ready"
 msgstr "Έτοιμο"
@@ -14658,6 +14715,9 @@ msgstr "Αφαιρέθηκε κλειδί ασφαλείας"
 
 msgid "See the comment in the admin"
 msgstr "Δείτε το σχόλιο στη διαχείριση"
+
+msgid "See what an order can move to"
+msgstr "Δείτε πού μπορεί να περάσει μια παραγγελία"
 
 msgid "Seed product"
 msgstr "Προϊόν αναφοράς"
@@ -16914,6 +16974,9 @@ msgstr "Το αναγνωριστικό του OAuth client της εφαρμο�
 msgid "The id of the AI app's OAuth client."
 msgstr "Το αναγνωριστικό του OAuth client της εφαρμογής AI."
 
+msgid "The id of the order, as list_orders gives."
+msgstr "Το αναγνωριστικό της παραγγελίας, όπως το δίνει το list_orders."
+
 msgid "The id of the post to change."
 msgstr "Το αναγνωριστικό του άρθρου που θα αλλάξει."
 
@@ -16922,6 +16985,12 @@ msgstr "Το αναγνωριστικό του άρθρου που θα διαβ
 
 msgid "The id of the post's category."
 msgstr "Το αναγνωριστικό της κατηγορίας του άρθρου."
+
+msgid "The id of the product to read, as list_products gives."
+msgstr "Το αναγνωριστικό του προϊόντος προς ανάγνωση, όπως το δίνει το list_products."
+
+msgid "The id of the promotion to read."
+msgstr "Το αναγνωριστικό της προσφοράς προς ανάγνωση."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "Το αναγνωριστικό της εμφάνισης με το οποίο καταγράφηκε το συμβάν."
@@ -22705,6 +22774,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Random token carried by the download URL."
 #~ msgstr "Τυχαίο token που φέρει το URL λήψης."
+
+#~ msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+#~ msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, την τιμή χωρίς ΦΠΑ, την τιμή που πληρώνει ο πελάτης, το απόθεμα, αν πωλείται και τις φωτογραφίες του."
 
 #~ msgid "Ready Status"
 #~ msgstr "Κατάσταση Ετοιμότητας"

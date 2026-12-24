@@ -1,12 +1,26 @@
 """The actions on offer: every area's, in one explicit tuple.
 
-An area adds its module's ``ACTIONS`` here with its first write. Kept out
-of ``registry`` because an area imports ``Action`` from it.
+An area adds its module's ``ACTIONS`` here with its first write or read.
+Kept out of ``registry`` because an area imports ``Action`` from it.
 """
 
 from __future__ import annotations
 
-from agent.actions import blog
+from agent.actions import (
+    blog,
+    blog_reads,
+    catalog_reads,
+    order_reads,
+    promotion_reads,
+)
 from agent.actions.registry import Registry
 
-REGISTRY = Registry((*blog.ACTIONS,))
+REGISTRY = Registry(
+    (
+        *blog.ACTIONS,
+        *blog_reads.ACTIONS,
+        *catalog_reads.ACTIONS,
+        *order_reads.ACTIONS,
+        *promotion_reads.ACTIONS,
+    )
+)

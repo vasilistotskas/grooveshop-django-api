@@ -22,7 +22,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework import status
 
-from agent.actions.blog import UpdatePostInputSerializer
+from agent.actions.blog import ACTIONS, UpdatePostInputSerializer
 from agent.models import AgentChange
 from agent.staff import (
     SCOPE_STAFF_BLOG_READ,
@@ -43,6 +43,7 @@ GET = "get_post"
 CREATE = "create_post"
 UPDATE = "update_draft_post"
 UPDATE_LIVE = "update_published_post"
+BLOG_ACTIONS = frozenset(action.name for action in ACTIONS)
 
 TEXTS = {
     "el": {
@@ -72,7 +73,12 @@ class BlogActionTestCase(StaffAgentTestCase):
     def _catalogue(self) -> list[str]:
         response = self.client.get(reverse("agent-staff-actions"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        return [entry["name"] for entry in response.data["actions"]]
+        # The blog's own actions: the other areas have tests of their own.
+        return [
+            entry["name"]
+            for entry in response.data["actions"]
+            if entry["name"] in BLOG_ACTIONS
+        ]
 
     def _draft(self, **fields: Any) -> BlogPost:
         return BlogPostFactory.create(is_published=False, **fields)
@@ -88,6 +94,8 @@ class CatalogueTests(BlogActionTestCase):
         response = self.client.get(reverse("agent-staff-actions"))
 
         for entry in response.json()["actions"]:
+            if entry["name"] not in BLOG_ACTIONS:
+                continue
             reads = entry["name"] in (LIST, GET)
             self.assertEqual(
                 entry["tier"], "b" if entry["name"] == UPDATE_LIVE else "a"

@@ -8,8 +8,9 @@ Django-only change. An action either writes or, if it only finds data, reads
 (`Action.read_only`).
 
 Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
-`run.py`, `proposals.py`, `views.py`, `serializers.py`, `inputs.py`, and
-one module per area, `blog.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
+`run.py`, `proposals.py`, `views.py`, `serializers.py`, `inputs.py`,
+`paging.py`, `names.py`, and the area modules: `blog.py`, `blog_reads.py`,
+`catalog_reads.py`, `order_reads.py`, `promotion_reads.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
 its admin in `src/agent/admin.py` (the page of a proposal
 in `src/agent/proposal_page.py`), `role_has_permission` in
 `src/agent/staff.py` and `StaffAgentWriteThrottle` in
@@ -117,7 +118,7 @@ scope's own permission lies in its area.
 
 The read scopes the writes lean on, `admin:blog:read` (`blog.view_blogpost`)
 and `admin:promotions:read` (`promotion.view_promotion`), are declared with
-them; their reads are read actions, the blog's above (django#988); #992 and #993 add the rest.
+them, and their reads are read actions (below).
 
 Every area's scopes are declared at once, ahead of their actions
 (`src/tenant/migrations/0085_staff_clients_action_scopes.py` widens the
@@ -194,10 +195,38 @@ call the builder's own staff routes.
 
   | Action | What it does |
   |---|---|
-  | `list_posts` | `{count, results}` of posts, most recently changed first: id, slug, title, `state` (`draft`, `scheduled` or `published`), category, dates. Inputs: `state`, `search` (title or address, at most `SEARCH_MAX_LENGTH` characters), `limit` (at most `STAFF_AGENT_LIST_LIMIT`), `offset` (at most `OFFSET_MAX`). |
+  | `list_posts` | `{count, results}` of posts, most recently changed first: id, slug, title, `state` (`draft`, `scheduled` or `published`), category, dates. Inputs: `state`, `search` (title or address, at most `SEARCH_MAX_LENGTH` characters), and the paging every list read takes (below). |
   | `get_post` | One post: the same fields plus the texts of every language, tags and the cover path. An unknown id is a 400 on `post`, as for a write. |
 
-  Categories and tags arrive with django#993.
+  A post's category and tags are ids from `list_blog_categories` and
+  `list_blog_tags`, below.
+
+### The ids the writes take, and one object in full
+
+Read actions, run at `POST .../actions/<name>/read`. An area's reads need its
+store feature; orders have none. A name per language is
+`translations: {"el": {...}, "en": {...}}`, the shape the writes take.
+
+**Paging** (`paging.py`): every list takes `limit` (at most
+`STAFF_AGENT_LIST_LIMIT`, its default) and `offset` (at most `OFFSET_MAX`)
+and answers `{count, results}`.
+
+| Action | Scope, permission, feature | What it answers |
+|---|---|---|
+| `list_blog_categories` | `admin:blog:read`, `blog.view_blogcategory`, `blog` | The tree: `id`, `parentId`, names. |
+| `list_blog_tags` | `admin:blog:read`, `blog.view_blogtag`, `blog` | The active tags: `id`, names. |
+| `list_product_categories` | `admin:catalog:read`, `product.view_product`, `catalogue` | The tree, hidden ones included: `id`, `parentId`, `active` (its own switch), names. |
+| `list_product_tags` | the same | `id`, `active`, labels. |
+| `list_brands` | the same | `id`, `name`. |
+| `list_vat_rates` | the same | `id`, `value` (percent). |
+| `get_product` | the same | Texts, ids (`category`, `brand`, `tags`, `vat`), `sku`, `slug`, `gtin`, `mpn`, `price` (before VAT), `discountPercent`, `finalPrice` (with VAT and the discount), `effectivePrice` (an automatic promotion included; null until computed), `stock`, `active`, `imagePaths`. Never the cost price (`product.manage_cost_price` is the owner's). A deleted product is a 400 on `product`. |
+| `get_order_next_statuses` | `admin:orders:read`, `order.view_order` | `status` and `nextStatuses`: the moves `ALLOWED_TRANSITIONS` (`order.lifecycle.service`) admits, kept to processing, shipped, delivered and completed. |
+| `list_promotions` | `admin:promotions:read`, `promotion.view_promotion`, `promotions` | Newest first: name, `state` (draft, scheduled, live or ended: `Promotion.state`), benefit, scope, window. |
+| `get_promotion` | the same | All of the above, the description, the products and categories it names and excludes (each list as `{ids, count}`, at most `STAFF_AGENT_LIST_LIMIT` ids, deleted products left out), its conditions and limits, and the newest coupon codes no customer is named on (at most `STAFF_AGENT_LIST_LIMIT`, with `codeCount`). A personal code is only counted (`personalCodeCount`). |
+
+A registry read takes a permission of its scope's own app only, so tags and
+VAT rates are read under `product.view_product`. A name never repeats one of
+the gateway's own tools, which would leave the action out.
 
 ## Scopes are fixed at consent
 

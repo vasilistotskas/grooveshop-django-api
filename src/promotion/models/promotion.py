@@ -12,7 +12,12 @@ from parler.fields import TranslationsForeignKey
 from parler.models import TranslatableModel, TranslatedFieldsModel
 
 from core.models import TimeStampMixinModel, UUIDModel
-from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.enum import (
+    BenefitType,
+    PromotionState,
+    PromotionTrigger,
+    TargetScope,
+)
 from promotion.managers.promotion import PromotionManager
 
 
@@ -278,14 +283,21 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
             )
 
     @property
-    def is_live(self) -> bool:
-        """Active and inside the schedule window right now."""
+    def state(self) -> PromotionState:
+        """Switched off is a draft; switched on, its window decides."""
         if not self.is_active:
-            return False
+            return PromotionState.DRAFT
         now = timezone.now()
         if self.starts_at and self.starts_at > now:
-            return False
-        return not (self.ends_at and self.ends_at <= now)
+            return PromotionState.SCHEDULED
+        if self.ends_at and self.ends_at <= now:
+            return PromotionState.ENDED
+        return PromotionState.LIVE
+
+    @property
+    def is_live(self) -> bool:
+        """Active and inside the schedule window right now."""
+        return self.state == PromotionState.LIVE
 
 
 class PromotionTranslation(TranslatedFieldsModel):

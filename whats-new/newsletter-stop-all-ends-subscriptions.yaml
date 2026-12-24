@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Η διαγραφή από όλα τα email marketing τερματίζει και τις συνδρομές επισκεπτών
+  body: Όποιος πατήσει διαγραφή από όλα τα email marketing εμφανίζεται πλέον ως μη εγγεγραμμένος και στις συνδρομές, ακόμη κι αν δεν έχει λογαριασμό. Έτσι μπορεί αργότερα να εγγραφεί ξανά από τη φόρμα του newsletter.
+en:
+  title: Unsubscribing from all marketing email also ends guest subscriptions
+  body: A person who unsubscribes from all marketing email now shows as unsubscribed in Subscriptions too, also without an account. They can then sign up again later from the newsletter form.

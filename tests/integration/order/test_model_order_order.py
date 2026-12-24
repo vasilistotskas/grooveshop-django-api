@@ -5,6 +5,7 @@ from django.conf import settings
 from django.test import TestCase
 from djmoney.money import Money
 
+from country.address import NO_STREET_NUMBER
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from product.factories.product import ProductFactory
@@ -60,6 +61,11 @@ class OrderModelTestCase(TestCase):
         self.assertEqual(
             self.order.full_address, "Main St 4, 3rd floor, 10001 New York"
         )
+
+    def test_full_address_leaves_out_the_words_for_no_number(self):
+        self.order.street_number = NO_STREET_NUMBER
+
+        self.assertEqual(self.order.full_address, "Main St, 10001 New York")
 
     def test_str_representation(self):
         self.assertEqual(str(self.order), f"Order {self.order.id} - John Doe")

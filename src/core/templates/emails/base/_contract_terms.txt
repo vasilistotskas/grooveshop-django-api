@@ -21,7 +21,10 @@
 {% endif %}{% trans "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods." %}
 {% if form_attached or terms_attached %}
 {% if form_attached and terms_attached %}{% trans "Attached to this email: the model withdrawal form and the terms of use your order was placed under." %}{% elif form_attached %}{% trans "Attached to this email: the model withdrawal form." %}{% elif terms_attached %}{% trans "Attached to this email: the terms of use your order was placed under." %}{% endif %}
-{% endif %}{% if seller_lines %}
+{% endif %}
+{% trans "LEGAL GUARANTEE" %}
+{% trans "The goods of your order are covered by the legal guarantee of conformity, for at least two years." %}{% if notice_attached %} {% trans "The official European Union notice of the legal guarantee is attached to this email." %}{% endif %}
+{% if seller_lines %}
 {% trans "SELLER" %}
 {% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}
 {% endfor %}{% endif %}

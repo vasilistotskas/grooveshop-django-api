@@ -377,3 +377,23 @@ def test_a_merge_keeps_the_confirmed_one_of_two_active_rows():
     claim_guest_subscriptions(user, ADDRESS)
 
     assert UserSubscription.objects.get().confirmed_at is not None
+
+
+@pytest.mark.parametrize(
+    "source", [EmailOptOut.Source.LINK, EmailOptOut.Source.STAFF]
+)
+def test_no_confirmation_goes_to_a_new_address_that_refused(
+    source, campaign, open_email_gates
+):
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    row = UserSubscriptionFactory(
+        user=user, topic=_topic(requires_confirmation=True)
+    )
+    optout.opt_out(NEW, EVERY_MARKETING_TYPE, source=source)
+
+    user.email = NEW
+    user.save(update_fields=["email"])
+
+    row.refresh_from_db()
+    assert row.status == Status.PENDING
+    assert mail.outbox == []

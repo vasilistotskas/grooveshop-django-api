@@ -72,7 +72,7 @@ to confirm (`needs_asking`), as for a refused one.
 | Hard bounce | suppression | stays | stays; gets nothing | stays |
 | Staff resends the confirmation | - | a new link; the old one is dead. Nothing for an address that stopped all | nothing | nothing |
 | Account verifies its address, then changes it | - | follows the account | follows the account; its refusals go along | follows |
-| Account's address changes unproven (staff, a sign-up's correction) | - | a new link to the new address; the old one is dead | a topic that needs the click: PENDING, a new link to the new address. Else follows | follows |
+| Account's address changes unproven (staff, a sign-up's correction) | - | a new link to the new address; the old one is dead. No mail where the new address refused the topic's mail | a topic that needs the click: PENDING, a new link to the new address, no mail where it refused. Else follows | follows |
 | Topic: an account or system one is made a campaign one | - | refused while it has subscribers | refused while it has subscribers | refused while it has subscribers |
 | Topic: "requires confirmation" unticked | - | stays | refused while a row is unconfirmed | stays |
 | Topic deactivated | - | stays | stays; nothing is sent for it | stays |

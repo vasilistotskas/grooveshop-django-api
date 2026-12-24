@@ -420,10 +420,16 @@ def ask_again_at_new_address(account_pk: int) -> None:
         )
         .order_by("pk")
     )
+    address = UserAccount.objects.values_list("email", flat=True).get(
+        pk=account_pk
+    )
     for row in rows:
         row.arm_confirmation()
         row.save()
-        dispatch_confirmation(row)
+        # A mail nobody asked for, whose click would lift the refusal: none
+        # goes to an address that refused this topic's mail.
+        if not _refused(row.topic, address):
+            dispatch_confirmation(row)
 
 
 @dataclass(frozen=True)

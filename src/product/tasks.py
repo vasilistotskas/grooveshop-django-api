@@ -133,33 +133,47 @@ def _shown(price: Decimal, language: str) -> str:
         return str(Money(price, settings.DEFAULT_CURRENCY))
 
 
-def _prior_price(product: Product, new_price: Decimal) -> Decimal | None:
-    """The old price a message about *new_price* may name, or ``None``: the
-    recorded one, while *new_price* is still the product's price."""
+def _said_of_price(
+    product: Product, new_price: Decimal
+) -> tuple[Decimal | None, bool]:
+    """The old price a message about *new_price* may name, or ``None``, and
+    whether a promotion is in *new_price*, which ends as the merchant's own
+    price does not. Neither once the product has another price."""
     if product.effective_price != new_price:
-        return None
-    return product.announced_prior_price
+        return None, False
+    return (
+        product.announced_prior_price,
+        new_price < product.final_price.amount,
+    )
+
+
+_OFFER_EN = "The price includes an offer that runs now and can end."
+_OFFER_EL = "Η τιμή περιλαμβάνει προσφορά που ισχύει τώρα και μπορεί να λήξει."
 
 
 def _price_drop_texts(
-    name: str, new_price: Decimal, prior_price: Decimal | None
+    name: str, new_price: Decimal, prior_price: Decimal | None, offer: bool
 ) -> dict[str, dict[str, str]]:
     """The favourites notification in each language. It announces a reduction
     only with its prior price (Directive 98/6/EC, art. 6a); without one it
-    names the new price alone."""
+    names the new price alone. With *offer* it says the price can end."""
+    offer_en = f"{_OFFER_EN} " if offer else ""
+    offer_el = f"{_OFFER_EL} " if offer else ""
     new_en, new_el = _shown(new_price, "en"), _shown(new_price, "el")
     if prior_price is None:
         return {
             "en": {
                 "title": "New Price",
                 "message": (
-                    f"The price of {name} is now {new_en}. Check it out now!"
+                    f"The price of {name} is now {new_en}. {offer_en}"
+                    "Check it out now!"
                 ),
             },
             "el": {
                 "title": "Νέα Τιμή",
                 "message": (
-                    f"Η τιμή του {name} είναι τώρα {new_el}. Δείτε το τώρα!"
+                    f"Η τιμή του {name} είναι τώρα {new_el}. {offer_el}"
+                    "Δείτε το τώρα!"
                 ),
             },
         }
@@ -169,14 +183,14 @@ def _price_drop_texts(
             "title": "Price Drop!",
             "message": (
                 f"The price of {name} has dropped from {old_en} to {new_en}. "
-                "Check it out now!"
+                f"{offer_en}Check it out now!"
             ),
         },
         "el": {
             "title": "Μείωση Τιμής!",
             "message": (
                 f"Η τιμή του {name} μειώθηκε από {old_el} σε {new_el}. "
-                "Δείτε το τώρα!"
+                f"{offer_el}Δείτε το τώρα!"
             ),
         },
     }
@@ -220,7 +234,7 @@ def send_price_drop_notifications(product_id: int, new_price: float) -> dict:
     # Plain text — see restock task above for rationale.
     price = Decimal(str(new_price))
     texts = _price_drop_texts(
-        instance_name, price, _prior_price(product, price)
+        instance_name, price, *_said_of_price(product, price)
     )
 
     notified = 0
@@ -441,7 +455,7 @@ def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
         return {"status": "skipped", "reason": "product_not_found"}
 
     price = Decimal(str(new_price))
-    prior_price = _prior_price(product, price)
+    prior_price, offer = _said_of_price(product, price)
     alerts = ProductAlert.objects.filter(
         product_id=product_id,
         kind=ProductAlertKind.PRICE_DROP,
@@ -455,7 +469,7 @@ def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
         _with_product(alerts, product),
         type_key="product.price_drop_alert",
         wrap=lambda alert: PriceDrop(
-            alert=alert, new_price=price, prior_price=prior_price
+            alert=alert, new_price=price, prior_price=prior_price, offer=offer
         ),
     )
     if sent is None:

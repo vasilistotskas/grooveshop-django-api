@@ -19,6 +19,7 @@ change a price field: it would skip all of the above.
 
 from __future__ import annotations
 
+import copy
 import logging
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
@@ -46,6 +47,7 @@ from product.pricing.evaluation import (
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
 from promotion.offers import load_price_reducing_promotions
+lazy from product import news
 lazy from product import signals as product_signals
 
 logger = logging.getLogger(__name__)
@@ -85,8 +87,12 @@ class PricePlan:
     close_spell_id: int | None
     #: The price of the spell to open; ``None`` when it did not change.
     open_price: Decimal | None
-    #: What a customer paid until now, when that changed.
-    replaced_price: Decimal | None
+    #: The product's own price: with VAT and its markdown, no promotion.
+    own_price: Decimal
+    #: ``effective_price`` had the save changed no price field: the same
+    #: promotions, so the difference is the merchant's. ``None`` for a new
+    #: product and outside a save.
+    price_before: Decimal | None = None
 
     @property
     def derived_changed(self) -> bool:
@@ -182,10 +188,8 @@ def _plan(
     had_history = bool(spells)
     close_spell_id: int | None = None
     open_price: Decimal | None = None
-    replaced_price: Decimal | None = None
     if not spells or spells[-1].price != effective:
         if spells:
-            replaced_price = spells[-1].price
             spells[-1] = replace(spells[-1], valid_to=now)
             close_spell_id = history.open_spell_id if history else None
         spells.append(PriceSpell(effective, now, None))
@@ -214,12 +218,37 @@ def _plan(
         reduction_started_at=verdict.started_at if verdict else None,
         close_spell_id=close_spell_id,
         open_price=open_price,
-        replaced_price=replaced_price,
+        own_price=product.final_price.amount,
+    )
+
+
+def stored_product(product: Product) -> Product | None:
+    """*product* as the database has it, or ``None`` for a new one."""
+    if product.pk is None:
+        return None
+    return (
+        Product._base_manager.select_related("vat")
+        .filter(pk=product.pk)
+        .first()
+    )
+
+
+def _at_the_price_of(product: Product, stored: Product) -> Product:
+    """An unsaved stand-in for *product* with the price fields of *stored*:
+    what the promotions read of a product, and nothing else."""
+    return Product(
+        pk=product.pk,
+        category_id=product.category_id,
+        price=stored.price,
+        discount_percent=stored.discount_percent,
+        vat=stored.vat,
     )
 
 
 def plan_for_save(
-    product: Product, update_fields: Collection[str] | None = None
+    product: Product,
+    stored: Product | None,
+    update_fields: Collection[str] | None = None,
 ) -> PricePlan:
     """Plan a product's records before it is saved, and set its columns.
 
@@ -233,27 +262,29 @@ def plan_for_save(
     the same statement; ``record_spells`` writes the spells once it has a pk.
 
     With ``update_fields`` only those fields are persisted, so the plan is
-    built from the stored row with just those fields taken from the
-    instance: an unsaved price on the instance is not a price anyone pays.
+    built from *stored*, the row as it is (``stored_product``), with just
+    those fields taken from the instance: an unsaved price on the instance is
+    not a price anyone pays.
     """
     now = timezone.now()
     history = None
     subject = product
     if product.pk is not None:
         history = _load_histories([product.pk], now).get(product.pk)
-        if update_fields is not None:
-            subject = (
-                Product._base_manager.select_related("vat")
-                .filter(pk=product.pk)
-                .first()
-                or product
-            )
+        if update_fields is not None and stored is not None:
+            subject = copy.copy(stored)
             for name in PRICE_FIELDS.intersection(update_fields):
                 if name != "vat":
                     setattr(subject, name, getattr(product, name))
             if "vat" in update_fields:
                 subject.vat = product.vat
-    plan = _plan(subject, history, load_price_reducing_promotions(), now)
+    promotions = load_price_reducing_promotions()
+    plan = _plan(subject, history, promotions, now)
+    if stored is not None:
+        before = _at_the_price_of(subject, stored)
+        plan.price_before = before.final_price.amount - _promotion_discount(
+            before, promotions
+        )
     plan.product = product
     plan.apply_to_product()
     return plan
@@ -278,17 +309,47 @@ def record_spells(plans: Iterable[PricePlan]) -> None:
     )
 
 
-def signal_lower_price(plan: PricePlan) -> None:
-    """Send ``product_price_lowered`` when the save lowered what a customer
-    pays: *new_price* is the one recorded and shown (``effective_price``), so
-    a message never does its own arithmetic. The price it replaced is not
-    sent: the only old price a message names is ``announced_prior_price``."""
-    old, new = plan.replaced_price, plan.open_price
-    if old is None or new is None or new >= old:
+def tell_shoppers(
+    plan: PricePlan,
+    stored: Product | None,
+    move: news.SaleMove | None,
+    update_fields: Collection[str] | None,
+) -> None:
+    """Send ``product_price_lowered``, and ``product_back_in_stock`` for a
+    product that returns to sale, when the save just made is news to shoppers
+    (the table in ``docs/product-pricing.md``). A restock while it is on sale
+    is told by the history receiver, which every stock save reaches.
+
+    *new_price* is the price recorded and shown (``effective_price``), so a
+    message never does its own arithmetic. The price it replaced is not sent:
+    the only old price a message names is ``announced_prior_price``."""
+    product = plan.product
+    if stored is None:
         return
-    product_signals.product_price_lowered.send(
-        sender=Product, instance=plan.product, new_price=new
-    )
+    lower_price: Decimal | None = None
+    if move is news.SaleMove.RETURNED:
+        due = news.return_news(
+            stored,
+            paid=plan.effective_price,
+            own_price=plan.own_price,
+            stock=news.saved_value(product, stored, "stock", update_fields),
+        )
+        lower_price = due.lower_price
+        if due.back_in_stock:
+            product_signals.product_back_in_stock.send(
+                sender=Product, instance=product
+            )
+    elif (
+        move is None
+        and stored.is_purchasable
+        and plan.price_before is not None
+        and plan.effective_price < plan.price_before
+    ):
+        lower_price = plan.effective_price
+    if lower_price is not None:
+        product_signals.product_price_lowered.send(
+            sender=Product, instance=product, new_price=lower_price
+        )
 
 
 def sync_product_prices(

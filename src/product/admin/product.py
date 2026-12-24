@@ -69,6 +69,7 @@ from product.models.image import ProductImage
 from product.models.product import (
     COST_PRICE_FIELDS,
     COST_PRICE_PERMISSION,
+    OFF_SALE_FIELDS,
     Product,
 )
 from product.services import ProductDuplicationError, ProductService
@@ -343,10 +344,12 @@ class ProductAdmin(
         ),
     )
 
-    # The cost price never reaches a file an ADMIN can download.
-    export_exclude_fields = ExportActionMixin.export_exclude_fields | set(
-        COST_PRICE_FIELDS
-    )
+    # The cost price never reaches a file an ADMIN can download; what shoppers
+    # saw last is bookkeeping nobody reads.
+    export_exclude_fields = ExportActionMixin.export_exclude_fields | {
+        *COST_PRICE_FIELDS,
+        *OFF_SALE_FIELDS,
+    }
 
     def get_fieldsets(self, request, obj=None):
         """The cost price sits under the price, for the OWNER only.

@@ -1,32 +1,39 @@
-"""What is new for shoppers about a product that goes on sale again.
+"""What shoppers are told when a product goes on sale again.
 
 Shoppers who saved a product, or set an alert on it, are told of a lower
 price and of a restock only while they can open it. What changed while it was
-not on sale is due when it returns: it is compared with what they last saw,
-read from the product's history and its price records.
+off sale is due when it returns, against what they saw last. The save that
+takes a product off sale keeps that on the row (``OFF_SALE_FIELDS``): a
+promotion moves the price without saving the product and the history is
+purged after a year, so neither can answer it later.
 
-The history is kept for a year, so a product off sale for longer returns
-without a message, as one that was never on sale does.
+The cases are the table in ``docs/product-pricing.md``.
 """
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from decimal import Decimal
+from enum import Enum, auto
 from typing import Any
 
-from product.models.price_spell import ProductPriceSpell
 from product.models.product import Product
 from product.pricing.service import price_paid
 
-#: The columns of a history row that make its price.
-_PRICE_COLUMNS = ("price", "discount_percent", "vat_id")
+#: Product fields whose change can put it on sale or take it off
+#: (``Product.is_purchasable``).
+SALE_FIELDS = frozenset({"active", "is_deleted"})
+
+
+class SaleMove(Enum):
+    LEFT = auto()
+    RETURNED = auto()
 
 
 @dataclass(frozen=True, slots=True)
 class ReturnNews:
-    #: What a customer pays now, when that is less than when shoppers last
-    #: saw it.
+    #: What a customer pays now, when shoppers are to be told of it.
     lower_price: Decimal | None
     #: It was sold out when shoppers last saw it, and has stock now.
     back_in_stock: bool
@@ -38,53 +45,89 @@ def on_sale(record: Any) -> bool:
     return record.active and not record.is_deleted
 
 
-def returned_with_last_save(product: Product) -> bool:
-    """Whether the save just made put *product* on sale."""
-    last, *before = product.history.order_by("-history_id")[:2]
-    return on_sale(last) and bool(before) and not on_sale(before[0])
+def touches_sale(update_fields: Collection[str] | None) -> bool:
+    """Whether a ``save(update_fields=...)`` can move it on or off sale."""
+    return update_fields is None or not SALE_FIELDS.isdisjoint(update_fields)
 
 
-def return_news(product: Product, *, before: int | None = None) -> ReturnNews:
-    """What is new about *product*, on sale now or about to be, since
-    shoppers last saw it. *before* is the id of the history row that put it
-    on sale, when that is saved already."""
-    rows = product.history.all()
-    if before is not None:
-        rows = rows.filter(history_id__lt=before)
-    seen = (
-        rows.filter(active=True, is_deleted=False)
-        .order_by("-history_id")
-        .first()
-    )
-    if seen is None:
-        return ReturnNews(None, False)
-    now = price_paid(product)
-    old = _price_last_seen(rows, seen)
-    return ReturnNews(
-        lower_price=now if old is not None and now < old else None,
-        back_in_stock=seen.stock <= 0 < product.stock,
-    )
+def saved_value(
+    product: Product,
+    stored: Product,
+    name: str,
+    update_fields: Collection[str] | None,
+) -> Any:
+    """The value of *name* once *product* is saved with *update_fields*."""
+    written = update_fields is None or name in update_fields
+    return getattr(product if written else stored, name)
 
 
-def _price_last_seen(rows: Any, seen: Any) -> Decimal | None:
-    """What a customer paid as the product went off sale, after *seen*, the
-    last of its history *rows* that has it on sale."""
-    off = rows.filter(history_id__gt=seen.history_id).order_by("history_id")
-    off_sale = off.first()
-    if off_sale is None:
+def sale_move(
+    product: Product,
+    stored: Product | None,
+    update_fields: Collection[str] | None,
+) -> SaleMove | None:
+    """What saving *product* over *stored* does to its being on sale. A new
+    product does neither: nobody saw it before."""
+    if stored is None:
         return None
-    # The save that took it off sale may have changed its price as well,
-    # and nobody saw that one.
-    repriced = any(
-        getattr(seen, name) != getattr(off_sale, name)
-        for name in _PRICE_COLUMNS
+    on = saved_value(product, stored, "active", update_fields) and not (
+        saved_value(product, stored, "is_deleted", update_fields)
     )
-    until = seen.history_date if repriced else off_sale.history_date
-    return (
-        ProductPriceSpell.objects.filter(
-            product_id=seen.id, valid_from__lte=until
+    if on == stored.is_purchasable:
+        return None
+    return SaleMove.RETURNED if on else SaleMove.LEFT
+
+
+def keep_last_seen(
+    product: Product, stored: Product | None, move: SaleMove | None
+) -> None:
+    """Set on *product* what shoppers saw last, as its save must leave it:
+    taken from *stored* as it goes off sale, since that save may change the
+    price and the stock too; empty once it is back."""
+    if stored is None or move is SaleMove.RETURNED:
+        last = (None, None, None)
+    elif move is SaleMove.LEFT:
+        last = (price_paid(stored), stored.final_price.amount, stored.stock)
+    else:
+        last = (
+            stored.off_sale_price,
+            stored.off_sale_own_price,
+            stored.off_sale_stock,
         )
-        .order_by("-valid_from")
-        .values_list("price", flat=True)
-        .first()
+    (
+        product.off_sale_price,
+        product.off_sale_own_price,
+        product.off_sale_stock,
+    ) = last
+
+
+def return_news(
+    stored: Product, *, paid: Decimal, own_price: Decimal, stock: int
+) -> ReturnNews:
+    """What is new for shoppers as *stored*, off sale, returns at *paid*,
+    with its own price (no promotion) at *own_price* and *stock* units.
+
+    Both prices must be lower: *paid* alone falls when a promotion started
+    meanwhile, *own_price* alone when one ended.
+    """
+    last_paid, last_own = stored.off_sale_price, stored.off_sale_own_price
+    lower = (
+        last_paid is not None
+        and last_own is not None
+        and paid < last_paid
+        and own_price < last_own
+    )
+    return ReturnNews(
+        lower_price=paid if lower else None,
+        back_in_stock=stored.off_sale_stock == 0 and stock > 0,
+    )
+
+
+def news_if_returned(product: Product) -> ReturnNews:
+    """What putting *product*, saved and off sale, on sale now would tell."""
+    return return_news(
+        product,
+        paid=price_paid(product),
+        own_price=product.final_price.amount,
+        stock=product.stock,
     )

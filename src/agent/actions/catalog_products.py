@@ -49,7 +49,7 @@ from order.enum.stock_log_reason import StockLogReason
 from order.inventory.stock import StockManager
 from product.models.image import ProductImage
 from product.models.product import Product
-from product.news import return_news
+from product.news import news_if_returned
 from product.pricing.service import price_paid
 from tag.models.tag import Tag
 from tag.models.tagged_item import TaggedItem
@@ -365,7 +365,7 @@ def active_effects(data: dict[str, Any]) -> list[StrOrPromise]:
     product = data["product"]
     if not data["active"] or product.active:
         return []
-    news = return_news(product)
+    news = news_if_returned(product)
     return [
         *([] if news.lower_price is None else [_TOLD_OF_LOWER_PRICE]),
         *([_TOLD_OF_RESTOCK] if news.back_in_stock else []),

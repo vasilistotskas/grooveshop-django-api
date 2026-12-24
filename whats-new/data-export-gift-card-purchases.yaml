@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: admin
+feature: gift_cards
+el:
+  title: Οι αγορές δωροκαρτών στην εξαγωγή δεδομένων πελάτη
+  body: Η εξαγωγή προσωπικών δεδομένων ενός πελάτη περιλαμβάνει πλέον τις δωροκάρτες που αγόρασε.
+en:
+  title: Gift card purchases in a customer's data export
+  body: A customer's personal data export now includes the gift cards they bought.

@@ -40,6 +40,13 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## Gift card purchases in the export
+
+`gift_card_purchases` lists the gift cards the subject bought: the account's
+purchases, and the guest purchases made with one of its verified addresses
+(`giftcard.privacy.export_purchases`). Each carries the amount, the status, who
+it was for, the message and when. A gift card's code is not in it.
+
 ## The profile photo in the export
 
 The bundle is one JSON file, so the photo is inside it: `profile.photo` holds

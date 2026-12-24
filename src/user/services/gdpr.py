@@ -52,6 +52,7 @@ from cart.models.checkout_visit import (
 from contact.models import Contact
 from emails import optout
 from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.privacy import export_purchases
 from loyalty.models import (
     PointsTransaction,
     Referral,
@@ -570,6 +571,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "profile": profile,
         "addresses": addresses,
         "orders": orders,
+        "gift_card_purchases": export_purchases(user, _verified_emails(user)),
         "favourites": favourites,
         "reviews": reviews,
         "blog_comments": blog_comments,

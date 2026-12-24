@@ -164,7 +164,7 @@ def test_a_stored_search_bar_upgrades_into_a_document_its_catalogue_accepts():
 
 
 def test_a_stored_contact_panel_upgrades_into_a_document_its_catalogue_accepts():
-    catalogue = real_catalogue("ekfyseosfyteias")
+    catalogue = real_catalogue("default")
     data = {
         "sections": {
             "contact": {

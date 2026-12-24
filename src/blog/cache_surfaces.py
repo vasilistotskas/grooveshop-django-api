@@ -50,6 +50,8 @@ SURFACES = (
             # A part's page names its series and its neighbours.
             "blog.BlogSeries",
             "blog.BlogSeriesTranslation",
+            "blog.BlogQuizQuestion",
+            "blog.BlogQuizQuestionTranslation",
             "blog.BlogCategory",
             "blog.BlogCategoryTranslation",
             "blog.BlogAuthor",

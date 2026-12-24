@@ -34,7 +34,7 @@ from builder.models import BuilderScheduledPublish
 from builder.services import drafts
 from builder.storefront import clear_catalogue_cache
 from emails.send import send_email
-from giftcard.emails import GiftCardReversal
+from giftcard.emails import GiftCardReversal, GiftCardReversalReason
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.services import GiftCardService
@@ -330,7 +330,9 @@ class TestGiftCardAlerts:
 
         send_email(
             "ops.gift_card_reversal",
-            GiftCardReversal(purchase, unrecovered=Decimal("20.00")),
+            GiftCardReversal(
+                purchase, GiftCardReversalReason.LOST, Decimal("20.00")
+            ),
         )
 
         assert_sent("ops_gift_card_reversed", language)
@@ -338,7 +340,7 @@ class TestGiftCardAlerts:
     def test_disputed(self, language, purchase):
         mail.outbox.clear()
 
-        assert GiftCardService.alert_purchase_disputed(purchase, "dp_1")
+        assert GiftCardService.open_dispute(purchase, "dp_1")
 
         assert_sent("ops_gift_card_disputed", language)
 

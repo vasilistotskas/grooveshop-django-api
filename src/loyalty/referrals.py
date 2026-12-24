@@ -39,9 +39,8 @@ from core.utils.email import fold_mailbox
 from core.utils.tenant_urls import get_tenant_frontend_url
 from country.address import split_street_line
 from loyalty import descriptions
-from loyalty.enum import ReferralRefusal, TransactionType
+from loyalty.enum import ReferralRefusal
 from loyalty.models.referral import Referral, ReferralCode, ReferralReward
-from loyalty.models.transaction import PointsTransaction
 from loyalty.services import LoyaltyService, reversal_due
 from order.enum.status import OrderStatus
 from order.models.order import Order
@@ -254,12 +253,7 @@ def settle(friend_id: int) -> ReferralReward | None:
         (friend, friend_points, descriptions.REFERRAL_WELCOME),
     ):
         if account is not None and points:
-            PointsTransaction.objects.create(
-                user=account,
-                points=points,
-                transaction_type=TransactionType.BONUS,
-                description=description,
-            )
+            LoyaltyService.grant_bonus(account, points, description=description)
     logger.info(
         "Referral settled",
         extra={

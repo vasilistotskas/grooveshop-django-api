@@ -10,8 +10,10 @@ from agent.actions import (
     blog,
     blog_reads,
     catalog_reads,
+    catalog_taxonomy,
     order_reads,
     promotion_reads,
+    reviews,
 )
 from agent.actions.registry import Registry
 
@@ -20,7 +22,9 @@ REGISTRY = Registry(
         *blog.ACTIONS,
         *blog_reads.ACTIONS,
         *catalog_reads.ACTIONS,
+        *catalog_taxonomy.ACTIONS,
         *order_reads.ACTIONS,
         *promotion_reads.ACTIONS,
+        *reviews.ACTIONS,
     )
 )

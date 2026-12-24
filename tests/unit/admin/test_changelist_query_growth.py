@@ -34,6 +34,8 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from giftcard.factories import GiftCardPurchaseFactory
+from giftcard.models import GiftCardWithdrawal
 from loyalty.models import Referral, ReferralReward
 from order.factories.order import OrderFactory
 from order.models import (
@@ -140,6 +142,17 @@ def _withdrawal():
     return withdrawal
 
 
+def _gift_card_withdrawal():
+    purchase = GiftCardPurchaseFactory()
+    return GiftCardWithdrawal.objects.create(
+        purchase=purchase,
+        full_name="Maria Papadopoulou",
+        email=purchase.buyer_email,
+        card_was_active=True,
+        owed_at_submit=purchase.amount.amount,
+    )
+
+
 def _campaign():
     """A campaign on a topic of its own, so the topic column grows with it."""
     topic = __import__(
@@ -152,6 +165,7 @@ def _campaign():
 
 BUILDERS: dict[str, Callable[[], object]] = {
     "order.OrderWithdrawal": _withdrawal,
+    "giftcard.GiftCardWithdrawal": _gift_card_withdrawal,
     "newsletter.NewsletterCampaign": _campaign,
     "emails.EmailLog": lambda: __import__(
         "emails.models", fromlist=["EmailLog"]

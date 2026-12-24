@@ -8,7 +8,6 @@ and ``proposals.apply``, with the texts input tier B and C actions share.
 from __future__ import annotations
 
 import io
-import json
 import time
 from datetime import timedelta
 from typing import Any
@@ -36,9 +35,7 @@ from blog.factories.tag import BlogTagFactory
 from blog.models.post import BlogPost
 from blog.serializers.post import MAX_TAGS_PER_POST
 from builder.factories import MediaAssetFactory
-from tenant.enum import TenantMembershipRole
-from tests.utils.staff import stamp_platform_identity
-from tests.utils.staff_agent import StaffAgentTestCase
+from tests.utils.real_actions import RealActionsTestCase
 
 NAME = "update_published_post"
 OLD_TITLE = "Παλιός τίτλος"
@@ -51,12 +48,9 @@ def _png() -> bytes:
     return buffer.getvalue()
 
 
-class PublishedPostTestCase(StaffAgentTestCase):
+class PublishedPostTestCase(RealActionsTestCase):
     def setUp(self) -> None:
         super().setUp()
-        self.owner = self._member(TenantMembershipRole.OWNER)
-        self._bearer(self.owner)
-        self.approver = stamp_platform_identity(self.owner)
         self.category = BlogCategoryFactory()
         self.other_category = BlogCategoryFactory()
         self.tag, self.other_tag = BlogTagFactory.create_batch(2, active=True)
@@ -73,25 +67,11 @@ class PublishedPostTestCase(StaffAgentTestCase):
         post.save()
         return post
 
-    def _run(self, body: dict[str, Any], name: str = NAME) -> Any:
-        return self.client.post(
-            reverse("agent-staff-action-run", args=[name]),
-            data=json.dumps(body),
-            content_type="application/json",
-        )
-
     def _retitle(self, post: BlogPost | None = None) -> dict[str, Any]:
         return {
             "post": (post or self.post).pk,
             "translations": {"el": {"title": NEW_TITLE}},
         }
-
-    def _proposal(self, body: dict[str, Any]) -> AgentChange:
-        response = self._run(body)
-        self.assertEqual(
-            response.status_code, status.HTTP_202_ACCEPTED, response.content
-        )
-        return AgentChange.objects.get(pk=response.data["change"])
 
     def _text(self, name: str = "title", language: str = "el") -> Any:
         post = BlogPost.objects.get(pk=self.post.pk)
@@ -119,7 +99,7 @@ class ProposeAndApplyTests(PublishedPostTestCase):
         )
 
     def test_proposing_changes_nothing(self) -> None:
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
 
         self.assertEqual(self._text(), OLD_TITLE)
         self.assertEqual(change.state, ChangeState.PROPOSED)
@@ -135,6 +115,7 @@ class ProposeAndApplyTests(PublishedPostTestCase):
         self,
     ) -> None:
         change = self._proposal(
+            NAME,
             {
                 "post": self.post.pk,
                 "translations": {
@@ -143,7 +124,7 @@ class ProposeAndApplyTests(PublishedPostTestCase):
                 },
                 "category": self.other_category.pk,
                 "tags": [self.other_tag.pk],
-            }
+            },
         )
 
         proposals.apply(change.pk, self.approver)
@@ -170,7 +151,7 @@ class ProposeAndApplyTests(PublishedPostTestCase):
     def test_a_scheduled_post_is_changed_the_same_way(self) -> None:
         when = timezone.now() + timedelta(days=3)
         post = self._post(is_published=True, published_at=when)
-        change = self._proposal(self._retitle(post))
+        change = self._proposal(NAME, self._retitle(post))
 
         proposals.apply(change.pk, self.approver)
 
@@ -181,14 +162,14 @@ class ProposeAndApplyTests(PublishedPostTestCase):
     def test_a_draft_is_refused_and_nothing_is_proposed(self) -> None:
         draft = self._post(is_published=False)
 
-        response = self._run(self._retitle(draft))
+        response = self._run(NAME, self._retitle(draft))
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.json()["code"], "post_is_draft")
         self.assertFalse(AgentChange.objects.exists())
 
     def test_the_draft_action_still_refuses_the_published_post(self) -> None:
-        response = self._run(self._retitle(), "update_draft_post")
+        response = self._run("update_draft_post", self._retitle())
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(response.json()["code"], "post_is_published")
@@ -205,7 +186,7 @@ class StaleTests(PublishedPostTestCase):
         self.assertEqual(change.state, ChangeState.PROPOSED)
 
     def test_a_text_edited_since_is_not_overwritten(self) -> None:
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
         post = BlogPost.objects.get(pk=self.post.pk)
         post.set_current_language("el")
         post.title = "Από το διαχειριστικό"
@@ -216,7 +197,7 @@ class StaleTests(PublishedPostTestCase):
 
     def test_tags_changed_since_are_not_overwritten(self) -> None:
         change = self._proposal(
-            {"post": self.post.pk, "tags": [self.other_tag.pk]}
+            NAME, {"post": self.post.pk, "tags": [self.other_tag.pk]}
         )
         self.post.tags.set([])
 
@@ -225,7 +206,8 @@ class StaleTests(PublishedPostTestCase):
 
     def test_a_category_changed_since_is_not_overwritten(self) -> None:
         change = self._proposal(
-            {"post": self.post.pk, "category": self.other_category.pk}
+            NAME,
+            {"post": self.post.pk, "category": self.other_category.pk},
         )
         third = BlogCategoryFactory()
         BlogPost.objects.filter(pk=self.post.pk).update(category=third)
@@ -233,7 +215,7 @@ class StaleTests(PublishedPostTestCase):
         self._assert_refused(change, "proposal_stale")
 
     def test_a_level_changed_since_is_not_overwritten(self) -> None:
-        change = self._proposal({"post": self.post.pk, "level": 3})
+        change = self._proposal(NAME, {"post": self.post.pk, "level": 3})
         BlogPost.objects.filter(pk=self.post.pk).update(level=1)
 
         self._assert_refused(change, "proposal_stale")
@@ -242,7 +224,7 @@ class StaleTests(PublishedPostTestCase):
     def test_an_edit_of_what_the_proposal_leaves_alone_is_not_stale(
         self,
     ) -> None:
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
         post = BlogPost.objects.get(pk=self.post.pk)
         post.category = self.other_category
         post.set_current_language("el")
@@ -255,7 +237,7 @@ class StaleTests(PublishedPostTestCase):
         self.assertEqual(self._text("subtitle"), "Νέα σύνοψη")
 
     def test_a_post_returned_to_draft_since_is_refused(self) -> None:
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
         BlogPost.objects.filter(pk=self.post.pk).update(is_published=False)
 
         self._assert_refused(change, "post_is_draft")
@@ -269,11 +251,12 @@ class StaleTests(PublishedPostTestCase):
 class ApprovalPageTests(PublishedPostTestCase):
     def test_each_value_is_shown_beside_the_one_it_replaces(self) -> None:
         change = self._proposal(
+            NAME,
             {
                 **self._retitle(),
                 "category": self.other_category.pk,
                 "tags": [self.other_tag.pk],
-            }
+            },
         )
 
         def named(obj: Any) -> str:
@@ -298,7 +281,7 @@ class ApprovalPageTests(PublishedPostTestCase):
 
 class InputTests(PublishedPostTestCase):
     def _refused(self, body: dict[str, Any]) -> dict[str, Any]:
-        response = self._run({"post": self.post.pk, **body})
+        response = self._run(NAME, {"post": self.post.pk, **body})
         self.assertEqual(
             response.status_code,
             status.HTTP_400_BAD_REQUEST,
@@ -383,7 +366,7 @@ class StoredIsShownTests(PublishedPostTestCase):
             ),
         ):
             with self.subTest(given=given):
-                change = self._proposal(self._body(given, name))
+                change = self._proposal(NAME, self._body(given, name))
 
                 kept = change.input["translations"]["el"][column]
                 self.assertEqual(kept, stored)
@@ -401,7 +384,7 @@ class StoredIsShownTests(PublishedPostTestCase):
         }
         rows = self.post.translations.filter(language_code="el")
         rows.update(**stored)
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
 
         proposals.apply(change.pk, self.approver)
 
@@ -415,7 +398,7 @@ class StoredIsShownTests(PublishedPostTestCase):
             ("seoDescription", "<img alt='great text'>"),
         ):
             with self.subTest(given=given):
-                response = self._run(self._body(given, name))
+                response = self._run(NAME, self._body(given, name))
 
                 self.assertEqual(
                     response.status_code, status.HTTP_400_BAD_REQUEST
@@ -429,7 +412,7 @@ class StoredIsShownTests(PublishedPostTestCase):
         link = '<a href="https://webside.gr/">a</a>'
         body = link * (settings.STAFF_AGENT_TEXT_MAX_LENGTH // len(link))
 
-        response = self._run(self._body(body))
+        response = self._run(NAME, self._body(body))
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("body", response.json()["fields"]["translations"]["el"])
@@ -438,6 +421,7 @@ class StoredIsShownTests(PublishedPostTestCase):
         for texts in ({}, {"content": "<p>x</p>"}):
             with self.subTest(texts=texts):
                 response = self._run(
+                    NAME,
                     {"post": self.post.pk, "translations": {"el": texts}},
                 )
 
@@ -450,7 +434,7 @@ class StoredIsShownTests(PublishedPostTestCase):
     def test_a_title_nobody_could_see_is_refused(self) -> None:
         zero_width, right_to_left = chr(0x200B), chr(0x202E)
         for title in (zero_width, f" {right_to_left}{zero_width} "):
-            response = self._run(self._body(title, "title"))
+            response = self._run(NAME, self._body(title, "title"))
 
             self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
@@ -471,7 +455,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
 
     def _rows(self, texts: dict[str, str]) -> dict[str, tuple[str, str]]:
         change = self._proposal(
-            {"post": self.post.pk, "translations": {"el": texts}}
+            NAME, {"post": self.post.pk, "translations": {"el": texts}}
         )
         with translation.override("en"):
             rows = read_proposal(REGISTRY.get(NAME), change.input).rows
@@ -503,7 +487,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
 
     def test_a_level_is_named_beside_the_one_it_replaces(self) -> None:
         BlogPost.objects.filter(pk=self.post.pk).update(level=1)
-        change = self._proposal({"post": self.post.pk, "level": 2})
+        change = self._proposal(NAME, {"post": self.post.pk, "level": 2})
 
         with translation.override("en"):
             rows = read_proposal(REGISTRY.get(NAME), change.input).rows
@@ -530,6 +514,10 @@ class PageShowsChangesTests(PublishedPostTestCase):
                 f"https://{host}/@good.example/a",
             ),
             ("https://faß.de/a", "https://xn--fa-hia.de/a"),
+            (
+                "https://me@w%D0%B5bside.gr:8443/a",
+                f"https://me@{host}:8443/a",
+            ),
         ):
             with self.subTest(address=address):
                 body = self.post.body.replace("https://webside.gr/a", address)
@@ -550,12 +538,13 @@ class PageShowsChangesTests(PublishedPostTestCase):
         rows = self.post.translations.filter(language_code="el")
         rows.update(body=lines)
         change = self._proposal(
+            NAME,
             {
                 "post": self.post.pk,
                 "translations": {
                     "el": {"body": lines[:16000] + "y" + lines[16001:]}
                 },
-            }
+            },
         )
 
         started = time.perf_counter()
@@ -579,7 +568,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
         )
 
     def test_a_refusal_is_said_on_the_page(self) -> None:
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
         BlogPost.objects.filter(pk=self.post.pk).update(is_published=False)
 
         with translation.override("en"):
@@ -624,7 +613,7 @@ class CoverTests(PublishedPostTestCase):
     def test_both_images_are_shown(self) -> None:
         self.post.image.save("old.png", ContentFile(_png()))
         asset = self._cover()
-        change = self._proposal({"post": self.post.pk, "cover": asset.pk})
+        change = self._proposal(NAME, {"post": self.post.pk, "cover": asset.pk})
 
         with translation.override("en"):
             rows = read_proposal(REGISTRY.get(NAME), change.input).rows
@@ -634,7 +623,7 @@ class CoverTests(PublishedPostTestCase):
 
     def test_a_cover_changed_since_is_not_overwritten(self) -> None:
         change = self._proposal(
-            {"post": self.post.pk, "cover": self._cover().pk}
+            NAME, {"post": self.post.pk, "cover": self._cover().pk}
         )
         post = BlogPost.objects.get(pk=self.post.pk)
         post.image.save("set-by-a-person.png", ContentFile(_png()))
@@ -651,7 +640,7 @@ class CoverTests(PublishedPostTestCase):
         self,
     ) -> None:
         asset = self._cover()
-        change = self._proposal({"post": self.post.pk, "cover": asset.pk})
+        change = self._proposal(NAME, {"post": self.post.pk, "cover": asset.pk})
         asset.file.storage.delete(asset.file.name)
 
         with translation.override("en"):
@@ -671,7 +660,7 @@ class LockTests(PublishedPostTestCase):
     def test_the_post_is_locked_while_it_is_compared_and_written(
         self,
     ) -> None:
-        change = self._proposal(self._retitle())
+        change = self._proposal(NAME, self._retitle())
 
         with CaptureQueriesContext(connection) as queries:
             proposals.apply(change.pk, self.approver)

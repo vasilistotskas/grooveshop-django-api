@@ -23,13 +23,17 @@ from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
+from core import store_settings, withdrawal_period
 from core.models import FeaturePauseModel, TimeStampMixinModel, UUIDModel
 from giftcard.enum import (
+    GiftCardDisputeStatus,
     GiftCardPurchaseStatus,
     GiftCardSource,
     GiftCardStatus,
     GiftCardTransactionKind,
+    GiftCardWithdrawalStatus,
 )
+from order.enum.withdrawal import OrderWithdrawalRefundedBy
 from tenant.staff_actors import StaffActor
 
 
@@ -108,8 +112,21 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         default="",
         db_default="",
     )
-    # Value of the card(s) already spent when the payment was reversed:
-    # money the merchant lost that no void can recover. Staff reconcile it.
+    # A refund that fails while the dispute is open, or after it was lost, is
+    # not paid again: the buyer's bank pays them (``docs/order/withdrawal.md``
+    # §7.6). Lost is final.
+    dispute_status = models.CharField(
+        _("Payment dispute"),
+        max_length=10,
+        choices=GiftCardDisputeStatus.choices,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
+    # Once the payment is reversed: the value spent from the card(s) and not
+    # returned, plus what staff paid the buyer. Money the merchant lost that
+    # no void can recover; staff reconcile it.
     unrecovered_amount = models.DecimalField(
         _("Unrecovered Amount"),
         max_digits=11,
@@ -129,13 +146,40 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         db_default=0,
     )
 
+    # What staff recorded as paid to the buyer outside the provider, when
+    # they marked a withdrawal refunded.
+    refunded_by_staff = models.DecimalField(
+        _("Paid by staff"),
+        max_digits=11,
+        decimal_places=2,
+        default=0,
+        db_default=0,
+        editable=False,
+    )
+    #: How long the buyer may withdraw from the purchase, fixed when it was
+    #: made (the term they were shown), as ``Order.withdrawal_period_days``.
+    withdrawal_period_days = models.SmallIntegerField(
+        _("Withdrawal period (days)"),
+        default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
+        db_default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
+        editable=False,
+    )
     gift_cards: RelatedManager[GiftCard]
+    withdrawals: RelatedManager[GiftCardWithdrawal]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card Purchase")
         verbose_name_plural = _("Gift Card Purchases")
         ordering = ["-created_at"]
         db_table = "giftcard_purchase"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    withdrawal_period_days__gte=withdrawal_period.LEGAL_WITHDRAWAL_DAYS
+                ),
+                name="giftcard_purchase_wd_days_min",
+            ),
+        ]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             BTreeIndex(fields=["status"], name="giftcard_purchase_status_ix"),
@@ -143,6 +187,15 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
                 fields=["payment_id"], name="giftcard_purchase_payment_ix"
             ),
         ]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.withdrawal_period_days = (
+                withdrawal_period.withdrawal_period_days(
+                    int(store_settings.store_setting("RETURN_WINDOW_DAYS"))
+                )
+            )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return gettext("Gift card purchase %(amount)s → %(email)s") % {
@@ -361,6 +414,20 @@ class GiftCardTransaction(TimeStampMixinModel):
     description = models.CharField(
         _("Description"), max_length=255, blank=True, default=""
     )
+    withdrawal = models.ForeignKey(
+        "giftcard.GiftCardWithdrawal",
+        related_name="closing_entries",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        # No index: read only through the card's own rows.
+        db_index=False,
+        verbose_name=_("Withdrawal"),
+        help_text=_(
+            "Set on the entry that empties a card whose withdrawal was "
+            "refunded: it is not value the card was used for."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card Transaction")
@@ -404,6 +471,121 @@ class GiftCardTransaction(TimeStampMixinModel):
             "kind": self.get_kind_display(),
             "amount": self.amount,
             "card": self.gift_card_id,
+        }
+
+
+class GiftCardWithdrawal(TimeStampMixinModel, UUIDModel):
+    """A buyer's statement that they withdraw from a gift card purchase
+    (art. 11a of Directive 2011/83/EU), written by ``giftcard.withdrawals``
+    alone. It pays nothing: staff refund the buyer in the payment provider's
+    dashboard. ``uuid`` is the sender's one-time key."""
+
+    id = models.BigAutoField(primary_key=True)
+    purchase = models.ForeignKey(
+        GiftCardPurchase,
+        related_name="withdrawals",
+        on_delete=models.PROTECT,
+        verbose_name=_("Purchase"),
+    )
+    full_name = models.CharField(_("Full name"), max_length=255)
+    email = models.EmailField(
+        _("Email"),
+        max_length=255,
+        help_text=_("Where the acknowledgement of the statement went."),
+    )
+    reason = models.TextField(
+        _("Reason"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_("Optional: a customer never has to give one."),
+    )
+    submitted_at = models.DateTimeField(
+        _("Submitted at"), default=timezone.now, editable=False
+    )
+    status = models.CharField(
+        _("Status"),
+        max_length=20,
+        choices=GiftCardWithdrawalStatus.choices,
+        default=GiftCardWithdrawalStatus.SUBMITTED,
+    )
+    refunded_by = models.CharField(
+        _("Refunded by"),
+        max_length=10,
+        choices=OrderWithdrawalRefundedBy.choices,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
+    staff_note = models.TextField(
+        _("Staff note"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_("For the store's staff only; never shown to the customer."),
+    )
+    card_was_active = models.BooleanField(
+        _("Card was active"),
+        editable=False,
+        help_text=_("Whether the card was active when it was blocked."),
+    )
+    refunded_since = models.DecimalField(
+        _("Refunded by the provider since the statement"),
+        max_digits=11,
+        decimal_places=2,
+        default=0,
+        db_default=0,
+        editable=False,
+    )
+    owed_at_submit = models.DecimalField(
+        _("Owed at the statement"),
+        max_digits=11,
+        decimal_places=2,
+        editable=False,
+    )
+    personal_data_erased_at = models.DateTimeField(
+        _("Personal data erased at"), null=True, blank=True, editable=False
+    )
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Gift card withdrawal")
+        verbose_name_plural = _("Gift card withdrawals")
+        ordering = ["-submitted_at", "-id"]
+        db_table = "giftcard_withdrawal"
+        indexes = [
+            # Explicit names: the mixin's %(class)s naming exceeds the
+            # 30-char index-name cap for this class name.
+            BTreeIndex(fields=["created_at"], name="giftcard_wd_created_ix"),
+            BTreeIndex(fields=["updated_at"], name="giftcard_wd_updated_ix"),
+            BTreeIndex(fields=["status"], name="giftcard_wd_status_ix"),
+            BTreeIndex(fields=["submitted_at"], name="giftcard_wd_submit_ix"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["purchase"],
+                condition=~models.Q(status=GiftCardWithdrawalStatus.REJECTED),
+                name="giftcard_wd_one_standing",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(status=GiftCardWithdrawalStatus.REFUNDED)
+                    & ~models.Q(refunded_by="")
+                )
+                | (
+                    ~models.Q(status=GiftCardWithdrawalStatus.REFUNDED)
+                    & models.Q(refunded_by="")
+                ),
+                name="giftcard_wd_refunded_by_status",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return gettext(
+            "Withdrawal %(id)s of gift card purchase %(purchase)s"
+        ) % {
+            "id": self.pk,
+            "purchase": self.purchase_id,
         }
 
 

@@ -42,7 +42,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import transaction
 from django.db.models import F, Model
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers, status
@@ -139,7 +139,7 @@ def validate_proposal_ttl_minutes_setting(value: object) -> bool:
 
 
 def state_digest(action: Action, data: dict[str, Any]) -> str:
-    """The digest of what *action* would change, now.
+    """The digest of what *action* would change, and publish, now.
 
     Only a tier B or C action has a ``current_state`` (the registry
     holds it to one). The digest, not the values, is kept: they may be
@@ -147,11 +147,18 @@ def state_digest(action: Action, data: dict[str, Any]) -> str:
     """
     if action.current_state is None:
         raise ValueError(f"{action.name} has no current_state")
+    state: Any = action.current_state(data)
+    if action.publishes is not None:
+        # One language: labels and names follow the reader's, and the
+        # proposer's and the approver's may differ.
+        with translation.override(settings.LANGUAGE_CODE):
+            published = [
+                (str(label), str(value))
+                for label, value in action.publishes(data)
+            ]
+        state = {"overwrites": state, "publishes": published}
     canonical = json.dumps(
-        action.current_state(data),
-        cls=_DigestEncoder,
-        sort_keys=True,
-        separators=(",", ":"),
+        state, cls=_DigestEncoder, sort_keys=True, separators=(",", ":")
     )
     return hashlib.sha256(canonical.encode()).hexdigest()
 

@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from builder import pointers
+from builder.anchors import with_anchor
 from builder.document_rewrite import DocumentRefused
 from builder.published import localised
 from builder.storefront import BlockDefinition, Catalogue, static_child_id
@@ -769,11 +770,12 @@ def nodes_of(holder: dict[str, Any], key: str) -> Iterator[tuple[dict, str]]:
 
 
 def upgrade_document(
-    data: dict[str, Any], i18n: dict[str, Any], catalogue: Catalogue
+    key: str, data: dict[str, Any], i18n: dict[str, Any], catalogue: Catalogue
 ) -> tuple[dict[str, Any], dict[str, Any], Counter[str]]:
-    """Copies of document *data* with every node at its block's current version
-    and of its overlay *i18n* moved with them, and how many nodes of each older
-    ``type@version`` moved. A node is upgraded before its children, which are
+    """Copies of document *data* of *key* with every node at its block's
+    current version and its page's anchor in it (``anchors.with_anchor``), and
+    of its overlay *i18n* moved with them; and what moved: how many nodes of
+    each older ``type@version``, and the anchor the document gained. A node is upgraded before its children, which are
     then read from the upgraded node, so the static parts an upgrade makes are
     brought to their own block's current version too. A node of a block the
     catalogue does not list stays as it is: that is for the validation to
@@ -810,7 +812,12 @@ def upgrade_document(
         blocks = node.get("blocks")
         if isinstance(blocks, dict):
             pending.extend((blocks, child_id) for child_id in blocks)
-    return upgraded, _upgraded_overlay(i18n, before, catalogue), moved
+    whole = with_anchor(key, upgraded, catalogue)
+    if whole is not upgraded:
+        anchor = catalogue.anchor_of(key)
+        assert anchor is not None  # it was just added
+        moved[f"{key} gained {anchor.versioned_type}"] += 1
+    return whole, _upgraded_overlay(i18n, before, catalogue), moved
 
 
 def _upgraded_overlay(

@@ -1,13 +1,15 @@
 """The catalogue a document is validated against, and what that finds.
 
 Validation against the storefront's catalogue (refused when the storefront
-cannot answer), the catalogue as an AI app is offered it, and the preview
-of unsaved working copies. Nothing here writes.
+cannot answer), what a stored copy that nobody validates again must still hold
+(its page's working part), the catalogue as an AI app is offered it, and the
+preview of unsaved working copies. Nothing here writes.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import hashlib
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -16,12 +18,13 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from builder import published, storefront, validation
+from builder.anchors import anchor_issues, with_anchor
 from builder.errors import (
     DocumentInvalid,
     Issue,
     StorefrontUnavailableError,
 )
-from builder.models import BuilderDocument
+from builder.models import BuilderDocument, BuilderVersion
 from builder.services.access import VIEW_PERMISSION, require_permission
 from core.storefront import StorefrontUnavailable
 from core.utils.i18n import available_language_codes
@@ -116,6 +119,114 @@ def validated_of(
     if validated is None:
         raise DocumentInvalid(issues)
     return validated
+
+
+def _pinned() -> storefront.Catalogue:
+    """The store's catalogue as this release of Django knows it. It decides,
+    with no request, whether a stored copy may lack its page's anchor. Whether
+    the page has one now is the storefront's to say: the one that serves may
+    still be older than the anchor, and would refuse it."""
+    return storefront.pinned_catalogue(db.connection.schema_name)
+
+
+def _lacking(
+    documents: Iterable[tuple[str, dict[str, Any]]],
+) -> list[tuple[str, dict[str, Any]]]:
+    pinned = _pinned()
+    return [
+        (key, data)
+        for key, data in documents
+        if anchor_issues(key, data, pinned)
+    ]
+
+
+def anchored_versions(
+    versions: Mapping[str, int],
+) -> list[tuple[str, dict[str, Any]]]:
+    """``(document key, data)`` of those of *versions* (a release's map) whose
+    page has an anchor: what :func:`anchor_refusals` judges."""
+    pinned = _pinned()
+    keys = {pk: key for key, pk in versions.items() if pinned.anchor_of(key)}
+    return [
+        (keys[pk], data)
+        for pk, data in BuilderVersion.objects.filter(pk__in=keys).values_list(
+            "pk", "data"
+        )
+    ]
+
+
+def anchor_catalogue(
+    documents: Iterable[tuple[str, dict[str, Any]]],
+) -> storefront.Catalogue | None:
+    """The store's catalogue when one of *documents* lacks its page's anchor,
+    else ``None``: what :func:`anchor_refusals` judges them against. It asks
+    the storefront, so it is read before a transaction takes the release
+    lock, like ``references.catalogue_for``."""
+    return current_catalogue() if _lacking(documents) else None
+
+
+def anchor_refusals(
+    documents: Iterable[tuple[str, dict[str, Any]]],
+    catalogue: storefront.Catalogue | None,
+) -> list[Issue]:
+    """Why stored copies cannot be released as they are: a page would be
+    published without its working part. Nothing else of a stored version is
+    judged again. *catalogue* is :func:`anchor_catalogue` of the same
+    documents; with none, one that lacks its anchor cannot be judged and is
+    refused as ``storefront_unavailable``."""
+    lacking = _lacking(documents)
+    if not lacking:
+        return []
+    if catalogue is None:
+        raise StorefrontUnavailableError()
+    return [
+        replace(issue, document=key)
+        for key, data in lacking
+        for issue in anchor_issues(key, data, catalogue)
+    ]
+
+
+def whole(
+    key: str, data: dict[str, Any], catalogue: storefront.Catalogue | None
+) -> dict[str, Any]:
+    """*data*, a stored copy (or the empty document) about to become the draft
+    of *key*, with its page's anchor when it lacks one: a draft without it
+    could never be saved. The storefront is asked only then, unless the caller
+    has its *catalogue*."""
+    if not _lacking([(key, data)]):
+        return data
+    catalogue = catalogue or current_catalogue()
+    data = with_anchor(key, data, catalogue)
+    if issues := anchor_issues(key, data, catalogue):
+        raise DocumentInvalid(issues)
+    return data
+
+
+def whole_version(
+    version: BuilderVersion, catalogue: storefront.Catalogue | None
+) -> validation.Validated:
+    """What *version* holds, as the draft takes it (:func:`whole`), with what
+    a version records of it. An anchor names no record, so ``refs`` stay."""
+    data = whole(version.document.key, version.data, catalogue)
+    if data is version.data:
+        return validation.Validated(
+            data=version.data,
+            i18n=version.i18n,
+            block_types=version.block_types,
+            refs=version.refs,
+            content_hash=version.content_hash,
+            size_bytes=version.size_bytes,
+        )
+    payload = validation.encode(data, version.i18n)
+    added = data["sections"][data["order"][-1]]
+    return validation.Validated(
+        data=data,
+        i18n=version.i18n,
+        block_types=sorted({*version.block_types, added["type"]}),
+        refs=version.refs,
+        content_hash=hashlib.sha256(payload).hexdigest(),
+        size_bytes=len(payload),
+    )
 
 
 def preview(

@@ -16771,6 +16771,18 @@ msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not remov
 msgstr "Λείπει το τμήμα %(slot)s του %(type)s: ένα τμήμα μπορεί να κρυφτεί, όχι να αφαιρεθεί."
 
 #, python-format
+msgid "The %(type)s section cannot be hidden: it is what this page is for."
+msgstr "Η ενότητα %(type)s δεν μπορεί να κρυφτεί: για αυτήν υπάρχει η σελίδα."
+
+#, python-format
+msgid "The %(type)s section is missing: it is what this page is for."
+msgstr "Λείπει η ενότητα %(type)s: για αυτήν υπάρχει η σελίδα."
+
+#, python-format
+msgid "The %(type)s section is what this page is for and can be on it only once."
+msgstr "Για την ενότητα %(type)s υπάρχει η σελίδα, και μπορεί να μπει σε αυτήν μόνο μία φορά."
+
+#, python-format
 msgid "The '%(field)s' field is required for the default language (%(lang)s)."
 msgstr "Το πεδίο '%(field)s' είναι υποχρεωτικό για την προεπιλεγμένη γλώσσα (%(lang)s)."
 
@@ -18463,6 +18475,10 @@ msgstr "Αυτός ο σύνδεσμος παραγγελίας δεν είνα�
 
 msgid "This order was not paid through a payment provider, so there is nothing to refund here."
 msgstr "Αυτή η παραγγελία δεν πληρώθηκε μέσω παρόχου πληρωμών, επομένως δεν υπάρχει κάτι να επιστραφεί από εδώ."
+
+#, python-format
+msgid "This page does not take a %(type)s section."
+msgstr "Η σελίδα δεν δέχεται ενότητα %(type)s."
 
 msgid "This payment method is not available for this store."
 msgstr "Αυτή η μέθοδος πληρωμής δεν είναι διαθέσιμη για αυτό το κατάστημα."
@@ -23430,9 +23446,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The selected locker is not in the delivery country."
 #~ msgstr "Το επιλεγμένο locker δεν βρίσκεται στη χώρα παράδοσης."
-
-#~ msgid "The selected payment method cannot be paid with a card on this page."
-#~ msgstr "Η επιλεγμένη μέθοδος πληρωμής δεν μπορεί να εξοφληθεί με κάρτα σε αυτή τη σελίδα."
 
 #~ msgid "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 #~ msgstr "Ο τίτλος σελίδας και η meta description του storefront για αυτή τη σελίδα. Αν μείνουν κενά, η σελίδα διατηρεί τον ενσωματωμένο τίτλο της και την περιγραφή του καταστήματος."

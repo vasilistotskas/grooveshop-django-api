@@ -42,7 +42,12 @@ from builder.services.access import (
     staff_summary,
 )
 from builder.services.releases import published_versions
-from builder.services.review import current_catalogue, validated_of
+from builder.services.review import (
+    current_catalogue,
+    validated_of,
+    whole,
+    whole_version,
+)
 from tenant.staff_actors import StaffRef, agent_client, staff_id
 
 #: ``If-Match`` of a document that does not exist yet.
@@ -422,9 +427,10 @@ def restore_version(
     already holds that content nothing new is recorded, like a named save of
     unchanged content. It is not checked against the catalogue: the
     storefront may have moved on since, and the editor upgrades old blocks
-    when it opens the draft; publishing validates. An AI app's restore keeps
-    the draft it replaces first (``_keep_before_ai``), which is checked
-    against the catalogue."""
+    when it opens the draft; publishing validates. A version from before its
+    page had an anchor gets it (``review.whole_version``). An AI
+    app's restore keeps the draft it replaces first (``_keep_before_ai``),
+    which is checked against the catalogue."""
     require_permission(user, CHANGE_PERMISSION)
     catalogue = current_catalogue() if agent_client(user) is not None else None
     with transaction.atomic():
@@ -437,41 +443,45 @@ def restore_version(
             raise NotFoundError(_("There is no such version."))
         if catalogue is not None:
             _keep_before_ai(document, catalogue)
+        held = whole_version(version, catalogue)
         _apply_draft(
             user,
             document,
-            data=version.data,
-            i18n=version.i18n,
+            data=held.data,
+            i18n=held.i18n,
             catalogue_hash=version.catalogue_hash,
         )
         document.save()
-        recorded = _record_restore(user, document, version)
+        recorded = _record_restore(user, document, version, held)
         if recorded or catalogue is not None:
             prune_unreleased_checkpoints(document)
     return document
 
 
 def _record_restore(
-    user: Any, document: BuilderDocument, version: BuilderVersion
+    user: Any,
+    document: BuilderDocument,
+    version: BuilderVersion,
+    held: validation.Validated,
 ) -> bool:
-    """Record *version*, just put back as the draft, as a new version of
-    kind ``restore`` naming it, unless the newest version already holds
+    """Record *version*, just put back as the draft (*held*), as a new version
+    of kind ``restore`` naming it, unless the newest version already holds
     that content. Returns whether one was recorded. The caller holds the
     document's lock."""
     latest = document.versions.order_by("-number").first()
-    if latest is not None and latest.content_hash == version.content_hash:
+    if latest is not None and latest.content_hash == held.content_hash:
         return False
     BuilderVersion.objects.create(
         document=document,
         number=(latest.number if latest else 0) + 1,
         kind=VersionKind.RESTORE,
-        data=version.data,
-        i18n=version.i18n,
-        block_types=version.block_types,
-        refs=version.refs,
+        data=held.data,
+        i18n=held.i18n,
+        block_types=held.block_types,
+        refs=held.refs,
         catalogue_hash=version.catalogue_hash,
-        content_hash=version.content_hash,
-        size_bytes=version.size_bytes,
+        content_hash=held.content_hash,
+        size_bytes=held.size_bytes,
         created_by_staff_id=staff_id(user),
         agent=agent_client(user) or "",
         restored_from=version.number,
@@ -483,12 +493,14 @@ def discard_draft(
     user: Any, *, key: str, expected_revision: int
 ) -> BuilderDocument:
     """Throw the draft away: it becomes what is published (empty for a
-    document never published). An AI app's discard keeps the draft it
-    throws away first (``_keep_before_ai``) and records the draft it
-    leaves as its own version, the published one restored (or the empty
-    document as a checkpoint), like every write of an app: the next app
-    write then finds its draft held and freezes nothing in the person's
-    name, so an app's discards never push out a person's saves."""
+    document never published), with its page's anchor when that lacks it
+    (``review.whole``): the draft then differs from what is published.
+    An AI app's discard keeps the draft it throws away first
+    (``_keep_before_ai``) and records the draft it leaves as its own
+    version, the published one restored (or the empty document as a
+    checkpoint), like every write of an app: the next app write then finds
+    its draft held and freezes nothing in the person's name, so an app's
+    discards never push out a person's saves."""
     require_permission(user, CHANGE_PERMISSION)
     catalogue = current_catalogue() if agent_client(user) is not None else None
     with transaction.atomic():
@@ -498,25 +510,28 @@ def discard_draft(
             _keep_before_ai(document, catalogue)
         version_id = published_versions().get(key)
         version = BuilderVersion.objects.filter(pk=version_id).first()
+        held = whole_version(version, catalogue) if version else None
         _apply_draft(
             user,
             document,
-            data=version.data if version else empty_document(),
-            i18n=version.i18n if version else {},
+            data=held.data if held else whole(key, empty_document(), catalogue),
+            i18n=held.i18n if held else {},
             catalogue_hash=version.catalogue_hash if version else "",
         )
         document.published_revision = (
-            document.draft_revision if version else None
+            document.draft_revision
+            if version and held and held.content_hash == version.content_hash
+            else None
         )
         document.save()
         if catalogue is not None:
-            if version is not None:
-                _record_restore(user, document, version)
+            if version is not None and held is not None:
+                _record_restore(user, document, version, held)
             else:
                 new_version(
                     user,
                     document,
-                    validated_of(key, empty_document(), {}, catalogue, kept={}),
+                    validated_of(key, document.draft, {}, catalogue, kept={}),
                     kind=VersionKind.CHECKPOINT,
                     note="",
                     catalogue_hash=catalogue.hash,

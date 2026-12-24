@@ -138,6 +138,9 @@ class BlockDefinition:
     kinds: frozenset[str]
     groups: frozenset[str] | None
     templates: frozenset[str] | None
+    #: ``anchorOf``: the page types whose ANCHOR it is, the section that is
+    #: the page's working part (:attr:`Catalogue.anchors`).
+    anchor_of: frozenset[str]
     feature: str | None
     deprecated: bool
     #: ``presets``: id -> the settings that preset starts a new block with
@@ -218,6 +221,18 @@ class Catalogue:
     #: the block upgrade that put an icon setting onto the list
     #: (``block_upgrades._icon_names``).
     icons: tuple[CatalogueIcon, ...] = ()
+    #: The anchor of each page type that has one (a block's ``anchorOf``): the
+    #: section that is the page's working part, which a document of the page
+    #: holds exactly once, at the top level and shown. Read by
+    #: :meth:`anchor_of`.
+    anchors: dict[str, BlockDefinition] = field(default_factory=dict)
+    #: The document of each page type with an anchor, as a store that saved
+    #: none has it (``templateDefaults``).
+    template_defaults: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: The sections a page type takes besides its anchor
+    #: (``templateAccepts``); one that is not listed takes every section its
+    #: blocks' own ``templates`` let in. Read by :meth:`accepts_section`.
+    template_accepts: dict[str, frozenset[str]] = field(default_factory=dict)
     #: The body the storefront answered, as it answered it: what an AI app
     #: is shown to write blocks with (``builder.services.review.offered_catalogue``).
     payload: dict[str, Any] = field(
@@ -229,6 +244,24 @@ class Catalogue:
 
     def get(self, type_name: str) -> BlockDefinition | None:
         return self._index.get(type_name)
+
+    def anchor_of(self, key: str) -> BlockDefinition | None:
+        """The anchor of the page document *key* is drawn on, if the page has
+        one. ``page:contact`` is drawn on the contact page as
+        ``template:contact`` is, and before it
+        (``published._page_document_key``), so both hold the anchor."""
+        return self.anchors.get(page_type_of(key) or "")
+
+    def accepts_section(self, key: str, type_name: str) -> bool:
+        """Whether the page of document *key* takes a section of this type:
+        its anchor, and what ``templateAccepts`` lists for it."""
+        anchor = self.anchor_of(key)
+        accepted = self.template_accepts.get(page_type_of(key) or "")
+        return (
+            accepted is None
+            or type_name in accepted
+            or (anchor is not None and anchor.type == type_name)
+        )
 
     def icon(self, name: str) -> CatalogueIcon | None:
         return next((icon for icon in self.icons if icon.name == name), None)
@@ -248,6 +281,30 @@ class Catalogue:
 
     def has_page_slug_shape(self, slug: str) -> bool:
         return self.page_slug.fullmatch(slug) is not None
+
+
+def page_type_of(key: str) -> str | None:
+    """The page a document is drawn on, by name: ``contact`` for
+    ``template:contact`` and for ``page:contact``. ``None`` for a document
+    that is no page (the theme, a section group)."""
+    kind, _, name = key.partition(":")
+    return name if kind in {DocumentKind.TEMPLATE, DocumentKind.PAGE} else None
+
+
+def sections_of_type(
+    data: dict[str, Any], type_name: str
+) -> list[tuple[str, dict[str, Any]]]:
+    """``(id, node)`` of the sections of block *type_name* at the top level
+    of document *data*, of any version, in the order the page draws them."""
+    sections, order = data["sections"], data.get("order")
+    listed = order if isinstance(order, list) else []
+    ids = [i for i in listed if isinstance(i, str) and i in sections]
+    return [
+        (node_id, node)
+        for node_id in dict.fromkeys([*ids, *sections])
+        if isinstance(node := sections[node_id], dict)
+        and str(node.get("type")).partition("@")[0] == type_name
+    ]
 
 
 def _optional_set(raw: Any) -> frozenset[str] | None:
@@ -301,6 +358,7 @@ def _parse_block(raw: dict[str, Any]) -> BlockDefinition:
         kinds=frozenset(raw["kinds"]),
         groups=_optional_set(raw.get("groups")),
         templates=_optional_set(raw.get("templates")),
+        anchor_of=frozenset(str(name) for name in raw.get("anchorOf") or ()),
         feature=raw.get("feature"),
         deprecated=bool(raw.get("deprecated", False)),
         presets={
@@ -433,6 +491,14 @@ def parse_catalogue(payload: Any) -> Catalogue:
         if declares_data and raw_limits is None:
             raise ValueError("data is declared without dataLimits")
         _check_static_types(blocks)
+        # The three anchor keys are absent from a storefront that has no
+        # anchors, which is the one that serves when this release goes live.
+        template_defaults = {
+            str(name): dict(document)
+            for name, document in (
+                payload.get("templateDefaults") or {}
+            ).items()
+        }
         return Catalogue(
             hash=str(payload["hash"]),
             blocks=blocks,
@@ -452,6 +518,14 @@ def parse_catalogue(payload: Any) -> Catalogue:
             ),
             page_slug=re.compile(str(payload["pageSlugPattern"])),
             icons=tuple(_parse_icon(raw) for raw in payload["icons"]),
+            anchors=_parse_anchors(blocks, template_defaults),
+            template_defaults=template_defaults,
+            template_accepts={
+                str(name): frozenset(str(type_name) for type_name in types)
+                for name, types in (
+                    payload.get("templateAccepts") or {}
+                ).items()
+            },
             data_limits=(
                 data_sources.DataLimits.parse(raw_limits)
                 if raw_limits is not None
@@ -468,6 +542,32 @@ def parse_catalogue(payload: Any) -> Catalogue:
         re.error,
     ) as exc:
         raise StorefrontUnavailable("unexpected catalogue shape") from exc
+
+
+def _parse_anchors(
+    blocks: tuple[BlockDefinition, ...], defaults: dict[str, dict[str, Any]]
+) -> dict[str, BlockDefinition]:
+    """The anchor of each page type that has one. A page has one anchor; it
+    is a section and nothing else, placed on that page, that no store feature
+    can switch off; and the page's default document holds it once, shown. No
+    document could satisfy a catalogue that says otherwise, so it is refused
+    when it is read."""
+    anchors: dict[str, BlockDefinition] = {}
+    for block in blocks:
+        for name in sorted(block.anchor_of):
+            if name in anchors:
+                raise ValueError(f"{name} has two anchors")
+            if (
+                block.kinds != {KIND_SECTION}
+                or name not in (block.templates or ())
+                or block.feature is not None
+            ):
+                raise ValueError(f"{block.type} cannot be the anchor of {name}")
+            held = sections_of_type(defaults[name], block.type)
+            if len(held) != 1 or held[0][1].get("disabled"):
+                raise ValueError(f"the default {name} must show its anchor")
+            anchors[name] = block
+    return anchors
 
 
 def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:

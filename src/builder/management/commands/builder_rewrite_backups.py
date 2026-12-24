@@ -21,7 +21,9 @@ moves to a new revision, like a rewritten one. A restore ends with a new
 release of the same versions, because the public read is cached per release.
 The command that made the run can then be run again. A run of a command this
 release no longer has is refused (exits 1, writes nothing), because its backups
-hold a shape this release cannot read; ``--delete`` removes it.
+hold a shape this release cannot read; ``--delete`` removes it. So is one that
+would take a page's working part (``builder.anchors``) out of it while the
+storefront that serves needs it there: go back to the older storefront first.
 
 ``--delete`` removes a run and its backups, and with them the way back.
 Nothing else does: no schedule deletes a backup. It says what it would delete
@@ -43,6 +45,7 @@ from django.db.models import Count
 from builder.document_rewrite import RunNotRestorable, restore_run
 from builder.models import BuilderRewriteBackup, BuilderRewriteRun
 from builder.services.publishing import release_again
+from builder.services.review import anchor_catalogue, anchor_refusals
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
 
@@ -175,6 +178,24 @@ class Command(TenantCommandMixin, BaseCommand):
             self.stdout.write(f"no backup of run {run}")
             return []
         self._held = True
+        originals = [
+            (backup.document.key, data)
+            for backup in BuilderRewriteBackup.objects.filter(
+                run__run=run
+            ).select_related("document")
+            if (
+                data := backup.original.get(
+                    "draft", backup.original.get("data")
+                )
+            )
+        ]
+        if refused := anchor_refusals(originals, anchor_catalogue(originals)):
+            return [
+                f"{key}: the storefront that serves needs the page's working "
+                "part, which this run added; put the older storefront back "
+                "first; nothing of this store restored"
+                for key in sorted({str(issue.document) for issue in refused})
+            ]
         try:
             with transaction.atomic():
                 result = restore_run(run, leave_changed=leave_changed)

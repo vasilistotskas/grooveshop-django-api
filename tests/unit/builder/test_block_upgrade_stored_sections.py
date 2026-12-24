@@ -60,7 +60,9 @@ def test_a_stored_hero_upgrades_into_a_document_its_catalogue_accepts(
         }
     }
 
-    upgraded, overlay, _ = upgrade_document(data, i18n, catalogue)
+    upgraded, overlay, _ = upgrade_document(
+        "template:home", data, i18n, catalogue
+    )
     issues, _ = validate_document(
         key="template:home",
         data=upgraded,
@@ -107,7 +109,9 @@ def test_a_stored_faq_upgrades_into_a_document_its_catalogue_accepts():
     }
     i18n = {"en": {"faq": {"/heading": "Frequently asked questions"}}}
 
-    upgraded, overlay, moved = upgrade_document(data, i18n, catalogue)
+    upgraded, overlay, moved = upgrade_document(
+        "template:home", data, i18n, catalogue
+    )
     issues, _ = validate_document(
         key="template:home",
         data=upgraded,
@@ -142,7 +146,9 @@ def test_a_stored_search_bar_upgrades_into_a_document_its_catalogue_accepts():
     }
     i18n = {"en": {"search": {"/title": "Search"}}}
 
-    upgraded, overlay, moved = upgrade_document(data, i18n, catalogue)
+    upgraded, overlay, moved = upgrade_document(
+        "template:home", data, i18n, catalogue
+    )
     issues, _ = validate_document(
         key="template:home",
         data=upgraded,
@@ -164,7 +170,7 @@ def test_a_stored_search_bar_upgrades_into_a_document_its_catalogue_accepts():
 
 
 def test_a_stored_contact_panel_upgrades_into_a_document_its_catalogue_accepts():
-    catalogue = real_catalogue("ekfyseosfyteias")
+    catalogue = real_catalogue("default")
     data = {
         "sections": {
             "contact": {
@@ -179,7 +185,9 @@ def test_a_stored_contact_panel_upgrades_into_a_document_its_catalogue_accepts()
     }
     i18n = {"en": {"contact": {"/heading": "Contact"}}}
 
-    upgraded, overlay, moved = upgrade_document(data, i18n, catalogue)
+    upgraded, overlay, moved = upgrade_document(
+        "template:home", data, i18n, catalogue
+    )
     issues, _ = validate_document(
         key="template:home",
         data=upgraded,

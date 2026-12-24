@@ -16768,6 +16768,18 @@ msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not remov
 msgstr "The %(slot)s part of %(type)s is missing: a part can be hidden, not removed."
 
 #, python-format
+msgid "The %(type)s section cannot be hidden: it is what this page is for."
+msgstr "The %(type)s section cannot be hidden: it is what this page is for."
+
+#, python-format
+msgid "The %(type)s section is missing: it is what this page is for."
+msgstr "The %(type)s section is missing: it is what this page is for."
+
+#, python-format
+msgid "The %(type)s section is what this page is for and can be on it only once."
+msgstr "The %(type)s section is what this page is for and can be on it only once."
+
+#, python-format
 msgid "The '%(field)s' field is required for the default language (%(lang)s)."
 msgstr "The '%(field)s' field is required for the default language (%(lang)s)."
 
@@ -18460,6 +18472,10 @@ msgstr "This order link is not valid or has expired."
 
 msgid "This order was not paid through a payment provider, so there is nothing to refund here."
 msgstr "This order was not paid through a payment provider, so there is nothing to refund here."
+
+#, python-format
+msgid "This page does not take a %(type)s section."
+msgstr "This page does not take a %(type)s section."
 
 msgid "This payment method is not available for this store."
 msgstr "This payment method is not available for this store."
@@ -22749,9 +22765,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The selected locker is not in the delivery country."
 #~ msgstr "The selected locker is not in the delivery country."
-
-#~ msgid "The selected payment method cannot be paid with a card on this page."
-#~ msgstr "The selected payment method cannot be paid with a card on this page."
 
 #~ msgid "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 #~ msgstr "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."

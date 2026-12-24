@@ -12,11 +12,11 @@ catalogue and the preview, `drafts.py` the draft and its versions,
 |---|---|
 | `save_draft` | `If-Match` revision (`0` creates); a stale one is `409 revision_conflict` with `currentRevision`, `updatedBy`, `updatedAt`; saving what is stored changes nothing; an AI app's save is also a `checkpoint` version credited to it, after the person's draft it replaces (see "AI apps") |
 | `create_checkpoint` | A named save; the same content is the same version; older unreleased checkpoints and restores beyond the setting are pruned |
-| `restore_version` | Back as the draft (revision + 1), not validated; records a `restore` version naming the source number (nothing new when the newest version already holds that content); an AI app's keeps the draft it replaces first |
-| `discard_draft` | The draft becomes the published version; an AI app's keeps the draft it throws away first |
+| `restore_version` | Back as the draft (revision + 1), not validated, with its page's anchor if it was stored before the page had one ([documents](documents.md), "A page's anchor"); records a `restore` version naming the source number (nothing new when the newest version already holds that content); an AI app's keeps the draft it replaces first |
+| `discard_draft` | The draft becomes the published version, with its page's anchor if that lacks it; an AI app's keeps the draft it throws away first |
 | `publish` | Checks the revisions its person reviewed (below), then validates every named draft (references included), reports every problem with its `document`, creates the versions, one release, one transaction, per-store advisory lock for the release number; `nothing_to_publish` when nothing changed |
-| `rollback` | A new release with an older release's map |
-| `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
+| `rollback` | A new release with an older release's map; `anchor_missing` when it would bring back a page without its working part |
+| `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`) and its page's anchor be in it (`anchor_missing`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
 | `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use`, its `params.documents` the linking documents' keys (sorted, comma-separated) for the client to name, its message naming none |
 
 **What the person reviewed is what goes out** (#856). `publish`,
@@ -193,7 +193,7 @@ publishes.
   out a person's saves or the draft of theirs frozen before it wrote.
 - **What the check costs.** The frozen draft is validated against the
   current catalogue, so its restore and discard fetch the catalogue too (a
-  person's do not), and a stored draft that no longer validates refuses the
+  person's only for a page that lacks its anchor), and a stored draft that no longer validates refuses the
   app's write (``400 invalid_document``, about the stored draft) until a
   person fixes it. It is never frozen unvalidated: a version is valid when it
   is made, which is what lets a person publish it without checking it again
@@ -449,13 +449,15 @@ publish can wait for a time:
   the per-store release lock with `select_for_update`; the status change is
   inside it, so a retry, an overlapping sweep or a second worker finds it
   spent, and a cancel racing the sweep wins or loses cleanly.
-- At execution the references are checked again and the documents must still
-  exist. A schedule that cannot be released (`reference_not_found`,
+- At execution the references and the page's anchor are checked again and the
+  documents must still exist. A schedule that cannot be released
+  (`reference_not_found`, `anchor_missing`,
   `document_gone`, `nothing_to_publish`: something else already released
   those versions) is `failed` with the problems in `failure`, never half
   done. Otherwise it is the ordinary release (made by who scheduled it): the
   cache generation and the `builder` surface move at that moment.
-- A schedule whose links name a page is checked against the storefront's
+- A schedule whose links name a page, or which froze a page before it had its
+  anchor, is checked against the storefront's
   catalogue ([documents](documents.md), "References, not copies"), read once
   per sweep and before any lock. While the storefront does not answer it stays
   pending, and so does every later due schedule that shares a document with a

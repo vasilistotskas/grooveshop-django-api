@@ -88,7 +88,8 @@ Schema, draft 2020-12, of its `settings`), `translatable` and `refs`
 (pointers within `settings`; `*` stands for every element of a list),
 `limits` (`maxBlocks`, `maxPerTemplate`), `children` (`allowed`,
 `maxDepth`), `kinds` (`section`, `block`), optional `static`, `groups`,
-`templates`, `feature` and `deprecated`. The catalogue's own
+`templates`, `anchorOf`, `feature` and `deprecated` (`anchorOf`, and the
+catalogue's `templateDefaults` and `templateAccepts`: "A page's anchor"). The catalogue's own
 `reservedSegments` lists the first path segments no custom page can take
 (the storefront's routes, its locales, the gateway's paths and every page
 type a static route renders) and `pageSlugPattern` the shape of one that
@@ -162,6 +163,64 @@ shows the saved icon unchangeable and the rest of the form saves. A name or a
 language without a label is a catalogue bug, refused when the catalogue is
 read.
 
+## A page's anchor
+
+The contact page's form, the feedback form and the withdrawal the law asks
+every store to offer are sections of their pages like any other: each is its
+page's **anchor**, its working part (`src/builder/anchors.py`). A stored
+document of the page holds it **exactly once, at the top level and shown**.
+The catalogue says which:
+
+- `anchorOf` on a block: the page types whose anchor it is
+  (`Catalogue.anchors`). A page has one; it is a section and nothing else and
+  names no store feature.
+- `templateDefaults`: the document of each such page as a store that saved none
+  has it (`Catalogue.template_defaults`), which holds the anchor.
+- `templateAccepts`: the sections a page takes besides its anchor, by page; one
+  that is not listed takes every section placement lets in. No storefront states
+  it yet: it comes with the pages that take a short list.
+
+A catalogue that contradicts this (two anchors on one page, a default without
+it) is refused when it is read. The three keys are optional, because the
+storefront that serves while this release goes live has none of them; then no
+page has an anchor and nothing below applies.
+
+`page:contact` is drawn on the contact page too, before `template:contact`
+(`published._page_document_key`), so the rule holds for both keys
+(`Catalogue.anchor_of`), and the anchor may be placed in both.
+
+**No path stores or publishes a page without it.** A save, a named save, a
+publish, a schedule, a share link and a live preview validate the document
+(`anchor_missing`, `anchor_hidden`, `anchor_repeated`). What copies a stored
+version without validating it again is held to the anchor alone, in
+`src/builder/services/review.py`:
+
+| Path | A version from before the page had its anchor |
+|---|---|
+| `restore_version`, `discard_draft` | gains it on the way into the draft (`whole`); a discarded draft then differs from the published version, and says so. A page never published is discarded to its anchor alone |
+| `publish_version`, a due schedule | refused, `anchor_missing` |
+| `rollback` | refused when it would change that page; a page the rollback leaves as it is does not stop it |
+| `builder_rewrite_backups --restore` | refused while the storefront that serves needs the anchor |
+
+Whether a stored copy may lack it is judged against the pinned catalogue, so
+none of these asks the storefront about a page that holds its anchor. One that
+does not is then judged by the storefront's own answer, since the one that serves may still be
+older than the anchor and would refuse it. With no answer the write is
+`503 storefront_unavailable`, and a schedule waits. This is why Django pins a
+new anchor before the storefront that has it goes live. Once the stored pages
+are upgraded (below), no version lacks it.
+
+A page stored before it had an anchor gains it from the persist run below:
+`with_anchor` puts the default document's anchor after the page's sections,
+where the storefront draws it for such a page (`withPageAnchor`).
+`tests/fixtures/builder/template-cases.json` holds the cases of both rules, for
+the storefront's `drawn` and Django's `stored` or `refused`
+(`tests/unit/builder/test_anchors.py`).
+
+**Before the storefront names a new page type**, run
+`manage.py builder_page_keys_taken <key> ... --all-tenants`: it lists the pages a
+store made whose address the new type would take. It writes nothing.
+
 ## What a save checks
 
 `src/builder/validation.py` collects every problem as `{path, code, message}`,
@@ -193,6 +252,10 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   `static_child_type` (a part of another block than its slot's),
   `block_limit_exceeded`, `invalid_settings` (the schema, at the setting's
   own pointer);
+- the page's working part ("A page's anchor"): `anchor_missing` (at
+  `/sections`), `anchor_hidden`, `anchor_repeated` (at each one after the
+  first the page draws), and `section_not_accepted` for a section the page does
+  not take. Each has `params` `{type, template}`: the section and the page;
 - this store: `feature_disabled` / `unknown_feature` (`block.feature` is a
   name in `tenant/features.STORE_FEATURES`; refuses a block **introduced**
   while its feature is off or unknown — a node not in the stored document or
@@ -217,8 +280,8 @@ because the storefront upgrades them when it renders, and a restored old
 draft is accepted as a draft; the editor upgrades it, and the save and the
 publish validate it.
 
-A draft nobody opened since its block moved would therefore be refused at
-publish, and a release written before a block took data settings records no
+A draft nobody opened since its block moved, or since its page got an anchor,
+would therefore be refused at publish, and a release written before a block took data settings records no
 dependency rows for them. `manage.py persist_block_upgrades --tenant <schema>`
 (or `--all-tenants`; `--dry-run` does it all and rolls it back) writes the
 upgrades into every stored draft and version, each validated against the
@@ -227,7 +290,11 @@ document that does not pass stops its store with nothing written; a feature
 switched off does not count against a document here,
 but one the platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has
-proved itself. It rewrites a `BuilderVersion` in place
+proved itself: `--dry-run` first, which names each page that would gain its
+anchor (`template:contact gained contact_form@1`). After the run an older
+storefront still draws these pages, but Django refuses to save one
+(`unknown_block_type`). So going back means two steps, in this order: the older
+storefront, then `builder_rewrite_backups --restore <run>`. It rewrites a `BuilderVersion` in place
 (`src/builder/document_rewrite.py`, [the way back](media.md#a-rewrite-in-place-and-the-way-back)
 ): a version keeps its number and what it renders. A draft moves to a
 new revision and stays published if it was, so a store is not told it has

@@ -32,6 +32,11 @@ lazy from region.models import Region
 
 _WHITESPACE_RUN = re.compile(r"\s+")
 
+#: What the storefront stores as the number of a street that has none (its
+#: ``NO_STREET_NUMBER``, ``app/utils/streetNumber.ts``): a home delivery
+#: refuses a blank number, and the courier's voucher prints the field.
+NO_STREET_NUMBER = "χωρίς αριθμό"
+
 # A street number this long that also parses as the country's postcode
 # is a postcode typed into the wrong field (prod order #316: "70300").
 # Four, not five: Cyprus postcodes are four digits.
@@ -234,6 +239,17 @@ def _only_date_numbers(words: list[str], folded: list[str]) -> bool:
         if not (is_day and next_is_month):
             return False
     return True
+
+
+def customer_street_line(street: str, street_number: str) -> str:
+    """A street and its number as a customer reads them.
+
+    A street without a number is its name alone: the words stored for it
+    (:data:`NO_STREET_NUMBER`) are for the courier and the store.
+    """
+    if street_number.strip() == NO_STREET_NUMBER:
+        street_number = ""
+    return f"{street} {street_number}".strip()
 
 
 def street_number_missing() -> ErrorDetail:

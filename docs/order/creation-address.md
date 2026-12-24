@@ -60,6 +60,14 @@ address it cannot place (prod order #316: street "1", street number
   ("Ερμού 12, 3ος όροφος, 10563 Αθήνα"). A saved address
   (`UserAddress.address_line_2`, `/user/address`) keeps one too, so
   checkout prefills it.
+- **A street with no number.** The storefront stores the words
+  `country.address.NO_STREET_NUMBER` ("χωρίς αριθμό") as the number: a home
+  delivery refuses a blank one, and the courier's voucher prints the field.
+  What the customer reads leaves them out (`Order.customer_street_line`,
+  `customer_billing_street_line` and `full_address`: the order emails and
+  `fullAddress`). The voucher, myDATA, the store's new-order email, the
+  admin and the buyer's address on a printed document keep the field as
+  stored.
 - **A pickup-point order is delivered to the point** (#642). For
   `shippingKind=pickup_point` the buyer's `street`, `streetNumber`, `city`
   and `zipcode` are not required and not kept: `OrderCreateFromCartSerializer.

@@ -19,7 +19,7 @@ from enum import Enum, auto
 from http import HTTPStatus
 
 import requests
-from django.db import connection
+from django import db
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut, held_across_calls
@@ -140,7 +140,7 @@ def run(campaign_id: int, step: int) -> str:
     twice, the sweep's) waits for it, then finds another ``step``; one that
     waited too long leaves what is due to the sweep.
     """
-    lock = f"newsletter:sending:{connection.schema_name}"
+    lock = f"newsletter:sending:{db.connection.schema_name}"
     try:
         with held_across_calls(lock):
             return _run_step(campaign_id, step)

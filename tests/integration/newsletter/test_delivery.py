@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pytest
 import requests
 from django.core import mail
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from admin.dashboard.store.alerts import StoreAlerts
 from emails import optout
@@ -818,7 +818,7 @@ def test_the_store_is_told_why_it_stopped(topic, sender, resend, three, clock):
         _run(campaign)
     assert told.call_args.kwargs["args"] == [campaign.pk]
 
-    with patch("newsletter.tasks.send_email") as send:
+    with patch("newsletter.tasks.email_send.send_email") as send:
         send.return_value = []
         tell_campaign_paused(campaign.pk)
         [(key, about)] = [call.args for call in send.call_args_list]
@@ -869,7 +869,8 @@ def test_the_dashboard_says_what_paused_it(
 
 def test_a_refused_text_is_corrected_in_a_copy():
     # A campaign that left the draft is read-only (``NewsletterCampaignAdmin``).
-    advice = str(PAUSE_ADVICE[PauseReason.REFUSED])
+    with translation.override("en"):
+        advice = str(PAUSE_ADVICE[PauseReason.REFUSED])
 
     assert "press Cancel, then Duplicate, and correct the copy" in advice
 

@@ -38,7 +38,7 @@ from newsletter.models import (
     PauseReason,
 )
 from newsletter.readiness import readiness
-from tenant.celery import dispatch_on_commit
+from tenant import celery as tenant_celery
 from tenant.membership import bound_tenant
 from user.models import SubscriptionTopic
 lazy from newsletter import tasks
@@ -139,7 +139,7 @@ def _save(campaign: NewsletterCampaign, *fields: str) -> None:
 def _queue(campaign_id: int, step: int, *, delay: float = 0) -> None:
     """Queue run *step* of the sender, in *delay* seconds. A message that is
     lost is made up for by the sweep (``tasks.queue_due_campaigns``)."""
-    dispatch_on_commit(
+    tenant_celery.dispatch_on_commit(
         tasks.send_campaign_batch, [campaign_id, step], countdown=delay
     )
 
@@ -236,7 +236,7 @@ def pause_for(campaign_id: int, reason: PauseReason) -> bool:
     if campaign.status != Status.SENDING:
         return False
     _pause(campaign, reason)
-    dispatch_on_commit(tasks.tell_campaign_paused, [campaign.pk])
+    tenant_celery.dispatch_on_commit(tasks.tell_campaign_paused, [campaign.pk])
     return True
 
 

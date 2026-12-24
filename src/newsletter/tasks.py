@@ -19,7 +19,7 @@ from core.retry import (
     TRANSIENT_ERRORS,
 )
 from core.store_settings import store_setting
-from emails.send import send_email
+from emails import send as email_send
 from newsletter import delivery
 from newsletter.emails import PAUSED_KEY
 from newsletter.models import CampaignRecipient, NewsletterCampaign
@@ -96,7 +96,7 @@ def tell_campaign_paused(campaign_id: int) -> str:
     if campaign is None:
         return "no longer paused"
     return ", ".join(
-        str(each.status) for each in send_email(PAUSED_KEY, campaign)
+        str(each.status) for each in email_send.send_email(PAUSED_KEY, campaign)
     )
 
 

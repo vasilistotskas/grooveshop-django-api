@@ -61,3 +61,21 @@ The text part is built from the body with each link's address kept
 
 The preview on the Emails page renders a made-up campaign showing the store's
 newest products.
+
+## The store admin
+
+**Customers → Newsletter → Campaigns** (`src/newsletter/admin.py`), shown with
+the store's newsletter feature. STAFF write drafts, their product lines
+included, and send themselves a test.
+
+- **The page** lists what is missing (`newsletter.readiness`): no subject and
+  body in the store's main language or in one that confirmed subscribers read,
+  incomplete legal details, no sending domain of the store's own, a product
+  that is not for sale or is sold out, and a message over 102 KB (Gmail cuts it
+  there).
+- **Preview and test** (`newsletter.preview`) renders the SAVED campaign in
+  each language, as HTML or text. **Send test** goes to the signed-in person's
+  own address only, is marked as a test in the email log and counts towards the
+  hourly allowance of test sends.
+- A campaign takes at most `MAX_PRODUCTS` products, counted over the whole
+  submitted list, so one can be swapped for another in one save.

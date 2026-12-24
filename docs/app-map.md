@@ -576,8 +576,9 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 ### `newsletter/`
 
 A store's newsletter campaigns: `NewsletterCampaign` (translated texts, its
-topic) and `CampaignProduct`, the campaign mail type (`src/newsletter/emails.py`)
-and what it holds when rendered (`src/newsletter/mail.py`). Read
+topic) and `CampaignProduct`, the campaign mail type (`src/newsletter/emails.py`),
+what it holds when rendered (`src/newsletter/mail.py`) and the admin's writing,
+preview and test pages (`src/newsletter/admin.py`). Read
 `docs/newsletter.md`.
 
 ### `redirects/`

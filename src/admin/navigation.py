@@ -335,6 +335,7 @@ def store_sidebar(request: Any) -> list[Item]:
                 _("Newsletter"),
                 "campaign",
                 [
+                    page("newsletter.NewsletterCampaign", _("Campaigns")),
                     page("user.UserSubscription", _("Subscriptions")),
                     page("user.SubscriptionTopic", _("Subscription Topics")),
                 ],

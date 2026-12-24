@@ -336,6 +336,12 @@ msgid "%(count)d shipment(s) skipped — only parcels in 'new' state can be canc
 msgstr "%(count)d shipment(s) skipped — only parcels in 'new' state can be canceled via BoxNow API."
 
 #, python-format
+msgid "%(count)d subscriber reads %(language)s, and there is no subject and body in it."
+msgid_plural "%(count)d subscribers read %(language)s, and there is no subject and body in it."
+msgstr[0] "%(count)d subscriber reads %(language)s, and there is no subject and body in it."
+msgstr[1] "%(count)d subscribers read %(language)s, and there is no subject and body in it."
+
+#, python-format
 msgid "%(count)d subscriptions were deactivated."
 msgstr "%(count)d subscriptions were deactivated."
 
@@ -573,6 +579,14 @@ msgstr "%(name)s Admin"
 #, python-format
 msgid "%(name)s is not declared in the schedule."
 msgstr "%(name)s is not declared in the schedule."
+
+#, python-format
+msgid "%(name)s is not for sale, so the message leaves it out."
+msgstr "%(name)s is not for sale, so the message leaves it out."
+
+#, python-format
+msgid "%(name)s is sold out, and the message still shows it."
+msgstr "%(name)s is sold out, and the message still shows it."
 
 #, python-format
 msgid "%(name)s: %(requested)s unit(s) cannot be refunded, %(sold)s were sold and %(paid)s already paid back."
@@ -2564,6 +2578,9 @@ msgstr "Back to log in"
 msgid "Back to product"
 msgstr "Back to product"
 
+msgid "Back to the campaign"
+msgstr "Back to the campaign"
+
 msgid "Back to the default text."
 msgstr "Back to the default text."
 
@@ -2614,6 +2631,9 @@ msgstr "Before"
 
 msgid "Before the first reminder, the store sends you an email that tells you of this consent and has a link for withdrawing it at once. It is not sent if you have already confirmed a newsletter subscription with the same address."
 msgstr "Before the first reminder, the store sends you an email that tells you of this consent and has a link for withdrawing it at once. It is not sent if you have already confirmed a newsletter subscription with the same address."
+
+msgid "Before this campaign can be sent"
+msgstr "Before this campaign can be sent"
 
 msgid "Benefit"
 msgstr "Benefit"
@@ -3049,6 +3069,9 @@ msgstr "Business profile suspended."
 
 msgid "Businesses"
 msgstr "Businesses"
+
+msgid "Button"
+msgstr "Button"
 
 msgid "Button link"
 msgstr "Button link"
@@ -12740,6 +12763,9 @@ msgstr "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
 msgid "Preview"
 msgstr "Preview"
 
+msgid "Preview and test"
+msgstr "Preview and test"
+
 msgid "Preview link"
 msgstr "Preview link"
 
@@ -15000,6 +15026,9 @@ msgstr "Send test"
 
 msgid "Send test goes only to the email address of your own account, in the language and with the data chosen above, and is marked as a test in the log."
 msgstr "Send test goes only to the email address of your own account, in the language and with the data chosen above, and is marked as a test in the log."
+
+msgid "Send test goes only to the email address of your own account, in the language shown, and is marked as a test in the log."
+msgstr "Send test goes only to the email address of your own account, in the language shown, and is marked as a test in the log."
 
 msgid "Send the link"
 msgstr "Send the link"
@@ -17375,6 +17404,14 @@ msgstr "The manufacturer's part number, as the manufacturer prints it. Use it fo
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
 
+#, python-format
+msgid "The message in %(language)s cannot be built. Tell us if it stays so."
+msgstr "The message in %(language)s cannot be built. Tell us if it stays so."
+
+#, python-format
+msgid "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten the body."
+msgstr "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten the body."
+
 msgid "The message that came with that code."
 msgstr "The message that came with that code."
 
@@ -17928,6 +17965,9 @@ msgstr "The store does not use cookies or similar technologies of third parties 
 msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 msgstr "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 
+msgid "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
+msgstr "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
+
 msgid "The store in the platform admin"
 msgstr "The store in the platform admin"
 
@@ -17937,6 +17977,10 @@ msgstr "The store line in the storefront's other languages, keyed by locale, e.g
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
+
+#, python-format
+msgid "The store's legal details are incomplete (%(fields)s): every newsletter must name the sender."
+msgstr "The store's legal details are incomplete (%(fields)s): every newsletter must name the sender."
 
 msgid "The store's own"
 msgstr "The store's own"
@@ -18010,6 +18054,9 @@ msgstr "The test a member of the store's team sends, from the store profile, to 
 
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "The test email could not be sent. The email log has the reason."
+
+msgid "The test email could not be sent. Try again, and tell us if it keeps failing."
+msgstr "The test email could not be sent. Try again, and tell us if it keeps failing."
 
 #, python-format
 msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
@@ -18141,8 +18188,15 @@ msgstr "There is no automated platform billing rail yet. Merchants pay the platf
 msgid "There is no pending refund of this order to retry."
 msgstr "There is no pending refund of this order to retry."
 
+msgid "There is no saved subject and body in this language."
+msgstr "There is no saved subject and body in this language."
+
 msgid "There is no store here."
 msgstr "There is no store here."
+
+#, python-format
+msgid "There is no subject and body in %(language)s, the store's main language."
+msgstr "There is no subject and body in %(language)s, the store's main language."
 
 msgid "There is no such action."
 msgstr "There is no such action."
@@ -20522,6 +20576,9 @@ msgstr "Without a category"
 
 msgid "Working hours"
 msgstr "Working hours"
+
+msgid "Worth checking"
+msgstr "Worth checking"
 
 msgid "Write a review"
 msgstr "Write a review"

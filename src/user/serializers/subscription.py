@@ -12,6 +12,7 @@ from user.models.subscription import (
     SubscriptionTopic,
     UserSubscription,
 )
+from user.services.subscription import needs_asking
 
 
 @extend_schema_field(generate_schema_multi_lang(SubscriptionTopic))
@@ -102,6 +103,14 @@ class SubscriptionTopicWriteSerializer(
             if self.instance is not None:
                 return getattr(self.instance, name)
             return SubscriptionTopic._meta.get_field(name).get_default()
+
+        if self.instance is not None and (
+            errors := self.instance.unsafe_changes(
+                category=resolved("category"),
+                requires_confirmation=resolved("requires_confirmation"),
+            )
+        ):
+            raise serializers.ValidationError(errors, code="topic_consent")
 
         # Mirrors the ``sub_topic_one_default_newsletter`` constraint,
         # which DRF cannot turn into a validator (see the model).
@@ -246,10 +255,9 @@ class UserSubscriptionWriteSerializer(
                     user=request.user, topic=value
                 ).first()
                 if existing:
-                    if (
-                        existing.status
-                        == UserSubscription.SubscriptionStatus.ACTIVE
-                    ):
+                    if existing.status == (
+                        UserSubscription.SubscriptionStatus.ACTIVE
+                    ) and not needs_asking(existing, request.user.email):
                         raise serializers.ValidationError(
                             _("You are already subscribed to this topic."),
                             code="already_subscribed",

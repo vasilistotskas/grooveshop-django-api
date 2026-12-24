@@ -150,15 +150,17 @@ def _record(
 ) -> EmailOptOut:
     """The row that stops all of *type_key*. One that let some types through
     is replaced: declining again is a new choice, with a date and a source of
-    its own, and it covers those types too."""
+    its own, and it covers those types too. So is a repeated "stop all": a
+    confirmation link sent between the two must not count as the later
+    choice."""
     rows = EmailOptOut.objects.select_for_update()
     choice = {
         "address_hash": hashed,
         "type_key": type_key,
         "defaults": {"source": source},
     }
-    row, _created = rows.get_or_create(**choice)
-    if row.except_types:
+    row, created = rows.get_or_create(**choice)
+    if row.except_types or (not created and type_key == EVERY_MARKETING_TYPE):
         row.delete()
         row, _created = rows.get_or_create(**choice)
     return row

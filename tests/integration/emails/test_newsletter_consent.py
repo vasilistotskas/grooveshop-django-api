@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import pytest
 from django.core import mail
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -27,8 +29,10 @@ from user.models.subscription import (
     UserSubscription,
 )
 from user.services.subscription import (
+    NewsletterFormOutcome,
     claim_guest_subscriptions,
     confirm_subscription,
+    subscribe_email_to_newsletter,
     unsubscribe_from_all_marketing,
 )
 
@@ -207,3 +211,169 @@ def test_a_click_that_meets_stop_all_confirms_nothing(campaign):
     row.refresh_from_db()
     assert row.status == Status.UNSUBSCRIBED
     assert optout.is_opted_out(ADDRESS, campaign) is True
+
+
+def test_an_older_link_does_not_lift_a_refusal_said_again(campaign):
+    _stop = optout.opt_out
+    _stop(ADDRESS, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.LINK)
+    row = _pending(user=None, email=ADDRESS, topic=_topic())
+    _stop(ADDRESS, EVERY_MARKETING_TYPE, source=EmailOptOut.Source.STAFF)
+
+    confirm_subscription(row, row.confirmation_token, ip=None)
+
+    assert optout.is_opted_out(ADDRESS, campaign) is True
+
+
+def test_stop_all_finds_the_owner_of_an_already_ended_row(campaign):
+    topic = _topic()
+    guest = UserSubscriptionFactory(user=None, email=ADDRESS, topic=topic)
+    token = optout.make_token(
+        ADDRESS,
+        campaign.key,
+        subscription=optout.TopicSubscription(guest.uuid, topic.pk),
+    )
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    claim_guest_subscriptions(user, ADDRESS)
+    user.email = NEW
+    user.save(update_fields=["email"])
+    UserSubscription.objects.get().unsubscribe()
+
+    _stop_all_link(token)
+
+    assert _refused(NEW) is True
+    user.refresh_from_db()
+    assert user.marketing_opted_out_at is not None
+
+
+def test_a_merged_rows_links_reach_the_row_that_stayed(campaign):
+    topic = _topic()
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    kept = UserSubscriptionFactory(user=user, topic=topic)
+    guest = UserSubscriptionFactory(user=None, email=ADDRESS, topic=topic)
+    token = optout.make_token(
+        ADDRESS,
+        campaign.key,
+        subscription=optout.TopicSubscription(guest.uuid, topic.pk),
+    )
+    claim_guest_subscriptions(user, ADDRESS)
+
+    kept.refresh_from_db()
+    assert kept.uuid == guest.uuid
+    assert optout.read_token(token).subscription.uuid == kept.uuid
+
+
+@pytest.mark.parametrize("status_before", [Status.PENDING, Status.ACTIVE])
+def test_an_unproven_new_address_is_asked_again(
+    status_before, open_email_gates
+):
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    row = UserSubscriptionFactory(
+        user=user,
+        topic=_topic(requires_confirmation=True),
+        status=status_before,
+        confirmation_token="old-token",
+    )
+
+    user.email = NEW
+    user.save(update_fields=["email"])
+
+    row.refresh_from_db()
+    assert row.status == Status.PENDING
+    assert row.confirmation_token not in ("", "old-token")
+    assert [each.to for each in mail.outbox] == [[NEW]]
+
+
+def test_capitals_alone_ask_nothing_again(open_email_gates):
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    row = UserSubscriptionFactory(
+        user=user, topic=_topic(requires_confirmation=True)
+    )
+
+    user.email = ADDRESS.upper()
+    user.save(update_fields=["email"])
+
+    row.refresh_from_db()
+    assert row.status == Status.ACTIVE
+    assert mail.outbox == []
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "row", "refused"),
+    [
+        ("SYSTEM", "MARKETING", {}, "category"),
+        ("ACCOUNT", "OTHER", {}, "category"),
+        ("NEWSLETTER", "NEWSLETTER", {}, "requires_confirmation"),
+        ("NEWSLETTER", "NEWSLETTER", {"confirmed": True}, None),
+    ],
+)
+def test_a_topic_edit_never_makes_someone_mailable(before, after, row, refused):
+    topic = _topic(category=before, requires_confirmation=True)
+    UserSubscriptionFactory(
+        topic=topic,
+        confirmed_at=timezone.now() if row else None,
+    )
+    needs_click = before != "NEWSLETTER"
+    topic.category = after
+    topic.requires_confirmation = needs_click
+
+    errors = topic.unsafe_changes(
+        category=after, requires_confirmation=needs_click
+    )
+
+    assert list(errors) == ([refused] if refused else [])
+
+
+def test_the_admin_form_path_refuses_it_too():
+    topic = _topic(category="SYSTEM")
+    UserSubscriptionFactory(topic=topic)
+    topic.category = "MARKETING"
+
+    with pytest.raises(ValidationError) as refused:
+        topic.full_clean()
+
+    assert "category" in refused.value.message_dict
+
+
+def test_an_active_row_without_its_click_can_still_confirm(open_email_gates):
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    topic = _topic(requires_confirmation=True)
+    row = UserSubscriptionFactory(user=user, topic=topic)
+
+    response = _client(user).post(
+        reverse("user-subscription-list"), {"topic": topic.pk}, format="json"
+    )
+
+    assert response.status_code == status.HTTP_201_CREATED
+    row.refresh_from_db()
+    assert row.status == Status.PENDING
+    assert [each.to for each in mail.outbox] == [[ADDRESS]]
+
+
+def test_the_form_asks_an_unconfirmed_active_row_to_confirm():
+    topic = _topic(requires_confirmation=True)
+    UserSubscriptionFactory(user=None, email=ADDRESS, topic=topic)
+
+    result = subscribe_email_to_newsletter(
+        topic=topic,
+        email=ADDRESS,
+        consent_text="Yes.",
+        consent_ip=None,
+        consent_user_agent="",
+        language="en",
+        consented_at=timezone.now(),
+    )
+
+    assert result.outcome == NewsletterFormOutcome.ARMED
+
+
+def test_a_merge_keeps_the_confirmed_one_of_two_active_rows():
+    topic = _topic(requires_confirmation=True)
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    UserSubscriptionFactory(user=user, topic=topic)
+    UserSubscriptionFactory(
+        user=None, email=ADDRESS, topic=topic, confirmed_at=timezone.now()
+    )
+
+    claim_guest_subscriptions(user, ADDRESS)
+
+    assert UserSubscription.objects.get().confirmed_at is not None

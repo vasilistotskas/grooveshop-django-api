@@ -142,11 +142,17 @@ class AddressOwnerModel(models.Model):
         address, refused_here = stored
         return address or self._known_email, refused_here
 
+    def moved_unproven(self, previous: str) -> None:
+        """The address changed from *previous* to one nobody proved: what the
+        row's own consents do about it. Nothing for most rows."""
+
     def _carry_refusals(self, previous: str, *, refused_here: bool) -> None:
         if self.has_proven(self.email):
             carry_opt_outs(previous, self.email)
-        elif refused_here:
+            return
+        if refused_here:
             carry_refusal(previous, self.email)
+        self.moved_unproven(previous)
 
     def refresh_from_db(
         self,

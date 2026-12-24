@@ -1,11 +1,13 @@
 from datetime import timedelta
 
 from django.contrib.postgres.indexes import BTreeIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, get_random_string
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from django_stubs_ext.db.models import TypedModelMeta
 from parler.models import TranslatableModel, TranslatedFields
 
@@ -155,6 +157,50 @@ class SubscriptionTopic(TranslatableModel, TimeStampMixinModel, UUIDModel):
             BTreeIndex(fields=["is_active"], name="sub_topic_active_ix"),
             BTreeIndex(fields=["category"], name="sub_topic_category_ix"),
         ]
+
+    def unsafe_changes(
+        self, *, category: str, requires_confirmation: bool
+    ) -> dict[str, StrOrPromise]:
+        """The fields whose new value would make somebody mailable who never
+        consented, with why. Empty for a new topic."""
+        stored = (
+            SubscriptionTopic.objects.filter(pk=self.pk)
+            .values("category", "requires_confirmation")
+            .first()
+        )
+        if stored is None:
+            return {}
+        errors = {}
+        if (
+            stored["category"] in self.AUTO_SUBSCRIBE_CATEGORIES
+            and category not in self.AUTO_SUBSCRIBE_CATEGORIES
+            and self.subscribers.exists()
+        ):
+            errors["category"] = _(
+                "People were added to this topic without asking, so it cannot "
+                "become a marketing one. Make a new topic."
+            )
+        if (
+            stored["requires_confirmation"]
+            and not requires_confirmation
+            and self.subscribers.filter(
+                status=UserSubscription.SubscriptionStatus.ACTIVE,
+                confirmed_at__isnull=True,
+            ).exists()
+        ):
+            errors["requires_confirmation"] = _(
+                "Some subscribers of this topic never confirmed, so "
+                "confirmation stays on."
+            )
+        return errors
+
+    def clean(self) -> None:
+        super().clean()
+        if errors := self.unsafe_changes(
+            category=self.category,
+            requires_confirmation=self.requires_confirmation,
+        ):
+            raise ValidationError(errors)
 
     def __str__(self):
         name = self.safe_translation_getter(

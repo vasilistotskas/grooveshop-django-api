@@ -27,7 +27,7 @@ from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
 from core.store_settings import store_setting
-from core.utils.email import normalise_address
+from core.utils.email import fold_mailbox, normalise_address
 from core.utils.image_paths import image_to_media_path
 from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
@@ -35,6 +35,7 @@ from user.models.address_owner import AddressOwnerModel
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
 lazy from user.services import photo_removal
+lazy from user.services.subscription import ask_again_at_new_address
 
 #: Where a store keeps the photos uploaded for its accounts. A file here
 #: belongs to the account that shows it and to nothing else, so it is removed
@@ -272,6 +273,11 @@ class UserAccount(
                 user=self, email__same_mailbox=address, verified=True
             ).exists()
         )
+
+    def moved_unproven(self, previous: str) -> None:
+        # Capitals alone leave the mailbox, and its consents, where they are.
+        if fold_mailbox(previous) != fold_mailbox(self.email):
+            ask_again_at_new_address(self.pk)
 
     def clean(self) -> None:
         super().clean()

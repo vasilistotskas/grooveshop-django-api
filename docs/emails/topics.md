@@ -50,10 +50,16 @@ suppression. Whatever sends one reads all of these right before sending. The
 confirmation mail and the "already subscribed" notice are not marketing: they
 answer a request and go out whatever the address refused.
 
+"Unconfirmed" is an ACTIVE row of a topic that requires confirmation with no
+`confirmed_at`: no campaign goes to it, and asking to subscribe again asks it
+to confirm (`needs_asking`), as for a refused one.
+
 | Event | No row | PENDING | ACTIVE | UNSUBSCRIBED or BOUNCED |
 |---|---|---|---|---|
-| Newsletter form | PENDING; confirmation mail | stays; a new link after ten minutes | stays; notice. With a refusal of a campaign topic: PENDING; confirmation mail | PENDING; confirmation mail |
-| Account subscribes, topic needs the click | PENDING; confirmation mail | stays; no mail | stays. With a refusal of a campaign topic: PENDING; confirmation mail | PENDING; confirmation mail |
+| Newsletter form | PENDING; confirmation mail | stays; a new link after ten minutes | stays; notice. Refused or unconfirmed: PENDING; confirmation mail | PENDING; confirmation mail |
+| Account subscribes, topic needs the click | PENDING; confirmation mail | stays; no mail | stays. Refused or unconfirmed: PENDING; confirmation mail | PENDING; confirmation mail |
+| Sign-up joins the default account and system topics | ACTIVE, or PENDING where the topic needs the click | - | - | - |
+| The mail server refuses the confirmation or the notice for good | - | BOUNCED | BOUNCED | stays |
 | Account subscribes, topic needs none | ACTIVE; lifts a refusal | stays; no mail | stays; lifts | ACTIVE; lifts |
 | Confirmation click | refused | ACTIVE; lifts a refusal recorded before the link was sent, never a later one | refused | refused |
 | Unsubscribe link of a topic's mail | nothing | UNSUBSCRIBED; its link is dead | UNSUBSCRIBED | UNSUBSCRIBED |
@@ -64,16 +70,24 @@ answer a request and go out whatever the address refused.
 | Objection recorded by staff | refusal recorded | stays; its link confirms but lifts nothing | stays; gets no marketing | stays |
 | Spam complaint | refusal and suppression | stays | stays; gets no marketing | stays |
 | Hard bounce | suppression | stays | stays; gets nothing | stays |
-| Staff resends the confirmation | - | a new link; the old one is dead | nothing | nothing |
+| Staff resends the confirmation | - | a new link; the old one is dead. Nothing for an address that stopped all | nothing | nothing |
 | Account verifies its address, then changes it | - | follows the account | follows the account; its refusals go along | follows |
-| Staff change an account's address | - | follows the account | follows the account | follows |
+| Account's address changes unproven (staff, a sign-up's correction) | - | a new link to the new address; the old one is dead | a topic that needs the click: PENDING, a new link to the new address. Else follows | follows |
+| Topic: an account or system one is made a campaign one | - | refused while it has subscribers | refused while it has subscribers | refused while it has subscribers |
+| Topic: "requires confirmation" unticked | - | stays | refused while a row is unconfirmed | stays |
+| Topic deactivated | - | stays | stays; nothing is sent for it | stays |
+| Topic deleted | - | deleted | deleted | deleted |
 | Account opened on a guest's address | - | merged (below) | merged (below) | merged (below) |
 | Account deleted (erasure) | - | deleted | deleted | deleted |
 
 - **Merging** (`claim_guest_subscriptions`): a mailbox has one row per topic
   and account. Of an ACTIVE and an UNSUBSCRIBED one the later decision stays
-  (the confirmation, or the sign-up for a topic that needs none, against the
-  unsubscribe); otherwise an ACTIVE row wins, else the account's.
+  (the confirmation, or for a topic that needs none the first sign-up, against
+  the unsubscribe); of two ACTIVE ones the confirmed one; otherwise an ACTIVE
+  row wins, else the account's. A row kept in place of a guest's takes its
+  uuid, so the links mailed for the guest's row still reach it.
+- A refusal said again replaces its row, so it is dated again: a link sent
+  between the two lifts nothing.
 - "Refusal" is `EmailOptOut("*")`: it outlives every row, the account's
   deletion included.
 - "Lifts a refusal" applies to the types sent by topic and to a topic of a

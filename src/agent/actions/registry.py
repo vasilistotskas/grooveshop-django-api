@@ -135,6 +135,16 @@ type Run = Callable[[Any, dict[str, Any]], Any]
 #: to overwrite, read now from the validated input alone.
 type CurrentState = Callable[[dict[str, Any]], Mapping[str, Any]]
 
+#: What follows from a proposed change beyond the values it writes, in
+#: the reader's language, one sentence each.
+type Effects = Callable[[dict[str, Any]], Iterable[StrOrPromise]]
+
+#: What a change puts before shoppers that they do not see yet: a label
+#: and the value, as it is stored now.
+type Publishes = Callable[
+    [dict[str, Any]], Iterable[tuple[StrOrPromise, StrOrPromise]]
+]
+
 
 @dataclass(frozen=True, kw_only=True)
 class Action:
@@ -145,6 +155,20 @@ class Action:
     tier B or C proposal, ``agent.actions.proposals``) runs the same call.
     The input serializer gets no request in its context for the same
     reason.
+
+    ``effects`` is what a tier B or C action may declare for the person
+    deciding it: what else follows (products hidden with a category,
+    customers told of a lower price) or what they must read to decide (a
+    review's text). Sentences, from the validated input alone, read when
+    the proposal's page is opened; they are no part of the digest.
+
+    ``publishes`` is what an action that shows shoppers something hidden
+    until now must declare: every value of it an AI app may have written
+    without approval while it was hidden. The proposal's page shows them
+    all, links and images spelled out, and they are part of the digest:
+    one that changes after the proposal is not published unread. It reads
+    and locks as ``current_state`` does, in the reader's language on the
+    page and in the platform's for the digest.
 
     ``current_state`` is what a tier B or C action declares so a proposal
     is never applied over a change made since: it takes the validated
@@ -191,6 +215,8 @@ class Action:
     features: tuple[str, ...] = ()
     read_only: bool = False
     current_state: CurrentState | None = None
+    effects: Effects | None = None
+    publishes: Publishes | None = None
 
 
 @dataclass(frozen=True)
@@ -245,6 +271,10 @@ def _read_problems(action: Action) -> Iterable[str]:
         yield "a read records nothing, so it has no audit fields"
     if action.current_state is not None:
         yield "a read changes nothing, so it has no current_state"
+    if action.effects is not None:
+        yield "a read changes nothing, so it has no effects"
+    if action.publishes is not None:
+        yield "a read changes nothing, so it publishes nothing"
 
 
 def _problems(action: Action) -> Iterable[str]:
@@ -276,6 +306,10 @@ def _problems(action: Action) -> Iterable[str]:
         )
     if action.tier == Tier.A and action.current_state is not None:
         yield "tier A applies at once and has no state to compare"
+    if action.tier == Tier.A and action.effects is not None:
+        yield "tier A applies at once, so nobody reads its effects"
+    if action.tier == Tier.A and action.publishes is not None:
+        yield "tier A applies at once, so it may publish nothing"
     if action.tier != Tier.A and action.current_state is None:
         yield (
             f"tier {action.tier.upper()} is proposed, so it must declare "

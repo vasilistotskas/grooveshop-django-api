@@ -9,10 +9,11 @@ import pytest
 from django.utils import timezone
 
 from emails import optout
-from emails.events import process
+from emails.events import EmailLogNotFound, process
 from emails.models import EmailLog, EmailSuppression
 from emails.status import Status
-from newsletter import sending
+from newsletter import audience, batches, sending
+from newsletter.emails import CAMPAIGN
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 from newsletter.tasks import purge_expired_campaign_recipients
 from tests.integration.newsletter.conftest import started, subscriber
@@ -47,7 +48,7 @@ def _reported(recipient, kind: str, number: int = 0, **data) -> None:
             "type": kind,
             "created_at": "2026-12-24T10:00:00.000Z",
             "data": {
-                "email_id": log.provider_message_id,
+                "email_id": log.provider_message_id or str(log.uuid),
                 "tags": {"schema": "acme", "log": str(log.uuid)},
                 **data,
             },
@@ -105,6 +106,100 @@ def test_a_complaint_ends_the_topic(topic, sender):
     row.refresh_from_db()
     recipient.refresh_from_db()
     assert (row.status, recipient.status) == ("UNSUBSCRIBED", "COMPLAINED")
+
+
+def _lost_answer(campaign) -> CampaignRecipient:
+    """The one recipient of *campaign*, in a request nobody answered: its
+    log row is still queued and has no provider's id."""
+    batch = batches.next_batch(campaign, 10)
+    batch.attempt(timezone.now())
+    [recipient] = batch.rows
+    EmailLog.objects.create(
+        uuid=recipient.uuid,
+        type_key="newsletter.campaign",
+        status=Status.QUEUED,
+        recipient_hash=recipient.address_hash,
+    )
+    return recipient
+
+
+def _uncertain(campaign) -> None:
+    pass
+
+
+def _cancelled(campaign) -> None:
+    sending.cancel(campaign.pk)
+    assert sending.finish(campaign.pk)
+
+
+def _expired(campaign) -> None:
+    batches.open_batch(campaign).give_up()
+
+
+@pytest.mark.parametrize(
+    ("event", "log_status", "became", "subscription", "refused"),
+    [
+        ("email.complained", "complained", "COMPLAINED", "UNSUBSCRIBED", True),
+        ("email.bounced", "bounced", "BOUNCED", "BOUNCED", False),
+    ],
+)
+@pytest.mark.parametrize(
+    ("moment", "before"),
+    [
+        (_uncertain, "PENDING"),
+        (_cancelled, "UNKNOWN"),
+        (_expired, "UNKNOWN"),
+    ],
+)
+def test_a_report_after_a_lost_answer_ends_the_subscription(
+    topic,
+    sender,
+    moment,
+    before,
+    event,
+    log_status,
+    became,
+    subscription,
+    refused,
+):
+    row = subscriber(topic, ADA)
+    campaign = started(topic, sender)
+    recipient = _lost_answer(campaign)
+    moment(campaign)
+    recipient.refresh_from_db()
+    assert recipient.status == before
+
+    _reported(recipient, event, bounce={"type": "Permanent"})
+
+    row.refresh_from_db()
+    recipient.refresh_from_db()
+    log = EmailLog.objects.get(uuid=recipient.uuid)
+    assert (log.status, recipient.status, row.status) == (
+        log_status,
+        became,
+        subscription,
+    )
+    assert log.provider_message_id == str(recipient.uuid)
+    assert EmailSuppression.objects.filter(
+        address_hash=recipient.address_hash
+    ).exists()
+    assert optout.is_opted_out(ADA, CAMPAIGN) is refused
+    assert audience.readers(topic) == []
+
+
+def test_an_event_about_a_mail_that_has_not_left_waits_for_its_row(
+    topic, sender
+):
+    row = subscriber(topic, ADA)
+    campaign = started(topic, sender)
+    recipient = _lost_answer(campaign)
+    campaign.recipients.update(attempted_at=None)
+
+    with pytest.raises(EmailLogNotFound):
+        _complain(recipient)
+
+    row.refresh_from_db()
+    assert row.status == "ACTIVE"
 
 
 def test_a_bounce_at_an_address_left_since_spares_the_subscription(

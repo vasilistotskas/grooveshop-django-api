@@ -23,7 +23,6 @@ admin, like the category and tags the app left out. Read
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import Any
 
 from django.core.files import File
@@ -32,16 +31,18 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
-from django_stubs_ext import StrOrPromise
 from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 from rest_framework.relations import PrimaryKeyRelatedField
 
 from agent.actions.inputs import (
     BoundedListField,
-    has_visible_character,
+    locked,
+    missing_text,
     save_texts,
+    set_texts,
     texts_input,
+    texts_now,
 )
 from agent.actions.paging import PageInputSerializer, page, paged
 from agent.actions.registry import Action
@@ -57,6 +58,7 @@ from blog.serializers.post import (
 )
 from builder.models import MediaAsset
 from core.utils.i18n import active_language_code
+from videos.serializers import EmbeddedVideosMixin
 
 VIEW_PERMISSION = "blog.view_blogpost"
 ADD_PERMISSION = "blog.add_blogpost"
@@ -162,22 +164,9 @@ _TRANSLATIONS_HELP = _(
 )
 
 
-def _untitled(
-    translations: dict[str, dict[str, Any]], *, has: Iterable[str] = ()
-) -> dict[str, dict[str, list[StrOrPromise]]] | None:
-    """The first language of *translations* left without a title, as a
-    field error, or ``None``.
-
-    A title given blank is refused, and a language the post does not
-    have yet (any, for a new post) needs one: the storefront and the
-    slug read it.
-    """
-    for language, fields in translations.items():
-        if (
-            "title" in fields or language not in has
-        ) and not has_visible_character(fields.get("title", "")):
-            return {language: {"title": [_("A title is required.")]}}
-    return None
+#: A post needs a title in every language: the storefront and the slug
+#: read it.
+_TITLE_REQUIRED = _("A title is required.")
 
 
 class CreatePostInputSerializer(_PostFieldsSerializer):
@@ -186,7 +175,7 @@ class CreatePostInputSerializer(_PostFieldsSerializer):
     def validate_translations(
         self, value: dict[str, dict[str, Any]]
     ) -> dict[str, dict[str, Any]]:
-        if problem := _untitled(value):
+        if problem := missing_text(value, "title", _TITLE_REQUIRED):
             raise serializers.ValidationError(problem, code="title_required")
         return value
 
@@ -211,8 +200,10 @@ class UpdatePostInputSerializer(_PostFieldsSerializer):
             raise serializers.ValidationError(
                 _("Give at least one thing to change."), code="nothing_to_do"
             )
-        if problem := _untitled(
+        if problem := missing_text(
             attrs.get("translations", {}),
+            "title",
+            _TITLE_REQUIRED,
             has=attrs["post"].get_available_languages(),
         ):
             raise serializers.ValidationError(
@@ -225,7 +216,7 @@ class UpdatePostInputSerializer(_PostFieldsSerializer):
 _CHANGES = ("category", "tags", "cover", "level")
 
 
-class PostWriteOutputSerializer(serializers.Serializer):
+class PostWriteOutputSerializer(EmbeddedVideosMixin, serializers.Serializer):
     id = serializers.IntegerField()
     slug = serializers.CharField()
     is_published = serializers.BooleanField(
@@ -280,20 +271,13 @@ class PostSerializer(serializers.Serializer):
         return post_state(post)
 
 
-class PostDetailSerializer(PostSerializer):
+class PostDetailSerializer(EmbeddedVideosMixin, PostSerializer):
     tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     main_image_path = serializers.CharField()
     level = serializers.ChoiceField(
         choices=BlogPostLevel.choices, allow_null=True
     )
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
-
-
-def _set_texts(post: BlogPost, translations: dict[str, dict[str, Any]]) -> None:
-    for language, fields in translations.items():
-        post.set_current_language(language)
-        for name, text in fields.items():
-            setattr(post, name, text)
 
 
 def _set_cover(post: BlogPost, asset: MediaAsset) -> None:
@@ -352,7 +336,7 @@ def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
         level=data.get("level"),
         is_published=False,
     )
-    _set_texts(post, data["translations"])
+    set_texts(post, data["translations"])
     # The slug comes from the title in the active language.
     post.set_current_language(
         active_language_code()
@@ -367,22 +351,7 @@ def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
 
 
 def _locked_post(post: BlogPost) -> BlogPost:
-    """*post* read again under a row lock: it may have been published,
-    changed or deleted since the input was checked."""
-    locked = BlogPost.objects.select_for_update().filter(pk=post.pk).first()
-    if locked is None:
-        # Deleted since: the answer an unknown post gets.
-        raise serializers.ValidationError(
-            {
-                "post": [
-                    PrimaryKeyRelatedField.default_error_messages[
-                        "does_not_exist"
-                    ].format(pk_value=post.pk)
-                ]
-            },
-            code="does_not_exist",
-        )
-    return locked
+    return locked(BlogPost.objects.all(), post, "post")
 
 
 def _change_post(data: dict[str, Any], *, published: bool) -> BlogPost:
@@ -425,13 +394,7 @@ def published_post_now(data: dict[str, Any]) -> dict[str, Any]:
         raise PostIsDraft()
     now: dict[str, Any] = {}
     if "translations" in data:
-        rows = {row.language_code: row for row in post.translations.all()}
-        now["translations"] = {
-            language: {
-                name: getattr(rows.get(language), name, None) for name in texts
-            }
-            for language, texts in data["translations"].items()
-        }
+        now["translations"] = texts_now(post, data["translations"])
     if "category" in data:
         now["category"] = post.category_id
     if "level" in data:

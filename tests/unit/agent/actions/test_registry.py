@@ -202,6 +202,33 @@ class TestRefusals:
 
         Registry([declared(input_serializer=Secretive)])
 
+    def test_a_tier_a_action_with_effects(self):
+        refused = _refused(declared(effects=lambda data: []))
+
+        assert "tier A applies at once, so nobody reads its effects" in refused
+
+    def test_a_tier_a_action_that_publishes(self):
+        refused = _refused(declared(publishes=lambda data: []))
+
+        assert "tier A applies at once, so it may publish nothing" in refused
+
+    def test_a_read_with_effects(self):
+        refused = _refused(
+            declared(
+                scope=SCOPE_STAFF_CATALOG_READ,
+                permission="product.view_product",
+                read_only=True,
+                destructive_hint=False,
+                idempotent_hint=True,
+                audit_fields=(),
+                effects=lambda data: [],
+                publishes=lambda data: [],
+            )
+        )
+
+        assert "a read changes nothing, so it has no effects" in refused
+        assert "a read changes nothing, so it publishes nothing" in refused
+
     def test_an_unknown_store_feature(self):
         assert "'blogs' is not a store feature" in _refused(
             declared(features=("blogs",))

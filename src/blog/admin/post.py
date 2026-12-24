@@ -23,6 +23,7 @@ from admin.filters import (
 )
 from admin.mixins import FeatureInline
 from blog.admin.body import BlogPostBodyTinyMCE
+from blog.admin.quiz import BlogQuizQuestionInline
 from blog.admin.status import PUBLISH_STATUS_VARIANT, publish_state
 from blog.enum import BlogPostLevel
 from blog.models.comment import BlogComment
@@ -221,7 +222,7 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         ),
     )
 
-    inlines = [BlogCommentInline]
+    inlines = [BlogQuizQuestionInline, BlogCommentInline]
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "body":

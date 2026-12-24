@@ -11,6 +11,7 @@ different parameters is an ``IdempotencyError``.
 
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 from typing import Any, Self
 from unittest import mock
@@ -111,6 +112,7 @@ class FakeStripeRefunds:
             currency="eur",
             payment_intent=params["payment_intent"],
             metadata=params.get("metadata"),
+            created=int(time.time()),
         )
         self.created.append(refund)
         if key is not None:
@@ -140,6 +142,23 @@ class FakeStripeRefunds:
         raise stripe.InvalidRequestError(
             f"No such refund: '{refund_id}'", "refund"
         )
+
+    def refunded(
+        self, payment_intent: str, cents: int, *, status: str = "succeeded"
+    ) -> SimpleNamespace:
+        """A refund of *payment_intent* made in the dashboard: no call of
+        ours, but Stripe lists and retrieves it."""
+        refund = SimpleNamespace(
+            id=f"{self.id_prefix}_{len(self.created) + 1}",
+            status=status,
+            amount=cents,
+            currency="eur",
+            payment_intent=payment_intent,
+            metadata=None,
+            created=int(time.time()),
+        )
+        self.created.append(refund)
+        return refund
 
     @property
     def keys(self) -> list[str]:

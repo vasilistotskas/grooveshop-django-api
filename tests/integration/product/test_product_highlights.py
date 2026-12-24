@@ -22,6 +22,7 @@ from product.serializers.product import (
     ProductSerializer,
 )
 from tag.serializers.tagged_item import ContentObjectRelatedField
+from tests.utils.admin_forms import submit_change_page
 from tests.utils.store_settings import switch_every_feature_on
 from user.factories import UserAccountFactory
 
@@ -225,6 +226,39 @@ class TestHighlightsInAdmin:
         assert "Φιλικό στο δέρμα" in el.content.decode()
         assert "Gentle on the skin" not in el.content.decode()
         assert "Gentle on the skin" in en.content.decode()
+
+    def test_a_highlight_in_one_language_lets_the_product_be_saved_in_another(
+        self,
+    ):
+        switch_every_feature_on()
+        client = Client()
+        client.force_login(
+            UserAccountFactory(admin=True),
+            backend="tenant.auth_backends.PlatformStaffBackend",
+        )
+        product = ProductFactory(num_images=0, num_reviews=0)
+        highlight = _highlight(product, el="Ελληνικό")
+        url = reverse("admin:product_product_change", args=[product.pk])
+
+        # The drag changes the row, so it is saved, not only checked.
+        response = submit_change_page(
+            client,
+            f"{url}?language=en",
+            name="An English name",
+            **{"highlights-0-sort_order": "7"},
+        )
+
+        assert response.status_code == status.HTTP_302_FOUND, (
+            response.context_data["errors"]
+        )
+        assert product.translations.get(language_code="en").name == (
+            "An English name"
+        )
+        highlight.refresh_from_db()
+        assert highlight.sort_order == 7
+        assert list(
+            highlight.translations.values_list("language_code", "text")
+        ) == [("el", "Ελληνικό")]
 
     def test_saving_the_inline_stores_the_text_in_that_language(self):
         request = RequestFactory().get("/")

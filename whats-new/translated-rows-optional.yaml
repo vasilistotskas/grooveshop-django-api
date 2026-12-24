@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Αποθήκευση προϊόντος με πλεονεκτήματα σε μία μόνο γλώσσα
+  body: Ένα προϊόν με πλεονεκτήματα γραμμένα μόνο στα ελληνικά αποθηκεύεται πια και από την αγγλική καρτέλα. Όσα δεν έχετε μεταφράσει μένουν κενά εκεί, χωρίς να εμποδίζουν τις άλλες αλλαγές σας.
+en:
+  title: Saving a product whose highlights are in one language only
+  body: A product with highlights written only in Greek can now be saved from its English tab too. The ones you have not translated stay empty there and no longer block your other changes.

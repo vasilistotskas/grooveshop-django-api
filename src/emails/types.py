@@ -142,6 +142,11 @@ class EmailType:
     #: of this type, in the event's transaction: what it means for the
     #: domain's own rows (a campaign's subscription ends).
     on_refusal: Callable[[EmailLog, Status], None] | None = None
+    #: Whether a request with the mail of this ``QUEUED`` log row may have
+    #: reached the provider though its answer is not known. An event about it
+    #: is then applied (``emails.events.process``). None for a type whose row
+    #: is ``QUEUED`` only until its own send answers.
+    may_have_left: Callable[[EmailLog], bool] | None = None
     #: RFC 2919 list label; the key with dashes for dots when omitted.
     list_id: str = field(default="")
     #: The recipients are the store's own inboxes (the addresses its

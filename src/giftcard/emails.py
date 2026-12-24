@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
+from enum import StrEnum, auto
 from typing import Any
 from uuid import UUID
 
@@ -22,24 +23,48 @@ from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import RenderEnv
-from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.enum import (
+    GiftCardDisputeStatus,
+    GiftCardPurchaseStatus,
+)
+from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
 from tenant.credentials import tenant_site_name
 
 TEMPLATE_DIR = "emails/giftcard"
 
 
 @dataclass(frozen=True, slots=True)
+class GiftCardWithdrawalAlert:
+    """A withdrawal statement with money to refund: *again* when the store
+    was told of the statement before and there is more to pay, or it was told
+    to wait."""
+
+    withdrawal: GiftCardWithdrawal
+    owed: Decimal
+    again: bool
+
+
+class GiftCardReversalReason(StrEnum):
+    """What went wrong with a purchase's payment, and what the amount of its
+    :class:`GiftCardReversal` is."""
+
+    #: Reversed; the amount is what the store cannot get back.
+    LOST = auto()
+    #: In dispute; the amount is what the buyer is still to be paid.
+    DISPUTED = auto()
+    #: A dispute was won; the amount is what the buyer is still to be paid.
+    DISPUTE_WON = auto()
+    #: A refund of the amount failed.
+    REFUND_FAILED = auto()
+
+
+@dataclass(frozen=True, slots=True)
 class GiftCardReversal:
-    """A gift card purchase whose payment went wrong. *unrecovered* is the
-    value of the card already spent when the provider reversed the payment;
-    ``None`` means the payment is only disputed, and nothing is voided yet."""
+    """A gift card purchase whose payment went wrong."""
 
     purchase: GiftCardPurchase
-    unrecovered: Decimal | None = None
-
-    @property
-    def disputed(self) -> bool:
-        return self.unrecovered is None
+    reason: GiftCardReversalReason
+    amount: Decimal
 
 
 def _card(card: GiftCard, env: RenderEnv) -> dict[str, Any]:
@@ -113,35 +138,100 @@ def _sample_purchase(env: RenderEnv) -> GiftCardPurchase:
     )
 
 
-def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
-    purchase = alert.purchase
-    disputed = alert.disputed
+def _withdrawal(
+    withdrawal: GiftCardWithdrawal, env: RenderEnv
+) -> dict[str, Any]:
+    purchase = withdrawal.purchase
     return {
         "site": tenant_site_name(),
-        "disputed": disputed,
-        # The two outcomes share one type, one switch and one template.
-        "headline": (
-            gettext("Gift card payment disputed")
-            if disputed
-            else gettext("Gift card spent before its payment was reversed")
-        ),
+        "withdrawal": withdrawal,
+        "purchase": purchase,
+        "submitted_at": withdrawal.submitted_at,
+        # What the buyer was owed when they sent it.
+        "refund": Money(withdrawal.owed_at_submit, purchase.amount.currency),
+    }
+
+
+def _withdrawal_alert(
+    alert: GiftCardWithdrawalAlert, env: RenderEnv
+) -> dict[str, Any]:
+    return {
+        **_withdrawal(alert.withdrawal, env),
+        "owed": Money(alert.owed, alert.withdrawal.purchase.amount.currency),
+        "again": alert.again,
+        "disputed": alert.withdrawal.purchase.dispute_status
+        == GiftCardDisputeStatus.OPEN,
+    }
+
+
+def _withdrawal_recipient(withdrawal: GiftCardWithdrawal) -> list[Recipient]:
+    return [
+        Recipient(
+            address=withdrawal.email,
+            language=_purchase_language(withdrawal.purchase),
+        )
+    ]
+
+
+def _sample_withdrawal(env: RenderEnv) -> GiftCardWithdrawal:
+    purchase = _sample_purchase(env)
+    purchase.id = 12
+    return GiftCardWithdrawal(
+        purchase=purchase,
+        full_name="Maria Papadopoulou",
+        email=env.recipient.address,
+        reason="Changed my mind.",
+        submitted_at=datetime(2030, 1, 2, 9, 0, tzinfo=UTC),
+        owed_at_submit=Decimal("50.00"),
+        card_was_active=True,
+    )
+
+
+def _sample_withdrawal_alert(env: RenderEnv) -> GiftCardWithdrawalAlert:
+    withdrawal = _sample_withdrawal(env)
+    return GiftCardWithdrawalAlert(
+        withdrawal, owed=withdrawal.owed_at_submit, again=False
+    )
+
+
+def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
+    purchase = alert.purchase
+    # The outcomes share one type, one switch and one template.
+    match alert.reason:
+        case GiftCardReversalReason.REFUND_FAILED:
+            headline = gettext("Gift card refund failed")
+        case GiftCardReversalReason.DISPUTED:
+            headline = gettext("Gift card payment disputed")
+        case GiftCardReversalReason.DISPUTE_WON:
+            headline = gettext("Gift card dispute closed: pay the buyer")
+        case GiftCardReversalReason.LOST:
+            headline = gettext(
+                "Gift card spent before its payment was reversed"
+            )
+    return {
+        "site": tenant_site_name(),
+        "reason": alert.reason.value,
+        "headline": headline,
         "purchase_uuid": purchase.uuid,
         "amount": purchase.amount,
-        "unrecovered": (
-            None
-            if disputed
-            else Money(alert.unrecovered, purchase.amount.currency)
-        ),
+        # What the reason's sentence names; no money when nothing is due.
+        "sum": Money(alert.amount, purchase.amount.currency),
+        "is_due": alert.amount > 0,
+        "dispute_open": purchase.dispute_status == GiftCardDisputeStatus.OPEN,
+        "dispute_lost": purchase.dispute_status == GiftCardDisputeStatus.LOST,
+        # Reversed by refunds or a dispute: its card is empty and blocked.
+        "voided": purchase.status == GiftCardPurchaseStatus.CANCELED,
     }
 
 
 def _sample_reversal(env: RenderEnv) -> GiftCardReversal:
     return GiftCardReversal(
-        purchase=GiftCardPurchase(
+        GiftCardPurchase(
             uuid=UUID("00000000-0000-4000-8000-0000000000e1"),
             amount=Money(Decimal("50.00"), "EUR"),
         ),
-        unrecovered=Decimal("20.00"),
+        GiftCardReversalReason.LOST,
+        Decimal("20.00"),
     )
 
 
@@ -186,13 +276,44 @@ customer_email(
     required=False,
     gates=(_gift_cards,),
 )
+# Not gated on the gift cards feature: the right to withdraw, and the refund
+# it asks for, do not depend on whether the store still sells cards.
+customer_email(
+    "giftcard.withdrawal_received",
+    title=_("Gift card withdrawal received"),
+    description=_(
+        "The acknowledgement the law requires of a buyer's withdrawal from "
+        "a gift card purchase."
+    ),
+    area="gift_cards",
+    templates=f"{TEMPLATE_DIR}/gift_card_withdrawal_received",
+    subject=gettext_noop("[{site}] We received your withdrawal"),
+    build_context=_withdrawal,
+    sample=_sample_withdrawal,
+    recipients=_withdrawal_recipient,
+)
+staff_email(
+    "team.giftcard_withdrawal_received",
+    area="team",
+    title=_("Gift card withdrawal statement"),
+    description=_(
+        "Tells the store's staff that a buyer withdrew from a gift card "
+        "purchase, or that value came back to the card since, and what to "
+        "refund."
+    ),
+    templates=f"{TEMPLATE_DIR}/gift_card_withdrawal_alert",
+    subject=gettext_noop("[{site}] Gift card withdrawal: refund to make"),
+    build_context=_withdrawal_alert,
+    sample=_sample_withdrawal_alert,
+)
 staff_email(
     "ops.gift_card_reversal",
     area="ops",
     title=_("Gift card whose payment was reversed or disputed"),
     description=_(
         "Tells the store's staff that the payment of a gift card purchase "
-        "was disputed, or reversed after the card was partly spent."
+        "was disputed, or reversed after the card was partly spent, or that "
+        "a refund of it failed."
     ),
     templates="emails/ops/gift_card_reversal",
     subject=gettext_noop("[{site}] {headline}"),

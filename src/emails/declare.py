@@ -48,6 +48,7 @@ def customer_email(
     unsubscribes_from: str = "",
     by_topic: bool = False,
     on_refusal: Callable[[EmailLog, Status], None] | None = None,
+    may_have_left: Callable[[EmailLog], bool] | None = None,
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
@@ -75,6 +76,7 @@ def customer_email(
             unsubscribes_from=unsubscribes_from,
             by_topic=by_topic,
             on_refusal=on_refusal,
+            may_have_left=may_have_left,
         )
     )
 

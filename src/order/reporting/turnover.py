@@ -40,7 +40,7 @@ What is owed, not yet collected
     the customer still owes on those is reported separately, as
     ``awaiting_collection``, and leaves it when the courier pays out.
     A parcel the customer refused or never collected closes the order
-    unpaid (``payment_status`` CANCELED): the sale is reversed in the
+    unpaid (``Order.closed_unpaid_at``): the sale is reversed in the
     month it closed, like any return.
 
 What a sale is worth
@@ -60,7 +60,9 @@ Returns
     less REFUND_REVERSAL rows, value returned onto gift cards
     (``REFUND_CREDIT``), a chargeback staff decided was for returned
     goods (in the month of the decision), and an order that closed unpaid
-    after shipping (in the month it closed). Points restored are not
+    after shipping (in the month it closed), whole: less what had already
+    been counted as returned, and nothing given back later counts
+    again. Points restored are not
     counted: a loyalty redemption is a discount already taken off the
     sale. A refund is gross money, brought to net and VAT pro rata over
     the receipt, ``amount x order net / receipt gross``, the way a credit
@@ -415,15 +417,17 @@ def _returned(
     amount: str,
     when: str,
     bucket: Bucket | None,
+    sign: int = 1,
 ) -> QuerySet:
-    """Per bucket, the ``(period, net, gross)`` the ``rows`` took back."""
+    """Per bucket, the ``(period, net, gross)`` the ``rows`` took back,
+    or, with ``sign`` -1, what they leave out of the reversal of a sale."""
 
     net, gross = _order_totals()
-    sign = Case(
-        When(kind=PaymentTransactionKind.REFUND_REVERSAL, then=Value(-1)),
-        default=Value(1),
+    direction = Case(
+        When(kind=PaymentTransactionKind.REFUND_REVERSAL, then=Value(-sign)),
+        default=Value(sign),
     )
-    money = ExpressionWrapper(sign * F(amount), output_field=_MONEY)
+    money = ExpressionWrapper(direction * F(amount), output_field=_MONEY)
     net_share = Round(
         ExpressionWrapper(
             money * net / NullIf(gross, _ZERO), output_field=_MONEY
@@ -532,14 +536,26 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     )
 
 
+def _before_it_closed(when: str) -> Q:
+    """The returns that count by themselves: those of an order that did not
+    close unpaid, or from before it did. Closing reversed the whole sale."""
+    return Q(order__closed_unpaid_at__isnull=True) | Q(
+        **{f"{when}__lt": F("order__closed_unpaid_at")}
+    )
+
+
 def _returns(
     start: datetime, end: datetime, bucket: Bucket | None
 ) -> dict[date | None, tuple[Decimal, Decimal]]:
 
+    onto_gift_cards = GiftCardTransaction.objects.filter(
+        kind=GiftCardTransactionKind.REFUND_CREDIT, order__isnull=False
+    )
     sources = [
         _returned(
             _ledger_goods(
                 PaymentTransaction.objects.filter(
+                    _before_it_closed("created_at"),
                     kind__in=(
                         PaymentTransactionKind.REFUND,
                         PaymentTransactionKind.REFUND_REVERSAL,
@@ -553,9 +569,8 @@ def _returns(
             bucket=bucket,
         ),
         _returned(
-            GiftCardTransaction.objects.filter(
-                kind=GiftCardTransactionKind.REFUND_CREDIT,
-                order__isnull=False,
+            onto_gift_cards.filter(
+                _before_it_closed("created_at"),
                 created_at__gte=start,
                 created_at__lt=end,
             ),
@@ -565,6 +580,7 @@ def _returns(
         ),
         _returned(
             PaymentTransaction.objects.filter(
+                _before_it_closed("decision__decided_at"),
                 kind=PaymentTransactionKind.CHARGEBACK,
                 decision__goods_returned=True,
                 decision__decided_at__gte=start,
@@ -575,16 +591,17 @@ def _returns(
             bucket=bucket,
         ),
         # An order that shipped and then closed unpaid (the parcel was
-        # refused): no money moved, the whole sale is reversed.
+        # refused): the money was never collected, the whole sale is
+        # reversed. The moment is stored, because what tells it apart today
+        # (the payment status, the last status change) moves later.
         by_period(
             OrderVatLine.objects.filter(
                 order__is_deleted=False,
-                order__payment_status=PaymentStatus.CANCELED,
                 order__shipped_at__isnull=False,
-                order__status_updated_at__gte=start,
-                order__status_updated_at__lt=end,
+                order__closed_unpaid_at__gte=start,
+                order__closed_unpaid_at__lt=end,
             ),
-            "order__status_updated_at",
+            "order__closed_unpaid_at",
             bucket,
         )
         .order_by()
@@ -593,9 +610,37 @@ def _returns(
             gross_sum=Sum(F("net") + F("vat"), output_field=_MONEY),
         )
         .values_list("period", "net_sum", "gross_sum"),
+        # Less what had already been counted as returned: value put back onto
+        # a gift card, and a lost dispute over a charge that was booked but
+        # did not match the order, so left it unpaid. A refund of such a
+        # charge settles the payment, and the order then never closes unpaid.
+        _returned(
+            onto_gift_cards.filter(
+                created_at__lt=F("order__closed_unpaid_at"),
+                order__closed_unpaid_at__gte=start,
+                order__closed_unpaid_at__lt=end,
+            ),
+            amount="amount",
+            when="order__closed_unpaid_at",
+            bucket=bucket,
+            sign=-1,
+        ),
+        _returned(
+            PaymentTransaction.objects.filter(
+                kind=PaymentTransactionKind.CHARGEBACK,
+                decision__goods_returned=True,
+                decision__decided_at__lt=F("order__closed_unpaid_at"),
+                order__closed_unpaid_at__gte=start,
+                order__closed_unpaid_at__lt=end,
+            ),
+            amount="amount",
+            when="order__closed_unpaid_at",
+            bucket=bucket,
+            sign=-1,
+        ),
     ]
     totals: dict[date | None, tuple[Decimal, Decimal]] = {}
-    # One round trip for all four: they share one shape.
+    # One round trip for all of them: they share one shape.
     for moment, net, gross in (
         sources[0].union(*sources[1:], all=True).order_by()
     ):

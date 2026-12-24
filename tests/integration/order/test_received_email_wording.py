@@ -41,6 +41,7 @@ def _send(
     settlement: PaySettlement,
     payment_status: PaymentStatus = PaymentStatus.PENDING,
     instructions: str = INSTRUCTIONS,
+    payment_method: str = "",
 ) -> tuple[str, str, str]:
     """Send the confirmation for an order, unpaid unless told otherwise;
     return the subject and the text and HTML bodies."""
@@ -56,6 +57,7 @@ def _send(
             language_code="el",
             status=OrderStatus.PENDING,
             payment_status=payment_status,
+            payment_method=payment_method,
         )
 
     with patch("emails.transport.EmailMultiAlternatives") as mail:
@@ -70,6 +72,23 @@ def _send(
     html = message.attach_alternative.call_args.args[0]
     assert subject == f"Λάβαμε την Παραγγελία σας! — #{order.id}"
     return subject, text, html
+
+
+@pytest.mark.parametrize(
+    ("payment_method", "paid"), [("bank_transfer", True), ("", False)]
+)
+def test_a_partly_refunded_order_reads_paid_only_when_it_was_paid(
+    payment_method, paid
+):
+    _, text, html = _send(
+        PaySettlement.OFFLINE_TRANSFER,
+        PaymentStatus.PARTIALLY_REFUNDED,
+        payment_method=payment_method,
+    )
+
+    for body in (text, html):
+        assert ("Κατάσταση πληρωμής" in body) is paid
+        assert ("αιτιολογία της πληρωμής" in body) is not paid
 
 
 def _no_payment_due_now(text: str, html: str) -> None:

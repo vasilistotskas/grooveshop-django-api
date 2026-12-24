@@ -3748,6 +3748,9 @@ msgstr "Κλείσιμο του ελέγχου voucher"
 msgid "Closed"
 msgstr "Κλειστή"
 
+msgid "Closed unpaid at"
+msgstr "Έκλεισε απλήρωτη στις"
+
 msgid "CloudEvents 'id' field — idempotency key"
 msgstr "Πεδίο 'id' του CloudEvents — κλειδί ιδεμποτεντίας"
 
@@ -19634,6 +19637,9 @@ msgstr "Πότε έφυγε για πρώτη φορά η παραγγελία �
 
 msgid "When the order was canceled before its parcel left the store: the receipt, never handed to the customer, is canceled in myDATA instead of credited, unless the courier could not stop the parcel."
 msgstr "Πότε ακυρώθηκε η παραγγελία πριν φύγει το δέμα της από το κατάστημα: η απόδειξη, που δεν παραδόθηκε ποτέ στον πελάτη, ακυρώνεται στο myDATA αντί να πιστωθεί, εκτός αν ο μεταφορέας δεν μπόρεσε να σταματήσει το δέμα."
+
+msgid "When the order was canceled or its parcel came back with its payment never collected. The turnover report takes the whole sale of a shipped order back at this moment; it never changes, whatever is given back later."
+msgstr "Πότε ακυρώθηκε η παραγγελία ή επέστρεψε το δέμα της χωρίς να εισπραχθεί ποτέ η πληρωμή της. Η αναφορά τζίρου αφαιρεί τότε ολόκληρη την πώληση μιας παραγγελίας που είχε φύγει· δεν αλλάζει ποτέ, ό,τι κι αν επιστραφεί αργότερα."
 
 msgid "When the order was confirmed and the customer and the store were told about it: when it was placed, or, for a card payment, when the payment went through. Empty for a card order that was never paid."
 msgstr "Πότε επιβεβαιώθηκε η παραγγελία και ενημερώθηκαν ο πελάτης και το κατάστημα: όταν καταχωρήθηκε ή, για πληρωμή με κάρτα, όταν πέρασε η πληρωμή. Κενό για παραγγελία με κάρτα που δεν πληρώθηκε ποτέ."

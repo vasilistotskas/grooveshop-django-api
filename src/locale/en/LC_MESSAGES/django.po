@@ -3741,6 +3741,9 @@ msgstr "Close the voucher check"
 msgid "Closed"
 msgstr "Closed"
 
+msgid "Closed unpaid at"
+msgstr "Closed unpaid at"
+
 msgid "CloudEvents 'id' field — idempotency key"
 msgstr "CloudEvents 'id' field — idempotency key"
 
@@ -19632,6 +19635,9 @@ msgstr "When the order first left the store. The sale is counted in the month of
 
 msgid "When the order was canceled before its parcel left the store: the receipt, never handed to the customer, is canceled in myDATA instead of credited, unless the courier could not stop the parcel."
 msgstr "When the order was canceled before its parcel left the store: the receipt, never handed to the customer, is canceled in myDATA instead of credited, unless the courier could not stop the parcel."
+
+msgid "When the order was canceled or its parcel came back with its payment never collected. The turnover report takes the whole sale of a shipped order back at this moment; it never changes, whatever is given back later."
+msgstr "When the order was canceled or its parcel came back with its payment never collected. The turnover report takes the whole sale of a shipped order back at this moment; it never changes, whatever is given back later."
 
 msgid "When the order was confirmed and the customer and the store were told about it: when it was placed, or, for a card payment, when the payment went through. Empty for a card order that was never paid."
 msgstr "When the order was confirmed and the customer and the store were told about it: when it was placed, or, for a card payment, when the payment went through. Empty for a card order that was never paid."

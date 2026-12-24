@@ -12,11 +12,15 @@ provider against the same order and asserts the same outcome.
 from __future__ import annotations
 
 from collections.abc import Callable
+from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 from djmoney.money import Money
 
+from giftcard.factories import GiftCardFactory
+from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
+from order.emails.context import is_paid_online
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -26,9 +30,11 @@ from order.models.order import AMOUNT_MISMATCH_FLAG, Order
 from order.payments.service import PaymentSettlementService
 from order.payments.stripe_settlement import settle_checkout_session
 from order.payments.viva_settlement import handle_payment_created
+from order.refunds.service import RefundService
 from order.webhooks.stripe.payments import announce_stripe_payment_applied
 from pay_way.factories import PayWayFactory
 from tests.utils.settlement import locked_cart
+from tests.utils.stripe_refunds import FakeStripeRefunds
 from tests.utils.viva import verified_payment
 
 pytestmark = pytest.mark.django_db
@@ -122,6 +128,37 @@ class TestTheSameOutcomeForEveryProvider:
         assert order.payment_method == method
         assert order.amount_due == owed
         assert order.confirmed_at is not None
+
+    def test_a_payment_after_part_of_the_gift_card_went_back(self, provider):
+        """It is paid and partly refunded, and everything that follows a
+        payment still happens."""
+        order = _order()
+        card = GiftCardFactory(initial_value=Money("20.00", "EUR"))
+        for kind, amount in (
+            (GiftCardTransactionKind.REDEEM, "-20.00"),
+            (GiftCardTransactionKind.REFUND_CREDIT, "5.00"),
+        ):
+            GiftCardTransaction.objects.create(
+                gift_card=card, kind=kind, amount=Decimal(amount), order=order
+            )
+        order.gift_card_amount = Money("20.00", "EUR")
+        order.pay_way = PayWayFactory.create_online_payment()
+        order.save(update_fields=["gift_card_amount", "pay_way"])
+
+        with (
+            patch(DISPATCH) as dispatch,
+            patch("order.signals.handlers.order_paid.send") as paid,
+        ):
+            SETTLE[provider](order)
+
+        order = Order.objects.get(pk=order.pk)
+        assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        assert order.status == OrderStatus.PROCESSING
+        assert order.confirmed_at is not None
+        assert is_paid_online(order)
+        dispatch.assert_called_once()
+        paid.assert_called_once()
+        assert OrderHistory.objects.settlements().filter(order=order).exists()
 
     def test_the_charge_is_on_the_ledger_once(self, provider):
         order = _order()
@@ -338,6 +375,44 @@ class TestWhatTheOldPathsDidDifferently:
             kind=PaymentTransactionKind.CHARGE
         )
         assert booked.amount == short
+
+
+class TestAMismatchedChargeRefundedInPart:
+    """It is under review and never paid the order, although the refund
+    leaves its payment PARTIALLY_REFUNDED."""
+
+    def test_it_is_not_announced_as_paid(self):
+        order = _order(
+            pay_way=PayWayFactory.create_online_payment("stripe"),
+            confirmed_at=None,
+            payment_method="",
+        )
+        short = order.calculate_order_total_amount() - Money(1, "EUR")
+
+        with (
+            patch(DISPATCH),
+            patch("emails.send.send_email"),
+            patch("order.signals.handlers.order_paid.send") as paid,
+            FakeStripeRefunds(),
+        ):
+            PaymentSettlementService.handle_payment_succeeded(
+                PAYMENT_ID, captured=short
+            )
+            RefundService.refund_order(
+                Order.objects.get(pk=order.pk), Money(1, "EUR"), reason="part"
+            )
+            order = Order.objects.get(pk=order.pk)
+            assert order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+            assert order.payment_method == ""
+
+            assert OrderLifecycleService.confirm(order) is False
+            assert not is_paid_online(order)
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.PROCESSING
+            )
+
+        paid.assert_not_called()
+        assert Order.objects.get(pk=order.pk).confirmed_at is None
 
 
 class TestAChargeInAnotherCurrency:

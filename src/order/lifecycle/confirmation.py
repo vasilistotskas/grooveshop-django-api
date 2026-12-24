@@ -20,9 +20,33 @@ from pay_way.enum.settlement import PaySettlement
 CONFIRMATION_EMAIL_SENT_AT_KEY = "confirmation_email_sent_at"
 
 
+def payment_went_through_q() -> Q:
+    """The orders that were paid and are not paid back whole: the payment is
+    COMPLETED, or it is PARTIALLY_REFUNDED and the order was marked paid
+    (``payment_method``, which only ``Order.mark_as_paid`` writes).
+
+    The second is an order part of whose gift card or points went back before
+    the rest was paid (``LedgerEntries.mark_paid``). The status alone does not
+    say it: a charge that did not match the order is booked for review and
+    leaves it unpaid, and a refund of part of that charge makes the payment
+    PARTIALLY_REFUNDED too."""
+    return Q(payment_status=PaymentStatus.COMPLETED) | (
+        Q(payment_status=PaymentStatus.PARTIALLY_REFUNDED)
+        & ~Q(payment_method="")
+    )
+
+
+def payment_went_through(order: Order) -> bool:
+    """:func:`payment_went_through_q` for one row."""
+    return order.payment_status == PaymentStatus.COMPLETED or (
+        order.payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        and order.payment_method != ""
+    )
+
+
 def due_for_confirmation() -> Q:
     """The orders due to be confirmed (``OrderLifecycleService.confirm``):
-    nothing is left to pay online, or the online payment is COMPLETED. Cash
+    nothing is left to pay online, or the online payment went through. Cash
     or card on delivery, BOX NOW pay on the go and bank transfer are paid
     later, offline, so they are due as they are placed; a card order is due
     once its payment went through. An order whose pay way was deleted is
@@ -30,7 +54,7 @@ def due_for_confirmation() -> Q:
     return (
         Q(pay_way__isnull=True)
         | ~Q(pay_way__settlement=PaySettlement.ONLINE)
-        | Q(payment_status=PaymentStatus.COMPLETED)
+        | payment_went_through_q()
     )
 
 

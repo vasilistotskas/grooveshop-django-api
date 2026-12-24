@@ -174,7 +174,7 @@ class PaymentSettlementService:
            does not un-refund it.
         6. What was collected must be what the order is for, or the order is
            flagged for review and not paid.
-        7. Otherwise the order is paid: ``payment_status`` COMPLETED, the
+        7. Otherwise the order is paid (``LedgerEntries.mark_paid``), the
            cart's lines cleared, one payment history row, PENDING advanced
            to PROCESSING without telling the customer (the confirmation is
            their one message), the carrier's shipment requested while a
@@ -277,7 +277,9 @@ class PaymentSettlementService:
             return SettleResult.MISMATCH
 
         previous = order.payment_status
-        order.mark_as_paid(payment_id=payment_id, payment_method=payment_method)
+        LedgerEntries.mark_paid(
+            order, payment_id=payment_id, payment_method=payment_method
+        )
         order.save(update_fields=["metadata"])
         if previous != PaymentStatus.COMPLETED:
             clear_locked_cart_for_order(order, cart)

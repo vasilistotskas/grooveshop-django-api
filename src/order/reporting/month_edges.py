@@ -59,7 +59,7 @@ from django.db.models import (
     Value,
     When,
 )
-from django.db.models.functions import Coalesce, Greatest, TruncMonth
+from django.db.models.functions import Coalesce, Greatest, Least, TruncMonth
 from django.utils.translation import gettext_lazy as _
 
 from giftcard.enum import GiftCardTransactionKind
@@ -67,7 +67,6 @@ from giftcard.models import GiftCardTransaction
 from order.accounting.mydata import config as mydata_config
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import PaymentStatus
 from order.models import (
     CreditAllocation,
     Invoice,
@@ -373,8 +372,7 @@ def _return_moment() -> Case:
     refunds = PaymentTransaction.objects.filter(
         kind=PaymentTransactionKind.REFUND
     )
-    return Case(
-        When(order__shipped_at__isnull=True, then=Value(None)),
+    source = Case(
         When(refund__isnull=False, then=F("refund__created_at")),
         When(
             chargeback__isnull=False,
@@ -388,14 +386,23 @@ def _return_moment() -> Case:
                 )
             ),
         ),
-        # A closed order's settlement: the parcel the customer refused
-        # closed it unpaid, or its last refund left nothing of the sale.
+        # The settlement of an order whose last refund left nothing of the
+        # sale.
+        default=Greatest(last(onto_gift_cards), last(refunds)),
+        output_field=DateTimeField(),
+    )
+    closed = F("order__closed_unpaid_at")
+    return Case(
+        When(order__shipped_at__isnull=True, then=Value(None)),
+        # The settlement of a parcel the customer refused.
         When(
             reason=CreditReason.SETTLEMENT,
-            order__payment_status=PaymentStatus.CANCELED,
-            then=F("order__status_updated_at"),
+            order__closed_unpaid_at__isnull=False,
+            then=closed,
         ),
-        default=Greatest(last(onto_gift_cards), last(refunds)),
+        # What was given back after an order closed unpaid is part of the
+        # reversal the report made then. PostgreSQL's LEAST skips a NULL.
+        default=Least(source, closed),
         output_field=DateTimeField(),
     )
 

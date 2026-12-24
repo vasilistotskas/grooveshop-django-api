@@ -32,7 +32,7 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
-from order.lifecycle.confirmation import paid_online
+from order.lifecycle.confirmation import paid_online, payment_went_through
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
@@ -310,7 +310,7 @@ def handle_order_status_changed(
 
     elif (
         new_status == OrderStatus.PROCESSING.value
-        and order.is_paid
+        and payment_went_through(order)
         and not hasattr(order, "_paid_signal_sent")
     ):
         order_paid.send(sender=sender, order=order)
@@ -675,8 +675,10 @@ def handle_order_stored_value_returned(
     """Handle a refund share that went back onto gift cards and points: no
     provider moved money, so there is no ledger row and no refund email,
     only the order's history. The refund that returns the last of it
-    completes the order (REFUNDED), and the retail credit document for what
-    the receipt still holds follows, as for any completed refund."""
+    completes a paid order (REFUNDED), and the retail credit document for what
+    the receipt still holds follows, as for any completed refund. An order
+    whose money was never collected keeps its payment status, and is credited
+    for the rest when it closes unpaid (CANCELED)."""
     try:
         OrderHistory.log_note(
             order=order,

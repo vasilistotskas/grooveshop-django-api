@@ -25,6 +25,7 @@ from order.models.order import Order
 from order.models.retail_credit import RetailCredit
 from order.storefront_links import order_page_url
 from pay_way.enum.pay_way import PayWayEnum
+from tenant.legal_identity import country_name
 
 logger = logging.getLogger(__name__)
 
@@ -93,6 +94,17 @@ def _verification_url(order: Order, *, language: str) -> str:
     *language* is the one the invoice is rendered in.
     """
     return order_page_url(order, language=language)
+
+
+def _seller(invoice: Invoice) -> dict[str, str]:
+    """The seller as a document prints them: the receipt's snapshot, with a
+    country code as the country's name in the document's language, like the
+    buyer's."""
+    snapshot = invoice.seller_snapshot
+    return {
+        **snapshot,
+        "country": country_name(snapshot.get("country", "").strip()),
+    }
 
 
 def _vat_breakdown_for_render(
@@ -178,7 +190,7 @@ def build_context(
         "is_credit": False,
         "order": order,
         "items": _render_items(order),
-        "seller": invoice.seller_snapshot,
+        "seller": _seller(invoice),
         "buyer": invoice.buyer_snapshot,
         # Rendering context uses Decimals so ``floatformat`` stays
         # locale-aware; persisted JSON keeps the string form.
@@ -246,28 +258,28 @@ def render_credit_pdf(credit: RetailCredit) -> RetailCredit:
     qr_target_url = credit.mydata_qr_url or _verification_url(
         order, language=language
     )
-    context = {
-        "invoice": credit,
-        "document_number": credit.credit_number,
-        "is_credit": True,
-        "credited_invoice": invoice,
-        "order": order,
-        "items": [],
-        "seller": invoice.seller_snapshot,
-        "buyer": invoice.buyer_snapshot,
-        "vat_breakdown": _vat_breakdown_for_render(credit.vat_breakdown),
-        "totals": {
-            "subtotal": credit.subtotal.amount,
-            "total_vat": credit.total_vat.amount,
-            "total": credit.total.amount,
-        },
-        "currency": credit.currency,
-        "pay_way_name": _pay_way_display(order),
-        "verification_url": qr_target_url,
-        "qr_svg": qr_svg(qr_target_url),
-        "mydata_mark": credit.mydata_mark,
-    }
     with translation_override(language):
+        context = {
+            "invoice": credit,
+            "document_number": credit.credit_number,
+            "is_credit": True,
+            "credited_invoice": invoice,
+            "order": order,
+            "items": [],
+            "seller": _seller(invoice),
+            "buyer": invoice.buyer_snapshot,
+            "vat_breakdown": _vat_breakdown_for_render(credit.vat_breakdown),
+            "totals": {
+                "subtotal": credit.subtotal.amount,
+                "total_vat": credit.total_vat.amount,
+                "total": credit.total.amount,
+            },
+            "currency": credit.currency,
+            "pay_way_name": _pay_way_display(order),
+            "verification_url": qr_target_url,
+            "qr_svg": qr_svg(qr_target_url),
+            "mydata_mark": credit.mydata_mark,
+        }
         pdf_bytes = render_pdf_bytes(context)
     if credit.document_file:
         credit.document_file.delete(save=False)

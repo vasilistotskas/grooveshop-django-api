@@ -1,7 +1,7 @@
 """The platform's legal documents, in each language it writes them.
 
 The text of the terms of use, the privacy policy and the cookie policy as
-of revisions 2 to 12 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
+of revisions 2 to 13 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
 the 2026-12-18 compliance review (grooveshop-django-api#1131): no
 acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
@@ -13,7 +13,8 @@ section on the checkout reminders, 7 the Authority's new address, 8 the
 whole condition of art. 11(3), which asks for a chance to object at
 collection too, 9 how long the email log is kept and 10 why, and 11 what an
 order keeps of the visit it came from. Revision 12 adds to the terms of use
-what YouTube asks of a site that shows its videos.
+what YouTube asks of a site that shows its videos, and 13 states in them that
+the legal guarantee lasts at least two years.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -158,6 +159,16 @@ TERMS_YOUTUBE_VIDEOS: dict[str, str] = {
     "en": '<p>Pages of the site may show YouTube videos, through YouTube API Services. By using these videos, you agree to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>',
 }
 
+# The legal guarantee, opening the terms' section on it. Directive (EU)
+# 2019/771 art. 10: the seller answers for any lack of conformity that exists
+# at delivery and shows within two years of it, and Member States may set
+# longer, or for second-hand goods shorter, never under one year. The wording
+# follows the harmonised notice of Implementing Regulation (EU) 2025/1960.
+TERMS_LEGAL_GUARANTEE: dict[str, str] = {
+    "el": "<p>Για όλα τα προϊόντα ισχύει η νόμιμη εγγύηση συμμόρφωσης: ο πωλητής ευθύνεται για κάθε έλλειψη συμμόρφωσης που υπάρχει κατά την παράδοση και εμφανίζεται μέσα σε τουλάχιστον δύο χρόνια από αυτήν. Για τα μεταχειρισμένα προϊόντα μπορεί να προβλέπεται συντομότερη προθεσμία, όχι όμως μικρότερη του ενός έτους. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p>",
+    "en": "<p>The legal guarantee of conformity applies to every product: the seller is liable for any lack of conformity that exists at delivery and shows within at least two years of it. For second-hand goods a shorter period may apply, but not less than one year. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p>",
+}
+
 
 TITLES: dict[str, dict[str, str]] = {
     "terms": {"el": "Όροι Χρήσης", "en": "Terms of Use"},
@@ -201,7 +212,7 @@ TERMS: dict[str, str] = {
 <section id="acceptance"><h2>Σύναψη της σύμβασης</h2><p>Η περιήγηση στον ιστότοπο δεν σας δεσμεύει με κανέναν όρο. Η σύμβαση πώλησης συνάπτεται όταν υποβάλλετε την παραγγελία σας, και με την υποβολή της αποδέχεστε τους παρόντες όρους, όπως ισχύουν εκείνη τη στιγμή. Μόλις λάβουμε την παραγγελία, σας στέλνουμε επιβεβαίωση με email, με συνημμένους τους όρους αυτούς και το υπόδειγμα εντύπου υπαναχώρησης.</p></section>
 <section id="prices"><h2>Τιμές και πληρωμή</h2><p>Οι τιμές των προϊόντων περιλαμβάνουν ΦΠΑ. Τα έξοδα αποστολής και τυχόν έξοδα του τρόπου πληρωμής εμφανίζονται πριν από την υποβολή της παραγγελίας και περιλαμβάνονται στο συνολικό ποσό που πληρώνετε.</p></section>
 <section id="withdrawal"><h2>Δικαίωμα υπαναχώρησης</h2><p>Ως καταναλωτής, έχετε δικαίωμα να υπαναχωρήσετε από την αγορά χωρίς να δώσετε οποιαδήποτε εξήγηση, εντός προθεσμίας τουλάχιστον 14 ημερών από την παραλαβή των προϊόντων, εκτός από τις περιπτώσεις που εξαιρεί ο νόμος, όπως τα σφραγισμένα προϊόντα που αποσφραγίστηκαν μετά την παράδοση και δεν είναι κατάλληλα για επιστροφή για λόγους προστασίας της υγείας ή υγιεινής. Η προθεσμία που ισχύει για την παραγγελία σας, οι όροι της υπαναχώρησης και το υπόδειγμα εντύπου υπαναχώρησης σας αποστέλλονται με την επιβεβαίωση της παραγγελίας. Μπορείτε να υπαναχωρήσετε και ηλεκτρονικά, με τον σύνδεσμο «Υπαναχώρηση από τη σύμβαση εδώ» στο κάτω μέρος κάθε σελίδας του καταστήματος.</p></section>
-<section id="guarantee"><h2>Νόμιμη εγγύηση</h2><p>Για όλα τα προϊόντα ισχύει η ευθύνη του πωλητή για έλλειψη συμμόρφωσης που προβλέπει ο νόμος. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p></section>
+<section id="guarantee"><h2>Νόμιμη εγγύηση</h2>{TERMS_LEGAL_GUARANTEE["el"]}</section>
 <section id="modifications"><h2>Αλλαγές των όρων</h2><p>Μπορούμε να αλλάξουμε τους παρόντες όρους για το μέλλον, δημοσιεύοντας τη νέα τους μορφή σε αυτή τη σελίδα, με την ημερομηνία της τελευταίας ενημέρωσης. Μια αλλαγή δεν αφορά παραγγελίες που έχουν ήδη υποβληθεί: κάθε παραγγελία διέπεται από τους όρους που ίσχυαν όταν την υποβάλατε, το κείμενο των οποίων λάβατε με την επιβεβαίωσή της.</p></section>
 <section id="user-obligations"><h2>Χρήση του ιστοτόπου</h2><p>Κατά τη χρήση του ιστοτόπου οφείλετε να τηρείτε τον νόμο και να μην προκαλείτε βλάβη στον ιστότοπο ή σε άλλους χρήστες, για παράδειγμα με απόπειρες μη εξουσιοδοτημένης πρόσβασης ή με την καταχώριση στοιχείων τρίτων χωρίς δικαίωμα.</p>{TERMS_YOUTUBE_VIDEOS["el"]}</section>
 <section id="applicable-law"><h2>Εφαρμοστέο δίκαιο</h2><p>Οι παρόντες όροι διέπονται από το δίκαιο της χώρας στην οποία είναι εγκατεστημένος ο πωλητής, με την επιφύλαξη των αναγκαστικού δικαίου διατάξεων προστασίας του καταναλωτή της χώρας της συνήθους διαμονής του (Κανονισμός (ΕΚ) 593/2008, άρθρο 6). Αν κάποιος όρος κριθεί άκυρος, οι υπόλοιποι εξακολουθούν να ισχύουν.</p></section>
@@ -213,7 +224,7 @@ TERMS: dict[str, str] = {
 <section id="acceptance"><h2>How the contract is made</h2><p>Browsing the site binds you to no term. The contract of sale is made when you place your order, and by placing it you accept these terms as they stand at that moment. Once we receive the order, we send you a confirmation by email, with these terms and the model withdrawal form attached.</p></section>
 <section id="prices"><h2>Prices and payment</h2><p>Product prices include VAT. The shipping cost and any cost of the payment method are shown before you place the order and are included in the total you pay.</p></section>
 <section id="withdrawal"><h2>Right of withdrawal</h2><p>As a consumer, you have the right to withdraw from the purchase without giving any reason, within at least 14 days of receiving the products, except in the cases the law excludes, such as sealed goods that were unsealed after delivery and are not suitable for return for health protection or hygiene reasons. The period that applies to your order, the conditions of withdrawal and the model withdrawal form are sent to you with the order confirmation. You can also withdraw online, with the "Withdraw from contract here" link at the foot of every page of the store.</p></section>
-<section id="guarantee"><h2>Legal guarantee</h2><p>The seller's liability for a lack of conformity that the law provides applies to every product. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p></section>
+<section id="guarantee"><h2>Legal guarantee</h2>{TERMS_LEGAL_GUARANTEE["en"]}</section>
 <section id="modifications"><h2>Changes to these terms</h2><p>We may change these terms for the future by publishing their new version on this page, with the date it was last updated. A change does not affect orders already placed: each order is governed by the terms in force when you placed it, whose text you received with its confirmation.</p></section>
 <section id="user-obligations"><h2>Use of the site</h2><p>When you use the site you must comply with the law and must not harm the site or other users, for example by attempting unauthorised access or by entering other people's details without the right to do so.</p>{TERMS_YOUTUBE_VIDEOS["en"]}</section>
 <section id="applicable-law"><h2>Applicable law</h2><p>These terms are governed by the law of the country where the seller is established, without prejudice to the mandatory consumer protection rules of the country where the consumer habitually resides (Regulation (EC) No 593/2008, Article 6). If a term is held invalid, the others remain in force.</p></section>

@@ -27,23 +27,31 @@ address it cannot place (prod order #316: street "1", street number
   1. The line is normalised: NFC, every Unicode space a plain space,
      typographic dashes `-`, a range written with spaces one number
      ("12 - 14" -> "12-14").
-  2. It ends in the house number: ASCII digits, at most one letter, an
-     optional second number after `-` or `/`. A number written first
-     ("12 Main St") is never read.
+  2. It ends in the house number: ASCII digits, at most one letter, which
+     may be written apart ("12 Α"), and an optional second number after
+     `-` or `/`. A number written first ("12 Main St") is never read.
   3. A comma is allowed only directly before the number ("Ερμού, 12");
      elsewhere ("Ερμού 12, όροφος 3", "Εγνατίας 12, 546 22") the line is
      refused.
-  4. A floor or flat word (`UNIT_MARKERS`: όροφος, οροφ., ορ., ισόγειο,
-     διαμέρισμα, διαμ., ημιόροφος, floor, fl., apt, apartment, unit, suite,
-     flat; compared without accents or case) refuses the line: the number
-     after it is not the house's ("Ερμού, όροφος 3").
+  4. A floor, flat, door or bell word (`UNIT_MARKERS`: όροφος, ισόγειο,
+     υπόγειο, διαμέρισμα, κτίριο, πόρτα, κουδούνι, γραφείο and the others,
+     their short forms and Latin spellings; compared without accents, case
+     or dots) refuses the line: the number after it is not the house's
+     ("Ερμού, όροφος 3").
   5. A word that only says "number" (`NUMBER_MARKERS`: αρ., αριθμός, Νο,
      No, nr) is dropped from the street ("Ερμού αρ. 12" -> "Ερμού", "12").
-  6. The street holds no number but the day of a date that names it: 1 to
-     31, with or without a Greek ordinal ending, before a month in the
-     genitive ("28 Οκτωβρίου 15", "28η Οκτωβρίου 15", "Οδός 1ης Μαΐου 3").
-  7. The street ends in a letter, or an abbreviation's dot after one
-     ("Main St. 12").
+  6. The street holds no number but one that is a part of its name: a day
+     (1 to 31) before a month in the genitive, demotic ones included ("28η
+     Οκτωβρίου 15", "17 Νοέμβρη 9"); a year anywhere but at the start
+     ("Πλατεία 1821 5"); and, at the start of the name or right after a
+     kind of street, a genitive ordinal or a count before a genitive plural
+     ("2ας Μεραρχίας 14", "Λεωφόρος 62 Μαρτύρων 100").
+  7. The street ends in a letter, an abbreviation's dot after one
+     ("Main St. 12") or a year.
+
+  The storefront takes a typed line apart by the same rules
+  (`app/utils/streetNumber.ts`), which also refuse a few lines this side
+  still splits and split a few it refuses.
 
   A line it cannot split is a 400 with `fields.street` code
   `street_number_missing`, and the errors of a split number

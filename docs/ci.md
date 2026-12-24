@@ -40,14 +40,22 @@ A test with no recorded time gets the average weight, so a new test costs balanc
 
 Until December 2026 the times were a committed `.test_durations`, refreshed by hand. It was last refreshed on 11 November and on 23 December knew 15,615 of 25,826 tests. A bot commit would have kept it fresh too, but every refresh would be a 2.5 MB change on `main` that needs the ruleset's bypass and starts a run.
 
-**Why the median of 9 runs, and why five shards.** The runners differ more than the shards do: over 8 runs of 23 December the same tests took from 0.74 to 1.52 times their median, so one run's times mostly tell which machine was slow. Replaying the split over the 40 newest runs of that day gives, for the longest shard on a runner of middling speed, these minutes of tests (collection and start-up add about 1.5):
+**Why the median of 9 runs.** The runners differ more than the shards do: over 8 runs of 23 December the same tests took from 0.74 to 1.52 times their median, so one run's times mostly tell which machine was slow. Replaying the split over the 40 newest runs of that day gives, for the longest shard on a runner of middling speed, these minutes of tests (collection and start-up add about 1.5):
 
 | Split from | 4 shards, middle / worst | 5 shards, middle / worst |
 |---|---|---|
 | the newest run | 11.9 / 14.0 | 9.9 / 11.7 |
 | the median of 9 runs | 11.0 / 12.1 | 8.6 / 9.4 |
 
-With the speeds the runners showed that day, the longest of four balanced shards has a test step of 16.6 minutes in the middle case and 18.6 in the worst, past the limit; the longest of five has 13.1 and 14.3. So balance alone was not enough. A sixth shard would save about one more minute and cost another runner's 4 to 5 minutes of setup.
+**Why seven shards.** The shards and the multi-tenant lane run side by side, so the longer of the longest shard and the lane decides the run. Minutes measured on 24 December:
+
+| Shards | Runs | Whole run | Longest shard job | Multi-tenant lane |
+|---|---|---|---|---|
+| 5 (median) | 6 | 21.9 | 20.2 | 16.0 |
+| 7 | 1 | 16.7 | 14.7 | 14.9 |
+| 8 | 2 | 17.8, 17.7 | 16.0, 15.7 | 12.4, 12.7 |
+
+With 7 the longest shard was already no longer than the lane, so an eighth, which costs another 3 to 4 minutes of building its database, would have waited for it. The runners' speed moves these figures by minutes from run to run.
 
 To change the number of shards, change the matrix and the merge step's `--shards` in `ci.yml` together (`tests/unit/core/test_recent_test_durations.py` holds them equal). When one shard stays slow on every run, look at its longest file (`--durations` in its log), not at the split.
 

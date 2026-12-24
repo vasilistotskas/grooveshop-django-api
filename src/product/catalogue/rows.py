@@ -1,7 +1,8 @@
 """The products of an export, read a chunk at a time.
 
 A chunk costs the same few queries whatever it holds, and what products share
-(categories, attributes, tags) is read once for the whole file.
+(categories, attributes, tags) is read once for the whole file, and again only
+when a product names something added since.
 """
 
 from __future__ import annotations
@@ -13,6 +14,7 @@ from decimal import Decimal
 from itertools import batched
 from typing import Any
 
+from django.conf import settings
 from django.db.models import Prefetch
 from parler.models import TranslatableModel
 
@@ -32,17 +34,6 @@ from vat.models import Vat
 CHUNK = 500
 
 
-def _name(row: TranslatableModel, field: str, language: str) -> str:
-    """The name *row* goes by in a file: the store's language, else any it
-    has, else its id."""
-    return (
-        row.safe_translation_getter(
-            field, language_code=language, any_language=True
-        )
-        or f"#{row.pk}"
-    )
-
-
 def translated(row: TranslatableModel, field: str, language: str) -> str:
     """*field* of *row* in *language* and no other, from its prefetched
     translations."""
@@ -53,6 +44,16 @@ def translated(row: TranslatableModel, field: str, language: str) -> str:
             if text.language_code == language
         ),
         "",
+    )
+
+
+def _name(row: TranslatableModel, field: str, language: str) -> str:
+    """The name *row* goes by in a file: the store's language, else any it
+    has, else its id."""
+    languages = (language, *dict(settings.LANGUAGES))
+    return next(
+        filter(None, (translated(row, field, code) for code in languages)),
+        f"#{row.pk}",
     )
 
 
@@ -69,7 +70,7 @@ def _in_order(ids: Iterable[int], rows: Ordered[Any]) -> list[int]:
     return sorted(rows.keys() & set(ids), key=rows.place.__getitem__)
 
 
-@dataclass(frozen=True)
+@dataclass
 class Shared:
     """What the products name."""
 
@@ -97,23 +98,44 @@ class Shared:
                 *paths.get(category.parent_id, []),
                 _name(category, "name", language),
             ]
+        # Before the attributes, so that each value finds its own there.
+        values = Ordered(
+            (row.pk, (row.attribute_id, _name(row, "value", language)))
+            for row in named(
+                AttributeValue.objects.order_by("sort_order", "pk")
+            )
+        )
         return cls(
             categories=paths,
             attributes=Ordered(
                 (row.pk, _name(row, "name", language))
                 for row in named(Attribute.objects.order_by("sort_order", "pk"))
             ),
-            values=Ordered(
-                (row.pk, (row.attribute_id, _name(row, "value", language)))
-                for row in named(
-                    AttributeValue.objects.order_by("sort_order", "pk")
-                )
-            ),
+            values=values,
             tags=Ordered(
                 (row.pk, _name(row, "label", language))
                 for row in named(Tag.objects.order_by("sort_order", "pk"))
             ),
         )
+
+    def _has_all_of(self, product: Product) -> bool:
+        return (
+            product.category_id is None
+            or product.category_id in self.categories
+        ) and (
+            self.values.keys()
+            >= {
+                link.attribute_value_id
+                for link in product.product_attributes.all()
+            }
+            and self.tags.keys() >= {item.tag_id for item in product.tags.all()}
+        )
+
+    def follow(self, products: Iterable[Product]) -> None:
+        """Read the names again when one of *products* has something added
+        since: the file would leave it out."""
+        if not all(self._has_all_of(product) for product in products):
+            vars(self).update(vars(self.load()))
 
     def grouped(self, value_ids: Iterable[int]) -> list[tuple[str, list[str]]]:
         """The values of *value_ids* under their attributes."""
@@ -201,4 +223,6 @@ def _products(ids: Sequence[int]) -> Iterable[Product]:
 def rows(ids: Sequence[int], shared: Shared) -> Iterator[list[Row]]:
     """The products of *ids* that still exist, a chunk at a time."""
     for chunk in batched(sorted(ids), CHUNK):
-        yield [Row(product, shared) for product in _products(chunk)]
+        products = list(_products(chunk))
+        shared.follow(products)
+        yield [Row(product, shared) for product in products]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import shutil
 from datetime import timedelta
 from smtplib import SMTPServerDisconnected
 from unittest import mock
@@ -157,6 +158,21 @@ def test_a_job_given_up_on_while_it_is_written_stores_nothing(
     assert files(private_root) == []
 
 
+def test_a_late_retry_leaves_a_job_the_sweep_gave_up_on(job, private_root):
+    aged(job, DEAD, status=CatalogueJobStatus.RUNNING)
+    assert sweep()["failed"] == 1
+
+    result = run(job, retries=1).get()
+
+    job.refresh_from_db()
+    assert result == {"status": "skipped", "job_id": job.pk}
+    assert (job.status, job.error_code) == (
+        CatalogueJobStatus.FAILED,
+        CatalogueJobError.TIMED_OUT,
+    )
+    assert files(private_root) == []
+
+
 def test_a_job_given_up_on_stops_at_its_next_chunk(job):
     claimed = jobs.claim(job.pk, retrying=False)
     aged(job, DEAD, status=CatalogueJobStatus.FAILED)
@@ -175,6 +191,22 @@ def test_a_second_copy_that_finishes_later_stores_nothing(job, private_root):
 
     assert CatalogueJob.objects.values().get(pk=job.pk) == before
     assert len(files(private_root)) == 1
+
+
+def test_a_second_copy_that_starts_does_not_undo_the_count(job):
+    first = jobs.claim(job.pk, retrying=False)
+    store = jobs._store
+
+    def claimed_again_first(*args, **kwargs):
+        jobs.claim(job.pk, retrying=False)
+        return store(*args, **kwargs)
+
+    with mock.patch.object(jobs, "_store", claimed_again_first):
+        stored = jobs.write_export(first)
+
+    job.refresh_from_db()
+    assert (stored.done, job.done) == (1, 1)
+    assert job.status == CatalogueJobStatus.READY
 
 
 def test_a_file_a_dead_worker_left_is_replaced(job, private_root):
@@ -246,3 +278,32 @@ class TestSweep:
         assert result == {"expired": 0, "failed": 0, "stranded": 1}
         assert old.status == CatalogueJobStatus.READY
         assert old.file.name
+
+    def test_a_volume_that_is_away_keeps_the_row_for_its_file(
+        self, owner, private_root
+    ):
+        old = export(owner, [ProductFactory()])
+        CatalogueJob.objects.filter(pk=old.pk).update(
+            expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        away = private_root.with_name("away")
+        # Unmounted, its mount point stays: an empty folder.
+        shutil.move(private_root, away)
+        private_root.mkdir()
+
+        while_away = sweep()
+        private_root.rmdir()
+        shutil.move(away, private_root)
+        once_back = sweep()
+
+        old.refresh_from_db()
+        assert while_away == {"expired": 0, "failed": 0, "stranded": 1}
+        assert once_back == {"expired": 1, "failed": 0, "stranded": 0}
+        assert old.status == CatalogueJobStatus.EXPIRED
+        assert files(private_root) == []
+
+    def test_a_store_with_no_file_yet_can_fail_a_job(self, job, private_root):
+        aged(job, DEAD)
+
+        assert sweep() == {"expired": 0, "failed": 1, "stranded": 0}
+        assert not private_root.exists()

@@ -268,6 +268,93 @@ def test_a_name_missing_in_the_stores_language_is_taken_from_another(
     assert read["category"] == ["Garden", f"#{nameless.pk}"]
 
 
+def test_an_empty_name_in_the_stores_language_is_no_name(owner, mug):
+    garden = named(
+        ProductCategory(slug="garden"), name={"el": "", "en": "Garden"}
+    )
+    Product.objects.filter(pk=mug.pk).update(category=garden)
+
+    [read] = values_of(export(owner, [mug]))
+
+    assert read["category"] == ["Garden"]
+
+
+def add_category(product: Product) -> None:
+    product.category = named(ProductCategory(slug="new"), name={"el": "Νέα"})
+    product.save(update_fields=["category"])
+
+
+def add_attribute(product: Product) -> None:
+    material = named(Attribute(), name={"el": "Υλικό"})
+    ProductAttribute.objects.create(
+        product=product, attribute_value=value(material, "Πηλός", 1)
+    )
+
+
+def add_tag(product: Product) -> None:
+    product.tags.create(tag=named(Tag(), label={"el": "νέο"}))
+
+
+@pytest.mark.parametrize(
+    ("add", "column", "read", "listed"),
+    [
+        (add_category, "category", ["Νέα"], "Νέα"),
+        (
+            add_attribute,
+            "attributes",
+            [("Υλικό", ["Πηλός"])],
+            "Υλικό: Πηλός",
+        ),
+        (add_tag, "tags", ["νέο"], "νέο"),
+    ],
+)
+def test_what_is_added_while_the_file_is_written_is_in_it(
+    owner, monkeypatch, add, column, read, listed
+):
+    first, second = ProductFactory(), ProductFactory()
+    monkeypatch.setattr(rows, "CHUNK", 1)
+    products = rows._products
+
+    def added_before_the_second(ids):
+        if list(ids) == [second.pk]:
+            add(second)
+        return products(ids)
+
+    monkeypatch.setattr(rows, "_products", added_before_the_second)
+
+    job = export(owner, [first, second])
+
+    assert values_of(job)[1][column] == read
+    with job.file.open("rb") as file:
+        lists = load_workbook(io.BytesIO(file.read()))["Lists"]
+    assert listed in {
+        cell for row in lists.iter_rows(values_only=True) for cell in row
+    }
+
+
+def test_what_is_added_between_two_reads_of_the_names_is_in_the_file(owner):
+    product = ProductFactory()
+    tables = [
+        f'FROM "{model._meta.db_table}"'
+        for model in (Attribute, AttributeValue)
+    ]
+    added = []
+
+    def add_after_the_first(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if not added and any(table in sql for table in tables):
+            added.append(True)
+            # Its own cursor: the names' query is still being read.
+            add_attribute(product)
+        return result
+
+    with connection.execute_wrapper(add_after_the_first):
+        [read] = values_of(export(owner, [product]))
+
+    assert added
+    assert read["attributes"] == [("Υλικό", ["Πηλός"])]
+
+
 def test_the_other_sheets_explain_the_file(mug, owner):
     job = export(owner, [mug], language="el")
 

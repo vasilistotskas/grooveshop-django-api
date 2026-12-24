@@ -34,6 +34,7 @@ from product.catalogue.files import (
     our_meta,
     too_long,
     utf16_length,
+    write_only_workbook,
     xlsx_cell,
     xlsx_text,
 )
@@ -47,12 +48,11 @@ PROBLEM = "problem"
 _CHUNK = 500
 
 
-def _new(headings: Sequence[str]) -> tuple[Workbook, Any]:
-    workbook = Workbook(write_only=True)
+def _products(workbook: Workbook, headings: Sequence[str]) -> Any:
     sheet = workbook.create_sheet(PRODUCTS_SHEET)
     sheet.freeze_panes = "C2"
     sheet.append(headings)
-    return workbook, sheet
+    return sheet
 
 
 # -- the rows with errors ---------------------------------------------------
@@ -89,15 +89,15 @@ def write_errors(this: CatalogueImport, uploaded: Path, to: Path) -> None:
             action=CatalogueRowAction.ERROR
         ).values_list("number", "problems")
     }
-    with reading.opened(uploaded) as table:
+    with reading.opened(uploaded) as table, write_only_workbook() as workbook:
         shown = [
             place
             for place, key in enumerate(table.keys)
             if key != PROBLEM
             and (key != checking.COST or this.job.with_cost_price)
         ]
-        workbook, sheet = _new(
-            [PROBLEM, *(table.keys[place] for place in shown)]
+        sheet = _products(
+            workbook, [PROBLEM, *(table.keys[place] for place in shown)]
         )
         for number, line in table.rows:
             if number not in problems:
@@ -130,7 +130,7 @@ def write_errors(this: CatalogueImport, uploaded: Path, to: Path) -> None:
                     for key in (VERSION, STORE_ID, STORE_NAME)
                 },
             )
-    workbook.save(to)
+        workbook.save(to)
 
 
 # -- once it was applied ----------------------------------------------------
@@ -173,32 +173,33 @@ def _write(rows: Any, to: IO[bytes], keys_of: Any, *, value: int) -> None:
     }
     keys = [column.key for column in COLUMNS if column.key in used]
     stock = [checking.EXPORTED] if STOCK in used else []
-    workbook, sheet = _new([PROBLEM, checking.SKU, *keys, *stock])
-    for row, sku in _with_sku(rows):
-        given: dict[str, Cell] = {}
-        remarks: list[str] = []
-        for key in keys_of(row):
-            given[key], remark = _to_set(key, row.changes[key][value])
-            if remark:
-                remarks.append(f"{key}: {remark}")
-        if STOCK in given:
-            given[checking.EXPORTED] = row.changes[STOCK][1 - value]
-        sheet.append(
-            [
-                xlsx_cell(sheet, " ".join(remarks) or None, "General"),
-                xlsx_cell(sheet, sku, cells.CODE.number_format),
-                *(
-                    xlsx_cell(
-                        sheet,
-                        given.get(key),
-                        checking.KINDS[key].number_format,
-                    )
-                    for key in (*keys, *stock)
-                ),
-            ]
-        )
-    add_meta(workbook, our_meta())
-    workbook.save(to)
+    with write_only_workbook() as workbook:
+        sheet = _products(workbook, [PROBLEM, checking.SKU, *keys, *stock])
+        for row, sku in _with_sku(rows):
+            given: dict[str, Cell] = {}
+            remarks: list[str] = []
+            for key in keys_of(row):
+                given[key], remark = _to_set(key, row.changes[key][value])
+                if remark:
+                    remarks.append(f"{key}: {remark}")
+            if STOCK in given:
+                given[checking.EXPORTED] = row.changes[STOCK][1 - value]
+            sheet.append(
+                [
+                    xlsx_cell(sheet, " ".join(remarks) or None, "General"),
+                    xlsx_cell(sheet, sku, cells.CODE.number_format),
+                    *(
+                        xlsx_cell(
+                            sheet,
+                            given.get(key),
+                            checking.KINDS[key].number_format,
+                        )
+                        for key in (*keys, *stock)
+                    ),
+                ]
+            )
+        add_meta(workbook, our_meta())
+        workbook.save(to)
 
 
 def _with_sku(rows: Any) -> Iterator[tuple[CatalogueImportRow, str]]:

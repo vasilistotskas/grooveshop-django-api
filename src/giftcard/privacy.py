@@ -80,6 +80,31 @@ def export_withdrawals(
     ]
 
 
+def export_issued_cards(user) -> list[dict[str, Any]]:
+    """The cards linked to the account ("My gift cards"), whoever paid for
+    them. Never the code, which is as good as the money on the card."""
+    return [
+        {
+            "id": card.id,
+            "purchase_id": card.purchase_id,
+            "status": card.status,
+            "value": {
+                "amount": str(card.initial_value.amount),
+                "currency": str(card.initial_value.currency),
+            },
+            "sender_name": card.sender_name,
+            "recipient_email": card.recipient_email,
+            "recipient_name": card.recipient_name,
+            "message": card.message,
+            "expires_at": (
+                card.expires_at.isoformat() if card.expires_at else None
+            ),
+            "created_at": card.created_at.isoformat(),
+        }
+        for card in GiftCard.objects.filter(issued_to=user).order_by("pk")
+    ]
+
+
 def erase_gift_cards(
     user,
     verified_emails: Iterable[str],

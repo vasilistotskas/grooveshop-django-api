@@ -138,7 +138,7 @@ class GrooveShopCelery(Celery):
         return super().send_task(*args, **kwargs)
 
 
-def create_celery_app():
+def create_celery_app() -> GrooveShopCelery:
     tasker = GrooveShopCelery("core")
 
     # Every Celery option lives in src/settings/celery.py under the CELERY_

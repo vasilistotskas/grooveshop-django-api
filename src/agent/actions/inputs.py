@@ -70,6 +70,15 @@ class _StoredCharField(serializers.CharField):
             raise serializers.ValidationError(
                 _("This text would be saved as empty."), code="saved_empty"
             )
+        # Normalising can lengthen it (a link gains its ``rel``), and what
+        # a proposal stores is bounded.
+        if self.max_length is not None and len(value) > self.max_length:
+            raise serializers.ValidationError(
+                self.error_messages["max_length"].format(
+                    max_length=self.max_length
+                ),
+                code="max_length",
+            )
         return value
 
 

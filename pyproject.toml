@@ -69,6 +69,7 @@ dependencies = [
   "babel>=2.19.0",
   "standardwebhooks==1.4.2",
   "google-auth>=2.63.7",
+  "idna==3.22",
 ]
 
 [project.urls]

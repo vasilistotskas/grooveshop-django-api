@@ -517,8 +517,8 @@ last named itself, with the id; the name is the app's own choice) and date.
   a transaction of its own since it locks the rows it reads. An integer it
   returns for a relation field is that relation's id and is named the same
   way. A long text or markup shows its changed parts only (`<ins>`, `<del>`),
-  with the link and image addresses it adds and removes, their hosts in ASCII
-  (a look-alike letter reads as punycode). Invisible and direction characters
+  with the link and image addresses it adds and removes, each as a browser
+  reads it and its host in ASCII (a look-alike letter reads as punycode). Invisible and direction characters
   are printed (`⟨U+202E⟩`), a cleared value reads "(empty)", and an image is
   shown. Every value is escaped. An input that no longer validates, or a
   target the action no longer applies to, is shown with why and with no

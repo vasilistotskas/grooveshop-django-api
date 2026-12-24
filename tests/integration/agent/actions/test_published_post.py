@@ -399,6 +399,15 @@ class StoredIsShownTests(PublishedPostTestCase):
                 )
         self.assertFalse(AgentChange.objects.exists())
 
+    def test_a_body_normalising_makes_too_long_is_refused(self) -> None:
+        link = '<a href="https://webside.gr/">a</a>'
+        body = link * (settings.STAFF_AGENT_TEXT_MAX_LENGTH // len(link))
+
+        response = self._run(self._body(body))
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("body", response.json()["fields"]["translations"]["el"])
+
     def test_a_change_that_would_change_nothing_is_refused(self) -> None:
         for texts in ({}, {"content": "<p>x</p>"}):
             with self.subTest(texts=texts):
@@ -465,6 +474,34 @@ class PageShowsChangesTests(PublishedPostTestCase):
         self.assertIn(f"https://{host}.gr/a", new)
         self.assertIn("Addresses removed:", old)
         self.assertIn("https://webside.gr/a", old)
+
+    def test_a_line_break_alone_is_a_shown_change(self) -> None:
+        body = self.post.body.replace("</p><p>", "</p>\n<p>")
+
+        new, old = self._rows({"body": body})["Texts / Greek / Body"]
+
+        self.assertIn("⏎", new)
+        self.assertNotIn("(empty)", new + old)
+
+    def test_an_address_is_shown_as_a_browser_reads_it(self) -> None:
+        look_alike = f"w{chr(0x435)}bside.gr"
+        host = f"w{chr(0x435)}bside".encode("idna").decode() + ".gr"
+        backslash = chr(92)
+        for address, shown in (
+            (f"https:///{look_alike}/a", f"https://{host}/a"),
+            (f"/{backslash}{look_alike}/a", f"//{host}/a"),
+            (
+                f"https://{look_alike}{backslash}@good.example/a",
+                f"https://{host}/@good.example/a",
+            ),
+            ("https://faß.de/a", "https://xn--fa-hia.de/a"),
+        ):
+            with self.subTest(address=address):
+                body = self.post.body.replace("https://webside.gr/a", address)
+
+                new, _old = self._rows({"body": body})["Texts / Greek / Body"]
+
+                self.assertIn(f"<div>{shown}</div>", new)
 
     def test_hidden_characters_are_printed(self) -> None:
         new, _old = self._rows({"title": f"abc {chr(0x202E)}gnp.exe"})[

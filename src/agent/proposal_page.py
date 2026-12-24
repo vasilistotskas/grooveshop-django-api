@@ -18,8 +18,9 @@ from dataclasses import dataclass
 from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
+import idna
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.files.storage import default_storage
 from django.core.serializers.json import DjangoJSONEncoder
@@ -42,8 +43,14 @@ _LONG_TEXT = 200
 #: a sentence.
 _PARTS = re.compile(
     r"(?<=</p>)|(?<=</li>)|(?<=</div>)|(?<=</tr>)|(?<=</h2>)|(?<=</h3>)"
-    r"|(?<=</h4>)|(?<=</blockquote>)|(?<=<br>)|(?<=<br />)|(?<=[.!;·] )|\n"
+    r"|(?<=</h4>)|(?<=</blockquote>)|(?<=<br>)|(?<=<br />)|(?<=[.!;·] )"
+    r"|(?<=\n)"
 )
+#: A browser reads any run of slashes after "http:" or "https:", or two or
+#: more at the start, as the "//" before a host.
+_BEFORE_HOST = re.compile(r"^(?:(https?:)/*|/{2,})", re.IGNORECASE)
+#: What a browser strips from the ends of an address: controls and spaces.
+_URL_ENDS = "".join(map(chr, range(33)))
 #: Characters a reader cannot see that change what a text says or where it
 #: leads: controls, format characters (direction marks, zero-width) and the
 #: line and paragraph separators.
@@ -126,15 +133,26 @@ def _addresses(html: str) -> list[str]:
     return list(dict.fromkeys(parser.found))
 
 
+def _as_a_browser_reads(url: str) -> str:
+    """*url* as a browser would follow it (WHATWG URL): tabs and line breaks
+    gone, a backslash a slash, and the slashes before a host made two."""
+    read = url.strip(_URL_ENDS).translate({9: None, 10: None, 13: None})
+    return _BEFORE_HOST.sub(
+        lambda found: f"{found[1] or ''}//", read.replace("\\", "/"), count=1
+    )
+
+
 def _ascii_address(url: str) -> str:
-    """*url* with its host in ASCII, so a look-alike letter shows."""
+    """The address a browser would open for *url*, its host in ASCII, so a
+    look-alike letter shows."""
+    read = _as_a_browser_reads(url)
     try:
-        parts = urlsplit(url)
+        parts = urlsplit(read)
         host = parts.hostname
-        if host is None or host.isascii():
-            return visible(url)
+        if host is None or (host.isascii() and "%" not in host):
+            return visible(read)
         netloc = parts.netloc.lower().replace(
-            host, host.encode("idna").decode("ascii")
+            host, idna.encode(unquote(host), uts46=True).decode("ascii")
         )
         return visible(parts._replace(netloc=netloc).geturl())
     except ValueError:
@@ -169,14 +187,21 @@ def _changed_parts(old: str, new: str) -> tuple[list[str], list[str]]:
             for tag, i1, i2, j1, j2 in group:
                 parts = before[i1:i2] if side is removed else after[j1:j2]
                 side.extend(
-                    format_html("{}" if tag == "equal" else mark, visible(part))
+                    format_html("{}", visible(part))
+                    if tag == "equal"
+                    # A line break that changed is printed: HTML hides it.
+                    else format_html(mark, visible(part).replace("\n", "⏎"))
                     for part in parts
                 )
     return removed, added
 
 
-def _with_addresses(parts: list[str], title: Any, urls: list[str]) -> str:
-    text = _lines(parts) if parts else str(_("(empty)"))
+def _with_addresses(
+    parts: list[str], whole: str, title: Any, urls: list[str]
+) -> str:
+    """The changed *parts* of the text *whole* and the addresses that go
+    with them."""
+    text = _lines(parts) if whole else str(_("(empty)"))
     if not urls:
         return text
     return format_html(
@@ -200,12 +225,14 @@ def _texts(proposed: str, now: str) -> tuple[str, str]:
     old_urls, new_urls = _addresses(now), _addresses(proposed)
     return (
         _with_addresses(
-            added if proposed else [],
+            added,
+            proposed,
             _("Addresses added:"),
             [url for url in new_urls if url not in old_urls],
         ),
         _with_addresses(
-            removed if now else [],
+            removed,
+            now,
             _("Addresses removed:"),
             [url for url in old_urls if url not in new_urls],
         ),

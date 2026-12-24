@@ -326,6 +326,20 @@ class UserAccount(
             (self.image.name or "") != self.__dict__.get("_stored_photo")
         )
 
+    def _refuse_outside_its_schema(self) -> None:
+        """A platform account is written in the public schema only."""
+        if (
+            is_platform_identity(self)
+            and db.connection.schema_name != get_public_schema_name()
+        ):
+            raise RuntimeError(
+                "A platform account is written in the public schema only."
+            )
+
+    def delete(self, *args: Any, **kwargs: Any):
+        self._refuse_outside_its_schema()
+        return super().delete(*args, **kwargs)
+
     def save(
         self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
     ) -> None:
@@ -345,6 +359,7 @@ class UserAccount(
         transaction, read under the row's lock: it is the one the update
         really replaces, not the one this instance was loaded with.
         """
+        self._refuse_outside_its_schema()
         using = kwargs.get("using") or router.db_for_write(
             type(self), instance=self
         )

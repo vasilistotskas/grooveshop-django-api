@@ -110,11 +110,13 @@ def _may_upload_editor_image(user) -> bool:
     STAFF stays excluded, consistent with the store-settings surface:
     uploading brand assets is an ADMIN/OWNER concern.
     """
-    if user.is_superuser:
+    # A platform identity only: on a store a customer's own flags grant
+    # nothing.
+    if membership.is_platform_superuser(user):
         return True
 
     tenant = membership.get_current_tenant()
-    if tenant is None:
+    if tenant is None or not membership.is_platform_identity(user):
         # Public schema — platform console, superusers only.
         return False
     tenant_membership = membership.get_membership(user, tenant)

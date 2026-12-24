@@ -4,6 +4,7 @@ from allauth.headless.tokens.strategies.sessions import (
     SessionTokenStrategy as BaseSessionTokenStrategy,
 )
 from django.conf import settings
+from django.contrib.auth import BACKEND_SESSION_KEY
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
@@ -14,6 +15,7 @@ from knox.settings import knox_settings
 from rest_framework import exceptions
 from rest_framework.authentication import get_authorization_header
 
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.customer_accounts import customer_accounts_on
 
 AuthToken = get_token_model()
@@ -154,6 +156,16 @@ def session_login(request) -> str | None:
 
 
 class SessionTokenStrategy(BaseSessionTokenStrategy):
+    def lookup_session(self, session_token):
+        """The headless API takes only a store customer's session."""
+        session = super().lookup_session(session_token)
+        if (
+            session is None
+            or session.get(BACKEND_SESSION_KEY) == PLATFORM_STAFF_BACKEND_PATH
+        ):
+            return None
+        return session
+
     def create_access_token(self, request):
         user = request.user
         limit = knox_settings.TOKEN_LIMIT_PER_USER

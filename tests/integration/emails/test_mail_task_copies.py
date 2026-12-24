@@ -20,6 +20,7 @@ from unittest.mock import patch
 import pytest
 from django.conf import settings
 from django.core import mail
+from django_tenants.utils import get_public_schema_name, schema_context
 
 from b2b.factories import BusinessProfileFactory
 from b2b.tasks import (
@@ -143,7 +144,8 @@ def _staff_password_reset(tenant) -> Dispatch:
     # Only an account that can sign in is mailed (``can_reset_here``).
     staff = store_staff(tenant, is_superuser=True)
     staff.set_password("a-usable-password")
-    staff.save(update_fields=["password"])
+    with schema_context(get_public_schema_name()):
+        staff.save(update_fields=["password"])
     return Dispatch(
         send_staff_password_reset_email,
         [],

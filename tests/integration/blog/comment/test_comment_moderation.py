@@ -295,6 +295,32 @@ class TestModerationOn:
         assert BlogComment.objects.filter(pk=reply.pk).exists()
         assert staff_api.delete(url).status_code == status.HTTP_204_NO_CONTENT
 
+    def test_an_approved_comment_with_others_replies_is_deleted_by_its_author(
+        self, api, owner, post
+    ):
+        parent = _comment(owner, post, approved=True)
+        other = UserAccountFactory(num_addresses=0)
+        _comment(other, post, approved=True, parent=parent)
+
+        response = api.delete(reverse("blog-comment-detail", args=[parent.pk]))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert not BlogComment.objects.filter(pk=parent.pk).exists()
+
+    def test_others_reply_below_the_authors_own_keeps_a_waiting_comment(
+        self, api, owner, post
+    ):
+        parent = _comment(owner, post, approved=False)
+        own = _comment(owner, post, approved=True, parent=parent)
+        other = UserAccountFactory(num_addresses=0)
+        deeper = _comment(other, post, approved=True, parent=own)
+
+        refused = api.delete(reverse("blog-comment-detail", args=[parent.pk]))
+
+        assert refused.status_code == status.HTTP_403_FORBIDDEN
+        assert refused.data["code"] == "comment_has_replies"
+        assert BlogComment.objects.filter(pk=deeper.pk).exists()
+
     def test_a_waiting_comment_with_only_the_authors_replies_is_deleted(
         self, api, owner, post
     ):

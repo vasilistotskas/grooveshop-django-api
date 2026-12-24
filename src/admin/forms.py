@@ -287,6 +287,11 @@ class PlatformPasswordChangeForm(AdminOwnPasswordChangeForm):
     store.
     """
 
+    def clean_old_password(self):
+        # Checking a password stores a stronger hash when the hasher asks.
+        with schema_context(get_public_schema_name()):
+            return super().clean_old_password()
+
     def save(self, commit=True):
         with schema_context(get_public_schema_name()):
             return super().save(commit)

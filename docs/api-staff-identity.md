@@ -71,6 +71,20 @@ API's session authentication (`StoreSessionAuthentication`) treats its session
 as none and the staff token is refused; a former member's session stays good for
 the stores whose staff they still are.
 
+A store's account views (`urls.CUSTOMER_IDENTITY_VIEWS`: allauth's headless API
+and pages, the store's OIDC provider) accept only the store's own customers,
+whatever role a platform identity holds:
+
+- `CustomerAccountsMiddleware` serves a platform staff session as a visitor
+  there. The session is left as it is, so the admin stays signed in; a customer
+  who signs in on top of it replaces it.
+- The headless `X-Session-Token` strategy (`core.api.tokens.SessionTokenStrategy`)
+  resolves no platform staff session: it answers `410`.
+
+The editor's image upload takes a platform identity only, and `UserAccount`
+refuses to save or delete one outside the public schema, which is where the
+admin's password change and last-login stamp write it.
+
 ## The store team admin
 
 Staff identities live in the public schema and are shared by every store,

@@ -4,6 +4,7 @@ import logging
 
 from allauth.usersessions.internal import usersessionkit
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.db import connection
 from django.http import Http404, JsonResponse
@@ -14,7 +15,7 @@ from django_tenants import utils as tenant_utils
 from django_tenants.middleware.main import TenantMainMiddleware
 from django_tenants.utils import get_public_schema_name
 
-from tenant import auth_backends
+from tenant import auth_backends, membership
 from tenant.cache import tenant_domains_key
 from tenant.customer_accounts import customer_accounts_on
 from tenant.models import Tenant
@@ -153,7 +154,8 @@ class SuspendedTenantMiddleware:
 
 
 class CustomerAccountsMiddleware:
-    """404 for a store's customer identity while its accounts are off.
+    """A store's customer identity: its own customers only, and none while its
+    accounts are off (404).
 
     Every view of ``urls.CUSTOMER_IDENTITY_VIEWS`` (allauth's headless
     API and pages, the social callbacks, the store's OIDC provider and its
@@ -178,14 +180,34 @@ class CustomerAccountsMiddleware:
         return self.get_response(request)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
-        if view_func not in CUSTOMER_IDENTITY_VIEWS or customer_accounts_on():
+        if view_func not in CUSTOMER_IDENTITY_VIEWS:
             return
-        log_refusal(
-            request,
-            type(self).__name__,
-            IsCustomerAccountsEnabled.setting_key,
-        )
-        raise Http404
+        if not customer_accounts_on():
+            log_refusal(
+                request,
+                type(self).__name__,
+                IsCustomerAccountsEnabled.setting_key,
+            )
+            raise Http404
+        # A store's account pages accept only its own customers. The platform
+        # host's staff connect mounts the provider's views for staff.
+        if membership.get_current_tenant() is not None and (
+            auth_backends.is_platform_staff_session(request)
+        ):
+            _serve_as_visitor(request)
+
+
+def _serve_as_visitor(request) -> None:
+    """Answer *request* as signed out, leaving its session as it is: the
+    admin stays signed in, and a customer signing in replaces the session
+    (Django's ``login``)."""
+    visitor = AnonymousUser()
+
+    async def auser():
+        return visitor
+
+    request.user = visitor
+    request.auser = auser
 
 
 class TenantCookieDomainMiddleware:

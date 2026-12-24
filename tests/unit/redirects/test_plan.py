@@ -16,8 +16,16 @@ def _english():
         yield
 
 
-def check(existing, added, *, temporary=(), served=("/en",)) -> Plan:
-    return plan(existing, added, temporary=set(temporary), served=served)
+def check(
+    existing, added, *, temporary=(), served=("/en",), looping=()
+) -> Plan:
+    return plan(
+        existing,
+        added,
+        temporary=set(temporary),
+        served=served,
+        looping=looping,
+    )
 
 
 def chain(address: str, final: str) -> str:
@@ -219,5 +227,18 @@ def test_a_removal_that_leaves_a_loop_is_refused():
         "/about": (
             "/about would then send visitors round in a loop. Change or "
             "switch off /about first."
+        )
+    }
+
+
+def test_a_loop_that_was_there_before_refuses_no_other_write():
+    existing = {"/x": "/y", "/en/y": "/en/x"}
+
+    assert check(existing, {}, looping=["/x", "/en/y"]) == Plan()
+    assert check(existing, {"/a": "/b"}, looping=["/x", "/en/y"]) == Plan()
+    assert check(existing, {}, looping=["/x"]).errors == {
+        "/en/y": (
+            "/en/y would then send visitors round in a loop. Change or "
+            "switch off /en/y first."
         )
     }

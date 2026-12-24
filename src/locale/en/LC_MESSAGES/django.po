@@ -8661,6 +8661,12 @@ msgstr "In the last 30 days"
 msgid "In the last 7 days"
 msgstr "In the last 7 days"
 
+#, python-format
+msgid "In the store's new languages %(count)d redirect sends visitors round in a loop: %(redirects)s. Change it or switch it off in the store's admin, under Content, Redirects."
+msgid_plural "In the store's new languages %(count)d redirects send visitors round in a loop: %(redirects)s. Change them or switch them off in the store's admin, under Content, Redirects."
+msgstr[0] "In the store's new languages %(count)d redirect sends visitors round in a loop: %(redirects)s. Change it or switch it off in the store's admin, under Content, Redirects."
+msgstr[1] "In the store's new languages %(count)d redirects send visitors round in a loop: %(redirects)s. Change them or switch them off in the store's admin, under Content, Redirects."
+
 msgid "In transit"
 msgstr "In transit"
 

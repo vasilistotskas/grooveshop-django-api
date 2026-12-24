@@ -25,6 +25,7 @@ from djmoney.money import Money
 from core import store_settings, withdrawal_period
 from core.models import FeaturePauseModel, TimeStampMixinModel, UUIDModel
 from giftcard.enum import (
+    GiftCardDisputeStatus,
     GiftCardPurchaseStatus,
     GiftCardSource,
     GiftCardStatus,
@@ -110,9 +111,21 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         default="",
         db_default="",
     )
-    # Value already spent from the card(s), or paid to the buyer by staff,
-    # when the payment was reversed: money the merchant lost that no void can
-    # recover. Staff reconcile it.
+    # A refund that fails while the dispute is open, or after it was lost, is
+    # not paid again: the buyer's bank pays them (``docs/order/withdrawal.md``
+    # §7.6). Lost is final.
+    dispute_status = models.CharField(
+        _("Payment dispute"),
+        max_length=10,
+        choices=GiftCardDisputeStatus.choices,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
+    # Once the payment is reversed: the value spent from the card(s) and not
+    # returned, plus what staff paid the buyer. Money the merchant lost that
+    # no void can recover; staff reconcile it.
     unrecovered_amount = models.DecimalField(
         _("Unrecovered Amount"),
         max_digits=11,
@@ -512,10 +525,12 @@ class GiftCardWithdrawal(TimeStampMixinModel, UUIDModel):
         editable=False,
         help_text=_("Whether the card was active when it was blocked."),
     )
-    refunded_before = models.DecimalField(
-        _("Paid back before the statement"),
+    refunded_since = models.DecimalField(
+        _("Refunded by the provider since the statement"),
         max_digits=11,
         decimal_places=2,
+        default=0,
+        db_default=0,
         editable=False,
     )
     owed_at_submit = models.DecimalField(

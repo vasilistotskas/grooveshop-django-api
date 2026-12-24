@@ -556,6 +556,7 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
         "provider_refunded",
         "paid_by_staff",
         "to_refund",
+        "payment_dispute",
         "status",
         "refunded_by",
         "staff_note",
@@ -630,6 +631,10 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
         )
         return money(owed)
 
+    @display(description=_("Payment dispute"))
+    def payment_dispute(self, obj):
+        return obj.purchase.get_dispute_status_display() or None
+
     @action(
         description=_("Reject"),
         permissions=["change"],
@@ -665,7 +670,9 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
                 "For money paid back outside your payment provider. Pays "
                 "nothing, and empties the card. Do not use it for a refund "
                 "made in your provider's dashboard: that one closes the "
-                "statement by itself, and recording it here counts it twice."
+                "statement by itself, and recording it here counts it twice. "
+                "While the payment is disputed, do not pay the buyer: their "
+                "bank may return the same money."
             ),
         ),
     )

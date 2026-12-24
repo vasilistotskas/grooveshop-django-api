@@ -338,6 +338,7 @@ failed", "dispute", "loss" and "pay" are the payment alert
 | spend 30, statement, provider refunds 20, the refund fails, reject | 20 | 0 | 20 | 0 | rejected | 20 | store 20, refund failed (pay) |
 | staff remove 10, provider refunds 10, statement, provider refunds 40 | 0 | 50 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
 | staff remove 10, statement, provider refunds 40, dispute lost | 0 | 40 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
+| spend 30, statement, provider refunds 20, dispute lost | 0 | 20 | 0 | 30 | refunded | 404 | buyer 20, store 20, loss 30 |
 | expired, statement, provider refunds 50 | 0 | 50 | 0 | 0 | refunded | 404 | buyer 50, store 50 |
 | spend 30, statement, provider refunds 50 | 0 | 50 | 0 | 30 | refunded | 404 | buyer 20, store 20, loss 30 |
 | ..., order returned | 30 | 50 | 0 | 0 | refunded | 404 | none more |

@@ -1145,8 +1145,8 @@ msgid "A refund of %(amount)s was sent to the payment provider and its result is
 msgstr "A refund of %(amount)s was sent to the payment provider and its result is not known yet. Retry it with the same key: the provider hands back the refund it already made instead of making another. Choose this on its own, without lines."
 
 #, python-format
-msgid "A refund of %(failed)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer. Pay it back another way or refund again."
-msgstr "A refund of %(failed)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer. Pay it back another way or refund again."
+msgid "A refund of %(sum)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer."
+msgstr "A refund of %(sum)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer."
 
 msgid "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
 msgstr "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
@@ -7324,8 +7324,8 @@ msgstr "For a statement that does not count, for example one sent after the peri
 msgid "For a statement that does not count. The card can be used again."
 msgstr "For a statement that does not count. The card can be used again."
 
-msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice."
-msgstr "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice."
+msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice. While the payment is disputed, do not pay the buyer: their bank may return the same money."
+msgstr "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice. While the payment is disputed, do not pay the buyer: their bank may return the same money."
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
@@ -7845,6 +7845,9 @@ msgstr "Gift card delivery"
 
 msgid "Gift card details"
 msgstr "Gift card details"
+
+msgid "Gift card dispute closed: pay the buyer"
+msgstr "Gift card dispute closed: pay the buyer"
 
 msgid "Gift card expiry reminder"
 msgstr "Gift card expiry reminder"
@@ -11968,9 +11971,6 @@ msgstr "Paid Until is a date, read as inclusive: the term covers that day and la
 msgid "Paid amount of every order whose payment completed."
 msgstr "Paid amount of every order whose payment completed."
 
-msgid "Paid back before the statement"
-msgstr "Paid back before the statement"
-
 msgid "Paid by staff"
 msgstr "Paid by staff"
 
@@ -12176,6 +12176,9 @@ msgstr "Pay Way Key"
 msgid "Pay Ways"
 msgstr "Pay Ways"
 
+msgid "Pay it back another way or refund again."
+msgstr "Pay it back another way or refund again."
+
 msgid "Pay way"
 msgstr "Pay way"
 
@@ -12262,6 +12265,9 @@ msgstr "Payment confirmed"
 #, python-brace-format
 msgid "Payment confirmed for order #{order_id}"
 msgstr "Payment confirmed for order #{order_id}"
+
+msgid "Payment dispute"
+msgstr "Payment dispute"
 
 msgid "Payment does not match its order"
 msgstr "Payment does not match its order"
@@ -13949,6 +13955,9 @@ msgstr "Refunded by"
 
 msgid "Refunded by the provider"
 msgstr "Refunded by the provider"
+
+msgid "Refunded by the provider since the statement"
+msgstr "Refunded by the provider since the statement"
 
 msgid "Refunded charge"
 msgstr "Refunded charge"
@@ -16975,8 +16984,16 @@ msgstr "The bounce type and sub-type; never an address."
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "The buyer accepts the store's terms of use and privacy policy. Must be true."
 
+#, python-format
+msgid "The buyer of withdrawn gift card purchase number %(number)s is still to be paid: value came back to the card, a refund failed, or a dispute closed without taking the money."
+msgstr "The buyer of withdrawn gift card purchase number %(number)s is still to be paid: value came back to the card, a refund failed, or a dispute closed without taking the money."
+
 msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
 msgstr "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
+
+#, python-format
+msgid "The buyer still waits for a refund of %(sum)s. Do not pay it now: their bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to pay."
+msgstr "The buyer still waits for a refund of %(sum)s. Do not pay it now: their bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to pay."
 
 msgid "The buyer's email. Required unless the purchase's signed-in buyer asks."
 msgstr "The buyer's email. Required unless the purchase's signed-in buyer asks."
@@ -16990,8 +17007,11 @@ msgstr "The buyer's personal data was erased, so the statement can no longer tak
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "The card can no longer be used to pay. Its balance is kept."
 
-msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card: pay them back."
-msgstr "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card: pay them back."
+msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
+msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
+
+msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
+msgstr "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
 
 msgid "The carrier rejected the cancellation."
 msgstr "The carrier rejected the cancellation."
@@ -17166,6 +17186,13 @@ msgstr "The dispute closed against you and the money was taken back. It is recor
 
 msgid "The dispute closed against you and the money was taken back. Nothing was left on the payment to record as a chargeback, so the payment ledger is unchanged. The order status and payment status have NOT been changed."
 msgstr "The dispute closed against you and the money was taken back. Nothing was left on the payment to record as a chargeback, so the payment ledger is unchanged. The order status and payment status have NOT been changed."
+
+#, python-format
+msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
+msgstr "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
+
+msgid "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
+msgstr "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
 
 msgid "The document asks for too many lists."
 msgstr "The document asks for too many lists."
@@ -17681,12 +17708,18 @@ msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "The pay way's key, as on the pay-way endpoint."
 
 #, python-format
-msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is being disputed. The card is voided automatically if the dispute is lost; consider disabling it now."
-msgstr "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is being disputed. The card is voided automatically if the dispute is lost; consider disabling it now."
+msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is being disputed."
+msgstr "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is being disputed."
 
 #, python-format
-msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(unrecovered)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
-msgstr "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(unrecovered)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
+msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(sum)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
+msgstr "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(sum)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
+
+msgid "The payment is disputed, and the buyer's bank may return the same money. Do not pay the buyer now: answer the dispute in your payment provider's dashboard. If you win it, refund again or pay the buyer another way."
+msgstr "The payment is disputed, and the buyer's bank may return the same money. Do not pay the buyer now: answer the dispute in your payment provider's dashboard. If you win it, refund again or pay the buyer another way."
+
+msgid "The payment is disputed, so do not refund it now: the buyer's bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to refund."
+msgstr "The payment is disputed, so do not refund it now: the buyer's bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to refund."
 
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
@@ -19755,10 +19788,6 @@ msgstr "Value (URL)"
 msgid "Value Information"
 msgstr "Value Information"
 
-#, python-format
-msgid "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
-msgstr "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
-
 msgid "Values"
 msgstr "Values"
 
@@ -20717,6 +20746,9 @@ msgstr "Withdrawn At"
 
 msgid "Without a category"
 msgstr "Without a category"
+
+msgid "Won"
+msgstr "Won"
 
 msgid "Working hours"
 msgstr "Working hours"
@@ -22583,6 +22615,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Pages & navigation"
 #~ msgstr "Pages & navigation"
 
+#~ msgid "Paid back before the statement"
+#~ msgstr "Paid back before the statement"
+
 #, python-format
 #~ msgid "Partial (%(refunded)s/%(qty)s)"
 #~ msgstr "Partial (%(refunded)s/%(qty)s)"
@@ -23030,6 +23065,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Validation error"
 #~ msgstr "Validation error"
+
+#, python-format
+#~ msgid "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
+#~ msgstr "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
 
 #~ msgid "Vendor Cards"
 #~ msgstr "Vendor Cards"

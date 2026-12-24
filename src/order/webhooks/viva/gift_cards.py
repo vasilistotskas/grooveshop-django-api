@@ -9,7 +9,6 @@ from django.http import JsonResponse
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCardPurchase
 from giftcard.services import GiftCardService
-from giftcard.withdrawals import GiftCardWithdrawalService
 from order.enum.status import (
     PaymentStatus,
 )
@@ -19,6 +18,7 @@ from order.payments.provider import provider_amount
 from order.payments.viva_status_ids import (
     VIVA_DISPUTE_LOST_STATUS_ID,
     VIVA_DISPUTE_OPEN_STATUS_IDS,
+    VIVA_DISPUTE_WON_STATUS_ID,
     VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
     VIVA_REFUND_TRANSACTION_TYPE_IDS,
 )
@@ -188,14 +188,15 @@ def _process_gift_card_purchase_event(
                     | VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
                     reported=reported,
                 )
-                refunded = None if verified is None else verified[0]
                 if verified is None:
                     outcome = VivaWebhookEvent.OUTCOME_SKIPPED
                 elif verified[1] in VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS:
                     # A refund claim is the cardholder's bank taking the
                     # money back: the whole purchase, however much it
                     # names.
-                    outcome = GiftCardService.handle_purchase_reversal(purchase)
+                    outcome = GiftCardService.lose_dispute(
+                        purchase, purchase.provider_transaction_id
+                    )
                 else:
                     # The card is the whole purchase: a goodwill refund of
                     # part of it must not void value the buyer still owns,
@@ -205,23 +206,16 @@ def _process_gift_card_purchase_event(
                     # and the unique ``VivaWebhookEvent`` row written below
                     # in the same transaction rolls this increment back for
                     # a parallel duplicate that got past that check.
-                    purchase.refunded_amount += refunded
-                    purchase.save(update_fields=["refunded_amount"])
-                    if purchase.refunded_amount < purchase.amount.amount:
-                        # A withdrawal's refund is the unused part alone.
-                        GiftCardWithdrawalService.recheck(purchase.pk)
-                        logger.warning(
-                            "Viva has refunded %s of %s for %s: the card "
-                            "is voided once the refunds reach the whole "
-                            "purchase",
-                            purchase.refunded_amount,
-                            purchase.amount,
-                            subject,
-                        )
-                    else:
-                        outcome = GiftCardService.handle_purchase_reversal(
-                            purchase
-                        )
+                    outcome = GiftCardService.add_provider_refund(
+                        purchase, verified[0]
+                    )
+                    logger.warning(
+                        "Viva has refunded %s of %s for %s: the card is "
+                        "voided once the refunds reach the whole purchase",
+                        purchase.refunded_amount,
+                        purchase.amount,
+                        subject,
+                    )
             else:
                 logger.info(
                     "Unhandled Viva event type %s for gift-card purchase %s",
@@ -334,17 +328,21 @@ def _follow_gift_card_dispute(purchase, raw_status: str, sale_id: str) -> str:
 
     Opened: nothing is voided yet (the money is still the merchant's to
     defend), staff are told. Lost: the payment is gone, so the card is
-    voided and what was spent is recorded. Won, or any other status: nothing.
-    Returns the ``VivaWebhookEvent`` outcome.
+    voided and what was spent is recorded. Won: what staff were told not to
+    pay meanwhile is asked for again. Any other status: nothing. Returns the ``VivaWebhookEvent`` outcome.
     """
 
     if raw_status in VIVA_DISPUTE_OPEN_STATUS_IDS:
-        told = GiftCardService.alert_purchase_disputed(purchase, sale_id)
+        told = GiftCardService.open_dispute(purchase, sale_id, read_now=True)
         return (
             VivaWebhookEvent.OUTCOME_PROCESSED
             if told
             else VivaWebhookEvent.OUTCOME_SKIPPED
         )
     if raw_status == VIVA_DISPUTE_LOST_STATUS_ID:
-        return GiftCardService.handle_purchase_reversal(purchase)
+        return GiftCardService.lose_dispute(purchase, sale_id)
+    if raw_status == VIVA_DISPUTE_WON_STATUS_ID and GiftCardService.win_dispute(
+        purchase, sale_id
+    ):
+        return VivaWebhookEvent.OUTCOME_PROCESSED
     return VivaWebhookEvent.OUTCOME_SKIPPED

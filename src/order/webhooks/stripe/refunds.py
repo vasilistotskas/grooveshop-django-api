@@ -8,6 +8,7 @@ from djstripe.models import Event
 
 from emails import send
 from giftcard.services import GiftCardService
+from giftcard.withdrawals import GiftCardWithdrawalService
 from order.emails.ops import RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
@@ -42,9 +43,13 @@ def _record_gift_card_refunds(payment_intent_id: str) -> bool:
         purchase = _gift_card_purchase_for_intent(payment_intent_id)
         if purchase is None:
             return False
+        statement = GiftCardWithdrawalService.standing(purchase)
+        refunded, since = StripePaymentProvider().refunded_total(
+            payment_intent_id,
+            since=None if statement is None else statement.submitted_at,
+        )
         GiftCardService.record_provider_refunds(
-            purchase,
-            StripePaymentProvider().refunded_total(payment_intent_id),
+            purchase, refunded=refunded, since=since
         )
     return True
 

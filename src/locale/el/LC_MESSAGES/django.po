@@ -1150,8 +1150,8 @@ msgid "A refund of %(amount)s was sent to the payment provider and its result is
 msgstr "Μια επιστροφή %(amount)s στάλθηκε στον πάροχο πληρωμών και το αποτέλεσμά της δεν είναι ακόμη γνωστό. Επαναλάβετέ την με το ίδιο κλειδί: ο πάροχος επιστρέφει την επιστροφή που έκανε ήδη αντί να κάνει νέα. Επιλέξτε το μόνο του, χωρίς γραμμές."
 
 #, python-format
-msgid "A refund of %(failed)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer. Pay it back another way or refund again."
-msgstr "Μια επιστροφή χρημάτων %(failed)s από την πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) απέτυχε: τα χρήματα δεν έφτασαν στον αγοραστή. Επιστρέψτε τα με άλλον τρόπο ή κάντε ξανά την επιστροφή."
+msgid "A refund of %(sum)s of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) failed: the money did not reach the buyer."
+msgstr "Μια επιστροφή χρημάτων %(sum)s από την πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) απέτυχε: τα χρήματα δεν έφτασαν στον αγοραστή."
 
 msgid "A refund of this amount was sent to the payment provider a while ago and its result is still not known. It is looked up automatically; if it stays unknown, record its outcome with Record refund outcome on the order before trying again."
 msgstr "Μια επιστροφή αυτού του ποσού στάλθηκε στον πάροχο πληρωμών πριν από αρκετή ώρα και το αποτέλεσμά της παραμένει άγνωστο. Αναζητείται αυτόματα· αν παραμείνει άγνωστο, καταγράψτε το αποτέλεσμά της με την «Καταγραφή αποτελέσματος επιστροφής» στην παραγγελία πριν ξαναδοκιμάσετε."
@@ -7329,8 +7329,8 @@ msgstr "Για δήλωση που δεν ισχύει, για παράδειγ�
 msgid "For a statement that does not count. The card can be used again."
 msgstr "Για δήλωση που δεν ισχύει. Η κάρτα μπορεί να χρησιμοποιηθεί ξανά."
 
-msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice."
-msgstr "Για χρήματα που επιστράφηκαν εκτός του παρόχου πληρωμών. Δεν πληρώνει τίποτα και μηδενίζει την κάρτα. Μην το χρησιμοποιείτε για επιστροφή από τον πίνακα του παρόχου: εκείνη κλείνει τη δήλωση από μόνη της, και αν την καταγράψετε και εδώ μετράει διπλά."
+msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice. While the payment is disputed, do not pay the buyer: their bank may return the same money."
+msgstr "Για χρήματα που επιστράφηκαν εκτός του παρόχου πληρωμών. Δεν πληρώνει τίποτα και αδειάζει την κάρτα. Μην το χρησιμοποιήσετε για επιστροφή που έγινε από τον πίνακα του παρόχου: εκείνη κλείνει τη δήλωση μόνη της και, αν την καταγράψετε και εδώ, μετράει δύο φορές. Όσο η πληρωμή αμφισβητείται, μην πληρώσετε τον αγοραστή: η τράπεζά του μπορεί να του επιστρέψει τα ίδια χρήματα."
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "Για ειδοποιήσεις price_drop: ενεργοποιείται όταν η τιμή του προϊόντος πέσει στο ή κάτω από αυτή την τιμή. Αγνοείται για ειδοποιήσεις επαναδιαθεσιμότητας."
@@ -7852,6 +7852,9 @@ msgstr "Παράδοση δωροκάρτας"
 
 msgid "Gift card details"
 msgstr "Στοιχεία δωροκάρτας"
+
+msgid "Gift card dispute closed: pay the buyer"
+msgstr "Η αμφισβήτηση για τη δωροκάρτα έκλεισε: πληρώστε τον αγοραστή"
 
 msgid "Gift card expiry reminder"
 msgstr "Υπενθύμιση λήξης δωροκάρτας"
@@ -11977,9 +11980,6 @@ msgstr "Το «Πληρωμένο έως» είναι ημερομηνία, συ
 msgid "Paid amount of every order whose payment completed."
 msgstr "Καταβληθέν ποσό κάθε παραγγελίας της οποίας η πληρωμή ολοκληρώθηκε."
 
-msgid "Paid back before the statement"
-msgstr "Επιστροφές πριν από τη δήλωση"
-
 msgid "Paid by staff"
 msgstr "Πληρώθηκαν από το προσωπικό"
 
@@ -12185,6 +12185,9 @@ msgstr "Κλειδί μεθόδου πληρωμής"
 msgid "Pay Ways"
 msgstr "Μέθοδοι πληρωμής"
 
+msgid "Pay it back another way or refund again."
+msgstr "Επιστρέψτε τα με άλλον τρόπο ή κάντε ξανά την επιστροφή."
+
 msgid "Pay way"
 msgstr "Μέθοδος πληρωμής"
 
@@ -12271,6 +12274,9 @@ msgstr "Η πληρωμή επιβεβαιώθηκε"
 #, python-brace-format
 msgid "Payment confirmed for order #{order_id}"
 msgstr "Η πληρωμή επιβεβαιώθηκε για την παραγγελία #{order_id}"
+
+msgid "Payment dispute"
+msgstr "Αμφισβήτηση πληρωμής"
 
 msgid "Payment does not match its order"
 msgstr "Η πληρωμή δεν ταιριάζει με την παραγγελία"
@@ -13958,6 +13964,9 @@ msgstr "Επιστροφή χρημάτων από"
 
 msgid "Refunded by the provider"
 msgstr "Επιστράφηκαν από τον πάροχο"
+
+msgid "Refunded by the provider since the statement"
+msgstr "Επιστράφηκαν από τον πάροχο μετά τη δήλωση"
 
 msgid "Refunded charge"
 msgstr "Επιστραφείσα χρέωση"
@@ -16978,8 +16987,16 @@ msgstr "Ο τύπος και ο υποτύπος της αποτυχίας πα�
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "Ο αγοραστής αποδέχεται τους όρους χρήσης και την πολιτική απορρήτου του καταστήματος. Πρέπει να είναι true."
 
+#, python-format
+msgid "The buyer of withdrawn gift card purchase number %(number)s is still to be paid: value came back to the card, a refund failed, or a dispute closed without taking the money."
+msgstr "Ο αγοραστής που υπαναχώρησε από την αγορά δωροκάρτας με αριθμό %(number)s πρέπει ακόμη να πληρωθεί: επέστρεψε αξία στην κάρτα, απέτυχε μια επιστροφή χρημάτων ή έκλεισε μια αμφισβήτηση χωρίς να αφαιρεθούν τα χρήματα."
+
 msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
 msgstr "Ο αγοραστής αρνείται τα email marketing που το κατάστημα μπορεί να στέλνει στους πελάτες του χωρίς να ρωτήσει πρώτα (υπενθύμιση κριτικής, υπενθύμιση ολοκλήρωσης αγοράς). Καταγράφεται για τη διεύθυνση email της παραγγελίας. Ένα newsletter που έχει επιβεβαιώσει συνεχίζεται. Με false ή χωρίς τιμή δεν αλλάζει τίποτα: δεν αίρεται προηγούμενη άρνηση."
+
+#, python-format
+msgid "The buyer still waits for a refund of %(sum)s. Do not pay it now: their bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to pay."
+msgstr "Ο αγοραστής περιμένει ακόμη επιστροφή %(sum)s. Μην την πληρώσετε τώρα: η τράπεζά του μπορεί να του επιστρέψει τα ίδια χρήματα. Απαντήστε στην αμφισβήτηση από τον πίνακα του παρόχου πληρωμών. Αν την κερδίσετε, θα λάβετε νέο email με το ποσό που πρέπει να πληρώσετε."
 
 msgid "The buyer's email. Required unless the purchase's signed-in buyer asks."
 msgstr "Το email του αγοραστή. Απαιτείται, εκτός αν ρωτά ο συνδεδεμένος αγοραστής."
@@ -16993,8 +17010,11 @@ msgstr "Τα προσωπικά δεδομένα του αγοραστή δια�
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθεί για πληρωμή. Το υπόλοιπό της διατηρείται."
 
-msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card: pay them back."
-msgstr "Η κάρτα ακυρώθηκε όταν επιστράφηκε όλο το ποσό της αγοράς, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα: επιστρέψτε του τα χρήματα."
+msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
+msgstr "Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
+
+msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
+msgstr "Η κάρτα ακυρώθηκε όταν επιστράφηκε ολόκληρη η αγορά, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
 
 msgid "The carrier rejected the cancellation."
 msgstr "Ο μεταφορέας απέρριψε την ακύρωση."
@@ -17169,6 +17189,13 @@ msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και
 
 msgid "The dispute closed against you and the money was taken back. Nothing was left on the payment to record as a chargeback, so the payment ledger is unchanged. The order status and payment status have NOT been changed."
 msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και τα χρήματα αφαιρέθηκαν. Δεν είχε μείνει ποσό στην πληρωμή για να καταγραφεί ως chargeback, άρα το καθολικό πληρωμών δεν άλλαξε. Η κατάσταση της παραγγελίας και της πληρωμής ΔΕΝ άλλαξαν."
+
+#, python-format
+msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
+msgstr "Η αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) έκλεισε χωρίς να σας αφαιρεθούν τα χρήματα. Μια προηγούμενη επιστροφή %(sum)s απέτυχε και η κάρτα είχε ακυρωθεί, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
+
+msgid "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
+msgstr "Η αμφισβήτηση αυτής της πληρωμής χάθηκε, οπότε η τράπεζα του αγοραστή έχει ήδη πάρει πίσω τα χρήματα. Μην πληρώσετε ξανά αυτή την επιστροφή, εκτός αν η αμφισβήτηση αφορούσε μικρότερο ποσό από ολόκληρη την πληρωμή."
 
 msgid "The document asks for too many lists."
 msgstr "Το έγγραφο ζητά υπερβολικά πολλές λίστες."
@@ -17684,12 +17711,18 @@ msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "Το κλειδί της μεθόδου πληρωμής, όπως στο endpoint των μεθόδων πληρωμής."
 
 #, python-format
-msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is being disputed. The card is voided automatically if the dispute is lost; consider disabling it now."
-msgstr "Η πληρωμή για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) αμφισβητείται. Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
+msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is being disputed."
+msgstr "Η πληρωμή για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) αμφισβητείται."
 
 #, python-format
-msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(unrecovered)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
-msgstr "Η πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) ανατράπηκε από τον πάροχο. Το αχρησιμοποίητο υπόλοιπο ακυρώθηκε, αλλά %(unrecovered)s είχαν ήδη ξοδευτεί από την κάρτα ή επιστραφεί στον αγοραστή και δεν μπορούν να ανακτηθούν αυτόματα."
+msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(sum)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
+msgstr "Η πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) ανατράπηκε από τον πάροχο. Το αχρησιμοποίητο υπόλοιπο ακυρώθηκε, αλλά %(sum)s είχαν ήδη ξοδευτεί από την κάρτα ή επιστραφεί στον αγοραστή και δεν μπορούν να ανακτηθούν αυτόματα."
+
+msgid "The payment is disputed, and the buyer's bank may return the same money. Do not pay the buyer now: answer the dispute in your payment provider's dashboard. If you win it, refund again or pay the buyer another way."
+msgstr "Η πληρωμή αμφισβητείται και η τράπεζα του αγοραστή μπορεί να του επιστρέψει τα ίδια χρήματα. Μην πληρώσετε τώρα τον αγοραστή: απαντήστε στην αμφισβήτηση από τον πίνακα του παρόχου πληρωμών. Αν την κερδίσετε, κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
+
+msgid "The payment is disputed, so do not refund it now: the buyer's bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to refund."
+msgstr "Η πληρωμή αμφισβητείται, οπότε μην κάνετε τώρα την επιστροφή: η τράπεζα του αγοραστή μπορεί να του επιστρέψει τα ίδια χρήματα. Απαντήστε στην αμφισβήτηση από τον πίνακα του παρόχου πληρωμών. Αν την κερδίσετε, θα λάβετε νέο email με το ποσό προς επιστροφή."
 
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "Η μέθοδος πληρωμής είναι δωρεάν όταν τα προϊόντα, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, φτάσουν αυτό το ποσό. Τα δωρεάν μεταφορικά κρίνονται με την ίδια αξία."
@@ -19758,10 +19791,6 @@ msgstr "Τιμή (URL)"
 msgid "Value Information"
 msgstr "Πληροφορίες Τιμής"
 
-#, python-format
-msgid "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
-msgstr "Επέστρεψε αξία στη δωροκάρτα της αγοράς με αριθμό %(number)s από την οποία έγινε υπαναχώρηση, οπότε απομένει και άλλο ποσό προς επιστροφή."
-
 msgid "Values"
 msgstr "Τιμές"
 
@@ -20720,6 +20749,9 @@ msgstr "Αποσύρθηκε στις"
 
 msgid "Without a category"
 msgstr "Χωρίς κατηγορία"
+
+msgid "Won"
+msgstr "Κερδήθηκε"
 
 msgid "Working hours"
 msgstr "Ωράριο λειτουργίας"
@@ -23074,6 +23106,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Pages & navigation"
 #~ msgstr "Σελίδες & πλοήγηση"
 
+#~ msgid "Paid back before the statement"
+#~ msgstr "Επιστροφές πριν από τη δήλωση"
+
 #~ msgid "Pair with ``shippingProviderCode`` to filter pay ways by the carrier's compatibility rules for that kind."
 #~ msgstr "Συνδυάστε με το ``shippingProviderCode`` για να φιλτράρετε τις μεθόδους πληρωμής βάσει των κανόνων συμβατότητας του μεταφορέα για αυτόν τον τύπο."
 
@@ -23755,6 +23790,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Validation error"
 #~ msgstr "Σφάλμα επαλήθευσης"
+
+#, python-format
+#~ msgid "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
+#~ msgstr "Επέστρεψε αξία στη δωροκάρτα της αγοράς με αριθμό %(number)s από την οποία έγινε υπαναχώρηση, οπότε απομένει και άλλο ποσό προς επιστροφή."
 
 #~ msgid "Vendor Cards"
 #~ msgstr "Κάρτες προμηθευτών"

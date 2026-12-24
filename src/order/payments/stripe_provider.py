@@ -762,22 +762,30 @@ class StripePaymentProvider(PaymentProvider):
             return None
         return found
 
-    def refunded_total(self, payment_intent_id: str) -> Decimal:
-        """What the refunds of a PaymentIntent return NOW: the succeeded and
-        pending ones, so a refund that failed counts no longer, whichever
+    def refunded_total(
+        self, payment_intent_id: str, *, since: datetime | None
+    ) -> tuple[Decimal, Decimal]:
+        """What the refunds of a PaymentIntent return NOW, and how much of it
+        was refunded from *since* on (nothing for ``None``): the succeeded
+        and pending ones, so a refund that failed counts no longer, whichever
         event is read first. Raises ``stripe.StripeError``."""
-        return sum(
-            (
-                money_from_minor_units(refund.amount, refund.currency).amount
-                for refund in stripe.Refund.list(
-                    payment_intent=payment_intent_id,
-                    limit=100,
-                    api_key=self.api_key,
-                ).auto_paging_iter()
-                if refund.status in self._ACCEPTED_REFUND_STATUSES
-            ),
-            Decimal(0),
-        )
+        total = later = Decimal(0)
+        for refund in stripe.Refund.list(
+            payment_intent=payment_intent_id,
+            limit=100,
+            api_key=self.api_key,
+        ).auto_paging_iter():
+            if refund.status not in self._ACCEPTED_REFUND_STATUSES:
+                continue
+            amount = money_from_minor_units(
+                refund.amount, refund.currency
+            ).amount
+            total += amount
+            # ``created`` is in whole seconds, so a refund made in the
+            # second of *since* counts as made after it.
+            if since is not None and refund.created >= int(since.timestamp()):
+                later += amount
+        return total, later
 
     @staticmethod
     def refund_attempt_key(refund) -> str | None:

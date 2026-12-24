@@ -11,6 +11,7 @@ different parameters is an ``IdempotencyError``.
 
 from __future__ import annotations
 
+import time
 from types import SimpleNamespace
 from typing import Any, Self
 from unittest import mock
@@ -111,6 +112,7 @@ class FakeStripeRefunds:
             currency="eur",
             payment_intent=params["payment_intent"],
             metadata=params.get("metadata"),
+            created=int(time.time()),
         )
         self.created.append(refund)
         if key is not None:
@@ -153,6 +155,7 @@ class FakeStripeRefunds:
             currency="eur",
             payment_intent=payment_intent,
             metadata=None,
+            created=int(time.time()),
         )
         self.created.append(refund)
         return refund

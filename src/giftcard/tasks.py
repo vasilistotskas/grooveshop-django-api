@@ -307,7 +307,7 @@ def send_gift_card_withdrawal_received_email(self, withdrawal_id: int) -> bool:
     retry_jitter=True,
 )
 def send_gift_card_withdrawal_alert_email(
-    self, withdrawal_id: int, *, reopened: bool = False
+    self, withdrawal_id: int, *, again: bool = False
 ) -> bool:
     """Tell the store's staff there is money to refund."""
     withdrawal = _withdrawal(withdrawal_id)
@@ -319,7 +319,7 @@ def send_gift_card_withdrawal_alert_email(
         GiftCardWithdrawalAlert(
             withdrawal,
             owed=GiftCardWithdrawalService.owed(withdrawal.purchase),
-            reopened=reopened,
+            again=again,
         ),
     )
 

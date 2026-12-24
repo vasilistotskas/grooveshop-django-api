@@ -149,7 +149,6 @@ def _gift_card_withdrawal():
         full_name="Maria Papadopoulou",
         email=purchase.buyer_email,
         card_was_active=True,
-        refunded_before=Decimal(0),
         owed_at_submit=purchase.amount.amount,
     )
 

@@ -32,7 +32,6 @@ from giftcard.models import (
 )
 from giftcard.services import GiftCardError, GiftCardService
 from giftcard.withdrawals import GiftCardWithdrawalService
-from order.factories.order import OrderFactory
 from order.throttles import OrderLookupThrottle
 from tests.utils.concurrency import in_thread
 from user.factories.account import UserAccountFactory
@@ -335,38 +334,3 @@ def test_an_erased_statement_is_rejected_without_a_note():
 
     statement.refresh_from_db()
     assert statement.status == GiftCardWithdrawalStatus.REJECTED
-
-
-@pytest.mark.django_db
-@pytest.mark.parametrize(
-    ("returned_and_refunded", "unrecovered"),
-    [(True, 0), (False, 30)],
-    ids=["everything settled", "dispute after the rest was refunded"],
-)
-def test_what_a_withdrawal_emptied_is_not_unrecovered(
-    returned_and_refunded, unrecovered
-):
-    purchase, card = _purchase()
-    _switch_on()
-    order = OrderFactory(num_order_items=0)
-    GiftCardTransaction.objects.create(
-        gift_card=card,
-        kind=GiftCardTransactionKind.REDEEM,
-        amount=Decimal(-30),
-        order=order,
-    )
-    GiftCardWithdrawalService.submit(
-        purchase, key=uuid4(), full_name="Maria Buyer"
-    )
-    purchase.refresh_from_db()
-    GiftCardService.record_provider_refunds(purchase, Decimal(20))
-    if returned_and_refunded:
-        GiftCardService.credit_refund(order)
-        purchase.refresh_from_db()
-        GiftCardService.record_provider_refunds(purchase, Decimal(50))
-    else:
-        purchase.refresh_from_db()
-        GiftCardService.handle_purchase_reversal(purchase)
-
-    purchase.refresh_from_db()
-    assert purchase.unrecovered_amount == Decimal(unrecovered)

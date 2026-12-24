@@ -10,13 +10,17 @@ purchase is bound to the purchase's own order code, currency and amount.
 from __future__ import annotations
 
 from decimal import Decimal
+from importlib import import_module
 from unittest.mock import Mock, patch
+from uuid import uuid4
 
 import pytest
+from django.apps import apps
 from djmoney.money import Money
 from djstripe.models import Event
 
 from giftcard.enum import (
+    GiftCardDisputeStatus,
     GiftCardPurchaseStatus,
     GiftCardStatus,
     GiftCardTransactionKind,
@@ -24,6 +28,7 @@ from giftcard.enum import (
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.models import GiftCardPurchase, GiftCardTransaction
 from giftcard.services import GiftCardService
+from giftcard.withdrawals import GiftCardWithdrawalService
 from order.enum.status import PaymentStatus
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.webhooks.stripe.disputes import (
@@ -268,6 +273,22 @@ class TestRedeliveredEvents:
 
         assert alerts.call_count == 2
 
+    @pytest.mark.parametrize(
+        ("closed", "status"), [("dp_1", "OPEN"), ("dp_2", "WON")]
+    )
+    def test_a_win_closes_the_dispute_it_names_alone(
+        self, closed, status, alerts
+    ):
+        purchase, _card = _stripe_purchase()
+        purchase.refresh_from_db()
+        for dispute_id in ("dp_1", "dp_2"):
+            GiftCardService.open_dispute(purchase, dispute_id)
+
+        GiftCardService.win_dispute(purchase, closed)
+
+        purchase.refresh_from_db()
+        assert purchase.dispute_status == status
+
     def test_a_redelivered_lost_dispute_voids_and_alerts_once(self, alerts):
         _purchase, card = _stripe_purchase()
         _spend(card, 15)
@@ -341,6 +362,7 @@ class TestVivaReversals:
         card.refresh_from_db()
         assert response.status_code == 200
         assert purchase.status == GiftCardPurchaseStatus.CANCELED
+        assert purchase.dispute_status == GiftCardDisputeStatus.LOST
         assert card.status == GiftCardStatus.DISABLED
 
     def _dispute(self, status_id, order_code=ORDER_CODE):
@@ -373,6 +395,41 @@ class TestVivaReversals:
         card.refresh_from_db()
         assert card.status == GiftCardStatus.ACTIVE
         alerts.assert_called_once()
+
+    def test_a_dispute_won_asks_for_a_waiting_withdrawal_again(self):
+        purchase = _viva_purchase()
+        _paid(purchase)
+        GiftCardWithdrawalService.submit(
+            purchase, key=uuid4(), full_name="Maria Buyer"
+        )
+        self._dispute("M")
+
+        with patch(
+            "giftcard.tasks.send_gift_card_withdrawal_alert_email"
+        ) as alert:
+            self._dispute("MW")
+
+        statement = purchase.withdrawals.get()
+        purchase.refresh_from_db()
+        assert purchase.dispute_status == GiftCardDisputeStatus.WON
+        sent = alert.apply_async.call_args.kwargs
+        assert (sent["args"], sent["kwargs"]) == (
+            [statement.pk],
+            {"again": True},
+        )
+
+    def test_a_new_round_after_a_win_opens_the_dispute_again(self, alerts):
+        """Viva numbers every dispute of a sale alike and is asked how the
+        sale stands now, so an open status after a win is news."""
+        purchase = _viva_purchase()
+        _paid(purchase)
+
+        for status_id in ("M", "MW", "MA"):
+            self._dispute(status_id)
+
+        purchase.refresh_from_db()
+        assert purchase.dispute_status == GiftCardDisputeStatus.OPEN
+        assert alerts.call_count == 2
 
     def test_a_dispute_of_a_sale_that_is_not_the_purchases_is_ignored(self):
         purchase = _viva_purchase()
@@ -584,3 +641,37 @@ class TestVivaIsReadBeforeThePurchaseIsLocked:
         assert response.status_code == 500
         assert not viva.sent
         assert purchase.status == GiftCardPurchaseStatus.PENDING
+
+
+def test_the_migration_marks_only_what_a_dispute_reversed():
+    """0014: cancelled with less refunded than its price and a card issued."""
+    cases = {
+        "lost": ("CANCELED", 10, True),
+        "refunded in full": ("CANCELED", 40, True),
+        "never paid": ("CANCELED", 0, False),
+        "paid": ("PAID", 10, True),
+    }
+    purchases = {}
+    for name, (status, refunded, has_card) in cases.items():
+        purchase = GiftCardPurchaseFactory(amount=Money(Decimal(40), "EUR"))
+        if has_card:
+            GiftCardService.complete_purchase(purchase)
+        purchase.status = status
+        purchase.refunded_amount = refunded
+        purchase.save(update_fields=["status", "refunded_amount"])
+        purchases[name] = purchase
+
+    import_module(
+        "giftcard.migrations.0014_lost_disputes_of_reversed_purchases"
+    ).mark_lost_disputes(apps, None)
+
+    marked = {}
+    for name, purchase in purchases.items():
+        purchase.refresh_from_db()
+        marked[name] = purchase.dispute_status
+    assert marked == {
+        "lost": GiftCardDisputeStatus.LOST,
+        "refunded in full": "",
+        "never paid": "",
+        "paid": "",
+    }

@@ -17,6 +17,8 @@ from admin.displays import (
     format_dt,
 )
 from admin.filters import RelatedDropdownFilter
+from emails import optout
+from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.subscription import (
     dispatch_confirmation,
@@ -338,6 +340,15 @@ class UserSubscriptionAdmin(BaseModelAdmin):
             for subscription in _locked(queryset).filter(
                 status=UserSubscription.SubscriptionStatus.PENDING
             ):
+                # Nobody asked for this mail: an address that stopped all
+                # marketing is not written to on the store's own motion.
+                if EmailOptOut.objects.filter(
+                    address_hash=optout.address_hash(
+                        subscription.recipient_email
+                    ),
+                    type_key=EVERY_MARKETING_TYPE,
+                ).exists():
+                    continue
                 subscription.arm_confirmation()
                 subscription.save(
                     update_fields=[

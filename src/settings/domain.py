@@ -29,6 +29,12 @@ TEXTS_OVERRIDES_CACHE_SECONDS = int(
     getenv("TEXTS_OVERRIDES_CACHE_SECONDS", "3600")
 )
 
+# A store's redirects (``redirects``): how many it may have, and how long the
+# map the storefront reads is kept (it is also keyed by the store's cache
+# generation, so a save moves it at once).
+REDIRECTS_MAX_PER_STORE = int(getenv("REDIRECTS_MAX_PER_STORE", "5000"))
+REDIRECTS_MAP_CACHE_SECONDS = int(getenv("REDIRECTS_MAP_CACHE_SECONDS", "3600"))
+
 # The storefront page builder (``builder``). Like the texts, the catalogue
 # of blocks and their settings schemas is the storefront's, asked over
 # ``NUXT_INTERNAL_BASE_URL`` (``builder.storefront``).
@@ -483,6 +489,11 @@ PENDING_PAYMENT_FEE_RETENTION_DAYS = int(
 STAFF_CONNECT_HOST = getenv("STAFF_CONNECT_HOST", "")
 # The most rows one list on ``/api/v1/agent/staff/*`` returns.
 STAFF_AGENT_LIST_LIMIT = int(getenv("STAFF_AGENT_LIST_LIMIT", "50"))
+# The most characters an action's input takes in a text whose column has no
+# length of its own (a post's body).
+STAFF_AGENT_TEXT_MAX_LENGTH = int(
+    getenv("STAFF_AGENT_TEXT_MAX_LENGTH", "100000")
+)
 # The most proposals one staff member's AI app may have waiting in a store
 # at once (``agent.actions.proposals.propose``, 409 ``too_many_proposals``).
 STAFF_AGENT_WAITING_PROPOSALS_LIMIT = int(

@@ -40,6 +40,32 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## Gift card purchases in the export
+
+`gift_card_purchases` lists the gift cards the subject bought: the account's
+purchases, and the guest purchases made with one of its verified addresses
+(`giftcard.privacy.export_purchases`). Each carries the amount, the status, who
+it was for, the message and when. A gift card's code is not in it.
+
+## Gift cards in the erasure
+
+`giftcard.privacy.erase_gift_cards` never touches a card's value or code. It
+locks the same purchases first, so a payment landing meanwhile is waited for.
+
+- **A paid or canceled purchase** loses the buyer's address and name, the
+  recipient and the message. A minted card holds its own copy.
+- **A pending or failed purchase** can still be paid. It loses the buyer's
+  address and name, so no receipt is sent and the card's email names no sender.
+  It keeps the recipient and the message, which its card is minted from, unless
+  the recipient is the account itself.
+- **A card bought for oneself** (the recipient is one of the account's
+  addresses, or the purchase's buyer address), guest or not, loses the
+  recipient, the sender and the message.
+- **A card bought for somebody else** keeps all of them: the address is the
+  recipient's, its delivery and its expiry reminder go there, and the sender's
+  name and the message are part of the gift they hold.
+- **A card the store issued to the account** loses its recipient fields.
+
 ## The profile photo in the export
 
 The bundle is one JSON file, so the photo is inside it: `profile.photo` holds
@@ -119,6 +145,24 @@ the address's keyed hash.
      `buyer_snapshot`, a legal document.
    - `PERSONAL_METADATA` is dropped, and the order is stamped
      `personal_data_erased_at`.
+
+## Personal discount codes
+
+A promotion code assigned to one customer ends with their account: it is
+switched off, marked `owner_deleted` and keeps its row, so the orders that
+used it still name it. A marked code is never shown to shoppers, and the admin
+refuses to switch it on until it is assigned again.
+`promotion.models.code.end_with_account` is the `on_delete` of
+`PromotionCode.assigned_to`, so every delete of an account does it, and the
+erasure also ends a code bound only to one of the account's verified addresses
+(`assigned_to_email`).
+
+The erasure removes the account's verified addresses from every code. A code
+assigned to the account that also names somebody else's address is switched
+off with that address blanked, although that person could have redeemed it.
+A code assigned to another account only loses the erased address and stays
+on. A plain or admin delete of an account leaves a code bound to an address
+alone as it is.
 
 ## Profile photos
 

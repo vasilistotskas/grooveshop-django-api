@@ -171,13 +171,18 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
             "blog.BlogCategory",
             "blog.BlogAuthor",
             "blog.BlogTag",
+            "blog.BlogSeries",
         )
     ),
     "blog_comments": Surfaces(records=("blog.BlogComment",)),
     "product_reviews": Surfaces(records=("product.ProductReview",)),
     "favourites": Surfaces(records=("product.ProductFavourite",)),
     "newsletter": Surfaces(
-        records=("user.UserSubscription", "user.SubscriptionTopic")
+        records=(
+            "newsletter.NewsletterCampaign",
+            "user.UserSubscription",
+            "user.SubscriptionTopic",
+        )
     ),
     "feedback": Surfaces(records=("contact.Feedback",)),
     # Surfaces on other models' forms only (see ``Gate`` and

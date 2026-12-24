@@ -11,9 +11,10 @@ from builder.models import (
     MediaAsset,
     ReferenceKind,
 )
+from devtools.factories import ModelFactory
 
 
-class BuilderDocumentFactory(factory.django.DjangoModelFactory):
+class BuilderDocumentFactory(ModelFactory[BuilderDocument]):
     kind = DocumentKind.PAGE
     key = factory.Sequence(lambda n: f"page:page-{n}")
 
@@ -21,7 +22,7 @@ class BuilderDocumentFactory(factory.django.DjangoModelFactory):
         model = BuilderDocument
 
 
-class BuilderVersionFactory(factory.django.DjangoModelFactory):
+class BuilderVersionFactory(ModelFactory[BuilderVersion]):
     document = factory.SubFactory(BuilderDocumentFactory)
     number = 1
     data = factory.LazyFunction(lambda: {"sections": {}, "order": []})
@@ -33,7 +34,7 @@ class BuilderVersionFactory(factory.django.DjangoModelFactory):
         model = BuilderVersion
 
 
-class BuilderReleaseFactory(factory.django.DjangoModelFactory):
+class BuilderReleaseFactory(ModelFactory[BuilderRelease]):
     number = factory.Sequence(lambda n: n + 1)
     versions = factory.LazyFunction(dict)
 
@@ -41,7 +42,7 @@ class BuilderReleaseFactory(factory.django.DjangoModelFactory):
         model = BuilderRelease
 
 
-class BuilderReferenceFactory(factory.django.DjangoModelFactory):
+class BuilderReferenceFactory(ModelFactory[BuilderReference]):
     kind = ReferenceKind.PRODUCT
     target = factory.Sequence(str)
     document = "template:home"
@@ -51,7 +52,7 @@ class BuilderReferenceFactory(factory.django.DjangoModelFactory):
         model = BuilderReference
 
 
-class BuilderScheduledPublishFactory(factory.django.DjangoModelFactory):
+class BuilderScheduledPublishFactory(ModelFactory[BuilderScheduledPublish]):
     scheduled_for = factory.LazyFunction(timezone.now)
     versions = factory.LazyFunction(dict)
     revisions = factory.LazyFunction(dict)
@@ -60,7 +61,7 @@ class BuilderScheduledPublishFactory(factory.django.DjangoModelFactory):
         model = BuilderScheduledPublish
 
 
-class MediaAssetFactory(factory.django.DjangoModelFactory[MediaAsset]):
+class MediaAssetFactory(ModelFactory[MediaAsset]):
     """A media library picture, its file named but not stored: the alt text
     is translated and left empty."""
 

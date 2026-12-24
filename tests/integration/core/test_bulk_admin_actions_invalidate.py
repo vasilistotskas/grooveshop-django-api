@@ -17,7 +17,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.test import RequestFactory
 
-from blog.admin import BlogPostAdmin
+from blog.admin.post import BlogPostAdmin
 from blog.factories.post import BlogPostFactory
 from blog.models import BlogPost
 from core.cache.invalidation import (

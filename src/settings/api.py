@@ -247,6 +247,8 @@ SPECTACULAR_SETTINGS = {
         # ``Kind1e3Enum``/``KindCbcEnum`` in the generated frontend types.
         "BuilderDocumentKindEnum": "builder.models.DocumentKind",
         "BuilderVersionKindEnum": "builder.models.VersionKind",
+        # A bare ``LevelEnum`` would name one of many levels.
+        "BlogPostLevelEnum": "blog.enum.BlogPostLevel",
         "BuilderDocumentInvalidCodeEnum": "builder.serializers.INVALID_DOCUMENT_CODE_CHOICES",
         "BuilderRevisionConflictCodeEnum": "builder.serializers.REVISION_CONFLICT_CODE_CHOICES",
         "BuilderMediaInUseCodeEnum": "builder.serializers.MEDIA_IN_USE_CODE_CHOICES",

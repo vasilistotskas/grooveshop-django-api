@@ -10,7 +10,7 @@ from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider, ShippingRate, ShippingZone
 
 
-class ShippingProviderFactory(CustomDjangoModelFactory):
+class ShippingProviderFactory(CustomDjangoModelFactory[ShippingProvider]):
     """Factory for ShippingProvider rows."""
 
     auto_translations = False
@@ -41,7 +41,7 @@ def whole_country_zone(country) -> ShippingZone:
     return zone
 
 
-class ShippingZoneFactory(CustomDjangoModelFactory):
+class ShippingZoneFactory(CustomDjangoModelFactory[ShippingZone]):
     """Factory for ShippingZone rows: a country of its own unless one is
     given. Pass ``regions`` (a list) for a zone covering only those;
     without, it covers the whole country.
@@ -62,7 +62,7 @@ class ShippingZoneFactory(CustomDjangoModelFactory):
             self.set_regions(extracted)
 
 
-class ShippingRateFactory(CustomDjangoModelFactory):
+class ShippingRateFactory(CustomDjangoModelFactory[ShippingRate]):
     """Factory for ShippingRate rows.
 
     A rate needs a destination: a ``zone``, or a ``country``, which puts

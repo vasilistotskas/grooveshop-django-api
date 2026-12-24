@@ -3,7 +3,7 @@ from django.contrib import admin, messages
 from django.db.models import Count, Prefetch
 from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
-from django.utils import formats, timezone, translation
+from django.utils import formats, translation
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
@@ -295,14 +295,8 @@ class PromotionAdmin(BaseTranslatableAdmin):
         },
     )
     def show_status(self, obj):
-        if not obj.is_active:
-            return "draft", _("Draft")
-        now = timezone.now()
-        if obj.starts_at and obj.starts_at > now:
-            return "scheduled", _("Scheduled")
-        if obj.ends_at and obj.ends_at <= now:
-            return "ended", _("Ended")
-        return "live", _("Live")
+        state = obj.state
+        return state.value, state.label
 
     @display(description=_("Redemptions"), ordering="redemptions_total")
     def redemptions_count(self, obj):
@@ -454,8 +448,10 @@ class PromotionCodeAdmin(ExportActionMixin, BaseModelAdmin):
         "assigned_to",
         "assigned_to_email",
         "is_active",
+        "owner_deleted",
         "created_at",
     )
+    readonly_fields = ("owner_deleted",)
     list_filter = (
         "is_active",
         ("promotion", RelatedDropdownFilter),

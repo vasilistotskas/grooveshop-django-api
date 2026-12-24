@@ -7,6 +7,7 @@ from django.utils import timezone
 from faker import Faker
 
 from cart.models import Cart
+from devtools.factories import ModelFactory
 lazy from cart.factories.item import CartItemFactory
 
 User = get_user_model()
@@ -28,7 +29,7 @@ def get_or_create_user():
     return user
 
 
-class CartFactory(factory.django.DjangoModelFactory):
+class CartFactory(ModelFactory[Cart]):
     user = factory.LazyFunction(get_or_create_user)
     last_activity = factory.LazyFunction(timezone.now)
 

@@ -22,7 +22,7 @@ from django.utils import timezone
 from PIL import Image
 from rest_framework import status
 
-from agent.actions.blog import UpdateDraftPostInputSerializer
+from agent.actions.blog import ACTIONS, UpdatePostInputSerializer
 from agent.models import AgentChange
 from agent.staff import (
     SCOPE_STAFF_BLOG_READ,
@@ -42,6 +42,8 @@ LIST = "list_posts"
 GET = "get_post"
 CREATE = "create_post"
 UPDATE = "update_draft_post"
+UPDATE_LIVE = "update_published_post"
+BLOG_ACTIONS = frozenset(action.name for action in ACTIONS)
 
 TEXTS = {
     "el": {
@@ -71,7 +73,12 @@ class BlogActionTestCase(StaffAgentTestCase):
     def _catalogue(self) -> list[str]:
         response = self.client.get(reverse("agent-staff-actions"))
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        return [entry["name"] for entry in response.data["actions"]]
+        # The blog's own actions: the other areas have tests of their own.
+        return [
+            entry["name"]
+            for entry in response.data["actions"]
+            if entry["name"] in BLOG_ACTIONS
+        ]
 
     def _draft(self, **fields: Any) -> BlogPost:
         return BlogPostFactory.create(is_published=False, **fields)
@@ -79,14 +86,20 @@ class BlogActionTestCase(StaffAgentTestCase):
 
 class CatalogueTests(BlogActionTestCase):
     def test_the_owner_is_offered_the_reads_and_the_draft_writes(self) -> None:
-        self.assertEqual(self._catalogue(), [LIST, GET, CREATE, UPDATE])
+        self.assertEqual(
+            self._catalogue(), [LIST, GET, CREATE, UPDATE, UPDATE_LIVE]
+        )
 
-    def test_all_are_tier_a_and_each_under_the_scope_of_its_kind(self) -> None:
+    def test_each_has_the_tier_and_the_scope_of_its_kind(self) -> None:
         response = self.client.get(reverse("agent-staff-actions"))
 
         for entry in response.json()["actions"]:
+            if entry["name"] not in BLOG_ACTIONS:
+                continue
             reads = entry["name"] in (LIST, GET)
-            self.assertEqual(entry["tier"], "a")
+            self.assertEqual(
+                entry["tier"], "b" if entry["name"] == UPDATE_LIVE else "a"
+            )
             self.assertIs(entry["readOnlyHint"], reads)
             self.assertEqual(
                 entry["scope"],
@@ -94,11 +107,6 @@ class CatalogueTests(BlogActionTestCase):
             )
 
     def test_there_is_no_action_that_publishes(self) -> None:
-        names = self._catalogue()
-
-        self.assertFalse(
-            [name for name in names if "publish" in name.replace("draft", "")]
-        )
         for entry in self.client.get(reverse("agent-staff-actions")).json()[
             "actions"
         ]:
@@ -113,7 +121,7 @@ class CatalogueTests(BlogActionTestCase):
         ]
         self._bearer(self.owner, scopes)
 
-        self.assertEqual(self._catalogue(), [CREATE, UPDATE])
+        self.assertEqual(self._catalogue(), [CREATE, UPDATE, UPDATE_LIVE])
 
     def test_a_token_without_the_write_scope_sees_only_the_reads(self) -> None:
         scopes = [
@@ -144,7 +152,9 @@ class CatalogueTests(BlogActionTestCase):
             return permission != "blog.add_blogpost"
 
         with mock.patch("agent.actions.registry.role_has_permission", holds):
-            self.assertEqual(self._catalogue(), [LIST, GET, UPDATE])
+            self.assertEqual(
+                self._catalogue(), [LIST, GET, UPDATE, UPDATE_LIVE]
+            )
             response = self._run(CREATE, {"translations": TEXTS})
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
@@ -169,7 +179,9 @@ class CatalogueTests(BlogActionTestCase):
     def test_a_team_member_with_the_staff_role_may_use_both(self) -> None:
         self._bearer(self._member(TenantMembershipRole.STAFF))
 
-        self.assertEqual(self._catalogue(), [LIST, GET, CREATE, UPDATE])
+        self.assertEqual(
+            self._catalogue(), [LIST, GET, CREATE, UPDATE, UPDATE_LIVE]
+        )
 
     def test_tags_input_schema_publishes_max_items(self) -> None:
         actions = {
@@ -222,6 +234,14 @@ class CreatePostTests(BlogActionTestCase):
         self.assertEqual(result["id"], post.pk)
         self.assertIs(result["isPublished"], False)
         self.assertEqual(response.json()["state"], "applied")
+
+    def test_it_creates_a_draft_with_its_level(self) -> None:
+        response = self._run(CREATE, {"translations": TEXTS, "level": 2})
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        self.assertEqual(BlogPost.objects.get().level, 2)
 
     def test_it_cannot_publish_even_when_asked_to(self) -> None:
         response = self._run(
@@ -455,6 +475,27 @@ class UpdateDraftPostTests(BlogActionTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
 
+    def test_it_sets_and_keeps_the_level(self) -> None:
+        for body, level in (
+            ({"level": 3}, 3),
+            ({"translations": {"el": {"title": "Άλλος τίτλος"}}}, 3),
+        ):
+            response = self._run(UPDATE, {"post": self.post.pk, **body})
+
+            self.assertEqual(
+                response.status_code, status.HTTP_200_OK, response.content
+            )
+            self.assertEqual(response.json()["result"]["level"], level)
+            self.assertEqual(BlogPost.objects.get(pk=self.post.pk).level, level)
+
+    def test_a_level_that_is_none_of_the_three_is_refused(self) -> None:
+        for level in (4, None):
+            response = self._run(UPDATE, {"post": self.post.pk, "level": level})
+
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(list(response.json()["fields"]), ["level"])
+        self.assertIsNone(BlogPost.objects.get(pk=self.post.pk).level)
+
     def test_it_cannot_publish(self) -> None:
         response = self._run(
             UPDATE,
@@ -533,7 +574,7 @@ class UpdateDraftPostTests(BlogActionTestCase):
     def test_a_post_deleted_after_the_check_is_the_unknown_posts_400(
         self,
     ) -> None:
-        validate = UpdateDraftPostInputSerializer.validate
+        validate = UpdatePostInputSerializer.validate
         body = {"post": self.post.pk, "translations": {"el": {"title": "T"}}}
 
         def validate_then_delete(serializer, attrs):
@@ -542,7 +583,7 @@ class UpdateDraftPostTests(BlogActionTestCase):
             return checked
 
         with mock.patch.object(
-            UpdateDraftPostInputSerializer, "validate", validate_then_delete
+            UpdatePostInputSerializer, "validate", validate_then_delete
         ):
             response = self._run(UPDATE, body)
 

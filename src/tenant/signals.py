@@ -13,7 +13,10 @@ from country.models import Country
 from region.models import Region
 from tenant import celery as tenant_celery
 from tenant.cache import bump_cache_generation
-from tenant.credentials import CARRIER_CREDENTIAL_FIELDS
+from tenant.credentials import (
+    CARRIER_CREDENTIAL_FIELDS,
+    PAYMENT_CREDENTIAL_FIELDS,
+)
 from tenant.enum import SuspendedReason
 from tenant.features import (
     feature_plan_flags,
@@ -58,6 +61,13 @@ on_switch_change(
     setting_keys=(),
     plan_flags=CARRIER_CREDENTIAL_FIELDS,
     task="shipping.tasks.purge_carrier_gate_surfaces",
+)
+
+# A payment provider's credentials decide whether its ways to pay are offered.
+on_switch_change(
+    setting_keys=(),
+    plan_flags=PAYMENT_CREDENTIAL_FIELDS,
+    task="pay_way.tasks.purge_payment_gate_surfaces",
 )
 
 
@@ -198,6 +208,17 @@ def bump_generation_on_text_override_change(sender, instance, **kwargs):
     generation, so a saved, reset or restored text is served at once
     instead of after its TTL.
     """
+    _bump_generation_for_current_schema()
+
+
+@receiver(
+    [post_save, post_delete],
+    sender="redirects.Redirect",
+    dispatch_uid="tenant.bump_generation_on_redirect_change",
+)
+def bump_generation_on_redirect_change(sender, instance, **kwargs):
+    """Move the tenant's cached entries on when a redirect changes: the
+    public redirect map (``redirects.views``) is keyed by the generation."""
     _bump_generation_for_current_schema()
 
 

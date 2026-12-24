@@ -7,6 +7,7 @@ from django.conf import settings
 from djmoney.money import Money
 from faker import Faker
 
+from devtools.factories import ModelFactory
 from order.models.item import OrderItem
 
 fake = Faker()
@@ -34,7 +35,7 @@ def get_or_create_order():
         return order_factory_class.create()
 
 
-class OrderItemFactory(factory.django.DjangoModelFactory):
+class OrderItemFactory(ModelFactory[OrderItem]):
     order = factory.LazyFunction(get_or_create_order)
     product = factory.LazyFunction(get_or_create_product)
     price = factory.LazyFunction(

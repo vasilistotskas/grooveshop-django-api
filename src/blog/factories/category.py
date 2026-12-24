@@ -4,9 +4,10 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from faker import Faker
+from parler.models import TranslatedFieldsModel
 
 from blog.models.category import BlogCategory
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 
 fake = Faker()
 
@@ -19,7 +20,7 @@ def generate_unique_blog_category_filename():
     return f"blog_category_{uuid.uuid4().hex[:8]}.jpg"
 
 
-class BlogCategoryTranslationFactory(factory.django.DjangoModelFactory):
+class BlogCategoryTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker(
         "random_element",
@@ -63,7 +64,7 @@ class BlogCategoryTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class BlogCategoryFactory(CustomDjangoModelFactory):
+class BlogCategoryFactory(CustomDjangoModelFactory[BlogCategory]):
     auto_translations = False
 
     unique_model_fields = [

@@ -880,15 +880,16 @@ An admin action (`@action` from `unfold.decorators`, or `@admin.action`) passes 
 import factory
 from django.apps import apps
 from faker import Faker
+from parler.models import TranslatedFieldsModel
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from your_app.models import YourModel
 
 fake = Faker()
 available_languages = ["el", "en"]
 
 
-class YourModelTranslationFactory(factory.django.DjangoModelFactory):
+class YourModelTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker("word")
     description = factory.Faker("text", max_nb_chars=200)
@@ -899,7 +900,7 @@ class YourModelTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class YourModelFactory(CustomDjangoModelFactory):
+class YourModelFactory(CustomDjangoModelFactory[YourModel]):
     auto_translations = False
 
     unique_model_fields = [
@@ -927,7 +928,7 @@ class YourModelFactory(CustomDjangoModelFactory):
 ### Non-Translatable Factory
 
 ```python
-class YourModelFactory(CustomDjangoModelFactory):
+class YourModelFactory(CustomDjangoModelFactory[YourModel]):
     name = factory.Faker("word")
     slug = factory.Faker("slug")
 

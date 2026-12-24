@@ -62,6 +62,9 @@ _DECORATOR_PACKAGES = {
 # ``delete`` for a deletion), so it cannot be declared out of the way
 # with ``permissions=["view"]``.
 READ_ONLY: dict[str, str] = {
+    "src/newsletter/admin.py::NewsletterCampaignAdmin.open_preview": (
+        "a redirect to the campaign's preview page"
+    ),
     "src/admin/export.py::ExportActionMixin.export_csv": (
         "streams the selected rows as CSV"
     ),

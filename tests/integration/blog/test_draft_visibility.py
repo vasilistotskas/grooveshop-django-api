@@ -50,6 +50,14 @@ def test_the_direct_route_still_refuses_a_draft(author_with_a_draft):
     assert response.status_code == 404
 
 
+def test_a_post_to_a_route_that_only_reads_is_refused():
+    """The comment viewset had an action named ``post``, which DRF took for
+    the handler of POST on its GET-only routes (#1297)."""
+    response = APIClient().post(reverse("blog-comment-my-comments"))
+
+    assert response.status_code == 405
+
+
 def test_an_author_page_does_not_list_their_drafts(author_with_a_draft):
     author, live, draft = author_with_a_draft
 

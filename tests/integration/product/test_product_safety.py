@@ -15,6 +15,7 @@ from extra_settings.models import Setting
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from country.factories import CountryFactory
 from product.factories.brand import BrandFactory
 from product.factories.favourite import ProductFavouriteFactory
 from product.factories.manufacturer import ManufacturerFactory
@@ -178,6 +179,30 @@ class TestStoreAsManufacturer:
             "email": "shop@acme.test",
             "website": None,
         }
+
+    @pytest.mark.parametrize(
+        ("language", "name"), [("el", "Ελλάδα"), ("en", "Greece")]
+    )
+    def test_a_country_code_is_named_in_the_answers_language(
+        self, language, name
+    ):
+        country = CountryFactory(alpha_2="GR")
+        for code, translated in (("el", "Ελλάδα"), ("en", "Greece")):
+            country.set_current_language(code)
+            country.name = translated
+        country.save()
+        _set_identity(**{**STORE, "country": "GR"})
+        product = _product(manufacturer=ManufacturerFactory(store=True))
+
+        response = APIClient().get(
+            reverse("product-detail", args=[product.pk]),
+            headers={"accept-language": language},
+        )
+
+        assert (
+            response.json()["productSafety"]["manufacturer"]["postalAddress"]
+            == f"Tsimiski 10\n54624 Thessaloniki, {name}"
+        )
 
     def test_follows_a_change_of_the_identity(self):
         _set_identity(**STORE)

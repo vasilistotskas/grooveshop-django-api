@@ -156,6 +156,8 @@ TENANT_APPS = [
     "giftcard",
     "b2b",
     "page_config",
+    # A store's redirects from old addresses (``docs/redirects.md``)
+    "redirects",
     # Store-edited storefront texts (overrides of the storefront's locale
     # defaults, validated through the storefront before they are saved)
     "texts",
@@ -177,6 +179,8 @@ TENANT_APPS = [
     # Tells search engines through IndexNow which product and blog pages
     # changed (``docs/indexnow.md``)
     "indexnow",
+    # A store's newsletter campaigns (``docs/newsletter.md``)
+    "newsletter",
     # The YouTube videos the texts of the apps above embed
     # (``docs/youtube-videos.md``)
     "videos",

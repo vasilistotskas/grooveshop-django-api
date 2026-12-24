@@ -17,8 +17,10 @@ from blog.models.post import BlogPost
 from blog.models.tag import BlogTag
 from blog.serializers.author import BlogAuthorDetailSerializer
 from blog.serializers.category import BlogPostCategorySerializer
+from blog.serializers.series import BlogPostSeriesSerializer
 from blog.serializers.tag import BlogTagDetailSerializer
 from blog.serializers.video import BlogPostVideoSerializer
+from blog.series_place import series_place
 from blog.utils import calculate_reading_time
 from blog.videos import videos_of
 from core.api.image_field import MainImageSizeMixin
@@ -82,6 +84,7 @@ class BlogPostSerializer(
             "category",
             "tags",
             "featured",
+            "level",
             "view_count",
             "likes_count",
             "comments_count",
@@ -99,6 +102,7 @@ class BlogPostSerializer(
         read_only_fields = (
             "id",
             "uuid",
+            "level",
             "view_count",
             "likes_count",
             "comments_count",
@@ -206,6 +210,12 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
     category = serializers.SerializerMethodField()
     tags = serializers.SerializerMethodField()
     user_has_liked = serializers.SerializerMethodField()
+    series = serializers.SerializerMethodField(
+        help_text=_(
+            "The series the post is part of, with its place in it and the "
+            "parts before and after it. Null for a post outside a series."
+        )
+    )
     videos = serializers.SerializerMethodField(
         help_text=_(
             "The YouTube videos the body embeds, in the order they stand in "
@@ -218,6 +228,7 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
         fields = (
             *BlogPostSerializer.Meta.fields,
             "user_has_liked",
+            "series",
             "embedded_videos",
             "videos",
         )
@@ -257,6 +268,13 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
         ):
             return obj.likes.filter(id=request.user.id).exists()
         return False
+
+    @extend_schema_field(BlogPostSeriesSerializer(allow_null=True))
+    def get_series(self, obj: BlogPost):
+        place = series_place(obj, self.context["request"].user)
+        if place is None:
+            return None
+        return BlogPostSeriesSerializer(place, context=self.context).data
 
     @extend_schema_field(BlogPostVideoSerializer(many=True))
     def get_videos(self, obj: BlogPost):

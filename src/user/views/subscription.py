@@ -59,6 +59,7 @@ from user.serializers.subscription import (
 )
 from user.services.subscription import (
     SubscribeOutcome,
+    confirm_subscription,
     holds_active_newsletter_subscription,
     subscribe_account,
 )
@@ -340,7 +341,16 @@ class UserSubscriptionViewSet(BaseModelViewSet):
         )
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        # Through the one writer, so a topic that needs a click gets a
+        # pending row and its confirmation mail, never an active one.
+        result = subscribe_account(
+            self.request.user,
+            serializer.validated_data["topic"],
+            language=resolve_request_language(self.request),
+        )
+        serializer.instance = result.subscription
+        if "metadata" in serializer.validated_data:
+            serializer.save()
 
     @action(detail=False, methods=["POST"])
     def bulk_update(self, request):
@@ -431,7 +441,8 @@ class UserSubscriptionViewSet(BaseModelViewSet):
         """
         subscription = self.get_object()
         token = request.data.get("token")
-        outcome = subscription.confirm(
+        outcome = confirm_subscription(
+            subscription,
             token if isinstance(token, str) else "",
             ip=edge_client_ip(request),
         )
@@ -716,7 +727,9 @@ class ConfirmSubscriptionByTokenView(APIView):
             .first()
         )
         outcome = (
-            subscription.confirm(token, ip=edge_client_ip(request))
+            confirm_subscription(
+                subscription, token, ip=edge_client_ip(request)
+            )
             if subscription is not None
             else ConfirmOutcome.INVALID
         )

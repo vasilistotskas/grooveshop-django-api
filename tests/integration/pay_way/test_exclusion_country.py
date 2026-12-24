@@ -9,7 +9,6 @@ keeps the original every-country meaning.
 from __future__ import annotations
 
 from contextlib import ExitStack
-from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -42,7 +41,7 @@ def _country(code: str) -> Country:
     found = Country.objects.filter(alpha_2=code).first()
     if found is not None:
         return found
-    return cast("Country", CountryFactory(alpha_2=code, alpha_3=f"{code}X"))
+    return CountryFactory(alpha_2=code, alpha_3=f"{code}X")
 
 
 def _activate(code: str, **flags) -> ShippingProvider:
@@ -175,6 +174,12 @@ class ExclusionCountryServiceTests(TestCase):
 @pytest.mark.usefixtures("checkout_legal_documents")
 class ExclusionCountryCallerTests(APITestCase):
     def setUp(self):
+        # The card is offered only by a store that can charge it.
+        configured = patch.object(
+            PayWayService, "is_provider_configured", return_value=True
+        )
+        configured.start()
+        self.addCleanup(configured.stop)
         self.potg = PayWayFactory.create_carrier_terminal_payment()
         self.card = PayWayFactory.create_online_payment(
             provider_code="viva_wallet"

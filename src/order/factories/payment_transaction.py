@@ -4,12 +4,13 @@ import factory
 from django.conf import settings
 from djmoney.money import Money
 
+from devtools.factories import ModelFactory
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.models.payment_transaction import PaymentTransaction
 from order.payments.stripe_provider import StripePaymentProvider
 
 
-class PaymentTransactionFactory(factory.django.DjangoModelFactory):
+class PaymentTransactionFactory(ModelFactory[PaymentTransaction]):
     """A CHARGE of 50.00 by Stripe unless told otherwise.
 
     A refund names the charge it reverses (``charge=``), which the

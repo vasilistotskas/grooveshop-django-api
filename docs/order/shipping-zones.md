@@ -65,7 +65,9 @@ does any other rate.
   be the one checkout preselects, advertises those regions' prices: the
   product estimate takes the cheapest, the free-shipping line their
   thresholds, and each policy row names its regions (`regionCodes`, empty
-  for a base zone).
+  for a base zone). The policy also says where a base zone's home delivery
+  does not reach (`excludedRegionCodes`) and gives a region that carries
+  less a row of its own ([shipping.md](shipping.md)).
 - **A zone's regions are written by `ShippingZone.set_regions`**, which
   refuses a set that breaks the zones' rules (`zone_errors`).
 - **A base zone some address resolves to** (`reaching`): where region zones

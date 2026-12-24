@@ -116,9 +116,11 @@ today), the withdrawal function's link (`order.storefront_links.
 withdrawal_function_url`, `/withdrawal`), who pays the return from
 `RETURN_FEES` (nothing when the store has not said), and the seller from the
 legal identity (`tenant.legal_identity.identity_lines`: each filled-in
-`INVOICE_SELLER_*` field, nothing for a blank one). The task attaches two
-PDFs, rendered with WeasyPrint with no network access
-(`order.confirmation_documents.confirmation_attachments`): the model
+`INVOICE_SELLER_*` field, nothing for a blank one). A second card reminds
+the buyer of the legal guarantee of conformity, at least two years (art.
+6(1)(l) and 22a, Directive (EU) 2024/825). The task attaches three PDFs
+(`order.confirmation_documents.confirmation_attachments`; the form and the
+terms rendered with WeasyPrint with no network access): the model
 withdrawal form of Annex I(B) in the email's language
 (`order.withdrawals.model_form`, the Directive's own words, addressed to the
 seller), and the terms of use the order was last placed under
@@ -126,11 +128,16 @@ seller), and the terms of use the order was last placed under
 placement, a resumed checkout's included; filled for the orders placed
 before it by `order` `0135`), word for word, its relative
 links made absolute on the store (`resolve_relative_urls`; the recorded text
-is not touched); an order that recorded none (staff created it) gets the
-form alone. Each PDF is rendered
+is not touched); an order that recorded none (staff created it) gets no
+terms. The third is the Commission's harmonised notice of the legal
+guarantee (Implementing Regulation (EU) 2025/1960) in the email's language,
+its own file, unchanged (`src/order/legal_guarantee/notice_{el,en}.pdf`;
+page 1 in colour, page 2 black and white), from the "PDF" archive on the
+[Commission's page](https://commission.europa.eu/publications/high-resolution-vector-files-eu-notice-and-label-product-guarantees_en);
+a test holds each file's hash. Each PDF is made
 on its own, and one that fails is logged and left out: the confirmation
 always goes, and its body names only the documents it carries. The admin
-preview renders the body as it goes with both documents, but not the
+preview renders the body as it goes with all three, but not the
 attachments.
 
 `order.delivered`, `order.completed` and `order.review_request` carry a

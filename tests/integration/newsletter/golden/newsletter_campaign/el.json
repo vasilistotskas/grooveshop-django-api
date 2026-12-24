@@ -1,0 +1,16 @@
+{
+  "attachments": [],
+  "from": "Acme Gadgets <noreply@platform.test>",
+  "headers": {
+    "List-ID": "<newsletter-campaign.shop.example>",
+    "List-Unsubscribe": "<mailto:owner@store.test?subject=unsubscribe>, <https://api.shop.example/api/v1/emails/unsubscribe/eyJzY2hlbWEiOiJhY21lIiwiaCI6ImI2ODAyYzNlMTkyNTAzODk1NTQzMWMzYzI0YzRhYjBkZjE4YmNjYzU3N2U4OTVjOWQ0ZWMyMDdlZWJlZmY0NzgiLCJ0IjoibmV3c2xldHRlci5jYW1wYWlnbiIsInMiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwYjEiLCJ0cCI6NjF9:1AbCdE:eErVO5XJ9ijrdRLSrOrrPxNcrya1ZfOVbZqkjzdo_No>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+  },
+  "reply_to": [
+    "owner@store.test"
+  ],
+  "subject": "Ανοιξιάτικες προσφορές",
+  "to": [
+    "reader@example.test"
+  ]
+}

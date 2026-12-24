@@ -199,7 +199,7 @@ def _text(identity: Mapping[str, object], field: str) -> str:
     return str(identity.get(field, "")).strip()
 
 
-def _country_name(value: str) -> str:
+def country_name(value: str) -> str:
     """The name, in the active language, of the country *value* is the code
     of. The setting is free text: anything else is printed as written."""
     if len(value) != 2:
@@ -230,7 +230,7 @@ def _address_lines(identity: Mapping[str, object]) -> list[str]:
         _text(identity, "address_line_1"),
         _text(identity, "address_line_2"),
         ", ".join(
-            v for v in (place, _country_name(_text(identity, "country"))) if v
+            v for v in (place, country_name(_text(identity, "country"))) if v
         ),
     )
     return [line for line in lines if line]

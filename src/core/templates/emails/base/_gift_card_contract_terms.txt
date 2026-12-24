@@ -1,0 +1,19 @@
+{% load i18n %}{% trans "RIGHT OF WITHDRAWAL" %}
+{% blocktrans trimmed count days=withdrawal_days %}You have the right to withdraw from this contract within {{ days }} day without giving any reason. The withdrawal period will expire after {{ days }} day from the day of the conclusion of the contract.{% plural %}You have the right to withdraw from this contract within {{ days }} days without giving any reason. The withdrawal period will expire after {{ days }} days from the day of the conclusion of the contract.{% endblocktrans %}
+
+{% trans "To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email)." %}{% if form_attached %} {% trans "You may use the attached model withdrawal form, but it is not obligatory." %}{% endif %}
+
+{% blocktrans trimmed with link=withdrawal_url %}You can also exercise your right of withdrawal online at {{ link }}. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay.{% endblocktrans %} {% blocktrans trimmed with number=purchase.id %}The online feature asks for purchase number {{ number }} and the email address of this receipt. If you were signed in when you bought the card, sign in first.{% endblocktrans %}
+
+{% trans "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired." %}
+
+{% trans "EFFECTS OF WITHDRAWAL" %}
+{% trans "If you withdraw from this contract, we shall reimburse to you all payments received from you, without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement." %}
+
+{% trans "The gift card is blocked as soon as you withdraw, and there is nothing to send back. If part of its value has been used on orders, we reimburse the rest." %}
+{% if form_attached or terms_attached %}
+{% if form_attached and terms_attached %}{% trans "Attached to this email: the model withdrawal form and the terms of use your purchase was made under." %}{% elif form_attached %}{% trans "Attached to this email: the model withdrawal form." %}{% elif terms_attached %}{% trans "Attached to this email: the terms of use your purchase was made under." %}{% endif %}
+{% endif %}{% if seller_lines %}
+{% trans "SELLER" %}
+{% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}
+{% endfor %}{% endif %}

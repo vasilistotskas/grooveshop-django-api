@@ -12,7 +12,7 @@ from decimal import Decimal
 from html import unescape
 from typing import Any
 
-from django.utils.html import format_html, strip_tags
+from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 from djmoney.money import Money
@@ -39,6 +39,7 @@ from order.emails.context import (
     is_paid_online,
     is_sample,
     order_lines,
+    withdrawal_and_seller,
 )
 from order.emails.previews import (
     ORDER_EMAIL_KEYS,
@@ -61,14 +62,13 @@ from order.models import (
 )
 from order.payments.payment import payment_provider_label
 from order.payments.payment_ledger import PaymentLedger
-from order.storefront_links import withdrawal_function_url
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
 from product.email_photos import email_photo_urls
 from product.models import Product
 from product.models.review import ProductReview
 from recommendation.order_email import order_email_strip
-from tenant import features, legal_identity
+from tenant import features
 from tenant.credentials import tenant_site_name
 
 logger = logging.getLogger(__name__)
@@ -227,14 +227,10 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     language = env.language
     attached = {attachment.filename for attachment in env.attachments}
     recorded = order.terms_version_id is not None
-    withdrawal_url = withdrawal_function_url(language=language)
     return_fees = store_settings.store_setting("RETURN_FEES")
     return {
         "withdrawal_days": order.withdrawal_period_days,
-        "withdrawal_url": withdrawal_url,
-        "withdrawal_link": format_html(
-            '<a href="{}">{}</a>', withdrawal_url, withdrawal_url
-        ),
+        **withdrawal_and_seller(language),
         "form_attached": env.is_preview
         or confirmation_documents.withdrawal_form_filename(
             order, language=language
@@ -250,9 +246,6 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
         in attached,
         "store_pays_return": return_fees == "free",
         "customer_pays_return": return_fees == "customer",
-        "seller_lines": legal_identity.identity_lines(
-            legal_identity.merchant_legal_identity()
-        ),
     }
 
 

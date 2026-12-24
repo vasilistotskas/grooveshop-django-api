@@ -243,6 +243,19 @@ withdrawal function takes it. A statement names the purchase, not the card:
 `src/giftcard/withdrawals.py` alone. It pays nothing back: staff refund the
 buyer in the payment provider's dashboard.
 
+The buyer learns of it from the receipt (`giftcard.purchase_receipt`), the
+contract's durable record (art. 8(7)): the purchase number the form asks for,
+the right of withdrawal and the seller in its body
+(`emails/base/_gift_card_contract_terms.{html,txt}`), and as PDFs the model
+withdrawal form and the terms of use the purchase was made under
+(`src/giftcard/receipt_documents.py`). It is sent even when the store has
+switched gift cards off since the payment. The terms are
+`GiftCardPurchase.terms_version`, recorded from the `legalDocuments` the
+purchase request names, the same field, checks and 409 answers as an order's
+(`OrderLegalAcceptanceService.accept`). The field is optional until the
+storefront that sends it is live; a purchase that names no text records none,
+and its receipt says nothing of terms.
+
 The period is the store's own (`max(14, RETURN_WINDOW_DAYS)`, recorded on the
 purchase when it is made), counted from the payment (the card's creation),
 ending on the next working day as an order's does.

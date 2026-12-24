@@ -12,26 +12,30 @@ from core import tickets
 from core.cache_backend import STRICT_NAMESPACE, _is_strict
 
 
-def test_a_ticket_names_its_user_once():
-    ticket = tickets.mint(tickets.WEBSOCKET, 42, 60)
+@pytest.mark.parametrize(
+    ("purpose", "names"),
+    [(tickets.WEBSOCKET, "digest"), (tickets.BUILDER_EDITOR, 42)],
+)
+def test_a_ticket_names_its_holder_once(purpose, names):
+    ticket = tickets.mint(purpose, names, 60)
 
-    assert tickets.spend(tickets.WEBSOCKET, ticket) == 42
-    assert tickets.spend(tickets.WEBSOCKET, ticket) is None
+    assert tickets.spend(purpose, ticket) == names
+    assert tickets.spend(purpose, ticket) is None
 
 
 def test_a_ticket_is_long_and_unique():
-    first = tickets.mint(tickets.WEBSOCKET, 1, 60)
-    second = tickets.mint(tickets.WEBSOCKET, 1, 60)
+    first = tickets.mint(tickets.WEBSOCKET, "digest", 60)
+    second = tickets.mint(tickets.WEBSOCKET, "digest", 60)
 
     assert first != second
     assert len(first) >= 40
 
 
 def test_a_ticket_of_one_purpose_cannot_be_spent_as_another():
-    ticket = tickets.mint(tickets.WEBSOCKET, 7, 60)
+    ticket = tickets.mint(tickets.WEBSOCKET, "digest", 60)
 
     assert tickets.spend(tickets.BUILDER_EDITOR, ticket) is None
-    assert tickets.spend(tickets.WEBSOCKET, ticket) == 7
+    assert tickets.spend(tickets.WEBSOCKET, ticket) == "digest"
 
 
 @pytest.mark.parametrize("ticket", ["", "never-minted", "x" * 100])
@@ -47,7 +51,7 @@ def test_an_unknown_purpose_is_a_bug_not_a_miss():
 
 
 def test_a_ticket_expires():
-    ticket = tickets.mint(tickets.WEBSOCKET, 5, 60)
+    ticket = tickets.mint(tickets.WEBSOCKET, "digest", 60)
     key = cache.make_and_validate_key(tickets._key(tickets.WEBSOCKET, ticket))
 
     ttl = cache._cache.get_client(key).ttl(key)
@@ -55,16 +59,24 @@ def test_a_ticket_expires():
     assert 0 < ttl <= 60
 
 
-def test_a_value_that_is_not_a_user_id_names_nobody():
-    key = tickets._key(tickets.WEBSOCKET, "garbled")
-    cache.set(key, "not-an-int", 60)
+@pytest.mark.parametrize(
+    ("purpose", "value"),
+    [
+        (tickets.WEBSOCKET, 42),
+        (tickets.BUILDER_EDITOR, "digest"),
+        (tickets.BUILDER_EDITOR, True),
+    ],
+)
+def test_a_value_of_another_kind_names_nobody(purpose, value):
+    key = tickets._key(purpose, "garbled")
+    cache.set(key, value, 60)
 
-    assert tickets.spend(tickets.WEBSOCKET, "garbled") is None
+    assert tickets.spend(purpose, "garbled") is None
     assert cache.get(key) is None, "a spent ticket is gone either way"
 
 
 def test_of_many_concurrent_spends_exactly_one_wins():
-    ticket = tickets.mint(tickets.WEBSOCKET, 9, 60)
+    ticket = tickets.mint(tickets.WEBSOCKET, "digest", 60)
 
     with ThreadPoolExecutor(max_workers=8) as pool:
         results = list(
@@ -73,7 +85,7 @@ def test_of_many_concurrent_spends_exactly_one_wins():
             )
         )
 
-    assert [r for r in results if r is not None] == [9]
+    assert [r for r in results if r is not None] == ["digest"]
 
 
 def test_every_ticket_key_is_under_the_namespace_that_never_fails_open():

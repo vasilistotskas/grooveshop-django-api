@@ -3,18 +3,20 @@
 The ``access_token`` / ``authenticate_token`` / ``_renew_token`` /
 ``_cleanup_token`` path was removed in favour of the ticket-only flow.
 These tests cover:
-- ``authenticate_ticket``: the ticket helper's answer, Knox live-token check, user
-  active/inactive, missing user, empty/missing ticket.
+- ``authenticate_ticket``: the ticket helper's answer, the live check of the
+  login the ticket names, user active/inactive, empty/missing ticket.
 - ``TokenAuthMiddleware.__call__``: ticket path, no-ticket → AnonymousUser.
 - ``TokenAuthMiddlewareStack``.
 """
 
+from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from channels.db import database_sync_to_async
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import SimpleTestCase, TransactionTestCase
+from django.utils import timezone
 from knox.models import get_token_model
 
 from core.middleware.channels import (
@@ -32,11 +34,11 @@ Token = get_token_model()
 # ---------------------------------------------------------------------------
 
 
-def _spends(user_id):
-    """The ticket helper answering with *user_id* (``None``: no such
+def _spends(login):
+    """The ticket helper answering with *login* (``None``: no such
     ticket). ``core.tickets`` has its own tests against real Redis; here the
     middleware is tested on what it does with the answer."""
-    return patch("core.middleware.channels.tickets.spend", return_value=user_id)
+    return patch("core.middleware.channels.tickets.spend", return_value=login)
 
 
 # ---------------------------------------------------------------------------
@@ -54,19 +56,22 @@ class TestAuthenticateTicketWithoutUser(TransactionTestCase):
     """
 
     async def test_empty_string_returns_anonymous(self):
-        result = await authenticate_ticket("")
-        self.assertIsInstance(result, AnonymousUser)
+        user, login = await authenticate_ticket("")
+        self.assertIsInstance(user, AnonymousUser)
+        self.assertIsNone(login)
 
     async def test_none_ticket_returns_anonymous(self):
-        result = await authenticate_ticket(None)  # type: ignore[arg-type]
-        self.assertIsInstance(result, AnonymousUser)
+        user, login = await authenticate_ticket(None)  # type: ignore[arg-type]
+        self.assertIsInstance(user, AnonymousUser)
+        self.assertIsNone(login)
 
     # -- GETDEL returns None (ticket not in cache or already consumed) -------
 
     async def test_missing_cache_entry_returns_anonymous(self):
         with _spends(None):
-            result = await authenticate_ticket("abc")
-        self.assertIsInstance(result, AnonymousUser)
+            user, login = await authenticate_ticket("abc")
+        self.assertIsInstance(user, AnonymousUser)
+        self.assertIsNone(login)
 
 
 class TestAuthenticateTicket(TransactionTestCase):
@@ -91,42 +96,56 @@ class TestAuthenticateTicket(TransactionTestCase):
         token_obj, _ = Token.objects.create(user=user)
         return token_obj
 
-    # -- user does not exist -------------------------------------------------
-
-    async def test_nonexistent_user_returns_anonymous(self):
-        with _spends(99999999):
-            result = await authenticate_ticket("abc")
-        self.assertIsInstance(result, AnonymousUser)
-
     # -- inactive user -------------------------------------------------------
 
     async def test_inactive_user_returns_anonymous(self):
         user = await self._create_user(active=False)
-        await self._create_token(user)
+        token = await self._create_token(user)
 
-        with _spends(user.pk):
-            result = await authenticate_ticket("abc")
-        self.assertIsInstance(result, AnonymousUser)
+        with _spends(token.digest):
+            found, login = await authenticate_ticket("abc")
+        self.assertIsInstance(found, AnonymousUser)
+        self.assertIsNone(login)
 
-    # -- no live Knox tokens -------------------------------------------------
+    # -- the login is gone or over -------------------------------------------
 
-    async def test_no_knox_token_returns_anonymous(self):
+    async def test_a_revoked_login_is_refused_while_another_goes_on(self):
         user = await self._create_user()
-        # Deliberately do NOT create a Knox token.
-        with _spends(user.pk):
-            result = await authenticate_ticket("abc")
-        self.assertIsInstance(result, AnonymousUser)
+        revoked = await self._create_token(user)
+        await self._create_token(user)
+        # Deleting the row through the instance would clear its digest, the
+        # primary key.
+        await Token.objects.filter(pk=revoked.pk).adelete()
+
+        with _spends(revoked.digest):
+            found, login = await authenticate_ticket("abc")
+
+        self.assertIsInstance(found, AnonymousUser)
+        self.assertIsNone(login)
+
+    async def test_an_expired_login_is_refused(self):
+        user = await self._create_user()
+        token = await self._create_token(user)
+        token.expiry = timezone.now() - timedelta(seconds=1)
+        await token.asave(update_fields=["expiry"])
+
+        with _spends(token.digest):
+            found, login = await authenticate_ticket("abc")
+
+        self.assertIsInstance(found, AnonymousUser)
+        self.assertIsNone(login)
 
     # -- happy path: GETDEL on the prefixed key returns the user -------------
 
-    async def test_valid_ticket_returns_user(self):
+    async def test_valid_ticket_returns_user_and_its_login(self):
         user = await self._create_user()
-        await self._create_token(user)
+        token = await self._create_token(user)
 
-        with _spends(user.pk) as spend:
-            result = await authenticate_ticket("myticket")
+        with _spends(token.digest) as spend:
+            found, login = await authenticate_ticket("myticket")
 
-        self.assertEqual(result.pk, user.pk)
+        self.assertEqual(found.pk, user.pk)
+        self.assertEqual(login, token.digest)
         spend.assert_called_once_with("ws", "myticket")
 
 
@@ -151,7 +170,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
 
         with patch(
             "core.middleware.channels.authenticate_ticket",
-            AsyncMock(return_value=mock_user),
+            AsyncMock(return_value=(mock_user, "digest")),
         ) as mock_auth:
             await middleware(scope, AsyncMock(), AsyncMock())
 
@@ -162,6 +181,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
         # previous request left behind.
         mock_auth.assert_called_once_with("myticket", scope.get("tenant"))
         self.assertEqual(scope["user"], mock_user)
+        self.assertEqual(scope["login"], "digest")
 
     async def test_no_ticket_produces_anonymous(self):
         middleware = await self._middleware()
@@ -170,6 +190,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
         await middleware(scope, AsyncMock(), AsyncMock())
 
         self.assertIsInstance(scope["user"], AnonymousUser)
+        self.assertIsNone(scope["login"])
 
     async def test_access_token_param_is_ignored(self):
         """The legacy access_token query param is no longer accepted."""

@@ -105,8 +105,8 @@ class WebsocketStackHeartbeatTestCase(TransactionTestCase):
         TenantDomain.objects.create(tenant=tenant, domain="shop.example")
         with tenant_context(tenant):
             user = UserAccountFactory()
-            get_token_model().objects.create(user)
-            return tickets.mint(tickets.WEBSOCKET, user.pk, 60)
+            login, _ = get_token_model().objects.create(user)
+            return tickets.mint(tickets.WEBSOCKET, login.digest, 60)
 
     async def test_a_ping_is_answered_with_pong_and_nothing_else_is(self):
         ticket = await self._signed_in_ticket()

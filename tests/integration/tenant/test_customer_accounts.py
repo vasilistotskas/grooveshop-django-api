@@ -472,12 +472,13 @@ def test_a_websocket_ticket_from_before_the_switch_off_is_refused(
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=on)
     _store_host(bind_tenant_and_schema)
-    AuthToken.objects.create(shopper)
-    ticket = tickets.mint(tickets.WEBSOCKET, shopper.pk, 60)
+    instance, _token = AuthToken.objects.create(shopper)
+    ticket = tickets.mint(tickets.WEBSOCKET, instance.digest, 60)
 
-    user = _authenticate_ticket_inner(ticket, AuthToken)
+    user, login = _authenticate_ticket_inner(ticket, AuthToken)
 
     assert (user == shopper) is on
+    assert login == (instance.digest if on else None)
     if not on:
         assert isinstance(user, AnonymousUser)
 

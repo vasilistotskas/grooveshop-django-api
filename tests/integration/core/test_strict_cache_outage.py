@@ -90,9 +90,9 @@ def test_an_accounts_page_answers_an_html_page(redis_down, user):
 
 def test_a_drf_route_answers_the_error_contract(redis_down, user):
     # The ticket is minted for a caller with a live session.
-    AuthToken.objects.create(user)
+    login, _token = AuthToken.objects.create(user)
     client = APIClient()
-    client.force_authenticate(user)
+    client.force_authenticate(user, login)
 
     response = client.post("/api/v1/websocket/ticket")
 

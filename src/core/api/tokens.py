@@ -142,6 +142,17 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
     return now - auth_token.created <= KNOX_ABSOLUTE_MAX_AGE
 
 
+#: The session's note of the API token it was last given, by digest: which of
+#: a customer's tokens is this session's own.
+_SESSION_LOGIN = "grooveshop_login"
+
+
+def session_login(request) -> str | None:
+    """The digest of the API token ``request``'s session was given; ``None``
+    for a session signed in before the note was kept."""
+    return request.session.get(_SESSION_LOGIN)
+
+
 class SessionTokenStrategy(BaseSessionTokenStrategy):
     def create_access_token(self, request):
         user = request.user
@@ -152,7 +163,8 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
             if excess > 0:
                 pks = list(qs.values_list("pk", flat=True)[:excess])
                 AuthToken.objects.filter(pk__in=pks).delete()
-        _, token = AuthToken.objects.create(user)
+        instance, token = AuthToken.objects.create(user)
+        request.session[_SESSION_LOGIN] = instance.digest
         return token
 
 

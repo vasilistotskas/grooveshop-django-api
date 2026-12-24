@@ -365,6 +365,47 @@ def test_the_email_addresses(document, token):
     assert_documented(document, "/account/email", "get", response)
 
 
+def test_the_answers_that_change_the_email_address(document, user, token):
+    """Each carries the session's new API token (``user.services.logins``)."""
+    mail.outbox.clear()
+    added = _call(
+        Client(),
+        "post",
+        "/account/email",
+        {"email": "new.address@example.com"},
+        token=token,
+    )
+    assert added.status_code == status.HTTP_200_OK
+    assert_documented(document, "/account/email", "post", added)
+    code = re.search(r"\b(\d{6})\b", mail.outbox[-1].body)
+
+    verified = _call(
+        Client(),
+        "post",
+        "/auth/email/verify",
+        {"key": code.group(1)},
+        token=token,
+    )
+
+    assert verified.status_code == status.HTTP_200_OK
+    body = assert_documented(document, "/auth/email/verify", "post", verified)
+    assert body["meta"]["access_token"]
+
+    EmailAddress.objects.create(
+        user=user, email="second.address@example.com", verified=True
+    )
+    chosen = _call(
+        Client(),
+        "patch",
+        "/account/email",
+        {"email": "second.address@example.com", "primary": True},
+        token=token,
+    )
+    assert chosen.status_code == status.HTTP_200_OK
+    body = assert_documented(document, "/account/email", "patch", chosen)
+    assert body["meta"]["access_token"]
+
+
 def test_the_connected_providers(document, token):
     response = _call(Client(), "get", "/account/providers", token=token)
 

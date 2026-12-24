@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from django.db.models import OuterRef
+from django.db.models import Exists, OuterRef
 
 from core.db.aggregates import subquery_count
 from core.managers import TreeTranslatableManager, TreeTranslatableQuerySet
@@ -92,6 +92,20 @@ class BlogCommentQuerySet(TreeTranslatableQuerySet):
 
     def approved(self):
         return self.filter(approved=True)
+
+    def reachable(self) -> Self:
+        """The approved comments a reader can open.
+
+        A thread is read from its top, so one comment that waits hides every
+        reply under it. Counts and flat lists of a post's comments use this.
+        """
+        waiting_ancestors = BlogComment.objects.filter(
+            tree_id=OuterRef("tree_id"),
+            lft__lt=OuterRef("lft"),
+            rght__gt=OuterRef("rght"),
+            approved=False,
+        )
+        return self.approved().filter(~Exists(waiting_ancestors))
 
 
 class BlogCommentManager(TreeTranslatableManager):

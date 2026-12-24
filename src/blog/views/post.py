@@ -441,9 +441,8 @@ class BlogPostViewSet(BlogLikeViewSet):
             "user", "parent"
         ).prefetch_related("translations", "likes")
 
-        # Filter out unapproved comments for non-staff users
         if not is_store_staff(request.user):
-            queryset = queryset.filter(approved=True)
+            queryset = queryset.reachable()
 
         comment_filterset = BlogCommentFilter(
             data=request.GET, queryset=queryset, request=request

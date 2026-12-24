@@ -314,6 +314,19 @@ class TestSplitStreetLine:
             ("Ερμού αρ. 12", ("Ερμού", "12")),
             ("Ερμού No. 12", ("Ερμού", "12")),
             ("Ermou nr 12", ("Ermou", "12")),
+            # A number that is a part of the name (#1289), the storefront's
+            # cases (``streetNumber.spec.ts``).
+            (
+                "Λεωφόρος 62 Μαρτύρων 100",
+                ("Λεωφόρος 62 Μαρτύρων", "100"),
+            ),
+            ("40 Εκκλησιών 5", ("40 Εκκλησιών", "5")),
+            ("2ας Μεραρχίας 14", ("2ας Μεραρχίας", "14")),
+            ("Οδός 5ου Συντάγματος 3", ("Οδός 5ου Συντάγματος", "3")),
+            ("17 Νοέμβρη 9", ("17 Νοέμβρη", "9")),
+            ("Πλατεία 1821 5", ("Πλατεία 1821", "5")),
+            # A letter written apart from its number.
+            ("Ερμού 12 Α", ("Ερμού", "12 Α")),
         ],
     )
     def test_splits_the_trailing_number(self, line, expected):
@@ -326,7 +339,6 @@ class TestSplitStreetLine:
             "",
             "12",
             "12 14",
-            "Ερμού 12 Α",
             # A number written first is never read.
             "12 Main Street",
             "12 Main St",
@@ -370,6 +382,15 @@ class TestSplitStreetLine:
             "Ερμού διαμ. 4",
             "Ερμού ημιόροφος 2",
             "Ermou Floor 3",
+            "Ερμού υπόγειο 1",
+            "Ερμού κτίριο 3",
+            "Ερμού κτ. 3",
+            "Ερμού πόρτα 3",
+            "Ερμού κουδούνι 4",
+            "Ερμού κουδ. 4",
+            "Ερμού γραφείο 3",
+            "Ερμού γραφ. 3",
+            "Ermou door 3",
             "Ermou fl. 3",
             "Ermou Apt 4",
             "Ermou apartment 7",

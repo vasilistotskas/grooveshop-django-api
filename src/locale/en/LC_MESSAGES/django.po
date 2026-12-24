@@ -3098,8 +3098,8 @@ msgstr "Cached print PDF (base64), unprinted-vouchers list, and raw API response
 msgid "Calculations"
 msgstr "Calculations"
 
-msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the active subscriptions of the address end. Idempotent: repeating it changes nothing."
-msgstr "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the active subscriptions of the address end. Idempotent: repeating it changes nothing."
+msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
+msgstr "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
 
 msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
 msgstr "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."

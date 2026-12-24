@@ -341,12 +341,13 @@ A type with `EmailType.by_topic` is consented to through a topic subscription
   (`TopicSubscription`: the row's uuid and its topic). `send_email` refuses one
   that does not, except a staff test, which belongs to no subscription.
 - Its unsubscribe (the header's one-click URL and the page's first button)
-  ends that topic for the mailbox: the named row, and every other row of the
+  ends that topic for the mailbox: the named row, the rows of the topic of the
+  account the address belonged to when the mail was sent, and every row of the
   topic that writes to the same address (a guest's and an account's get one
-  mail), also after the named row was merged into another or the account
-  changed its address. It records no `EmailOptOut`, so the other topics stay,
-  and `opt_out` refuses the type. Repeating it, or a subscription that is
-  gone, answers `200`.
+  mail). So it still works after the named row was merged into another, or
+  after an account changed its address. It records no `EmailOptOut`, so the
+  other topics stay, and `opt_out` refuses the type. Repeating it, or a
+  subscription that is gone, answers `200`.
 - It is no switch on the account page (`offered_types` leaves it out).
 - Subscribing again wins over an earlier "stop all". For a topic of a
   campaign category (`SubscriptionTopic.CAMPAIGN_CATEGORIES`: marketing,
@@ -355,6 +356,17 @@ A type with `EmailType.by_topic` is consented to through a topic subscription
   sends a new confirmation link, at most one in ten minutes), and the
   confirmation click (`confirm_subscription`), or a topic that needs none,
   lifts the refusal for these types only. Every other type stays refused.
+  The refusal is kept per type, so lifting it would free every topic the
+  mailbox was on: its other ACTIVE subscriptions, all but the account and
+  system topics, end with it, and each is taken up again on its own.
+- `confirm_subscription` re-reads the row under its lock, after the account's
+  and the opt-outs': an unsubscribe that committed first is never overwritten.
+- A type sent by topic is not counted when `marketing_opted_out_at` is
+  cleared: the flag follows the switches of the account page, and a topic's
+  consent is each subscription's.
+- A refusal is lifted for the types sent by topic that exist at the time of
+  the click. While none is registered nothing is lifted, and a person who
+  confirmed then is asked again once one is.
 
 ### While the release before `except_types` still serves
 
@@ -510,9 +522,11 @@ named by `List-Unsubscribe` and flagged by `List-Unsubscribe-Post`.
   in one transaction: `EmailOptOut("*")`; for an account (the token's `a`)
   `marketing_opted_out_at`, both through `opt_out_of_marketing`, the one writer
   (it takes the address HASH, which is all a token holds); and the end of every
-  ACTIVE topic subscription that writes to the mailbox, a guest's included (each
-  row's address is hashed and compared), plus the account's own, whatever
-  address it has now.
+  ACTIVE or PENDING topic subscription that writes to the mailbox, a guest's
+  included (each row's address is hashed and compared), plus the rows the token
+  names itself, whatever address they write to now: the account's (`a`) and,
+  for a mail sent by topic, the mail's own (`s`). A PENDING row ends so that a
+  confirmation link already sent cannot undo the refusal.
 
 ### `EMAIL_HASH_KEY`
 

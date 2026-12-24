@@ -3104,8 +3104,8 @@ msgstr "PDF εκτύπωσης σε cache (base64), λίστα μη εκτυπω
 msgid "Calculations"
 msgstr "Υπολογισμοί"
 
-msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the active subscriptions of the address end. Idempotent: repeating it changes nothing."
-msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και λήγουν οι ενεργές συνδρομές της διεύθυνσης. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
+msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
+msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και λήγουν οι συνδρομές της διεύθυνσης, και όσες εκκρεμούν. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
 
 msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
 msgstr "Καλείται από τον διακομιστή του καταστήματος όταν ανοίγει σελίδα προϊόντος ένας επισκέπτης που έχει επιτρέψει τη διαφήμιση. Βάζει στην ουρά το ViewContent της Meta για κατάστημα με pixel και token του Conversions API· διαφορετικά, ή χωρίς συγκατάθεση και αναγνωριστικό συμβάντος, δεν μπαίνει τίποτα στην ουρά. Η συγκατάθεση και το αναγνωριστικό συμβάντος είναι κεφαλίδες του αιτήματος."

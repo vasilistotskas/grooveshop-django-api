@@ -53,6 +53,7 @@ from contact.models import Contact
 from emails import optout
 from giftcard.privacy import (
     erase_gift_cards,
+    export_issued_cards,
     export_purchases,
     export_withdrawals,
 )
@@ -571,6 +572,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "profile": profile,
         "addresses": addresses,
         "orders": orders,
+        "gift_cards": export_issued_cards(user),
         "gift_card_purchases": export_purchases(user, _verified_emails(user)),
         "gift_card_withdrawals": export_withdrawals(
             user, _verified_emails(user)

@@ -49,6 +49,14 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## Gift cards in the export
+
+`gift_cards` lists the cards linked to the account, the ones "My gift cards"
+shows (`giftcard.privacy.export_issued_cards`): those the store issued to it and
+those it bought signed in, which name their purchase in `purchase_id`. Each
+carries the value it was issued with, the status, the expiry, the recipient, the
+sender's name and the message. Its code is not in it.
+
 ## Gift card purchases in the export
 
 `gift_card_purchases` lists the gift cards the subject bought: the account's

@@ -44,6 +44,7 @@ def customer_email(
     kind: Kind = Kind.TRANSACTIONAL,
     basis: MarketingBasis | None = None,
     unsubscribes_from: str = "",
+    by_topic: bool = False,
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
@@ -69,6 +70,7 @@ def customer_email(
             gates=gates,
             list_id=list_id,
             unsubscribes_from=unsubscribes_from,
+            by_topic=by_topic,
         )
     )
 

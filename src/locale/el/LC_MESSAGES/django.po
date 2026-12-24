@@ -930,6 +930,9 @@ msgstr "Η ανάλυση δείχνει τις πωλήσεις πριν από
 msgid "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 msgstr "Η ανάλυση δείχνει μόνο τα προϊόντα, πριν τις επιστροφές, με τις μεγαλύτερες ομάδες πρώτες. Το κέρδος και το περιθώριο αφορούν τις πωλήσεις που έχουν τιμή κόστους. Οι προμήθειες πληρωμών και τα έξοδα ανήκουν στο κατάστημα, όχι σε ένα προϊόν ή μια παραγγελία. Η εξαγωγή απαριθμεί κάθε ομάδα, περίοδο προς περίοδο."
 
+msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
+msgstr "Μια καμπάνια που έγραψε η ομάδα σας και στέλνεται στους επιβεβαιωμένους συνδρομητές του θέματός της."
+
 msgid "A charge that does not match its order: decide it"
 msgstr "Χρέωση που δεν ταιριάζει με την παραγγελία της: αποφασίστε"
 
@@ -2112,6 +2115,9 @@ msgstr "Απαιτείται διεύθυνση email για ειδοποιήσ�
 msgid "An email address was removed from your account"
 msgstr "Αφαιρέθηκε μια διεύθυνση email από τον λογαριασμό σας"
 
+msgid "An email cannot play an embedded video or sound. Add a link to it instead."
+msgstr "Ένα email δεν μπορεί να αναπαραγάγει ενσωματωμένο βίντεο ή ήχο. Βάλτε στη θέση του έναν σύνδεσμο."
+
 msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 msgstr "Ένας τύπος email, * για κάθε τύπο email marketing ή *without_consent για κάθε τύπο email marketing που στέλνεται χωρίς τη συγκατάθεση του παραλήπτη."
 
@@ -3025,6 +3031,12 @@ msgstr "Το εταιρικό προφίλ τέθηκε σε αναστολή."
 msgid "Businesses"
 msgstr "Επιχειρήσεις"
 
+msgid "Button link"
+msgstr "Σύνδεσμος κουμπιού"
+
+msgid "Button text"
+msgstr "Κείμενο κουμπιού"
+
 msgid "Buy Quantity"
 msgstr "Ποσότητα αγοράς"
 
@@ -3172,11 +3184,14 @@ msgstr "PDF εκτύπωσης σε cache (base64), λίστα μη εκτυπω
 msgid "Calculations"
 msgstr "Υπολογισμοί"
 
-msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
-msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και, για λογαριασμό, λήγουν οι ενεργές συνδρομές του. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
+msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
+msgstr "Καλείται από τη σελίδα επιβεβαίωσης του καταστήματος. Το token αναφέρει οποιονδήποτε τύπο email του καταστήματος· όλοι οι τύποι marketing απενεργοποιούνται και λήγουν οι συνδρομές της διεύθυνσης, και όσες εκκρεμούν. Idempotent: η επανάληψη δεν αλλάζει τίποτα."
 
 msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
 msgstr "Καλείται από τον διακομιστή του καταστήματος όταν ανοίγει σελίδα προϊόντος ένας επισκέπτης που έχει επιτρέψει τη διαφήμιση. Βάζει στην ουρά το ViewContent της Meta για κατάστημα με pixel και token του Conversions API· διαφορετικά, ή χωρίς συγκατάθεση και αναγνωριστικό συμβάντος, δεν μπαίνει τίποτα στην ουρά. Η συγκατάθεση και το αναγνωριστικό συμβάντος είναι κεφαλίδες του αιτήματος."
+
+msgid "Campaign"
+msgstr "Καμπάνια"
 
 msgctxt "order source type"
 msgid "Campaign"
@@ -3184,6 +3199,15 @@ msgstr "Καμπάνια"
 
 msgid "Campaign name"
 msgstr "Όνομα καμπάνιας"
+
+msgid "Campaign product"
+msgstr "Προϊόν καμπάνιας"
+
+msgid "Campaign products"
+msgstr "Προϊόντα καμπάνιας"
+
+msgid "Campaigns"
+msgstr "Καμπάνιες"
 
 msgid "Can purge caches"
 msgstr "Μπορεί να εκκαθαρίζει cache"
@@ -5687,6 +5711,9 @@ msgstr "Όλα τα email που στέλνει το κατάστημά σας. 
 
 msgid "Every gift card linked to my account, in one list"
 msgstr "Όλες οι δωροκάρτες που είναι συνδεδεμένες με τον λογαριασμό μου, σε μία λίστα"
+
+msgid "Every image needs alternative text."
+msgstr "Κάθε εικόνα χρειάζεται εναλλακτικό κείμενο."
 
 msgid "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Κάθε γλώσσα αυτής της σελίδας έχει ήδη το νέο κείμενο της πλατφόρμας. Επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
@@ -8243,11 +8270,11 @@ msgstr "Για πόσο τηρούνται."
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
 
-msgid "How many posts to return."
-msgstr "Πόσα άρθρα να επιστραφούν."
+msgid "How many rows to return."
+msgstr "Πόσες γραμμές να επιστραφούν."
 
-msgid "How many posts to skip, to read the next page."
-msgstr "Πόσα άρθρα να παραλειφθούν, για να διαβαστεί η επόμενη σελίδα."
+msgid "How many rows to skip, to read the next page."
+msgstr "Πόσες γραμμές να παραλειφθούν, για την επόμενη σελίδα."
 
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "Πόσες φορές χάθηκε η απάντηση και στο ένα αίτημα που στάλθηκε πρώτο. Κάθε φορά διπλασιάζεται η αναμονή πριν ελεγχθεί ξανά η ACS."
@@ -8798,8 +8825,8 @@ msgstr "Αίτημα τιμολογίου"
 msgid "Invoicing & myDATA"
 msgstr "Τιμολόγηση & myDATA"
 
-msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. Idempotent: repeating it changes nothing."
-msgstr "Καλείται από πελάτες αλληλογραφίας που υποστηρίζουν το List-Unsubscribe-Post=One-Click. Το διακριτικό ορίζει τον τύπο email, ή όλους τους τύπους προωθητικών μηνυμάτων, και ισχύει μόνο για το κατάστημα που το έστειλε. Η επανάληψη της κλήσης δεν αλλάζει τίποτα."
+msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. For a newsletter of a topic it ends the subscription to that topic. Idempotent: repeating it changes nothing."
+msgstr "Καλείται από πελάτες αλληλογραφίας που υποστηρίζουν το List-Unsubscribe-Post=One-Click. Το διακριτικό ορίζει τον τύπο email, ή όλους τους τύπους προωθητικών μηνυμάτων, και ισχύει μόνο για το κατάστημα που το έστειλε. Για newsletter ενός θέματος τερματίζει τη συνδρομή στο θέμα. Η επανάληψη της κλήσης δεν αλλάζει τίποτα."
 
 msgid "Is Active"
 msgstr "Ενεργό"
@@ -8924,6 +8951,9 @@ msgstr "Προϊόντα από τα οποία υπαναχωρείτε"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συνολική τιμή: %(price)s. Συνολική έκπτωση: %(disc)s. ΦΠΑ: %(vat)s. Τελευταία δραστηριότητα: %(last)s. Δημιουργήθηκε: %(created)s."
 
+msgid "Its confirmed subscribers receive the campaign."
+msgstr "Την καμπάνια τη λαμβάνουν οι επιβεβαιωμένοι συνδρομητές του."
+
 msgid "Kept from the assistant"
 msgstr "Από τον βοηθό"
 
@@ -8944,6 +8974,9 @@ msgstr "Είδος"
 
 msgid "Kiosk"
 msgstr "Kiosk"
+
+msgid "LEGAL GUARANTEE"
+msgstr "ΝΟΜΙΜΗ ΕΓΓΥΗΣΗ"
 
 msgid "LOW STOCK ALERT"
 msgstr "ΕΙΔΟΠΟΙΗΣΗ ΧΑΜΗΛΟΥ ΑΠΟΘΕΜΑΤΟΣ"
@@ -9169,6 +9202,9 @@ msgctxt "legal details alert"
 msgid "Legal form (e.g. sole trader, IKE, AE)"
 msgstr "Νομική μορφή (π.χ. ατομική, ΙΚΕ, ΑΕ)"
 
+msgid "Legal guarantee"
+msgstr "Νόμιμη εγγύηση"
+
 msgid "Length"
 msgstr "Μήκος"
 
@@ -9272,6 +9308,9 @@ msgstr "Λίστα %(name)s"
 msgid "List GDPR data exports"
 msgstr "Λίστα εξαγωγών δεδομένων GDPR"
 
+msgid "List VAT rates"
+msgstr "Λίστα συντελεστών ΦΠΑ"
+
 msgid "List all available settings"
 msgstr "Λίστα όλων των ρυθμίσεων"
 
@@ -9281,8 +9320,17 @@ msgstr "Λίστα όλων των βαθμίδων Loyalty"
 msgid "List an order's withdrawal statements"
 msgstr "Λίστα δηλώσεων υπαναχώρησης μιας παραγγελίας"
 
+msgid "List blog categories"
+msgstr "Λίστα κατηγοριών Blog"
+
 msgid "List blog posts"
 msgstr "Λίστα άρθρων blog"
+
+msgid "List blog tags"
+msgstr "Λίστα ετικετών Blog"
+
+msgid "List brands"
+msgstr "Λίστα μαρκών"
 
 msgid "List cart items"
 msgstr "Λίστα αντικειμένων καλαθιού"
@@ -9327,6 +9375,15 @@ msgstr "Λίστα ID δεσμεύσεων προς αποδέσμευση (έω
 msgid "List of topic IDs to subscribe/unsubscribe"
 msgstr "Λίστα ID θεμάτων για εγγραφή/απεγγραφή"
 
+msgid "List product categories"
+msgstr "Λίστα κατηγοριών προϊόντων"
+
+msgid "List product tags"
+msgstr "Λίστα ετικετών προϊόντων"
+
+msgid "List promotions"
+msgstr "Λίστα προσφορών"
+
 msgid "List public offers"
 msgstr "Λίστα δημόσιων προσφορών"
 
@@ -9354,11 +9411,32 @@ msgstr "Τι μπορεί να υπαναχωρηθεί από μια παραγ
 msgid "Lists the ACS parcels that have shown no tracking movement for several days."
 msgstr "Εμφανίζει τα δέματα ACS που δεν έχουν κίνηση στην παρακολούθηση εδώ και αρκετές ημέρες."
 
+msgid "Lists the blog's active tags with their names per language. A post takes tags by their ids."
+msgstr "Δείχνει τις ενεργές ετικέτες του Blog με τα ονόματά τους σε κάθε γλώσσα. Ένα άρθρο παίρνει ετικέτες με τα αναγνωριστικά τους."
+
+msgid "Lists the blog's categories as a tree (each with its parent's id), with their names per language. A post takes a category by its id."
+msgstr "Δείχνει τις κατηγορίες του Blog ως δέντρο (κάθε μία με το αναγνωριστικό της γονικής), με τα ονόματά τους σε κάθε γλώσσα. Ένα άρθρο παίρνει κατηγορία με το αναγνωριστικό της."
+
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Εμφανίζει τα παραδομένα δέματα αντικαταβολής που το ACS δεν έχει αποδώσει, με τα voucher τους για να τα διεκδικήσετε."
 
+msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+msgstr "Δείχνει τις κατηγορίες προϊόντων ως δέντρο (κάθε μία με το αναγνωριστικό της γονικής), και τις κρυφές, με τα ονόματά τους σε κάθε γλώσσα. Το active είναι ο διακόπτης της ίδιας της κατηγορίας: μια κατηγορία κάτω από κρυφή είναι κι αυτή κρυφή. Ένα προϊόν παίρνει κατηγορία με το αναγνωριστικό της."
+
+msgid "Lists the product tags, switched off ones included, with their labels per language."
+msgstr "Δείχνει τις ετικέτες προϊόντων, και τις απενεργοποιημένες, με τις ονομασίες τους σε κάθε γλώσσα."
+
+msgid "Lists the store's VAT rates. A product needs one, taken by its id."
+msgstr "Δείχνει τους συντελεστές ΦΠΑ του καταστήματος. Ένα προϊόν χρειάζεται έναν, με το αναγνωριστικό του."
+
 msgid "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
 msgstr "Εμφανίζει τα άρθρα blog του καταστήματος, με πρώτα τα πιο πρόσφατα αλλαγμένα, μαζί με την κατάστασή τους (πρόχειρο, προγραμματισμένο ή δημοσιευμένο). Χρησιμοποίησέ την για να βρεις ένα πρόχειρο να συνεχίσεις πριν δημιουργήσεις άλλο. Τα κείμενα ενός άρθρου τα διαβάζεις με το get_post."
+
+msgid "Lists the store's brands. A product takes a brand by its id."
+msgstr "Δείχνει τις μάρκες του καταστήματος. Ένα προϊόν παίρνει μάρκα με το αναγνωριστικό της."
+
+msgid "Lists the store's promotions, newest first, with their state (draft, scheduled, live or ended) and what they give. Read one in full with get_promotion."
+msgstr "Δείχνει τις προσφορές του καταστήματος, τις νεότερες πρώτα, με την κατάστασή τους (πρόχειρη, προγραμματισμένη, ενεργή ή ληγμένη) και τι δίνουν. Διαβάστε μία ολόκληρη με το get_promotion."
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Παραθέτει τα voucher που ανέφερε η ACS για το κατάστημα και δεν αντιστοιχούν σε καμία αποστολή του, για υιοθέτηση, διαγραφή στην ACS ή σήμανση ως ελεγμένα."
@@ -10332,6 +10410,9 @@ msgstr "Νέα δήλωση υπαναχώρησης"
 msgid "Newsletter"
 msgstr "Newsletter"
 
+msgid "Newsletter campaign"
+msgstr "Καμπάνια newsletter"
+
 msgid "Newsletter confirmation"
 msgstr "Επιβεβαίωση εγγραφής στο newsletter"
 
@@ -10917,6 +10998,9 @@ msgstr "Στις %(when)s, στη σελίδα ολοκλήρωσης αγορά
 msgid "On Sale (>0%)"
 msgstr "Σε προσφορά (>0%)"
 
+msgid "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
+msgstr "Σε παράδοση στη διεύθυνση που ισχύει για ολόκληρη τη χώρα, οι περιοχές της χώρας στις οποίες δεν φτάνει. Κενό σε κάθε άλλη γραμμή."
+
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "Στη λίστα παραλαβής %(no)s"
@@ -11049,6 +11133,9 @@ msgstr "Μόνο όταν η ACS γράφει τον παραλήπτη διαφ
 
 msgid "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
 msgstr "Μόνο όταν ο λογαριασμός παραπάνω προσπελαύνεται μέσω λογαριασμού διαχειριστή: το 10ψήφιο αναγνωριστικό πελάτη του διαχειριστή, χωρίς παύλες."
+
+msgid "Only your team sees it."
+msgstr "Το βλέπει μόνο η ομάδα σας."
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Αδιαφανής δείκτης (στρατηγική σελιδοποίησης cursor)"
@@ -12614,6 +12701,9 @@ msgstr "Σύνδεσμος προεπισκόπησης"
 msgid "Preview links"
 msgstr "Σύνδεσμοι προεπισκόπησης"
 
+msgid "Preview text"
+msgstr "Κείμενο προεπισκόπησης"
+
 msgid "Previous"
 msgstr "Προηγούμενη"
 
@@ -12686,6 +12776,10 @@ msgstr "Ειδοποιήσεις πτώσης τιμής"
 
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Οι ειδοποιήσεις πτώσης τιμής δεν είναι ενεργοποιημένες για αυτό το προϊόν."
+
+#, python-format
+msgid "Prices on %(date)s."
+msgstr "Τιμές στις %(date)s."
 
 msgid "Pricing"
 msgstr "Τιμολόγηση"
@@ -13293,14 +13387,29 @@ msgstr "Επανέλεγχος παρακολούθησης για τις επι
 msgid "Read a blog post"
 msgstr "Ανάγνωση άρθρου blog"
 
+msgid "Read a product"
+msgstr "Ανάγνωση προϊόντος"
+
+msgid "Read a promotion"
+msgstr "Ανάγνωση προσφοράς"
+
 msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 msgstr "Δείτε τη διεύθυνση στις ρυθμίσεις του καταστήματος, ελέγξτε με το κατάστημα ότι το γραμματοκιβώτιο υπάρχει και δέχεται email και μετά, στον πίνακα ελέγχου του παρόχου, επιλέξτε κάθε ομάδα στης οποίας τη λίστα είναι η διεύθυνση (παραπάνω) και αφαιρέστε τη διεύθυνση στη σελίδα αποκλεισμών αυτής της ομάδας. Ο πάροχος αναφέρει την αφαίρεση πίσω και η προειδοποίηση του καταστήματος φεύγει."
 
 msgid "Read the guide"
 msgstr "Διαβάστε τον οδηγό"
 
+msgid "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
+msgstr "Διαβάζει την κατάσταση μιας παραγγελίας και τις καταστάσεις στις οποίες μπορεί να περάσει από εκεί: σε επεξεργασία, απεσταλμένη, παραδομένη ή ολοκληρωμένη. Ακυρώσεις, επιστροφές προϊόντων και επιστροφές χρημάτων γίνονται στο διαχειριστικό."
+
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Διαβάζει ένα άρθρο blog: την κατάστασή του, τα κείμενα κάθε γλώσσας, την κατηγορία, τις ετικέτες και το εξώφυλλο."
+
+msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, το απόθεμα, αν εμφανίζεται στο κατάστημα (active) και τις φωτογραφίες του. Έχει τρεις τιμές: το price είναι χωρίς ΦΠΑ· το finalPrice προσθέτει ΦΠΑ και αφαιρεί την έκπτωση του προϊόντος· το effectivePrice είναι όσα πληρώνει τώρα ο πελάτης, μαζί με τις αυτόματες προσφορές (κενό ώσπου να υπολογιστεί)."
+
+msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
+msgstr "Διαβάζει μια προσφορά: τα κείμενα, την κατάσταση, το όφελος, σε τι ισχύει, τους όρους και τα όριά της και τους κωδικούς κουπονιού. Κάθε λίστα προϊόντων ή κατηγοριών δίνει τα πρώτα αναγνωριστικά και το πλήθος τους· οι κωδικοί είναι οι νεότεροι και το codeCount λέει πόσοι είναι συνολικά. Οι κωδικοί που έχουν δοθεί σε συγκεκριμένο πελάτη μόνο μετρώνται."
 
 msgid "Ready"
 msgstr "Έτοιμο"
@@ -14743,6 +14852,9 @@ msgstr "Αφαιρέθηκε κλειδί ασφαλείας"
 
 msgid "See the comment in the admin"
 msgstr "Δείτε το σχόλιο στη διαχείριση"
+
+msgid "See what an order can move to"
+msgstr "Δείτε πού μπορεί να περάσει μια παραγγελία"
 
 msgid "Seed product"
 msgstr "Προϊόν αναφοράς"
@@ -16979,6 +17091,9 @@ msgstr "Η δωροκάρτα στάλθηκε με email στον παραλή�
 msgid "The gift for this code is not available right now"
 msgstr "Το δώρο αυτού του κωδικού δεν είναι διαθέσιμο αυτή τη στιγμή"
 
+msgid "The goods of your order are covered by the legal guarantee of conformity, for at least two years."
+msgstr "Τα προϊόντα της παραγγελίας σας καλύπτονται από τη νόμιμη εγγύηση συμμόρφωσης για τουλάχιστον δύο χρόνια."
+
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρωσε ο καταναλωτής: τιμή συν ΦΠΑ, μείον την έκπτωση προϊόντος και κάθε άνευ όρων αυτόματη προσφορά."
 
@@ -17009,11 +17124,20 @@ msgstr "Το αναγνωριστικό του OAuth client της εφαρμο�
 msgid "The id of the draft to change."
 msgstr "Το αναγνωριστικό του πρόχειρου που θα αλλάξει."
 
+msgid "The id of the order, as list_orders gives."
+msgstr "Το αναγνωριστικό της παραγγελίας, όπως το δίνει το list_orders."
+
 msgid "The id of the post to read."
 msgstr "Το αναγνωριστικό του άρθρου που θα διαβαστεί."
 
 msgid "The id of the post's category."
 msgstr "Το αναγνωριστικό της κατηγορίας του άρθρου."
+
+msgid "The id of the product to read, as list_products gives."
+msgstr "Το αναγνωριστικό του προϊόντος προς ανάγνωση, όπως το δίνει το list_products."
+
+msgid "The id of the promotion to read."
+msgstr "Το αναγνωριστικό της προσφοράς προς ανάγνωση."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "Το αναγνωριστικό της εμφάνισης με το οποίο καταγράφηκε το συμβάν."
@@ -17053,6 +17177,9 @@ msgstr "Τα είδη της παραγγελίας του συνδεδεμέν�
 
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "Το κλειδί με το οποίο το κατάστημα αποδεικνύει στις μηχανές αναζήτησης ότι είναι ιδιοκτήτης του όταν τις ειδοποιεί μέσω IndexNow. Το storefront το σερβίρει στη διεύθυνση /<key>.txt όσο η ρύθμιση INDEXNOW_ENABLED του καταστήματος είναι ενεργή. Δημόσιο εκ σχεδιασμού."
+
+msgid "The keys of the active ways to pay that an order delivered by this row can use, in the order of the payment method list."
+msgstr "Τα κλειδιά των ενεργών τρόπων πληρωμής που μπορεί να χρησιμοποιήσει μια παραγγελία με αυτή την παράδοση, με τη σειρά της λίστας τρόπων πληρωμής."
 
 msgid "The kind of document is not valid."
 msgstr "Ο τύπος εγγράφου δεν είναι έγκυρος."
@@ -17109,6 +17236,9 @@ msgstr "Το slug της νομικής σελίδας."
 
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "Η γραμμή από την οποία προήλθε μια γραμμή προϊόντων· κενό σε κάθε άλλη περίπτωση."
+
+msgid "The line a mail program shows after the subject."
+msgstr "Η γραμμή που δείχνει το πρόγραμμα αλληλογραφίας μετά το θέμα."
 
 msgid "The lines chosen are worth nothing, so there is nothing to refund."
 msgstr "Οι γραμμές που επιλέχθηκαν δεν έχουν αξία, άρα δεν υπάρχει τίποτα προς επιστροφή."
@@ -17202,6 +17332,9 @@ msgstr "Το αριθμητικό αναγνωριστικό της ενέργε
 
 msgid "The object to tag does not exist."
 msgstr "Το αντικείμενο που θα πάρει την ετικέτα δεν υπάρχει."
+
+msgid "The official European Union notice of the legal guarantee is attached to this email."
+msgstr "Η επίσημη ανακοίνωση της Ευρωπαϊκής Ένωσης για τη νόμιμη εγγύηση επισυνάπτεται σε αυτό το email."
 
 msgid "The order carries no GA4 client context"
 msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
@@ -17574,8 +17707,8 @@ msgstr "Η επιστροφή δεν έγινε"
 msgid "The refund whose confirmation email this claims."
 msgstr "Η επιστροφή της οποίας το email επιβεβαίωσης δεσμεύεται εδώ."
 
-msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."
-msgstr "Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ."
+msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's. A region that takes heavier parcels than the country has no row of its own."
+msgstr "Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ, και μια περιοχή με μικρότερο όριο βάρους έχει δική της γραμμή, που ισχύει εκεί αντί για της χώρας. Μια περιοχή που δέχεται βαρύτερα δέματα από τη χώρα δεν έχει δική της γραμμή."
 
 msgid "The release whose versions this one restores."
 msgstr "Η δημοσίευση της οποίας τις εκδόσεις επαναφέρει αυτή."
@@ -18892,6 +19025,9 @@ msgstr "Ανώνυμη ετικέτα"
 
 msgid "Unnamed Topic"
 msgstr "Θέμα χωρίς όνομα"
+
+msgid "Unnamed campaign"
+msgstr "Καμπάνια χωρίς όνομα"
 
 msgid "Unnamed label"
 msgstr "Ετικέτα χωρίς όνομα"
@@ -20501,6 +20637,10 @@ msgstr "Μπορεί να σας ενδιαφέρουν"
 msgid "You must have purchased this product to review it."
 msgstr "Πρέπει να έχετε αγοράσει το προϊόν για να το αξιολογήσετε."
 
+#, python-format
+msgid "You receive this email because you subscribed to %(topic)s at %(site_name)s."
+msgstr "Λαμβάνετε αυτό το email επειδή εγγραφήκατε στο θέμα %(topic)s στο %(site_name)s."
+
 msgid "You received a gift card!"
 msgstr "Λάβατε μια δωροκάρτα!"
 
@@ -21113,6 +21253,10 @@ msgid "last movement"
 msgstr "τελευταία κίνηση"
 
 #, python-format
+msgid "legal-guarantee-%(order_id)s.pdf"
+msgstr "νόμιμη-εγγύηση-%(order_id)s.pdf"
+
+#, python-format
 msgid "limit must be an integer between 1 and %(max)d."
 msgstr "Το limit πρέπει να είναι ακέραιος μεταξύ 1 και %(max)d."
 
@@ -21328,6 +21472,9 @@ msgstr "παραλλαγές"
 msgid "vs the period before"
 msgstr "σε σχέση με την προηγούμενη περίοδο"
 
+msgid "was"
+msgstr "ήταν"
+
 msgctxt "chart bucket"
 msgid "week"
 msgstr "εβδομάδα"
@@ -21369,6 +21516,10 @@ msgstr "{store} — το πλάνο σας έληξε"
 #, python-brace-format
 msgid "{store} — your store has been suspended"
 msgstr "{store} — το κατάστημά σας έχει ανασταλεί"
+
+#, python-brace-format
+msgid "{subject}"
+msgstr "{subject}"
 
 msgid "© 2026"
 msgstr "© 2026"
@@ -22430,9 +22581,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Neutral Color"
 #~ msgstr "Ουδέτερο Χρώμα"
 
-#~ msgid "Newsletter Signup"
-#~ msgstr "Εγγραφή στο newsletter"
-
 #~ msgid "Next action required for payment completion"
 #~ msgstr "Επόμενη ενέργεια που απαιτείται για την ολοκλήρωση της πληρωμής"
 
@@ -22798,6 +22946,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Random token carried by the download URL."
 #~ msgstr "Τυχαίο token που φέρει το URL λήψης."
+
+#~ msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+#~ msgstr "Διαβάζει ένα προϊόν: τα κείμενά του σε κάθε γλώσσα, την κατηγορία, τη μάρκα, τις ετικέτες, τον συντελεστή ΦΠΑ, την τιμή χωρίς ΦΠΑ, την τιμή που πληρώνει ο πελάτης, το απόθεμα, αν πωλείται και τις φωτογραφίες του."
 
 #~ msgid "Ready Status"
 #~ msgstr "Κατάσταση Ετοιμότητας"
@@ -23378,9 +23529,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "You do not have permission to cancel this order"
 #~ msgstr "Δεν έχετε δικαίωμα ακύρωσης αυτής της παραγγελίας"
-
-#~ msgid "You're receiving this because you're subscribed to our newsletter."
-#~ msgstr "Λαμβάνετε αυτό το email επειδή είστε εγγεγραμμένος/η στο newsletter μας."
 
 #, python-format
 #~ msgid "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."

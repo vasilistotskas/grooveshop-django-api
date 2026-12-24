@@ -9,7 +9,7 @@
 
 {% trans "SHIPPING ADDRESS" %}
 {{ order.first_name }} {{ order.last_name }}
-{{ order.street }} {{ order.street_number }}{% if order.address_line_2 %}
+{{ order.customer_street_line }}{% if order.address_line_2 %}
 {{ order.address_line_2 }}{% endif %}
 {{ order.city }}, {{ order.zipcode }}
 {{ order.country }}
@@ -21,7 +21,7 @@
 {% endif %}{% trans "VAT number (ΑΦΜ)" %}: {{ order.billing_vat_id }}
 {% if order.billing_tax_office %}{% trans "Tax office" %}: {{ order.billing_tax_office }}
 {% endif %}{% if order.billing_activity %}{{ order.billing_activity }}
-{% endif %}{% if order.billing_street %}{{ order.billing_street }} {{ order.billing_street_number }}, {{ order.billing_zipcode }} {{ order.billing_city }}
+{% endif %}{% if order.billing_street %}{{ order.customer_billing_street_line }}, {{ order.billing_zipcode }} {{ order.billing_city }}
 {% endif %}
 {% endif %}{% trans "ORDER ITEMS" %}
 {% for item in items %}{{ item.product_name }} - {{ item.quantity }} x {{ item.price }} = {{ item.total_price }}

@@ -76,6 +76,10 @@ module (`autodiscover_modules`), then freezes the registry.
   not the store's contact address. Only the contact and feedback alerts set
   it: a store's mail to its own staff about a submission is answered to the
   submitter.
+- `by_topic`: marketing with basis `consent` whose consent is a topic
+  subscription. Its unsubscribe ends that subscription and records no opt-out,
+  and the account page offers no switch for it (see Marketing sent by topic in
+  [`sending.md`](sending.md)).
 - `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
   of, for a mail to customers that is not marketing itself but tells of the
   consent to that type (`cart.reminder_consent_notice`): it gets that type's
@@ -171,6 +175,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 
 | Key | About | Requirement / gates |
 |---|---|---|
+| `newsletter.campaign` (`src/newsletter/emails.py`) | a `NewsletterCampaign` ([`newsletter.md`](../newsletter.md)) | **marketing**, `consent`, by topic; `FeatureGate("newsletter")` |
 | `user.data_export_ready` | the `UserDataExport` | required (GDPR); `FeatureGate("customer_accounts")` |
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |
@@ -197,7 +202,9 @@ sentence.
 so neither the body nor the cost tells a known address from a new one. What the
 address's owner learns arrives by email: a new, expired-pending, unsubscribed or
 bounced address gets `newsletter.confirmation`; an address that is already
-ACTIVE gets `newsletter.already_subscribed`. An account row's notice carries the
+ACTIVE gets `newsletter.already_subscribed`, unless an opt-out stops the mail
+sent by topic to it: then it is asked to confirm again (see Marketing sent by
+topic in [`sending.md`](sending.md)). An account row's notice carries the
 link to `/account/subscriptions/`, except on a store with customer accounts off,
 where no account has that page. A guest row's carries no link: the mail
 says the address IS subscribed, so it offers no unsubscribe; the copy points
@@ -216,6 +223,7 @@ again for a dead address; a new submission re-arms it with a fresh link.
 
 The one synchronous exception is about the caller's own data. A signed-in
 account that submits one of its own VERIFIED addresses while already confirmed
+and not refused
 (`holds_active_newsletter_subscription`) gets `status: "already_subscribed"`
 in the same `202` and nothing is queued. Every other answer, signed in or not,
 carries `status: "pending_confirmation"`. An anonymous request never runs that

@@ -208,9 +208,10 @@ def _confirmation_context(order: Order, env: RenderEnv) -> dict[str, Any]:
 
 def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     """What the confirmation carries as the contract's durable record
-    (art. 8(7) of Directive 2011/83/EU): the right of withdrawal and who
-    the seller is. The model withdrawal form and the terms the order was
-    placed under travel with it as PDFs (``order.confirmation_documents``).
+    (art. 8(7) of Directive 2011/83/EU): the right of withdrawal, the legal
+    guarantee and who the seller is. The model withdrawal form, the terms
+    the order was placed under and the notice of the legal guarantee travel
+    with it as PDFs (``order.confirmation_documents``).
 
     The period is the one the order recorded when it was placed
     (``Order.withdrawal_period_days``), the one the withdrawal function
@@ -219,7 +220,7 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
     stated it.
 
     The body names only the documents the message carries (a PDF that
-    could not be rendered is left out, ``order.confirmation_documents``);
+    could not be made is left out, ``order.confirmation_documents``);
     a preview, which carries none, shows the message as it is meant to
     go.
     """
@@ -241,6 +242,11 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
         in attached,
         "terms_attached": (env.is_preview and recorded)
         or confirmation_documents.terms_filename(order, language=language)
+        in attached,
+        "notice_attached": env.is_preview
+        or confirmation_documents.legal_guarantee_notice_filename(
+            order, language=language
+        )
         in attached,
         "store_pays_return": return_fees == "free",
         "customer_pays_return": return_fees == "customer",

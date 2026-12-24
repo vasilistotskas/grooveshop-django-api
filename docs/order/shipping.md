@@ -265,9 +265,20 @@ accepting Cyprus orders at the Greek flat rate.
   storefront's Organization `hasShippingService` markup: one row per
   `offered_rates` entry over `shippable_country_codes()`, with the rate's
   own `price`, `freeShippingThreshold`, `deliveryDaysMin`/`Max` and
-  `maxWeightGrams` (null when unset) and no cart input. Anonymous, cached
+  `maxWeightGrams` (null when unset) and no cart input. Each row also lists
+  `payWayKeys`, the keys the checkout offers for it, each once, in the
+  payment method list's order (`PayWayQuote.offered_pay_ways`: a way through
+  a provider the store has no credentials for is left out, and a home row
+  names no carrier, so a way any home carrier excludes is left out of all). A home delivery of a base zone lists
+  in `excludedRegionCodes` the regions of the country that carrier does not
+  reach (a region zone with no rate of it), and a region zone that carries
+  less weight than the base zone, or has a carrier the base zone lacks, has
+  a row of its own naming its regions, which applies there instead of the
+  country's (a region that carries more has none). Anonymous, cached
   by `@cache_methods` (`ShippingPolicyView`); the `shipping` cache surface
-  purges it and declares `ShippingRate`, `ShippingProvider`,
+  purges it (the `pay_way` surface cascades to it, for pay ways and their
+  exclusions, and `pay_way.tasks.purge_payment_gate_surfaces` marks it when a
+  payment credential changes) and declares `ShippingRate`, `ShippingProvider`,
   `shipping_acs.AcsStation` (the locker gate) and
   `shipping_boxnow.BoxNowLocker` (the locker list) as `invalidated_by`;
   the catalogue syncs mark it for the rows they deactivate. A

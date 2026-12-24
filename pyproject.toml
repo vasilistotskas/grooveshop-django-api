@@ -1,5 +1,5 @@
 [project]
-version = "3.338.2"
+version = "3.339.0"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -633,6 +633,7 @@ root_packages = [
     "loyalty",
     "meili",
     "meta_capi",
+    "newsletter",
     "notification",
     "order",
     "page_config",
@@ -679,6 +680,7 @@ forbidden_modules = [
     "loyalty",
     "meili",
     "meta_capi",
+    "newsletter",
     "notification",
     "order",
     "page_config",
@@ -739,6 +741,7 @@ source_modules = [
     "loyalty",
     "meili",
     "meta_capi",
+    "newsletter",
     "notification",
     "order",
     "page_config",

@@ -196,7 +196,7 @@ class BlogPost(
         # Check __dict__ first to avoid recursion with property
         if "comments_count" in self.__dict__:
             return self.__dict__["comments_count"]
-        return self.comments.filter(approved=True).count()
+        return self.comments.reachable().count()
 
     @comments_count.setter
     def comments_count(self, value: int) -> None:

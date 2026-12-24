@@ -179,6 +179,8 @@ TENANT_APPS = [
     # Tells search engines through IndexNow which product and blog pages
     # changed (``docs/indexnow.md``)
     "indexnow",
+    # A store's newsletter campaigns (``docs/newsletter.md``)
+    "newsletter",
     # The YouTube videos the texts of the apps above embed
     # (``docs/youtube-videos.md``)
     "videos",

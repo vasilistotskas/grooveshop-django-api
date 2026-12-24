@@ -13,7 +13,10 @@ from country.models import Country
 from region.models import Region
 from tenant import celery as tenant_celery
 from tenant.cache import bump_cache_generation
-from tenant.credentials import CARRIER_CREDENTIAL_FIELDS
+from tenant.credentials import (
+    CARRIER_CREDENTIAL_FIELDS,
+    PAYMENT_CREDENTIAL_FIELDS,
+)
 from tenant.enum import SuspendedReason
 from tenant.features import (
     feature_plan_flags,
@@ -58,6 +61,13 @@ on_switch_change(
     setting_keys=(),
     plan_flags=CARRIER_CREDENTIAL_FIELDS,
     task="shipping.tasks.purge_carrier_gate_surfaces",
+)
+
+# A payment provider's credentials decide whether its ways to pay are offered.
+on_switch_change(
+    setting_keys=(),
+    plan_flags=PAYMENT_CREDENTIAL_FIELDS,
+    task="pay_way.tasks.purge_payment_gate_surfaces",
 )
 
 

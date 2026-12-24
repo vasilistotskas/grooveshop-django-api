@@ -925,6 +925,9 @@ msgstr "A breakdown shows sales before returns, biggest first. For a product or 
 msgid "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 msgstr "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 
+msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
+msgstr "A campaign your team wrote, sent to the confirmed subscribers of its topic."
+
 msgid "A charge that does not match its order: decide it"
 msgstr "A charge that does not match its order: decide it"
 
@@ -2107,6 +2110,9 @@ msgstr "An email address is required for guest alerts."
 msgid "An email address was removed from your account"
 msgstr "An email address was removed from your account"
 
+msgid "An email cannot play an embedded video or sound. Add a link to it instead."
+msgstr "An email cannot play an embedded video or sound. Add a link to it instead."
+
 msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 msgstr "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 
@@ -3019,6 +3025,12 @@ msgstr "Business profile suspended."
 msgid "Businesses"
 msgstr "Businesses"
 
+msgid "Button link"
+msgstr "Button link"
+
+msgid "Button text"
+msgstr "Button text"
+
 msgid "Buy Quantity"
 msgstr "Buy Quantity"
 
@@ -3166,11 +3178,14 @@ msgstr "Cached print PDF (base64), unprinted-vouchers list, and raw API response
 msgid "Calculations"
 msgstr "Calculations"
 
-msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
-msgstr "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and, for an account, its active subscriptions end. Idempotent: repeating it changes nothing."
+msgid "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
+msgstr "Called by the storefront confirmation page. The token names any email type of the store; every marketing type is opted out and the address's subscriptions end, pending ones included. Idempotent: repeating it changes nothing."
 
 msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
 msgstr "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
+
+msgid "Campaign"
+msgstr "Campaign"
 
 msgctxt "order source type"
 msgid "Campaign"
@@ -3178,6 +3193,15 @@ msgstr "Campaign"
 
 msgid "Campaign name"
 msgstr "Campaign name"
+
+msgid "Campaign product"
+msgstr "Campaign product"
+
+msgid "Campaign products"
+msgstr "Campaign products"
+
+msgid "Campaigns"
+msgstr "Campaigns"
 
 msgid "Can purge caches"
 msgstr "Can purge caches"
@@ -5682,6 +5706,9 @@ msgstr "Every email your store sends. Switch one off and your store stops sendin
 
 msgid "Every gift card linked to my account, in one list"
 msgstr "Every gift card linked to my account, in one list"
+
+msgid "Every image needs alternative text."
+msgstr "Every image needs alternative text."
 
 msgid "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
@@ -8235,11 +8262,11 @@ msgstr "How long it is kept."
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
-msgid "How many posts to return."
-msgstr "How many posts to return."
+msgid "How many rows to return."
+msgstr "How many rows to return."
 
-msgid "How many posts to skip, to read the next page."
-msgstr "How many posts to skip, to read the next page."
+msgid "How many rows to skip, to read the next page."
+msgstr "How many rows to skip, to read the next page."
 
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
@@ -8790,8 +8817,8 @@ msgstr "Invoice request"
 msgid "Invoicing & myDATA"
 msgstr "Invoicing & myDATA"
 
-msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. Idempotent: repeating it changes nothing."
-msgstr "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. Idempotent: repeating it changes nothing."
+msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. For a newsletter of a topic it ends the subscription to that topic. Idempotent: repeating it changes nothing."
+msgstr "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. The token names the email type, or every marketing type, and is valid for the store that sent it only. For a newsletter of a topic it ends the subscription to that topic. Idempotent: repeating it changes nothing."
 
 msgid "Is Active"
 msgstr "Is Active"
@@ -8915,6 +8942,9 @@ msgstr "Items you withdraw from"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 
+msgid "Its confirmed subscribers receive the campaign."
+msgstr "Its confirmed subscribers receive the campaign."
+
 msgid "Kept from the assistant"
 msgstr "Kept from the assistant"
 
@@ -8935,6 +8965,9 @@ msgstr "Kind"
 
 msgid "Kiosk"
 msgstr "Kiosk"
+
+msgid "LEGAL GUARANTEE"
+msgstr "LEGAL GUARANTEE"
 
 msgid "LOW STOCK ALERT"
 msgstr "LOW STOCK ALERT"
@@ -9160,6 +9193,9 @@ msgctxt "legal details alert"
 msgid "Legal form (e.g. sole trader, IKE, AE)"
 msgstr "Legal form (e.g. sole trader, IKE, AE)"
 
+msgid "Legal guarantee"
+msgstr "Legal guarantee"
+
 msgid "Length"
 msgstr "Length"
 
@@ -9263,6 +9299,9 @@ msgstr "List %(name)s"
 msgid "List GDPR data exports"
 msgstr "List GDPR data exports"
 
+msgid "List VAT rates"
+msgstr "List VAT rates"
+
 msgid "List all available settings"
 msgstr "List all available settings"
 
@@ -9272,8 +9311,17 @@ msgstr "List all loyalty tiers"
 msgid "List an order's withdrawal statements"
 msgstr "List an order's withdrawal statements"
 
+msgid "List blog categories"
+msgstr "List blog categories"
+
 msgid "List blog posts"
 msgstr "List blog posts"
+
+msgid "List blog tags"
+msgstr "List blog tags"
+
+msgid "List brands"
+msgstr "List brands"
 
 msgid "List cart items"
 msgstr "List cart items"
@@ -9318,6 +9366,15 @@ msgstr "List of reservation IDs to release (at most {max})"
 msgid "List of topic IDs to subscribe/unsubscribe"
 msgstr "List of topic IDs to subscribe/unsubscribe"
 
+msgid "List product categories"
+msgstr "List product categories"
+
+msgid "List product tags"
+msgstr "List product tags"
+
+msgid "List promotions"
+msgstr "List promotions"
+
 msgid "List public offers"
 msgstr "List public offers"
 
@@ -9345,11 +9402,32 @@ msgstr "List what an order can be withdrawn from"
 msgid "Lists the ACS parcels that have shown no tracking movement for several days."
 msgstr "Lists the ACS parcels that have shown no tracking movement for several days."
 
+msgid "Lists the blog's active tags with their names per language. A post takes tags by their ids."
+msgstr "Lists the blog's active tags with their names per language. A post takes tags by their ids."
+
+msgid "Lists the blog's categories as a tree (each with its parent's id), with their names per language. A post takes a category by its id."
+msgstr "Lists the blog's categories as a tree (each with its parent's id), with their names per language. A post takes a category by its id."
+
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 
+msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+msgstr "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+
+msgid "Lists the product tags, switched off ones included, with their labels per language."
+msgstr "Lists the product tags, switched off ones included, with their labels per language."
+
+msgid "Lists the store's VAT rates. A product needs one, taken by its id."
+msgstr "Lists the store's VAT rates. A product needs one, taken by its id."
+
 msgid "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
 msgstr "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
+
+msgid "Lists the store's brands. A product takes a brand by its id."
+msgstr "Lists the store's brands. A product takes a brand by its id."
+
+msgid "Lists the store's promotions, newest first, with their state (draft, scheduled, live or ended) and what they give. Read one in full with get_promotion."
+msgstr "Lists the store's promotions, newest first, with their state (draft, scheduled, live or ended) and what they give. Read one in full with get_promotion."
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
@@ -10323,6 +10401,9 @@ msgstr "New withdrawal statement"
 msgid "Newsletter"
 msgstr "Newsletter"
 
+msgid "Newsletter campaign"
+msgstr "Newsletter campaign"
+
 msgid "Newsletter confirmation"
 msgstr "Newsletter confirmation"
 
@@ -10910,6 +10991,9 @@ msgstr "On %(when)s, on the checkout page of %(site_name)s, this email address w
 msgid "On Sale (>0%)"
 msgstr "On Sale (>0%)"
 
+msgid "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
+msgstr "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
+
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "On pickup list %(no)s"
@@ -11042,6 +11126,9 @@ msgstr "Only when ACS spells the recipient differently from the voucher request:
 
 msgid "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
 msgstr "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
+
+msgid "Only your team sees it."
+msgstr "Only your team sees it."
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Opaque cursor (cursor pagination strategy)"
@@ -12605,6 +12692,9 @@ msgstr "Preview link"
 msgid "Preview links"
 msgstr "Preview links"
 
+msgid "Preview text"
+msgstr "Preview text"
+
 msgid "Previous"
 msgstr "Previous"
 
@@ -12677,6 +12767,10 @@ msgstr "Price-drop Alerts Enabled"
 
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Price-drop alerts are not enabled for this product."
+
+#, python-format
+msgid "Prices on %(date)s."
+msgstr "Prices on %(date)s."
 
 msgid "Pricing"
 msgstr "Pricing"
@@ -13284,14 +13378,29 @@ msgstr "Re-poll tracking for selected shipments"
 msgid "Read a blog post"
 msgstr "Read a blog post"
 
+msgid "Read a product"
+msgstr "Read a product"
+
+msgid "Read a promotion"
+msgstr "Read a promotion"
+
 msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 msgstr "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 
 msgid "Read the guide"
 msgstr "Read the guide"
 
+msgid "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
+msgstr "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
+
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Reads one blog post: its state, the texts of every language, its category, tags and cover."
+
+msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+
+msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
+msgstr "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
 
 msgid "Ready"
 msgstr "Ready"
@@ -14735,6 +14844,9 @@ msgstr "Security key removed"
 
 msgid "See the comment in the admin"
 msgstr "See the comment in the admin"
+
+msgid "See what an order can move to"
+msgstr "See what an order can move to"
 
 msgid "Seed product"
 msgstr "Seed product"
@@ -16976,6 +17088,9 @@ msgstr "The gift card has been emailed to the recipient."
 msgid "The gift for this code is not available right now"
 msgstr "The gift for this code is not available right now"
 
+msgid "The goods of your order are covered by the legal guarantee of conformity, for at least two years."
+msgstr "The goods of your order are covered by the legal guarantee of conformity, for at least two years."
+
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 
@@ -17006,11 +17121,20 @@ msgstr "The id of the AI app's OAuth client."
 msgid "The id of the draft to change."
 msgstr "The id of the draft to change."
 
+msgid "The id of the order, as list_orders gives."
+msgstr "The id of the order, as list_orders gives."
+
 msgid "The id of the post to read."
 msgstr "The id of the post to read."
 
 msgid "The id of the post's category."
 msgstr "The id of the post's category."
+
+msgid "The id of the product to read, as list_products gives."
+msgstr "The id of the product to read, as list_products gives."
+
+msgid "The id of the promotion to read."
+msgstr "The id of the promotion to read."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "The id of the showing the event was recorded under."
@@ -17050,6 +17174,9 @@ msgstr "The items of the signed-in owner's order that are still open to a withdr
 
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
+
+msgid "The keys of the active ways to pay that an order delivered by this row can use, in the order of the payment method list."
+msgstr "The keys of the active ways to pay that an order delivered by this row can use, in the order of the payment method list."
 
 msgid "The kind of document is not valid."
 msgstr "The kind of document is not valid."
@@ -17106,6 +17233,9 @@ msgstr "The legal page's slug."
 
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "The line a goods row was taken from; empty otherwise."
+
+msgid "The line a mail program shows after the subject."
+msgstr "The line a mail program shows after the subject."
 
 msgid "The lines chosen are worth nothing, so there is nothing to refund."
 msgstr "The lines chosen are worth nothing, so there is nothing to refund."
@@ -17199,6 +17329,9 @@ msgstr "The numeric ID of the purchase conversion action the website tag already
 
 msgid "The object to tag does not exist."
 msgstr "The object to tag does not exist."
+
+msgid "The official European Union notice of the legal guarantee is attached to this email."
+msgstr "The official European Union notice of the legal guarantee is attached to this email."
 
 msgid "The order carries no GA4 client context"
 msgstr "The order carries no GA4 client context"
@@ -17571,8 +17704,8 @@ msgstr "The refund was not made"
 msgid "The refund whose confirmation email this claims."
 msgstr "The refund whose confirmation email this claims."
 
-msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."
-msgstr "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."
+msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's. A region that takes heavier parcels than the country has no row of its own."
+msgstr "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's. A region that takes heavier parcels than the country has no row of its own."
 
 msgid "The release whose versions this one restores."
 msgstr "The release whose versions this one restores."
@@ -18889,6 +19022,9 @@ msgstr "Unnamed Tag"
 
 msgid "Unnamed Topic"
 msgstr "Unnamed Topic"
+
+msgid "Unnamed campaign"
+msgstr "Unnamed campaign"
 
 msgid "Unnamed label"
 msgstr "Unnamed label"
@@ -20498,6 +20634,10 @@ msgstr "You might also like"
 msgid "You must have purchased this product to review it."
 msgstr "You must have purchased this product to review it."
 
+#, python-format
+msgid "You receive this email because you subscribed to %(topic)s at %(site_name)s."
+msgstr "You receive this email because you subscribed to %(topic)s at %(site_name)s."
+
 msgid "You received a gift card!"
 msgstr "You received a gift card!"
 
@@ -21110,6 +21250,10 @@ msgid "last movement"
 msgstr "last movement"
 
 #, python-format
+msgid "legal-guarantee-%(order_id)s.pdf"
+msgstr "legal-guarantee-%(order_id)s.pdf"
+
+#, python-format
 msgid "limit must be an integer between 1 and %(max)d."
 msgstr "limit must be an integer between 1 and %(max)d."
 
@@ -21325,6 +21469,9 @@ msgstr "variants"
 msgid "vs the period before"
 msgstr "vs the period before"
 
+msgid "was"
+msgstr "was"
+
 msgctxt "chart bucket"
 msgid "week"
 msgstr "week"
@@ -21366,6 +21513,10 @@ msgstr "{store} — your plan has expired"
 #, python-brace-format
 msgid "{store} — your store has been suspended"
 msgstr "{store} — your store has been suspended"
+
+#, python-brace-format
+msgid "{subject}"
+msgstr "{subject}"
 
 msgid "© 2026"
 msgstr "© 2026"
@@ -22030,9 +22181,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Neutral Color"
 #~ msgstr "Neutral Color"
 
-#~ msgid "Newsletter Signup"
-#~ msgstr "Newsletter Signup"
-
 #~ msgid "Next action required for payment completion"
 #~ msgstr "Next action required for payment completion"
 
@@ -22226,6 +22374,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Random token carried by the download URL."
 #~ msgstr "Random token carried by the download URL."
+
+#~ msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+#~ msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
 
 #~ msgid "Recent"
 #~ msgstr "Recent"

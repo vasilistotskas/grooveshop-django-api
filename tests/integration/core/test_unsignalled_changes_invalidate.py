@@ -23,7 +23,7 @@ from django.db import connection
 from django.test import RequestFactory
 from django.utils import timezone
 
-from blog.admin import BlogCommentAdmin
+from blog.admin.comment import BlogCommentAdmin
 from blog.factories.comment import BlogCommentFactory
 from blog.models import BlogComment
 from core.cache.invalidation import (

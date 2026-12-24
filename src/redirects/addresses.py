@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection
 from urllib.parse import urlsplit, urlunsplit
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
+from core.utils.tenant_urls import is_service_host
 from redirects.models import FROM_PATH_MAX_LENGTH, TO_PATH_MAX_LENGTH
-from redirects.paths import decode, has_bad_escape, normalise
+from redirects.paths import decode, encode_target, has_bad_escape, normalise
 from tenant.membership import bound_tenant
 
 _SCHEME = re.compile(r"https?://", re.IGNORECASE)
@@ -42,14 +44,21 @@ def _bad_escape() -> ValidationError:
 
 
 def store_hosts() -> frozenset[str]:
-    """The domains a full address may name."""
+    """The domains a full address may name: the ones the store's pages are
+    on, not its API, image or static-file hosts."""
     tenant = bound_tenant()
     if tenant is None:
         return frozenset()
-    return frozenset(tenant.domains.values_list("domain", flat=True).iterator())
+    return frozenset(
+        domain
+        for domain, is_primary in tenant.domains.values_list(
+            "domain", "is_primary"
+        )
+        if is_primary or not is_service_host(domain)
+    )
 
 
-def _local(raw: str) -> str:
+def _local(raw: str, hosts: Collection[str]) -> str:
     """*raw* as a reference on this store: ``/path?query#fragment``."""
     value = raw.strip()
     # A browser drops tabs and line breaks and reads a backslash as a
@@ -67,7 +76,7 @@ def _local(raw: str) -> str:
             host = (parts.hostname or "").encode("idna").decode("ascii")
         except ValueError as error:
             raise _not_of_the_store() from error
-        if host not in store_hosts():
+        if host not in hosts:
             raise _not_of_the_store()
         value = urlunsplit(
             ("", "", parts.path or "/", parts.query, parts.fragment)
@@ -92,9 +101,10 @@ def _decoded_path(reference: str) -> str:
     return path
 
 
-def read_source(raw: str) -> str:
-    """The old address *raw* in the form it is stored and looked up in."""
-    reference = _local(raw)
+def read_source(raw: str, hosts: Collection[str]) -> str:
+    """The old address *raw* in the form it is stored and looked up in;
+    *hosts* are the domains a full address may name (``store_hosts``)."""
+    reference = _local(raw, hosts)
     if "?" in reference or "#" in reference:
         raise _refuse(
             _(
@@ -117,14 +127,15 @@ def read_source(raw: str) -> str:
     return path
 
 
-def read_target(raw: str) -> str:
+def read_target(raw: str, hosts: Collection[str]) -> str:
     """The new address *raw* as a path of the store, as it was written."""
-    reference = _local(raw)
+    reference = _local(raw, hosts)
     _decoded_path(reference)
     # The query and the fragment go into the Location header too.
     if has_bad_escape(reference):
         raise _bad_escape()
-    if len(reference) > TO_PATH_MAX_LENGTH:
+    # The length that is sent: a Greek letter is six characters there.
+    if len(encode_target(reference)) > TO_PATH_MAX_LENGTH:
         raise _too_long(TO_PATH_MAX_LENGTH)
     return reference
 

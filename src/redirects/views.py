@@ -4,7 +4,7 @@ consults where it would answer 404."""
 from __future__ import annotations
 
 from django.conf import settings
-from django.core.cache import cache
+from django.core import cache as django_cache
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import (
     api_view,
@@ -69,8 +69,8 @@ def public_redirects(request):
     if tenant is None:
         return Response(_collect())
     key = redirect_map_cache_key(tenant.cache_generation)
-    data = cache.get(key)
+    data = django_cache.cache.get(key)
     if data is None:
         data = _collect()
-        cache.set(key, data, settings.REDIRECTS_MAP_CACHE_SECONDS)
+        django_cache.cache.set(key, data, settings.REDIRECTS_MAP_CACHE_SECONDS)
     return Response(data)

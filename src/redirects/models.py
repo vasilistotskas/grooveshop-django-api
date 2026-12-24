@@ -38,6 +38,7 @@ class Redirect(TimeStampMixinModel):
         verbose_name = _("Redirect")
         verbose_name_plural = _("Redirects")
         ordering = ["from_path"]
+        indexes = [*TimeStampMixinModel.Meta.indexes]
 
     def __str__(self) -> str:
         return f"{self.from_path} → {self.to_path}"

@@ -4,16 +4,16 @@ The storefront reads a request by the same rules; the cases both sides run
 are ``tests/fixtures/redirects/redirect-cases.json``.
 
 A *source* is stored as a path percent-decoded, lower case, Unicode NFC, with
-no trailing slash and no query. A *target* is stored as the ASCII reference
-the storefront sends in ``Location`` (``/path?query#fragment``), its case
-kept.
+no trailing slash and no query. A *target* is stored as it was written
+(``/path?query#fragment``, its case kept) and sent as ASCII
+(``encode_target``).
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from urllib.parse import quote, unquote_to_bytes, urlsplit, urlunsplit
 
 from core.utils.tenant_urls import (
@@ -100,30 +100,48 @@ def answering(redirects: Mapping[str, str], path: str) -> str | None:
     """The source of *redirects* that answers the normalised *path*.
 
     A source that names the path wins; otherwise a source without a
-    language prefix answers under each prefix.
+    language prefix answers under each prefix. A source that names a
+    language answers that address alone.
     """
     if path in redirects:
         return path
     prefix, rest = split_prefix(path)
-    return rest if prefix and rest in redirects else None
+    if prefix and not split_prefix(rest)[0] and rest in redirects:
+        return rest
+    return None
 
 
-def lookup(redirects: Mapping[str, str], path: str) -> str | None:
-    """Where *redirects* (source to target) send the normalised *path*: a
-    source answering under a language prefix gives the target that prefix."""
+def lookup(
+    redirects: Mapping[str, str], path: str, *, served: Collection[str]
+) -> str | None:
+    """Where *redirects* (source to target) send the normalised *path*.
+
+    A source answering under a language prefix gives the target that prefix
+    when the store serves the language (*served*, its prefixes); a store
+    that does not has no page there.
+    """
     source = answering(redirects, path)
     if source is None:
         return None
-    if source == path:
+    prefix = split_prefix(path)[0]
+    if source == path or prefix not in served:
         return redirects[source]
-    return add_prefix(split_prefix(path)[0], redirects[source])
+    return add_prefix(prefix, redirects[source])
 
 
-def landings(source: str, target: str) -> list[str]:
-    """Every normalised path a redirect can send a visitor to."""
+def landings(
+    redirects: Mapping[str, str], source: str, *, served: Collection[str]
+) -> list[str]:
+    """Every normalised path the redirect of *source* sends a visitor to: in
+    a language that has its own redirect for the address it is not asked."""
+    target = redirects[source]
     targets = [target]
     if not split_prefix(source)[0]:
-        targets += [add_prefix(prefix, target) for prefix in PREFIXES]
+        targets += [
+            add_prefix(prefix, target) if prefix in served else target
+            for prefix in PREFIXES
+            if f"{prefix}{source}" not in redirects
+        ]
     return list(dict.fromkeys(normalise(to) or "/" for to in targets))
 
 

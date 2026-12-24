@@ -35,12 +35,25 @@ def test_an_address_is_normalised(case):
     assert normalise(case["raw"]) == case["path"]
 
 
+LOOKUPS = [
+    (store, case) for store in CASES["lookup"] for case in store["cases"]
+]
+
+
+def served(store) -> list[str]:
+    return [f"/{locale}" for locale in store["locales"] if locale != "el"]
+
+
 @pytest.mark.parametrize(
-    "case", CASES["lookup"]["cases"], ids=lambda case: case["request"]
+    ("store", "case"),
+    LOOKUPS,
+    ids=[f"{store['name']}: {case['request']}" for store, case in LOOKUPS],
 )
-def test_a_request_is_answered(case):
+def test_a_request_is_answered(store, case):
     path = normalise(case["request"])
-    target = lookup(CASES["lookup"]["redirects"], path) if path else None
+    target = (
+        lookup(store["redirects"], path, served=served(store)) if path else None
+    )
     location = (
         None
         if target is None
@@ -50,19 +63,28 @@ def test_a_request_is_answered(case):
     assert location == case["location"]
 
 
-def test_the_cases_hold_answers_and_refusals():
-    answers = [case["location"] for case in CASES["lookup"]["cases"]]
-
+def test_the_cases_cover_one_and_two_languages():
+    assert {tuple(store["locales"]) for store in CASES["lookup"]} == {
+        ("el",),
+        ("el", "en"),
+    }
+    answers = [case["location"] for _store, case in LOOKUPS]
     assert None in answers
     assert any(answer and re.match("/en/", answer) for answer in answers)
 
 
 def test_a_redirect_lands_in_both_languages():
-    assert landings("/a", "/B/?q=1") == ["/b", "/en/b"]
+    redirects = {"/a": "/B/?q=1"}
+
+    assert landings(redirects, "/a", served=["/en"]) == ["/b", "/en/b"]
+    assert landings(redirects, "/a", served=[]) == ["/b"]
 
 
-def test_a_redirect_of_one_language_lands_once():
-    assert landings("/en/a", "/b") == ["/b"]
+def test_a_language_with_its_own_redirect_is_not_asked():
+    redirects = {"/a": "/b", "/en/a": "/c"}
+
+    assert landings(redirects, "/a", served=["/en"]) == ["/b"]
+    assert landings(redirects, "/en/a", served=["/en"]) == ["/c"]
 
 
 def test_a_target_is_sent_as_ascii_and_keeps_its_escapes():

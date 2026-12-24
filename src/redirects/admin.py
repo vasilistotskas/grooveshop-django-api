@@ -2,11 +2,10 @@ from __future__ import annotations
 
 from urllib.parse import unquote
 
-from django import forms
+from django import forms, urls
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
 from django.http import HttpRequest, HttpResponse
-from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.dataclasses import ActionDialog
@@ -20,7 +19,7 @@ from unfold.widgets import (
 
 from admin.base import BaseModelAdmin
 from redirects import services
-from redirects.addresses import read_source, read_target
+from redirects.addresses import read_source, read_target, store_hosts
 from redirects.models import Redirect
 from redirects.paths import editable
 
@@ -45,7 +44,11 @@ class RedirectForm(forms.ModelForm):
     to_path = forms.CharField(
         label=_("New address"),
         widget=UnfoldAdminTextInputWidget,
-        help_text=_("A path of your store, like /products/12/blue-shoes."),
+        help_text=_(
+            "A path of your store, like /products/12/blue-shoes. Anyone can "
+            "see the list of your active redirects, so do not lead one to a "
+            "page that should stay private."
+        ),
     )
 
     class Meta:
@@ -58,10 +61,10 @@ class RedirectForm(forms.ModelForm):
             self.initial["from_path"] = editable(self.instance.from_path)
 
     def clean_from_path(self) -> str:
-        return read_source(self.cleaned_data["from_path"])
+        return read_source(self.cleaned_data["from_path"], store_hosts())
 
     def clean_to_path(self) -> str:
-        return read_target(self.cleaned_data["to_path"])
+        return read_target(self.cleaned_data["to_path"], store_hosts())
 
     def clean(self):
         super().clean()
@@ -73,13 +76,19 @@ class RedirectForm(forms.ModelForm):
         services.lock()
         if self.instance.pk is None and (message := services.over_the_limit(1)):
             raise ValidationError(message, code="too_many_redirects")
-        if data["is_active"]:
-            planned = services.plan(
-                services.active_redirects(excluding=self.instance.pk),
-                {data["from_path"]: data["to_path"]},
-            )
-            for message in planned.errors.values():
-                self.add_error("to_path", message)
+        planned = services.plan_rows(
+            [
+                Redirect(
+                    pk=self.instance.pk,
+                    from_path=data["from_path"],
+                    to_path=data["to_path"],
+                    permanent=data["permanent"],
+                    is_active=data["is_active"],
+                )
+            ]
+        )
+        for message in planned.errors.values():
+            self.add_error("to_path", message)
         return data
 
 
@@ -101,12 +110,16 @@ class ImportRedirectsForm(BaseDialogForm):
         widget=UnfoldBooleanSwitchWidget,
     )
 
-    def clean_lines(self) -> str:
-        lines = self.cleaned_data["lines"]
-        errors = services.check_paste(lines)
-        if errors:
-            raise ValidationError(_line_errors(errors))
-        return lines
+    def clean(self):
+        super().clean()
+        data = self.cleaned_data
+        if "lines" in data and (
+            errors := services.check_paste(
+                data["lines"], permanent=data["permanent"]
+            )
+        ):
+            self.add_error("lines", ValidationError(_line_errors(errors)))
+        return data
 
 
 def _line_errors(errors: list[tuple[int, str]]) -> list[ValidationError]:
@@ -167,24 +180,44 @@ class RedirectAdmin(BaseModelAdmin):
     def save_model(self, request, obj, form, change):
         self._moved_message(request, services.save_redirects([obj]))
 
-    def _switch(self, request, rows: list[Redirect], *, on: bool) -> None:
-        for row in rows:
-            row.is_active = on
+    def delete_model(self, request, obj):
+        services.delete_redirects([obj.pk])
+
+    def delete_queryset(self, request, queryset):
+        services.delete_redirects(list(queryset.values_list("pk", flat=True)))
+
+    def _switch(self, request, queryset, *, on: bool) -> None:
         try:
-            moved = services.save_redirects(rows)
+            switched, moved = services.switch_redirects(
+                list(queryset.values_list("pk", flat=True)), on=on
+            )
         except ValidationError as error:
             for message in error.messages:
                 self.message_user(request, message, messages.ERROR)
             return
+        said = (
+            ngettext(
+                "%(count)d redirect switched on.",
+                "%(count)d redirects switched on.",
+                switched,
+            )
+            if on
+            else ngettext(
+                "%(count)d redirect switched off.",
+                "%(count)d redirects switched off.",
+                switched,
+            )
+        )
+        self.message_user(request, said % {"count": switched}, messages.SUCCESS)
         self._moved_message(request, moved)
 
     @action(description=_("Switch on"), permissions=["change"])
     def activate(self, request, queryset):
-        self._switch(request, list(queryset.filter(is_active=False)), on=True)
+        self._switch(request, queryset, on=True)
 
     @action(description=_("Switch off"), permissions=["change"])
     def deactivate(self, request, queryset):
-        self._switch(request, list(queryset.filter(is_active=True)), on=False)
+        self._switch(request, queryset, on=False)
 
     @action(
         description=_("Paste many"),
@@ -219,6 +252,8 @@ class RedirectAdmin(BaseModelAdmin):
             self._moved_message(request, result.moved)
         return HttpResponse(
             headers={
-                "HX-Redirect": reverse("admin:redirects_redirect_changelist")
+                "HX-Redirect": urls.reverse(
+                    "admin:redirects_redirect_changelist"
+                )
             }
         )

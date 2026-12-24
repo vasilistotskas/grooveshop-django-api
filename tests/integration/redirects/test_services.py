@@ -4,6 +4,7 @@ saves cannot make a loop together."""
 from __future__ import annotations
 
 import threading
+from unittest import mock
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -11,6 +12,8 @@ from django.db import connection, transaction
 
 from redirects import services
 from redirects.models import Redirect
+from redirects.signals import redirects_changed
+from tenant.models import Tenant
 from tests.utils.staff import bind_store_tenant
 
 pytestmark = pytest.mark.django_db
@@ -93,7 +96,7 @@ def test_a_paste_adds_every_line_and_moves_what_led_there(tenant):
     add("/first", "/Second")
 
     result = services.import_redirects(
-        "/Second/ /third\n\n  /%CF%80/\t/p?x=1  \n", permanent=False
+        "/Second/ /third\n\n  /%CF%80/\t/p?x=1  \n", permanent=True
     )
 
     assert result == services.ImportResult(created=2, moved=1)
@@ -102,11 +105,6 @@ def test_a_paste_adds_every_line_and_moves_what_led_there(tenant):
         "/second": ("/third", True),
         "/π": ("/p?x=1", True),
     }
-    assert set(
-        Redirect.objects.exclude(from_path="/first").values_list(
-            "permanent", flat=True
-        )
-    ) == {False}
 
 
 def test_a_paste_with_wrong_lines_writes_nothing_and_names_each(tenant):
@@ -136,7 +134,7 @@ def test_a_paste_with_wrong_lines_writes_nothing_and_names_each(tenant):
         (5, "/taken is already redirected. Edit it in the list."),
         (6, "/d is itself redirected, to /e. Lead there instead."),
     ]
-    assert services.check_paste(text) == result.errors
+    assert services.check_paste(text, permanent=True) == result.errors
     assert stored() == {"/taken": ("/x", True)}
 
 
@@ -149,14 +147,131 @@ def test_a_paste_over_the_limit_is_refused(tenant, settings):
     assert stored() == {}
 
 
+def test_a_paste_over_the_limit_is_not_read(tenant, settings):
+    settings.REDIRECTS_MAX_PER_STORE = 2
+
+    result = services.import_redirects("junk\n" * 3, permanent=True)
+
+    assert result.errors == [(0, "A store can have at most 2 redirects.")]
+
+
+def test_a_temporary_paste_moves_nothing(tenant):
+    add("/old-sale", "/sale")
+
+    result = services.import_redirects("/sale /soon", permanent=False)
+
+    assert result == services.ImportResult(created=1)
+    assert stored()["/old-sale"] == ("/sale", True)
+
+
+def test_making_a_temporary_redirect_permanent_moves_what_led_there(tenant):
+    add("/old-sale", "/sale")
+    row = add("/sale", "/soon", permanent=False)
+
+    row.permanent = True
+    services.save_redirects([row])
+
+    assert stored()["/old-sale"] == ("/soon", True)
+
+
+def test_switching_changes_nothing_else_of_a_row(tenant):
+    row = add("/a", "/b")
+    Redirect.objects.filter(pk=row.pk).update(to_path="/edited-meanwhile")
+
+    assert services.switch_redirects([row.pk], on=False) == (1, 0)
+
+    assert stored() == {"/a": ("/edited-meanwhile", False)}
+
+
+def test_switching_a_deleted_row_does_not_bring_it_back(tenant):
+    row = add("/a", "/b")
+    pk = row.pk
+    row.delete()
+
+    assert services.switch_redirects([pk], on=False) == (0, 0)
+    assert stored() == {}
+
+
+class TestAWriteOfManyRowsIsAnnouncedOnce:
+    @pytest.fixture
+    def announced(self, tenant):
+        with (
+            mock.patch.object(
+                services.invalidation, "mark_model_stale"
+            ) as mark,
+            mock.patch.object(redirects_changed, "send") as send,
+        ):
+            yield mark, send
+
+    def generation(self, tenant) -> int:
+        return Tenant.objects.get(pk=tenant.pk).cache_generation
+
+    def check(self, tenant, announced, before, paths) -> None:
+        mark, send = announced
+        assert self.generation(tenant) == before + 1
+        mark.assert_called_once_with(Redirect)
+        send.assert_called_once_with(sender=Redirect, paths=paths)
+        mark.reset_mock()
+        send.reset_mock()
+
+    def test_paste_switch_and_delete(self, tenant, announced):
+        before = self.generation(tenant)
+        services.import_redirects("/a /x\n/b /y", permanent=True)
+        self.check(tenant, announced, before, ["/a", "/b"])
+
+        pks = list(Redirect.objects.values_list("pk", flat=True))
+        before = self.generation(tenant)
+        services.switch_redirects(pks, on=False)
+        self.check(tenant, announced, before, ["/a", "/b"])
+
+        before = self.generation(tenant)
+        services.delete_redirects(pks)
+        self.check(tenant, announced, before, ["/a", "/b"])
+        assert stored() == {}
+
+    def test_a_rename_announces_both_names(self, tenant, announced):
+        row = add("/typo", "/x")
+        announced[0].reset_mock()
+        announced[1].reset_mock()
+        before = self.generation(tenant)
+
+        row.from_path = "/right"
+        services.save_redirects([row])
+
+        self.check(tenant, announced, before, ["/right", "/typo"])
+
+    def test_a_moved_redirect_is_named_too(self, tenant, announced):
+        add("/a", "/b")
+        announced[0].reset_mock()
+        announced[1].reset_mock()
+        before = self.generation(tenant)
+
+        add("/b", "/c")
+
+        self.check(tenant, announced, before, ["/a", "/b"])
+
+
+def save_a_loop() -> None:
+    add("/b", "/a")
+
+
+def paste_a_loop() -> None:
+    result = services.import_redirects("/b /a", permanent=True)
+    if result.errors:
+        raise ValidationError(
+            [ValidationError("", code="redirect_loop_or_chain")]
+        )
+
+
+@pytest.mark.parametrize("second_write", [save_a_loop, paste_a_loop])
 @pytest.mark.django_db(transaction=True)
-def test_a_second_save_waits_for_the_first_and_sees_it(tenant):
+def test_a_second_write_waits_for_the_first_and_sees_it(tenant, second_write):
     outcome: list[object] = []
 
     def second() -> None:
         bind_store_tenant(tenant)
         try:
-            add("/b", "/a")
+            second_write()
             outcome.append("saved")
         except ValidationError as error:
             outcome.extend(e.code for e in error.error_list)
@@ -168,7 +283,7 @@ def test_a_second_save_waits_for_the_first_and_sees_it(tenant):
         add("/a", "/b")
         thread.start()
         thread.join(timeout=1)
-        assert thread.is_alive(), "the second save did not wait"
+        assert thread.is_alive(), "the second write did not wait"
 
     thread.join(timeout=10)
     assert outcome == ["redirect_loop_or_chain"]

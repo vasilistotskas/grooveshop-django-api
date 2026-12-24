@@ -5,8 +5,9 @@ from __future__ import annotations
 import pytest
 from django.core.exceptions import ValidationError
 
-from redirects.addresses import read_source, read_target
+from redirects.addresses import read_source, read_target, store_hosts
 from redirects.paths import editable
+from tenant.models import TenantDomain
 from tests.integration.redirects.conftest import HOST
 
 pytestmark = pytest.mark.django_db
@@ -22,7 +23,7 @@ pytestmark = pytest.mark.django_db
     ],
 )
 def test_an_old_address_is_stored_normalised(tenant, raw, stored):
-    assert read_source(raw) == stored
+    assert read_source(raw, store_hosts()) == stored
 
 
 @pytest.mark.parametrize(
@@ -36,9 +37,9 @@ def test_an_old_address_is_stored_normalised(tenant, raw, stored):
     ],
 )
 def test_a_stored_old_address_reads_back_as_itself(tenant, raw):
-    stored = read_source(raw)
+    stored = read_source(raw, store_hosts())
 
-    assert read_source(editable(stored)) == stored
+    assert read_source(editable(stored), store_hosts()) == stored
 
 
 @pytest.mark.parametrize(
@@ -52,7 +53,7 @@ def test_a_stored_old_address_reads_back_as_itself(tenant, raw):
     ],
 )
 def test_a_new_address_is_stored_as_written(tenant, raw, stored):
-    assert read_target(raw) == stored
+    assert read_target(raw, store_hosts()) == stored
 
 
 @pytest.mark.parametrize(
@@ -80,11 +81,13 @@ def test_a_new_address_is_stored_as_written(tenant, raw, stored):
         ("/a?q=%zz", "invalid_encoding"),
         ("/a%00", "invalid_encoding"),
         ("/" + "a" * 2000, "address_too_long"),
+        # Six characters each as sent.
+        ("/" + "α" * 334, "address_too_long"),
     ],
 )
 def test_a_new_address_is_refused(tenant, raw, code):
     with pytest.raises(ValidationError) as refused:
-        read_target(raw)
+        read_target(raw, store_hosts())
 
     assert refused.value.code == code
 
@@ -107,6 +110,19 @@ def test_a_new_address_is_refused(tenant, raw, code):
 )
 def test_an_old_address_is_refused(tenant, raw, code):
     with pytest.raises(ValidationError) as refused:
-        read_source(raw)
+        read_source(raw, store_hosts())
 
     assert refused.value.code == code
+
+
+def test_the_service_hosts_are_not_the_stores_pages(tenant):
+    for domain in (
+        "api.redirects-store.example.com",
+        "api-staging.example.com",
+        "assets.redirects-store.example.com",
+        "static.redirects-store.example.com",
+        "apiary.example.com",
+    ):
+        TenantDomain.objects.create(tenant=tenant, domain=domain)
+
+    assert store_hosts() == {HOST, "apiary.example.com"}

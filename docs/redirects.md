@@ -20,29 +20,44 @@ both run.
 |---|---|---|
 | Stored as | percent-decoded, lower case, Unicode NFC, no trailing slash, no query | the path as written, with its query and fragment |
 | Served as | the key of the map | ASCII, every existing escape kept (`encode_target`) |
-| Refused | the home page, a query or fragment, over 512 characters | another host, over 2,000 characters |
+| Refused | the home page, a query or fragment, over 512 characters | another host, over 2,000 characters as sent |
 
-Both accept a full `http(s)` address only on one of the store's own domains
-(`TenantDomain`), and keep its path. Refused in both: anything not starting
-with a single `/`, spaces, control characters, backslashes, `.` and `..`
-segments and a `%` that starts no valid code. A redirect therefore cannot send
-a visitor to another site.
+Both accept a full `http(s)` address only on a domain the store's pages are on
+(`TenantDomain`, without its `api`, `assets` and `static` hosts), and keep its
+path. Refused in both: anything not starting with a single `/`, spaces, control
+characters, backslashes, `.` and `..` segments and a `%` that starts no valid
+code. A redirect therefore cannot send a visitor to another site. The length
+of a new address is counted as sent, where a Greek letter is six characters.
 
 ## Which redirect answers
 
 The request path is normalised like an old address. A redirect whose old
-address is that path wins; otherwise one without a language prefix also answers
-under each prefix (`/en/old` for `/old`), and its target gets the same prefix
-unless it names a language itself. The storefront joins the request's query to
-the target's own.
+address is that path wins. Otherwise one without a language prefix also answers
+under each prefix (`/en/old` for `/old`): in a language the store serves, its
+target gets the same prefix unless it names a language itself; a store that does
+not serve the language has no page there, so the target stays as it is. A
+redirect whose old address names a language answers that address alone. The
+storefront joins the request's query to the target's own.
 
-## No loops, no chains
+## No loops, one extra step at most
 
-Among the active redirects, a target that is itself redirected is refused (the
-message names the final address), and a new redirect from an address that others
-lead to moves those to its target in the same save. Every write that can change
-where a redirect leads goes through `redirects.services` under one lock per
-store, and a paste is all or nothing.
+Among the active redirects:
+
+- A loop is refused.
+- A target that a **permanent** redirect sends on is refused, and the message
+  names where to lead instead. A new permanent redirect from an address that
+  others lead to moves those to its target in the same save.
+- A **temporary** redirect is never skipped: nothing moves onto its target,
+  and leading to its old address is allowed. That is one extra step for the
+  visitor, and a second is refused. Pointing a permanent redirect past a
+  temporary one would outlive it, because browsers and search engines keep a
+  301.
+
+The check covers both languages; a language with its own redirect for an
+address is not asked. Deleting that redirect can leave one extra step behind.
+Every write of the admin goes through `redirects.services` under one lock per
+store, a paste is all or nothing, and a write of many rows bumps the store's
+cache generation and queues IndexNow once (`redirects_changed`).
 
 ## The admin
 
@@ -50,7 +65,8 @@ Content → Redirects. ADMIN and OWNER add, paste, switch on and off and delete;
 STAFF look (`tenant.role_scopes`). "Paste many" takes one `old new` pair per
 line and saves nothing while any line is wrong. A store may have at most
 `REDIRECTS_MAX_PER_STORE` redirects (environment, default 5,000), counting the
-ones switched off.
+ones switched off. The active redirects are public (below), and the help text
+says so.
 
 ## What the storefront reads
 

@@ -38,6 +38,10 @@ msgid "%(address)s is itself redirected, to %(final)s. Lead there instead."
 msgstr "%(address)s is itself redirected, to %(final)s. Lead there instead."
 
 #, python-format
+msgid "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+msgstr "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+
+#, python-format
 msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 msgstr "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 
@@ -282,6 +286,18 @@ msgid "%(count)d redirect added."
 msgid_plural "%(count)d redirects added."
 msgstr[0] "%(count)d redirect added."
 msgstr[1] "%(count)d redirects added."
+
+#, python-format
+msgid "%(count)d redirect switched off."
+msgid_plural "%(count)d redirects switched off."
+msgstr[0] "%(count)d redirect switched off."
+msgstr[1] "%(count)d redirects switched off."
+
+#, python-format
+msgid "%(count)d redirect switched on."
+msgid_plural "%(count)d redirects switched on."
+msgstr[0] "%(count)d redirect switched on."
+msgstr[1] "%(count)d redirects switched on."
 
 #, python-format
 msgid "%(count)d redirect that led to this old address now leads to the new one."
@@ -1037,8 +1053,8 @@ msgstr "A password was set on your account"
 msgid "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
 msgstr "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
 
-msgid "A path of your store, like /products/12/blue-shoes."
-msgstr "A path of your store, like /products/12/blue-shoes."
+msgid "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+msgstr "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
 
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
@@ -17158,8 +17174,9 @@ msgstr "The most tokens (sent and received together) the AI features may spend w
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 
-msgid "The new address would be too long."
-msgstr "The new address would be too long."
+#, python-format
+msgid "The new address of %(source)s would be too long."
+msgstr "The new address of %(source)s would be too long."
 
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "The newest published posts with their full body, in one response, for the storefront's RSS feed."
@@ -21397,6 +21414,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
 #~ msgstr "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
+
+#~ msgid "A path of your store, like /products/12/blue-shoes."
+#~ msgstr "A path of your store, like /products/12/blue-shoes."
 
 #~ msgid "A publication is scheduled."
 #~ msgstr "A publication is scheduled."

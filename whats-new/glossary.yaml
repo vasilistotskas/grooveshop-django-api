@@ -5,8 +5,6 @@
 # entry whose English text uses a term here uses its Greek form in the Greek text.
 
 # Stay English in the Greek interface.
-- en: Redirect
-  el: Ανακατεύθυνση
 - en: Page Builder
   el: Page Builder
   note: Stays English (owner).
@@ -111,3 +109,5 @@
   el: Ακύρωση
 - en: Duplicate
   el: Αντιγραφή
+- en: Redirect
+  el: Ανακατεύθυνση

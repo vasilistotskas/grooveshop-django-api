@@ -17,6 +17,7 @@ from core.publication import went_live
 from indexnow.models import PendingUrl
 from page_config.models import ContentPage
 from product.factories.product import ProductFactory
+from redirects import services
 from redirects.factories import RedirectFactory
 from tests.unit.indexnow.conftest import setting_reader
 
@@ -42,6 +43,11 @@ class TestRedirect:
         redirect.delete()
 
         assert queued() == {"/παλιό"}
+
+    def test_a_paste_of_many_is_queued(self, indexnow_on):
+        services.import_redirects("/a /x\n/b /y", permanent=True)
+
+        assert queued() == {"/a", "/b"}
 
     def test_nothing_is_queued_while_the_store_has_it_off(self, store):
         RedirectFactory(from_path="/a")

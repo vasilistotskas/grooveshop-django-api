@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from redirects.admin import RedirectForm
 from redirects.factories import RedirectFactory
 from redirects.models import Redirect
 from tenant.enum import TenantMembershipRole
@@ -117,6 +120,53 @@ def test_switching_on_a_loop_is_refused_and_off_works(tenant):
     client.post(url(), {"action": "deactivate", "_selected_action": [on.pk]})
 
     assert stored()["/a"] == ("/b", False)
+
+
+def test_the_form_checks_under_the_stores_lock(tenant):
+    with CaptureQueriesContext(connection) as queries:
+        RedirectForm(data=form("/a", "/b")).is_valid()
+
+    assert any("pg_advisory_xact_lock" in query["sql"] for query in queries)
+
+
+def test_switching_off_says_how_many(tenant):
+    row = RedirectFactory(from_path="/a", to_path="/b")
+
+    response = client_of(tenant).post(
+        url(),
+        {"action": "deactivate", "_selected_action": [row.pk]},
+        follow=True,
+    )
+
+    assert messages_of(response) == ["1 redirect switched off."]
+
+
+def test_deleting_from_the_list_removes_them(tenant):
+    row = RedirectFactory(from_path="/a", to_path="/b")
+
+    client_of(tenant).post(
+        url(),
+        {
+            "action": "delete_selected",
+            "_selected_action": [row.pk],
+            "post": "yes",
+        },
+    )
+
+    assert stored() == {}
+
+
+def test_a_temporary_paste_is_checked_as_temporary(tenant):
+    RedirectFactory(from_path="/old-sale", to_path="/sale")
+
+    response = client_of(tenant).post(
+        url("import_lines"),
+        {"_form_submitted": "true", "lines": "/sale /soon"},
+    )
+
+    assert response.headers["HX-Redirect"] == url()
+    assert stored()["/old-sale"] == ("/sale", True)
+    assert Redirect.objects.get(from_path="/sale").permanent is False
 
 
 def test_pasting_many_adds_them(tenant):

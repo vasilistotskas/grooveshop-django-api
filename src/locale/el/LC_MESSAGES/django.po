@@ -43,6 +43,10 @@ msgid "%(address)s is itself redirected, to %(final)s. Lead there instead."
 msgstr "Η διεύθυνση %(address)s έχει κι αυτή ανακατεύθυνση, προς %(final)s. Οδηγήστε απευθείας εκεί."
 
 #, python-format
+msgid "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+msgstr "Η διεύθυνση %(address)s ανακατευθύνεται με περισσότερα από ένα βήματα. Οδηγήστε προς %(next)s."
+
+#, python-format
 msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 msgstr "Το %(address)s αποκλείστηκε στο μεταξύ, οπότε δεν στάλθηκε δοκιμή. Η πλατφόρμα έχει ενημερωθεί."
 
@@ -287,6 +291,18 @@ msgid "%(count)d redirect added."
 msgid_plural "%(count)d redirects added."
 msgstr[0] "Προστέθηκε %(count)d ανακατεύθυνση."
 msgstr[1] "Προστέθηκαν %(count)d ανακατευθύνσεις."
+
+#, python-format
+msgid "%(count)d redirect switched off."
+msgid_plural "%(count)d redirects switched off."
+msgstr[0] "Απενεργοποιήθηκε %(count)d ανακατεύθυνση."
+msgstr[1] "Απενεργοποιήθηκαν %(count)d ανακατευθύνσεις."
+
+#, python-format
+msgid "%(count)d redirect switched on."
+msgid_plural "%(count)d redirects switched on."
+msgstr[0] "Ενεργοποιήθηκε %(count)d ανακατεύθυνση."
+msgstr[1] "Ενεργοποιήθηκαν %(count)d ανακατευθύνσεις."
 
 #, python-format
 msgid "%(count)d redirect that led to this old address now leads to the new one."
@@ -1042,8 +1058,8 @@ msgstr "Ορίστηκε κωδικός πρόσβασης στον λογαρι
 msgid "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
 msgstr "Μια διαδρομή όπως /product/blue-shoes, ή ολόκληρη διεύθυνση σε ένα από τα domains του καταστήματός σας. Τα κεφαλαία και η κάθετος στο τέλος δεν παίζουν ρόλο. Ισχύει μόνο εκεί όπου το κατάστημα θα έδειχνε «δεν βρέθηκε»."
 
-msgid "A path of your store, like /products/12/blue-shoes."
-msgstr "Μια διαδρομή του καταστήματός σας, όπως /products/12/blue-shoes."
+msgid "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+msgstr "Μια διαδρομή του καταστήματός σας, όπως /products/12/blue-shoes. Τη λίστα των ενεργών ανακατευθύνσεων μπορεί να τη δει οποιοσδήποτε, οπότε μην οδηγείτε σε σελίδα που πρέπει να μείνει ιδιωτική."
 
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "Μια πληρωμή για αυτή την παραγγελία ελήφθη και επιβεβαιώνεται. Μην πληρώσετε ξανά."
@@ -17161,8 +17177,9 @@ msgstr "Τα περισσότερα tokens (σταλμένα και ληφθέν
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "Η ένδειξη διακίνησης με την οποία στάλθηκε η απόδειξη στο myDATA: ημερομηνία αποστολής, διεύθυνση φόρτωσης και παράδοσης, και τα αγαθά που διακινούνται με τις ποσότητές τους. Κενή για απόδειξη χωρίς ένδειξη (παραγγελία που δεν διακινείται μέσω μεταφορέα)."
 
-msgid "The new address would be too long."
-msgstr "Η νέα διεύθυνση θα ήταν υπερβολικά μεγάλη."
+#, python-format
+msgid "The new address of %(source)s would be too long."
+msgstr "Η νέα διεύθυνση της %(source)s θα ήταν υπερβολικά μεγάλη."
 
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "Τα πιο πρόσφατα δημοσιευμένα άρθρα με ολόκληρο το κείμενό τους, σε μία απάντηση, για το RSS feed του καταστήματος."
@@ -21478,6 +21495,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
 #~ msgstr "Έχει ήδη αποθηκευτεί ένα κλειδί. Αφήστε το κενό για να το διατηρήσετε, επικολλήστε νέο κλειδί για αντικατάσταση ή επιλέξτε Εκκαθάριση αποθηκευμένου κλειδιού API AI παρακάτω."
+
+#~ msgid "A path of your store, like /products/12/blue-shoes."
+#~ msgstr "Μια διαδρομή του καταστήματός σας, όπως /products/12/blue-shoes."
 
 #~ msgid "A publication is scheduled."
 #~ msgstr "Υπάρχει προγραμματισμένη δημοσίευση."

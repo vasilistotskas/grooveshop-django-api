@@ -33,6 +33,7 @@ from indexnow.service import is_enabled, queue
 from product.models.product import Product
 from product.models.translation import ProductTranslation
 from redirects.models import Redirect
+from redirects.signals import redirects_changed
 
 logger = logging.getLogger(__name__)
 
@@ -51,15 +52,16 @@ def _is_published(page: Product | BlogPost) -> bool:
     return page.active and not page.is_deleted
 
 
-def _queue(path: str) -> None:
-    """Queue *path* without letting a failed queue write fail the save that
-    changed it: the announcement is the optional part."""
+def _queue(*paths: str) -> None:
+    """Queue *paths* without letting a failed queue write fail the save that
+    changed them: the announcement is the optional part."""
     try:
         with transaction.atomic():
-            queue([path])
+            queue(paths)
     except DatabaseError:
         logger.exception(
-            "IndexNow: could not queue a changed page", extra={"path": path}
+            "IndexNow: could not queue changed pages",
+            extra={"paths": list(paths)},
         )
 
 
@@ -115,6 +117,15 @@ def _queue_redirect(sender: type, instance: Any, **kwargs) -> None:
         _queue(instance.from_path)
 
 
+def _queue_redirects(sender: type, paths: list[str], **kwargs) -> None:
+    """A write of many redirects, which sends no ``post_save``."""
+    if is_enabled():
+        _queue(*paths)
+
+
+redirects_changed.connect(
+    _queue_redirects, dispatch_uid="indexnow.redirects_changed"
+)
 post_save.connect(
     _queue_redirect, sender=Redirect, dispatch_uid="indexnow.redirect_saved"
 )

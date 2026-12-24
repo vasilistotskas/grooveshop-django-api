@@ -1,29 +1,52 @@
-"""Every write of a store's redirects that can change where one leads.
+"""Every write of a store's redirects that the admin makes.
 
-The active redirects never form a loop or a chain: a target that is itself
-redirected is refused, and a redirect from an address that others lead to
-moves those to its own target in the same save.
+The active redirects form no loop, and no chain but one: a redirect may lead
+to a temporary redirect, which is one extra step, because pointing it past a
+temporary move would keep it there after the move ends. Otherwise a target
+that is itself redirected is refused, and a permanent redirect from an
+address that others lead to moves those to its target in the same save.
+
+A write of any number of rows changes the store's cache generation, marks the
+cache surface and tells ``redirects_changed`` once.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
+from django import db
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
+from django_tenants.utils import get_public_schema_name
 
-from redirects.addresses import read_source, read_target
+from core.cache import invalidation
+from core.utils.tenant_urls import STOREFRONT_LOCALES, storefront_locale_prefix
+from redirects.addresses import read_source, read_target, store_hosts
 from redirects.models import TO_PATH_MAX_LENGTH, Redirect
 from redirects.paths import (
     answering,
+    encode_target,
     landings,
     lookup,
     normalise,
     with_query,
+)
+from redirects.signals import redirects_changed
+from tenant import cache as tenant_cache
+from tenant.membership import bound_tenant
+
+#: What an edit of a row can change.
+_EDITABLE_FIELDS = (
+    "from_path",
+    "to_path",
+    "permanent",
+    "is_active",
+    "updated_at",
 )
 
 
@@ -37,82 +60,205 @@ class Plan:
     moved: dict[str, str] = field(default_factory=dict)
 
 
-def _followed(
-    redirects: Mapping[str, str], source: str, target: str
-) -> str | None:
-    """Why ``source -> target`` cannot be active among *redirects*, which
-    include it: its target is redirected again."""
-    for landing in landings(source, target):
-        final = lookup(redirects, landing)
-        if final is None:
-            continue
-        seen = {source}
-        address = landing
-        while (step := lookup(redirects, address)) is not None:
-            if address in seen:
-                return gettext(
-                    "%(source)s would send visitors round in a loop."
-                ) % {"source": source}
-            seen.add(address)
-            final = step
-            address = normalise(step) or "/"
-        return gettext(
-            "%(address)s is itself redirected, to %(final)s. Lead there "
-            "instead."
-        ) % {"address": landing, "final": unquote(final)}
-    return None
+@dataclass(frozen=True)
+class _Problem:
+    reason: str
+    #: The redirects the walk went through.
+    through: tuple[str, ...]
 
 
-def plan(existing: Mapping[str, str], added: Mapping[str, str]) -> Plan:
+class _Graph:
+    """The redirects as a visitor meets them. What is known of an address is
+    remembered, so a long list is checked in one pass."""
+
+    def __init__(
+        self,
+        redirects: Mapping[str, str],
+        *,
+        temporary: Collection[str],
+        served: Collection[str],
+    ) -> None:
+        self.redirects = redirects
+        self.temporary = temporary
+        self.served = served
+        self._loops: dict[str, bool] = {}
+        self._finals: dict[str, str] = {}
+
+    def step(self, address: str) -> tuple[str, str] | None:
+        """(the redirect that answers *address*, where it leads)."""
+        source = answering(self.redirects, address)
+        target = lookup(self.redirects, address, served=self.served)
+        if source is None or target is None:
+            return None
+        return source, normalise(target) or "/"
+
+    def _loops_from(self, address: str) -> bool:
+        walked: dict[str, None] = {}
+        loops = False
+        while (known := self._loops.get(address)) is None:
+            if address in walked:
+                loops = True
+                break
+            if (step := self.step(address)) is None:
+                break
+            walked[address] = None
+            address = step[1]
+        else:
+            loops = known
+        self._loops.update(dict.fromkeys(walked, loops))
+        return loops
+
+    def _final(self, address: str) -> str:
+        """Where the permanent redirects from *address* end, short of a
+        temporary one. Only for an address that does not loop."""
+        walked: list[str] = []
+        while (final := self._finals.get(address)) is None:
+            step = self.step(address)
+            if step is None or step[0] in self.temporary:
+                final = address
+                break
+            walked.append(address)
+            address = step[1]
+        self._finals.update(dict.fromkeys(walked, final))
+        return final
+
+    def problem(self, source: str, landing: str) -> _Problem | None:
+        """Why the redirect of *source* cannot send a visitor to
+        *landing*."""
+        first = self.step(landing)
+        if first is None:
+            return None
+        answered_by, address = first
+        if self._loops_from(landing):
+            return _Problem(
+                gettext("%(source)s would send visitors round in a loop.")
+                % {"source": source},
+                (answered_by,),
+            )
+        if answered_by not in self.temporary:
+            return _Problem(
+                gettext(
+                    "%(address)s is itself redirected, to %(final)s. Lead "
+                    "there instead."
+                )
+                % {"address": landing, "final": unquote(self._final(landing))},
+                (answered_by,),
+            )
+        second = self.step(address)
+        if second is None:
+            return None
+        return _Problem(
+            gettext(
+                "%(address)s is redirected through more than one step. Lead "
+                "to %(next)s instead."
+            )
+            % {"address": landing, "next": unquote(address)},
+            (answered_by, second[0]),
+        )
+
+
+def _problems(
+    graph: _Graph, sources: Iterable[str], added: Collection[str]
+) -> dict[str, str]:
+    """What is wrong with the redirects of *sources* because of *added*, by
+    the new source it is told of."""
+    errors: dict[str, str] = {}
+    for source in sources:
+        for landing in landings(graph.redirects, source, served=graph.served):
+            problem = graph.problem(source, landing)
+            if problem is None:
+                continue
+            if source in added:
+                errors.setdefault(source, problem.reason)
+                continue
+            for new_source in problem.through:
+                if new_source in added:
+                    errors.setdefault(
+                        new_source,
+                        gettext(
+                            "%(source)s already leads here and cannot follow: "
+                            "%(reason)s"
+                        )
+                        % {"source": source, "reason": problem.reason},
+                    )
+    return errors
+
+
+def plan(
+    existing: Mapping[str, str],
+    added: Mapping[str, str],
+    *,
+    temporary: Collection[str],
+    served: Collection[str],
+) -> Plan:
     """Check *added* beside the *existing* active redirects (both source to
-    target; no source in both)."""
+    target; no source in both). *temporary* are the sources of either that
+    are temporary, *served* the language prefixes the store has."""
     combined = {**existing, **added}
-    errors = {
-        source: message
-        for source, target in added.items()
-        if (message := _followed(combined, source, target)) is not None
-    }
-    if errors:
+    graph = _Graph(combined, temporary=temporary, served=served)
+    if errors := _problems(graph, added, added):
         return Plan(errors=errors)
 
     moved: dict[str, str] = {}
-    #: The new source each existing redirect now lands on, in any language.
-    because: dict[str, str] = {}
     for source, target in existing.items():
-        for landing in landings(source, target):
-            if (new_source := answering(added, landing)) is not None:
-                because.setdefault(source, new_source)
-        if (final := lookup(added, normalise(target) or "/")) is not None:
+        landing = normalise(target) or "/"
+        step = graph.step(landing)
+        if step is None or step[0] not in added or step[0] in temporary:
+            continue
+        final = lookup(combined, landing, served=served)
+        if final is not None:
             moved[source] = with_query(final, urlsplit(target).query)
 
-    after = {**combined, **moved}
-    for source, new_source in because.items():
-        target = after[source]
-        message = _followed(after, source, target)
-        if message is None and len(target) > TO_PATH_MAX_LENGTH:
-            message = gettext("The new address would be too long.")
-        if message is not None:
-            errors[new_source] = gettext(
-                "%(source)s already leads here and cannot follow: %(reason)s"
-            ) % {"source": source, "reason": message}
+    after = _Graph({**combined, **moved}, temporary=temporary, served=served)
+    errors = _problems(after, after.redirects, added)
+    for source, target in moved.items():
+        if len(encode_target(target)) > TO_PATH_MAX_LENGTH:
+            errors.setdefault(
+                answering(added, normalise(existing[source]) or "/") or source,
+                gettext("The new address of %(source)s would be too long.")
+                % {"source": source},
+            )
     return Plan(errors=errors, moved=moved)
+
+
+def served_prefixes() -> tuple[str, ...]:
+    """The language prefixes the bound store's storefront has."""
+    tenant = bound_tenant()
+    return tuple(
+        prefix
+        for language in STOREFRONT_LOCALES
+        if (prefix := storefront_locale_prefix(tenant, language))
+    )
 
 
 def lock() -> None:
     """Serialise this store's redirect writes until the transaction ends, so
     two saves cannot each pass the checks and make a loop together."""
-    with connection.cursor() as cursor:
+    with db.connection.cursor() as cursor:
         cursor.execute(
             "SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
-            [f"redirects:{connection.schema_name}"],
+            [f"redirects:{db.connection.schema_name}"],
         )
 
 
-def active_redirects(*, excluding: int | None = None) -> dict[str, str]:
-    rows = Redirect.objects.filter(is_active=True)
-    if excluding is not None:
-        rows = rows.exclude(pk=excluding)
-    return dict(rows.values_list("from_path", "to_path"))
+def plan_rows(rows: list[Redirect]) -> Plan:
+    """``plan`` for *rows*, new or edited, beside the other active ones."""
+    others = Redirect.objects.filter(is_active=True).exclude(
+        pk__in=[row.pk for row in rows if row.pk]
+    )
+    existing: dict[str, str] = {}
+    temporary: set[str] = set()
+    for source, target, permanent in others.values_list(
+        "from_path", "to_path", "permanent"
+    ):
+        existing[source] = target
+        if not permanent:
+            temporary.add(source)
+    added = {row.from_path: row.to_path for row in rows if row.is_active}
+    temporary.update(
+        row.from_path for row in rows if row.is_active and not row.permanent
+    )
+    return plan(existing, added, temporary=temporary, served=served_prefixes())
 
 
 def over_the_limit(adding: int) -> str | None:
@@ -124,10 +270,33 @@ def over_the_limit(adding: int) -> str | None:
     }
 
 
+def _refused(planned: Plan) -> ValidationError:
+    return ValidationError(
+        [
+            ValidationError(message, code="redirect_loop_or_chain")
+            for message in planned.errors.values()
+        ]
+    )
+
+
 def _move(moved: Mapping[str, str]) -> None:
-    for row in Redirect.objects.filter(from_path__in=moved):
+    rows = list(Redirect.objects.filter(from_path__in=moved))
+    now = timezone.now()
+    for row in rows:
         row.to_path = moved[row.from_path]
-        row.save(update_fields=["to_path", "updated_at"])
+        row.updated_at = now
+    Redirect.objects.bulk_update(rows, ["to_path", "updated_at"])
+
+
+def _announce(paths: Collection[str]) -> None:
+    """What a ``post_save`` per row would do, once for all of them."""
+    if not paths:
+        return
+    schema = db.connection.schema_name
+    if schema != get_public_schema_name():
+        tenant_cache.bump_cache_generation(schema_name=schema)
+    invalidation.mark_model_stale(Redirect)
+    redirects_changed.send(sender=Redirect, paths=sorted(paths))
 
 
 @transaction.atomic
@@ -139,29 +308,56 @@ def save_redirects(rows: list[Redirect]) -> int:
     would make a loop or a chain, or the store is at its limit.
     """
     lock()
-    adding = sum(row.pk is None for row in rows)
-    if adding and (message := over_the_limit(adding)):
+    new = [row for row in rows if row.pk is None]
+    edited = [row for row in rows if row.pk is not None]
+    if new and (message := over_the_limit(len(new))):
         raise ValidationError(message, code="too_many_redirects")
-    existing = dict(
-        Redirect.objects.filter(is_active=True)
-        .exclude(pk__in=[row.pk for row in rows if row.pk])
-        .values_list("from_path", "to_path")
-    )
-    planned = plan(
-        existing,
-        {row.from_path: row.to_path for row in rows if row.is_active},
-    )
+    planned = plan_rows(rows)
     if planned.errors:
-        raise ValidationError(
-            [
-                ValidationError(message, code="redirect_loop_or_chain")
-                for message in planned.errors.values()
-            ]
-        )
-    for row in rows:
-        row.save()
+        raise _refused(planned)
+    # A renamed address changes what both names answer.
+    renamed_from = Redirect.objects.filter(
+        pk__in=[row.pk for row in edited]
+    ).values_list("from_path", flat=True)
+    paths = {*renamed_from, *(row.from_path for row in rows), *planned.moved}
+    now = timezone.now()
+    for row in edited:
+        row.updated_at = now
+    Redirect.objects.bulk_create(new)
+    Redirect.objects.bulk_update(edited, _EDITABLE_FIELDS)
     _move(planned.moved)
+    _announce(paths)
     return len(planned.moved)
+
+
+@transaction.atomic
+def switch_redirects(pks: Collection[int], *, on: bool) -> tuple[int, int]:
+    """Switch the redirects of *pks* on or off, changing nothing else of
+    them; returns how many changed and how many others moved."""
+    lock()
+    # Read under the lock: the rows the admin listed may be stale by now.
+    rows = list(Redirect.objects.filter(pk__in=pks, is_active=not on))
+    for row in rows:
+        row.is_active = on
+        row.updated_at = timezone.now()
+    planned = plan_rows(rows)
+    if planned.errors:
+        raise _refused(planned)
+    Redirect.objects.bulk_update(rows, ["is_active", "updated_at"])
+    _move(planned.moved)
+    _announce({*(row.from_path for row in rows), *planned.moved})
+    return len(rows), len(planned.moved)
+
+
+@transaction.atomic
+def delete_redirects(pks: Collection[int]) -> None:
+    lock()
+    rows = Redirect.objects.filter(pk__in=pks)
+    paths = set(rows.values_list("from_path", flat=True))
+    # Nothing references a redirect, so nothing has to cascade; a
+    # ``delete()`` would announce every row by itself.
+    rows._raw_delete(rows.db)
+    _announce(paths)
 
 
 @dataclass(frozen=True)
@@ -174,14 +370,14 @@ class ImportResult:
     errors: list[tuple[int, str]] = field(default_factory=list)
 
 
-def _read_line(line: str) -> tuple[str, str]:
+def _read_line(line: str, hosts: Collection[str]) -> tuple[str, str]:
     parts = line.split()
     if len(parts) != 2:
         raise ValidationError(
             gettext("Write the old address, a space, and the new one."),
             code="invalid_line",
         )
-    return read_source(parts[0]), read_target(parts[1])
+    return read_source(parts[0], hosts), read_target(parts[1], hosts)
 
 
 @dataclass(frozen=True)
@@ -191,17 +387,25 @@ class _Paste:
     errors: list[tuple[int, str]]
 
 
-def _read_paste(text: str) -> _Paste:
+def _read_paste(text: str, *, permanent: bool) -> _Paste:
     """What the ``old new`` lines of *text* would add, and every line that
     cannot be added."""
+    numbered = [
+        (number, line)
+        for number, line in enumerate(text.splitlines(), start=1)
+        if line.strip()
+    ]
+    # Before anything is read: the work grows with the lines.
+    if message := over_the_limit(len(numbered)):
+        return _Paste(added={}, moved={}, errors=[(0, message)])
+
+    hosts = store_hosts()
     errors: list[tuple[int, str]] = []
     added: dict[str, str] = {}
     lines: dict[str, int] = {}
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not line.strip():
-            continue
+    for number, line in numbered:
         try:
-            source, target = _read_line(line)
+            source, target = _read_line(line, hosts)
         except ValidationError as error:
             errors.append((number, " ".join(error.messages)))
             continue
@@ -232,19 +436,22 @@ def _read_paste(text: str) -> _Paste:
         )
         del added[source]
 
-    if message := over_the_limit(len(added)):
-        errors.append((0, message))
-    planned = plan(active_redirects(), added)
+    planned = plan_rows(
+        [
+            Redirect(from_path=source, to_path=target, permanent=permanent)
+            for source, target in added.items()
+        ]
+    )
     errors += [
         (lines[source], message) for source, message in planned.errors.items()
     ]
     return _Paste(added=added, moved=planned.moved, errors=sorted(errors))
 
 
-def check_paste(text: str) -> list[tuple[int, str]]:
+def check_paste(text: str, *, permanent: bool) -> list[tuple[int, str]]:
     """The lines of *text* that cannot be added, with why; line 0 is the
     paste as a whole."""
-    return _read_paste(text).errors
+    return _read_paste(text, permanent=permanent).errors
 
 
 @transaction.atomic
@@ -252,12 +459,15 @@ def import_redirects(text: str, *, permanent: bool) -> ImportResult:
     """Add one active redirect for each ``old new`` line of *text*, all or
     none."""
     lock()
-    paste = _read_paste(text)
+    paste = _read_paste(text, permanent=permanent)
     if paste.errors:
         return ImportResult(errors=paste.errors)
-    for source, target in paste.added.items():
-        Redirect.objects.create(
-            from_path=source, to_path=target, permanent=permanent
-        )
+    Redirect.objects.bulk_create(
+        [
+            Redirect(from_path=source, to_path=target, permanent=permanent)
+            for source, target in paste.added.items()
+        ]
+    )
     _move(paste.moved)
+    _announce({*paste.added, *paste.moved})
     return ImportResult(created=len(paste.added), moved=len(paste.moved))

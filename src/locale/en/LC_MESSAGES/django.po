@@ -832,8 +832,14 @@ msgstr "'%(value)s' (%(type_given)s) value must be of type %(type_wanted)s."
 msgid "'%(value)s' is a reserved schema name and cannot be used for a tenant."
 msgstr "'%(value)s' is a reserved schema name and cannot be used for a tenant."
 
+msgid "(empty)"
+msgstr "(empty)"
+
 msgid "(no email)"
 msgstr "(no email)"
+
+msgid "(the same)"
+msgstr "(the same)"
 
 msgid "- Select an option -"
 msgstr "- Select an option -"
@@ -1869,6 +1875,12 @@ msgstr "Address line 2"
 msgid "Addresses"
 msgstr "Addresses"
 
+msgid "Addresses added:"
+msgstr "Addresses added:"
+
+msgid "Addresses removed:"
+msgstr "Addresses removed:"
+
 msgid "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 msgstr "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 
@@ -2268,6 +2280,9 @@ msgstr "Asks ACS for this parcel's latest tracking checkpoints now."
 
 msgid "Asks VIES again whether this business's VAT number is valid and records the answer."
 msgstr "Asks VIES again whether this business's VAT number is valid and records the answer."
+
+msgid "Asks to change a published or scheduled blog post: texts, category, tags, level or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
+msgstr "Asks to change a published or scheduled blog post: texts, category, tags, level or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
 
 msgid "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 msgstr "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
@@ -3595,6 +3610,9 @@ msgstr "Change Type"
 msgid "Change a blog post draft"
 msgstr "Change a blog post draft"
 
+msgid "Change a published blog post"
+msgstr "Change a published blog post"
+
 msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 msgstr "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 
@@ -3628,8 +3646,8 @@ msgstr "Changed only"
 msgid "Changelog"
 msgstr "Changelog"
 
-msgid "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
-msgstr "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgid "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
+msgstr "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
@@ -4377,6 +4395,9 @@ msgstr "Courier could not be reached"
 
 msgid "Courier rejected a shipment"
 msgstr "Courier rejected a shipment"
+
+msgid "Cover"
+msgstr "Cover"
 
 msgid "Covers"
 msgstr "Covers"
@@ -16664,6 +16685,9 @@ msgstr "Text shown below the category's posts, such as tips or frequently asked 
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 
+msgid "Texts"
+msgstr "Texts"
+
 msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
 
@@ -17227,11 +17251,11 @@ msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends
 msgid "The id of the AI app's OAuth client."
 msgstr "The id of the AI app's OAuth client."
 
-msgid "The id of the draft to change."
-msgstr "The id of the draft to change."
-
 msgid "The id of the order, as list_orders gives."
 msgstr "The id of the order, as list_orders gives."
+
+msgid "The id of the post to change."
+msgstr "The id of the post to change."
 
 msgid "The id of the post to read."
 msgstr "The id of the post to read."
@@ -17264,6 +17288,9 @@ msgstr "The ids to resolve are not valid."
 #, python-format
 msgid "The image cannot be reduced to fit the %(limit)s MB limit."
 msgstr "The image cannot be reduced to fit the %(limit)s MB limit."
+
+msgid "The image file is missing from the media library."
+msgstr "The image file is missing from the media library."
 
 #, python-format
 msgid "The image has more than %(limit)s megapixels."
@@ -18209,6 +18236,9 @@ msgstr "There is no such release."
 msgid "There is no such schedule."
 msgstr "There is no such schedule."
 
+msgid "There is no such text."
+msgstr "There is no such text."
+
 msgid "There is no such version."
 msgstr "There is no such version."
 
@@ -18466,8 +18496,11 @@ msgstr "This pickup point is not in the delivery country. Choose another one."
 msgid "This post has no quiz."
 msgstr "This post has no quiz."
 
-msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
-msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+msgid "This post is a draft, not a published post. A draft is changed without approval."
+msgstr "This post is a draft, not a published post. A draft is changed without approval."
+
+msgid "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
+msgstr "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
 
 msgid "This product has no barcode or manufacturer part number"
 msgstr "This product has no barcode or manufacturer part number"
@@ -18599,6 +18632,9 @@ msgstr "This text no longer exists in the storefront, so it cannot be edited."
 
 msgid "This text no longer exists in the storefront."
 msgstr "This text no longer exists in the storefront."
+
+msgid "This text would be saved as empty."
+msgstr "This text would be saved as empty."
 
 msgid "This topic is not available for subscription."
 msgstr "This topic is not available for subscription."

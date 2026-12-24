@@ -1,5 +1,5 @@
 [project]
-version = "3.340.0"
+version = "3.341.0"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -69,6 +69,7 @@ dependencies = [
   "babel>=2.19.0",
   "standardwebhooks==1.4.2",
   "google-auth>=2.63.7",
+  "idna==3.22",
 ]
 
 [project.urls]

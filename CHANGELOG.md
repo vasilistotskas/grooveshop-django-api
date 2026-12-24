@@ -3,6 +3,106 @@
 
 
 
+## v3.341.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(devtools): name the model in the redirect and blog series factories (#1325) ([`9d3176e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d3176ecec22c91940f9748346ef669c23c91f39))
+
+* fix(tenant): type the redirect factory
+
+The guard that every factory names the model it builds landed beside the
+redirects, so main was red. ([`9d3176e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d3176ecec22c91940f9748346ef669c23c91f39))
+
+* fix(blog): type the blog series factories ([`9d3176e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d3176ecec22c91940f9748346ef669c23c91f39))
+
+* fix(blog): two editors of a series, a moved post's order, and the level an AI app sets ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* fix(blog): no database check on the series and order pair ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* fix(tenant): redirects follow the store's languages and keep temporary moves
+
+A store without a language gets the target without its prefix, and a language
+with its own redirect is not asked. Nothing moves onto a temporary target,
+which stays one extra step. A write of many rows is bulk and announced once,
+a renamed address under both names. A paste over the limit is refused before
+it is read. The store's API, image and static hosts are not its pages. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* fix(tenant): check a moved or removed redirect too
+
+A move is reported on the new redirect that made it, so it cannot add a
+second step or close a loop unnoticed. A removal that would leave a loop is
+refused and names the redirect to change first. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* fix(deploy): prepare_release survives a step that exits, and its tests leave no pool ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+* fix(deploy): no blank line before a reporting step's failure ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+* fix(promotion): a personal code ends with its account (#1315) ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+* fix(promotion): a personal code ends with its account
+
+A code assigned to a customer is switched off when the account is deleted, and erasure also ends one bound to a verified address of the account. ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+* fix(promotion): keep the fact that a code's owner deleted their account
+
+The code is not offered and cannot be switched on until it is assigned again. Erasure also takes the address off other accounts' codes. ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+* fix(promotion): the offers serializer judges a usage limit as the query does
+
+A code with no uses left to give is not told without the prefetch either. The What's new line names codes assigned to the account. ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+### Chores
+
+* chore(typing): type the factories with the model they build (#1314) ([`2923f3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2923f3dd4990dd11e3b335ea9ec42a30db5cbbb0))
+
+* chore(typing): type the factories with the model they build ([`2923f3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2923f3dd4990dd11e3b335ea9ec42a30db5cbbb0))
+
+* chore(typing): hold a factory to its exact model and drop stale factory notes ([`2923f3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2923f3dd4990dd11e3b335ea9ec42a30db5cbbb0))
+
+### Features
+
+* feat(blog): series of posts and a level on posts (#1319) ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* feat(blog): series of posts and a level on posts
+
+A series orders posts that are read one after the other. The post detail
+gives the reader's place in it and the parts before and after, counted
+over the posts the caller may see. A post may also say how hard it is,
+on its cards and its page, and an AI app can set that on a draft. ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* feat(tenant): per-store redirects from old addresses to new ones (#1306) ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* feat(tenant): per-store redirects from old addresses to new ones
+
+A store adds, pastes and switches off redirects in its admin, and reads them
+as one public map that the storefront consults where it would answer 404.
+A target is always a path of the store; the active redirects never form a
+loop or a chain. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* feat(indexnow): announce a redirect's old address
+
+Queued paths are decoded ones, percent-encoded when they are sent. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+### Performance improvements
+
+* perf(deploy): one command prepares a release, not seven starts of Django (#1313) ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+* perf(deploy): one command prepares a release, not seven starts of Django
+
+The PreSync job starts Django once for each of its seven steps. prepare_release
+runs the same commands in the same order in one process: the preflight, the
+migrations, the settings check, the static files and the serving marker stop the
+deploy; the index settings and the recommendation slots are reported and the run
+goes on. Database sessions, the active schema and the language are reset between
+steps.
+
+Refs #1308 ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+### Refactoring
+
+* refactor(blog): split the admin into one module per model ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
 ## v3.340.0 (2026-12-24)
 
 ### Bug fixes

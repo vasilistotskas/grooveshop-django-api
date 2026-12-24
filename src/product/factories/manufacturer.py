@@ -1,9 +1,10 @@
 import factory
 
+from devtools.factories import ModelFactory
 from product.models.manufacturer import Manufacturer
 
 
-class ManufacturerFactory(factory.django.DjangoModelFactory):
+class ManufacturerFactory(ModelFactory[Manufacturer]):
     """A manufacturer established in the European Union; ``outside_eu=True``
     gives one with a responsible person, ``store=True`` the store itself."""
 

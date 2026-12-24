@@ -1,15 +1,17 @@
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
 from blog.models.tag import BlogTag
+from devtools.factories import ModelFactory
 
 available_languages = [
     lang["code"] for lang in settings.PARLER_LANGUAGES[settings.SITE_ID]
 ]
 
 
-class BlogTagTranslationFactory(factory.django.DjangoModelFactory):
+class BlogTagTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker(
         "random_element",
@@ -112,7 +114,7 @@ class BlogTagTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class BlogTagFactory(factory.django.DjangoModelFactory):
+class BlogTagFactory(ModelFactory[BlogTag]):
     active = factory.Faker("boolean", chance_of_getting_true=90)
 
     class Meta:

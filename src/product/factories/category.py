@@ -2,8 +2,9 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from faker import Faker
+from parler.models import TranslatedFieldsModel
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from product.models.category import ProductCategory
 
 fake = Faker()
@@ -13,7 +14,7 @@ available_languages = [
 ]
 
 
-class ProductCategoryTranslationFactory(factory.django.DjangoModelFactory):
+class ProductCategoryTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker(
         "random_element",
@@ -54,7 +55,7 @@ class ProductCategoryTranslationFactory(factory.django.DjangoModelFactory):
         model = apps.get_model("product", "ProductCategoryTranslation")
 
 
-class ProductCategoryFactory(CustomDjangoModelFactory):
+class ProductCategoryFactory(CustomDjangoModelFactory[ProductCategory]):
     unique_model_fields = [
         ("slug", lambda: fake.slug()),
     ]

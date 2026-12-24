@@ -2,12 +2,14 @@ import factory
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 
+from devtools.factories import ModelFactory
 from user.factories.address import UserAddressFactory
+from user.models.account import UserAccount
 
 User = get_user_model()
 
 
-class UserAccountFactory(factory.django.DjangoModelFactory):
+class UserAccountFactory(ModelFactory[UserAccount]):
     # A sequence, not ``Faker("email")``: ``django_get_or_create`` is on
     # email, so two random emails that collided (about 1 in 20,000 for
     # four users) handed back the SAME account, and a test asserting two

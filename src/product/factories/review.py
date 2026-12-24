@@ -5,7 +5,9 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db.models import Count
+from parler.models import TranslatedFieldsModel
 
+from devtools.factories import ModelFactory
 from product.enum.review import RateEnum, ReviewStatus
 from product.models.review import ProductReview
 
@@ -46,7 +48,7 @@ def get_or_create_product():
         return product_factory_class.create()
 
 
-class ProductReviewTranslationFactory(factory.django.DjangoModelFactory):
+class ProductReviewTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     comment = factory.Faker(
         "random_element",
@@ -80,7 +82,7 @@ class ProductReviewTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class ProductReviewFactory(factory.django.DjangoModelFactory):
+class ProductReviewFactory(ModelFactory[ProductReview]):
     product = factory.LazyFunction(get_or_create_product)
     user = factory.LazyFunction(get_or_create_user)
     rate = factory.Iterator([choice.value for choice in RateEnum])

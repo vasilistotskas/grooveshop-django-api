@@ -1,10 +1,11 @@
 import factory
 
+from devtools.factories import ModelFactory
 from order.enum.attribution import OrderSourceType
 from order.models.attribution import OrderAttribution
 
 
-class OrderAttributionFactory(factory.django.DjangoModelFactory):
+class OrderAttributionFactory(ModelFactory[OrderAttribution]):
     order = factory.SubFactory("order.factories.order.OrderFactory")
     source_type = OrderSourceType.SOCIAL
     source = "instagram"

@@ -39,7 +39,7 @@ from shipping.exceptions import (
 )
 from shipping.interfaces import PickupPointUnfit, get_provider
 from shipping.utils import compute_total_weight_grams
-lazy from shipping.policy import ShippingPolicy
+lazy from shipping.policy import ShippingPolicy, threshold_of
 lazy from shipping.rates import ShippingCharge, ShippingRates
 
 logger = logging.getLogger(__name__)
@@ -214,7 +214,7 @@ class ShippingQuote:
                 items=pairs,
             )
             for rate in rates:
-                threshold = rate.free_shipping_threshold.amount
+                threshold = threshold_of(rate).amount
                 if value >= threshold:
                     return FreeShippingProgress(
                         source=FreeShippingSource.THRESHOLD,
@@ -243,6 +243,8 @@ class ShippingQuote:
             if promotion.benefit_type != BenefitType.FREE_SHIPPING:
                 continue
             if entry.remaining_amount is not None:
+                # ``remaining_amount`` is how far the cart is from it.
+                assert promotion.min_subtotal is not None
                 threshold = promotion.min_subtotal.amount
                 routes.append(
                     (

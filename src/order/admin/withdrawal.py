@@ -72,6 +72,7 @@ class RefundWithdrawalForm(ReturnOrderForm):
         self.pending = None
         for item in self.items:
             line = self.fields[self.field_name(item)]
+            assert isinstance(line, forms.IntegerField)
             line.initial = line.max_value
             line.help_text = _(
                 "Units of the statement still to refund: %(left)s"

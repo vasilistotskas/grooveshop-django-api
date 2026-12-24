@@ -529,6 +529,7 @@ include = [
     "src/cart/**",
     "src/giftcard/**",
     "src/loyalty/**",
+    "src/order/**",
     "src/promotion/**",
     "src/shipping/**",
     "src/shipping_acs/**",

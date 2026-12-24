@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from phonenumber_field.modelfields import PhoneNumberField
@@ -59,6 +60,12 @@ from tenant.customer_accounts import customer_accounts_on
 from user.models.address_owner import AddressOwnerModel
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
+lazy from order.models.item import OrderItem
+lazy from order.models.payment_transaction import PaymentTransaction
+lazy from order.models.retail_credit import RetailCredit
+lazy from order.models.vat_line import OrderVatLine
+lazy from order.models.withdrawal import OrderWithdrawal
+lazy from promotion.models import PromotionRedemption
 lazy from shipping.services import ShippingService
 
 # Stamped on ``Order.metadata`` when a provider confirms a charge whose
@@ -733,6 +740,12 @@ class Order(
     )
 
     objects: OrderManager = OrderManager()
+    items: RelatedManager[OrderItem]
+    vat_lines: RelatedManager[OrderVatLine]
+    payment_transactions: RelatedManager[PaymentTransaction]
+    credit_documents: RelatedManager[RetailCredit]
+    withdrawals: RelatedManager[OrderWithdrawal]
+    promotion_redemptions: RelatedManager[PromotionRedemption]
 
     def snapshot_placement_terms(self) -> None:
         """Freeze the terms this order is placed under: the withdrawal
@@ -1118,9 +1131,11 @@ class Order(
             required_address_fields.append("street_number")
         for field in required_address_fields:
             if not getattr(self, field):
+                model_field = self._meta.get_field(field)
+                assert isinstance(model_field, models.Field)
                 errors.setdefault(field, []).append(
                     ValidationError(
-                        self._meta.get_field(field).error_messages["blank"],
+                        model_field.error_messages["blank"],
                         code="blank",
                     )
                 )

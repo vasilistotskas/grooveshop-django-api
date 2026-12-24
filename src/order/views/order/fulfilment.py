@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from core.api.permissions import (
     StoreStaffChangePermission,
 )
+from core.api.views import BaseModelViewSet
 from order.accounting.invoicing import SpecimenNotAvailable, render_specimen_pdf
 from order.enum.status import (
     OrderStatus,
@@ -54,7 +55,7 @@ class RefundOutstanding(APIException):
 
 
 # See OrderCreateMixin: a comment, not a docstring.
-class OrderFulfilmentMixin:
+class OrderFulfilmentMixin(BaseModelViewSet):
     @action(detail=True, methods=["GET"])
     def invoice(self, request, *args, **kwargs):
         """Return receipt metadata + download URL for an order.

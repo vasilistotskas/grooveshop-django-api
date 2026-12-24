@@ -50,7 +50,7 @@ lazy from product.models.product import Product
 logger = logging.getLogger(__name__)
 
 
-def _threshold(rate: ShippingRate) -> Money:
+def threshold_of(rate: ShippingRate) -> Money:
     """The threshold of a rate ``free_threshold_rates`` returned."""
     threshold = rate.free_shipping_threshold
     assert threshold is not None
@@ -163,7 +163,7 @@ class ShippingPolicy:
             country_code=country_code,
             price=cheapest.price,
             free_shipping_threshold=(
-                _threshold(free_rates[0]).amount if free_rates else None
+                threshold_of(free_rates[0]).amount if free_rates else None
             ),
             estimated_delivery=None if delivery is None else delivery.date,
             estimated_delivery_valid_until=(
@@ -527,7 +527,7 @@ class ShippingPolicy:
                 "provider_code": rate.provider.code,
                 "provider_name": rate.provider.name,
                 "kind": rate.kind,
-                "threshold": _threshold(rate).amount,
+                "threshold": threshold_of(rate).amount,
                 "priority": rate.provider.priority,
             }
             for rate in cls.free_threshold_rates(resolved_country)
@@ -617,7 +617,7 @@ class ShippingPolicy:
                     continue
             usable.append(rate)
 
-        usable.sort(key=lambda rate: _threshold(rate).amount)
+        usable.sort(key=lambda rate: threshold_of(rate).amount)
         return usable
 
     # ------------------------------------------------------------------

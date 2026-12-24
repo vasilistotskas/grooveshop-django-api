@@ -40,6 +40,7 @@ from order.payments.stored_value import StoredValues
 from order.refunds.claim import RefundClaim
 from order.refunds.refund_lines import (
     NO_UNITS,
+    PendingRequest,
     held_shipping,
     paid_units,
     pending_request,
@@ -151,7 +152,9 @@ class StatementChoice(forms.Form):
         self._statements = {str(s.pk): s for s in statements}
         self._stale_statement = False
         if self._statements:
-            self.fields["withdrawal"].choices = [
+            withdrawal = self.fields["withdrawal"]
+            assert isinstance(withdrawal, forms.ChoiceField)
+            withdrawal.choices = [
                 ("", BLANK_CHOICE_LABEL),
                 (NO_STATEMENT, _("Not for a withdrawal statement")),
                 *((pk, str(s)) for pk, s in self._statements.items()),
@@ -441,11 +444,16 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
             and self.cleaned_data.get("retry_pending")
         )
 
+    def retried(self) -> PendingRequest:
+        """The pending refund a retry repeats."""
+        assert self.pending is not None
+        return self.pending
+
     def units(self) -> dict[int, int]:
         """Order line pk to the units staff ask to refund (zeros left out);
         the pending refund's own when it is retried."""
         if self.retrying():
-            return dict(self.pending.request.units)
+            return dict(self.retried().request.units)
         return {
             item.pk: units
             for item in self.items
@@ -454,7 +462,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
 
     def shipping(self) -> bool:
         if self.retrying():
-            return self.pending.request.include_shipping
+            return self.retried().request.include_shipping
         return bool(self.cleaned_data.get("include_shipping"))
 
     def lines(self) -> list[tuple[OrderItem, int]]:
@@ -471,7 +479,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
         """What is asked for: the lines' value (the pending refund's amount
         when it is retried), or the goodwill amount."""
         if self.retrying():
-            return self.pending.amount
+            return self.retried().amount
         if self.order is not None and self.by_lines():
             return sum(
                 (
@@ -644,7 +652,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
                 Money(amount, self.order.amount_due.currency),
                 by_lines=by_lines,
                 retry_request_id=(
-                    self.pending.request_id if self.retrying() else None
+                    self.retried().request_id if self.retrying() else None
                 ),
             )
         ):
@@ -698,18 +706,20 @@ class RecordRefundOutcomeForm(BaseDialogForm):
 
     def __init__(self, request, object_id=None, *args, **kwargs):
         super().__init__(request, object_id, *args, **kwargs)
-        self.fields["attempt"].queryset = (
+        attempt_field = self.fields["attempt"]
+        assert isinstance(attempt_field, forms.ModelChoiceField)
+        attempt_field.queryset = (
             RefundAttempt.objects.awaiting_staff()
             .filter(order_id=object_id)
             .order_by("created_at", "id")
         )
-        self.fields["attempt"].label_from_instance = lambda attempt: (
-            f"{money(attempt.amount.amount)} "
-            f"({attempt.created_at:%Y-%m-%d %H:%M})"
+        attempt_field.label_from_instance = lambda obj: (
+            f"{money(obj.amount.amount)} ({obj.created_at:%Y-%m-%d %H:%M})"
         )
 
     def clean(self):
-        cleaned = super().clean()
+        super().clean()
+        cleaned = self.cleaned_data
         if cleaned.get("outcome") == self.OUTCOME_SETTLED and not cleaned.get(
             "reference"
         ):

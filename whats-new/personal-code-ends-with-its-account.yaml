@@ -4,7 +4,7 @@ audience: admin
 feature: promotions
 el:
   title: Ο προσωπικός κωδικός κουπονιού λήγει με τον λογαριασμό
-  body: Όταν διαγράφεται ο λογαριασμός ενός πελάτη, οι κωδικοί κουπονιών που του είχαν ανατεθεί απενεργοποιούνται.
+  body: Όταν διαγράφεται ο λογαριασμός ενός πελάτη, οι κωδικοί κουπονιών που είχαν ανατεθεί στον λογαριασμό του απενεργοποιούνται.
 en:
   title: A personal coupon code ends with its account
-  body: When a customer's account is deleted, the coupon codes assigned to them are switched off.
+  body: When a customer's account is deleted, the coupon codes assigned to their account are switched off.

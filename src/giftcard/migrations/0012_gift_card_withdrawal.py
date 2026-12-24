@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
                 ('status', models.CharField(choices=[('SUBMITTED', 'Submitted'), ('REFUNDED', 'Refunded'), ('REJECTED', 'Rejected')], default='SUBMITTED', max_length=20, verbose_name='Status')),
                 ('refunded_by', models.CharField(blank=True, choices=[('refunds', 'Settled refunds'), ('staff', 'Staff')], db_default='', default='', editable=False, max_length=10, verbose_name='Refunded by')),
                 ('staff_note', models.TextField(blank=True, db_default='', default='', help_text="For the store's staff only; never shown to the customer.", verbose_name='Staff note')),
-                ('card_was_active', models.BooleanField(editable=False, help_text='Whether the card was active when it was blocked.')),
+                ('card_was_active', models.BooleanField(editable=False, help_text='Whether the card was active when it was blocked.', verbose_name='Card was active')),
                 ('refunded_before', models.DecimalField(decimal_places=2, editable=False, max_digits=11, verbose_name='Refunded before the statement')),
                 ('unused_at_submit', models.DecimalField(decimal_places=2, editable=False, max_digits=11, verbose_name='Unused value at the statement')),
                 ('settled_unused', models.DecimalField(blank=True, decimal_places=2, editable=False, max_digits=11, null=True, verbose_name='Unused value refunded')),
@@ -47,10 +47,6 @@ class Migration(migrations.Migration):
             model_name='giftcardpurchase',
             name='withdrawal_period_days',
             field=models.SmallIntegerField(db_default=14, default=14, editable=False, verbose_name='Withdrawal period (days)'),
-        ),
-        migrations.AddConstraint(
-            model_name='giftcardpurchase',
-            constraint=models.CheckConstraint(condition=models.Q(('withdrawal_period_days__gte', 14)), name='giftcard_purchase_wd_days_min'),
         ),
         migrations.AddField(
             model_name='giftcardwithdrawal',

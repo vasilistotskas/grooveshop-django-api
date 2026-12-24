@@ -497,6 +497,7 @@ class GiftCardWithdrawal(TimeStampMixinModel, UUIDModel):
         help_text=_("For the store's staff only; never shown to the customer."),
     )
     card_was_active = models.BooleanField(
+        _("Card was active"),
         editable=False,
         help_text=_("Whether the card was active when it was blocked."),
     )

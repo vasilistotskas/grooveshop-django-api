@@ -3,10 +3,11 @@ let it. Mixed into ``CatalogueJobAdmin``."""
 
 from __future__ import annotations
 
+import tempfile
 from collections.abc import Iterator
 from decimal import Decimal
 from itertools import takewhile
-from typing import Any
+from typing import IO, Any
 
 from django import urls
 from django.contrib import messages
@@ -28,9 +29,9 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
-from product.catalogue import cells, imports
-from product.catalogue.changes import FIELDS, Stored
-from product.catalogue.checking import COST
+from product.catalogue import cells, checking, given_back, imports
+from product.catalogue.changes import Stored
+from product.catalogue.checking import COST, GROSS
 from product.catalogue.columns import COLUMNS
 from product.enum.catalogue import (
     CatalogueFileFormat,
@@ -78,7 +79,7 @@ SHOWN = {
 def _shown_value(key: str, value: Stored) -> str:
     if value is None or value == "":
         return gettext("empty")
-    kind = FIELDS[key].kind
+    kind = checking.KINDS[key]
     if kind is cells.FLAG:
         return gettext("Yes") if value else gettext("No")
     if kind is cells.MONEY:
@@ -138,6 +139,8 @@ class CatalogueImportPage:
                 ("apply", require_POST(self.apply_view)),
                 ("stop", require_POST(self.stop_view)),
                 ("report", self.report_view),
+                ("before", self.before_view),
+                ("not_applied", self.not_applied_view),
             )
         ]
 
@@ -169,18 +172,47 @@ class CatalogueImportPage:
             messages.error(request, refused.why)
         return self._page(pk)
 
-    def report_view(self, request: HttpRequest, pk: int) -> HttpResponseBase:
+    def _to_download(self, request: HttpRequest, pk: int) -> CatalogueImport:
+        """The import whose values are to leave in a file."""
         this = self._import_or_404(request, pk)
         if this.job.with_cost_price and not self._may_see_cost(request):
             raise PermissionDenied
-        if not this.report:
-            raise Http404
+        return this
+
+    @staticmethod
+    def _xlsx(file: IO[bytes], name: str) -> FileResponse:
         return FileResponse(
-            this.report.open("rb"),
+            file,
             as_attachment=True,
-            filename=f"catalogue-import-{pk}-problems.xlsx",
+            filename=f"catalogue-import-{name}.xlsx",
             content_type=CONTENT_TYPES[CatalogueFileFormat.XLSX],
         )
+
+    def report_view(self, request: HttpRequest, pk: int) -> HttpResponseBase:
+        this = self._to_download(request, pk)
+        if not this.report:
+            raise Http404
+        return self._xlsx(this.report.open("rb"), f"{pk}-errors")
+
+    def before_view(self, request: HttpRequest, pk: int) -> HttpResponseBase:
+        this = self._to_download(request, pk)
+        if not this.can_give_back or not this.rows.written().exists():
+            raise Http404
+        file = tempfile.TemporaryFile()  # noqa: SIM115
+        given_back.write_before(this, file)
+        file.seek(0)
+        return self._xlsx(file, f"{pk}-before")
+
+    def not_applied_view(
+        self, request: HttpRequest, pk: int
+    ) -> HttpResponseBase:
+        this = self._to_download(request, pk)
+        if not this.can_give_back or not this.rows.not_written().exists():
+            raise Http404
+        file = tempfile.TemporaryFile()  # noqa: SIM115
+        given_back.write_not_applied(this, file)
+        file.seek(0)
+        return self._xlsx(file, f"{pk}-not-applied")
 
     def import_page(self, request: HttpRequest, pk: int) -> HttpResponse:
         this = self._import_or_404(request, pk)
@@ -214,6 +246,11 @@ class CatalogueImportPage:
                 "may_apply": job.status == CatalogueJobStatus.REVIEW
                 and this.to_update > 0
                 and (may_see_cost or not job.with_cost_price),
+                "has_before": this.can_give_back
+                and this.applied + this.partly > 0,
+                "not_applied": this.to_update - this.applied
+                if this.can_give_back
+                else 0,
                 "needs_owner": job.with_cost_price and not may_see_cost,
             },
         )
@@ -296,7 +333,7 @@ class CatalogueImportPage:
                 ),
                 "changes": [
                     self._shown_change(key, change, may_see_cost)
-                    for key, change in row.changes.items()
+                    for key, change in self._with_gross(row)
                 ],
                 "problems": [
                     {
@@ -310,6 +347,26 @@ class CatalogueImportPage:
                     for problem in row.problems
                 ],
             }
+
+    @staticmethod
+    def _with_gross(
+        row: CatalogueImportRow,
+    ) -> Iterator[tuple[str, list[Stored]]]:
+        """The row's changes, and after those of a price what shoppers pay
+        for it: the price itself is without VAT."""
+        changes = list(row.changes.items())
+        last = max(
+            (
+                place
+                for place, (key, _change) in enumerate(changes)
+                if key in ("price", "vat")
+            ),
+            default=None,
+        )
+        for place, change in enumerate(changes):
+            yield change
+            if place == last and row.with_vat:
+                yield GROSS, row.with_vat
 
     @staticmethod
     def _heading(key: str) -> str:

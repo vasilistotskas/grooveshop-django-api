@@ -649,7 +649,7 @@ def _import_step(job_id: int, step: Callable[[int], bool]) -> bool:
     except TRANSIENT_ERRORS:
         raise
     except Exception:
-        catalogue_imports.end(job_id, CatalogueJobError.FAILED)
+        catalogue_imports.end(job_id, CatalogueJobError.UNEXPECTED)
         logger.exception("Catalogue import %s failed", job_id)
         raise
 

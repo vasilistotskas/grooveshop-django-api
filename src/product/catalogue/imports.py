@@ -14,12 +14,12 @@ import hashlib
 import logging
 import tempfile
 from collections.abc import Sequence
-from datetime import date, time, timedelta
-from decimal import Decimal
+from datetime import timedelta
 from itertools import batched
 from pathlib import Path
 from typing import Any
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django import db
 from django.core.exceptions import ValidationError
 from django.core.files import File
@@ -29,20 +29,15 @@ from django.utils import timezone, translation
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
-from openpyxl import Workbook
 from psycopg.errors import LockNotAvailable
 
 from core.db.locks import LockWaitRanOut, held_across_calls
+from core.retry import TRANSIENT_ERRORS
 from meili.batching import collect_reindex
-from product.catalogue import checking, reading
+from product.catalogue import checking, given_back, reading
 from product.catalogue.changes import ProductGone, save_changes
-from product.catalogue.files import (
-    STORE_ID,
-    STORE_NAME,
-    too_long,
-    xlsx_cell,
-)
-from product.catalogue.reading import FORMULA_WITHOUT_RESULT, FileRefused, Table
+from product.catalogue.files import STORE_ID, STORE_NAME
+from product.catalogue.reading import FileRefused, Table
 from product.enum.catalogue import (
     CatalogueJobError,
     CatalogueJobKind,
@@ -57,6 +52,7 @@ from product.models.catalogue_import import (
 )
 from product.models.catalogue_job import CatalogueJob, catalogue_file_name
 from vat.models import Vat
+lazy from product.signals import reindex_products_by_pk
 
 logger = logging.getLogger(__name__)
 
@@ -67,13 +63,14 @@ SAME_FILE_WITHIN = timedelta(days=7)
 
 CHECK_CHUNK = 500
 APPLY_CHUNK = 200
+#: How long a row waits for a product another transaction holds. The
+#: connection has no limit but a statement's, which is as long as ten rows.
+LOCK_WAIT_MS = 3000
 
 #: Work not touched for this long lost its task: every chunk touches it.
 STALLED_AFTER = timedelta(minutes=5)
 #: Times a stalled import is queued again before it is given up on.
 MAX_RESUMES = 5
-
-PROBLEM = "problem"
 
 
 class NotNow(Exception):
@@ -208,9 +205,13 @@ def _read(this: CatalogueImport) -> None:
         this.notices = notices
         this.rows_total = total
         _count_checked(this)
-        if this.with_errors or this.with_warnings:
+        if this.with_errors:
             _touch(job.pk, CatalogueJobStatus.RUNNING)
-            _write_report(this, path, Path(folder) / "report.xlsx")
+            report = Path(folder) / "report.xlsx"
+            given_back.write_errors(this, path, report)
+            this.report.storage.delete(catalogue_report_name(this))
+            with report.open("rb") as file:
+                this.report.save(report.name, File(file), save=False)
     job.with_cost_price = job.with_cost_price and with_cost
     with transaction.atomic():
         this.is_busy = False
@@ -242,7 +243,7 @@ def _notices(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
     def notice(text: str, *, serious: bool = False) -> dict[str, Any]:
         return {"text": text, "serious": serious}
 
-    found = []
+    found = [notice(str(remark)) for remark in table.remarks]
     store = table.meta.get(STORE_ID)
     if store and store != db.connection.schema_name:
         found.append(
@@ -272,7 +273,7 @@ def _notices(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
                 serious=True,
             )
         )
-    present = [key for key in table.keys if key and key != PROBLEM]
+    present = [key for key in table.keys if key and key != given_back.PROBLEM]
     if checking.COST in present and not this.job.with_cost_price:
         found.append(
             notice(
@@ -322,6 +323,7 @@ def _write_rows(
             changes=row.changes,
             problems=[_as_json(problem) for problem in row.problems],
             may_alert=row.alerts,
+            with_vat=row.with_vat,
         )
         for row in checked
     )
@@ -383,67 +385,6 @@ def _count_checked(this: CatalogueImport) -> None:
         setattr(this, name, count)
 
 
-def _report_cell(cell: Any) -> Any:
-    if cell is FORMULA_WITHOUT_RESULT:
-        return None
-    if isinstance(cell, bool):
-        return int(cell)
-    if isinstance(cell, date | time | timedelta):
-        return str(cell)
-    if isinstance(cell, int | float | Decimal) or cell is None:
-        return cell
-    text = checking.cells.plain(str(cell))
-    return None if too_long(text) else text
-
-
-def _write_report(this: CatalogueImport, path: Path, to: Path) -> None:
-    """The uploaded rows as they were, with what is wrong with each in a
-    column of its own: to correct and upload again."""
-    problems = {
-        number: " ".join(
-            f"{each['column']}: {each['text']}"
-            if each["column"]
-            else each["text"]
-            for each in found
-        )
-        for number, found in this.rows.exclude(problems=[]).values_list(
-            "number", "problems"
-        )
-    }
-    workbook = Workbook(write_only=True)
-    sheet = workbook.create_sheet(reading.PRODUCTS_SHEET)
-    with reading.opened(path) as table:
-        shown = [
-            place
-            for place, key in enumerate(table.keys)
-            if key != PROBLEM
-            and (key != checking.COST or this.job.with_cost_price)
-        ]
-        sheet.append([PROBLEM, *(table.keys[place] for place in shown)])
-        for number, line in table.rows:
-            values = [
-                problems.get(number, ""),
-                *(
-                    _report_cell(line[place]) if place < len(line) else None
-                    for place in shown
-                ),
-            ]
-            sheet.append(
-                [
-                    xlsx_cell(
-                        sheet,
-                        value,
-                        "@" if isinstance(value, str) else "General",
-                    )
-                    for value in values
-                ]
-            )
-    workbook.save(to)
-    this.report.storage.delete(catalogue_report_name(this))
-    with to.open("rb") as file:
-        this.report.save(to.name, File(file), save=False)
-
-
 # -- apply ----------------------------------------------------------------
 
 
@@ -493,6 +434,8 @@ def start_applying(
         CatalogueJobStatus.REVIEW,
         status=CatalogueJobStatus.APPLYING,
         done=0,
+        # The values from before are in the rows: a week to put them back.
+        expires_at=timezone.now() + KEPT_FOR,
     )
 
 
@@ -505,10 +448,12 @@ def apply_chunk(job_id: int) -> bool:
     )
     if this is None:
         return False
+    _index_what_was_cut(this)
     ids = list(this.rows.waiting().values_list("pk", flat=True)[:APPLY_CHUNK])
     with collect_reindex(), translation.override(this.job.language):
         for row_id in ids:
-            _apply_row(this, row_id)
+            if not _apply_row(this, row_id):
+                return False
     _count_applied(this)
     if this.rows.waiting().exists():
         return _touch(job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
@@ -516,11 +461,37 @@ def apply_chunk(job_id: int) -> bool:
     return False
 
 
-def _apply_row(this: CatalogueImport, row_id: int) -> None:
-    """Make the changes of one row and say so on it, in one transaction."""
+def _index_what_was_cut(this: CatalogueImport) -> None:
+    """Queue for the search the products of a chunk whose worker died before
+    it did: the rows gone over since the job last counted them."""
+    ids = list(
+        this.rows.gone_over().values_list("product_id", flat=True)[
+            this.job.done :
+        ]
+    )
+    if ids:
+        reindex_products_by_pk(ids)
+
+
+def _goes_on(this: CatalogueImport) -> bool:
+    """Whether the import is still to be applied, held true until the
+    transaction ends: who stops it waits for the row that is being written,
+    and no row starts after."""
+    return (
+        CatalogueJob.objects.select_for_update(no_key=True)
+        .filter(pk=this.job_id, status=CatalogueJobStatus.APPLYING)
+        .exists()
+    )
+
+
+def _apply_row(this: CatalogueImport, row_id: int) -> bool:
+    """Make the changes of one row and say so on it, in one transaction.
+    Returns ``False``, nothing done, when the import has ended."""
     failed: StrOrPromise
     try:
         with transaction.atomic():
+            if not _goes_on(this):
+                return False
             row = (
                 CatalogueImportRow.objects.waiting()
                 .select_for_update()
@@ -529,8 +500,10 @@ def _apply_row(this: CatalogueImport, row_id: int) -> None:
             )
             if row is None or row.product_id is None:
                 # Another copy of the task was here.
-                return
-            in_the_way = save_changes(
+                return True
+            with db.connection.cursor() as cursor:
+                cursor.execute(f"SET LOCAL lock_timeout = {LOCK_WAIT_MS}")
+            row.left = save_changes(
                 row.product_id,
                 row.changes,
                 staff_id=this.applied_by_id,
@@ -538,7 +511,7 @@ def _apply_row(this: CatalogueImport, row_id: int) -> None:
             )
             row.state = (
                 CatalogueRowState.PARTLY
-                if in_the_way
+                if row.left
                 else CatalogueRowState.APPLIED
             )
             row.problems += [
@@ -552,10 +525,10 @@ def _apply_row(this: CatalogueImport, row_id: int) -> None:
                         blocks=False,
                     )
                 )
-                for key in in_the_way
+                for key in row.left
             ]
-            row.save(update_fields=["state", "problems"])
-            return
+            row.save(update_fields=["state", "left", "problems"])
+            return True
     except ProductGone:
         failed = _("The product was deleted after the check.")
     except ValidationError as error:
@@ -565,10 +538,18 @@ def _apply_row(this: CatalogueImport, row_id: int) -> None:
     except OperationalError as error:
         if not isinstance(error.__cause__, LockNotAvailable):
             raise
-        failed = _(
-            "Something else was changing the product. Upload its row again."
+        failed = _("Something else was changing the product.")
+    except (SoftTimeLimitExceeded, *TRANSIENT_ERRORS):
+        raise
+    except Exception:
+        logger.exception(
+            "Row %s of catalogue import %s could not be applied",
+            row_id,
+            this.job_id,
         )
+        failed = _("Something went wrong with this product.")
     _fail_row(row_id, str(failed))
+    return True
 
 
 @transaction.atomic
@@ -599,23 +580,22 @@ def _count_applied(this: CatalogueImport) -> None:
 
 @transaction.atomic
 def _finish(this: CatalogueImport, status: CatalogueJobStatus) -> bool:
-    if not _touch(
-        this.job_id,
-        CatalogueJobStatus.APPLYING,
-        status=status,
-        done=this.gone_over,
-    ):
+    # First: it waits for the row being written, and none follows.
+    if not _touch(this.job_id, CatalogueJobStatus.APPLYING, status=status):
         return False
+    _count_applied(this)
+    CatalogueJob.objects.filter(pk=this.job_id).update(done=this.gone_over)
     CatalogueImport.objects.filter(pk=this.pk).update(is_busy=False)
     return True
 
 
 def stop(job_id: int) -> None:
-    """End an import between two chunks; what was applied stays. Raises
-    ``NotNow``."""
+    """End an import after the product it is at; what was applied stays.
+    Raises ``NotNow``."""
     this = CatalogueImport.objects.select_related("job").get(job=job_id)
     if not _finish(this, CatalogueJobStatus.STOPPED):
         raise NotNow(_("This import is not being applied."))
+    _index_what_was_cut(this)
 
 
 @transaction.atomic
@@ -634,7 +614,10 @@ def end(job_id: int, error: CatalogueJobError, *, refusal: str = "") -> None:
         updated_at=timezone.now(),
     )
     if failed:
-        CatalogueImport.objects.filter(job=job_id).update(
+        this = CatalogueImport.objects.select_related("job").get(job=job_id)
+        _index_what_was_cut(this)
+        _count_applied(this)
+        CatalogueImport.objects.filter(pk=this.pk).update(
             is_busy=False, refusal=refusal
         )
 

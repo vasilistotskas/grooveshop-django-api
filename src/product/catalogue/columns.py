@@ -112,7 +112,7 @@ COLUMNS: tuple[Column, ...] = (
     ),
     Column(
         "price",
-        _("Price"),
+        _("Price without VAT"),
         _("Without VAT and before the discount."),
         cells.MONEY,
         lambda row: row.product.price.amount,

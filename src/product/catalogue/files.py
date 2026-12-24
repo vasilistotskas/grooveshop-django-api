@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import csv
 import re
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from decimal import Decimal
 from itertools import zip_longest
 from pathlib import Path
@@ -213,6 +213,22 @@ def _lists(shared: Shared) -> list[Sequence[Cell]]:
     return [tuple(names), *zip_longest(*names.values())]
 
 
+def our_meta() -> dict[str, Cell]:
+    return {
+        VERSION: CONTRACT_VERSION,
+        "languages": ",".join(code for code, _name in settings.LANGUAGES),
+        # Which store it is from: its codes may exist in another too.
+        STORE_ID: db.connection.schema_name,
+        STORE_NAME: tenant_site_name(),
+        "exported_at": timezone.now().isoformat(timespec="seconds"),
+    }
+
+
+def add_meta(workbook: Workbook, meta: Mapping[str, Cell]) -> None:
+    sheet = _add_sheet(workbook, META_SHEET, meta.items())
+    sheet.sheet_state = "hidden"
+
+
 def write_xlsx(
     path: Path,
     columns: Sequence[Column],
@@ -252,19 +268,7 @@ def write_xlsx(
             for row in _lists(shared)
         ),
     )
-    meta = _add_sheet(
-        workbook,
-        META_SHEET,
-        [
-            (VERSION, CONTRACT_VERSION),
-            ("languages", ",".join(code for code, _name in settings.LANGUAGES)),
-            # Which store it is from: its codes may exist in another too.
-            (STORE_ID, db.connection.schema_name),
-            (STORE_NAME, tenant_site_name()),
-            ("exported_at", timezone.now().isoformat(timespec="seconds")),
-        ],
-    )
-    meta.sheet_state = "hidden"
+    add_meta(workbook, our_meta())
     workbook.save(path)
     return texts_left_out
 

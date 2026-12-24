@@ -43,6 +43,15 @@ CATALOGUE_IMPORT_MAX_BYTES = int(
 CATALOGUE_IMPORT_MAX_UNPACKED_BYTES = int(
     getenv("CATALOGUE_IMPORT_MAX_UNPACKED_BYTES", str(100 * 1024 * 1024))
 )
+# Parsed XML takes up to twenty times its size in memory, so what is parsed in
+# one piece (the formats, one row) has a limit of its own, and so have the
+# texts of the cells, which are held while the file is read.
+CATALOGUE_IMPORT_MAX_PART_BYTES = int(
+    getenv("CATALOGUE_IMPORT_MAX_PART_BYTES", str(4 * 1024 * 1024))
+)
+CATALOGUE_IMPORT_MAX_STRINGS_BYTES = int(
+    getenv("CATALOGUE_IMPORT_MAX_STRINGS_BYTES", str(60 * 1024 * 1024))
+)
 CATALOGUE_IMPORT_MAX_ROWS = int(getenv("CATALOGUE_IMPORT_MAX_ROWS", "20000"))
 CATALOGUE_IMPORT_MAX_COLUMNS = int(
     getenv("CATALOGUE_IMPORT_MAX_COLUMNS", "200")

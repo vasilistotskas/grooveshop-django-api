@@ -487,6 +487,12 @@ msgstr[0] "Άλλαξε %(counter)s προϊόν."
 msgstr[1] "Άλλαξαν %(counter)s προϊόντα."
 
 #, python-format
+msgid "%(counter)s product was not changed, or not in full. Import this file to go on with it."
+msgid_plural "%(counter)s products were not changed, or not in full. Import this file to go on with them."
+msgstr[0] "%(counter)s προϊόν δεν άλλαξε, ή δεν άλλαξε πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+msgstr[1] "%(counter)s προϊόντα δεν άλλαξαν, ή δεν άλλαξαν πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+
+#, python-format
 msgid "%(counter)s product. You can download the file until %(until)s."
 msgid_plural "%(counter)s products. You can download the file until %(until)s."
 msgstr[0] "%(counter)s προϊόν. Μπορείτε να κατεβάσετε το αρχείο έως %(until)s."
@@ -1303,6 +1309,10 @@ msgstr "Απαιτείται μεταφορέας για παράδοση σε l
 
 msgid "A signed-in session is required."
 msgstr "Απαιτείται συνδεδεμένη συνεδρία."
+
+#, python-format
+msgid "A spreadsheet took this code for a number. It is left as it is: %(code)s."
+msgstr "Ένα υπολογιστικό φύλλο πέρασε αυτόν τον κωδικό για αριθμό. Ο κωδικός μένει όπως είναι: %(code)s."
 
 #, python-format
 msgid "A store can have at most %(limit)d redirects."
@@ -2293,6 +2303,10 @@ msgstr "Ανώνυμος"
 
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Μια άλλη εισαγωγή ελέγχεται ή εφαρμόζεται. Δοκιμάστε ξανά όταν τελειώσει."
+
+#, python-format
+msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
+msgstr "Ένα άλλο προϊόν έχει τον κωδικό %(code)s. Αν ένα υπολογιστικό φύλλο αφαίρεσε τα μηδενικά του, η γραμμή αφορά εκείνο."
 
 msgid "Another product has this SKU, reference or address now."
 msgstr "Ένα άλλο προϊόν έχει πλέον αυτό το SKU, την αναφορά ή τη διεύθυνση."
@@ -5462,14 +5476,20 @@ msgstr "Λήψη του PDF ετικέτας μεταφορέα για παρα�
 msgid "Download the receipt PDF"
 msgstr "Λήψη PDF απόδειξης"
 
-msgid "Download the rows with their problems"
-msgstr "Λήψη των γραμμών με τα προβλήματά τους"
+msgid "Download the rows with errors"
+msgstr "Λήψη των γραμμών με σφάλματα"
 
 msgid "Download the specimen receipt PDF"
 msgstr "Λήψη του PDF δείγματος απόδειξης"
 
+msgid "Download the values from before"
+msgstr "Λήψη των προηγούμενων τιμών"
+
 msgid "Download voucher PDFs (zip)"
 msgstr "Λήψη PDF voucher (zip)"
+
+msgid "Download what was not applied"
+msgstr "Λήψη όσων δεν εφαρμόστηκαν"
 
 msgid "Download your export"
 msgstr "Λήψη του export σας"
@@ -6320,6 +6340,9 @@ msgstr "Μέγεθος αρχείου (bytes)"
 #, python-format
 msgid "File size: %(size)s KB"
 msgstr "Μέγεθος αρχείου: %(size)s KB"
+
+msgid "Files"
+msgstr "Αρχεία"
 
 msgid "Files are deleted after 7 days. Export the products again."
 msgstr "Τα αρχεία διαγράφονται μετά από 7 ημέρες. Κάντε ξανά εξαγωγή των προϊόντων."
@@ -8941,6 +8964,10 @@ msgstr "Εισαγωγή τιμών"
 msgid "Import products from a file"
 msgstr "Εισαγωγή προϊόντων από αρχείο"
 
+#, python-format
+msgid "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
+msgstr "Κάντε εισαγωγή αυτού του αρχείου για να επανέλθει ό,τι άλλαξε αυτή η εισαγωγή. Μπορείτε να το κατεβάσετε έως %(until)s. Πρώτα βλέπετε κάθε αλλαγή, όπως με κάθε αρχείο."
+
 #, python-brace-format
 msgid "Imported: {created} created, {updated} updated."
 msgstr "Εισαγωγή: {created} δημιουργήθηκαν, {updated} ενημερώθηκαν."
@@ -9566,6 +9593,9 @@ msgstr "Αφήστε το πεδίο κενό αν δεν γνωρίζετε α�
 
 msgid "Ledger"
 msgstr "Καθολικό"
+
+msgid "Left as they were"
+msgstr "Έμειναν όπως ήταν"
 
 msgid "Left the store"
 msgstr "Έφυγε από το κατάστημα"
@@ -10900,6 +10930,9 @@ msgstr "Χωρίς συντάκτη"
 msgid "No business profile yet."
 msgstr "Δεν υπάρχει εταιρικό προφίλ ακόμη."
 
+msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back."
+msgstr "Κανένα κουμπί δεν αναιρεί μια εισαγωγή. Για 7 ημέρες μετά, αυτή η σελίδα σας δίνει τις προηγούμενες τιμές σε ένα αρχείο, που μπορείτε να εισαγάγετε για να επανέλθουν."
+
 msgid "No carrier shipment found for this order."
 msgstr "Δεν βρέθηκε αποστολή μεταφορέα για αυτή την παραγγελία."
 
@@ -11576,6 +11609,9 @@ msgstr "Μόνο το προσωπικό του καταστήματος μπο�
 
 msgid "Only the agent gateway can name an agent checkout."
 msgstr "Μόνο το agent gateway μπορεί να ορίσει ολοκλήρωση αγοράς πράκτορα."
+
+msgid "Only those rows, with what is wrong in each. Correct them and import the file: the other rows are not in it."
+msgstr "Μόνο αυτές οι γραμμές, με το τι δεν πάει καλά σε καθεμία. Διορθώστε τις και κάντε εισαγωγή του αρχείου: οι υπόλοιπες γραμμές δεν είναι μέσα."
 
 msgid "Only used when target scope is 'Specific categories'; subcategories are included automatically"
 msgstr "Χρησιμοποιείται μόνο όταν το εύρος στόχευσης είναι 'Συγκεκριμένες κατηγορίες'· οι υποκατηγορίες συμπεριλαμβάνονται αυτόματα"
@@ -13274,6 +13310,9 @@ msgstr "Τιμή με ΦΠΑ"
 
 msgid "Price with VAT, without discount"
 msgstr "Τιμή με ΦΠΑ χωρίς έκπτωση"
+
+msgid "Price without VAT"
+msgstr "Τιμή χωρίς ΦΠΑ"
 
 msgid "Price-drop Alerts Enabled"
 msgstr "Ειδοποιήσεις πτώσης τιμής"
@@ -16312,11 +16351,17 @@ msgstr "Κάποιος άλλος άλλαξε αυτό το έγγραφο αφ
 msgid "Someone, most likely you, just asked to subscribe this address to %(topic_name)s. It is already subscribed, so there is nothing more to do."
 msgstr "Κάποιος, πιθανότατα εσείς, ζήτησε μόλις να εγγραφεί αυτή η διεύθυνση στο %(topic_name)s. Είναι ήδη εγγεγραμμένη, οπότε δεν χρειάζεται να κάνετε κάτι άλλο."
 
-msgid "Something else was changing the product. Upload its row again."
-msgstr "Κάτι άλλο άλλαζε το προϊόν εκείνη τη στιγμή. Ανεβάστε ξανά τη γραμμή του."
+msgid "Something else was changing the product."
+msgstr "Κάτι άλλο άλλαζε το προϊόν εκείνη τη στιγμή."
+
+msgid "Something went wrong and the import ended."
+msgstr "Κάτι πήγε στραβά και η εισαγωγή σταμάτησε."
 
 msgid "Something went wrong while the file was written."
 msgstr "Κάτι πήγε στραβά την ώρα που γραφόταν το αρχείο."
+
+msgid "Something went wrong with this product."
+msgstr "Κάτι πήγε στραβά με αυτό το προϊόν."
 
 msgid "Sort Order"
 msgstr "Σειρά ταξινόμησης"
@@ -17414,6 +17459,10 @@ msgstr "Το Ocp-Apim-Subscription-Key από την πύλη προγραμμα
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "Ο ΦΠΑ του τιμολογίου, για τον λογιστή σας."
 
+#, python-format
+msgid "The VAT rate changes and the price without VAT stays, so the price with VAT becomes %(shown)s and not %(given)s."
+msgstr "Αλλάζει ο συντελεστής ΦΠΑ και η τιμή χωρίς ΦΠΑ μένει ίδια, οπότε η τιμή με ΦΠΑ γίνεται %(shown)s και όχι %(given)s."
+
 msgid "The VAT rate, for example 24. The Lists sheet has your rates."
 msgstr "Ο συντελεστής ΦΠΑ, για παράδειγμα 24. Το φύλλο Λίστες έχει τους συντελεστές σας."
 
@@ -17618,6 +17667,9 @@ msgstr "Ο κωδικός που απάντησε τελευταία το myDATA
 msgid "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
 msgstr "Το ζεύγος χρωμάτων «%(label)s» έχει αντίθεση %(ratio)s:1, κάτω από την απαιτούμενη %(min)s:1."
 
+msgid "The column price is without VAT, and price_gross is with VAT. Change one of them."
+msgstr "Η στήλη price είναι χωρίς ΦΠΑ και η price_gross με ΦΠΑ. Αλλάξτε μία από τις δύο."
+
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "Η εταιρεία στην Ευρωπαϊκή Ένωση που είναι υπεύθυνη για το προϊόν: συνήθως ο εισαγωγέας ή ο αντιπρόσωπος του κατασκευαστή. Αναγράφεται στο προϊόν ή στη συσκευασία του."
 
@@ -17792,6 +17844,9 @@ msgstr "Το αρχείο δεν μπορεί να διαβαστεί. Ανοί�
 msgid "The file changes nothing."
 msgstr "Το αρχείο δεν αλλάζει τίποτα."
 
+msgid "The file does not say how its letters are written, so it was read as Greek (Windows-1253). If letters look wrong in the changes, save it as XLSX and upload that."
+msgstr "Το αρχείο δεν λέει πώς είναι γραμμένα τα γράμματά του, οπότε διαβάστηκε ως ελληνικό (Windows-1253). Αν κάποια γράμματα φαίνονται λάθος στις αλλαγές, αποθηκεύστε το ως XLSX και ανεβάστε εκείνο."
+
 #, python-format
 msgid "The file has %(counter)s product. You can download it from the admin until %(until)s."
 msgid_plural "The file has %(counter)s products. You can download it from the admin until %(until)s."
@@ -17805,6 +17860,10 @@ msgstr "Το αρχείο έχει περισσότερες από %(limit)d σ�
 #, python-format
 msgid "The file has more than %(limit)d products. Upload it in parts."
 msgstr "Το αρχείο έχει περισσότερα από %(limit)d προϊόντα. Ανεβάστε το σε μέρη."
+
+#, python-format
+msgid "The file has more than one sheet. Only the first is read: %(name)s."
+msgstr "Το αρχείο έχει περισσότερα από ένα φύλλα. Διαβάζεται μόνο το πρώτο: %(name)s."
 
 msgid "The file has no column that can be imported yet."
 msgstr "Το αρχείο δεν έχει καμία στήλη που να εισάγεται."
@@ -18738,11 +18797,11 @@ msgstr "Ο κωδικός του συνδεδεμένου πελάτη, ο σύ�
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "Το μυστικό υπογραφής του webhook endpoint της δικής σας ομάδας Resend, για την επαλήθευση των συμβάντων παράδοσης που στέλνει. Μυστικό. Κενό για κατάστημα στην ομάδα της πλατφόρμας."
 
-msgid "The spreadsheet removed the zeros this code starts with. It is left as it is."
-msgstr "Το υπολογιστικό φύλλο αφαίρεσε τα μηδενικά στην αρχή αυτού του κωδικού. Ο κωδικός μένει όπως είναι."
-
 msgid "The spreadsheet shortened this code. Format the cell as text and write the whole code again."
 msgstr "Το υπολογιστικό φύλλο συντόμευσε αυτόν τον κωδικό. Μορφοποιήστε το κελί ως κείμενο και γράψτε ξανά ολόκληρο τον κωδικό."
+
+msgid "The spreadsheet shortened this number, so its last digits may be gone. Write it whole."
+msgstr "Το υπολογιστικό φύλλο συντόμευσε αυτόν τον αριθμό, οπότε μπορεί να λείπουν τα τελευταία ψηφία του. Γράψτε τον ολόκληρο."
 
 msgid "The spreadsheet turned this into a date. Format the cell as text and write it again."
 msgstr "Το υπολογιστικό φύλλο το μετέτρεψε σε ημερομηνία. Μορφοποιήστε το κελί ως κείμενο και γράψτε το ξανά."
@@ -19251,14 +19310,24 @@ msgstr "Είναι παλιό αρχείο Excel (XLS) ή έχει κωδικό 
 msgid "This is less than one percent. For 15 percent write 15."
 msgstr "Είναι λιγότερο από ένα τοις εκατό. Για 15 τοις εκατό γράψτε 15."
 
+msgid "This is longer than an Excel cell can hold. Change it on the product's page."
+msgstr "Είναι μεγαλύτερο από όσο χωράει ένα κελί του Excel. Αλλάξτε το στη σελίδα του προϊόντος."
+
 msgid "This is not a number."
 msgstr "Δεν είναι αριθμός."
 
 msgid "This is not an Excel (XLSX) or a CSV file."
 msgstr "Δεν είναι αρχείο Excel (XLSX) ή CSV."
 
+#, python-format
+msgid "This is read as %(read)s and not as %(other)s."
+msgstr "Διαβάζεται ως %(read)s και όχι ως %(other)s."
+
 msgid "This is the external reference of another product than the one with this SKU."
 msgstr "Αυτή είναι η εξωτερική αναφορά άλλου προϊόντος από εκείνο με αυτό το SKU."
+
+msgid "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
+msgstr "Τόσο κοστίζει τώρα το προϊόν με ΦΠΑ, ενώ αυτή η στήλη είναι χωρίς ΦΠΑ. Η τιμή με ΦΠΑ μπαίνει στην price_gross."
 
 msgid "This kind of document has no settings of its own."
 msgstr "Αυτό το είδος εγγράφου δεν έχει δικές του ρυθμίσεις."
@@ -19271,6 +19340,9 @@ msgstr "Αυτή η λίστα δεν δέχεται αυτό το φίλτρο.
 
 msgid "This locker has no compartment for your order's size. Choose another one."
 msgstr "Αυτό το locker δεν έχει θυρίδα για το μέγεθος της παραγγελίας σας. Διαλέξτε άλλο."
+
+msgid "This looks like a date. A spreadsheet makes one of a code such as 10-12."
+msgstr "Μοιάζει με ημερομηνία. Ένα υπολογιστικό φύλλο κάνει ημερομηνία έναν κωδικό όπως το 10-12."
 
 msgid "This looks like a postcode. Enter the street number here and the postcode in the postcode field."
 msgstr "Αυτό μοιάζει με ταχυδρομικό κώδικα. Εισαγάγετε εδώ τον αριθμό οδού και τον ταχυδρομικό κώδικα στο αντίστοιχο πεδίο."
@@ -19523,6 +19595,9 @@ msgstr "Αυτός ο χρήστης έχει ήδη προφίλ συντάκτ
 
 msgid "This value is not valid here."
 msgstr "Αυτή η τιμή δεν είναι έγκυρη εδώ."
+
+msgid "This was empty, and a file cannot empty it. It stays as it is."
+msgstr "Ήταν κενό, και ένα αρχείο δεν μπορεί να το αδειάσει. Μένει όπως είναι."
 
 msgid "Three"
 msgstr "Τρία"
@@ -21103,8 +21178,8 @@ msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλ
 msgid "What to do"
 msgstr "Τι να κάνετε"
 
-msgid "What was applied before stays. Upload the file again for the rest."
-msgstr "Ό,τι εφαρμόστηκε πριν, μένει. Ανεβάστε ξανά το αρχείο για τα υπόλοιπα."
+msgid "What was applied before stays."
+msgstr "Ό,τι εφαρμόστηκε πριν, μένει."
 
 msgid "What was to be refunded when the statement was sent."
 msgstr "Το ποσό προς επιστροφή όταν στάλθηκε η δήλωση."
@@ -21603,6 +21678,9 @@ msgstr "Γράψτε κάθε χαρακτηριστικό όπως Χρώμα: 
 
 msgid "Write it without a mark for thousands and with two decimals: 1.250 can be 1250 or 1,25."
 msgstr "Γράψτε το χωρίς σημείο χιλιάδων και με δύο δεκαδικά: το 1.250 μπορεί να είναι 1250 ή 1,25."
+
+msgid "Write it without a mark for thousands: 2.000 can be 2000 or 2."
+msgstr "Γράψτε το χωρίς διαχωριστικό χιλιάδων: το 2.000 μπορεί να είναι 2000 ή 2."
 
 msgid "Write the name in this language too: the product has none."
 msgstr "Γράψτε και το όνομα σε αυτή τη γλώσσα: το προϊόν δεν έχει."
@@ -24708,6 +24786,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "What Is Microlearning"
 #~ msgstr "Τι είναι η μικρομάθηση"
+
+#~ msgid "What was applied before stays. Upload the file again for the rest."
+#~ msgstr "Ό,τι εφαρμόστηκε πριν, μένει. Ανεβάστε ξανά το αρχείο για τα υπόλοιπα."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "Πότε σταματά να λειτουργεί ο σύνδεσμος λήψης."

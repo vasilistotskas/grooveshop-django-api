@@ -482,6 +482,12 @@ msgstr[0] "%(counter)s product was changed."
 msgstr[1] "%(counter)s products were changed."
 
 #, python-format
+msgid "%(counter)s product was not changed, or not in full. Import this file to go on with it."
+msgid_plural "%(counter)s products were not changed, or not in full. Import this file to go on with them."
+msgstr[0] "%(counter)s product was not changed, or not in full. Import this file to go on with it."
+msgstr[1] "%(counter)s products were not changed, or not in full. Import this file to go on with them."
+
+#, python-format
 msgid "%(counter)s product. You can download the file until %(until)s."
 msgid_plural "%(counter)s products. You can download the file until %(until)s."
 msgstr[0] "%(counter)s product. You can download the file until %(until)s."
@@ -1297,6 +1303,10 @@ msgstr "A shipping provider is required for locker / pickup-point delivery."
 
 msgid "A signed-in session is required."
 msgstr "A signed-in session is required."
+
+#, python-format
+msgid "A spreadsheet took this code for a number. It is left as it is: %(code)s."
+msgstr "A spreadsheet took this code for a number. It is left as it is: %(code)s."
 
 #, python-format
 msgid "A store can have at most %(limit)d redirects."
@@ -2287,6 +2297,10 @@ msgstr "Anonymous"
 
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Another import is being checked or applied. Try again when it has ended."
+
+#, python-format
+msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
+msgstr "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 
 msgid "Another product has this SKU, reference or address now."
 msgstr "Another product has this SKU, reference or address now."
@@ -5456,14 +5470,20 @@ msgstr "Download the carrier label PDF for an order"
 msgid "Download the receipt PDF"
 msgstr "Download the receipt PDF"
 
-msgid "Download the rows with their problems"
-msgstr "Download the rows with their problems"
+msgid "Download the rows with errors"
+msgstr "Download the rows with errors"
 
 msgid "Download the specimen receipt PDF"
 msgstr "Download the specimen receipt PDF"
 
+msgid "Download the values from before"
+msgstr "Download the values from before"
+
 msgid "Download voucher PDFs (zip)"
 msgstr "Download voucher PDFs (zip)"
+
+msgid "Download what was not applied"
+msgstr "Download what was not applied"
 
 msgid "Download your export"
 msgstr "Download your export"
@@ -6314,6 +6334,9 @@ msgstr "File Size (bytes)"
 #, python-format
 msgid "File size: %(size)s KB"
 msgstr "File size: %(size)s KB"
+
+msgid "Files"
+msgstr "Files"
 
 msgid "Files are deleted after 7 days. Export the products again."
 msgstr "Files are deleted after 7 days. Export the products again."
@@ -8932,6 +8955,10 @@ msgstr "Import prices"
 msgid "Import products from a file"
 msgstr "Import products from a file"
 
+#, python-format
+msgid "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
+msgstr "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
+
 #, python-brace-format
 msgid "Imported: {created} created, {updated} updated."
 msgstr "Imported: {created} created, {updated} updated."
@@ -9556,6 +9583,9 @@ msgstr "Leave unchecked if you do not know the numbers yet."
 
 msgid "Ledger"
 msgstr "Ledger"
+
+msgid "Left as they were"
+msgstr "Left as they were"
 
 msgid "Left the store"
 msgstr "Left the store"
@@ -10890,6 +10920,9 @@ msgstr "No author"
 msgid "No business profile yet."
 msgstr "No business profile yet."
 
+msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back."
+msgstr "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back."
+
 msgid "No carrier shipment found for this order."
 msgstr "No carrier shipment found for this order."
 
@@ -11568,6 +11601,9 @@ msgstr "Only store staff may perform this action."
 
 msgid "Only the agent gateway can name an agent checkout."
 msgstr "Only the agent gateway can name an agent checkout."
+
+msgid "Only those rows, with what is wrong in each. Correct them and import the file: the other rows are not in it."
+msgstr "Only those rows, with what is wrong in each. Correct them and import the file: the other rows are not in it."
 
 msgid "Only used when target scope is 'Specific categories'; subcategories are included automatically"
 msgstr "Only used when target scope is 'Specific categories'; subcategories are included automatically"
@@ -13264,6 +13300,9 @@ msgstr "Price with VAT"
 
 msgid "Price with VAT, without discount"
 msgstr "Price with VAT, without discount"
+
+msgid "Price without VAT"
+msgstr "Price without VAT"
 
 msgid "Price-drop Alerts Enabled"
 msgstr "Price-drop Alerts Enabled"
@@ -16303,11 +16342,17 @@ msgstr "Someone else changed this document since you opened it."
 msgid "Someone, most likely you, just asked to subscribe this address to %(topic_name)s. It is already subscribed, so there is nothing more to do."
 msgstr "Someone, most likely you, just asked to subscribe this address to %(topic_name)s. It is already subscribed, so there is nothing more to do."
 
-msgid "Something else was changing the product. Upload its row again."
-msgstr "Something else was changing the product. Upload its row again."
+msgid "Something else was changing the product."
+msgstr "Something else was changing the product."
+
+msgid "Something went wrong and the import ended."
+msgstr "Something went wrong and the import ended."
 
 msgid "Something went wrong while the file was written."
 msgstr "Something went wrong while the file was written."
+
+msgid "Something went wrong with this product."
+msgstr "Something went wrong with this product."
 
 msgid "Sort Order"
 msgstr "Sort Order"
@@ -17410,6 +17455,10 @@ msgstr "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. 
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "The VAT on the invoice, kept for your accountant."
 
+#, python-format
+msgid "The VAT rate changes and the price without VAT stays, so the price with VAT becomes %(shown)s and not %(given)s."
+msgstr "The VAT rate changes and the price without VAT stays, so the price with VAT becomes %(shown)s and not %(given)s."
+
 msgid "The VAT rate, for example 24. The Lists sheet has your rates."
 msgstr "The VAT rate, for example 24. The Lists sheet has your rates."
 
@@ -17614,6 +17663,9 @@ msgstr "The code myDATA last answered instead of closing the movement. 827 and 8
 msgid "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
 msgstr "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
 
+msgid "The column price is without VAT, and price_gross is with VAT. Change one of them."
+msgstr "The column price is without VAT, and price_gross is with VAT. Change one of them."
+
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 
@@ -17788,6 +17840,9 @@ msgstr "The file cannot be read. Open it in your spreadsheet, save it again as X
 msgid "The file changes nothing."
 msgstr "The file changes nothing."
 
+msgid "The file does not say how its letters are written, so it was read as Greek (Windows-1253). If letters look wrong in the changes, save it as XLSX and upload that."
+msgstr "The file does not say how its letters are written, so it was read as Greek (Windows-1253). If letters look wrong in the changes, save it as XLSX and upload that."
+
 #, python-format
 msgid "The file has %(counter)s product. You can download it from the admin until %(until)s."
 msgid_plural "The file has %(counter)s products. You can download it from the admin until %(until)s."
@@ -17801,6 +17856,10 @@ msgstr "The file has more than %(limit)d columns."
 #, python-format
 msgid "The file has more than %(limit)d products. Upload it in parts."
 msgstr "The file has more than %(limit)d products. Upload it in parts."
+
+#, python-format
+msgid "The file has more than one sheet. Only the first is read: %(name)s."
+msgstr "The file has more than one sheet. Only the first is read: %(name)s."
 
 msgid "The file has no column that can be imported yet."
 msgstr "The file has no column that can be imported yet."
@@ -18734,11 +18793,11 @@ msgstr "The signed-in shopper's code, the link to share and what it has earned. 
 msgid "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 msgstr "The signing secret of the webhook endpoint in this store's own Resend team, used to verify the delivery events it sends. Secret. Empty for a store on the platform's team."
 
-msgid "The spreadsheet removed the zeros this code starts with. It is left as it is."
-msgstr "The spreadsheet removed the zeros this code starts with. It is left as it is."
-
 msgid "The spreadsheet shortened this code. Format the cell as text and write the whole code again."
 msgstr "The spreadsheet shortened this code. Format the cell as text and write the whole code again."
+
+msgid "The spreadsheet shortened this number, so its last digits may be gone. Write it whole."
+msgstr "The spreadsheet shortened this number, so its last digits may be gone. Write it whole."
 
 msgid "The spreadsheet turned this into a date. Format the cell as text and write it again."
 msgstr "The spreadsheet turned this into a date. Format the cell as text and write it again."
@@ -19247,14 +19306,24 @@ msgstr "This is an old Excel file (XLS) or one with a password. Save it as XLSX 
 msgid "This is less than one percent. For 15 percent write 15."
 msgstr "This is less than one percent. For 15 percent write 15."
 
+msgid "This is longer than an Excel cell can hold. Change it on the product's page."
+msgstr "This is longer than an Excel cell can hold. Change it on the product's page."
+
 msgid "This is not a number."
 msgstr "This is not a number."
 
 msgid "This is not an Excel (XLSX) or a CSV file."
 msgstr "This is not an Excel (XLSX) or a CSV file."
 
+#, python-format
+msgid "This is read as %(read)s and not as %(other)s."
+msgstr "This is read as %(read)s and not as %(other)s."
+
 msgid "This is the external reference of another product than the one with this SKU."
 msgstr "This is the external reference of another product than the one with this SKU."
+
+msgid "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
+msgstr "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 
 msgid "This kind of document has no settings of its own."
 msgstr "This kind of document has no settings of its own."
@@ -19267,6 +19336,9 @@ msgstr "This list does not take that filter."
 
 msgid "This locker has no compartment for your order's size. Choose another one."
 msgstr "This locker has no compartment for your order's size. Choose another one."
+
+msgid "This looks like a date. A spreadsheet makes one of a code such as 10-12."
+msgstr "This looks like a date. A spreadsheet makes one of a code such as 10-12."
 
 msgid "This looks like a postcode. Enter the street number here and the postcode in the postcode field."
 msgstr "This looks like a postcode. Enter the street number here and the postcode in the postcode field."
@@ -19519,6 +19591,9 @@ msgstr "This user already has an author profile."
 
 msgid "This value is not valid here."
 msgstr "This value is not valid here."
+
+msgid "This was empty, and a file cannot empty it. It stays as it is."
+msgstr "This was empty, and a file cannot empty it. It stays as it is."
 
 msgid "Three"
 msgstr "Three"
@@ -21099,8 +21174,8 @@ msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ..
 msgid "What to do"
 msgstr "What to do"
 
-msgid "What was applied before stays. Upload the file again for the rest."
-msgstr "What was applied before stays. Upload the file again for the rest."
+msgid "What was applied before stays."
+msgstr "What was applied before stays."
 
 msgid "What was to be refunded when the statement was sent."
 msgstr "What was to be refunded when the statement was sent."
@@ -21599,6 +21674,9 @@ msgstr "Write each attribute as Colour: Red | Blue."
 
 msgid "Write it without a mark for thousands and with two decimals: 1.250 can be 1250 or 1,25."
 msgstr "Write it without a mark for thousands and with two decimals: 1.250 can be 1250 or 1,25."
+
+msgid "Write it without a mark for thousands: 2.000 can be 2000 or 2."
+msgstr "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 
 msgid "Write the name in this language too: the product has none."
 msgstr "Write the name in this language too: the product has none."
@@ -23950,6 +24028,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "What Is Microlearning"
 #~ msgstr "What Is Microlearning"
+
+#~ msgid "What was applied before stays. Upload the file again for the rest."
+#~ msgstr "What was applied before stays. Upload the file again for the rest."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "When the download link stops working."

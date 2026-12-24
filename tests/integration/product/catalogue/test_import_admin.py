@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import io
+from decimal import Decimal
 from unittest import mock
 
 import pytest
+from django.contrib.admin import site
+from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from openpyxl import load_workbook
 
+from product.catalogue import imports
 from product.factories.product import ProductFactory
 from product.models import CatalogueImport, CatalogueJob, Product
 from product.tasks import apply_catalogue_import, check_catalogue_import
@@ -20,8 +25,13 @@ from tests.integration.product.catalogue.test_admin import (
     client_of,
     messages_of,
 )
-from tests.integration.product.catalogue.uploads import csv_file, uploaded
+from tests.integration.product.catalogue.uploads import (
+    apply_all,
+    csv_file,
+    uploaded,
+)
 from tests.utils.staff import store_staff
+from vat.models import Vat
 
 
 @pytest.fixture
@@ -206,6 +216,82 @@ class TestThePreview:
             as_admin.get(page(this))
         )
 
+    def test_a_price_is_shown_without_and_with_vat(self, as_admin, owner):
+        vat, _created = Vat.objects.get_or_create(value=Decimal("24.0"))
+        ProductFactory(sku="cup", price=10, discount_percent=0, vat=vat)
+        this = uploaded(owner, csv_file(["sku", "price"], ["cup", 24]))
+
+        [row] = as_admin.get(page(this)).context["rows"]
+
+        assert row["changes"] == [
+            {
+                "heading": "Price without VAT",
+                "before": "10.00",
+                "after": "24.00",
+            },
+            {"heading": "Price with VAT", "before": "12.40", "after": "29.76"},
+        ]
+
+    def test_it_says_that_no_button_takes_it_back(self, as_admin, owner, mug):
+        this = uploaded(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
+
+        shown = text(as_admin.get(page(this)))
+
+        before_apply = shown.split(page(this, "apply"))[0]
+        assert "No button takes an import back." in before_apply
+
+
+class TestWhatIsOfferedOnceApplied:
+    def names(self, client, this: CatalogueImport) -> set[str]:
+        shown = text(client.get(page(this)))
+        offered = {
+            name
+            for name in ("report", "before", "not_applied")
+            if page(this, name) in shown
+        }
+        answered = {
+            name
+            for name in ("report", "before", "not_applied")
+            if client.get(page(this, name)).status_code == 200
+        }
+        assert offered == answered
+        return offered
+
+    def test_nothing_before(self, as_admin, owner, mug):
+        this = uploaded(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
+
+        assert self.names(as_admin, this) == set()
+
+    def test_the_values_from_before(self, as_admin, owner, mug):
+        this = uploaded(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
+        this = apply_all(this, owner)
+
+        assert self.names(as_admin, this) == {"before"}
+        response = as_admin.get(page(this, "before"))
+        sheet = load_workbook(io.BytesIO(b"".join(response.streaming_content)))
+        assert sheet["Products"]["C2"].value == "#CLEAR"
+
+        CatalogueJob.objects.filter(pk=this.job_id).update(
+            expires_at=timezone.now()
+        )
+        imports.purge()
+        assert self.names(as_admin, this) == set()
+
+    def test_what_was_not_applied(self, as_admin, owner, mug):
+        this = uploaded(
+            owner, csv_file(["sku", "mpn"], ["mug", "M"], ["nope", "M"])
+        )
+        imports.start_applying(
+            this.job_id, owner, skip_errors=True, may_set_cost=False
+        )
+        assert self.names(as_admin, this) == {"report"}
+        imports.stop(this.job_id)
+
+        assert self.names(as_admin, this) == {"report", "not_applied"}
+        assert "1 product was not changed, or not in full." in text(
+            as_admin.get(page(this))
+        )
+
 
 class TestTheButtons:
     @pytest.fixture
@@ -253,31 +339,36 @@ class TestTheButtons:
 
         assert self.status(this) == "STOPPED"
 
-    def test_the_report_is_the_file_with_what_is_wrong(self, as_admin, this):
+    def test_the_report_is_the_rows_with_what_is_wrong(self, as_admin, this):
         response = as_admin.get(page(this, "report"))
 
         content = io.BytesIO(b"".join(response.streaming_content))
         sheet = load_workbook(content)["Products"]
         assert [list(row) for row in sheet.iter_rows(values_only=True)] == [
             ["problem", "sku", "mpn"],
-            [None, "mug", "M"],
             ["sku: No product has this SKU.", "nope", "M"],
         ]
 
     def test_the_corrected_report_can_be_uploaded(self, owner, this):
         workbook = load_workbook(this.report.open("rb"))
-        workbook["Products"]["B3"] = "cup"
+        workbook["Products"]["B2"] = "cup"
         content = io.BytesIO()
         workbook.save(content)
         ProductFactory(sku="cup", mpn="")
 
         again = uploaded(owner, content.getvalue())
 
-        assert (again.to_update, again.with_errors) == (2, 0)
+        assert (again.rows_total, again.to_update) == (1, 1)
         assert again.notices == []
 
 
 class TestWhoMay:
+    def test_the_release_that_brings_the_permission_passes_its_checks(self):
+        """They run before the migration that creates it."""
+        Permission.objects.filter(codename="import_catalogue").delete()
+
+        assert site.get_model_admin(Product).check() == []
+
     @pytest.fixture
     def this(self, owner, mug) -> CatalogueImport:
         return uploaded(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
@@ -288,15 +379,18 @@ class TestWhoMay:
             upload(as_staff, b"sku;mpn\nmug;M\n").status_code,
             as_staff.get(page(this)).status_code,
             as_staff.get(page(this, "report")).status_code,
+            as_staff.get(page(this, "before")).status_code,
+            as_staff.get(page(this, "not_applied")).status_code,
             as_staff.post(page(this, "apply")).status_code,
             as_staff.post(page(this, "stop")).status_code,
-        ] == [403] * 6
+        ] == [403] * 8
         assert CatalogueJob.objects.get().status == "REVIEW"
 
     def test_an_import_that_is_not_there(self, as_admin):
-        for name in ("report", "apply", "stop"):
+        for name in ("report", "before", "not_applied", "apply", "stop"):
             url = reverse(f"admin:product_cataloguejob_{name}", args=[999])
-            method = as_admin.get if name == "report" else as_admin.post
+            posts = name in ("apply", "stop")
+            method = as_admin.post if posts else as_admin.get
             assert method(url).status_code == 404
 
     def test_the_owners_cost_prices_are_nowhere_for_an_admin(
@@ -304,7 +398,11 @@ class TestWhoMay:
     ):
         this = uploaded(
             owner,
-            csv_file(["sku", "cost_price", "mpn"], ["mug", "3,3333", "M"]),
+            csv_file(
+                ["sku", "cost_price", "mpn"],
+                ["mug", "3,3333", "M"],
+                ["nope", 1, "M"],
+            ),
             may_set_cost=True,
         )
 
@@ -323,6 +421,15 @@ class TestWhoMay:
             "This import changes cost prices, so only an owner can apply it."
         ]
         assert CatalogueJob.objects.get(pk=this.job_id).status == "REVIEW"
+
+        apply_all(this, owner, skip_errors=True)
+
+        assert "Download" not in text(as_admin.get(page(this)))
+        assert "Download the values from before" in text(
+            as_owner.get(page(this))
+        )
+        assert as_admin.get(page(this, "before")).status_code == 403
+        assert as_admin.get(page(this, "not_applied")).status_code == 403
 
     def test_an_admins_own_file_leaves_the_cost_prices_out_of_the_report(
         self, as_admin, mug, tenant

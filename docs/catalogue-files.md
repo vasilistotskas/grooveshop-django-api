@@ -16,9 +16,10 @@ pictures, is django#1251 and the parts after it.
 | `src/product/catalogue/checking.py` | what a row would change and what is wrong with it |
 | `src/product/catalogue/changes.py` | the one writer of a product's changes |
 | `src/product/catalogue/imports.py` | the life of an import |
+| `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
-| `src/product/admin/catalogue_import.py` | the import's page: the preview, Apply, Stop, the report |
+| `src/product/admin/catalogue_import.py` | the import's page: the preview, Apply, Stop, the downloads |
 
 ## The columns
 
@@ -116,7 +117,8 @@ a button on that page.
    constraint on `CatalogueImport.is_busy`.
 2. **Check** (`check_catalogue_import`): reads the file 500 rows at a time and
    writes a `CatalogueImportRow` for each: the product, UPDATE, UNCHANGED or
-   ERROR, the changes and the problems. No product is written. It ends in REVIEW,
+   ERROR, the changes and the problems. A price is shown without VAT, as it is
+   stored, with the price with VAT under it. No product is written. It ends in REVIEW,
    or in FAILED with the reason when the whole file is refused.
 3. **Apply** (`imports.start_applying`, from the page): refused while there are
    errors, unless "Skip the rows with errors" is ticked.
@@ -124,12 +126,37 @@ a button on that page.
    row is one short transaction, so a checkout never waits for a file. What is
    done is on the rows: a worker that died, a message delivered twice or a deploy
    in the middle goes on at the first row that is not.
+   The products of a chunk whose worker died are indexed for the search by the
+   next one: the job's `done` is only counted once a chunk's documents are queued.
    `resume_catalogue_imports` (every five minutes) queues again an import that
    did not move for `STALLED_AFTER`, and ends it after `MAX_RESUMES` times.
-5. **Stop** ends it between two chunks. What was applied stays.
+   A row that fails, whatever the reason, fails alone; a product another
+   transaction holds is waited for `LOCK_WAIT_MS`. Only what is not about the row
+   (the database, the broker, the task's time limit) stops the chunk.
+5. **Stop** ends it after the product it is at: it waits for that row, and each row
+   asks first whether the import still goes on. What was applied stays.
 
-The file, its report and its rows go after 7 days (`imports.purge`); the job and
-its counts stay.
+The file, its report and its rows go 7 days after the upload, or after Apply
+(`imports.purge`); the job and its counts stay.
+
+### What it gives back
+
+No button takes an import back, and importing the original export does not do it: a
+`stock` that equals its `stock_exported` and an empty cell change nothing. The rows
+hold what each value was, so once an import has ended its page offers, as XLSX files
+of the import's own columns:
+
+- **the values from before** (`write_before`): only what the import wrote, with
+  `#CLEAR` for what was empty and the stock it set as `stock_exported`, so a sale
+  since then is warned of. A name that was empty, or a text longer than an Excel
+  cell holds, cannot be put back by a file: the `problem` column says so.
+- **what was not applied** (`write_not_applied`): the rows left when it was stopped
+  or failed, those that failed, and the columns someone had changed meanwhile.
+
+The check itself writes **the rows with errors** (`write_errors`), as they were
+uploaded. None of the three has a row that was applied and needs nothing: importing
+that again would set its stock over the sales since. A cell whose value the
+spreadsheet lost (a date, a formula without a result) is empty in it.
 
 ### The file
 
@@ -137,9 +164,17 @@ XLSX (the Products sheet, else the first one) or CSV. A CSV is read by its
 byte-order mark, else as UTF-8, else as cp1253, which is what a Greek Excel
 saves; its separator is the one of `;`, `,` and tab that gives the most known
 columns. Limits: `CATALOGUE_IMPORT_MAX_BYTES`, `_MAX_UNPACKED_BYTES`, `_MAX_ROWS`,
-`_MAX_COLUMNS`. The page names the columns that are not known or not imported
+`_MAX_COLUMNS`, and two for the memory of the worker all stores share. Parsed XML
+takes up to twenty times its size, so what is parsed in one piece (the formats, one
+row, one text) can be `_MAX_PART_BYTES`, and the texts of the cells, held while the
+file is read, `_MAX_STRINGS_BYTES`. `reading._Archive` applies them where openpyxl
+reads, whatever the parts are called. Measured in a process of its own: 20,000
+products with every text, as Excel saves them, take 94 MB; the worst file that
+passes takes about 190 MB. The page names the columns that are not known or not imported
 yet, a file that another store exported (from its `_meta`; a CSV has none), and a
-file that was applied already within a week.
+file that was applied already within a week. It also says what was taken for
+granted: that a file without a Products sheet has more than one, and that a CSV was
+read as cp1253, which is what any other old encoding would be read as too.
 
 ### What a row means
 
@@ -148,14 +183,21 @@ file that was applied already within a week.
   errors. A SKU is never changed.
 - A missing column and an empty cell change nothing. `#CLEAR` empties what may be
   empty.
-- What a spreadsheet does to a cell is an error and never a guess: a code cut to
-  `5,2E+12`, a number turned into a date, a formula without a saved result, a
-  `#N/A`, a text of exactly 32,767 characters. A code that only lost the zeros at
-  its start is left as it is, with a warning.
-- `12,50` and `12.50` are the same. A price written `1.250` is an error: it can be
-  1250 or 1.25.
+- **A cell that can mean two things is an error or a warning, never a guess.**
+  Errors: a code cut to `5,2E+12` (unless a product has exactly that code; `2E10` is
+  always a code, as every spreadsheet writes the `+`), a number turned into a date, a
+  formula without a saved result, a `#N/A`, a text of exactly 32,767 characters.
+- A code that is what a spreadsheet makes of the product's own when it takes it for a
+  number (`123` for `00123`, `20000000000` for `2E10`) is left as it is, with a
+  warning. A code that looks like a date (`10-Dec`) gets a warning too, and so does a row that
+  goes by `123` when another product has `00123`.
+- `12,50` and `12.50` are the same. A price, a stock or another whole number written
+  `1.250` as a text is an error: it can be 1250 or 1.25. A size or a weight can have
+  three decimals, so there the row says how it was read.
 - `price_gross` becomes the price at the row's VAT rate. One still as it was
-  exported says nothing, so a file with both columns can be edited in either.
+  exported says nothing, so a file with both columns can be edited in either. Told
+  are a `price` that is the product's price with VAT, and a new VAT rate beside the
+  old price with VAT.
 - A `stock` that equals its `stock_exported` is left alone, whatever was sold
   since. One changed on both sides is set, with a warning.
 - The model's own rules hold (`Product.clean`, the fields' validators,
@@ -181,4 +223,4 @@ only a holder can then download it. No address serves a file but
 `product.import_catalogue` (ADMIN and OWNER) uploads, sees and applies an import.
 The cost prices in a file are read only when a holder of
 `product.manage_cost_price` uploads it. Someone else sees that there are some, not
-what they are, and can neither download the report nor apply the import.
+what they are, and can neither download the import's files nor apply it.

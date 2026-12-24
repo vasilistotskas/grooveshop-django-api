@@ -11,11 +11,11 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import date, time, timedelta
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Context, Decimal
 from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db.models import F, Func, Q, Value
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -29,6 +29,7 @@ from product.catalogue.changes import (
     Field,
     Stored,
     put,
+    stored,
 )
 from product.catalogue.columns import COLUMNS, price_with_vat
 from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
@@ -56,7 +57,24 @@ _CENT = Decimal("0.01")
 _TOO_MUCH = Decimal(10) ** 9
 #: What a spreadsheet's own arithmetic adds to a number.
 _NOISE = Decimal("0.000001")
-_SHORTENED = re.compile(r"\d(?:[.,]\d+)?E\+?\d+", re.IGNORECASE)
+#: A long code as every spreadsheet shows it. They all write the ``+``, so
+#: ``2E10`` is a code of its own.
+_SHORTENED = re.compile(r"\d(?:[.,]\d+)?E\+\d+", re.IGNORECASE)
+#: A code that a spreadsheet takes for a number, and how it keeps one.
+_NUMBER = re.compile(
+    r"\d+(?:[.,]\d+)?(?:E[+-]?\d{1,2})?", re.IGNORECASE | re.ASCII
+)
+_KEPT = Context(prec=15, rounding=ROUND_DOWN)
+_MONTH = (
+    "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|"
+    "ιαν|φεβ|μαρ|απρ|μα[ιϊΐ]|μάι|ιουν|ιουλ|αυγ|σεπτ?|οκτ|νοε|δεκ"
+)
+#: What a spreadsheet shows for a code like 10-12, once it is a date.
+_DATE = re.compile(
+    rf"\d{{1,2}}[-/ ](?:{_MONTH})(?:[-/ ]\d{{2,4}})?|(?:{_MONTH})[-/ ]\d{{2}}"
+    r"|\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}(?: 00:00:00)?",
+    re.IGNORECASE,
+)
 #: How Excel shows a cell it could not work out, in English and in Greek.
 _CELL_FAILURES = frozenset(
     {
@@ -81,6 +99,12 @@ _CELL_FAILURES = frozenset(
 )
 
 
+SHORTENED_CODE = _(
+    "The spreadsheet shortened this code. Format the cell as text and write "
+    "the whole code again."
+)
+
+
 @dataclass(frozen=True)
 class Problem:
     #: The column it is about; ``""`` for the row.
@@ -101,6 +125,10 @@ class Checked:
     problems: list[Problem] = field(default_factory=list)
     #: Whether the change can send a price-drop or back-in-stock alert.
     alerts: bool = False
+    #: The price with VAT as it was and as it would be, when it is touched.
+    with_vat: tuple[Stored, Stored] | None = None
+    #: The columns whose number may have a mark for thousands.
+    unsure: set[str] = field(default_factory=set)
 
     def error(self, column: str, text: StrOrPromise) -> None:
         self.problems.append(Problem(column, str(text), blocks=True))
@@ -155,15 +183,6 @@ class Checker:
             why = _("The cell shows a spreadsheet error, not a value.")
         elif (
             isinstance(cell, str)
-            and KINDS[key] is cells.CODE
-            and _SHORTENED.fullmatch(cell.strip())
-        ):
-            why = _(
-                "The spreadsheet shortened this code. Format the cell as "
-                "text and write the whole code again."
-            )
-        elif (
-            isinstance(cell, str)
             and KINDS[key] is cells.TEXT
             and utf16_length(cell) == XLSX_CELL_LENGTH
         ):
@@ -190,7 +209,7 @@ class Checker:
         for key, cell in zip(self._keys, line, strict=False):
             if key not in READ:
                 continue
-            if isinstance(cell, str) and cell.strip() == CLEAR:
+            if isinstance(cell, str) and cell.strip().upper() == CLEAR:
                 values[key] = CLEAR
                 continue
             try:
@@ -199,6 +218,8 @@ class Checker:
                 continue
             if value is not None:
                 values[key] = value
+            if KINDS[key] is cells.MEASURE and cells.may_be_thousands(cell):
+                row.unsure.add(key)
         extra = line[len(self._keys) :]
         if any(cell is not None and str(cell).strip() for cell in extra):
             row.error(
@@ -269,7 +290,9 @@ class Checker:
         if sku and by_sku is None:
             row.error(
                 SKU,
-                _(
+                SHORTENED_CODE
+                if _SHORTENED.fullmatch(sku)
+                else _(
                     "No product has this SKU. A spreadsheet may have removed "
                     "zeros from its start."
                 )
@@ -290,7 +313,9 @@ class Checker:
         if product is None:
             row.error(
                 "",
-                _("No product has this external reference.")
+                SHORTENED_CODE
+                if reference and _SHORTENED.fullmatch(reference)
+                else _("No product has this external reference.")
                 if reference not in (None, CLEAR)
                 else _("The row has no SKU and no external reference."),
             )
@@ -318,14 +343,9 @@ class Checker:
                 # Our CSV saved again as another kind of file keeps the
                 # apostrophe that kept a formula a text.
                 return
-            if spec.kind is cells.CODE and value == now.lstrip("0"):
-                row.warning(
-                    spec.key,
-                    _(
-                        "The spreadsheet removed the zeros this code starts "
-                        "with. It is left as it is."
-                    ),
-                )
+            if spec.kind is cells.CODE and not self._is_code(
+                row, spec, now, value
+            ):
                 return
         if spec.kind is cells.MONEY and value is not None:
             value = self._cents(row, spec.key, value)
@@ -336,7 +356,43 @@ class Checker:
             return
         if not self._is_valid(row, spec, value):
             return
+        if spec.key in row.unsure:
+            row.warning(
+                spec.key,
+                _("This is read as %(read)s and not as %(other)s.")
+                % {
+                    "read": number_format(value),
+                    "other": number_format(cells.NUMBER.read(value * 1000)),
+                },
+            )
         row.changes[spec.key] = (spec.stored(now), spec.stored(value))
+
+    @staticmethod
+    def _is_code(row: Checked, spec: Field, now: str, value: str) -> bool:
+        """Whether *value* is a new code and not what a spreadsheet made of
+        one. Says so on *row* when it is not, or may not be."""
+        if value.replace(",", ".") == _as_a_number(now):
+            row.warning(
+                spec.key,
+                _(
+                    "A spreadsheet took this code for a number. It is left "
+                    "as it is: %(code)s."
+                )
+                % {"code": now},
+            )
+            return False
+        if _SHORTENED.fullmatch(value):
+            row.error(spec.key, SHORTENED_CODE)
+            return False
+        if _DATE.fullmatch(value):
+            row.warning(
+                spec.key,
+                _(
+                    "This looks like a date. A spreadsheet makes one of a "
+                    "code such as 10-12."
+                ),
+            )
+        return True
 
     def _cents(self, row: Checked, key: str, value: Decimal) -> Decimal:
         rounded = value.quantize(_CENT, rounding=ROUND_HALF_UP)
@@ -377,22 +433,46 @@ class Checker:
     ) -> None:
         """Turn a price with VAT that was changed into the price."""
         gross = values.pop(GROSS, None)
-        if gross is None:
-            return
         if gross == CLEAR:
             row.error(GROSS, _("This cannot be emptied."))
             return
-        gross = self._cents(row, GROSS, gross)
-        net = values.get(PRICE)
-        if gross == cells.MONEY.read(
+        if gross is not None:
+            gross = self._cents(row, GROSS, gross)
+        net, now = values.get(PRICE), FIELDS[PRICE].of(product)
+        gross_now = cells.MONEY.read(
             price_with_vat(product.price.amount, product.vat.value)
-        ):
-            # As exported: only the price beside it can say something.
-            return
+        )
         rate = values.get("vat", product.vat.value)
+        if gross in (None, gross_now):
+            # As exported: only the price beside it can say something.
+            if net == gross_now != now:
+                row.warning(
+                    PRICE,
+                    _(
+                        "This is what the product costs with VAT now, and "
+                        "this column is without VAT. A price with VAT goes "
+                        "in price_gross."
+                    ),
+                )
+            if gross is not None and net in (None, now) and rate in self._rates:
+                shown = price_with_vat(now, rate)
+                if shown != gross:
+                    row.warning(
+                        GROSS,
+                        _(
+                            "The VAT rate changes and the price without VAT "
+                            "stays, so the price with VAT becomes %(shown)s "
+                            "and not %(given)s."
+                        )
+                        % {
+                            "shown": number_format(shown, 2),
+                            "given": number_format(gross, 2),
+                        },
+                    )
+            return
         if rate == CLEAR:
             return
-        if net is not None and net != FIELDS[PRICE].of(product):
+        if net is not None and net != now:
             if net == CLEAR or price_with_vat(net, rate) != gross:
                 row.error(
                     GROSS,
@@ -445,6 +525,26 @@ class Checker:
                 STOCK,
                 _("Open checkouts hold %(held)s of this product.")
                 % {"held": held},
+            )
+
+    def _zeros(
+        self,
+        row: Checked,
+        values: dict[str, Any],
+        longer: dict[str, dict[str, str]],
+    ) -> None:
+        """Say when another product has the code the row goes by with zeros
+        before it: a spreadsheet may have taken them away."""
+        code = SKU if values.get(SKU) else REFERENCE
+        other = longer[code].get(values[code])
+        if other is not None and row.changes:
+            row.warning(
+                code,
+                _(
+                    "Another product has the code %(code)s. If a spreadsheet "
+                    "removed its zeros, this row is about that one."
+                )
+                % {"code": other},
             )
 
     def _names(self, row: Checked, product: Product) -> None:
@@ -515,6 +615,10 @@ class Checker:
     ) -> list[Checked]:
         read = [(row, self._values(row, line)) for row, line in _rows(lines)]
         products = self._find(read)
+        longer = {
+            code: _with_zeros(code, [values.get(code) for _row, values in read])
+            for code in CODES
+        }
         changed: list[tuple[Checked, Product]] = []
         seen: set[int] = set()
         for row, values in read:
@@ -524,12 +628,14 @@ class Checker:
             seen.add(row.product_id)
             product = products[row.product_id]
             before = product.final_price.amount
+            gross = price_with_vat(product.price.amount, product.vat.value)
             self._price(row, product, values)
             self._stock(row, product, values)
             for key, value in values.items():
                 if key != SKU:
                     self._change(row, product, FIELDS[key], value)
             self._names(row, product)
+            self._zeros(row, values, longer)
             for key in ("slug", REFERENCE):
                 if (after := row.changes.get(key, (None, None))[1]) is not None:
                     self.given[key, str(after)].append(row.number)
@@ -552,6 +658,12 @@ class Checker:
             was_out = product.stock == 0
             if not row.changes or not self._whole(row, product):
                 continue
+            if not row.changes.keys().isdisjoint((PRICE, "vat")):
+                after = price_with_vat(product.price.amount, product.vat.value)
+                row.with_vat = (
+                    stored(cells.MONEY.write(gross)),
+                    stored(cells.MONEY.write(after)),
+                )
             row.alerts = product.final_price.amount < before or (
                 was_out and product.stock > 0
             )
@@ -564,6 +676,35 @@ def _rows(
     lines: Sequence[tuple[int, Sequence[Any]]],
 ) -> list[tuple[Checked, Sequence[Any]]]:
     return [(Checked(number), line) for number, line in lines]
+
+
+def _as_a_number(code: str) -> str | None:
+    """What is left of *code* in a spreadsheet that takes it for a number:
+    ``00123`` is 123, ``2E10`` is 20000000000, and past fifteen digits there
+    are zeros."""
+    if not _NUMBER.fullmatch(code):
+        return None
+    number = _KEPT.create_decimal(code.replace(",", "."))
+    return f"{number.normalize(_KEPT):f}"
+
+
+def _with_zeros(code: str, given: Iterable[Any]) -> dict[str, str]:
+    """Of the codes *given*, those of digits alone that a product has with
+    zeros before them, and how it has them."""
+    digits = {
+        value
+        for value in given
+        if value and value.isascii() and value.isdigit() and value[0] != "0"
+    }
+    if not digits:
+        return {}
+    return dict(
+        Product.objects.exclude_deleted()
+        .annotate(bare=Func(F(code), Value("0"), function="LTRIM"))
+        .filter(bare__in=digits)
+        .exclude(**{code: F("bare")})
+        .values_list("bare", code)
+    )
 
 
 def taken(values: Iterable[tuple[str, str]]) -> set[tuple[str, str]]:

@@ -30,7 +30,13 @@ ITEM, LEVEL, NAME, GROUP = "|", ">", ":", ";"
 #: The digits a spreadsheet keeps of a number: a longer code has lost its end.
 _DIGITS = 15
 
-_THOUSANDS_OR_DECIMALS = re.compile(r"[+-]?\d{1,3}[.,]\d{3}")
+#: 1.250 is 1250 to one person and 1,25 to another; 0.250 is one number.
+_THOUSANDS_OR_DECIMALS = re.compile(r"[+-]?[1-9]\d{0,2}[.,]\d{3}")
+
+#: A number as a person writes it. ``Decimal`` reads more: ``12_50`` as 1250.
+_WRITTEN = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)", re.ASCII)
+#: A number as a spreadsheet shortens it, its last digits gone.
+_SHORTENED = re.compile(r"[+-]?\d(?:[.,]\d+)?E[+-]?\d+", re.IGNORECASE)
 
 #: A measure is stored as a float of another unit: 7 cm is 0.07 m.
 _MEASURE_PLACES = Decimal("0.000001")
@@ -47,6 +53,10 @@ class CellError(ValueError):
 
 NOT_A_NUMBER = _("This is not a number.")
 TWO_MARKS = _("Write the number with one mark for its decimals, as 12,50.")
+SHORTENED = _(
+    "The spreadsheet shortened this number, so its last digits may be gone. "
+    "Write it whole."
+)
 NOT_WHOLE = _("Write a whole number.")
 NOT_A_FLAG = _("Write 1 for yes or 0 for no.")
 NOT_A_REFERENCE = _("Write a number after #, as #12.")
@@ -55,6 +65,9 @@ TOO_LARGE = _("This number is too large.")
 THOUSANDS_OR_DECIMALS = _(
     "Write it without a mark for thousands and with two decimals: 1.250 can "
     "be 1250 or 1,25."
+)
+THOUSANDS_OR_WHOLE = _(
+    "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 )
 
 
@@ -109,8 +122,12 @@ def _read_number(cell: Cell) -> Decimal | None:
     text = str(cell).strip()
     if not text:
         return None
-    if "," in text and "." in text:
-        raise CellError(TWO_MARKS)
+    if isinstance(cell, str) and not _WRITTEN.fullmatch(text):
+        if "," in text and "." in text:
+            raise CellError(TWO_MARKS)
+        raise CellError(
+            SHORTENED if _SHORTENED.fullmatch(text) else NOT_A_NUMBER
+        )
     try:
         number = Decimal(text.replace(",", "."))
     except InvalidOperation as error:
@@ -125,14 +142,24 @@ def _read_number(cell: Cell) -> Decimal | None:
     return _tidy(number)
 
 
+def may_be_thousands(cell: Any) -> bool:
+    """Whether the mark in *cell* can stand before decimals or thousands. In
+    a number of the spreadsheet's own it cannot."""
+    return isinstance(cell, str) and bool(
+        _THOUSANDS_OR_DECIMALS.fullmatch(cell.strip())
+    )
+
+
 def _read_money(cell: Cell) -> Decimal | None:
-    # No price has three decimals, so in a text this is as likely a thousand.
-    if isinstance(cell, str) and _THOUSANDS_OR_DECIMALS.fullmatch(cell.strip()):
+    # No price has three decimals, so this is as likely a thousand.
+    if may_be_thousands(cell):
         raise CellError(THOUSANDS_OR_DECIMALS)
     return _read_number(cell)
 
 
 def _read_whole(cell: Cell) -> int | None:
+    if may_be_thousands(cell):
+        raise CellError(THOUSANDS_OR_WHOLE)
     number = _read_number(cell)
     if number is None:
         return None

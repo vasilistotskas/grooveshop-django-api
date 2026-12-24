@@ -420,7 +420,9 @@ class StockManager:
 
         product.stock = quantity
         product._change_reason = "StockManager: set_stock"
-        product.save(update_fields=["stock", "updated_at"])
+        # Who the history row names.
+        product.changed_by_id = staff_id(performed_by)
+        product.save(update_fields=["stock", "changed_by_id", "updated_at"])
 
         delta = quantity - stock_before
         StockLog.objects.create(

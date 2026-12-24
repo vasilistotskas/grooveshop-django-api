@@ -15,14 +15,18 @@ from collections.abc import Generator, Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import IO, Any, Self
 from xml.etree.ElementTree import ParseError
 
 from defusedxml.common import DefusedXmlException
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
-from openpyxl import load_workbook
+from openpyxl.cell.text import Text
+from openpyxl.reader.excel import ExcelReader
+from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.xml.constants import SHARED_STRINGS, SHEET_MAIN_NS
+from openpyxl.xml.functions import iterparse
 
 from product.catalogue.columns import COLUMNS, CONTRACT_VERSION
 from product.catalogue.files import (
@@ -39,9 +43,13 @@ _OLE = b"\xd0\xcf\x11\xe0"
 _ZIP = b"PK\x03\x04"
 
 _SEPARATORS = ";,\t"
+#: In one line of a CSV, a description of a product included.
+_MOST_SEPARATORS = 100_000
 #: The rows a sheet can have (Excel's own limit): a file that names a later
 #: one would be read for ever.
 _LAST_ROW = 1_048_576
+
+_STRING = f"{{{SHEET_MAIN_NS}}}si"
 
 #: What reading a damaged XLSX raises, in openpyxl and below it.
 _DAMAGED = (
@@ -81,6 +89,13 @@ _UNREADABLE = _(
     "XLSX and upload that."
 )
 
+_TOO_LARGE = _("The file is too large to be read. Upload it in parts.")
+_READ_AS_GREEK = _(
+    "The file does not say how its letters are written, so it was read as "
+    "Greek (Windows-1253). If letters look wrong in the changes, save it as "
+    "XLSX and upload that."
+)
+
 KEYS = frozenset(column.key for column in COLUMNS)
 
 
@@ -94,6 +109,8 @@ class Table:
     rows: Iterator[tuple[int, Sequence[Any]]]
     #: The ``_meta`` sheet of a file we wrote.
     meta: dict[str, Any] = field(default_factory=dict)
+    #: What was taken for granted to read the file, for who uploaded it.
+    remarks: list[StrOrPromise] = field(default_factory=list)
 
 
 def file_format(start: bytes) -> CatalogueFileFormat:
@@ -117,10 +134,11 @@ def opened(path: Path) -> Generator[Table]:
     with path.open("rb") as file:
         found = file_format(file.read(8))
     if found == CatalogueFileFormat.XLSX:
-        with _xlsx(path) as (rows, meta):
-            yield _table(rows, meta)
+        with _xlsx(path) as (rows, meta, remarks):
+            yield _table(rows, meta, remarks)
     else:
-        yield _table(_csv(path), {})
+        text, remarks = _decoded(path.read_bytes())
+        yield _table(_csv(text), {}, remarks)
 
 
 def _is_blank(cell: Any) -> bool:
@@ -131,7 +149,11 @@ def _heading(cell: Any) -> str:
     return "" if _is_blank(cell) else str(cell).strip().lower()
 
 
-def _table(rows: Iterable[Sequence[Any]], meta: dict[str, Any]) -> Table:
+def _table(
+    rows: Iterable[Sequence[Any]],
+    meta: dict[str, Any],
+    remarks: list[StrOrPromise],
+) -> Table:
     numbered = (
         (number, row)
         for number, row in enumerate(rows, start=1)
@@ -154,7 +176,7 @@ def _table(rows: Iterable[Sequence[Any]], meta: dict[str, Any]) -> Table:
             _("Two columns have the same name in the first row: %(names)s.")
             % {"names": ", ".join(twice)}
         )
-    return Table(keys=keys, rows=_limited(numbered), meta=meta)
+    return Table(keys=keys, rows=_limited(numbered), meta=meta, remarks=remarks)
 
 
 def _limited(
@@ -172,9 +194,10 @@ def _limited(
         yield row
 
 
-def _decoded(content: bytes) -> str:
+def _decoded(content: bytes) -> tuple[str, list[StrOrPromise]]:
     """*content* as text: what its byte-order mark says, else UTF-8, else the
-    Greek encoding Excel saves a CSV in."""
+    Greek encoding Excel saves a CSV in, which is said: any other old
+    encoding reads as wrong Greek letters."""
     if content.startswith((b"\xff\xfe", b"\xfe\xff")):
         encodings = ("utf-16",)
     elif content.startswith(b"\xef\xbb\xbf"):
@@ -187,19 +210,23 @@ def _decoded(content: bytes) -> str:
         except UnicodeDecodeError:
             continue
         if "\0" not in text:
-            return text
+            return text, [_READ_AS_GREEK] if encoding == "cp1253" else []
     raise FileRefused(_UNREADABLE)
 
 
-def _csv(path: Path) -> Iterator[list[str]]:
-    text = _decoded(path.read_bytes())
+def _csv(text: str) -> Iterator[list[str]]:
     # The longest cell is the file: the default refuses a long description.
     csv.field_size_limit(settings.CATALOGUE_IMPORT_MAX_BYTES)
 
+    def narrow(separator: str) -> Iterator[str]:
+        # A cell of a list weighs far more than its separator in the file.
+        for line in io.StringIO(text, newline=""):
+            if line.count(separator) > _MOST_SEPARATORS:
+                raise FileRefused(_UNREADABLE)
+            yield line
+
     def lines(separator: str, *, strict: bool) -> Iterator[list[str]]:
-        return csv.reader(
-            io.StringIO(text, newline=""), delimiter=separator, strict=strict
-        )
+        return csv.reader(narrow(separator), delimiter=separator, strict=strict)
 
     try:
         separator = max(
@@ -223,15 +250,122 @@ def _unpacked_parts(path: Path) -> list[zipfile.ZipInfo]:
         parts = archive.infolist()
     if "xl/workbook.xml" not in {part.filename for part in parts}:
         raise FileRefused(_("This is not an Excel (XLSX) or a CSV file."))
-    # A part never unpacks to more than it declares: ``zipfile`` stops there.
     if (
         sum(part.file_size for part in parts)
         > settings.CATALOGUE_IMPORT_MAX_UNPACKED_BYTES
     ):
-        raise FileRefused(
-            _("The file is too large to be read. Upload it in parts.")
-        )
+        raise FileRefused(_TOO_LARGE)
     return parts
+
+
+class _Part:
+    """A part of an XLSX that is parsed as it is read. What a parser holds
+    of it goes when a row or a text ends (``passed``), so only what is read
+    in between is limited."""
+
+    def __init__(self, part: Any) -> None:
+        self._part = part
+        self._held = 0
+
+    def read(self, size: int = -1) -> bytes:
+        found = self._part.read(size)
+        self._held += len(found)
+        if self._held > settings.CATALOGUE_IMPORT_MAX_PART_BYTES:
+            raise FileRefused(_TOO_LARGE)
+        return found
+
+    def passed(self) -> None:
+        self._held = 0
+
+    def close(self) -> None:
+        self._part.close()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(self, *_error: object) -> None:
+        self.close()
+
+
+class _Archive(zipfile.ZipFile):
+    """The parts of an XLSX, none of which can fill the memory: parsed XML
+    takes up to twenty times its size. The limit is where openpyxl reads, so
+    it holds whatever a file calls its parts, and a picture or another part
+    nobody reads can be of any size."""
+
+    #: The sheet whose rows are being read.
+    sheet: _Part
+
+    def read(self, name: Any, pwd: bytes | None = None) -> bytes:
+        # A part never unpacks to more than it declares: ``zipfile`` stops.
+        if (
+            self.getinfo(name).file_size
+            > settings.CATALOGUE_IMPORT_MAX_PART_BYTES
+        ):
+            raise FileRefused(_TOO_LARGE)
+        return super().read(name, pwd)
+
+    def open(self, name: Any, *args: Any, **kwargs: Any) -> Any:
+        self.sheet = _Part(super().open(name, *args, **kwargs))
+        return self.sheet
+
+
+class _Sheet(ReadOnlyWorksheet):
+    def _get_size(self) -> None:
+        """The size a file states can be wrong, and rows past it would be
+        lost. In a file that states none, openpyxl reads all to find it."""
+
+
+class _Reader(ExcelReader):
+    """openpyxl's reader without what an import has no use for."""
+
+    def __init__(
+        self, file: IO[bytes], *, data_only: bool, strings: list[str] | None
+    ) -> None:
+        super().__init__(
+            file, read_only=True, data_only=data_only, keep_links=False
+        )
+        self.archive = _Archive(file)
+        self._strings = strings
+
+    def read_strings(self) -> None:
+        """The texts of the cells, which openpyxl keeps with an element
+        each. *strings* are those of the same file, read before."""
+        if self._strings is not None:
+            self.shared_strings = self._strings
+            return
+        part = self.package.find(SHARED_STRINGS)
+        if part is None:
+            return
+        name = part.PartName[1:]
+        if (
+            self.archive.getinfo(name).file_size
+            > settings.CATALOGUE_IMPORT_MAX_STRINGS_BYTES
+        ):
+            raise FileRefused(_TOO_LARGE)
+        with self.archive.open(name) as source:
+            root = None
+            for event, node in iterparse(source, events=("start", "end")):
+                if root is None:
+                    root = node
+                elif event == "end" and node.tag == _STRING:
+                    self.shared_strings.append(Text.from_tree(node).content)
+                    root.clear()
+                    source.passed()
+
+    def read_properties(self) -> None: ...
+
+    def read_custom(self) -> None: ...
+
+    def read_theme(self) -> None: ...
+
+    def read_worksheets(self) -> None:
+        sheets: list[Any] = self.wb._sheets
+        sheets.extend(
+            _Sheet(self.wb, sheet.name, rel.target, self.shared_strings)
+            for sheet, rel in self.parser.find_sheets()
+            if rel.target in self.valid_files and "chartsheet" not in rel.Type
+        )
 
 
 def _has_formulas(path: Path, parts: Iterable[zipfile.ZipInfo]) -> bool:
@@ -258,14 +392,24 @@ def _sheet(workbook: Any) -> Any:
     return workbook.worksheets[0]
 
 
+def _one_of_many(workbook: Any, sheet: Any) -> list[StrOrPromise]:
+    """What to say when the sheet was taken for being the first."""
+    if sheet.title == PRODUCTS_SHEET or len(workbook.worksheets) == 1:
+        return []
+    return [
+        _("The file has more than one sheet. Only the first is read: %(name)s.")
+        % {"name": sheet.title}
+    ]
+
+
 def _cells(sheet: Any, *, values_only: bool) -> Iterator[Sequence[Any]]:
-    # The size a file states can be wrong, and rows past it would be lost.
-    sheet.reset_dimensions()
-    return sheet.iter_rows(
+    for row in sheet.iter_rows(
         max_row=_LAST_ROW,
         max_col=settings.CATALOGUE_IMPORT_MAX_COLUMNS + 1,
         values_only=values_only,
-    )
+    ):
+        sheet.parent._archive.sheet.passed()
+        yield row
 
 
 def _with_formulas(results: Any, formulas: Any) -> Iterator[list[Any]]:
@@ -306,16 +450,19 @@ def _meta(workbook: Any) -> dict[str, Any]:
 @contextmanager
 def _xlsx(
     path: Path,
-) -> Generator[tuple[Iterator[Sequence[Any]], dict[str, Any]]]:
+) -> Generator[
+    tuple[Iterator[Sequence[Any]], dict[str, Any], list[StrOrPromise]]
+]:
     to_close: list[Any] = []
 
-    def workbook(*, data_only: bool) -> Any:
+    def reader(*, data_only: bool, strings: list[str] | None = None) -> _Reader:
         # Given as a file: openpyxl refuses a path by its name. It reads the
         # rows from it later, so it stays open.
         file = path.open("rb")
         to_close.append(file)
-        found = load_workbook(file, read_only=True, data_only=data_only)
-        to_close.append(found)
+        found = _Reader(file, data_only=data_only, strings=strings)
+        found.read()
+        to_close.append(found.wb)
         return found
 
     def refusing(rows: Iterator[Sequence[Any]]) -> Iterator[Sequence[Any]]:
@@ -331,17 +478,24 @@ def _xlsx(
     try:
         try:
             parts = _unpacked_parts(path)
-            results = workbook(data_only=True)
-            meta = _meta(results)
-            sheet = _sheet(results)
+            results = reader(data_only=True)
+            meta = _meta(results.wb)
+            sheet = _sheet(results.wb)
             rows = (
-                _with_formulas(sheet, _sheet(workbook(data_only=False)))
+                _with_formulas(
+                    sheet,
+                    _sheet(
+                        reader(
+                            data_only=False, strings=results.shared_strings
+                        ).wb
+                    ),
+                )
                 if _has_formulas(path, parts)
                 else _cells(sheet, values_only=True)
             )
         except _DAMAGED as error:
             raise FileRefused(_UNREADABLE) from error
-        yield refusing(rows), meta
+        yield refusing(rows), meta, _one_of_many(results.wb, sheet)
     finally:
         for each in reversed(to_close):
             each.close()

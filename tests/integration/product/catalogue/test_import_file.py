@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import tracemalloc
 import zipfile
 from datetime import timedelta
 from decimal import Decimal
@@ -25,6 +26,7 @@ from tests.integration.product.catalogue.uploads import (
 )
 
 HEAD = ["sku", "price", "name_el"]
+TOO_LARGE = "The file is too large to be read. Upload it in parts."
 
 
 @pytest.fixture
@@ -205,9 +207,109 @@ def test_a_file_that_unpacks_to_too_much(owner, settings):
     content = xlsx_file(["sku", "price"], ["mug", 1])
     settings.CATALOGUE_IMPORT_MAX_UNPACKED_BYTES = 100
 
-    assert refusal(owner, content) == (
-        "The file is too large to be read. Upload it in parts."
+    assert refusal(owner, content) == TOO_LARGE
+
+
+def with_parts(content: bytes, **added: bytes) -> bytes:
+    """The XLSX *content* with more before the end of some elements, by the
+    element's name."""
+    out = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(content)) as old,
+        zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new,
+    ):
+        for part in old.namelist():
+            data = old.read(part)
+            for element, more in added.items():
+                end = f"</{element}>".encode()
+                data = data.replace(end, more + end)
+            new.writestr(part, data)
+    return out.getvalue()
+
+
+def with_shared_strings(texts: list[str]) -> bytes:
+    """An XLSX as Excel saves one: the texts apart from their cells."""
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    content = with_parts(
+        xlsx_file(["sku", "price"], ["mug", 5]),
+        Types=(
+            b'<Override PartName="/xl/sharedStrings.xml" ContentType="'
+            b"application/vnd.openxmlformats-officedocument.spreadsheetml."
+            b'sharedStrings+xml"/>'
+        ),
+        sheetData=(
+            b'<row r="3"><c r="A3" t="s"><v>1</v></c>'
+            b'<c r="B3"><v>6</v></c></row>'
+        ),
     )
+    strings = "".join(f"<si><t>{text}</t></si>" for text in texts)
+    out = io.BytesIO(content)
+    with zipfile.ZipFile(out, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "xl/sharedStrings.xml", f'<sst xmlns="{main}">{strings}</sst>'
+        )
+    return out.getvalue()
+
+
+MB = 1 << 20
+FORMAT = b'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+CELL = b"<c><v>1</v></c>"
+
+
+class TestAFileThatWouldFillTheMemory:
+    """Small to upload: each part unpacks to under the limit of the whole."""
+
+    @pytest.fixture
+    def held(self):
+        """The most memory that reading took, in MB."""
+        tracemalloc.start()
+        yield lambda: tracemalloc.get_traced_memory()[1] / MB
+        tracemalloc.stop()
+
+    @pytest.mark.parametrize(
+        "content",
+        [
+            with_parts(
+                xlsx_file(["sku", "price"], ["mug", 5]),
+                cellXfs=FORMAT * (20 * MB // len(FORMAT)),
+            ),
+            with_parts(
+                xlsx_file(["sku", "price"], ["mug", 5]),
+                sheetData=b"<row>" + CELL * (20 * MB // len(CELL)) + b"</row>",
+            ),
+            with_shared_strings(["ab"] * (61 * MB // 18)),
+            b"sku;price;" + b"ab;" * (5 * MB // 3),
+        ],
+        ids=["formats", "one-row", "texts", "one-line-of-a-csv"],
+    )
+    def test_it_is_refused(self, owner, mug, held, content):
+        assert refusal(owner, content).startswith("The file ")
+        assert held() < 200
+
+    def test_the_texts_of_a_large_one_are_read(self, owner, mug):
+        cup = ProductFactory(sku="cup & saucer")
+        content = with_shared_strings(["x", "cup &amp; saucer", *["ab"] * 9])
+
+        this = uploaded(owner, content)
+
+        assert this.refusal == ""
+        assert [row.product_id for row in rows_of(this)] == [mug.pk, cup.pk]
+
+    def test_a_picture_can_be_large(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_PART_BYTES = 50_000
+        content = io.BytesIO(xlsx_file(["sku", "price"], ["mug", 5]))
+        with zipfile.ZipFile(content, "a") as archive:
+            archive.writestr("xl/media/image1.png", b"0" * 60_000)
+
+        assert uploaded(owner, content.getvalue()).to_update == 1
+
+    def test_many_rows_are_not_one(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_PART_BYTES = 30_000
+        rows = [[f"no{number}", number] for number in range(3000)]
+
+        this = uploaded(owner, xlsx_file(["sku", "price"], *rows))
+
+        assert (this.refusal, this.rows_total) == ("", 3000)
 
 
 def test_a_row_far_below_the_last_is_not_read_for_ever(owner, mug):
@@ -289,6 +391,34 @@ class TestNotices:
             "This file was exported from another store, Άλλο κατάστημα."
         )
         assert serious is True
+
+    def test_the_first_of_many_sheets(self, owner, mug):
+        workbook = Workbook()
+        workbook.active.title = "Μάιος"
+        workbook.active.append(["sku", "price"])
+        workbook.active.append(["mug", 5])
+        workbook.create_sheet("Ιούνιος")
+
+        assert self.texts(uploaded(owner, saved(workbook))) == [
+            (
+                (
+                    "The file has more than one sheet. Only the first is read: "
+                    "Μάιος."
+                ),
+                False,
+            )
+        ]
+
+    def test_an_encoding_that_was_guessed(self, owner, mug):
+        rows = ["sku", "name_el"], ["mug", "Ποτήρι"]
+
+        [(text, serious)] = self.texts(
+            uploaded(owner, csv_file(*rows, encoding="cp1253"))
+        )
+
+        assert text.startswith("The file does not say how its letters are")
+        assert serious is False
+        assert self.texts(uploaded(owner, csv_file(*rows))) == []
 
     def test_columns_nobody_knows(self, owner, mug):
         this = uploaded(

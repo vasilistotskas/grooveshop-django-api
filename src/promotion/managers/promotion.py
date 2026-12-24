@@ -137,6 +137,9 @@ class PromotionQuerySet(TranslatableOptimizedQuerySet):
 class PromotionManager(TranslatableOptimizedManager):
     queryset_class = PromotionQuerySet
 
+    def get_queryset(self) -> PromotionQuerySet:
+        return PromotionQuerySet(self.model, using=self._db)
+
     def live(self) -> PromotionQuerySet:
         return self.get_queryset().live()
 

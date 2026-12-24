@@ -335,6 +335,7 @@ exclude = [
     # kept as written upstream (tests/unit/test_typing_stubs.py).
     "typings/celery-stubs/**",
     "typings/django-stubs/**",
+    "typings/rest_framework-stubs/**",
 ]
 # Where a first-party import is looked up: the apps in ``src/``, and
 # ``tests``/``tests_mt`` at the root.
@@ -492,7 +493,8 @@ extra-paths = ["./typings"]
 # _id, nullable fields, get_*_display()), but not reverse relations,
 # Parler/MPTT methods or Celery's .delay()
 # (https://docs.astral.sh/ty/features/third-party/django/). Switching
-# this and the next two rules back on is #1000.
+# this and the next two rules back on is #1000 (on again for the apps
+# named in the first override below).
 missing-attribute = "ignore"
 # Split out of the rule above in ty 0.0.100, same causes: the stubs type
 # ``request.user`` as ``AbstractBaseUser | AnonymousUser`` behind an
@@ -514,7 +516,28 @@ exclude = [
     # nested inside it, whose duplicate package names break import
     # resolution for the real code.
     ".claude/worktrees/",
+    # Copies of a dependency's own stubs, kept as written upstream
+    # (tests/unit/test_typing_stubs.py): read for their types, not checked.
+    "typings/celery-stubs/",
+    "typings/django-stubs/",
+    "typings/rest_framework-stubs/",
 ]
+
+# The apps the two attribute rules are switched back on for (#1000).
+[[tool.ty.overrides]]
+include = [
+    "src/cart/**",
+    "src/giftcard/**",
+    "src/loyalty/**",
+    "src/promotion/**",
+    "src/shipping/**",
+    "src/shipping_acs/**",
+    "src/shipping_boxnow/**",
+]
+
+[tool.ty.overrides.rules]
+missing-attribute = "error"
+missing-union-attribute = "error"
 
 # Tests: factory_boy, DRF test client, Celery eager tasks, Mock/patch.
 # missing-typed-dict-key: tests intentionally pass partial dicts to

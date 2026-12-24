@@ -57,9 +57,9 @@ class ShippingZoneFactory(CustomDjangoModelFactory[ShippingZone]):
         skip_postgeneration_save = True
 
     @factory.post_generation
-    def regions(self, create, extracted, **kwargs):
+    def regions(zone: ShippingZone, create, extracted, **kwargs):
         if create and extracted:
-            self.set_regions(extracted)
+            zone.set_regions(extracted)
 
 
 class ShippingRateFactory(CustomDjangoModelFactory[ShippingRate]):

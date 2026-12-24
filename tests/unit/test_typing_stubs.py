@@ -49,12 +49,31 @@ COPIES = {
             ),
         },
     ),
+    "django-stubs/core/cache/__init__.pyi": (
+        "django-stubs",
+        {"cache: BaseCache"},
+        {
+            "from core.cache_backend import CustomCache",
+            "cache: CustomCache",
+        },
+    ),
     "django-stubs/contrib/auth/models.pyi": (
         "django-stubs",
         {"_User: TypeAlias = AbstractBaseUser"},
         {
             "from user.models.account import UserAccount",
             "_User: TypeAlias = UserAccount",
+        },
+    ),
+    "rest_framework-stubs/throttling.pyi": (
+        "djangorestframework-stubs",
+        {
+            "from django.core.cache.backends.base import BaseCache",
+            "SimpleRateThrottle: cache: BaseCache",
+        },
+        {
+            "from core.cache_backend import CustomCache",
+            "SimpleRateThrottle: cache: CustomCache",
         },
     ),
     "celery-stubs/app/__init__.pyi": (
@@ -151,7 +170,7 @@ def _statements(path: Path) -> set[str]:
 def test_every_copy_is_declared():
     copies = {
         path.relative_to(TYPINGS).as_posix()
-        for name in ("django-stubs", "celery-stubs")
+        for name in ("django-stubs", "celery-stubs", "rest_framework-stubs")
         for path in (TYPINGS / name).rglob("*.pyi")
     }
 

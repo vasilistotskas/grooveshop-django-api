@@ -321,6 +321,7 @@ class CartItemViewSet(BaseModelViewSet):
         return super().update(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
+        assert self.cart_service.cart is not None
         if not self.cart_service.cart.remove_line(instance):
             raise Http404(str(_("No CartItem matches the given query.")))
 

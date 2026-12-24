@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
@@ -128,6 +129,8 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         db_default=0,
     )
 
+    gift_cards: RelatedManager[GiftCard]
+
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card Purchase")
         verbose_name_plural = _("Gift Card Purchases")
@@ -223,6 +226,8 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
         on_delete=models.SET_NULL,
         verbose_name=_("Purchase"),
     )
+
+    transactions: RelatedManager[GiftCardTransaction]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card")

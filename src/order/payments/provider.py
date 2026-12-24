@@ -20,6 +20,7 @@ from order.models.order import Order
 from order.models.order import Order as OrderModel
 from order.payments.call_budget import CallBudget
 lazy from order.payments import payment_hold
+lazy from order.payments.payment_binding import PaymentPurpose
 
 #: The ``metadata`` key a Stripe refund carries the refund attempt's
 #: idempotency key under, so a refund whose answer was lost can be found
@@ -354,6 +355,20 @@ class PaymentProvider(ABC):
         outcome: answering FAILED for it let the sweep cancel an order whose
         payment was fine (#698).
         """
+
+    def process_payment(
+        self,
+        amount: Money,
+        order_id: str,
+        *,
+        order_uuid: str,
+        customer_email: str,
+        purpose: PaymentPurpose,
+        subject: str,
+    ) -> tuple[bool, dict[str, Any]]:
+        """Mint a client-confirmed intent. Only a provider declaring
+        ``supports_payment_intent`` implements it."""
+        raise NotImplementedError
 
     @abstractmethod
     def create_checkout_session(

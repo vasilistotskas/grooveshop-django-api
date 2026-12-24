@@ -137,7 +137,9 @@ class AcsCancelView(APIView):
                 code="shipment_not_found",
             ) from exc
 
-        reason: str = request.data.get("reason", "")
+        data = request.data
+        assert isinstance(data, dict)
+        reason: str = data.get("reason", "")
         try:
             AcsVoucherRepairs.cancel_voucher(shipment, reason=reason)
         except CarrierUnavailableError as exc:

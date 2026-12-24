@@ -371,6 +371,8 @@ class Product(
     )
 
     objects: ProductManager = ProductManager()
+    #: The name in the current language, a translated field.
+    name: str
 
     class Meta(MetaDataModel.Meta, TypedModelMeta):
         verbose_name = _("Product")

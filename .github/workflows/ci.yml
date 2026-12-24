@@ -77,9 +77,9 @@ jobs:
 
   tested-in-pr:
     name: Already tested in its PR
-    # A push to main whose tree is exactly what a green pull_request run
-    # tested (the PR branch was up to date with main when it merged) skips
-    # quality, migrations and the test jobs, and goes straight to release.
+    # A push to main whose tree is exactly the one a green pull_request run
+    # tested (GitHub's test merge of the PR into main) skips quality,
+    # migrations and the test jobs, and goes straight to release.
     # The rule and its proof: .github/scripts/tested_in_pr.sh. Any other
     # push, a PR or a dispatch runs everything. The Trivy scan always runs:
     # its database moves daily, not with the code.
@@ -93,6 +93,13 @@ jobs:
       tested: ${{ steps.check.outputs.tested }}
       run-id: ${{ steps.check.outputs.run-id }}
     steps:
+      # The commit this run tests: GitHub's test merge of the head into
+      # main. After the merge, tested_in_pr.sh reads this name back from the
+      # run's job list: it stays the job's first step, under this name.
+      - name: Test merge ${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        run: 'true'
+
       - name: Checkout code
         if: github.event_name == 'push'
         uses: actions/checkout@v7

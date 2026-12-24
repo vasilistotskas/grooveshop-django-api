@@ -1,9 +1,10 @@
 import factory
 
+from devtools.factories import ModelFactory
 from vat.models import Vat
 
 
-class VatFactory(factory.django.DjangoModelFactory):
+class VatFactory(ModelFactory[Vat]):
     value = factory.Faker(
         "random_element",
         elements=[0, 5, 6, 7, 8, 10, 13, 15, 19, 20, 21, 23, 24, 25, 27],

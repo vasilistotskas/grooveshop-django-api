@@ -4,8 +4,10 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from parler.models import TranslatedFieldsModel
 
 from blog.models.author import BlogAuthor
+from devtools.factories import ModelFactory
 
 available_languages = [
     lang["code"] for lang in settings.PARLER_LANGUAGES[settings.SITE_ID]
@@ -24,7 +26,7 @@ def get_or_create_user():
     return user
 
 
-class BlogAuthorTranslationFactory(factory.django.DjangoModelFactory):
+class BlogAuthorTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     bio = factory.Faker(
         "random_element",
@@ -58,7 +60,7 @@ class BlogAuthorTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class BlogAuthorFactory(factory.django.DjangoModelFactory):
+class BlogAuthorFactory(ModelFactory[BlogAuthor]):
     user = factory.LazyFunction(get_or_create_user)
     website = factory.Faker("url")
 

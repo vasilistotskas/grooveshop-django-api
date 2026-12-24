@@ -5,9 +5,8 @@ This command discovers every concrete model inheriting from ``IndexMixin`` and
 updates its Meilisearch index settings based on its ``MeiliMeta``
 configuration.
 
-CROSS-REPO CONSUMER - do not delete: the grooveshop-infrastructure
-prepare-helm PreSync job runs this on EVERY deploy
-(manifests/app-constructs/grooveshop/prepare-helm/templates/job.yaml)
+Do not delete: the grooveshop-infrastructure PreSync job runs this on EVERY
+deploy, by name or through ``prepare_release`` (core.management.commands),
 so MeiliMeta settings changes (sortable/filterable/ranking fields) never
 drift from the live indexes. A drifted sortable field once made every
 ``?sort=`` product query 500.

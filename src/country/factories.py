@@ -5,11 +5,13 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from faker import Faker
+from parler.models import TranslatedFieldsModel
 
 from country.models import Country
 from country.seed_data import LANGUAGE_COUNTRY_MAPPING
 from devtools.factories import (
     CustomDjangoModelFactory,
+    ModelFactory,
     SeedingResult,
     custom_seeding,
 )
@@ -46,7 +48,7 @@ available_languages = [
 ]
 
 
-class CountryTranslationFactory(factory.django.DjangoModelFactory):
+class CountryTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.LazyAttribute(
         lambda obj: f"Country Name ({obj.language_code})"
@@ -61,7 +63,7 @@ class CountryTranslationFactory(factory.django.DjangoModelFactory):
 @custom_seeding(
     description="Creates countries based on PARLER_LANGUAGES settings (el→GR, en→GB)",
 )
-class CountryFactory(CustomDjangoModelFactory):
+class CountryFactory(CustomDjangoModelFactory[Country]):
     auto_translations = False
 
     unique_model_fields = [

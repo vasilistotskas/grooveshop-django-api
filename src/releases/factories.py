@@ -7,12 +7,12 @@ from typing import Any
 import factory
 from django.utils import timezone
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from releases.enum import Area, Audience, Environment, Kind, Service
 from releases.models import Release, WhatsNewEntry
 
 
-class ReleaseFactory(factory.django.DjangoModelFactory):
+class ReleaseFactory(ModelFactory[Release]):
     class Meta:
         model = Release
 
@@ -23,7 +23,7 @@ class ReleaseFactory(factory.django.DjangoModelFactory):
     live_since = factory.LazyFunction(timezone.now)
 
 
-class WhatsNewEntryFactory(CustomDjangoModelFactory):
+class WhatsNewEntryFactory(CustomDjangoModelFactory[WhatsNewEntry]):
     class Meta:
         model = WhatsNewEntry
 

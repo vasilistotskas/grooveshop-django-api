@@ -16,8 +16,8 @@ from promotion.managers.redemption import counted_redemption_q
 def publishable_code_q(prefix: str = "") -> Q:
     """Codes a shopper may be shown.
 
-    Excludes personal coupons (assigned to a user or an email) and
-    single-use codes. The ``usage_limit=1`` exclusion is about the
+    Excludes personal coupons (assigned to a user or an email), those whose
+    owner deleted their account, and single-use codes. The ``usage_limit=1`` exclusion is about the
     MECHANIC, not the remaining count: the field's own help text says
     "1 for single-use bulk codes", i.e. codes minted in bulk and handed
     out individually by email or print. Publishing any of those on a
@@ -44,6 +44,7 @@ def publishable_code_q(prefix: str = "") -> Q:
             f"{field}is_active": True,
             f"{field}assigned_to__isnull": True,
             f"{field}assigned_to_email": "",
+            f"{field}owner_deleted": False,
         }
     ) & (
         Q(**{f"{field}usage_limit__isnull": True})

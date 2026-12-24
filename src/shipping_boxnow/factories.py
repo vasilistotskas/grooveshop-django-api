@@ -17,7 +17,7 @@ from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
 from shipping_boxnow.models.shipment import BoxNowShipment
 
 
-class BoxNowLockerFactory(CustomDjangoModelFactory):
+class BoxNowLockerFactory(CustomDjangoModelFactory[BoxNowLocker]):
     """Factory for BoxNowLocker — local APM cache entries."""
 
     auto_translations = False
@@ -48,7 +48,7 @@ class BoxNowLockerFactory(CustomDjangoModelFactory):
         skip_postgeneration_save = True
 
 
-class BoxNowShipmentFactory(CustomDjangoModelFactory):
+class BoxNowShipmentFactory(CustomDjangoModelFactory[BoxNowShipment]):
     """Factory for BoxNowShipment — one per Order."""
 
     auto_translations = False
@@ -78,7 +78,7 @@ class BoxNowShipmentFactory(CustomDjangoModelFactory):
         )
 
 
-class BoxNowParcelEventFactory(CustomDjangoModelFactory):
+class BoxNowParcelEventFactory(CustomDjangoModelFactory[BoxNowParcelEvent]):
     """Factory for BoxNowParcelEvent — webhook audit records."""
 
     auto_translations = False

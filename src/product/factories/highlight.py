@@ -1,8 +1,9 @@
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from product.models.highlight import ProductHighlight
 
 available_languages = [
@@ -10,7 +11,7 @@ available_languages = [
 ]
 
 
-class ProductHighlightTranslationFactory(factory.django.DjangoModelFactory):
+class ProductHighlightTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     text = factory.Faker("sentence", nb_words=4)
     master = factory.SubFactory(
@@ -22,7 +23,7 @@ class ProductHighlightTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class ProductHighlightFactory(CustomDjangoModelFactory):
+class ProductHighlightFactory(CustomDjangoModelFactory[ProductHighlight]):
     auto_translations = False
 
     product = factory.SubFactory("product.factories.product.ProductFactory")

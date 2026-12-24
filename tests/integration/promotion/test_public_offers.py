@@ -31,7 +31,10 @@ from promotion.factories.promotion import (
     PromotionTranslationFactory,
 )
 from promotion.models import PromotionRedemption
-from promotion.serializers import REWARD_PREVIEW_LIMIT
+from promotion.serializers import (
+    REWARD_PREVIEW_LIMIT,
+    PublicPromotionSerializer,
+)
 
 
 @pytest.fixture
@@ -154,6 +157,21 @@ class TestCodeVisibility:
         PromotionCodeFactory(promotion=promotion, code="ONESHOT", usage_limit=1)
 
         assert client.get(url).json() == []
+
+    @pytest.mark.parametrize(
+        ("usage_limit", "told"), [(0, None), (1, None), (2, "SOME")]
+    )
+    def test_the_serializer_judges_a_limit_as_the_query_does(
+        self, usage_limit, told
+    ):
+        """Without the view's prefetch the serializer filters the codes
+        itself: no uses and one use are not told there either."""
+        promotion = PromotionFactory(trigger=PromotionTrigger.CODE)
+        PromotionCodeFactory(
+            promotion=promotion, code="SOME", usage_limit=usage_limit
+        )
+
+        assert PublicPromotionSerializer().get_code(promotion) == told
 
     def test_hides_a_code_assigned_to_a_user(
         self, client, url, promotions_on, django_user_model

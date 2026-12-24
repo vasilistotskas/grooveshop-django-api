@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from faker import Faker
 
+from devtools.factories import ModelFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.history import OrderHistory, OrderItemHistory
 
@@ -87,7 +88,7 @@ def _order_description(change_type, previous, new) -> str:
             return fake.sentence()
 
 
-class OrderHistoryFactory(factory.django.DjangoModelFactory):
+class OrderHistoryFactory(ModelFactory[OrderHistory]):
     order = factory.SubFactory("order.factories.order.OrderFactory")
     user = factory.LazyFunction(_existing_user)
     change_type = factory.Iterator(
@@ -201,7 +202,7 @@ def _item_description(change_type, previous, new) -> str:
             return fake.sentence()
 
 
-class OrderItemHistoryFactory(factory.django.DjangoModelFactory):
+class OrderItemHistoryFactory(ModelFactory[OrderItemHistory]):
     order_item = factory.SubFactory("order.factories.item.OrderItemFactory")
     user = factory.LazyFunction(_existing_user)
     change_type = factory.Iterator(

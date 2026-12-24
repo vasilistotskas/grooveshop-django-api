@@ -5,7 +5,9 @@ from django.apps import apps
 from django.conf import settings
 from factory.fuzzy import FuzzyDecimal
 from faker import Faker
+from parler.models import TranslatedFieldsModel
 
+from devtools.factories import ModelFactory
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay, PayWayShippingExclusion
@@ -17,7 +19,7 @@ available_languages = [
 ]
 
 
-class PayWayTranslationFactory(factory.django.DjangoModelFactory):
+class PayWayTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     description = factory.Faker(
         "random_element",
@@ -74,7 +76,7 @@ def generate_provider_data():
     return {"provider_code": provider_code, "settlement": settlement.value}
 
 
-class PayWayFactory(factory.django.DjangoModelFactory):
+class PayWayFactory(ModelFactory[PayWay]):
     # Default to a *usable* (active) pay-way. Order creation now rejects
     # inactive pay-ways, so a random ``active`` default silently flaked
     # any checkout test that omitted it. Tests exercising the inactive
@@ -160,7 +162,7 @@ class PayWayFactory(factory.django.DjangoModelFactory):
         )
 
 
-class PayWayShippingExclusionFactory(factory.django.DjangoModelFactory):
+class PayWayShippingExclusionFactory(ModelFactory[PayWayShippingExclusion]):
     pay_way = factory.SubFactory(PayWayFactory)
     shipping_provider = factory.SubFactory(
         "shipping.factories.ShippingProviderFactory"

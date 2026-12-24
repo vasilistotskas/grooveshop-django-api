@@ -27,7 +27,7 @@ from order.factories.order import OrderFactory
 from product.factories.brand import BrandFactory
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
-from promotion.enum import PromotionState, PromotionTrigger
+from promotion.enum import PromotionState, PromotionTrigger, TargetScope
 from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
@@ -258,9 +258,6 @@ class ProductTests(AreaReadTestCase):
     def test_an_automatic_promotion_is_in_the_price_a_shopper_pays(
         self,
     ) -> None:
-        PromotionFactory(
-            trigger=PromotionTrigger.AUTOMATIC, benefit_value=Decimal(20)
-        )
         product = ProductFactory(
             vat=VatFactory(value=24),
             price=Decimal("10.00"),
@@ -268,6 +265,14 @@ class ProductTests(AreaReadTestCase):
             num_images=0,
             num_reviews=0,
         )
+        promotion = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            target_scope=TargetScope.PRODUCTS,
+            benefit_value=Decimal(20),
+        )
+        promotion.products.add(product)
+        # Saving computes the price again, with the promotion.
+        product.save()
 
         result = self._read("get_product", product=product.pk)
 

@@ -1,0 +1,49 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{{ subject }}{% endblock %}
+
+{% block extra_styles %}
+<style>
+    .campaign-body img { max-width: 100% !important; height: auto !important; }
+    .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
+</style>
+{% endblock %}
+
+{% block email_content %}
+{% if preheader %}<div style="display: none; max-height: 0; overflow: hidden; opacity: 0; mso-hide: all;">{{ preheader }}</div>{% endif %}
+<div class="campaign-body">{{ body|safe }}</div>
+
+{% if products %}
+<table role="presentation" class="email-table" cellpadding="0" cellspacing="0" border="0">
+    <tbody>
+        {% for product in products %}
+        <tr>
+            <td style="width: 66px; vertical-align: middle;">{% if product.image_url %}{% include "emails/base/_product_photo.html" with image_url=product.image_url only %}{% endif %}</td>
+            <td style="vertical-align: middle;"><a href="{{ product.url }}">{{ product.name }}</a></td>
+            <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
+                {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}</span><br>{% endif %}
+                <strong>{{ product.price }}</strong>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+<p class="text-muted" style="font-size: 12px;">{% blocktrans with date=prices_on|date:"SHORT_DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}</p>
+{% endif %}
+
+{% if button_url and button_label %}
+<div class="text-center mt-3 mb-3">
+    <a href="{{ button_url }}" class="email-button">{{ button_label }}</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block email_footer %}
+<p class="text-muted" style="font-size: 12px;">{% blocktrans with topic=topic_name site_name=SITE_NAME %}You receive this email because you subscribed to {{ topic }} at {{ site_name }}.{% endblocktrans %}</p>
+<p class="text-muted" style="font-size: 12px;">{% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}{% if not forloop.last %}<br>{% endif %}{% endfor %}</p>
+{% if INFO_EMAIL %}
+<p><a href="mailto:{{ INFO_EMAIL }}">{{ INFO_EMAIL }}</a></p>
+{% endif %}
+<p><a href="{{ unsubscribe_url }}">{% trans "Unsubscribe" %}</a></p>
+{% endblock %}

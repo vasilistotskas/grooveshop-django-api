@@ -28,6 +28,70 @@ class _VisibleText(HTMLParser):
         self.parts.append(" ")
 
 
+#: Elements after which a reader starts a new line.
+_BLOCKS = frozenset(
+    {
+        "blockquote",
+        "br",
+        "div",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+        "li",
+        "ol",
+        "p",
+        "table",
+        "tr",
+        "ul",
+    }
+)
+
+
+class _LinkedText(HTMLParser):
+    """The text with a line per block, each link followed by its address and
+    each image replaced by its alternative text."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._links: list[tuple[str, int]] = []
+
+    def handle_data(self, data):
+        self.parts.append(data.replace("\n", " "))
+
+    def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "a":
+            self._links.append((attributes.get("href") or "", len(self.parts)))
+        elif tag == "img":
+            self.parts.append(f" {attributes.get('alt') or ''} ")
+        self.parts.append("\n" if tag in _BLOCKS else " ")
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._links:
+            href, start = self._links.pop()
+            shown = "".join(self.parts[start:]).strip()
+            if href and not href.startswith("#") and href != shown:
+                self.parts.append(f" ({href})")
+        self.parts.append("\n" if tag in _BLOCKS else " ")
+
+
+def text_with_links(html: str) -> str:
+    """``html`` as plain text for a message: one paragraph per block, every
+    link's address kept beside its text."""
+    parser = _LinkedText()
+    parser.feed(html)
+    parser.close()
+    lines = (
+        " ".join(line.split()) for line in "".join(parser.parts).split("\n")
+    )
+    return "\n\n".join(line for line in lines if line)
+
+
 def visible_text(html: str | None) -> str | None:
     """``html`` as the single-spaced text it shows, entities decoded.
 

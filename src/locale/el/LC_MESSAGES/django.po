@@ -878,6 +878,13 @@ msgstr "Η ανάλυση δείχνει τις πωλήσεις πριν από
 msgid "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 msgstr "Η ανάλυση δείχνει μόνο τα προϊόντα, πριν τις επιστροφές, με τις μεγαλύτερες ομάδες πρώτες. Το κέρδος και το περιθώριο αφορούν τις πωλήσεις που έχουν τιμή κόστους. Οι προμήθειες πληρωμών και τα έξοδα ανήκουν στο κατάστημα, όχι σε ένα προϊόν ή μια παραγγελία. Η εξαγωγή απαριθμεί κάθε ομάδα, περίοδο προς περίοδο."
 
+#, python-format
+msgid "A campaign shows at most %(count)d products."
+msgstr "Μια καμπάνια δείχνει το πολύ %(count)d προϊόντα."
+
+msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
+msgstr "Μια καμπάνια που έγραψε η ομάδα σας και στέλνεται στους επιβεβαιωμένους συνδρομητές του θέματός της."
+
 msgid "A charge that does not match its order: decide it"
 msgstr "Χρέωση που δεν ταιριάζει με την παραγγελία της: αποφασίστε"
 
@@ -2047,6 +2054,9 @@ msgstr "Απαιτείται διεύθυνση email για ειδοποιήσ�
 msgid "An email address was removed from your account"
 msgstr "Αφαιρέθηκε μια διεύθυνση email από τον λογαριασμό σας"
 
+msgid "An email cannot play an embedded video or sound. Add a link to it instead."
+msgstr "Ένα email δεν μπορεί να αναπαραγάγει ενσωματωμένο βίντεο ή ήχο. Βάλτε στη θέση του έναν σύνδεσμο."
+
 msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 msgstr "Ένας τύπος email, * για κάθε τύπο email marketing ή *without_consent για κάθε τύπο email marketing που στέλνεται χωρίς τη συγκατάθεση του παραλήπτη."
 
@@ -2957,6 +2967,12 @@ msgstr "Το εταιρικό προφίλ τέθηκε σε αναστολή."
 msgid "Businesses"
 msgstr "Επιχειρήσεις"
 
+msgid "Button link"
+msgstr "Σύνδεσμος κουμπιού"
+
+msgid "Button text"
+msgstr "Κείμενο κουμπιού"
+
 msgid "Buy Quantity"
 msgstr "Ποσότητα αγοράς"
 
@@ -3110,12 +3126,24 @@ msgstr "Καλείται από τη σελίδα επιβεβαίωσης το�
 msgid "Called by the storefront's server when a visitor who allowed advertising opens a product page. Queues Meta's ViewContent for a store with a pixel and a Conversions API token; otherwise, or without consent and an event id, nothing is queued. The consent and the event id are request headers."
 msgstr "Καλείται από τον διακομιστή του καταστήματος όταν ανοίγει σελίδα προϊόντος ένας επισκέπτης που έχει επιτρέψει τη διαφήμιση. Βάζει στην ουρά το ViewContent της Meta για κατάστημα με pixel και token του Conversions API· διαφορετικά, ή χωρίς συγκατάθεση και αναγνωριστικό συμβάντος, δεν μπαίνει τίποτα στην ουρά. Η συγκατάθεση και το αναγνωριστικό συμβάντος είναι κεφαλίδες του αιτήματος."
 
+msgid "Campaign"
+msgstr "Καμπάνια"
+
 msgctxt "order source type"
 msgid "Campaign"
 msgstr "Καμπάνια"
 
 msgid "Campaign name"
 msgstr "Όνομα καμπάνιας"
+
+msgid "Campaign product"
+msgstr "Προϊόν καμπάνιας"
+
+msgid "Campaign products"
+msgstr "Προϊόντα καμπάνιας"
+
+msgid "Campaigns"
+msgstr "Καμπάνιες"
 
 msgid "Can purge caches"
 msgstr "Μπορεί να εκκαθαρίζει cache"
@@ -5616,6 +5644,9 @@ msgstr "Όλα τα email που στέλνει το κατάστημά σας. 
 
 msgid "Every gift card linked to my account, in one list"
 msgstr "Όλες οι δωροκάρτες που είναι συνδεδεμένες με τον λογαριασμό μου, σε μία λίστα"
+
+msgid "Every image needs alternative text."
+msgstr "Κάθε εικόνα χρειάζεται εναλλακτικό κείμενο."
 
 msgid "Every language of this page already has the platform's new text. Select the page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Κάθε γλώσσα αυτής της σελίδας έχει ήδη το νέο κείμενο της πλατφόρμας. Επιλέξτε τη σελίδα στη λίστα και εκτελέστε «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
@@ -8853,6 +8884,9 @@ msgstr "Προϊόντα από τα οποία υπαναχωρείτε"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συνολική τιμή: %(price)s. Συνολική έκπτωση: %(disc)s. ΦΠΑ: %(vat)s. Τελευταία δραστηριότητα: %(last)s. Δημιουργήθηκε: %(created)s."
 
+msgid "Its confirmed subscribers receive the campaign."
+msgstr "Την καμπάνια τη λαμβάνουν οι επιβεβαιωμένοι συνδρομητές του."
+
 msgid "Kept from the assistant"
 msgstr "Από τον βοηθό"
 
@@ -10250,6 +10284,9 @@ msgstr "Νέα δήλωση υπαναχώρησης"
 msgid "Newsletter"
 msgstr "Newsletter"
 
+msgid "Newsletter campaign"
+msgstr "Καμπάνια newsletter"
+
 msgid "Newsletter confirmation"
 msgstr "Επιβεβαίωση εγγραφής στο newsletter"
 
@@ -10961,6 +10998,9 @@ msgstr "Μόνο όταν η ACS γράφει τον παραλήπτη διαφ
 
 msgid "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
 msgstr "Μόνο όταν ο λογαριασμός παραπάνω προσπελαύνεται μέσω λογαριασμού διαχειριστή: το 10ψήφιο αναγνωριστικό πελάτη του διαχειριστή, χωρίς παύλες."
+
+msgid "Only your team sees it."
+msgstr "Το βλέπει μόνο η ομάδα σας."
 
 msgid "Opaque cursor (cursor pagination strategy)"
 msgstr "Αδιαφανής δείκτης (στρατηγική σελιδοποίησης cursor)"
@@ -12514,6 +12554,9 @@ msgstr "Σύνδεσμος προεπισκόπησης"
 msgid "Preview links"
 msgstr "Σύνδεσμοι προεπισκόπησης"
 
+msgid "Preview text"
+msgstr "Κείμενο προεπισκόπησης"
+
 msgid "Previous"
 msgstr "Προηγούμενη"
 
@@ -12586,6 +12629,10 @@ msgstr "Ειδοποιήσεις πτώσης τιμής"
 
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Οι ειδοποιήσεις πτώσης τιμής δεν είναι ενεργοποιημένες για αυτό το προϊόν."
+
+#, python-format
+msgid "Prices on %(date)s."
+msgstr "Τιμές στις %(date)s."
 
 msgid "Pricing"
 msgstr "Τιμολόγηση"
@@ -16994,6 +17041,9 @@ msgstr "Το slug της νομικής σελίδας."
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "Η γραμμή από την οποία προήλθε μια γραμμή προϊόντων· κενό σε κάθε άλλη περίπτωση."
 
+msgid "The line a mail program shows after the subject."
+msgstr "Η γραμμή που δείχνει το πρόγραμμα αλληλογραφίας μετά το θέμα."
+
 msgid "The lines chosen are worth nothing, so there is nothing to refund."
 msgstr "Οι γραμμές που επιλέχθηκαν δεν έχουν αξία, άρα δεν υπάρχει τίποτα προς επιστροφή."
 
@@ -18770,6 +18820,9 @@ msgstr "Ανώνυμη ετικέτα"
 msgid "Unnamed Topic"
 msgstr "Θέμα χωρίς όνομα"
 
+msgid "Unnamed campaign"
+msgstr "Καμπάνια χωρίς όνομα"
+
 msgid "Unnamed label"
 msgstr "Ετικέτα χωρίς όνομα"
 
@@ -20375,6 +20428,10 @@ msgstr "Μπορεί να σας ενδιαφέρουν"
 msgid "You must have purchased this product to review it."
 msgstr "Πρέπει να έχετε αγοράσει το προϊόν για να το αξιολογήσετε."
 
+#, python-format
+msgid "You receive this email because you subscribed to %(topic)s at %(site_name)s."
+msgstr "Λαμβάνετε αυτό το email επειδή εγγραφήκατε στο θέμα %(topic)s στο %(site_name)s."
+
 msgid "You received a gift card!"
 msgstr "Λάβατε μια δωροκάρτα!"
 
@@ -21202,6 +21259,9 @@ msgstr "παραλλαγές"
 msgid "vs the period before"
 msgstr "σε σχέση με την προηγούμενη περίοδο"
 
+msgid "was"
+msgstr "ήταν"
+
 msgctxt "chart bucket"
 msgid "week"
 msgstr "εβδομάδα"
@@ -21243,6 +21303,10 @@ msgstr "{store} — το πλάνο σας έληξε"
 #, python-brace-format
 msgid "{store} — your store has been suspended"
 msgstr "{store} — το κατάστημά σας έχει ανασταλεί"
+
+#, python-brace-format
+msgid "{subject}"
+msgstr "{subject}"
 
 msgid "© 2026"
 msgstr "© 2026"
@@ -22301,9 +22365,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Neutral Color"
 #~ msgstr "Ουδέτερο Χρώμα"
 
-#~ msgid "Newsletter Signup"
-#~ msgstr "Εγγραφή στο newsletter"
-
 #~ msgid "Next action required for payment completion"
 #~ msgstr "Επόμενη ενέργεια που απαιτείται για την ολοκλήρωση της πληρωμής"
 
@@ -23249,9 +23310,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "You do not have permission to cancel this order"
 #~ msgstr "Δεν έχετε δικαίωμα ακύρωσης αυτής της παραγγελίας"
-
-#~ msgid "You're receiving this because you're subscribed to our newsletter."
-#~ msgstr "Λαμβάνετε αυτό το email επειδή είστε εγγεγραμμένος/η στο newsletter μας."
 
 #, python-format
 #~ msgid "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."

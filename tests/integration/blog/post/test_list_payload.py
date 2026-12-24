@@ -111,7 +111,9 @@ def test_the_post_page_keeps_the_article(client, post):
 
     assert response.status_code == status.HTTP_200_OK
     body = response.json()
-    assert len(body["likes"]) == 2
+    assert body["likesCount"] == 2
+    assert body["userHasLiked"] is False
+    assert "likes" not in body
     for fields in body["translations"].values():
         assert ARTICLE_TRANSLATION_FIELDS <= set(fields)
         assert fields["body"]

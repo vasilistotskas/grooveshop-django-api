@@ -40355,11 +40355,6 @@ components:
         contentPreview:
           type: string
           readOnly: true
-        likes:
-          type: array
-          items:
-            type: integer
-          readOnly: true
         userHasLiked:
           type: boolean
           readOnly: true
@@ -40386,7 +40381,6 @@ components:
       - createdAt
       - embeddedVideos
       - id
-      - likes
       - likesCount
       - mainImageHeight
       - mainImagePath

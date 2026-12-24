@@ -96,7 +96,7 @@ def build_headers(
     )
     if opted_out.opt_out_applies:
         return build_list_unsubscribe_headers(
-            optout.unsubscribe_url(recipient.address, opted_out),
+            optout.unsubscribe_url(recipient, opted_out),
             list_id=email_type.list_id,
         )
     return build_transactional_list_headers(list_id=email_type.list_id)

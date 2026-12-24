@@ -59,6 +59,7 @@ from user.serializers.subscription import (
 )
 from user.services.subscription import (
     SubscribeOutcome,
+    confirm_subscription,
     holds_active_newsletter_subscription,
     subscribe_account,
 )
@@ -431,7 +432,8 @@ class UserSubscriptionViewSet(BaseModelViewSet):
         """
         subscription = self.get_object()
         token = request.data.get("token")
-        outcome = subscription.confirm(
+        outcome = confirm_subscription(
+            subscription,
             token if isinstance(token, str) else "",
             ip=edge_client_ip(request),
         )
@@ -716,7 +718,9 @@ class ConfirmSubscriptionByTokenView(APIView):
             .first()
         )
         outcome = (
-            subscription.confirm(token, ip=edge_client_ip(request))
+            confirm_subscription(
+                subscription, token, ip=edge_client_ip(request)
+            )
             if subscription is not None
             else ConfirmOutcome.INVALID
         )

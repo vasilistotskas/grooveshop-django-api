@@ -42,11 +42,12 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from django.utils.translation import get_language, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 from django_stubs_ext import StrOrPromise
 
 from core.store_settings import store_settings
+from country.models import Country
 
 #: Field name on the returned identity -> ``extra_settings`` key.
 #: ``order.accounting.invoicing`` imports this: invoicing is a CONSUMER of the
@@ -198,6 +199,26 @@ def _text(identity: Mapping[str, object], field: str) -> str:
     return str(identity.get(field, "")).strip()
 
 
+def country_name(value: str) -> str:
+    """The name, in the active language, of the country *value* is the code
+    of. The setting is free text: anything else is printed as written."""
+    if len(value) != 2:
+        return value
+    country = (
+        Country.objects.filter(alpha_2=value.upper())
+        .prefetch_related("translations")
+        .first()
+    )
+    if country is None:
+        return value
+    return (
+        country.safe_translation_getter(
+            "name", language_code=get_language(), any_language=True
+        )
+        or value
+    )
+
+
 def _address_lines(identity: Mapping[str, object]) -> list[str]:
     """The filled-in lines of the address, as a letter writes them."""
     place = " ".join(
@@ -208,7 +229,9 @@ def _address_lines(identity: Mapping[str, object]) -> list[str]:
     lines = (
         _text(identity, "address_line_1"),
         _text(identity, "address_line_2"),
-        ", ".join(v for v in (place, _text(identity, "country")) if v),
+        ", ".join(
+            v for v in (place, country_name(_text(identity, "country"))) if v
+        ),
     )
     return [line for line in lines if line]
 

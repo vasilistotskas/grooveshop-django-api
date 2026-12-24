@@ -69,10 +69,10 @@ class BlogPostQuerySet(TranslatableOptimizedQuerySet):
         approved_only: bool = True,
     ) -> Self:
         """Annotate queryset with comments count."""
-        comments = apps.get_model("blog", "BlogComment")._base_manager
+        comments = apps.get_model("blog", "BlogComment").objects
         rows = comments.filter(post=OuterRef("pk"))
         if approved_only:
-            rows = rows.filter(approved=True)
+            rows = rows.reachable()
         return self.annotate(comments_count=_count(rows))
 
     def with_tags_count(

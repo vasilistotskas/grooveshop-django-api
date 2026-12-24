@@ -135,12 +135,13 @@ PLAIN_VIEWS = {
 }
 
 #: Every view and action a platform identity signs in on: the reviewed list. A
-#: ``+`` marks a ``GET`` whose answer to a superuser holds a row of the seeded
-#: customer. A surface opened or closed, and a read staff lose, change it.
+#: ``+`` marks one that does what it is for when a superuser calls it: a ``GET``
+#: answers with a row of the seeded customer, any other method succeeds. A
+#: surface opened or closed, and a right staff lose, change it.
 OPEN = {
     "AcsCancelView": "post",
     "AcsLabelView": "get",
-    "AcsPickupListIssueView": "post",
+    "AcsPickupListIssueView": "post+",
     "AcsPickupListManifestView": "get",
     "AcsTrackingView": "get",
     "AssetDetailView": "delete get patch put",
@@ -157,10 +158,11 @@ OPEN = {
         "posts reorder retrieve siblings tree update"
     ),
     "BlogCommentViewSet": (
-        "destroy list+ partial_update post+ replies retrieve+ thread+ update"
+        "comment_post+ destroy+ list+ partial_update+ replies retrieve+ "
+        "thread+ update"
     ),
     "BlogPostViewSet": (
-        "comments+ create destroy featured+ feed+ list+ partial_update "
+        "comments+ create destroy+ featured+ feed+ list+ partial_update+ "
         "popular+ related_posts retrieve+ trending+ update"
     ),
     "BlogTagViewSet": "create destroy partial_update update",
@@ -185,20 +187,20 @@ OPEN = {
     "FeaturesView": "get",
     "LinkLabelsView": "get",
     "LinkSearchView": "get",
-    "NotificationUserViewSet": "destroy list+ retrieve+",
+    "NotificationUserViewSet": "destroy+ list+ retrieve+",
     "OrderItemViewSet": "list+ restock retrieve+",
     "OrderViewSet": (
-        "add_tracking cancel create_checkout_session destroy invoice "
-        "invoice_download list+ partial_update payment_status retrieve+ "
+        "add_tracking cancel+ create_checkout_session destroy+ invoice "
+        "invoice_download list+ partial_update+ payment_status retrieve+ "
         "retrieve_by_uuid+ shipment_cancel shipment_label specimen_download "
         "update update_status"
     ),
     "PayWayViewSet": "create destroy list partial_update retrieve update",
-    "PresenceView": "delete post",
+    "PresenceView": "delete+ post",
     "PreviewLinkListView": "get post",
     "PreviewLinkView": "delete",
     "PreviewResolveView": "post",
-    "ProductAlertViewSet": "destroy list+ retrieve+",
+    "ProductAlertViewSet": "destroy+ list+ retrieve+",
     "ProductCategoryImageViewSet": (
         "bulk_update create destroy partial_update update"
     ),
@@ -206,14 +208,14 @@ OPEN = {
         "all create destroy list partial_update retrieve update"
     ),
     "ProductFavouriteViewSet": (
-        "destroy list+ partial_update product+ retrieve+ update"
+        "destroy+ list+ partial_update+ product+ retrieve+ update+"
     ),
     "ProductImageViewSet": "create destroy partial_update update",
     "ProductReviewViewSet": (
-        "destroy list+ partial_update product+ retrieve+ update"
+        "destroy+ list+ partial_update+ product+ retrieve+ update"
     ),
     "ProductViewSet": (
-        "create destroy feed+ images list+ partial_update price_history "
+        "create destroy+ feed+ images list+ partial_update+ price_history "
         "retrieve+ reviews+ tags update variants+"
     ),
     "PublishCheckView": "post",
@@ -231,17 +233,17 @@ OPEN = {
     "SpectacularRedocView": "get",
     "SpectacularSwaggerView": "get",
     "StaffResolvedMediaView": "get",
-    "StaffSessionView": "delete get+",
+    "StaffSessionView": "delete+ get+",
     "SubscriptionTopicViewSet": (
-        "create destroy list+ partial_update retrieve+ update"
+        "create destroy+ list+ partial_update+ retrieve+ update"
     ),
     "TagViewSet": "create destroy partial_update update",
     "TaggedItemViewSet": "create destroy partial_update update",
     "UserAccountViewSet": (
-        "addresses+ blog_post_comments+ change_username data_exports+ "
-        "delete_account favourite_products+ liked_blog_posts+ list+ "
-        "notifications+ orders+ partial_update product_reviews+ "
-        "request_data_export retrieve+ update"
+        "addresses+ blog_post_comments+ change_username+ data_exports+ "
+        "delete_account+ favourite_products+ liked_blog_posts+ list+ "
+        "notifications+ orders+ partial_update+ product_reviews+ "
+        "request_data_export+ retrieve+ update+"
     ),
     "VersionListView": "get",
     "VersionView": "get",
@@ -548,19 +550,20 @@ def _snapshot():
 
 
 def _changes(before, after):
-    """What a call did to the rows: the ones it wrote or removed, and the ones
-    it added, told apart by whether they are the customer's."""
+    """What a call did to the rows: the ones it wrote, the ones it removed, and
+    the ones it added, told apart by whether they are the customer's."""
     written = {
         row
         for row, (version, _) in before.items()
-        if after.get(row, (None, None))[0] != version
+        if row in after and after[row][0] != version
     }
+    removed = set(before) - set(after)
     added = Counter(
         (row[0], theirs)
         for row, (_, theirs) in after.items()
         if row not in before
     )
-    return written, added
+    return written, removed, added
 
 
 def _steady(value):
@@ -617,8 +620,8 @@ def _call(client, method, url, headers, before):
 
 
 def _touches_the_customer(answer):
-    _status, body, (written, added) = answer
-    return bool(written or added) or MARK in json.dumps(body)
+    _status, body, changes = answer
+    return any(changes) or MARK in json.dumps(body)
 
 
 # The rule reads no role (``tests/unit/tenant/test_staff_surface.py``), so the
@@ -665,12 +668,23 @@ def test_no_route_takes_a_platform_identity_for_a_customer(
     before = _snapshot()
     apart = []
     opened = {}
+    notification_deleted = False
     for method, url, pair, _credentials in routes:
         client, headers = callers[ROW]
         signed_out, holds, first = _call(client, method, url, headers, before)
         if not signed_out:
-            shows = method == "get" and bool(holds)
+            # What a lost right would change: a read answers with the row, a
+            # write succeeds.
+            shows = bool(holds) if method == "get" else first[0] < 300
             opened[pair] = opened.get(pair, False) or shows
+        # A ``+`` says the call succeeded; this one also says what it did.
+        if pair == "NotificationUserViewSet.destroy" and not signed_out:
+            status, _, (_, removed, _) = first
+            assert (status, removed) == (
+                204,
+                {("notification.NotificationUser", str(ROW))},
+            )
+            notification_deleted = True
         # A call that ran signed out never saw which account made it: one
         # that also touched nothing of the customer's needs no second.
         if signed_out and not _touches_the_customer(first):
@@ -684,6 +698,10 @@ def test_no_route_takes_a_platform_identity_for_a_customer(
         for method, url, first, second in apart
     ]
     assert len(routes) > 250
+    assert notification_deleted == (
+        "NotificationUserViewSet.destroy"
+        in {pair for _, _, pair, ways in routes if credential in ways}
+    )
 
     read_by_this = {pair for _, _, pair, ways in routes if credential in ways}
     listed = {
@@ -695,8 +713,8 @@ def test_no_route_takes_a_platform_identity_for_a_customer(
         pair: shows for pair, shows in listed.items() if pair in read_by_this
     }
     assert sorted(opened) == sorted(expected)
-    # A superuser may read everything, so a ``+`` that stops answering with the
-    # customer's row is a right staff lost.
+    # A superuser may do everything, so a ``+`` that stops holding is a right
+    # staff lost.
     if kind == "superuser":
         assert {p for p, shows in opened.items() if shows} == {
             p for p, shows in expected.items() if shows

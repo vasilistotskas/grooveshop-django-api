@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: admin
+feature: null
+el:
+  title: Διευθύνσεις πελατών και καταστήματος, και μέτρηση σχολίων
+  body: Τα email των πελατών δεν γράφουν πια «χωρίς αριθμό». Σελίδες προϊόντων, νομικά κείμενα, επιβεβαιώσεις παραγγελιών και αποδείξεις γράφουν τη χώρα του καταστήματός σας με το όνομά της. Το Blog μετρά μόνο τα σχόλια που φαίνονται.
+en:
+  title: Customer and store addresses, and the comment count
+  body: Customer emails no longer print «χωρίς αριθμό». Product pages, legal pages, order confirmations and receipts name your store's country instead of printing its code. The Blog counts only the comments readers can see.

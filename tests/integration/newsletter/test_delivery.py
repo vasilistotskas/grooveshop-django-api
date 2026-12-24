@@ -407,6 +407,33 @@ def test_who_reported_a_mail_of_unknown_outcome_gets_no_other(
     assert resend.mailed == {ADA: 1, BOB: 2, CY: 2}
 
 
+@pytest.mark.parametrize(
+    ("event", "status"),
+    [
+        ("email.delivered", "delivered"),
+        ("email.bounced", "bounced"),
+        ("email.complained", "complained"),
+    ],
+)
+def test_a_report_before_key_used_leaves_a_whole_log_row(
+    topic, sender, resend, three, clock, event, status
+):
+    campaign = started(topic, sender)
+    resend.script = ["lost", ALREADY]
+    assert _run(campaign) == "no answer"
+
+    _report(event, ADA)
+    clock.now += timedelta(minutes=1)
+    assert _run(campaign) == "batch sent"
+
+    log = EmailLog.objects.get(recipient_hash=optout.address_hash(ADA))
+    assert (log.status, log.provider, log.sent_at) == (
+        status,
+        "resend",
+        datetime(2026, 3, 14, 10, 0, tzinfo=UTC),
+    )
+
+
 def test_a_report_that_comes_before_the_answer_stands(
     topic, sender, resend, three, clock
 ):
@@ -692,6 +719,31 @@ class TestDailyLimit:
         first.refresh_from_db()
         clock.now = first.next_batch_at
         assert _run(first) == "outcome unknown"
+        assert sum(resend.mailed.values()) == 2
+
+    @pytest.mark.parametrize("settled", ["key used", "cancelled", "paused"])
+    def test_a_batch_counts_on_the_day_of_its_last_request(
+        self, topic, sender, resend, clock, settled
+    ):
+        campaign = started(topic, sender)
+        resend.script = [(500, "application_error"), "lost", ALREADY]
+        assert _run(campaign) == "no answer"
+        clock.now += timedelta(hours=22)
+        assert _run(campaign) == "no answer"
+        assert sum(resend.mailed.values()) == 2
+        clock.now += timedelta(minutes=1)
+
+        if settled == "key used":
+            assert _run(campaign) == "batch sent"
+        else:
+            if settled == "cancelled":
+                sending.cancel(campaign.pk)
+                assert _run(campaign) == "closed"
+            else:
+                sending.pause(campaign.pk)
+            campaign = started(topic, sender, name="Second")
+
+        assert _run(campaign) == "day's limit reached"
         assert sum(resend.mailed.values()) == 2
 
     def test_todays_uncertain_batch_is_repeated_within_the_limit(

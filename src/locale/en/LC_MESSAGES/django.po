@@ -7349,6 +7349,9 @@ msgstr "First Order Only"
 msgid "First accepted at"
 msgstr "First accepted at"
 
+msgid "First attempted at"
+msgstr "First attempted at"
+
 msgid "First name"
 msgstr "First name"
 

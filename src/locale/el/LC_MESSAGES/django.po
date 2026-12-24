@@ -7354,6 +7354,9 @@ msgstr "Μόνο για την πρώτη παραγγελία"
 msgid "First accepted at"
 msgstr "Πρώτη αποδοχή στις"
 
+msgid "First attempted at"
+msgstr "Ώρα πρώτης αποστολής"
+
 msgid "First name"
 msgstr "Όνομα"
 

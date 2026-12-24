@@ -47,7 +47,7 @@ def _starts(now: datetime) -> datetime:
 
 
 def takes_repeat(attempts: Iterable[datetime | None], now: datetime) -> bool:
-    """Whether an uncertain batch, first sent at *attempts*, may be sent again
+    """Whether an uncertain batch, last sent at *attempts*, may be sent again
     today. The provider may take the repeat as today's mail, so what an
     earlier day counted needs room today; what today counted has it."""
     left = room(now)

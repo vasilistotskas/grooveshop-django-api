@@ -42,6 +42,9 @@ SkipReason = CampaignRecipient.SkipReason
 #: repeat would be a second mail. An hour is left for clocks and queues.
 UNCERTAIN_FOR = timedelta(hours=23)
 
+#: No request that a recipient was in can have reached the provider.
+NOT_ATTEMPTED = {"attempted_at": None, "first_attempt_at": None}
+
 
 def _pending(campaign_id: int):
     return CampaignRecipient.objects.filter(
@@ -81,8 +84,8 @@ class Batch:
 
     def expired(self, now: datetime) -> bool:
         return any(
-            row.attempted_at is not None
-            and now - row.attempted_at >= UNCERTAIN_FOR
+            row.first_attempt_at is not None
+            and now - row.first_attempt_at >= UNCERTAIN_FOR
             for row in self.rows
         )
 
@@ -139,17 +142,19 @@ class Batch:
                 [pk for pk, why in skipped.items() if why == reason],
                 status=Status.SKIPPED,
                 skip_reason=reason,
-                attempted_at=None,
+                **NOT_ATTEMPTED,
             )
 
     def attempt(self, now: datetime) -> None:
         """Say that a request is about to leave. Saved before it does, so a
-        worker that dies meanwhile leaves the batch uncertain. The time of
-        the first request whose answer is not known stands."""
+        worker that dies meanwhile leaves the batch uncertain. Any request
+        may be the one that is taken, so the mail counts on the day of the
+        last; the first one's time stands beside it, for :meth:`expired`."""
         _settle(
-            [row.pk for row in self.rows if row.attempted_at is None],
-            attempted_at=now,
+            [row.pk for row in self.rows if row.first_attempt_at is None],
+            first_attempt_at=now,
         )
+        _settle([row.pk for row in self.rows], attempted_at=now)
 
     # What the answer means. ``self.rows`` still holds what was known before
     # this request, so :attr:`uncertain` speaks of the earlier ones only.
@@ -166,7 +171,7 @@ class Batch:
         _settle(
             [pk for pk, why in self.left_out.items() if why is None],
             batch=None,
-            attempted_at=None,
+            **NOT_ATTEMPTED,
         )
 
     def went_out_before(self) -> None:
@@ -181,7 +186,7 @@ class Batch:
             _settle(
                 [row.pk for row in self.rows],
                 batch=_last_number(self.campaign.pk) + 1,
-                attempted_at=None,
+                **NOT_ATTEMPTED,
             )
 
     @transaction.atomic
@@ -194,11 +199,11 @@ class Batch:
             self.give_up()
             return False
         if len(self.rows) == 1:
-            _settle([self.rows[0].pk], status=Status.FAILED, attempted_at=None)
+            _settle([self.rows[0].pk], status=Status.FAILED, **NOT_ATTEMPTED)
             return True
         free = _last_number(self.campaign.pk) + 1
         for number, row in enumerate(self.rows, start=free):
-            _settle([row.pk], batch=number, attempted_at=None)
+            _settle([row.pk], batch=number, **NOT_ATTEMPTED)
         return False
 
     def give_up(self) -> None:

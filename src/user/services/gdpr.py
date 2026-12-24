@@ -51,11 +51,7 @@ from cart.models.checkout_visit import (
 )
 from contact.models import Contact
 from emails import optout
-from giftcard.privacy import (
-    erase_purchases,
-    erase_recipient,
-    export_purchases,
-)
+from giftcard.privacy import erase_gift_cards, export_purchases
 from loyalty.models import (
     PointsTransaction,
     Referral,
@@ -929,15 +925,13 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     )
 
     # Gift cards: the card and its value stay (``giftcard.privacy``).
-    verified = _verified_emails(user)
-    counts["giftcards_scrubbed"] = erase_recipient(
-        user, [user.email, *verified], placeholder_name=placeholder_name
-    )
-    counts["giftcard_purchases_scrubbed"] = erase_purchases(
-        user,
-        verified,
-        placeholder_name=placeholder_name,
-        placeholder_email=placeholder_email,
+    counts.update(
+        erase_gift_cards(
+            user,
+            _verified_emails(user),
+            placeholder_name=placeholder_name,
+            placeholder_email=placeholder_email,
+        )
     )
 
     # Right-of-access bundles are the single most complete copy of the

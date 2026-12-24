@@ -62,9 +62,18 @@ def _is_draft(obj: NewsletterCampaign | str | None) -> bool:
         return True
     if isinstance(obj, NewsletterCampaign):
         return obj.status == Status.DRAFT
-    return NewsletterCampaign.objects.filter(
-        pk=obj, status=Status.DRAFT
-    ).exists()
+    return _is_in(obj, Status.DRAFT)
+
+
+def _is_in(object_id: str | int | None, *statuses: str) -> bool:
+    """Whether the campaign of an action's URL, which can name anything, is
+    in one of *statuses*."""
+    return (
+        str(object_id).isdecimal()
+        and NewsletterCampaign.objects.filter(
+            pk=object_id, status__in=statuses
+        ).exists()
+    )
 
 
 class PreviewForm(forms.Form):
@@ -221,26 +230,17 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             },
         )
 
-    def _in(self, object_id, *statuses: str) -> bool:
-        return NewsletterCampaign.objects.filter(
-            pk=object_id, status__in=statuses
-        ).exists()
-
     def has_send_permission(self, request, object_id=None) -> bool:
-        return request.user.has_perm(SEND) and self._in(object_id, Status.DRAFT)
+        return request.user.has_perm(SEND) and _is_in(object_id, Status.DRAFT)
 
     def has_pause_permission(self, request, object_id=None) -> bool:
-        return request.user.has_perm(SEND) and self._in(
-            object_id, Status.SENDING
-        )
+        return request.user.has_perm(SEND) and _is_in(object_id, Status.SENDING)
 
     def has_continue_permission(self, request, object_id=None) -> bool:
-        return request.user.has_perm(SEND) and self._in(
-            object_id, Status.PAUSED
-        )
+        return request.user.has_perm(SEND) and _is_in(object_id, Status.PAUSED)
 
     def has_cancel_permission(self, request, object_id=None) -> bool:
-        return request.user.has_perm(SEND) and self._in(
+        return request.user.has_perm(SEND) and _is_in(
             object_id, Status.SENDING, Status.PAUSED
         )
 

@@ -392,6 +392,12 @@ class TestSend:
         )
         assert client.get(url("change", campaign.pk)).status_code == 200
 
+    def test_a_button_of_no_campaign_is_refused(self, owner, topic):
+        client, _user = owner
+
+        for name in ("open_send", "pause_sending", "cancel_sending"):
+            assert client.get(url(name, "nonsense")).status_code == 403
+
     def test_pause_continue_and_cancel(self, owner, topic, readers, sender):
         client, _user = owner
         campaign = started(topic, sender)

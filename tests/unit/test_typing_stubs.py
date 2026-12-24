@@ -6,6 +6,7 @@ replaces only in the statements named here.
 """
 
 import ast
+from difflib import SequenceMatcher
 from importlib.metadata import distribution
 from pathlib import Path
 
@@ -14,20 +15,22 @@ from django.conf import settings
 
 TYPINGS = Path(settings.BASE_DIR) / "typings"
 
-#: copy -> (its distribution, statements only upstream has, only the copy has).
-#: A statement of a class body is written ``<class>: <statement>``.
+#: copy -> (its distribution, statements only upstream has, only the copy has),
+#: each list in file order. A class is its header, ``class <name>(...):`` over
+#: an ellipsis, then one ``<name>: <statement>`` for each statement of its body.
 COPIES = {
     "django-stubs/db/__init__.pyi": (
         "django-stubs",
-        {
+        [
             "connections: ConnectionHandler",
             "connection: BaseDatabaseWrapper",
-        },
-        {
+        ],
+        [
             "from django_tenants.postgresql_backend.base import FakeTenant",
             "from tenant.models import Tenant",
             "connections: TenantConnectionHandler",
             "connection: TenantDatabaseWrapper",
+            "class TenantDatabaseWrapper(BaseDatabaseWrapper):\n    ...",
             "TenantDatabaseWrapper: schema_name: str",
             "TenantDatabaseWrapper: tenant: Tenant | FakeTenant",
             (
@@ -43,42 +46,43 @@ COPIES = {
                 "TenantDatabaseWrapper: def set_schema_to_public(self) -> None:"
                 "\n    ..."
             ),
+            "class TenantConnectionHandler(ConnectionHandler):\n    ...",
             (
                 "TenantConnectionHandler: def __getitem__(self, alias: str) ->"
                 " TenantDatabaseWrapper:\n    ..."
             ),
-        },
+        ],
     ),
     "django-stubs/core/cache/__init__.pyi": (
         "django-stubs",
-        {"cache: BaseCache"},
-        {
+        ["cache: BaseCache"],
+        [
             "from core.cache_backend import CustomCache",
             "cache: CustomCache",
-        },
+        ],
     ),
     "django-stubs/contrib/auth/models.pyi": (
         "django-stubs",
-        {"_User: TypeAlias = AbstractBaseUser"},
-        {
+        ["_User: TypeAlias = AbstractBaseUser"],
+        [
             "from user.models.account import UserAccount",
             "_User: TypeAlias = UserAccount",
-        },
+        ],
     ),
     "rest_framework-stubs/throttling.pyi": (
         "djangorestframework-stubs",
-        {
+        [
             "from django.core.cache.backends.base import BaseCache",
             "SimpleRateThrottle: cache: BaseCache",
-        },
-        {
+        ],
+        [
             "from core.cache_backend import CustomCache",
             "SimpleRateThrottle: cache: CustomCache",
-        },
+        ],
     ),
     "celery-stubs/app/__init__.pyi": (
         "celery-stubs",
-        {
+        [
             (
                 "from celery._state import app_or_default as app_or_default,"
                 " disable_trace as disable_trace, enable_trace as enable_trace,"
@@ -95,8 +99,8 @@ COPIES = {
                 "@overload\ndef shared_task(*args: Any, **kwargs: Any) ->"
                 " Callable[[F], F]:\n    ..."
             ),
-        },
-        {
+        ],
+        [
             "from .task import Task",
             (
                 "from typing import Any, Callable, Concatenate, Literal,"
@@ -117,11 +121,11 @@ COPIES = {
                 "@overload\ndef shared_task(*, bind: Literal[False]=...,"
                 " **opts: Any) -> Callable[[Callable[P, R]], Task[P, R]]:\n    ..."
             ),
-        },
+        ],
     ),
     "celery-stubs/app/task.pyi": (
         "celery-stubs",
-        {
+        [
             (
                 "from typing import Any, Optional, Tuple, Dict, Mapping, TypeVar,"
                 " Callable, Generic, ParamSpec"
@@ -135,8 +139,8 @@ COPIES = {
                 " shadow: Optional[str]=..., **options: Any) ->"
                 " result.AsyncResult[R]:\n    ..."
             ),
-        },
-        {
+        ],
+        [
             (
                 "from typing import Any, Optional, Tuple, Dict, Mapping, TypeVar,"
                 " Callable, Generic, ParamSpec, Sequence"
@@ -150,21 +154,92 @@ COPIES = {
                 " shadow: Optional[str]=..., **options: Any) ->"
                 " result.AsyncResult[R]:\n    ..."
             ),
-        },
+        ],
     ),
 }
 
 
-def _statements(path: Path) -> set[str]:
-    found = set()
-    for node in ast.parse(path.read_text()).body:
+def _statements(source: str) -> list[str]:
+    found = []
+    for node in ast.parse(source).body:
         if isinstance(node, ast.ClassDef):
-            found |= {
-                f"{node.name}: {ast.unparse(child)}" for child in node.body
-            }
+            body, node.body = node.body, [ast.Expr(ast.Constant(...))]
+            found.append(ast.unparse(node))
+            found.extend(f"{node.name}: {ast.unparse(child)}" for child in body)
         else:
-            found.add(ast.unparse(node))
+            found.append(ast.unparse(node))
     return found
+
+
+def _difference(upstream: str, ours: str) -> tuple[list[str], list[str]]:
+    """The statements only ``upstream`` has and only ``ours`` has, in order.
+
+    A statement moved or repeated is one the other side does not have there.
+    """
+    before, after = _statements(upstream), _statements(ours)
+    removed, added = [], []
+    matcher = SequenceMatcher(a=before, b=after, autojunk=False)
+    for tag, start, end, new_start, new_end in matcher.get_opcodes():
+        if tag != "equal":
+            removed += before[start:end]
+            added += after[new_start:new_end]
+    return removed, added
+
+
+STUB = """
+import a
+
+@final
+class Store(Base, metaclass=Meta):
+    def get(self) -> int: ...
+    def get(self) -> str: ...
+"""
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "removed", "added"),
+    [
+        pytest.param(
+            "(Base,",
+            "(Other,",
+            ["@final\nclass Store(Base, metaclass=Meta):\n    ..."],
+            ["@final\nclass Store(Other, metaclass=Meta):\n    ..."],
+            id="base",
+        ),
+        pytest.param(
+            "metaclass=Meta",
+            "metaclass=Other",
+            ["@final\nclass Store(Base, metaclass=Meta):\n    ..."],
+            ["@final\nclass Store(Base, metaclass=Other):\n    ..."],
+            id="keyword",
+        ),
+        pytest.param(
+            "@final\n",
+            "",
+            ["@final\nclass Store(Base, metaclass=Meta):\n    ..."],
+            ["class Store(Base, metaclass=Meta):\n    ..."],
+            id="decorator",
+        ),
+        pytest.param(
+            "-> int: ...\n    def get(self) -> str: ...",
+            "-> str: ...\n    def get(self) -> int: ...",
+            ["Store: def get(self) -> str:\n    ..."],
+            ["Store: def get(self) -> str:\n    ..."],
+            id="order",
+        ),
+        pytest.param(
+            "import a\n",
+            "import a\nimport a\n",
+            [],
+            ["import a"],
+            id="duplicate",
+        ),
+    ],
+)
+def test_a_change_to_a_stub_is_seen(old, new, removed, added):
+    assert STUB.count(old) == 1
+
+    assert _difference(STUB, STUB.replace(old, new)) == (removed, added)
 
 
 def test_every_copy_is_declared():
@@ -180,8 +255,7 @@ def test_every_copy_is_declared():
 @pytest.mark.parametrize("copy", sorted(COPIES))
 def test_a_copy_differs_from_upstream_only_as_declared(copy):
     name, removed, added = COPIES[copy]
-    upstream = _statements(Path(str(distribution(name).locate_file(copy))))
-    ours = _statements(TYPINGS / copy)
+    upstream = Path(str(distribution(name).locate_file(copy))).read_text()
+    ours = (TYPINGS / copy).read_text()
 
-    assert upstream - ours == removed
-    assert ours - upstream == added
+    assert _difference(upstream, ours) == (removed, added)

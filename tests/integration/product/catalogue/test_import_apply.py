@@ -527,7 +527,7 @@ class TestInterrupted:
     def killed_after_the_first(this: CatalogueImport) -> None:
         """One row applied by a worker that never queued its documents."""
         [first] = this.rows.waiting().values_list("pk", flat=True)[:1]
-        with collect_reindex(), mock.patch("meili.batching.queue_documents"):
+        with collect_reindex():
             assert imports._apply_row(this, first) is True
             _collector.get().clear()
 

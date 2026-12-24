@@ -52,7 +52,7 @@ from product.models.catalogue_import import (
 )
 from product.models.catalogue_job import CatalogueJob, catalogue_file_name
 from vat.models import Vat
-lazy from product.signals import reindex_products_by_pk
+lazy from product import signals as product_signals
 
 logger = logging.getLogger(__name__)
 
@@ -470,7 +470,7 @@ def _index_what_was_cut(this: CatalogueImport) -> None:
         ]
     )
     if ids:
-        reindex_products_by_pk(ids)
+        product_signals.reindex_products_by_pk(ids)
 
 
 def _goes_on(this: CatalogueImport) -> bool:

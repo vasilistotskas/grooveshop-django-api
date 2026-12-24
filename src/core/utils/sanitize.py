@@ -42,7 +42,7 @@ belong to the blog body alone (``src/blog/validators.py``).
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
@@ -352,11 +352,9 @@ _HIDING_CLASSES = frozenset(
 )
 
 
-def hides_content(tag: str, attributes: Mapping[str, str | None]) -> bool:
-    """Whether a reader never sees what this element holds: the ``hidden``
-    attribute, a hiding style or class, or an ``<iframe>``, whose own text
-    no browser shows. Text moved off the page or drawn in its background's
-    colour is not looked for: no editor writes it by itself."""
+def _conceals(attributes: Mapping[str, str | None]) -> bool:
+    """Whether the ``hidden`` attribute, a hiding style or a hiding class
+    keeps this element from a reader."""
     declarations = (
         "".join(declaration.lower().split()).removesuffix("!important")
         for declaration in _declarations(
@@ -364,8 +362,7 @@ def hides_content(tag: str, attributes: Mapping[str, str | None]) -> bool:
         )
     )
     return (
-        tag == "iframe"
-        or "hidden" in attributes
+        "hidden" in attributes
         or not _HIDING_CLASSES.isdisjoint(
             (attributes.get("class") or "").split()
         )
@@ -373,12 +370,26 @@ def hides_content(tag: str, attributes: Mapping[str, str | None]) -> bool:
     )
 
 
-class _VisibleContent(HTMLParser):
-    """Whether any text or loadable media sits outside a hidden subtree."""
+def hides_content(tag: str, attributes: Mapping[str, str | None]) -> bool:
+    """Whether a reader never sees what this element holds: it is concealed
+    (``_conceals``), or it is an ``<iframe>``, whose own text no browser
+    shows. Text moved off the page or drawn in its background's colour is not
+    looked for: no editor writes it by itself."""
+    return tag == "iframe" or _conceals(attributes)
 
-    def __init__(self) -> None:
+
+class _VisibleContent(HTMLParser):
+    """Whether any text or loadable media sits outside a hidden subtree.
+
+    ``as_read`` judges what a reader sees (``hides_content``). Without it
+    only the ``hidden`` attribute hides: what a save may delete is judged by
+    what the markup holds, not by how it is styled.
+    """
+
+    def __init__(self, *, as_read: bool) -> None:
         super().__init__(convert_charrefs=True)
         self.visible = False
+        self._as_read = as_read
         self._open: list[bool] = []
 
     @property
@@ -387,7 +398,9 @@ class _VisibleContent(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
-        hidden = "hidden" in attributes
+        hidden = (
+            _conceals(attributes) if self._as_read else "hidden" in attributes
+        )
         if not hidden and not self._hidden:
             source = _SOURCE_ATTRIBUTES.get(tag)
             if tag == "svg" or (
@@ -395,7 +408,9 @@ class _VisibleContent(HTMLParser):
             ):
                 self.visible = True
         if tag not in VOID_ELEMENTS:
-            self._open.append(hidden)
+            self._open.append(
+                hides_content(tag, attributes) if self._as_read else hidden
+            )
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -414,19 +429,25 @@ class _VisibleContent(HTMLParser):
 
 
 def has_visible_content(html: str | None) -> bool:
-    """Whether ``html`` shows something: text, or media with a source.
+    """Whether ``html`` shows a reader something: text, or media with a
+    source.
 
     An editor saves an emptied field as ``""``, ``<p></p>`` or
     ``<p>&nbsp;</p>``, so a stored row is no evidence of a document. An
-    element carrying the ``hidden`` attribute (the policy keeps it) shows
-    nothing, nor does its content, and an image or frame with no source
-    loads nothing. The same rule as the storefront's
-    ``hasVisibleContent`` (``shared/utils/translations.ts``); change them
+    element the policy keeps but hides (``hides_content``: the ``hidden``
+    attribute, a hiding style or class) shows nothing, nor does its content,
+    and an image or frame with no source loads nothing. The same rule as the
+    storefront's ``hasVisibleContent`` (``shared/utils/translations.ts``) and
+    the blog editor's (``static/admin/js/tinymce_blog_slot.js``); change them
     together.
     """
+    return _has_content(html, as_read=True)
+
+
+def _has_content(html: str | None, *, as_read: bool) -> bool:
     if not html:
         return False
-    parser = _VisibleContent()
+    parser = _VisibleContent(as_read=as_read)
     parser.feed(html)
     parser.close()
     return parser.visible
@@ -451,6 +472,30 @@ def sanitize_html(html: str) -> str:
 _URL_ATTRIBUTES = frozenset({"href", "src"})
 
 
+def rewrite_urls(html: str, rewrite: Callable[[str, str], str]) -> str:
+    """``html`` under the policy, each link and source it keeps replaced by
+    ``rewrite(tag, url)``; a ``#fragment`` is left as written."""
+    if not html:
+        return html
+
+    def filtered(tag: str, attr: str, value: str) -> str | None:
+        kept = _filter_attribute(tag, attr, value)
+        if kept is None or attr not in _URL_ATTRIBUTES:
+            return kept
+        if kept.startswith("#"):
+            return kept
+        return rewrite(tag, kept)
+
+    return nh3.clean(
+        html,
+        tags=ALLOWED_TAGS,
+        attributes=ALLOWED_ATTRIBUTES,
+        attribute_filter=filtered,
+        set_tag_attribute_values=_SET_ATTRIBUTES,
+        link_rel=None,
+    )
+
+
 def resolve_relative_urls(html: str, base_url: str) -> str:
     """``html`` under the policy, its relative links and sources absolute.
 
@@ -460,24 +505,8 @@ def resolve_relative_urls(html: str, base_url: str) -> str:
     and a ``#fragment`` are left as written. The stored text is not
     touched; this runs where the copy is sent.
     """
-    if not html:
-        return html
-
-    def absolute(tag: str, attr: str, value: str) -> str | None:
-        kept = _filter_attribute(tag, attr, value)
-        if kept is None or attr not in _URL_ATTRIBUTES:
-            return kept
-        if kept.startswith("#"):
-            return kept
-        return urljoin(f"{base_url.rstrip('/')}/", kept)
-
-    return nh3.clean(
-        html,
-        tags=ALLOWED_TAGS,
-        attributes=ALLOWED_ATTRIBUTES,
-        attribute_filter=absolute,
-        set_tag_attribute_values=_SET_ATTRIBUTES,
-        link_rel=None,
+    return rewrite_urls(
+        html, lambda tag, url: urljoin(f"{base_url.rstrip('/')}/", url)
     )
 
 
@@ -490,15 +519,18 @@ def drop_empty_headings(html: str) -> str:
     The editor leaves one behind when a heading's text is moved or
     deleted (``<h2 id="..."></h2>``). A reader sees a gap at most, but a
     screen reader announces a blank heading and a search engine reads a
-    hole in the page's outline. A heading holding an image shows
-    something and stays (``has_visible_content``).
+    hole in the page's outline. A heading holding an image stays, and so
+    does one whose text a style or class hides: a screen reader reads
+    ``sr-only`` text.
 
     Separate from ``sanitize_html`` because ``lost_content`` refuses what
     that drops, and nothing is lost here.
     """
     return _HEADING.sub(
         lambda heading: (
-            heading.group(0) if has_visible_content(heading.group(2)) else ""
+            heading.group(0)
+            if _has_content(heading.group(2), as_read=False)
+            else ""
         ),
         html,
     )
@@ -584,7 +616,7 @@ def _slot_has_content(html: str) -> bool:
     if not html or BUILDER_SLOT_ATTR not in html:
         return False
     return any(
-        has_visible_content(html[start:end])
+        _has_content(html[start:end], as_read=False)
         for start, end in _builder_slot_spans(html)
     )
 
@@ -648,9 +680,9 @@ def lost_content(html: str) -> list[str]:
 
     An element (``<video>``, ``<script>``), a link/media address
     (``<a href>``, ``<iframe src>``), or a builder slot marker holding
-    visible content (``<div data-builder-slot>``: a saved marker is
-    emptied by ``RichTextField`` saves, so visible text or media inside
-    it — judged by ``has_visible_content`` — would be lost). The other
+    content (``<div data-builder-slot>``: a saved marker is emptied by
+    ``RichTextField`` saves, so text or media inside it outside a ``hidden``
+    element would be lost, however it is styled). The other
     attributes the policy drops are editor or paste residue: TinyMCE
     keeps every attribute of pasted HTML, so refusing those would block
     a save over something nobody can see.

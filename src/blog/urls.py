@@ -187,7 +187,7 @@ urlpatterns = [
     ),
     path(
         "blog/comment/<int:pk>/post",
-        BlogCommentViewSet.as_view({"get": "post"}),
+        BlogCommentViewSet.as_view({"get": "comment_post"}),
         name="blog-comment-post",
     ),
     path(

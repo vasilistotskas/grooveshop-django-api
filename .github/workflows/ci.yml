@@ -77,9 +77,9 @@ jobs:
 
   tested-in-pr:
     name: Already tested in its PR
-    # A push to main whose tree is exactly what a green pull_request run
-    # tested (the PR branch was up to date with main when it merged) skips
-    # quality, migrations and the test jobs, and goes straight to release.
+    # A push to main whose tree is exactly the one a green pull_request run
+    # tested (GitHub's test merge of the PR into main) skips quality,
+    # migrations and the test jobs, and goes straight to release.
     # The rule and its proof: .github/scripts/tested_in_pr.sh. Any other
     # push, a PR or a dispatch runs everything. The Trivy scan always runs:
     # its database moves daily, not with the code.
@@ -93,6 +93,13 @@ jobs:
       tested: ${{ steps.check.outputs.tested }}
       run-id: ${{ steps.check.outputs.run-id }}
     steps:
+      # The commit this run tests: GitHub's test merge of the head into
+      # main. After the merge, tested_in_pr.sh reads this name back from the
+      # run's job list: it stays the job's first step, under this name.
+      - name: Test merge ${{ github.sha }}
+        if: github.event_name == 'pull_request'
+        run: 'true'
+
       - name: Checkout code
         if: github.event_name == 'push'
         uses: actions/checkout@v7
@@ -268,8 +275,9 @@ jobs:
     if: needs.changes.outputs.code == 'true' && needs.tested-in-pr.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # Replays a deploy: the database is migrated at the BASE commit (PR
-    # base, or the previous tip of main), then the head's
+    # Replays a deploy: the database is migrated at the BASE commit (on a
+    # pull request the tip of main its test merge holds, else the
+    # previous tip of main), then the head's
     # ``migration_preflight`` judges the pending migrations against it —
     # the same check the Argo CD PreSync hook runs as its step 0 — and
     # the head migrations are applied on top. Both django-tenants paths
@@ -358,14 +366,17 @@ jobs:
       - name: Resolve the deploy base
         id: base
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          base="${PR_BASE:-$PUSH_BEFORE}"
-          # workflow_dispatch has neither; a new branch's ``before`` is
-          # all zeros. Fall back to the parent commit.
-          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD~1)"
+          base="$PUSH_BEFORE"
+          # A pull request run checks out GitHub's test merge: its first
+          # parent is the base that was merged, which can be newer than
+          # ``pull_request.base.sha``, and tested_in_pr.sh trusts this
+          # replay only from that commit. (A pull request event has a
+          # ``before`` too, the branch's previous head.) workflow_dispatch
+          # has no ``before`` and a new branch's is all zeros: the parent.
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] || [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^1)"
           fi
           echo "sha=$base" >> "$GITHUB_OUTPUT"
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -446,7 +457,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3, 4, 5]
+        group: [1, 2, 3, 4, 5, 6, 7]
     # PostgreSQL runs as a docker-run STEP, not a service container:
     # PG18 needs max_locks_per_transaction raised for this suite's
     # parallel DDL (validated: defaults exhaust the lock table under
@@ -601,9 +612,7 @@ jobs:
         # uploads it, the Coverage Gate job merges the shards', and later
         # runs split from the result.
         # Tests missing from the file are assumed average, so drift
-        # costs balance, never correctness. Five shards: a runner can be
-        # twice as slow as another, so with four, balanced ones too, a
-        # shard on a slow runner reached the 18 minutes (docs/ci.md has
+        # costs balance, never correctness. Seven shards (docs/ci.md has
         # the figures). A shard cannot be shorter than its longest file,
         # which ``loadfile`` keeps on one worker: ``--durations`` prints
         # the slowest setups, tests and teardowns of the shard, for the
@@ -857,7 +866,7 @@ jobs:
         continue-on-error: true
         run: >
           python .github/scripts/merge_test_durations.py
-          --from-dir shard-durations --shards 5
+          --from-dir shard-durations --shards 7
           --output test-durations.json
 
       - name: Warn when the durations were not merged

@@ -24,7 +24,6 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from django.conf import settings
 from django.core.files import File
 from django.core.validators import MaxLengthValidator
 from django.db import transaction
@@ -37,6 +36,7 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 from rest_framework.relations import ManyRelatedField, PrimaryKeyRelatedField
 
+from agent.actions.paging import PageInputSerializer, page, paged
 from agent.actions.registry import Action
 from agent.enum import PostState, Tier
 from agent.staff import SCOPE_STAFF_BLOG_READ, SCOPE_STAFF_BLOG_WRITE
@@ -56,9 +56,8 @@ CHANGE_PERMISSION = "blog.change_blogpost"
 
 POST_IS_PUBLISHED = "post_is_published"
 
-#: The longest search text and the furthest page a list read accepts.
+#: The longest search text a list read accepts.
 SEARCH_MAX_LENGTH = 100
-OFFSET_MAX = 100_000
 
 
 class PostIsPublished(APIException):
@@ -216,7 +215,7 @@ class DraftPostOutputSerializer(serializers.Serializer):
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
 
 
-class ListPostsInputSerializer(serializers.Serializer):
+class ListPostsInputSerializer(PageInputSerializer):
     state = serializers.ChoiceField(
         choices=PostState.choices,
         required=False,
@@ -226,18 +225,6 @@ class ListPostsInputSerializer(serializers.Serializer):
         max_length=SEARCH_MAX_LENGTH,
         required=False,
         help_text=_("Only posts whose title or address contains this text."),
-    )
-    limit = serializers.IntegerField(
-        min_value=1,
-        max_value=settings.STAFF_AGENT_LIST_LIMIT,
-        default=settings.STAFF_AGENT_LIST_LIMIT,
-        help_text=_("How many posts to return."),
-    )
-    offset = serializers.IntegerField(
-        min_value=0,
-        max_value=OFFSET_MAX,
-        default=0,
-        help_text=_("How many posts to skip, to read the next page."),
     )
 
 
@@ -272,11 +259,6 @@ class PostDetailSerializer(PostSerializer):
     tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     main_image_path = serializers.CharField()
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
-
-
-class PostListSerializer(serializers.Serializer):
-    count = serializers.IntegerField(help_text="Posts matching, in all.")
-    results = PostSerializer(many=True)
 
 
 def _set_texts(post: BlogPost, translations: dict[str, dict[str, Any]]) -> None:
@@ -322,13 +304,7 @@ def list_posts(user: Any, data: dict[str, Any]) -> dict[str, Any]:
         posts = posts.filter(
             Q(translations__title__icontains=search) | Q(slug__icontains=search)
         ).distinct()
-    start = data["offset"]
-    return {
-        "count": posts.count(),
-        "results": list(
-            posts.order_by("-updated_at", "-id")[start : start + data["limit"]]
-        ),
-    }
+    return page(posts.order_by("-updated_at", "-id"), data)
 
 
 def get_post(user: Any, data: dict[str, Any]) -> BlogPost:
@@ -397,7 +373,7 @@ LIST_POSTS = Action(
     permission=VIEW_PERMISSION,
     tier=Tier.A,
     input_serializer=ListPostsInputSerializer,
-    output_serializer=PostListSerializer,
+    output_serializer=paged(PostSerializer),
     run=list_posts,
     features=("blog",),
     read_only=True,

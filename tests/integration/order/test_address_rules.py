@@ -117,22 +117,6 @@ class TestCheckoutSerializer:
         assert serializer.validated_data["street"] == "Εγνατίας"
         assert serializer.validated_data["street_number"] == "12Α"
 
-    @pytest.mark.parametrize(("length", "valid"), [(50, True), (51, False)])
-    def test_a_split_number_has_the_fields_length_limit(
-        self, greece, length, valid
-    ):
-        payload = _create_payload(street="Εγνατίας " + "1" * length)
-        payload.pop("street_number")
-
-        serializer = OrderCreateFromCartSerializer(data=payload)
-
-        assert serializer.is_valid() is valid, serializer.errors
-        if valid:
-            assert serializer.validated_data["street_number"] == "1" * length
-        else:
-            assert set(serializer.errors) == {"street"}
-            assert serializer.errors["street"][0].code == "max_length"
-
     def test_a_sent_number_is_kept_as_sent(self, greece):
         serializer = OrderCreateFromCartSerializer(
             data=_create_payload(street="Εγνατίας 12", street_number="14")
@@ -142,17 +126,20 @@ class TestCheckoutSerializer:
         assert serializer.validated_data["street"] == "Εγνατίας 12"
         assert serializer.validated_data["street_number"] == "14"
 
-    def test_a_line_ending_in_a_postcode_is_refused_on_the_street(self, greece):
-        payload = _create_payload(street="Εγνατίας 54622")
+    @pytest.mark.parametrize(
+        "street", ["Εγνατίας 54622", "Ηρώων 1940", "Τ.Θ. 40", "Οδός 25"]
+    )
+    def test_a_line_that_ends_in_no_house_number_is_asked_for_one(
+        self, greece, street
+    ):
+        payload = _create_payload(street=street)
         payload.pop("street_number")
 
         serializer = OrderCreateFromCartSerializer(data=payload)
 
         assert not serializer.is_valid()
         assert set(serializer.errors) == {"street"}
-        assert (
-            serializer.errors["street"][0].code == "street_number_is_postcode"
-        )
+        assert serializer.errors["street"][0].code == "street_number_missing"
 
     def test_an_invoice_copies_the_split_line(self, greece, settings):
         with patch(

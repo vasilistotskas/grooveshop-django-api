@@ -12,6 +12,7 @@ from decimal import Decimal
 import pytest
 
 from country.factories import CountryFactory
+from pay_way.models import PayWay
 from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider, ShippingRate
 from shipping.policy import ShippingPolicy
@@ -77,6 +78,13 @@ def test_a_row_carries_exactly_what_the_rate_holds(_acs_only):
         "delivery_days_max": 3,
         "max_weight_grams": 20000,
         "region_codes": [],
+        "excluded_region_codes": [],
+        "pay_way_keys": [
+            way.key
+            for way in PayWay.objects.filter(active=True).order_by(
+                "sort_order", "id"
+            )
+        ],
     }
 
 

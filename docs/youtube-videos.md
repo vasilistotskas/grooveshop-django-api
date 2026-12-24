@@ -48,7 +48,8 @@ wins over this page.
   category's description and
   footer text, a blog category's intro and footer text, a pay way's description,
   instructions and confirmation note. A new column is covered from the day it exists;
-  `tests/unit/videos/test_texts.py` lists them.
+  `tests/unit/videos/test_texts.py` lists them. The one left out is a newsletter campaign's
+  body: no page shows it, and its validator refuses every player (`docs/newsletter.md`).
 - the page builder: every text inside the drafts, the current release and the publishes
   that wait for their time.
 

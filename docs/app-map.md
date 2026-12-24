@@ -572,6 +572,13 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 (`src/indexnow/tasks.py`) sends one POST per store. Read
 `docs/indexnow.md`.
 
+### `newsletter/`
+
+A store's newsletter campaigns: `NewsletterCampaign` (translated texts, its
+topic) and `CampaignProduct`, the campaign mail type (`src/newsletter/emails.py`)
+and what it holds when rendered (`src/newsletter/mail.py`). Read
+`docs/newsletter.md`.
+
 ### `videos/`
 
 The YouTube videos any text of the store embeds: which ones

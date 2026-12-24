@@ -1253,14 +1253,27 @@ class Order(
         return extras
 
     @property
+    def customer_street_line(self) -> str:
+        return address_rules.customer_street_line(
+            self.street, self.street_number
+        )
+
+    @property
+    def customer_billing_street_line(self) -> str:
+        return address_rules.customer_street_line(
+            self.billing_street, self.billing_street_number
+        )
+
+    @property
     def full_address(self) -> str:
         """The delivery address on one line: the street and its number, the
         address line 2 when there is one, then the postcode and the city
         ("Ερμού 12, 3ος όροφος, 10563 Αθήνα")."""
-        street = f"{self.street} {self.street_number}".strip()
         place = f"{self.zipcode} {self.city}".strip()
         return ", ".join(
-            part for part in (street, self.address_line_2, place) if part
+            part
+            for part in (self.customer_street_line, self.address_line_2, place)
+            if part
         )
 
     @property

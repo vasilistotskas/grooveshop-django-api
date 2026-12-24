@@ -45,6 +45,7 @@ from page_config.legal_texts import (
     PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
+    TERMS_LEGAL_GUARANTEE,
     TERMS_YOUTUBE_VIDEOS,
     TITLES,
 )
@@ -202,6 +203,18 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     # (grooveshop-django-api#1265).
     LegalTextUpdate(
         revision=12, slug=TERMS_SLUG, sections=TERMS_YOUTUBE_VIDEOS
+    ),
+    # How long the legal guarantee lasts (grooveshop-django-api#1302).
+    LegalTextUpdate(
+        revision=13,
+        slug=TERMS_SLUG,
+        sections=TERMS_LEGAL_GUARANTEE,
+        outdated={
+            "el": "ισχύει η ευθύνη του πωλητή για έλλειψη συμμόρφωσης που "
+            "προβλέπει ο νόμος",
+            "en": "The seller's liability for a lack of conformity that the "
+            "law provides applies to every product",
+        },
     ),
 )
 """Every platform change to a legal document, oldest first.

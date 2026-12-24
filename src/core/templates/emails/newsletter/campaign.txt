@@ -1,0 +1,16 @@
+{% load i18n %}{% if preheader %}{{ preheader }}
+
+{% endif %}{{ body_text }}
+{% if products %}
+{% for product in products %}{{ product.name }} - {{ product.price }}{% if product.old_price %} ({% trans "was" %} {{ product.old_price }}){% endif %}
+{{ product.url }}
+
+{% endfor %}{% blocktrans with date=prices_on|date:"DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}
+{% endif %}{% if button_url and button_label %}
+{{ button_label }}: {{ button_url }}
+{% endif %}
+================================================================================
+{% blocktrans with topic=topic_name site_name=SITE_NAME %}You receive this email because you subscribed to {{ topic }} at {{ site_name }}.{% endblocktrans %}
+{% for line in seller_lines %}{% if line.label %}{{ line.label }}: {% endif %}{{ line.value }}
+{% endfor %}{% if INFO_EMAIL %}{{ INFO_EMAIL }}
+{% endif %}{% trans "Unsubscribe" %}: {{ unsubscribe_url }}

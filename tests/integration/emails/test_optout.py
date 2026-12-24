@@ -20,6 +20,7 @@ from emails.recipients import Recipient
 from emails.registry import UnknownEmailType, registry
 from emails.types import Kind, MarketingBasis
 from tests.utils.emails import probe
+from user.services.subscription import unsubscribe_by_mail
 
 pytestmark = pytest.mark.django_db
 
@@ -280,6 +281,10 @@ class TestOptOut:
             optout.opt_out(ADDRESS, "no.such", source=EmailOptOut.Source.LINK)
 
 
+def _follow(token, source):
+    unsubscribe_by_mail(optout.read_token(token), source=source)
+
+
 class TestToken:
     def test_it_carries_the_hash_and_the_type(self, types):
         token = optout.make_token(ADDRESS, MARKETING)
@@ -300,7 +305,7 @@ class TestToken:
     def test_following_it_opts_the_address_out(self, types):
         token = optout.make_token(ADDRESS, MARKETING)
 
-        optout.opt_out_by_token(token, source=EmailOptOut.Source.ONE_CLICK)
+        _follow(token, EmailOptOut.Source.ONE_CLICK)
 
         assert optout.is_opted_out(ADDRESS, types[0]) is True
         assert EmailOptOut.objects.get().source == EmailOptOut.Source.ONE_CLICK
@@ -308,15 +313,15 @@ class TestToken:
     def test_following_it_twice_is_one_row(self, types):
         token = optout.make_token(ADDRESS, MARKETING)
 
-        optout.opt_out_by_token(token, source=EmailOptOut.Source.LINK)
-        optout.opt_out_by_token(token, source=EmailOptOut.Source.LINK)
+        _follow(token, EmailOptOut.Source.LINK)
+        _follow(token, EmailOptOut.Source.LINK)
 
         assert EmailOptOut.objects.count() == 1
 
     def test_the_star_token_covers_every_marketing_type(self, types):
-        optout.opt_out_by_token(
+        _follow(
             optout.make_token(ADDRESS, EVERY_MARKETING_TYPE),
-            source=EmailOptOut.Source.LINK,
+            EmailOptOut.Source.LINK,
         )
 
         assert optout.is_opted_out(ADDRESS, types[1]) is True

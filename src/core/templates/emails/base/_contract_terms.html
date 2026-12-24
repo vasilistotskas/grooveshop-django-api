@@ -1,4 +1,4 @@
-{% load i18n %}{# The contract's durable record (art. 8(7) of Directive 2011/83/EU): the right of withdrawal in the words of the Directive's model instructions (Annex I(A)), for the period the order recorded, and the seller. The model form and the terms travel as PDFs, and the card names only those that were rendered (``order.confirmation_documents``). #}
+{% load i18n %}{# The contract's durable record (art. 8(7) of Directive 2011/83/EU): the right of withdrawal in the words of the Directive's model instructions (Annex I(A)), for the period the order recorded, and the seller. The model form, the terms and the notice of the legal guarantee travel as PDFs, and the cards name only those that were made (``order.confirmation_documents``). #}
 <div class="email-card" style="border-left: 4px solid #6b7280;">
     <h3>{% trans "Right of withdrawal" %}</h3>
     <p>{% blocktrans trimmed count days=withdrawal_days %}You have the right to withdraw from this contract within {{ days }} day without giving any reason. The withdrawal period will expire after {{ days }} day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.{% plural %}You have the right to withdraw from this contract within {{ days }} days without giving any reason. The withdrawal period will expire after {{ days }} days from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods.{% endblocktrans %}</p>
@@ -12,6 +12,11 @@
     {% if store_pays_return %}<p>{% trans "We will bear the cost of returning the goods." %}</p>{% elif customer_pays_return %}<p>{% trans "You will have to bear the direct cost of returning the goods." %}</p>{% endif %}
     <p>{% trans "You are only liable for any diminished value of the goods resulting from the handling other than what is necessary to establish the nature, characteristics and functioning of the goods." %}</p>
     {% if form_attached or terms_attached %}<p>{% if form_attached and terms_attached %}{% trans "Attached to this email: the model withdrawal form and the terms of use your order was placed under." %}{% elif form_attached %}{% trans "Attached to this email: the model withdrawal form." %}{% elif terms_attached %}{% trans "Attached to this email: the terms of use your order was placed under." %}{% endif %}</p>{% endif %}
+</div>
+
+<div class="email-card">
+    <h3>{% trans "Legal guarantee" %}</h3>
+    <p>{% trans "The goods of your order are covered by the legal guarantee of conformity, for at least two years." %}{% if notice_attached %} {% trans "The official European Union notice of the legal guarantee is attached to this email." %}{% endif %}</p>
 </div>
 {% if seller_lines %}
 <div class="email-card">

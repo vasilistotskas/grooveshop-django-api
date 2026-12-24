@@ -31620,15 +31620,36 @@ paths:
         required: true
       tags:
       - ACS shipments
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
       security:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcsCancelResponse'
+          description: ''
         '400':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
         '403':
           description: No response body
         '404':
@@ -32146,15 +32167,36 @@ paths:
         required: true
       tags:
       - BoxNow shipments
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShipmentCancelRequestRequest'
       security:
       - tokenAuth: []
       - staffTokenAuth: []
       - cookieAuth: []
       responses:
         '200':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoxNowCancelResponse'
+          description: ''
         '400':
-          description: No response body
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
         '403':
           description: No response body
         '404':
@@ -38129,6 +38171,16 @@ components:
           type: string
         addressId:
           type: string
+    AcsCancelResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        voucherNo:
+          type: string
+      required:
+      - status
+      - voucherNo
     AcsChargeType:
       enum:
       - 1
@@ -41253,6 +41305,16 @@ components:
           title: Ενεργή
       required:
       - translations
+    BoxNowCancelResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        parcelId:
+          type: string
+      required:
+      - parcelId
+      - status
     BoxNowCustomerRequest:
       type: object
       description: Nested ``customer`` object within a BoxNow webhook payload.

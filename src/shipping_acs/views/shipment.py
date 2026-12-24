@@ -14,7 +14,8 @@ import logging
 
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -24,6 +25,8 @@ from core.api.permissions import (
     IsOwnerOrAdminOrGuest,
     StoreStaffModelPermissions,
 )
+from core.api.serializers import ErrorResponseSerializer
+from order.serializers.order_actions import ShipmentCancelRequestSerializer
 from shipping.api_errors import unanswered
 from shipping.exceptions import CarrierUnavailableError
 from shipping_acs.exceptions import AcsAPIError
@@ -117,9 +120,16 @@ class AcsCancelView(APIView):
             "the voucher is issued in a pickup list."
         ),
         tags=["ACS shipments"],
+        request=ShipmentCancelRequestSerializer,
         responses={
-            200: None,
-            400: None,
+            200: inline_serializer(
+                name="AcsCancelResponse",
+                fields={
+                    "status": serializers.CharField(),
+                    "voucher_no": serializers.CharField(),
+                },
+            ),
+            400: ErrorResponseSerializer,
             403: None,
             404: None,
             409: None,
@@ -137,9 +147,9 @@ class AcsCancelView(APIView):
                 code="shipment_not_found",
             ) from exc
 
-        data = request.data
-        assert isinstance(data, dict)
-        reason: str = data.get("reason", "")
+        request_serializer = ShipmentCancelRequestSerializer(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        reason: str = request_serializer.validated_data["reason"]
         try:
             AcsVoucherRepairs.cancel_voucher(shipment, reason=reason)
         except CarrierUnavailableError as exc:

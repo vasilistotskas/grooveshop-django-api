@@ -7,21 +7,18 @@ from unittest.mock import patch
 
 import pytest
 from allauth.account.models import EmailAddress
-from django.db import IntegrityError, connection, transaction
+from django.db import IntegrityError, transaction
 from django.db.models.query import QuerySet
 from django.utils import timezone
 
 from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services import subscription as subscription_service
 from user.services.gdpr import compile_user_data
 from user.services.subscription import subscribe_email_to_newsletter
 
 pytestmark = pytest.mark.django_db
 
-#: Under the database collation; dropped by the next release.
-OLD_INDEX = "user_sub_unique_guest_email_topic"
-NEW_INDEX = "user_sub_unique_guest_mailbox_topic"
+INDEX = "user_sub_unique_guest_mailbox_topic"
 
 
 @pytest.fixture
@@ -75,43 +72,25 @@ def test_an_account_exports_the_row_typed_with_capitals(topic, typed):
     assert [row["id"] for row in exported] == [guest.pk]
 
 
-def test_the_new_index_holds_one_row_per_mailbox_by_itself(topic):
-    with connection.cursor() as cursor:
-        cursor.execute(f'DROP INDEX "{OLD_INDEX}"')
+def test_the_index_holds_one_row_per_mailbox(topic):
     _guest(topic, "name@example.com")
 
-    with pytest.raises(IntegrityError, match=NEW_INDEX), transaction.atomic():
+    with pytest.raises(IntegrityError, match=INDEX), transaction.atomic():
         _guest(topic, "Name@Example.COM")
 
-    # Another letter before the ``@`` is another mailbox.
-    _guest(topic, f"nam{chr(0x130)}@example.com")
-    assert UserSubscription.objects.count() == 2
+    # Another letter before the ``@`` is another mailbox, also one the
+    # database collation lower-cases to an ASCII one (a Kelvin sign).
+    _guest(topic, "ki@example.com")
+    _guest(topic, f"{chr(0x212A)}i@example.com")
+    assert UserSubscription.objects.count() == 3
 
 
-def test_a_row_the_old_index_holds_the_place_of_is_reported(topic):
-    """A row stored before addresses were written in one form."""
-    row = _guest(topic, "name@example.gr")
-    UserSubscription.objects.filter(pk=row.pk).update(email="name@Éxample.gr")
-
-    with patch.object(subscription_service.logger, "error") as error:
-        result = _submit(topic, "name@éxample.gr")
-
-    assert result is None
-    error.assert_called_once()
-    assert "name@" not in str(error.call_args)
-    assert UserSubscription.objects.get().email == "name@Éxample.gr"
-
-
-def test_a_concurrent_signup_is_not_reported(topic):
+def test_a_concurrent_signup_collapses(topic):
     _guest(topic, "name@example.gr")
 
-    with (
-        # The read that finds nothing, as before the other insert committed.
-        patch.object(QuerySet, "first", lambda self: None),
-        patch.object(subscription_service.logger, "error") as error,
-    ):
+    # The read that finds nothing, as before the other insert committed.
+    with patch.object(QuerySet, "first", lambda self: None):
         result = _submit(topic, "name@example.gr")
 
     assert result is None
-    error.assert_not_called()
     assert UserSubscription.objects.count() == 1

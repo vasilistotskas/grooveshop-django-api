@@ -185,7 +185,6 @@ def test_duplicates_under_an_expression_fail_without_naming_the_value():
     )
     with connection.cursor() as cursor:
         cursor.execute(f'DROP INDEX "{name}"')
-        cursor.execute('DROP INDEX "user_sub_unique_guest_email_topic"')
     topic = SubscriptionTopic.objects.create(slug="t", name="T")
     first, _second = [
         UserSubscription.objects.create(topic=topic, email=email)

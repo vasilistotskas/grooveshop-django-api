@@ -10439,7 +10439,8 @@ paths:
         with, so an inactive or unpublished record keeps its `label` with `active:
         false`, and one that exists nowhere is `{label: null, active: false}`. A page
         also has `source` (`page` or `template`). The label is in `locale`, else the
-        default language.'
+        default language. Asking about a page answers 503 `storefront_unavailable`
+        while the storefront does not answer.'
       parameters:
       - in: query
         name: blogCategory
@@ -10513,6 +10514,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+        '503':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/builder/link-search:
     get:
       operationId: api_v1_builder_link_search_retrieve
@@ -10523,7 +10530,9 @@ paths:
         blog categories and topics and the key or slug for pages and content pages;
         a page result also has `source` (`page` or `template`). The label is in `locale`,
         else the default language, else the slug. The storefront builds the path from
-        the slug.'
+        the slug. A page type without an address of its own (the storefront catalogue''s
+        `templatesWithoutAddress`) is never found. A search that includes pages answers
+        503 `storefront_unavailable` while the storefront does not answer.'
       parameters:
       - in: query
         name: kinds
@@ -10569,6 +10578,12 @@ paths:
                 - $ref: '#/components/schemas/BuilderParamError'
           description: ''
         '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
           content:
             application/json:
               schema:

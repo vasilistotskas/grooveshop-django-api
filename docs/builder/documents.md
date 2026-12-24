@@ -93,7 +93,11 @@ Schema, draft 2020-12, of its `settings`), `translatable` and `refs`
 (the storefront's routes, its locales, the gateway's paths and every page
 type a static route renders) and `pageSlugPattern` the shape of one that
 can: with `templates` they decide whether a new page has an address
-(`Catalogue.serves_page`, "What a save checks"). A setting whose schema says
+(`Catalogue.serves_page`, "What a save checks").
+`templatesWithoutAddress` lists those of `templates` no route renders by itself
+(a template every blog post draws): no link can name one (see "References, not
+copies"). The key is required, so a storefront that does not state it is
+refused like any catalogue of the wrong shape. A setting whose schema says
 `contentMediaType: "text/html"` is rich text. `linkRefs` (same pointer
 syntax, required on every block and every `documentKinds` root, `[]` for
 none) names the link settings, see "References, not copies"; a catalogue
@@ -281,7 +285,17 @@ ContentPage slug, in any state), `blogCategory` (a blog category id),
 `media` (a `MediaAsset` id), `blogPost` (a published post's id), `topic` (the
 id of an active newsletter topic: the one a newsletter band subscribes to,
 `references._topics`; it has no page, so a link never points at one). A menu is a
-`group:<slot>` document, never a reference. A draft may point at something
+`group:<slot>` document, never a reference.
+
+A `page` reference cannot name a page type the store's catalogue lists under
+`templatesWithoutAddress` (`template:<key>` or `page:<key>` alike): no address
+would show it, and the storefront would send the visitor to the blog list
+instead. `references._pages` is that one rule: the link search never offers it,
+`link-labels` marks a stored link to it `active: false` with no label, and a
+publish, a schedule or a restored version holding one is
+`reference_not_found`. A rollback to an older release is not checked, as for
+any reference. So all of these need the catalogue: without it they answer
+`503 storefront_unavailable`. A draft may point at something
 that no longer exists; **publish refuses it** (`reference_not_found`) with
 the pointer. After a publish a target can still go away; the storefront
 renders the block empty. `references.used_by(kind, target)` answers where a

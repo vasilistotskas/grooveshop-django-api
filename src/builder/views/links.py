@@ -39,6 +39,7 @@ from builder.schema import (
     LOCALE_OPENAPI_PARAMETER,
     NOT_FOUND,
     PARAM_ERROR,
+    STORE_UNAVAILABLE,
     TAGS,
 )
 from builder.serializers import (
@@ -167,6 +168,7 @@ class LinkSearchView(StaffView):
             200: LinkSearchResponseSerializer,
             400: PARAM_ERROR,
             **NOT_FOUND,
+            **STORE_UNAVAILABLE,
         },
         description=(
             "`{results: [{kind, id, label, slug, active}]}`, grouped by "
@@ -178,7 +180,12 @@ class LinkSearchView(StaffView):
             "content pages; "
             "a page result also has `source` (`page` or `template`). The "
             "label is in `locale`, else the default language, else the "
-            "slug. The storefront builds the path from the slug."
+            "slug. The storefront builds the path from the slug. A page "
+            "type without an address of its own (the storefront "
+            "catalogue's `templatesWithoutAddress`) is never found. A "
+            "search that includes pages answers 503 "
+            "`storefront_unavailable` while the storefront does not "
+            "answer."
         ),
     )
     def get(self, request: Request) -> Response:
@@ -246,6 +253,7 @@ class LinkLabelsView(StaffView):
             200: LinkLabelsResponseSerializer,
             400: PARAM_ERROR,
             **NOT_FOUND,
+            **STORE_UNAVAILABLE,
         },
         description=(
             "`{kind: {id: {label, active}}}` for the ids asked about, "
@@ -254,7 +262,9 @@ class LinkLabelsView(StaffView):
             "unpublished record keeps its `label` with `active: false`, "
             "and one that exists nowhere is `{label: null, active: "
             "false}`. A page also has `source` (`page` or `template`). "
-            "The label is in `locale`, else the default language."
+            "The label is in `locale`, else the default language. Asking "
+            "about a page answers 503 `storefront_unavailable` while the "
+            "storefront does not answer."
         ),
     )
     def get(self, request: Request) -> Response:

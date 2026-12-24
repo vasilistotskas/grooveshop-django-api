@@ -38,6 +38,9 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from user.models.subscription import SubscriptionTopic
 
+# The services import this module (through the validation): resolved on use.
+lazy from builder.services.review import current_catalogue
+
 #: ``{kind: {target id: [node pointers]}}``, what a version records.
 Refs = dict[str, dict[str, list[str]]]
 
@@ -99,9 +102,21 @@ def _pages() -> QuerySet[Any]:
     """A page is named by its key: the store's ``page:<key>`` document or
     the ``template:<key>`` of a fixed page type (home, about, ...), draft
     or released. Whether it is released is the storefront's to check when
-    it renders the link."""
+    it renders the link.
+
+    A page type the store's catalogue lists under
+    ``templatesWithoutAddress`` (a template every blog post draws) has no
+    address of its own, so no link names it under either key. Refused with
+    a 503 while the storefront does not answer, as a save is."""
+    names = current_catalogue().templates_without_address
     return BuilderDocument.objects.filter(
         kind__in=[DocumentKind.PAGE, DocumentKind.TEMPLATE]
+    ).exclude(
+        key__in=[
+            f"{kind}:{name}"
+            for name in names
+            for kind in (DocumentKind.PAGE, DocumentKind.TEMPLATE)
+        ]
     )
 
 

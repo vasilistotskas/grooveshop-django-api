@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from unittest import mock
 
 import pytest
+import requests
 from django.conf import settings
 from django.core import mail
 from django.core.exceptions import PermissionDenied
@@ -29,6 +30,7 @@ from builder.models import (
     ScheduleStatus,
 )
 from builder.services import drafts, pages, publishing, releases
+from builder.storefront import clear_catalogue_cache
 from builder.tasks import run_due_publishes
 from emails.registry import registry
 from product.factories.product import ProductFactory
@@ -317,6 +319,34 @@ class TestExecuting:
             pk=releases.published_versions()[HOME]
         )
         assert live.data["sections"]["a"]["settings"]["title"] == "Two"
+
+    def test_one_that_needs_the_catalogue_waits_while_it_is_down(
+        self, admin, catalogue
+    ):
+        """A link to a page is checked against the catalogue: without it the
+        schedule stays pending, and the one after it still goes out."""
+        link = {"ref": {"kind": "page", "id": "home"}}
+        save(admin, "Linked", link=link)
+        linked = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
+        )
+        save(admin, "Plain", revision=1)
+        plain = scheduling.schedule_publish(
+            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon(hours=2)
+        )
+        due(linked)
+        BuilderScheduledPublish.objects.filter(pk=plain.pk).update(
+            scheduled_for=timezone.now() - timedelta(seconds=1)
+        )
+        clear_catalogue_cache()
+        catalogue.failure = requests.ConnectionError("down")
+
+        assert scheduling.run_due() == {"due": 2, "published": 1}
+
+        linked.refresh_from_db()
+        assert linked.status == ScheduleStatus.PENDING
+        catalogue.failure = None
+        assert scheduling.run_due() == {"due": 1, "published": 1}
 
     def test_a_reference_deleted_meanwhile_fails_it_whole_and_says_why(
         self, admin

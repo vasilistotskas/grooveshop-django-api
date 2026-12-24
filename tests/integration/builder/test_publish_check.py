@@ -10,7 +10,14 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from builder.models import BuilderDocument, BuilderRelease, BuilderVersion
+from builder.factories import BuilderDocumentFactory
+from builder.models import (
+    BuilderDocument,
+    BuilderRelease,
+    BuilderVersion,
+    DocumentKind,
+)
+from builder.storefront import clear_catalogue_cache
 from core.storefront import StorefrontUnavailable
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
@@ -173,6 +180,25 @@ class TestChecking:
         assert problem["code"] == "reference_not_found"
         assert problem["document"] == HOME
         assert problem["params"]["kind"] == "product"
+
+    def test_a_link_to_a_page_type_without_an_address_is_a_problem(
+        self, drafts, catalogue
+    ):
+        catalogue.templates_without_address = ["blog-post"]
+        # The drafts above were saved against the copy held until now.
+        clear_catalogue_cache()
+        BuilderDocumentFactory(
+            kind=DocumentKind.TEMPLATE, key="template:blog-post", draft={}
+        )
+        link = {"ref": {"kind": "page", "id": "blog-post"}}
+        save(drafts, HOME, document(("h", hero(link=link))), revision=1)
+
+        response = check(drafts, HOME).json()
+
+        (problem,) = response["problems"]
+        assert problem["code"] == "reference_not_found"
+        assert problem["path"] == "/sections/h/settings/link"
+        assert problem["params"] == {"kind": "page", "target": "blog-post"}
 
     def test_an_unknown_document_is_a_404(self, drafts):
         response = check(drafts, HOME, "page:nowhere")

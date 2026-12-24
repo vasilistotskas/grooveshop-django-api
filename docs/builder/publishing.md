@@ -454,7 +454,10 @@ publish can wait for a time:
   `document_gone`, `nothing_to_publish`: something else already released
   those versions) is `failed` with the problems in `failure`, never half
   done. Otherwise it is the ordinary release (made by who scheduled it): the
-  cache generation and the `builder` surface move at that moment.
+  cache generation and the `builder` surface move at that moment. A schedule
+  whose links name a page is checked against the storefront's catalogue
+  ([documents](documents.md), "References, not copies"): while the storefront
+  does not answer it stays pending, and the next sweep tries it again.
 - **A failure reaches a person.** When the sweep marks a schedule `failed`,
   after that commit it sends the store-staff email `ops.builder_schedule_failed`
   (`src/builder/emails.py`, area `ops`, switchable on the store's Emails page like

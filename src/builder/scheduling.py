@@ -35,6 +35,7 @@ from builder.errors import (
     DocumentInvalid,
     Issue,
     NotFoundError,
+    StorefrontUnavailableError,
     message_for,
 )
 from builder.models import (
@@ -334,7 +335,10 @@ def execute(pk: int) -> int | None:
 
 def run_due() -> dict[str, int]:
     """The sweep for the store being served: every due schedule, each in
-    its own transaction so one failure never holds up the others."""
+    its own transaction so one failure never holds up the others.
+
+    A schedule whose links need the storefront's catalogue while it does not
+    answer stays pending, and the next sweep tries it again."""
     due = list(
         BuilderScheduledPublish.objects.filter(
             status=ScheduleStatus.PENDING, scheduled_for__lte=timezone.now()
@@ -342,5 +346,13 @@ def run_due() -> dict[str, int]:
         .order_by("scheduled_for")
         .values_list("pk", flat=True)
     )
-    published = sum(execute(pk) is not None for pk in due)
+    published = 0
+    for pk in due:
+        try:
+            published += execute(pk) is not None
+        except StorefrontUnavailableError:
+            logger.warning(
+                "Scheduled publish %s waits: the storefront does not answer",
+                pk,
+            )
     return {"due": len(due), "published": published}

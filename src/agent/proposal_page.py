@@ -31,10 +31,16 @@ from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from rest_framework.exceptions import APIException
-from rest_framework.fields import ChoiceField, DecimalField, ListField
+from rest_framework.fields import (
+    CharField,
+    ChoiceField,
+    DecimalField,
+    ListField,
+)
 from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.serializers import Serializer
 
+from agent.actions.inputs import LabelledChoiceField
 from agent.actions.registry import Action
 from builder.models import MediaAsset
 
@@ -321,6 +327,8 @@ def _proposed_cell(field: Any, stored: Any, validated: Any) -> str:
 def _current_cell(field: Any, value: Any) -> str:
     """A value the change would overwrite. An integer of a relation is an
     id, named as the proposed one is; an image's is its file."""
+    if isinstance(field, LabelledChoiceField):
+        return str(field.labels.get(value, value))
     if isinstance(field, ChoiceField) and value is not None:
         return str(field.choices.get(value, value))
     if isinstance(field, DecimalField) and value is not None:
@@ -372,7 +380,7 @@ def _rows(
                 _proposed_cell(field, value, validated.get(name)),
                 _NOT_READ,
             )
-        elif isinstance(value, str) and _relation(field) is None:
+        elif isinstance(field, CharField):
             yield (label, *_texts(value, str(now[name] or "")))
         else:
             yield (
@@ -400,7 +408,7 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
     The input is validated, as applying it would, to name related objects.
     One that no longer validates, or an action that no longer applies to its
     target (``current_state`` refuses), is shown without current values and
-    with why. ``current_state`` locks the rows it reads, so it is read in a
+    with why, and without effects: it will have none. ``current_state`` locks the rows it reads, so it is read in a
     transaction of its own.
     """
     serializer = action_.input_serializer(data=proposed)
@@ -426,7 +434,7 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
             refusal = refusal_text(error, serializer.fields)
     effects = (
         [visible(str(line)) for line in action_.effects(validated)]
-        if valid and action_.effects is not None
+        if valid and refusal is None and action_.effects is not None
         else []
     )
     return Proposal(

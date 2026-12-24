@@ -571,6 +571,14 @@ changed as a `PendingUrl` row, and `submit_pending_urls`
 (`src/indexnow/tasks.py`) sends one POST per store. Read
 `docs/indexnow.md`.
 
+### `redirects/`
+
+A store's redirects from old addresses to new ones (`Redirect`): the address
+rules the storefront shares (`src/redirects/paths.py`), the checks on what
+staff write (`src/redirects/addresses.py`), the writer that keeps them free of
+loops and chains (`src/redirects/services.py`), the admin with its pasted
+import, and the public map the storefront reads. Read `docs/redirects.md`.
+
 ### `videos/`
 
 The YouTube videos any text of the store embeds: which ones

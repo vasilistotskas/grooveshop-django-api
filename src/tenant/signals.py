@@ -202,6 +202,17 @@ def bump_generation_on_text_override_change(sender, instance, **kwargs):
 
 
 @receiver(
+    [post_save, post_delete],
+    sender="redirects.Redirect",
+    dispatch_uid="tenant.bump_generation_on_redirect_change",
+)
+def bump_generation_on_redirect_change(sender, instance, **kwargs):
+    """Move the tenant's cached entries on when a redirect changes: the
+    public redirect map (``redirects.views``) is keyed by the generation."""
+    _bump_generation_for_current_schema()
+
+
+@receiver(
     post_save,
     sender="builder.BuilderRelease",
     dispatch_uid="tenant.bump_generation_on_builder_release",

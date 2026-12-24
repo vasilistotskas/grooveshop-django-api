@@ -93,6 +93,21 @@ def test_blog_faq_first_open_is_off_by_default():
     assert data["preferences"]["blog_faq_first_open"] is False
 
 
+@pytest.mark.parametrize(
+    ("setting", "preference"),
+    [
+        ("BLOG_READING_AIDS_ENABLED", "blog_reading_aids"),
+        ("BLOG_LISTEN_ENABLED", "blog_listen"),
+    ],
+)
+def test_the_blog_reading_preferences_are_off_by_default(setting, preference):
+    Setting.objects.filter(name=setting).delete()
+
+    data = TenantConfigSerializer(store_tenant("preference_store")).data
+
+    assert data["preferences"][preference] is False
+
+
 def test_news_sitemap_is_off_by_default():
     Setting.objects.filter(name="NEWS_SITEMAP_ENABLED").delete()
     data = TenantConfigSerializer(store_tenant("news_store")).data

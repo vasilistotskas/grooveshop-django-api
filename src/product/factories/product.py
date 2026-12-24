@@ -5,10 +5,11 @@ from django.apps import apps
 from django.conf import settings
 from faker import Faker
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from product.factories.image import ProductImageFactory
 from product.factories.review import ProductReviewFactory
 from product.models.product import Product
+from product.models.translation import ProductTranslation
 from tag.factories.tagged_item import TaggedProductFactory
 
 fake = Faker()
@@ -42,7 +43,7 @@ def get_or_create_vat():
         return vat_factory_class.create()
 
 
-class ProductTranslationFactory(factory.django.DjangoModelFactory):
+class ProductTranslationFactory(ModelFactory[ProductTranslation]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker(
         "random_element",
@@ -108,7 +109,7 @@ class ProductTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class ProductFactory(CustomDjangoModelFactory):
+class ProductFactory(CustomDjangoModelFactory[Product]):
     auto_translations = False
 
     unique_model_fields = [

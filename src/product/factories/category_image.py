@@ -4,8 +4,9 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from factory import fuzzy
-from factory.django import DjangoModelFactory
+from parler.models import TranslatedFieldsModel
 
+from devtools.factories import ModelFactory
 from product.enum.category import CategoryImageTypeEnum
 from product.factories.category import ProductCategoryFactory
 from product.models.category_image import ProductCategoryImage
@@ -15,7 +16,9 @@ available_languages = [
 ]
 
 
-class ProductCategoryImageTranslationFactory(factory.django.DjangoModelFactory):
+class ProductCategoryImageTranslationFactory(
+    ModelFactory[TranslatedFieldsModel]
+):
     language_code = factory.Iterator(available_languages)
     alt_text = factory.Faker("sentence")
     master = factory.SubFactory(
@@ -27,7 +30,7 @@ class ProductCategoryImageTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class ProductCategoryImageFactory(DjangoModelFactory):
+class ProductCategoryImageFactory(ModelFactory[ProductCategoryImage]):
     class Meta:
         model = ProductCategoryImage
         skip_postgeneration_save = True

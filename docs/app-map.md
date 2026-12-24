@@ -170,8 +170,8 @@ rules that read them, and Greece's ISO 3166-2 regions and postcode prefixes
 
 ### `devtools/`
 
-No models. `CustomDjangoModelFactory` (`src/devtools/factories.py`), the
-base class for the factories of translatable models; the demo store's
+No models. `ModelFactory` and `CustomDjangoModelFactory`
+(`src/devtools/factories.py`), the typed bases of the model factories; the demo store's
 data (`src/devtools/demo_store/` and the other `demo_*` modules); the
 staging anonymiser (`src/devtools/anonymise/`); the seed commands. Read
 `docs/testing.md` and `docs/staging-anonymise.md`.

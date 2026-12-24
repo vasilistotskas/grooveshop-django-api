@@ -9,7 +9,6 @@ keeps the original every-country meaning.
 from __future__ import annotations
 
 from contextlib import ExitStack
-from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -42,7 +41,7 @@ def _country(code: str) -> Country:
     found = Country.objects.filter(alpha_2=code).first()
     if found is not None:
         return found
-    return cast("Country", CountryFactory(alpha_2=code, alpha_3=f"{code}X"))
+    return CountryFactory(alpha_2=code, alpha_3=f"{code}X")
 
 
 def _activate(code: str, **flags) -> ShippingProvider:

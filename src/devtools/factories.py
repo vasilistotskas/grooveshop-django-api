@@ -1,13 +1,14 @@
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Any, TypeVar, cast
+from typing import Any, TypeVar, cast, overload
 
 import factory
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Model
+from factory.base import BaseFactory, FactoryMetaClass
 from faker import Faker
 from parler.models import TranslatableModel
 
@@ -414,8 +415,34 @@ class LocaleAwareMixin:
         return default_generator()
 
 
-class CustomDjangoModelFactory(
-    factory.django.DjangoModelFactory, UniqueFieldMixin, LocaleAwareMixin
+class ModelFactoryMetaClass(FactoryMetaClass):
+    """Says to the type checker what calling a factory returns.
+
+    ``ProductFactory()`` runs the factory's strategy and returns a
+    ``Product``, which factory_boy does not annotate on its metaclass.
+    """
+
+    @overload
+    def __call__[T](cls: type[BaseFactory[T]], **kwargs: object) -> T: ...
+
+    @overload
+    def __call__(cls, **kwargs: object) -> object: ...
+
+    def __call__(cls, **kwargs: object) -> object:
+        return super().__call__(**kwargs)
+
+
+class ModelFactory[T: Model](
+    factory.django.DjangoModelFactory[T], metaclass=ModelFactoryMetaClass
+):
+    """The base of every model factory, typed with the model it builds."""
+
+    class Meta:
+        abstract = True
+
+
+class CustomDjangoModelFactory[T: Model](
+    ModelFactory[T], UniqueFieldMixin, LocaleAwareMixin
 ):
     """Enhanced base factory with translation support, unique fields, and dependency management."""
 
@@ -442,7 +469,7 @@ class CustomDjangoModelFactory(
         )
 
     @classmethod
-    def _create(cls, model_class: type[M], *args, **kwargs) -> M:
+    def _create(cls, model_class: type[T], *args, **kwargs) -> T:
         """Enhanced create method with unique fields and translation support"""
         context = kwargs.pop("_context", {})
 
@@ -485,14 +512,14 @@ class CustomDjangoModelFactory(
         return {}
 
     @classmethod
-    def create_with_context(cls, **kwargs) -> M:
+    def create_with_context(cls, **kwargs) -> T:
         """Create an instance with additional context"""
         context = kwargs.pop("context", {})
         kwargs["_context"] = context
         return cls.create(**kwargs)
 
     @classmethod
-    def create_batch(cls, size: int, **kwargs) -> list[M]:
+    def create_batch(cls, size: int, **kwargs) -> list[T]:
         """Create multiple instances efficiently"""
         instances = []
 
@@ -503,7 +530,7 @@ class CustomDjangoModelFactory(
         return instances
 
     @classmethod
-    def create_with_translation_validation(cls, **kwargs) -> M:
+    def create_with_translation_validation(cls, **kwargs) -> T:
         """Create an instance and validate translation completeness"""
         instance = cls.create(**kwargs)
 

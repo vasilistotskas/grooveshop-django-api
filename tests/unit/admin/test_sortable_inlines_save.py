@@ -39,7 +39,7 @@ def _campaign():
         (
             ProductRelationInline,
             _product,
-            lambda: {"to_product": _product().pk, "relation_type": "related"},
+            lambda: {"to_product": _product().pk, "relation_type": "similar"},
         ),
         (ProductHighlightInline, _product, lambda: {"text": "Light"}),
     ],
@@ -62,7 +62,7 @@ def test_a_new_row_saves_with_its_position_empty(inline_class, parent, row):
         **{f"{prefix}-0-{name}": value for name, value in row().items()},
     }
 
-    formset = formset_class(data, instance=obj)
+    formset = formset_class(data=data, instance=obj)
 
     assert formset.is_valid(), formset.errors
     [saved] = formset.save()

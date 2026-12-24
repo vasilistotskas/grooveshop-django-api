@@ -105,7 +105,9 @@ class SortableModel(models.Model):
     stand there could not have worked.
     """
 
-    sort_order = models.IntegerField(_("Sort Order"), null=True)
+    # ``blank``: ``save`` numbers a new row, so a form posts it empty (a
+    # sortable inline hides the box, and only a drag fills it).
+    sort_order = models.IntegerField(_("Sort Order"), null=True, blank=True)
 
     class Meta(TypedModelMeta):
         abstract = True

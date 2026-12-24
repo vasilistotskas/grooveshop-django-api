@@ -17198,6 +17198,10 @@ msgid "The marketing emails this store sends, each with whether your account's a
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
 
 #, python-format
+msgid "The message in %(language)s cannot be built. Tell us if it stays so."
+msgstr "The message in %(language)s cannot be built. Tell us if it stays so."
+
+#, python-format
 msgid "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten the body."
 msgstr "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten the body."
 
@@ -17833,6 +17837,9 @@ msgstr "The test a member of the store's team sends, from the store profile, to 
 
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "The test email could not be sent. The email log has the reason."
+
+msgid "The test email could not be sent. Try again, and tell us if it keeps failing."
+msgstr "The test email could not be sent. Try again, and tell us if it keeps failing."
 
 #, python-format
 msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
@@ -20340,6 +20347,9 @@ msgstr "Without a category"
 
 msgid "Working hours"
 msgstr "Working hours"
+
+msgid "Worth checking"
+msgstr "Worth checking"
 
 msgid "Write a review"
 msgstr "Write a review"

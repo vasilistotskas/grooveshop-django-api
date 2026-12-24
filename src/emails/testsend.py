@@ -6,6 +6,8 @@ type's sample (or a real order the viewer may open), skips the gates, the
 switch and the suppression list (so a switched-off email can still be
 checked), goes through the real transport, leaves an ``EmailLog`` row marked
 ``is_test``, and writes no business flag. Throttled per staff member.
+A page about one row of the store's own, such as a campaign being written,
+tests that row instead (``send_test_of``).
 """
 
 from __future__ import annotations

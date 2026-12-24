@@ -3,6 +3,9 @@ page."""
 
 from __future__ import annotations
 
+import logging
+from dataclasses import dataclass
+
 from django.conf import settings
 from django.utils.translation import gettext, ngettext
 
@@ -18,6 +21,8 @@ from newsletter.models import NewsletterCampaign
 from newsletter.recipients import subscriber_languages
 from product.enum.stock import StockState
 from tenant import legal_identity
+
+logger = logging.getLogger(__name__)
 
 #: Gmail cuts a message past this many bytes of HTML and hides the rest,
 #: the unsubscribe link with it.
@@ -61,11 +66,29 @@ def _too_long(campaign: NewsletterCampaign) -> list[str]:
         if not has_text(campaign, language):
             continue
         recipient = Recipient(SAMPLE_RECIPIENT, language)
-        rendered = render(
-            CAMPAIGN,
-            campaign,
-            RenderEnv(language=language, recipient=recipient, is_preview=True),
-        )
+        try:
+            rendered = render(
+                CAMPAIGN,
+                campaign,
+                RenderEnv(
+                    language=language, recipient=recipient, is_preview=True
+                ),
+            )
+        except Exception:
+            # The page must stay editable, whatever in it cannot be built.
+            logger.exception(
+                "Campaign %s cannot be built",
+                campaign.pk,
+                extra={"campaign_id": campaign.pk},
+            )
+            problems.append(
+                gettext(
+                    "The message in %(language)s cannot be built. Tell us "
+                    "if it stays so."
+                )
+                % {"language": _language_name(language)}
+            )
+            continue
         if len(rendered.html.encode()) > CLIPPED_AT_BYTES:
             problems.append(
                 gettext(
@@ -101,9 +124,16 @@ def _product_warnings(campaign: NewsletterCampaign) -> list[str]:
     return warnings
 
 
-def problems(campaign: NewsletterCampaign) -> list[str]:
-    """Each thing to put right before the campaign can go out, in the
-    language of the person reading."""
+@dataclass(frozen=True, slots=True)
+class Readiness:
+    #: What must be put right before the campaign can go out.
+    blockers: list[str]
+    #: What it would go out with, worth a second look.
+    warnings: list[str]
+
+
+def readiness(campaign: NewsletterCampaign) -> Readiness:
+    """What the campaign lacks, in the language of the person reading."""
     found = _missing_texts(campaign)
     identity = legal_identity.merchant_legal_identity()
     if missing := legal_identity.missing_disclosure_fields(identity):
@@ -126,4 +156,7 @@ def problems(campaign: NewsletterCampaign) -> list[str]:
                 "your domain."
             )
         )
-    return found + _product_warnings(campaign) + _too_long(campaign)
+    return Readiness(
+        blockers=found + _too_long(campaign),
+        warnings=_product_warnings(campaign),
+    )

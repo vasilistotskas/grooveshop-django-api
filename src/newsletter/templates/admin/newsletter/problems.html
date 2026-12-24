@@ -1,9 +1,17 @@
 {% load i18n unfold %}
-{% if campaign_problems %}
-    {% trans "Before this campaign can be sent" as problems_title %}
-    {% component "unfold/components/card.html" with title=problems_title class="mb-4" %}
+{% if readiness.blockers %}
+    {% trans "Before this campaign can be sent" as blockers_title %}
+    {% component "unfold/components/card.html" with title=blockers_title class="mb-4" %}
         <ul class="list-disc pl-5 text-sm">
-            {% for problem in campaign_problems %}<li>{{ problem }}</li>{% endfor %}
+            {% for line in readiness.blockers %}<li>{{ line }}</li>{% endfor %}
+        </ul>
+    {% endcomponent %}
+{% endif %}
+{% if readiness.warnings %}
+    {% trans "Worth checking" as warnings_title %}
+    {% component "unfold/components/card.html" with title=warnings_title class="mb-4" %}
+        <ul class="list-disc pl-5 text-sm">
+            {% for line in readiness.warnings %}<li>{{ line }}</li>{% endfor %}
         </ul>
     {% endcomponent %}
 {% endif %}

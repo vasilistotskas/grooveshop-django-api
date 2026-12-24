@@ -17201,6 +17201,10 @@ msgid "The marketing emails this store sends, each with whether your account's a
 msgstr "Τα προωθητικά email που στέλνει αυτό το κατάστημα, με ένδειξη αν η διεύθυνση του λογαριασμού σας τα λαμβάνει ακόμη."
 
 #, python-format
+msgid "The message in %(language)s cannot be built. Tell us if it stays so."
+msgstr "Το μήνυμα στη γλώσσα %(language)s δεν μπορεί να δημιουργηθεί. Ενημερώστε μας αν συνεχιστεί."
+
+#, python-format
 msgid "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten the body."
 msgstr "Το μήνυμα στη γλώσσα %(language)s ξεπερνά τα 102 KB: το Gmail το κόβει εκεί. Μικρύνετε το κείμενο."
 
@@ -17836,6 +17840,9 @@ msgstr "Η δοκιμή που στέλνει ένα μέλος της ομάδ�
 
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "Το δοκιμαστικό email δεν στάλθηκε. Ο λόγος αναγράφεται στο αρχείο email."
+
+msgid "The test email could not be sent. Try again, and tell us if it keeps failing."
+msgstr "Το δοκιμαστικό email δεν στάλθηκε. Δοκιμάστε ξανά και ενημερώστε μας αν συνεχίσει να αποτυγχάνει."
 
 #, python-format
 msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
@@ -20343,6 +20350,9 @@ msgstr "Χωρίς κατηγορία"
 
 msgid "Working hours"
 msgstr "Ωράριο λειτουργίας"
+
+msgid "Worth checking"
+msgstr "Αξίζει να ελέγξετε"
 
 msgid "Write a review"
 msgstr "Γράψτε κριτική"

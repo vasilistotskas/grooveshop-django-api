@@ -21,6 +21,7 @@ from product.models import Product
 from tenant.enum import TenantMembershipRole
 from tests.integration.newsletter.conftest import campaign_of
 from tests.integration.texts.conftest import staff_client
+from tests.utils.store_settings import switch_store_settings
 from user.factories.subscription import UserSubscriptionFactory
 
 pytestmark = pytest.mark.django_db
@@ -90,7 +91,8 @@ def _identity():
 def _problems(client, campaign) -> str:
     response = client.get(url("change", campaign.pk))
     assert response.status_code == 200
-    return " | ".join(response.context["campaign_problems"])
+    found = response.context["readiness"]
+    return " | ".join([*found.blockers, *found.warnings])
 
 
 def test_staff_write_a_campaign_with_its_products(writer, topic):
@@ -284,3 +286,45 @@ def test_no_store_staff_no_campaign_page(topic):
     assert response.status_code == 302
     assert "login" in response.headers["Location"]
     assert mail.outbox == []
+
+
+def test_a_subscriber_who_has_not_confirmed_is_not_counted(writer, topic):
+    client, _user = writer
+    campaign = campaign_of(topic, languages=("el",))
+    UserSubscriptionFactory(
+        topic=topic,
+        user=None,
+        language="en",
+        email="waiting@example.test",
+        status="PENDING",
+    )
+
+    assert "English" not in _problems(client, campaign)
+
+
+def test_test_sends_are_held_to_the_hourly_allowance(writer, topic, settings):
+    client, _user = writer
+    campaign = campaign_of(topic)
+    settings.EMAIL_TEST_SENDS_PER_HOUR = 1
+
+    for _attempt in range(2):
+        client.post(url("test_send", campaign.pk), {"language": "en"})
+
+    assert len(mail.outbox) == 1
+
+
+def test_a_store_without_the_newsletter_has_no_campaign_page(writer):
+    client, _user = writer
+    switch_store_settings(NEWSLETTER_ENABLED=False)
+
+    assert client.get(url("changelist")).status_code == 403
+
+
+def test_a_message_that_cannot_be_built_leaves_the_page_editable(writer, topic):
+    client, _user = writer
+    campaign = campaign_of(topic, languages=("el",))
+    product = ProductFactory(num_images=0, num_reviews=0, active=True)
+    CampaignProduct.objects.create(campaign=campaign, product=product)
+    Product.objects.filter(pk=product.pk).update(effective_price=None)
+
+    assert "cannot be built" in _problems(client, campaign)

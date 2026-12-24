@@ -35,7 +35,7 @@ from newsletter.models import (
     NewsletterCampaign,
 )
 from newsletter.preview import preview_campaign
-from newsletter.readiness import problems
+from newsletter.readiness import readiness
 
 logger = logging.getLogger(__name__)
 
@@ -107,14 +107,19 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     def changeform_view(
         self, request, object_id=None, form_url="", extra_context=None
     ):
-        campaign = self.get_object(request, object_id) if object_id else None
+        # A save redirects here again, so only the page shown is checked.
+        campaign = (
+            self.get_object(request, object_id)
+            if object_id and request.method == "GET"
+            else None
+        )
         return super().changeform_view(
             request,
             object_id,
             form_url,
             {
                 **(extra_context or {}),
-                "campaign_problems": problems(campaign) if campaign else [],
+                "readiness": readiness(campaign) if campaign else None,
             },
         )
 
@@ -184,7 +189,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 **self.admin_site.each_context(request),
                 "title": str(campaign),
                 "opts": self.opts,
-                "campaign_problems": problems(campaign),
+                "readiness": readiness(campaign),
                 "form": form,
                 "preview": preview,
                 "format": chosen["format"],
@@ -236,8 +241,8 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             messages.error(
                 request,
                 gettext(
-                    "The test email could not be sent. The email log has the "
-                    "reason."
+                    "The test email could not be sent. Try again, and tell "
+                    "us if it keeps failing."
                 ),
             )
         else:

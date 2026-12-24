@@ -394,6 +394,7 @@ def store_sidebar(request: Any) -> list[Item]:
             # The wording of the storefront itself (buttons, labels, notices),
             # one editor page rather than a model list.
             page("texts.TextOverride", _("Storefront Texts"), "translate"),
+            page("redirects.Redirect", _("Redirects"), "alt_route"),
             # The visual editor lives on the storefront; this signs the
             # person in there with a single-use ticket.
             _tool(

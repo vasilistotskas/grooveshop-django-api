@@ -34,6 +34,14 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d active"
 
 #, python-format
+msgid "%(address)s is itself redirected, to %(final)s. Lead there instead."
+msgstr "%(address)s is itself redirected, to %(final)s. Lead there instead."
+
+#, python-format
+msgid "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+msgstr "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+
+#, python-format
 msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 msgstr "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 
@@ -168,6 +176,10 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d more lines are wrong."
+msgstr "%(count)d more lines are wrong."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d order was left out: it has no ad click ID."
@@ -268,6 +280,30 @@ msgstr "%(count)d promotions activated."
 #, python-format
 msgid "%(count)d promotions deactivated."
 msgstr "%(count)d promotions deactivated."
+
+#, python-format
+msgid "%(count)d redirect added."
+msgid_plural "%(count)d redirects added."
+msgstr[0] "%(count)d redirect added."
+msgstr[1] "%(count)d redirects added."
+
+#, python-format
+msgid "%(count)d redirect switched off."
+msgid_plural "%(count)d redirects switched off."
+msgstr[0] "%(count)d redirect switched off."
+msgstr[1] "%(count)d redirects switched off."
+
+#, python-format
+msgid "%(count)d redirect switched on."
+msgid_plural "%(count)d redirects switched on."
+msgstr[0] "%(count)d redirect switched on."
+msgstr[1] "%(count)d redirects switched on."
+
+#, python-format
+msgid "%(count)d redirect that led to this old address now leads to the new one."
+msgid_plural "%(count)d redirects that led to these old addresses now lead to the new ones."
+msgstr[0] "%(count)d redirect that led to this old address now leads to the new one."
+msgstr[1] "%(count)d redirects that led to these old addresses now lead to the new ones."
 
 #, python-format
 msgid "%(count)d region"
@@ -669,6 +705,22 @@ msgid "%(seen)d/%(total)d seen (%(rate).0f%%)"
 msgstr "%(seen)d/%(total)d seen (%(rate).0f%%)"
 
 #, python-format
+msgid "%(source)s already leads here and cannot follow: %(reason)s"
+msgstr "%(source)s already leads here and cannot follow: %(reason)s"
+
+#, python-format
+msgid "%(source)s is already redirected. Edit it in the list."
+msgstr "%(source)s is already redirected. Edit it in the list."
+
+#, python-format
+msgid "%(source)s would send visitors round in a loop."
+msgstr "%(source)s would send visitors round in a loop."
+
+#, python-format
+msgid "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+msgstr "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 
@@ -1011,6 +1063,12 @@ msgstr "A parcel created after the cancel is still being cancelled at BOX NOW, s
 msgid "A password was set on your account"
 msgstr "A password was set on your account"
 
+msgid "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
+msgstr "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
+
+msgid "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+msgstr "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
 
@@ -1141,6 +1199,10 @@ msgstr "A shipping provider is required for locker / pickup-point delivery."
 
 msgid "A signed-in session is required."
 msgstr "A signed-in session is required."
+
+#, python-format
+msgid "A store can have at most %(limit)d redirects."
+msgstr "A store can have at most %(limit)d redirects."
 
 #, python-format
 msgid "A store can have at most %(limit)s open preview links."
@@ -2033,6 +2095,9 @@ msgstr "An IP address is not a store domain; use a host name."
 msgid "An account's cart is kept until you place your order, empty it or delete the account."
 msgstr "An account's cart is kept until you place your order, empty it or delete the account."
 
+msgid "An address cannot contain spaces or backslashes."
+msgstr "An address cannot contain spaces or backslashes."
+
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 
@@ -2071,6 +2136,9 @@ msgstr "An impression's id is minted when it is recorded."
 
 msgid "An item chosen is not on this order or has nothing left to withdraw from."
 msgstr "An item chosen is not on this order or has nothing left to withdraw from."
+
+msgid "An old address is matched without what follows '?' or '#'. Leave that part out."
+msgstr "An old address is matched without what follows '?' or '#'. Leave that part out."
 
 msgid "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
 msgstr "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
@@ -5458,6 +5526,9 @@ msgstr "English"
 
 msgid "Enhanced performance and faster loading times"
 msgstr "Enhanced performance and faster loading times"
+
+msgid "Enter a path starting with '/', or a full address on one of your store's own domains."
+msgstr "Enter a path starting with '/', or a full address on one of your store's own domains."
 
 msgid "Enter a phone number, using digits and + ( ) - only."
 msgstr "Enter a phone number, using digits and + ( ) - only."
@@ -9191,6 +9262,14 @@ msgid "Limits"
 msgstr "Limits"
 
 #, python-format
+msgid "Line %(line)d has the same old address."
+msgstr "Line %(line)d has the same old address."
+
+#, python-format
+msgid "Line %(line)d: %(why)s"
+msgstr "Line %(line)d: %(why)s"
+
+#, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
 msgstr "Line %(line)d: expected 'sku;net_price', got %(text)r."
 
@@ -10259,6 +10338,9 @@ msgstr "New Status"
 msgid "New Value"
 msgstr "New Value"
 
+msgid "New address"
+msgstr "New address"
+
 msgid "New and improved user interface"
 msgstr "New and improved user interface"
 
@@ -10917,6 +10999,9 @@ msgstr "Off: %(reason)s"
 msgid "Office"
 msgstr "Office"
 
+msgid "Old address"
+msgstr "Old address"
+
 msgid "On"
 msgstr "On"
 
@@ -10945,6 +11030,9 @@ msgstr "One held voucher request is being sent to ACS. The others follow once AC
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "One of the files is no longer available. Please re-attach it."
+
+msgid "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
+msgstr "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
 
 msgid "One product per line: sku;net price (VAT-exclusive). Comma also works as separator and as decimal mark. Existing rows for this group are updated in place."
 msgstr "One product per line: sku;net price (VAT-exclusive). Comma also works as separator and as decimal mark. Existing rows for this group are updated in place."
@@ -11943,6 +12031,12 @@ msgstr "Past due"
 msgid "Past due / no term"
 msgstr "Past due / no term"
 
+msgid "Paste many"
+msgstr "Paste many"
+
+msgid "Paste many redirects"
+msgstr "Paste many redirects"
+
 msgid "Paste one product per line as sku;net price. Rows are created or updated for THIS group only."
 msgstr "Paste one product per line as sku;net price. Rows are created or updated for THIS group only."
 
@@ -12239,6 +12333,12 @@ msgstr "Periods"
 
 msgid "Periods follow your store's timezone."
 msgstr "Periods follow your store's timezone."
+
+msgid "Permanent"
+msgstr "Permanent"
+
+msgid "Permanent (301) tells search engines the page moved for good. Switch off for a temporary move (302)."
+msgstr "Permanent (301) tells search engines the page moved for good. Switch off for a temporary move (302)."
 
 msgid "Permanently destroy tenant + drop schema"
 msgstr "Permanently destroy tenant + drop schema"
@@ -13560,6 +13660,12 @@ msgstr "Redeemed points restored for order #%(order)s"
 
 msgid "Redemptions"
 msgstr "Redemptions"
+
+msgid "Redirect"
+msgstr "Redirect"
+
+msgid "Redirects"
+msgstr "Redirects"
 
 msgid "Reduced Rate"
 msgstr "Reduced Rate"
@@ -16672,6 +16778,13 @@ msgstr "The acknowledgement the law requires of a customer's withdrawal from an 
 msgid "The address a guest agreed to be reminded at."
 msgstr "The address a guest agreed to be reminded at."
 
+msgid "The address has a '%' that is not part of a valid code."
+msgstr "The address has a '%' that is not part of a valid code."
+
+#, python-format
+msgid "The address is longer than %(limit)d characters."
+msgstr "The address is longer than %(limit)d characters."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 
@@ -17020,6 +17133,9 @@ msgstr "The guest unticked the marketing box: the address and the consent are de
 msgid "The hold in the store's admin"
 msgstr "The hold in the store's admin"
 
+msgid "The home page always exists, so it cannot be redirected."
+msgstr "The home page always exists, so it cannot be redirected."
+
 msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 msgstr "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 
@@ -17170,6 +17286,9 @@ msgstr "The link expires on %(expires)s. After that you can request a new export
 msgid "The link search is not valid."
 msgstr "The link search is not valid."
 
+msgid "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
+msgstr "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
+
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 
@@ -17221,6 +17340,10 @@ msgstr "The most tokens (sent and received together) the AI features may spend w
 
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
+
+#, python-format
+msgid "The new address of %(source)s would be too long."
+msgstr "The new address of %(source)s would be too long."
 
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "The newest published posts with their full body, in one response, for the storefront's RSS feed."
@@ -20342,6 +20465,9 @@ msgstr "Write a review"
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 
+msgid "Write the old address, a space, and the new one."
+msgstr "Write the old address, a space, and the new one."
+
 msgid "Write what you checked at ACS."
 msgstr "Write what you checked at ACS."
 
@@ -21485,6 +21611,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
 #~ msgstr "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
+
+#~ msgid "A path of your store, like /products/12/blue-shoes."
+#~ msgstr "A path of your store, like /products/12/blue-shoes."
 
 #~ msgid "A publication is scheduled."
 #~ msgstr "A publication is scheduled."

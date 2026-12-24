@@ -29,6 +29,12 @@ TEXTS_OVERRIDES_CACHE_SECONDS = int(
     getenv("TEXTS_OVERRIDES_CACHE_SECONDS", "3600")
 )
 
+# A store's redirects (``redirects``): how many it may have, and how long the
+# map the storefront reads is kept (it is also keyed by the store's cache
+# generation, so a save moves it at once).
+REDIRECTS_MAX_PER_STORE = int(getenv("REDIRECTS_MAX_PER_STORE", "5000"))
+REDIRECTS_MAP_CACHE_SECONDS = int(getenv("REDIRECTS_MAP_CACHE_SECONDS", "3600"))
+
 # The storefront page builder (``builder``). Like the texts, the catalogue
 # of blocks and their settings schemas is the storefront's, asked over
 # ``NUXT_INTERNAL_BASE_URL`` (``builder.storefront``).

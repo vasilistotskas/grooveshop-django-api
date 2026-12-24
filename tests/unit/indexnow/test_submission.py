@@ -66,6 +66,22 @@ class TestTheRequest:
         )
         assert (submission.paths, submission.urls) == (2, 4)
 
+    def test_a_path_is_percent_encoded_and_a_prefixed_one_is_one_url(
+        self, indexnow_on, post
+    ):
+        queue(["/π a?#%", "/en/old"])
+
+        send_pending()
+
+        encoded = "/%CF%80%20a%3F%23%25"
+        assert sorted(post.call_args.kwargs["json"]["urlList"]) == sorted(
+            [
+                f"https://{STORE_HOST}{encoded}",
+                f"https://{STORE_HOST}/en{encoded}",
+                f"https://{STORE_HOST}/en/old",
+            ]
+        )
+
     def test_a_store_that_serves_one_language_sends_one_url_per_page(
         self, indexnow_on, post
     ):

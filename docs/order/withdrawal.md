@@ -233,3 +233,45 @@ back outside it, such as a refund made in the provider's dashboard.
 
 Statements are personal data: see
 [`docs/gdpr-erasure.md`](../gdpr-erasure.md).
+
+## 7.6 Withdrawing from a gift card purchase
+
+Buying a gift card is a distance contract too (art. 3(1) of Directive
+2011/83/EU; arts. 9 and 11a name no exception for vouchers), so the
+withdrawal function takes it. A statement names the purchase, not the card:
+`giftcard.GiftCardWithdrawal`, written by
+`src/giftcard/withdrawals.py` alone. It pays nothing back: staff refund the
+buyer in the payment provider's dashboard.
+
+The period is the store's own (`max(14, RETURN_WINDOW_DAYS)`, recorded on the
+purchase when it is made), counted from the payment (the card's creation),
+ending on the next working day as an order's does.
+
+**What is owed** is the value of the purchase not used, less what the provider
+has refunded: `price - used - refunded`. Used is what orders took from the
+card less what they gave back, plus any amount staff removed from it. An
+expiry is not a use. It is read from the ledger each time, never stored as a
+promise.
+
+| Case | What happens |
+|---|---|
+| Unspent, in the period | Recorded. The card is blocked. The whole price is owed. |
+| Partly spent | Recorded and blocked. The rest is owed. |
+| Spent entirely | Not available: there is nothing to pay back. A card an unpaid order holds whole counts as spent until that order is canceled. |
+| Part held by an unpaid order | The held part counts as used. If the order is canceled, the value returns to the blocked card and is owed too. |
+| Expired and emptied by the sweep, never used | Still owed. |
+| Payment already refunded or reversed in full | Not available. |
+| Refunded in part before the statement | The rest of the unused value is owed; nothing left means not available. |
+| Two statements at once | The purchase row is locked: one is recorded. The same `key` answers with it, any other key gets the 404. |
+| A card spent between the statement and the refund | Cannot happen: the card is disabled under its row lock, which order creation takes before it reads the card. |
+| An order paid with the card is refunded later | The value returns to the blocked card and is owed. A statement already closed is opened again and the store is told. |
+| Guest purchase | The purchase number and the buyer's email. |
+| Purchase made signed in | The signed-in buyer alone, by the number. The number and email of such a purchase answer the 404. |
+| Another person's number, a wrong email, an unknown number, an unpaid or failed purchase, a period that is over | One `404 withdrawal_not_available`. |
+| A platform staff account | Never the buyer. |
+| Staff re-enable the card while a statement is open | Refused: the status is read-only. |
+| Refunds reach what is owed, or the payment is reversed | The statement closes as refunded and the card is emptied. |
+| Staff mark it refunded (money paid another way) | Closed as staff's word; the card is emptied. |
+| Staff reject it | The card is as it was, its expiry moved on by the time it was blocked. Refused once money was refunded since the statement. |
+| Gift cards switched off in the store | Still available: the right does not depend on the switch. |
+| The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |

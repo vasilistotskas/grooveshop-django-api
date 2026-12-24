@@ -145,21 +145,32 @@ def _load_histories(
     }
 
 
+def _promotion_discount(
+    product: Product, promotions: Sequence[Promotion]
+) -> Decimal:
+    if not promotions:
+        return Decimal(0)
+    return PromotionEngine.single_unit_discount(
+        list(promotions), product, product.final_price
+    )
+
+
+def price_paid(product: Product) -> Decimal:
+    """What a customer would pay now for one unit of *product* as it stands,
+    saved or not: its price with the promotions running now."""
+    return product.final_price.amount - _promotion_discount(
+        product, load_price_reducing_promotions()
+    )
+
+
 def _plan(
     product: Product,
     history: _History | None,
     promotions: Sequence[Promotion],
     now: datetime,
 ) -> PricePlan:
-    list_gross = product.final_price
-    promotion_discount = (
-        PromotionEngine.single_unit_discount(
-            list(promotions), product, list_gross
-        )
-        if promotions
-        else Decimal(0)
-    )
-    effective = list_gross.amount - promotion_discount
+    promotion_discount = _promotion_discount(product, promotions)
+    effective = product.final_price.amount - promotion_discount
     is_reduction = product.discount_percent > 0 or promotion_discount > 0
 
     spells = list(history.spells) if history else []

@@ -126,7 +126,8 @@ class ProductFactory(CustomDjangoModelFactory[Product]):
         min_value=5,
         max_value=999,
     )
-    active = factory.Faker("pybool", truth_probability=85)
+    # On sale: a random one off sale made any test of a public answer flaky.
+    active = True
     stock = factory.Faker("random_int", min=1, max=250)
     discount_percent = factory.Faker(
         "random_element", elements=[0, 0, 0, 5, 10, 15, 20, 25, 30, 50]

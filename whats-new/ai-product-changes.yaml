@@ -1,0 +1,13 @@
+kind: new
+area: catalog
+audience: staff
+feature: staff_ai_access
+guide: /admin/getting-started/ai-apps
+requires:
+  - grooveshop-agent-gateway#309
+el:
+  title: Οι εφαρμογές AI δημιουργούν προϊόντα και προτείνουν αλλαγές
+  body: Η εφαρμογή AI σας δημιουργεί προϊόντα που δεν πωλούνται ακόμη. Τιμή, απόθεμα, κείμενα ή διάθεση προς πώληση αλλάζουν μόνο όταν το εγκρίνει άτομο με τον κατάλληλο ρόλο, βλέποντας την τιμή που θα πληρώνει ο πελάτης.
+en:
+  title: AI apps can create products and propose changes to them
+  body: Your AI app can create products that are not yet on sale. Price, stock, texts or putting one on sale change only when a person with the right role approves it, seeing the price a shopper will pay.

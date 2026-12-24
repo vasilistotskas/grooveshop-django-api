@@ -14,11 +14,13 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.utils.views import cache_methods
 from product.models.image import ProductImage
+from product.models.product import Product
 from product.serializers.image import (
     ProductImageDetailSerializer,
     ProductImageSerializer,
     ProductImageWriteSerializer,
 )
+from tenant.membership import is_store_staff
 from tenant.permissions import IsCatalogueEnabled
 
 serializers_config: SerializersConfig = {
@@ -69,5 +71,9 @@ class ProductImageViewSet(BaseModelViewSet):
 
     def get_queryset(self):
         if self.action == "list":
-            return ProductImage.objects.for_list()
-        return ProductImage.objects.for_detail()
+            images = ProductImage.objects.for_list()
+        else:
+            images = ProductImage.objects.for_detail()
+        if is_store_staff(self.request.user):
+            return images
+        return images.filter(product__in=Product.objects.active())

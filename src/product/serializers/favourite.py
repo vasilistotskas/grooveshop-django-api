@@ -49,7 +49,10 @@ class ProductFavouriteDetailSerializer(ProductFavouriteSerializer):
 class ProductFavouriteWriteSerializer(
     serializers.ModelSerializer[ProductFavourite]
 ):
-    product = PrimaryKeyRelatedField(queryset=Product.objects.all(), many=False)
+    # The favourites answer shows the product, so only one shoppers can open.
+    product = PrimaryKeyRelatedField(
+        queryset=Product.objects.active(), many=False
+    )
 
     class Meta:
         model = ProductFavourite

@@ -19,3 +19,4 @@ class StockLogReason(models.TextChoices):
         "catalogue_import",
         _("Stock set by a catalogue import"),
     )
+    AI_APP = ("ai_app", _("Stock set through an AI app"))

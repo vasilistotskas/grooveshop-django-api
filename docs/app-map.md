@@ -230,7 +230,8 @@ The catalogue. Models under `src/product/models/`: `Product`,
 product's stock movements is `stock_history.py`). Pricing is a package
 (`src/product/pricing/`); `src/product/tasks.py` holds the product alerts
 and the price-record reconciliation; `src/product/services.py` the catalogue
-writes the admin's actions call (the bulk discount, the duplicate as draft). The stock quantity is a column on
+writes the admin's actions call (the bulk discount, the duplicate as draft);
+`src/product/news.py` what shoppers are told of when a product returns to sale. The stock quantity is a column on
 `Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 Read `docs/product-pricing.md` and `docs/api/products.md`.

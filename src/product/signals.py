@@ -27,6 +27,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
 from product.models.translation import ProductTranslation
+from product.news import on_sale, return_news, returned_with_last_save
 from tenant.celery import dispatch_on_commit
 from tenant.legal_identity import SELLER_SETTING_KEYS
 from vat.models import Vat
@@ -55,10 +56,18 @@ def post_create_historical_record_callback(
     # Track stock changes
     old_stock = prev_record.stock
     new_stock = instance.stock
+    back_in_stock = old_stock <= 0 < new_stock
 
-    # Back-in-stock transition (0 → positive). Emitted before StockLog
-    # writes below so subscribers observe the freshly-restocked product.
-    if old_stock <= 0 and new_stock > 0:
+    if instance.is_purchasable and not on_sale(prev_record):
+        news = return_news(instance, before=history_instance.history_id)
+        back_in_stock = news.back_in_stock
+        if news.lower_price is not None:
+            _tell_lower_price(instance.pk, *news.lower_price)
+
+    # Emitted before StockLog writes below so subscribers observe the
+    # freshly-restocked product. Not while shoppers cannot open it: the
+    # restock is told when it returns to sale.
+    if back_in_stock and instance.is_purchasable:
         product_back_in_stock.send(
             sender=Product,
             instance=instance,
@@ -246,28 +255,36 @@ def reindex_product_translations(sender, instance, **kwargs):
                 )
 
 
+def _tell_lower_price(product_id, old_price, new_price) -> None:
+    """Tell the shoppers who saved the product, and those whose alert waits
+    for the price it reached."""
+    new_price = float(new_price)
+    dispatch_on_commit(
+        product_tasks.send_price_drop_notifications,
+        kwargs={
+            "product_id": product_id,
+            "old_price": float(old_price),
+            "new_price": new_price,
+        },
+    )
+    dispatch_on_commit(
+        product_tasks.send_product_alert_price_drop,
+        kwargs={"product_id": product_id, "new_price": new_price},
+    )
+
+
 @receiver(
     product_price_lowered, dispatch_uid="product.notify_product_price_lowered"
 )
 def notify_product_price_lowered(
     sender, instance, old_price, new_price, **kwargs
 ):
-    product_id = instance.id
-    old_price_f = float(old_price)
-    new_price_f = float(new_price)
-
-    dispatch_on_commit(
-        product_tasks.send_price_drop_notifications,
-        kwargs={
-            "product_id": product_id,
-            "old_price": old_price_f,
-            "new_price": new_price_f,
-        },
-    )
-    dispatch_on_commit(
-        product_tasks.send_product_alert_price_drop,
-        kwargs={"product_id": product_id, "new_price": new_price_f},
-    )
+    # Only of a product shoppers can open. One that returned to sale with
+    # this save was compared with the price they last saw, by the history
+    # receiver above.
+    if not instance.is_purchasable or returned_with_last_save(instance):
+        return
+    _tell_lower_price(instance.id, old_price, new_price)
 
 
 @receiver(

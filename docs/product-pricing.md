@@ -113,6 +113,12 @@ spell it closed and the one it opened
 computes a price again. A save that leaves that price as it was, or raises it,
 sends nothing.
 
+Shoppers are told only of a product they can open. What changed while it was
+not on sale is told when it returns to sale (`src/product/news.py`): the price
+is compared with the one in force as it went off sale, and a restock counts
+if it was sold out then. What shoppers last saw is read from the product's
+history, which is kept for a year.
+
 Only a product save sends it. A promotion that starts, an edit of a `Vat` rate
 and the nightly sweep record the new price through `sync_product_prices` and
 message nobody.

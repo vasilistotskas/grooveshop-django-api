@@ -231,6 +231,14 @@ class CreatePostTests(BlogActionTestCase):
         self.assertIs(result["isPublished"], False)
         self.assertEqual(response.json()["state"], "applied")
 
+    def test_it_creates_a_draft_with_its_level(self) -> None:
+        response = self._run(CREATE, {"translations": TEXTS, "level": 2})
+
+        self.assertEqual(
+            response.status_code, status.HTTP_200_OK, response.content
+        )
+        self.assertEqual(BlogPost.objects.get().level, 2)
+
     def test_it_cannot_publish_even_when_asked_to(self) -> None:
         response = self._run(
             CREATE,
@@ -462,6 +470,27 @@ class UpdateDraftPostTests(BlogActionTestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_409_CONFLICT)
+
+    def test_it_sets_and_keeps_the_level(self) -> None:
+        for body, level in (
+            ({"level": 3}, 3),
+            ({"translations": {"el": {"title": "Άλλος τίτλος"}}}, 3),
+        ):
+            response = self._run(UPDATE, {"post": self.post.pk, **body})
+
+            self.assertEqual(
+                response.status_code, status.HTTP_200_OK, response.content
+            )
+            self.assertEqual(response.json()["result"]["level"], level)
+            self.assertEqual(BlogPost.objects.get(pk=self.post.pk).level, level)
+
+    def test_a_level_that_is_none_of_the_three_is_refused(self) -> None:
+        for level in (4, None):
+            response = self._run(UPDATE, {"post": self.post.pk, "level": level})
+
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+            self.assertEqual(list(response.json()["fields"]), ["level"])
+        self.assertIsNone(BlogPost.objects.get(pk=self.post.pk).level)
 
     def test_it_cannot_publish(self) -> None:
         response = self._run(

@@ -40,6 +40,7 @@ from agent.actions.paging import PageInputSerializer, page, paged
 from agent.actions.registry import Action
 from agent.enum import PostState, Tier
 from agent.staff import SCOPE_STAFF_BLOG_READ, SCOPE_STAFF_BLOG_WRITE
+from blog.enum import BlogPostLevel
 from blog.models.category import BlogCategory
 from blog.models.post import BlogPost
 from blog.models.tag import BlogTag
@@ -130,6 +131,13 @@ class _PostFieldsSerializer(serializers.Serializer):
             "post's cover. An image cannot be added from a web link."
         ),
     )
+    level = serializers.ChoiceField(
+        choices=BlogPostLevel.choices,
+        required=False,
+        help_text=_(
+            "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
+        ),
+    )
 
 
 _TRANSLATIONS_HELP = _(
@@ -200,7 +208,7 @@ class UpdateDraftPostInputSerializer(_PostFieldsSerializer):
 
 
 #: The inputs of ``update_draft_post`` beside the texts.
-_CHANGES = ("category", "tags", "cover")
+_CHANGES = ("category", "tags", "cover", "level")
 
 
 class DraftPostOutputSerializer(serializers.Serializer):
@@ -212,6 +220,9 @@ class DraftPostOutputSerializer(serializers.Serializer):
     category = serializers.PrimaryKeyRelatedField(read_only=True)
     tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     main_image_path = serializers.CharField()
+    level = serializers.ChoiceField(
+        choices=BlogPostLevel.choices, allow_null=True
+    )
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
 
 
@@ -258,6 +269,9 @@ class PostSerializer(serializers.Serializer):
 class PostDetailSerializer(PostSerializer):
     tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     main_image_path = serializers.CharField()
+    level = serializers.ChoiceField(
+        choices=BlogPostLevel.choices, allow_null=True
+    )
     translations = TranslatedFieldsFieldExtend(shared_model=BlogPost)
 
 
@@ -312,7 +326,11 @@ def get_post(user: Any, data: dict[str, Any]) -> BlogPost:
 
 
 def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
-    post = BlogPost(category=data.get("category"), is_published=False)
+    post = BlogPost(
+        category=data.get("category"),
+        level=data.get("level"),
+        is_published=False,
+    )
     _set_texts(post, data["translations"])
     # The slug comes from the title in the active language.
     post.set_current_language(
@@ -353,6 +371,8 @@ def update_draft_post(user: Any, data: dict[str, Any]) -> BlogPost:
         _set_texts(post, data.get("translations", {}))
         if "category" in data:
             post.category = data["category"]
+        if "level" in data:
+            post.level = data["level"]
         if "cover" in data:
             _set_cover(post, data["cover"])
         post.save()
@@ -405,8 +425,8 @@ CREATE_POST = Action(
     title=_("Create a blog post as a draft"),
     description=_(
         "Creates a blog post as a draft: its texts per language, and "
-        "optionally a category, tags and a cover image from the media "
-        "library. A draft is not visible to shoppers; a person publishes it "
+        "optionally a category, tags, a level and a cover image from the "
+        "media library. A draft is not visible to shoppers; a person publishes it "
         "in the admin, so this can never publish. Call it once per post."
     ),
     scope=SCOPE_STAFF_BLOG_WRITE,
@@ -427,7 +447,8 @@ UPDATE_DRAFT_POST = Action(
     name="update_draft_post",
     title=_("Change a blog post draft"),
     description=_(
-        "Changes a draft blog post: texts, category, tags or cover image. "
+        "Changes a draft blog post: texts, category, tags, level or cover "
+        "image. "
         "Only what is given changes. A post that is published or scheduled "
         "is refused (post_is_published): a person edits it in the admin."
     ),

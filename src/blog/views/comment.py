@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.db import transaction
-from django.db.models import Count, Exists, OuterRef
+from django.db.models import Count, Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_view
 from rest_framework import permissions, status
@@ -34,6 +34,12 @@ from core.api.permissions import IsOwnerOrAdmin
 from core.api.serializers import ErrorResponseSerializer
 from tenant.features import feature_gates
 from tenant.membership import is_store_staff
+
+#: The actions on one comment that its author may run while it waits for
+#: approval.
+OWN_WAITING_ACTIONS = frozenset(
+    {"retrieve", "update", "partial_update", "destroy"}
+)
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -160,8 +166,15 @@ class BlogCommentViewSet(BlogLikeViewSet):
         else:
             queryset = BlogComment.objects.for_detail()
 
-        if not is_store_staff(self.request.user):
-            queryset = queryset.filter(approved=True)
+        user = self.request.user
+        if not is_store_staff(user):
+            shown = Q(approved=True)
+            # Its author opens, edits and deletes a comment that waits, by
+            # its own address. Lists, replies, threads and counts show
+            # approved comments only, the author's too.
+            if user.is_authenticated and self.action in OWN_WAITING_ACTIONS:
+                shown |= Q(user=user)
+            queryset = queryset.filter(shown)
             # A comment on a post the caller cannot see must not be
             # reachable either. Gating here rather than in each
             # serializer closes three doors at once: the `post` action

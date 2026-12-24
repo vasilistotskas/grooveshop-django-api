@@ -22,6 +22,7 @@ from rest_framework.response import Response
 from blog.filters.comment import BlogCommentFilter
 from blog.filters.post import BlogPostFilter
 from blog.models.post import BlogPost
+from blog.quiz import reward_quiz
 from blog.serializers.comment import BlogCommentSerializer
 from blog.serializers.like import BlogLikeResponseSerializer
 from blog.serializers.post import (
@@ -33,10 +34,12 @@ from blog.serializers.post import (
     BlogPostSerializer,
     BlogPostWriteSerializer,
 )
+from blog.serializers.quiz import BlogQuizRewardSerializer
 from blog.strategies.related_posts_strategy import RelatedPostsStrategy
 from blog.strategies.weighted_related_posts_strategy import (
     WeightedRelatedPostsStrategy,
 )
+from blog.throttles import QuizCompleteThrottle
 from blog.views.like import BlogLikeViewSet
 from core.api.action_config import (
     ActionConfig,
@@ -90,6 +93,17 @@ serializers_config: SerializersConfig = {
         operation_id="toggleBlogPostLike",
         summary=_("Toggle post like"),
         description=_("Like or unlike a blog post. Toggles the like status."),
+        tags=["Blog Posts"],
+    ),
+    "complete_quiz": ActionConfig(
+        response=BlogQuizRewardSerializer,
+        operation_id="completeBlogPostQuiz",
+        summary=_("Finish a post's quiz"),
+        description=_(
+            "Records that the signed-in customer finished the quiz of the "
+            "post and gives the store's points for it, once per post. Takes "
+            "no body. When no points are given, the answer says why."
+        ),
         tags=["Blog Posts"],
     ),
     "update_view_count": ActionConfig(
@@ -268,7 +282,7 @@ class BlogPostViewSet(BlogLikeViewSet):
             "destroy",
         ):
             return [IsBlogEnabled(), StoreStaffModelPermissions()]
-        if self.action in ("liked_posts", "like", "unlike"):
+        if self.action in ("liked_posts", "like", "unlike", "complete_quiz"):
             # Enforced by the permission layer, which runs BEFORE the
             # handler. The equivalent check used to sit inside the
             # action, AFTER request-body validation, so an anonymous
@@ -307,7 +321,12 @@ class BlogPostViewSet(BlogLikeViewSet):
             queryset = BlogPost.objects.for_list()
         elif self.action == "feed":
             queryset = BlogPost.objects.for_feed()
-        elif self.action in ("like", "unlike", "update_view_count"):
+        elif self.action in (
+            "like",
+            "unlike",
+            "update_view_count",
+            "complete_quiz",
+        ):
             queryset = BlogPost.objects.all()
         else:
             queryset = BlogPost.objects.for_detail()
@@ -395,6 +414,20 @@ class BlogPostViewSet(BlogLikeViewSet):
         if not counted:
             raise NotFound
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+    @action(
+        detail=True,
+        methods=["POST"],
+        throttle_classes=[QuizCompleteThrottle],
+    )
+    def complete_quiz(self, request, pk=None):
+        post = self.get_object()
+        if not post.quiz_questions.exists():
+            raise NotFound(_("This post has no quiz."), code="quiz_not_found")
+        response_serializer_class = self.get_response_serializer()
+        return Response(
+            response_serializer_class(reward_quiz(post, request.user)).data
+        )
 
     @action(detail=True, methods=["GET"], pagination_class=None)
     def related_posts(self, request, pk=None):

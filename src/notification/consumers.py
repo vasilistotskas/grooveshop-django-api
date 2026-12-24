@@ -30,6 +30,8 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     # ticket once every Knox token is revoked, so a later time means a
     # sign-in that followed any revocation before it.
     authenticated_at: float | None = None
+    # The login the socket belongs to (the digest of its API token).
+    login: str | None = None
     group_name: str | None = None
 
     def _get_schema_name(self) -> str:
@@ -42,6 +44,7 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         try:
             logger.debug("NotificationConsumer connect called")
             self.user = self.scope["user"]
+            self.login = self.scope.get("login")
             username = (
                 self.user.username
                 if not self.user.is_anonymous
@@ -127,8 +130,17 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         Broadcast by ``src/user/signals.py`` after Knox tokens are revoked
         (password change, email change).  Closes the WebSocket with code
         4003 so connected clients know they must re-authenticate.
+
+        One login may go on: the session that confirmed a new email address
+        (``user.services.logins``). Its sockets stay open, and belong to the
+        token that replaced theirs from now on, so the next change spares
+        them too.
         """
         user_pk = getattr(self.user, "pk", "unknown")
+        if self.login is not None and self.login == event.get("kept_login"):
+            self.login = event["renewed_login"]
+            logger.info(f"Force-logout for user {user_pk} spares this login")
+            return
         # The push follows the change on Celery and can arrive after the
         # user signed in again: that newer socket is not the one revoked.
         if (

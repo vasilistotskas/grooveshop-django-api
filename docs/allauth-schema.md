@@ -78,6 +78,32 @@ A new correction is a hook on the adapter where allauth offers one, otherwise
 an entry in `CORRECTIONS`, and in both cases a case in the contract test that
 fails without it.
 
+## Changing the email address
+
+`ACCOUNT_CHANGE_EMAIL` is on: a confirmed address replaces the one before it.
+The change ends every login of the customer but the one that made it
+(`src/user/services/logins.py`, from allauth's `email_changed` signal):
+
+* The session that confirmed the address goes on. Its API token is replaced, and
+  the new one is `meta.access_token` on the answer to that same request, as on a
+  sign-in: `POST .../auth/email/verify`, and `PATCH .../account/email` when the
+  customer picks another of their verified addresses. The client stores it; the
+  old token answers 401 from then on. `X-Session-Token` stays the same.
+* Every other session (410), API token, WebSocket ticket and AI agent token of
+  the customer ends. The forced logout names the login that goes on
+  (`user.tasks.push_force_logout`), so its sockets stay open and the others close
+  with 4003. A session knows its own token by the digest that
+  `core.api.tokens.SessionTokenStrategy` notes in it.
+* A request with no signed-in app session of that customer (a sign-up confirming
+  its address, allauth's own pages) gets no token from the change; the sign-up's
+  sign-in brings its own.
+
+A password change or reset ends every login, the caller's included
+(`ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE`), and the customer signs in again.
+
+An address another account holds answers the add as a free one does. Its code
+goes to that mailbox, and only entering it says `email_taken`.
+
 ## Reauthentication
 
 A call of allauth's that needs a recent proof of identity (managing a second

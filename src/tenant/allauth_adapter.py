@@ -15,6 +15,7 @@ from core import demo_account, store_settings
 from core.utils.email import fold_mailbox
 from tenant.models import TenantDomain
 from user.adapter import SocialAccountAdapter, UserAccountAdapter
+from user.services.logins import take_renewed_token
 from user.signup import take_signed_up
 
 logger = logging.getLogger(__name__)
@@ -357,8 +358,16 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
     def populate_response_meta(self, request, meta) -> None:
         """``meta.signed_up`` on the first answer in which the account the
         session made is signed in (``user.signup``), so the storefront tells
-        a sign-up from a sign-in; absent on every other answer."""
+        a sign-up from a sign-in; absent on every other answer.
+        ``meta.access_token`` on the answer to the request that changed the
+        account's email address: it ended every API token, and this session
+        goes on with the one it was given instead (``user.services.logins``).
+        allauth adds one itself only when the request signed the customer
+        in."""
         super().populate_response_meta(request, meta)
+        renewed = take_renewed_token(request)
+        if renewed is not None:
+            meta["access_token"] = renewed
         if take_signed_up(request):
             meta["signed_up"] = True
 

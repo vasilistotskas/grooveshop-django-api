@@ -173,11 +173,15 @@ class TestRevokeKnoxTokensOnPasswordChange:
         async_to_sync(layer.group_add)(user_group("public", user.pk), channel)
 
         with patch("user.tasks.get_channel_layer", return_value=layer):
-            push_force_logout.apply(args=[user.pk, 1_800_000_000.0]).get()
+            push_force_logout.apply(
+                args=[user.pk, 1_800_000_000.0, "kept", "renewed"]
+            ).get()
 
         assert async_to_sync(layer.receive)(channel) == {
             "type": "force.logout",
             "revoked_at": 1_800_000_000.0,
+            "kept_login": "kept",
+            "renewed_login": "renewed",
         }
 
 

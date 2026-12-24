@@ -27,7 +27,7 @@ from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
-from user.services import mailbox_proof, photo_removal
+from user.services import logins, mailbox_proof, photo_removal
 from user.services.subscription import subscribe_account
 from user.signup import mark_signed_up
 
@@ -157,29 +157,28 @@ def revoke_knox_tokens_on_password_reset(request, user, **kwargs):
     _broadcast_force_logout(user)
 
 
-@receiver(email_changed, dispatch_uid="user.revoke_knox_tokens_on_email_change")
-def revoke_knox_tokens_on_email_change(
+@receiver(email_changed, dispatch_uid="user.end_other_logins_on_email_change")
+def end_other_logins_on_email_change(
     request, user, from_email_address, to_email_address, **kwargs
 ):
     """
-    Revoke all Knox access tokens when the user changes their primary email.
+    End every other login when the user changes their primary email.
 
-    A changed email is equivalent to a changed identity — existing tokens
-    may have been issued on the basis of the old email and should be
-    considered stale.  ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE handles allauth
-    sessions; we mirror that behaviour for Knox tokens + WebSocket here.
+    A changed email is equivalent to a changed identity: whoever signed in
+    under the old address signs in again. The session that made the change
+    has just proven the new one, so it goes on, with a new API token on its
+    answer (``user.services.logins``).
     """
-    revoked = _revoke_knox_tokens(user)
+    ended = logins.keep_only_this_login(request, user)
     logger.info(
-        "Revoked Knox tokens after email change",
+        "Ended the other logins after email change",
         extra={
             "user_id": user.pk,
-            "revoked_count": revoked,
+            **ended,
             "from_email": str(from_email_address),
             "to_email": str(to_email_address),
         },
     )
-    _broadcast_force_logout(user)
 
 
 @receiver(user_signed_up, dispatch_uid="user.populate_profile")

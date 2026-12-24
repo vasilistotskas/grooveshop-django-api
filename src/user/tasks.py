@@ -345,7 +345,13 @@ def export_user_data_task(self, export_id: int) -> dict:
     soft_time_limit=settings.NOTIFICATION_TASK_SOFT_TIME_LIMIT,
     time_limit=settings.NOTIFICATION_TASK_TIME_LIMIT,
 )
-def push_force_logout(self, user_id: int, revoked_at: float) -> None:
+def push_force_logout(
+    self,
+    user_id: int,
+    revoked_at: float,
+    kept_login: str | None = None,
+    renewed_login: str | None = None,
+) -> None:
     """Tell the user's open sockets that their tokens were revoked.
 
     Queued after a password change, a password reset, an email change or
@@ -354,13 +360,23 @@ def push_force_logout(self, user_id: int, revoked_at: float) -> None:
     request's answer (#673). ``revoked_at`` (a Unix timestamp taken when
     the tokens were revoked) lets a socket opened by a later sign-in keep
     running when this push arrives after it.
+
+    ``kept_login`` is the login that made the change and goes on, named by
+    the digest of the API token it had, and ``renewed_login`` that of the
+    token it has now (``user.services.logins``); none for a change that ends
+    every login.
     """
     layer = get_channel_layer()
     if layer:
         send_to_user_group(
             layer,
             user_id,
-            {"type": "force.logout", "revoked_at": revoked_at},
+            {
+                "type": "force.logout",
+                "revoked_at": revoked_at,
+                "kept_login": kept_login,
+                "renewed_login": renewed_login,
+            },
         )
 
 

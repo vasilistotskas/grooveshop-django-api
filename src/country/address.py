@@ -114,6 +114,8 @@ COUNTED_WORDS = (
     "hlm",
     "km",
     "box",
+    "pobox",
+    "po-box",
     "tk",
     "highway",
     "route",
@@ -127,6 +129,9 @@ COUNTED_WORDS = (
     "μαγαζι",
     "μπλοκ",
 )
+# Streets whose whole name ends in a kind of street: the number after one is
+# the house's ("Ιερά Οδός 265").
+STREETS_NAMED_WITH_A_KIND = ("ιερα οδος", "iera odos")
 # The months of a date in a street's name, the demotic ones included ("17
 # Νοέμβρη").
 MONTHS_GENITIVE = (
@@ -226,8 +231,13 @@ _UNIT_MARKERS = frozenset(map(_folded, UNIT_MARKERS))
 _NUMBER_MARKERS = frozenset(map(_folded, NUMBER_MARKERS))
 _MONTHS_GENITIVE = frozenset(map(_folded, MONTHS_GENITIVE))
 _STREET_KINDS = frozenset(map(_folded, STREET_KINDS))
-# A street's name never ends in one of these.
+# A street's name does not end in one of these, unless it is one of the names
+# that do.
 _BEFORE_ANOTHER_NUMBER = _STREET_KINDS | frozenset(map(_folded, COUNTED_WORDS))
+_STREETS_NAMED_WITH_A_KIND = tuple(
+    [_folded(word) for word in name.split()]
+    for name in STREETS_NAMED_WITH_A_KIND
+)
 
 
 def _normalised_line(line: str) -> str:
@@ -306,8 +316,9 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     5. A word that only says "number" before it (``NUMBER_MARKERS``) is
        dropped from the street ("Ερμού αρ. 12" -> "Ερμού", "12"). What is
        left does not end in a kind of street or in a word that counts
-       something else (``STREET_KINDS``, ``COUNTED_WORDS``): "Οδός 25" is a
-       street's name, "Τ.Θ. 40" a post-office box.
+       something else (``_counts_what_follows``): "Οδός 25" is a street's
+       name, "Τ.Θ. 40" a post-office box. "Ιερά Οδός 265" is a house number
+       (``STREETS_NAMED_WITH_A_KIND``).
     6. The street holds no number but one that is a part of its name
        (``_is_in_name``): "28η Οκτωβρίου 15", "Οδός 1ης Μαΐου 3",
        "Λεωφόρος 62 Μαρτύρων 100", "2ας Μεραρχίας 14", "Πλατεία 1821 5".
@@ -329,7 +340,7 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     while folded and folded[-1] in _NUMBER_MARKERS:
         words.pop()
         folded.pop()
-    if folded and folded[-1] in _BEFORE_ANOTHER_NUMBER:
+    if folded and _counts_what_follows(folded):
         return None
     if not all(
         _is_in_name(folded, index)
@@ -351,6 +362,19 @@ def split_street_line(line: str) -> tuple[str, str] | None:
     ):
         return None
     return street, number
+
+
+def _counts_what_follows(folded: list[str]) -> bool:
+    """Whether a street's words end so that the number after them is not the
+    house's: in a kind of street ("Οδός 25"), or in a word that counts
+    something else, its letters written apart included ("Τ. Θ. 40")."""
+    if any(folded[-len(name) :] == name for name in _STREETS_NAMED_WITH_A_KIND):
+        return False
+    letters = 0
+    while letters < len(folded) and len(folded[-1 - letters]) == 1:
+        letters += 1
+    last = "".join(folded[-letters:]) if letters > 1 else folded[-1]
+    return last in _BEFORE_ANOTHER_NUMBER
 
 
 def _is_in_name(folded: list[str], index: int) -> bool:

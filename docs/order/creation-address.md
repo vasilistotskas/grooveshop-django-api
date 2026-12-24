@@ -44,7 +44,9 @@ address it cannot place (prod order #316: street "1", street number
      No, nr) is dropped from the street ("Ερμού αρ. 12" -> "Ερμού", "12").
      What is left does not end in a kind of street (`STREET_KINDS`: "Οδός
      25" is a street's name) or in a word that counts something else
-     (`COUNTED_WORDS`: "Τ.Θ. 40", "PO Box 40", "χλμ. 12").
+     (`COUNTED_WORDS`: "Τ.Θ. 40", "Τ. Θ. 40", "PO Box 40", "χλμ. 12"). A
+     street whose whole name ends in a kind of street is named in
+     `STREETS_NAMED_WITH_A_KIND` ("Ιερά Οδός 265" splits).
   6. The street holds no number but one that is a part of its name: a day
      (1 to 31) before a month in the genitive, demotic ones included ("28η
      Οκτωβρίου 15", "17 Νοέμβρη 9"); a year anywhere but at the start

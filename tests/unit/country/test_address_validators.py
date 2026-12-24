@@ -327,6 +327,10 @@ class TestSplitStreetLine:
             ("Πλατεία 1821 5", ("Πλατεία 1821", "5")),
             # A letter written apart from its number.
             ("Ερμού 12 Α", ("Ερμού", "12 Α")),
+            # A street whose name ends in a kind of street.
+            ("Ιερά Οδός 265", ("Ιερά Οδός", "265")),
+            ("ΙΕΡΑ ΟΔΟΣ 28", ("ΙΕΡΑ ΟΔΟΣ", "28")),
+            ("Iera Odos 10", ("Iera Odos", "10")),
         ],
     )
     def test_splits_the_trailing_number(self, line, expected):
@@ -465,6 +469,13 @@ class TestSplitStreetLine:
             "Εγνατίας 54622",
             "Ερμού; Αθήνα 12",
             "& 1821 40",
+            # Letters written apart and the other spellings of a box.
+            "Τ. Θ. 40",
+            "Τ. Κ. 12",
+            "Ο. Τ. 5",
+            "PO-Box 40",
+            "P.O.Box 40",
+            "P.O. Box 40",
         ],
     )
     def test_refuses_what_the_storefront_refuses(self, line):

@@ -134,10 +134,8 @@ class _PostFieldsSerializer(serializers.Serializer):
     level = serializers.ChoiceField(
         choices=BlogPostLevel.choices,
         required=False,
-        allow_null=True,
         help_text=_(
-            "How hard the post is to follow: 1 easy, 2 medium, 3 advanced. "
-            "Null takes the level off."
+            "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
         ),
     )
 

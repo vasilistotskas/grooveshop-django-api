@@ -40676,11 +40676,8 @@ components:
       properties:
         id:
           type: integer
-          readOnly: true
         slug:
           type: string
-          maxLength: 255
-          pattern: ^[-a-zA-Z0-9_]+$
         translations:
           type: object
           properties:

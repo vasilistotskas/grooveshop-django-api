@@ -142,6 +142,9 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         "updated_at",
         "engagement_display",
         "seo_score",
+        # Changed by dragging on the series page: a form that posted it
+        # would post the order of when it was opened.
+        "series_position",
     ]
     filter_horizontal = ["tags"]
     actions = [

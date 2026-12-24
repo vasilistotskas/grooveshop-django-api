@@ -1,6 +1,4 @@
 from drf_spectacular.utils import extend_schema_field
-from parler_rest.serializers import TranslatableModelSerializer
-from parler_rest.utils import create_translated_fields_serializer
 from rest_framework import serializers
 
 from blog.models.post import BlogPost
@@ -15,27 +13,16 @@ class SeriesNameTranslationsField(TranslatedFieldExtended):
 
 
 @extend_schema_field(generate_schema_multi_lang(BlogPost, fields=("title",)))
-class PartTitleTranslationsField(TranslatedFieldExtended):
-    pass
+class PartTitlesField(serializers.DictField):
+    """A part's titles by language, as ``blog.series_place`` read them."""
 
 
-class BlogPostSeriesPartSerializer(
-    TranslatableModelSerializer, serializers.ModelSerializer[BlogPost]
-):
+class BlogPostSeriesPartSerializer(serializers.Serializer):
     """What a link to another part of a series needs."""
 
-    translations = PartTitleTranslationsField(
-        shared_model=BlogPost,
-        serializer_class=create_translated_fields_serializer(
-            BlogPost,
-            related_name="translations",
-            meta={"fields": ["title"]},
-        ),
-    )
-
-    class Meta:
-        model = BlogPost
-        fields = ("id", "slug", "translations")
+    id = serializers.IntegerField()
+    slug = serializers.CharField()
+    translations = PartTitlesField()
 
 
 class BlogPostSeriesSerializer(serializers.Serializer):

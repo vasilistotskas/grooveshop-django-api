@@ -78,7 +78,7 @@ class Migration(migrations.Migration):
             name="series_position",
             field=models.PositiveIntegerField(
                 blank=True,
-                help_text="The lowest number is the first part. Left empty, the post goes last. Change the order by dragging the posts on the series page.",
+                help_text="The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page.",
                 null=True,
                 verbose_name="Order in the series",
             ),

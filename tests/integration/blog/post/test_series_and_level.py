@@ -5,7 +5,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
+from django.core.exceptions import ValidationError
 from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -14,6 +17,8 @@ from blog.enum import BlogPostLevel
 from blog.factories.post import BlogPostFactory
 from blog.models.post import BlogPost
 from blog.models.series import BlogSeries
+from blog.serializers.series import BlogPostSeriesSerializer
+from blog.series_place import series_place
 from tests.utils.concurrency import in_thread
 from user.factories.account import UserAccountFactory
 
@@ -200,6 +205,77 @@ def test_a_place_without_a_series_is_refused_by_the_database():
 
     with pytest.raises(IntegrityError, match="blog_post_series_has_position"):
         BlogPost.objects.filter(pk=post.pk).update(series_position=1)
+
+
+def test_a_post_moved_in_code_goes_last_in_its_new_series():
+    one, two = _series(), _series("Άλλη")
+    _post("Εκεί", series=two, series_position=1)
+    post = _post("Μετακινείται", series=one, series_position=1)
+
+    post.series = two
+    post.save()
+
+    assert (post.series_id, post.series_position) == (two.pk, 2)
+
+
+def test_a_save_keeps_an_order_changed_since_the_post_was_read():
+    series = _series()
+    post = BlogPost.objects.get(
+        pk=_post("Πρώτο", series=series, series_position=1).pk
+    )
+    BlogPost.objects.filter(pk=post.pk).update(series_position=7)
+
+    post.save()
+
+    assert _places(series) == [(post.pk, 7)]
+
+
+def test_a_post_unpublished_since_it_was_read_has_no_place():
+    series = _series()
+    post = _post("Πρώτο", series=series)
+    BlogPost.objects.filter(pk=post.pk).update(is_published=False)
+
+    assert series_place(post, AnonymousUser()) is None
+
+
+def test_the_links_to_other_parts_read_no_bodies():
+    series = _series()
+    _post("Πρώτο", series=series)
+    second = _post("Δεύτερο", series=series)
+    second = BlogPost.objects.get(pk=second.pk)
+
+    with CaptureQueriesContext(connection) as queries:
+        place = series_place(second, AnonymousUser())
+        served = BlogPostSeriesSerializer(place).data
+
+    assert served["previous"]["translations"]["el"] == {"title": "Πρώτο"}
+    assert not [q["sql"] for q in queries if '"body"' in q["sql"]]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_second_of_two_posts_given_one_order_is_refused():
+    series = _series()
+    one, two = _post("Ένα"), _post("Δύο")
+    failures: list[BaseException] = []
+
+    def place_two() -> None:
+        post = BlogPost.objects.get(pk=two.pk)
+        post.series, post.series_position = series, 3
+        with transaction.atomic():
+            post.full_clean()
+            post.save()
+
+    with transaction.atomic():
+        one.series, one.series_position = series, 3
+        one.full_clean()
+        one.save()
+        second = in_thread(place_two, failures)
+        assert second.blocked_within(10)
+    second.finish(30)
+
+    [failure] = failures
+    assert isinstance(failure, ValidationError)
+    assert _places(series) == [(one.pk, 3)]
 
 
 @pytest.mark.django_db(transaction=True)

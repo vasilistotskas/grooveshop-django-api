@@ -1,3 +1,6 @@
+from collections.abc import Iterable
+from typing import Any
+
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
@@ -104,7 +107,7 @@ class BlogPost(
         null=True,
         blank=True,
         help_text=_(
-            "The lowest number is the first part. Left empty, the post goes "
+            "The lowest number is the first part. A post new to a series goes "
             "last. Change the order by dragging the posts on the series page."
         ),
     )
@@ -124,6 +127,9 @@ class BlogPost(
     )
 
     objects: BlogPostManager = BlogPostManager()
+
+    #: The order read from the row (``place_in_series``); a new post read none.
+    _read_position: int | None = None
 
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Post")
@@ -197,19 +203,53 @@ class BlogPost(
         if missing:
             raise ValidationError(missing)
 
-    def place_in_series(self) -> None:
-        """A post in a series has a place in it: with none given it goes
-        last. A post outside a series has none.
+    @classmethod
+    def from_db(cls, *args: Any, **kwargs: Any) -> BlogPost:
+        post = super().from_db(*args, **kwargs)
+        post._note_place()
+        return post
 
-        The series row is locked while the last place is read, so two posts
-        added at once do not take the same one."""
+    def refresh_from_db(
+        self,
+        using: str | None = None,
+        fields: Iterable[str] | None = None,
+        from_queryset: Any = None,
+    ) -> None:
+        if fields is not None:
+            fields = frozenset(fields)
+        super().refresh_from_db(
+            using=using, fields=fields, from_queryset=from_queryset
+        )
+        if fields is None or fields & {"series", "series_position"}:
+            self._note_place()
+
+    def _note_place(self) -> None:
+        """Remember the order this instance was read or saved with."""
+        self._read_position = self.__dict__.get("series_position")
+
+    def place_in_series(self) -> None:
+        """A post in a series has a place in it; a post outside one has none.
+
+        An order given anew is kept. Otherwise the post keeps the order it
+        has in the series now, which the series page may have changed since
+        this instance was read, and a post new to the series goes last. The
+        series row is locked, so two posts placed at once see each other."""
         if self.series_id is None:
             self.series_position = None
-        elif self.series_position is None:
-            with transaction.atomic():
-                BlogSeries.objects.select_for_update().filter(
-                    pk=self.series_id
-                ).first()
+            return
+        with transaction.atomic():
+            BlogSeries.objects.select_for_update().filter(
+                pk=self.series_id
+            ).first()
+            if self.series_position == self._read_position:
+                self.series_position = (
+                    BlogPost.objects.filter(
+                        pk=self.pk, series_id=self.series_id
+                    )
+                    .values_list("series_position", flat=True)
+                    .first()
+                )
+            if self.series_position is None:
                 last = BlogPost.objects.filter(
                     series_id=self.series_id
                 ).aggregate(last=Max("series_position"))["last"]
@@ -228,9 +268,12 @@ class BlogPost(
                 instance=self,
             )
             self.slug = unique_slugify(config)
+        fields = kwargs.get("update_fields")
         with transaction.atomic():
-            self.place_in_series()
+            if fields is None or {"series", "series_position"} & set(fields):
+                self.place_in_series()
             super().save(*args, **kwargs)
+        self._note_place()
 
     @property
     def storefront_path(self) -> str:

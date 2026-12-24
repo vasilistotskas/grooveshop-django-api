@@ -8163,8 +8163,8 @@ msgstr "How are you finding your order?"
 msgid "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 msgstr "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 
-msgid "How hard the post is to follow: 1 easy, 2 medium, 3 advanced. Null takes the level off."
-msgstr "How hard the post is to follow: 1 easy, 2 medium, 3 advanced. Null takes the level off."
+msgid "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
+msgstr "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
 
 msgid "How it was paid back"
 msgstr "How it was paid back"
@@ -17137,8 +17137,8 @@ msgstr "The locker's BOX NOW id, exactly."
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 
-msgid "The lowest number is the first part. Left empty, the post goes last. Change the order by dragging the posts on the series page."
-msgstr "The lowest number is the first part. Left empty, the post goes last. Change the order by dragging the posts on the series page."
+msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
+msgstr "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
@@ -17311,6 +17311,9 @@ msgstr "The part of discountTotal this line carries; the lines' amounts sum to i
 
 msgid "The part of the source's money that moved but that the receipt had no room to credit; set on one row of the source."
 msgstr "The part of the source's money that moved but that the receipt had no room to credit; set on one row of the source."
+
+msgid "The parts of this series or their order changed after you opened the page. Reload it and try again."
+msgstr "The parts of this series or their order changed after you opened the page. Reload it and try again."
 
 msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "The pay way's key, as on the pay-way endpoint."

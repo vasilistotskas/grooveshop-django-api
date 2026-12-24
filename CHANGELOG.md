@@ -3,6 +3,25 @@
 
 
 
+## v3.338.0 (2026-12-24)
+
+### Features
+
+* feat(blog): an author reaches their waiting comment, and every email speaks its recipient's language (#1291)
+
+Every email is written in its recipient's language, and a comment's author can open, edit and delete it while it waits for approval.
+
+- Back-in-stock, price-drop and out-for-delivery emails were Greek for everyone, and the new-order and dispute staff alerts English only. All are translatable, and prices are formatted for the reader.
+- A gift card purchase records the language it was bought in; a guest's gift card emails use it.
+- Greece gets its missing English name.
+- A waiting comment is reachable by its author only. One that others have replied to is not deleted by its author.
+- The API accepts a staff session only in the stores of its team.
+
+Closes #1281
+Closes #1282
+
+What's new: whats-new/emails-in-the-recipients-language.yaml ([`c280ea6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c280ea603da9a0fbe4d04125dcd10e518dfa5e80))
+
 ## v3.337.3 (2026-12-24)
 
 ### Bug fixes

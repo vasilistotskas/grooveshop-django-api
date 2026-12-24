@@ -19,6 +19,18 @@ class PromotionCodeQuerySet(OptimizedQuerySet):
             )
         return self.filter(theirs)
 
+    def of_others_naming(self, user, verified_emails: Iterable[str]) -> Self:
+        """The codes assigned to another account that also name one of this
+        account's verified addresses."""
+        named = Q()
+        for email in verified_emails:
+            named |= Q(assigned_to_email__same_mailbox=email)
+        if not named:
+            return self.none()
+        return self.filter(named, assigned_to__isnull=False).exclude(
+            assigned_to=user
+        )
+
 
 class PromotionCodeManager(OptimizedManager):
     queryset_class = PromotionCodeQuerySet
@@ -30,3 +42,8 @@ class PromotionCodeManager(OptimizedManager):
         self, user, verified_emails: Iterable[str]
     ) -> PromotionCodeQuerySet:
         return self.get_queryset().of_account(user, verified_emails)
+
+    def of_others_naming(
+        self, user, verified_emails: Iterable[str]
+    ) -> PromotionCodeQuerySet:
+        return self.get_queryset().of_others_naming(user, verified_emails)

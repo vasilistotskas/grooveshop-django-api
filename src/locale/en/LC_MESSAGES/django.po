@@ -11594,6 +11594,9 @@ msgstr "Owner"
 msgid "Owner Email"
 msgstr "Owner Email"
 
+msgid "Owner account deleted"
+msgstr "Owner account deleted"
+
 msgid "Owner address hash"
 msgstr "Owner address hash"
 
@@ -16712,6 +16715,9 @@ msgstr "The customer kept the product"
 
 msgid "The customer paid more than the order is for: refund it"
 msgstr "The customer paid more than the order is for: refund it"
+
+msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
+msgstr "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 
 msgid "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 msgstr "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."

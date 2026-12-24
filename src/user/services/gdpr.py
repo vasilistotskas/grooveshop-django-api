@@ -911,11 +911,17 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
         ).update(email="")
     )
     # A personal code ends with the account: the subject's own, and one bound
-    # to a verified address alone. One write blanks the address and switches
-    # the code off, so it is never active without its owner.
+    # to a verified address alone, in one write, so it is never active without
+    # its owner. Another account's code only loses the subject's address.
+    emails = _verified_emails(user)
     counts["promotion_codes_scrubbed"] = PromotionCode.objects.of_account(
-        user, _verified_emails(user)
-    ).update(assigned_to_email="", is_active=False)
+        user, emails
+    ).update(assigned_to_email="", is_active=False, owner_deleted=True)
+    counts["promotion_codes_scrubbed"] += (
+        PromotionCode.objects.of_others_naming(user, emails).update(
+            assigned_to_email=""
+        )
+    )
 
     # Gift cards are bearer instruments: the balance and the code must
     # survive, or erasing a buyer would destroy a stranger's money. Only

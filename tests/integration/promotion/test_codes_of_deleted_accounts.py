@@ -173,7 +173,11 @@ def test_nobody_redeems_the_code_of_a_deleted_account(
 
     _assert_nobody_redeems(code)
     code.refresh_from_db()
-    assert (code.is_active, code.assigned_to_id) == (False, None)
+    assert (code.is_active, code.owner_deleted, code.assigned_to_id) == (
+        False,
+        True,
+        None,
+    )
     # The row stays for the order that used it.
     redemption.refresh_from_db()
     assert redemption.code_id == code.pk
@@ -189,7 +193,80 @@ def test_erasure_ends_a_code_bound_to_the_accounts_address_alone(
 
     _assert_nobody_redeems(code)
     code.refresh_from_db()
-    assert (code.is_active, code.assigned_to_email) == (False, "")
+    assert (code.is_active, code.owner_deleted, code.assigned_to_email) == (
+        False,
+        True,
+        "",
+    )
+
+
+def test_erasure_takes_the_address_off_another_accounts_code(
+    django_capture_on_commit_callbacks,
+):
+    account = _customer()
+    other = UserAccountFactory(num_addresses=0)
+    code = _code(assigned_to=other, assigned_to_email=account.email)
+
+    _erase(account, django_capture_on_commit_callbacks)
+
+    code.refresh_from_db()
+    assert (
+        code.is_active,
+        code.owner_deleted,
+        code.assigned_to_id,
+        code.assigned_to_email,
+    ) == (True, False, other.pk, "")
+
+
+def _switch_on(code: PromotionCode, **owner):
+    """The staff member ticks Active on the code's admin page."""
+    return _admin_client().post(
+        reverse("admin:promotion_promotioncode_change", args=[code.pk]),
+        {
+            "promotion": code.promotion_id,
+            "code": code.code,
+            "usage_limit": "",
+            "assigned_to": "",
+            "assigned_to_email": "",
+            "is_active": "on",
+            **owner,
+        },
+    )
+
+
+def test_staff_cannot_switch_the_code_on_without_a_new_owner():
+    account = _customer()
+    code = _code(assigned_to=account)
+    account.delete()
+
+    refused = _switch_on(code)
+
+    assert refused.status_code == status.HTTP_200_OK
+    form = refused.context["adminform"].form
+    assert [error.code for error in form.errors.as_data()["is_active"]] == [
+        "owner_deleted"
+    ]
+    _assert_nobody_redeems(code)
+
+    assigned = _switch_on(code, assigned_to_email="next@example.test")
+
+    assert assigned.status_code == status.HTTP_302_FOUND, assigned.content
+    code.refresh_from_db()
+    assert (code.is_active, code.assigned_to_email) == (
+        True,
+        "next@example.test",
+    )
+
+
+def test_a_code_marked_as_ownerless_is_never_offered():
+    """Whatever switched it on: the offers list leaves it out."""
+    code = _code()
+    PromotionCode.objects.filter(pk=code.pk).update(owner_deleted=True)
+
+    offers = APIClient().get(reverse("promotion:promotion-public-list"))
+
+    assert offers.status_code == status.HTTP_200_OK
+    assert code.code not in json.dumps(offers.json())
 
 
 def test_the_codes_of_others_and_of_nobody_stay(

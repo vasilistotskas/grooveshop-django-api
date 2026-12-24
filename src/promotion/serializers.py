@@ -133,7 +133,10 @@ def _publishable(code) -> bool:
     full reasoning.
     """
     return bool(
-        code.is_active and not code.is_personal and code.usage_limit != 1
+        code.is_active
+        and not code.is_personal
+        and not code.owner_deleted
+        and code.usage_limit != 1
     )
 
 

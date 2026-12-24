@@ -454,8 +454,10 @@ class PromotionCodeAdmin(ExportActionMixin, BaseModelAdmin):
         "assigned_to",
         "assigned_to_email",
         "is_active",
+        "owner_deleted",
         "created_at",
     )
+    readonly_fields = ("owner_deleted",)
     list_filter = (
         "is_active",
         ("promotion", RelatedDropdownFilter),

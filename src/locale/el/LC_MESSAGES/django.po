@@ -11603,6 +11603,9 @@ msgstr "Ιδιοκτήτης"
 msgid "Owner Email"
 msgstr "Email Ιδιοκτήτη"
 
+msgid "Owner account deleted"
+msgstr "Ο λογαριασμός του κατόχου διαγράφηκε"
+
 msgid "Owner address hash"
 msgstr "Κατακερματισμός διεύθυνσης ιδιοκτήτη"
 
@@ -16715,6 +16718,9 @@ msgstr "Ο πελάτης κράτησε το προϊόν"
 
 msgid "The customer paid more than the order is for: refund it"
 msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: επιστρέψτε τα"
+
+msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
+msgstr "Ο πελάτης στον οποίο είχε ανατεθεί ο κωδικός διέγραψε τον λογαριασμό του. Αναθέστε τον ξανά πριν τον ενεργοποιήσετε."
 
 msgid "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 msgstr "Ο πελάτης ενημερώθηκε ότι έγινε επιστροφή: επιστρέψτε του τα χρήματα με άλλον τρόπο ή επαναλάβετε την επιστροφή όταν αρθεί η αιτία. Η πίστωση δωροκάρτας και οι πόντοι που αποδεσμεύτηκαν γι' αυτήν παραμένουν."

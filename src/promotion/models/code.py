@@ -1,4 +1,5 @@
 from django.contrib.postgres.indexes import BTreeIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -12,13 +13,14 @@ def end_with_account(collector, field, sub_objs, using):
     with its account, however the account is deleted.
 
     The delete that takes the owner away (``is_personal``) switches the code
-    off in the same transaction. The row stays: redemptions name it.
+    off and marks it (``owner_deleted``) in the same transaction. The row
+    stays: redemptions name it.
     """
-    # In this order: the second update empties the column the first is
-    # filtered by.
-    collector.add_field_update(
-        field.model._meta.get_field("is_active"), False, sub_objs
-    )
+    # The owner last: emptying the column the updates are filtered by.
+    for name, value in (("is_active", False), ("owner_deleted", True)):
+        collector.add_field_update(
+            field.model._meta.get_field(name), value, sub_objs
+        )
     collector.add_field_update(field, None, sub_objs)
 
 
@@ -71,6 +73,16 @@ class PromotionCode(TimeStampMixinModel):
         ),
     )
     is_active = models.BooleanField(_("Active"), default=True)
+    owner_deleted = models.BooleanField(
+        _("Owner account deleted"),
+        default=False,
+        db_default=False,
+        editable=False,
+        help_text=_(
+            "The customer this code was assigned to deleted their account. "
+            "Assign it again before you switch it on."
+        ),
+    )
 
     objects: PromotionCodeManager = PromotionCodeManager()
 
@@ -91,6 +103,22 @@ class PromotionCode(TimeStampMixinModel):
     def is_personal(self) -> bool:
         """Whether the code is reserved for one customer (id or email)."""
         return self.assigned_to_id is not None or bool(self.assigned_to_email)
+
+    def clean(self):
+        super().clean()
+        if self.is_active and self.owner_deleted and not self.is_personal:
+            raise ValidationError(
+                {
+                    "is_active": ValidationError(
+                        _(
+                            "The customer this code was assigned to deleted "
+                            "their account. Assign it again before you switch "
+                            "it on."
+                        ),
+                        code="owner_deleted",
+                    )
+                }
+            )
 
     def save(self, *args, **kwargs):
         self.code = self.code.strip().upper()

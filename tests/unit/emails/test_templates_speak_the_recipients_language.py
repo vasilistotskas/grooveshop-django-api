@@ -38,7 +38,7 @@ NOT_TEXT = (
 #: the tax office a sample applicant typed.
 ENGLISH_GREEK = ("VAT number (ΑΦΜ)", "Α' Αθηνών")
 
-GREEK = re.compile(r"[Α-ωΆ-ώἀ-ῼ]")
+GREEK = re.compile(r"[Ά-ώἀ-ῼ]")
 
 
 def literal_text(source: str) -> list[str]:

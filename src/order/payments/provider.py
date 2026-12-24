@@ -8,7 +8,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol
 
 import moneyed
 from django_stubs_ext import StrOrPromise
@@ -123,6 +123,21 @@ class OpenPayment:
         return locked if OpenPayment.of(locked, provider) == self else None
 
 
+class MintsIntent(Protocol):
+    """The signature of ``process_payment``."""
+
+    def __call__(
+        self,
+        amount: Money,
+        order_id: str,
+        *,
+        order_uuid: str,
+        customer_email: str,
+        purpose: PaymentPurpose,
+        subject: str,
+    ) -> tuple[bool, dict[str, Any]]: ...
+
+
 class PaymentProvider(ABC):
     """A payment service provider, and what it can physically do.
 
@@ -162,6 +177,9 @@ class PaymentProvider(ABC):
     #: closed before a hosted link opens. Only providers declaring this
     #: implement ``process_payment``.
     supports_payment_intent: ClassVar[bool] = False
+    #: Declared, never defined here: a provider that mints no intent has
+    #: no such attribute.
+    process_payment: MintsIntent
 
     #: The shopper is redirected to a page the PSP hosts, for an order
     #: that already exists: how every order is paid online.
@@ -355,20 +373,6 @@ class PaymentProvider(ABC):
         outcome: answering FAILED for it let the sweep cancel an order whose
         payment was fine (#698).
         """
-
-    def process_payment(
-        self,
-        amount: Money,
-        order_id: str,
-        *,
-        order_uuid: str,
-        customer_email: str,
-        purpose: PaymentPurpose,
-        subject: str,
-    ) -> tuple[bool, dict[str, Any]]:
-        """Mint a client-confirmed intent. Only a provider declaring
-        ``supports_payment_intent`` implements it."""
-        raise NotImplementedError
 
     @abstractmethod
     def create_checkout_session(

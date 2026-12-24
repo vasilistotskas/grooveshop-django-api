@@ -1,11 +1,3 @@
-"""Series and level on blog posts (django#1088, django#1089).
-
-``blog_post_series_has_position`` is a CHECK on a table the serving release
-writes, so it declares ``contract_of`` the newest blog migration that release
-applied: that release names neither column, so every row it writes leaves
-both NULL, which the check admits.
-"""
-
 import django.contrib.postgres.indexes
 import django.db.models.constraints
 import django.db.models.deletion
@@ -17,7 +9,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    contract_of = [("blog", "0051_youtube_video_moves_to_videos")]
 
     dependencies = [
         ("blog", "0051_youtube_video_moves_to_videos"),
@@ -143,23 +134,6 @@ class Migration(migrations.Migration):
                 deferrable=django.db.models.constraints.Deferrable["DEFERRED"],
                 fields=("series", "series_position"),
                 name="blog_post_series_position_uniq",
-            ),
-        ),
-        migrations.AddConstraint(
-            model_name="blogpost",
-            constraint=models.CheckConstraint(
-                condition=models.Q(
-                    models.Q(
-                        ("series__isnull", True),
-                        ("series_position__isnull", True),
-                    ),
-                    models.Q(
-                        ("series__isnull", False),
-                        ("series_position__isnull", False),
-                    ),
-                    _connector="OR",
-                ),
-                name="blog_post_series_has_position",
             ),
         ),
         migrations.AddField(

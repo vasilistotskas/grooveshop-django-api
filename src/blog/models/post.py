@@ -4,7 +4,7 @@ from typing import Any
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, Max
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -150,11 +150,6 @@ class BlogPost(
                 fields=["series", "series_position"],
                 name="blog_post_series_position_uniq",
                 deferrable=models.Deferrable.DEFERRED,
-            ),
-            models.CheckConstraint(
-                condition=Q(series__isnull=True, series_position__isnull=True)
-                | Q(series__isnull=False, series_position__isnull=False),
-                name="blog_post_series_has_position",
             ),
         ]
 

@@ -114,10 +114,9 @@ def unpublish_posts_on_category_delete(sender, instance, **kwargs):
     dispatch_uid="blog.leave_series_on_series_delete",
 )
 def leave_series_on_series_delete(sender, instance, **kwargs):
-    """A deleted series' posts leave it, with their places in it: the
-    database refuses a place without a series, and ``SET_NULL`` clears the
-    foreign key alone. One update, so no post is ever between the two; the
-    series' own delete invalidates the blog cache."""
+    """A deleted series' posts leave it, with their places in it:
+    ``SET_NULL`` would clear the foreign key alone. The series' own delete
+    invalidates the blog cache."""
     BlogPost.objects.filter(series=instance).update(
         series=None, series_position=None
     )

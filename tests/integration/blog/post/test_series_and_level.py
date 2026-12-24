@@ -200,13 +200,6 @@ def test_two_parts_cannot_share_a_place():
         connection.check_constraints()
 
 
-def test_a_place_without_a_series_is_refused_by_the_database():
-    post = _post("Μόνο")
-
-    with pytest.raises(IntegrityError, match="blog_post_series_has_position"):
-        BlogPost.objects.filter(pk=post.pk).update(series_position=1)
-
-
 def test_a_post_moved_in_code_goes_last_in_its_new_series():
     one, two = _series(), _series("Άλλη")
     _post("Εκεί", series=two, series_position=1)

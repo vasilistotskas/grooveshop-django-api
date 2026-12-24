@@ -7,17 +7,21 @@ admin stays signed in. The main suite has one user table and no hosts.
 from __future__ import annotations
 
 import secrets
+from io import BytesIO
 
 import pytest
 from allauth.account.models import EmailAddress
 from allauth.idp.oidc.models import Client as OAuthClient
 from allauth.idp.oidc.models import Token
+from asgiref.sync import async_to_sync
 from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test import Client as HostClient
 from django.urls import resolve, reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
+from PIL import Image
 
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
@@ -49,7 +53,7 @@ def _back_to_public():
     connection.set_schema_to_public()
 
 
-def _staff(store, *, active=True, **flags):
+def _staff(store, *, role=TenantMembershipRole.OWNER, active=True, **flags):
     with schema_context(get_public_schema_name()):
         staff = UserAccount.objects.create_user(
             id=ACCOUNT_ID,
@@ -62,7 +66,7 @@ def _staff(store, *, active=True, **flags):
             UserTenantMembership.objects.create(
                 user=staff,
                 tenant=store,
-                role=TenantMembershipRole.OWNER,
+                role=role,
                 is_active=active,
             )
     return staff
@@ -152,6 +156,7 @@ def test_a_staff_session_is_signed_out_on_the_account_pages(
         assert response.status_code == 302
         assert response["Location"].startswith(f"{login_url}?next=")
 
+    assert async_to_sync(response.wsgi_request.auser)().is_anonymous
     assert _customer_row(mt_tenant) == before
     with schema_context(mt_tenant.schema_name):
         assert not Token.objects.exists()
@@ -243,6 +248,45 @@ def test_the_staff_connect_host_keeps_its_staff_session(
 
     # Asked whether to sign out, which only a signed-in visitor is.
     assert client.get("/identity/o/logout").status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("member", "expected"),
+    [
+        (TenantMembershipRole.OWNER, (405, 200)),
+        (TenantMembershipRole.ADMIN, (405, 200)),
+        ("superuser", (405, 200)),
+        (TenantMembershipRole.STAFF, (403, 403)),
+        ("former", (403, 403)),
+        ("other_store", (403, 403)),
+    ],
+)
+def test_the_editor_upload_is_for_the_stores_admins(
+    mt_tenant, mt_tenant_b, settings, tmp_path, member, expected
+):
+    settings.MEDIA_ROOT = str(tmp_path)
+    role = (
+        member
+        if isinstance(member, TenantMembershipRole)
+        else TenantMembershipRole.OWNER
+    )
+    if member == "superuser":
+        staff = _staff(None, is_superuser=True)
+    else:
+        store = mt_tenant_b if member == "other_store" else mt_tenant
+        staff = _staff(store, role=role, active=member != "former")
+    client = _signed_in_to_the_admin(mt_tenant, staff)
+    url = reverse("upload_image")
+    picture = BytesIO()
+    Image.new("RGB", (4, 4)).save(picture, "PNG")
+
+    opened = client.get(url)
+    sent = client.post(
+        url,
+        {"file": SimpleUploadedFile("editor.png", picture.getvalue())},
+    )
+
+    assert (opened.status_code, sent.status_code) == expected
 
 
 @pytest.mark.parametrize("flags", [{}, {"is_superuser": True}])

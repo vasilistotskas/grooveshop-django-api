@@ -78,6 +78,9 @@ serializers_config: SerializersConfig = {
     )
 )
 class ProductFavouriteViewSet(BaseModelViewSet):
+    staff_actions = frozenset(
+        {"list", "retrieve", "update", "partial_update", "destroy", "product"}
+    )
     queryset = ProductFavourite.objects.all()
     filterset_class = ProductFavouriteFilter
 

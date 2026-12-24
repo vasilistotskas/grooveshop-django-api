@@ -131,6 +131,18 @@ serializers_config: SerializersConfig = {
     methods=["list", "retrieve", "posts", "tree", "ancestors", "descendants"],
 )
 class BlogCategoryViewSet(BaseModelViewSet):
+    staff_actions = frozenset(
+        {
+            "list",
+            "retrieve",
+            "posts",
+            "children",
+            "descendants",
+            "ancestors",
+            "siblings",
+            "tree",
+        }
+    )
     queryset = BlogCategory.objects.all()
     serializers_config = serializers_config
 

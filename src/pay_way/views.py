@@ -42,6 +42,7 @@ serializers_config: SerializersConfig = {
 )
 @cache_methods(settings.DEFAULT_CACHE_TTL, methods=["list", "retrieve"])
 class PayWayViewSet(BaseModelViewSet):
+    staff_actions = frozenset({"list", "retrieve"})
     queryset = PayWay.objects.all()
     serializers_config = serializers_config
     filterset_class = PayWayFilter

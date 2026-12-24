@@ -75,6 +75,8 @@ class IsPlatformSuperuser(BasePermission):
     """
 
     message = _("Only platform superusers may perform this action.")
+    #: ``tenant.membership.outside_staff_surface``.
+    staff_only = True
 
     def has_permission(self, request, view) -> bool:
         user = getattr(request, "user", None)
@@ -102,6 +104,7 @@ class IsStoreStaff(BasePermission):
     """
 
     message = _("Only store staff may perform this action.")
+    staff_only = True
 
     def has_permission(self, request, view) -> bool:
         return is_store_staff(getattr(request, "user", None))
@@ -138,6 +141,7 @@ class StoreStaffModelPermissions(DjangoModelPermissions):
     is staff activity like any other.
     """
 
+    staff_only = True
     perms_map = {
         **DjangoModelPermissions.perms_map,
         "GET": ["%(app_label)s.view_%(model_name)s"],
@@ -157,6 +161,7 @@ class StoreStaffChangePermission(BasePermission):
     """
 
     message = _("You do not have permission to manage this resource.")
+    staff_only = True
 
     def has_permission(self, request, view) -> bool:
         user = getattr(request, "user", None)

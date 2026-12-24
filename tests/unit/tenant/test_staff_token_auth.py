@@ -24,6 +24,7 @@ from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.models import PlatformStaffToken
 from tests.utils.staff import (
     bind_store_tenant,
+    staff_surface,
     store_staff,
     store_tenant,
     unbind_store_tenant,
@@ -212,7 +213,7 @@ class TestAStaffTokenIsNotACustomerOfTheStoreItDials:
         previous = bind_store_tenant(tenant)
         try:
             result = PlatformStaffTokenAuthentication().authenticate(
-                _request(f"StaffBearer {token}")
+                staff_surface(_request(f"StaffBearer {token}"))
             )
         finally:
             unbind_store_tenant(previous)

@@ -76,6 +76,22 @@ class OrderViewSet(
     OrderFulfilmentMixin,
     BaseModelViewSet,
 ):
+    staff_actions = frozenset(
+        {
+            "list",
+            "retrieve",
+            "update",
+            "partial_update",
+            "retrieve_by_uuid",
+            "cancel",
+            "payment_status",
+            "create_checkout_session",
+            "invoice",
+            "invoice_download",
+            "specimen_download",
+            "shipment_label",
+        }
+    )
     queryset = Order.objects.all()
     serializers_config = serializers_config
 

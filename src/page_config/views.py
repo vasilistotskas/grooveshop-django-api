@@ -37,6 +37,7 @@ content_page_serializers_config: SerializersConfig = crud_config(
     )
 )
 class ContentPageViewSet(BaseModelViewSet):
+    staff_actions = frozenset({"list", "retrieve"})
     """Merchant-editable store-policy pages, looked up by slug.
 
     Public reads (AllowAny) only ever see published pages; writes are

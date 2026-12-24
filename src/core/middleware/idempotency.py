@@ -52,7 +52,6 @@ from django.core.cache import caches
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils.deprecation import MiddlewareMixin
 from rest_framework.exceptions import APIException
-from rest_framework.request import Request
 from rest_framework.views import APIView
 
 from core.cart_id import (
@@ -109,7 +108,9 @@ class _CredentialsRefused(Exception):
     """The view's authenticators refused the request's credentials."""
 
 
-def _principal(request: HttpRequest, view_func: Any) -> str | None:
+def _principal(
+    request: HttpRequest, view_func: Any, view_kwargs: dict[str, Any]
+) -> str | None:
     """The signed-in caller, authenticated the way the view will.
 
     Django's ``AuthenticationMiddleware`` sees a session user only. A
@@ -124,9 +125,12 @@ def _principal(request: HttpRequest, view_func: Any) -> str | None:
         user = getattr(request, "user", None)
     else:
         view = view_class(**getattr(view_func, "initkwargs", {}))
-        drf_request = Request(request, authenticators=view.get_authenticators())
+        # Set up as ``dispatch`` does: who signs in depends on the action.
+        view.action_map = getattr(view_func, "actions", None) or {}
+        view.args, view.kwargs = (), view_kwargs
+        view.request = view.initialize_request(request, **view_kwargs)
         try:
-            user = drf_request.user
+            user = view.request.user
         except APIException as exc:
             raise _CredentialsRefused from exc
     if user is None or not user.is_authenticated:
@@ -250,7 +254,7 @@ class IdempotencyMiddleware(MiddlewareMixin):
             )
 
         try:
-            principal = _principal(request, view_func)
+            principal = _principal(request, view_func, view_kwargs)
         except _CredentialsRefused:
             return None
         scope = _scope_id(request, principal)

@@ -106,6 +106,8 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
                 _("This staff token is for the page builder only."),
                 code="staff_token_scope",
             )
+        if membership.outside_staff_surface(request, result[0]):
+            return None
         return result
 
     def _cleanup_token(self, auth_token) -> bool:

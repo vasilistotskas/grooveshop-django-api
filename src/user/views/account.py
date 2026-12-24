@@ -303,6 +303,26 @@ del serializers_config["create"]
     ),
 )
 class UserAccountViewSet(BaseModelViewSet):
+    staff_actions = frozenset(
+        {
+            "list",
+            "retrieve",
+            "update",
+            "partial_update",
+            "destroy",
+            "favourite_products",
+            "orders",
+            "product_reviews",
+            "addresses",
+            "blog_post_comments",
+            "liked_blog_posts",
+            "notifications",
+            "change_username",
+            "data_exports",
+            "request_data_export",
+            "delete_account",
+        }
+    )
     queryset = User.objects.none()
     serializers_config = serializers_config
     permission_classes = [IsOwnerOrAdmin]

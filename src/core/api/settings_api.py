@@ -179,6 +179,10 @@ def _serialize_setting_value(value) -> str:
     return str(value)
 
 
+# Staff of the store read the settings that are not public here.
+get_setting_by_key.cls.staff_actions = frozenset({"get"})
+
+
 @extend_schema(  # ty: ignore[invalid-argument-type]
     summary=_("Get public settings"),
     description=_(

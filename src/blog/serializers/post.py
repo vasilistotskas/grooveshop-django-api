@@ -24,6 +24,7 @@ from blog.videos import videos_of
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from tenant.membership import owns_rows_here
 from videos.serializers import EmbeddedVideosMixin
 
 #: The most tags a post carries.
@@ -249,7 +250,11 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
 
     def get_user_has_liked(self, obj: BlogPost) -> bool:
         request = self.context.get("request")
-        if request and request.user.is_authenticated:
+        if (
+            request
+            and request.user.is_authenticated
+            and owns_rows_here(request.user)
+        ):
             return obj.likes.filter(id=request.user.id).exists()
         return False
 

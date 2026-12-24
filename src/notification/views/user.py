@@ -95,6 +95,8 @@ serializers_config: SerializersConfig = {
     )
 )
 class NotificationUserViewSet(BaseModelViewSet):
+    # Not the updates: their serializer takes the caller as the row's owner.
+    staff_actions = frozenset({"list", "retrieve", "destroy"})
     queryset = NotificationUser.objects.for_list()
     serializers_config = serializers_config
 

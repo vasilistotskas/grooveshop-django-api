@@ -217,6 +217,19 @@ class ProductViewSet(BaseModelViewSet):
     attributes. Products support multi-language translations.
     """
 
+    staff_actions = frozenset(
+        {
+            "list",
+            "retrieve",
+            "feed",
+            "reviews",
+            "images",
+            "tags",
+            "variants",
+            "price_history",
+        }
+    )
+
     queryset = Product.objects.all()
     serializers_config = serializers_config
 

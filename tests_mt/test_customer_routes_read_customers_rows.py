@@ -1,0 +1,530 @@
+"""A store's customer routes read only customers' own rows.
+
+A platform identity owns no rows on a store. Every API route is called by each
+kind of platform identity twice, as two accounts that differ in their number
+alone: both must get the same answer and change the same rows. Where staff read
+or change any customer's rows, the two are alike by themselves; a route that
+takes ``request.user`` for the owner of rows tells them apart.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import secrets
+import uuid
+from collections import Counter
+
+import pytest
+from allauth.account.models import EmailAddress
+from django.apps import apps
+from django.conf import settings
+from django.core.cache import cache
+from django.db import DatabaseError, connection, transaction
+from django.urls import URLPattern, URLResolver, get_resolver
+from django_tenants.test.client import TenantClient
+from django_tenants.utils import get_public_schema_name, schema_context
+from extra_settings.models import Setting
+from knox.models import AuthToken
+from rest_framework.views import APIView
+
+from b2b.factories import BusinessProfileFactory
+from blog.factories.comment import BlogCommentFactory
+from blog.factories.post import BlogPostFactory
+from cart.factories import CartFactory, CartItemFactory
+from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
+from loyalty.factories.transaction import PointsTransactionFactory
+from loyalty.models import ReferralCode
+from notification.factories import NotificationFactory, NotificationUserFactory
+from order.factories.item import OrderItemFactory
+from order.factories.order import OrderFactory
+from order.models.stock_reservation import StockReservation
+from product.factories.favourite import ProductFavouriteFactory
+from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
+from product.models.alert import ProductAlert, ProductAlertKind
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import TenantMembershipRole
+from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
+from urls import CUSTOMER_IDENTITY_VIEWS
+from user.factories.address import UserAddressFactory
+from user.factories.subscription import (
+    SubscriptionTopicFactory,
+    UserSubscriptionFactory,
+)
+from user.models import UserAccount
+from user.models.data_export import UserDataExport
+
+pytestmark = pytest.mark.django_db
+
+#: The number of the customer, their rows and the first platform account, and
+#: of the second platform account.
+ROW = 900_960
+OTHER = 900_970
+ROW_UUID = uuid.UUID("5a1c0c0e-0000-4000-8000-000000900960")
+MARK = "zzmarker"
+PASSWORD = secrets.token_urlsafe(16)
+
+#: Every model of a store's schema that points at an account.
+SEEDED = {
+    "account.EmailAddress",
+    "b2b.BusinessProfile",
+    "blog.BlogComment",
+    "blog.BlogPost",
+    "cart.Cart",
+    "giftcard.GiftCard",
+    "giftcard.GiftCardPurchase",
+    "loyalty.PointsTransaction",
+    "loyalty.ReferralCode",
+    "notification.NotificationUser",
+    "order.Order",
+    "order.StockReservation",
+    "product.ProductAlert",
+    "product.ProductFavourite",
+    "product.ProductReview",
+    "user.UserAddress",
+    "user.UserDataExport",
+    "user.UserSubscription",
+}
+NOT_A_CUSTOMERS_OWN_ROWS = {
+    # Sign-in records, served by the account pages only.
+    "account.EmailConfirmation",
+    "allauth_idp_oidc.Client",
+    "allauth_idp_oidc.Token",
+    "knox.AuthToken",
+    "mfa.Authenticator",
+    "socialaccount.SocialAccount",
+    "usersessions.UserSession",
+    # Who did something, kept for the record.
+    "admin.LogEntry",
+    "order.ChargebackDecision",
+    "order.OrderHistory",
+    "order.OrderItemHistory",
+    "order.StockLog",
+    # Written by tracking, read by no API route.
+    "meta_capi.MetaCapiEventLog",
+    "recommendation.RecommendationEvent",
+    "search.SearchQuery",
+    # Staff's, through the admin.
+    "blog.BlogAuthor",
+    "djstripe.Customer",
+    "promotion.PromotionCode",
+    "promotion.PromotionRedemption",
+    "loyalty.Referral",
+}
+
+#: Routes that are not DRF views: none reads a store's rows for its caller.
+PLAIN_VIEWS = {
+    "core.views.HomeView",
+    "core.views.robots_txt",
+    "core.views.set_language",
+    "core.views.upload_image",
+    "core.rosetta_views.DBBackedTranslationFormView",
+    "django.views.generic.base.RedirectView",
+    "djstripe.views.ProcessWebhookView",
+    "order.webhooks.viva.endpoint.viva_wallet_webhook",
+    "rosetta.views.TranslationFileDownload",
+    "rosetta.views.TranslationFileListView",
+    "rosetta.views.TranslationFormView",
+    "rosetta.views.translate_text",
+}
+
+BODY = {
+    "amount": 1,
+    "code": MARK,
+    "commentIds": [ROW],
+    "confirmation": "DELETE",
+    "content": "written",
+    "email": "written@example.com",
+    "firstName": "Written",
+    "ids": [ROW],
+    "kind": "restock",
+    "notificationUserIds": [ROW],
+    "orderId": ROW,
+    "postIds": [ROW],
+    "product": ROW,
+    "productId": ROW,
+    "productIds": [ROW],
+    "quantity": 1,
+    "rate": 5,
+    "reason": "written",
+    "username": "written",
+    "uuid": str(ROW_UUID),
+}
+VOLATILE = {
+    "id",
+    "pk",
+    "uuid",
+    "createdAt",
+    "updatedAt",
+    "lastActivity",
+    "statusUpdatedAt",
+    "expiresAt",
+    "expiresIn",
+    "token",
+}
+MOMENT = re.compile(r"\d{4}-\d\d-\d\dT[0-9:.+Z-]+")
+UUID_TEXT = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f-]{17}")
+
+
+@pytest.fixture(autouse=True)
+def _back_to_public():
+    yield
+    connection.set_schema_to_public()
+    # The settings cache outlives the test's rollback.
+    cache.clear()
+
+
+def _owned_models() -> set[str]:
+    public_only = {"tenant", "core"}
+    return {
+        model._meta.label
+        for model in apps.get_models()
+        if model._meta.app_label not in public_only
+        and not model.__name__.startswith("Historical")
+        and any(
+            field.is_relation and field.related_model is UserAccount
+            for field in (*model._meta.fields, *model._meta.many_to_many)
+        )
+        and model is not UserAccount
+    }
+
+
+def _seed():
+    customer = UserAccount.objects.create_user(
+        id=ROW,
+        email=f"{MARK}-shopper@example.com",
+        password=PASSWORD,
+        first_name=MARK,
+    )
+    EmailAddress.objects.create(
+        user=customer, email=customer.email, verified=True, primary=True
+    )
+    UserAddressFactory(
+        id=ROW, uuid=ROW_UUID, user=customer, title=MARK, street=MARK
+    )
+    product = ProductFactory(id=ROW, num_images=0, num_reviews=0)
+    order = OrderFactory(
+        id=ROW,
+        uuid=ROW_UUID,
+        user=customer,
+        first_name=MARK,
+        num_order_items=0,
+    )
+    OrderItemFactory(id=ROW, order=order, product=product)
+    ProductFavouriteFactory(id=ROW, user=customer, product=product)
+    ProductReviewFactory(id=ROW, user=customer, product=product)
+    ProductAlert.objects.create(
+        id=ROW, kind=ProductAlertKind.RESTOCK, product=product, user=customer
+    )
+    UserSubscriptionFactory(
+        id=ROW, user=customer, topic=SubscriptionTopicFactory(id=ROW)
+    )
+    cart = CartFactory(id=ROW, user=customer, num_cart_items=0)
+    CartItemFactory(id=ROW, cart=cart, product=product)
+    NotificationUserFactory(
+        id=ROW,
+        user=customer,
+        notification=NotificationFactory(id=ROW),
+    )
+    PointsTransactionFactory(id=ROW, user=customer, description=MARK)
+    ReferralCode.objects.create(id=ROW, user=customer, code=MARK)
+    GiftCardFactory(id=ROW, issued_to=customer)
+    GiftCardPurchaseFactory(id=ROW, buyer=customer)
+    BusinessProfileFactory(id=ROW, user=customer, company_name=MARK)
+    post = BlogPostFactory(
+        id=ROW, num_tags=0, num_comments=0, is_published=True
+    )
+    comment = BlogCommentFactory(
+        id=ROW, user=customer, post=post, approved=False
+    )
+    post.likes.add(customer)
+    comment.likes.add(customer)
+    StockReservation.objects.create(
+        id=ROW,
+        product=product,
+        reserved_by=customer,
+        quantity=1,
+        session_id=MARK,
+        expires_at=order.created_at,
+    )
+    UserDataExport.objects.create(id=ROW, user=customer)
+
+
+def _switch_everything_on(store):
+    """Every feature's routes must answer, or the walk proves nothing."""
+    with schema_context(get_public_schema_name()):
+        Tenant.objects.filter(pk=store.pk).update(
+            **{
+                field.name: True
+                for field in Tenant._meta.fields
+                if field.name.endswith("_enabled")
+            }
+        )
+    with schema_context(store.schema_name):
+        for declared in settings.EXTRA_SETTINGS_DEFAULTS:
+            name = declared["name"]
+            if name.endswith("_ENABLED"):
+                Setting.objects.update_or_create(
+                    name=name,
+                    defaults={"value_type": "bool", "value_bool": True},
+                )
+
+
+def _platform_accounts(store, kind):
+    """The two platform accounts of *kind*, by number."""
+    accounts = {}
+    with schema_context(get_public_schema_name()):
+        for number in (ROW, OTHER):
+            staff = UserAccount.objects.create_user(
+                id=number,
+                email=f"mt-platform-{number}@example.com",
+                password=PASSWORD,
+                # One name, so a route that names its caller answers alike.
+                first_name="Platform",
+                is_staff=True,
+                is_superuser=kind == "superuser",
+            )
+            if kind != "superuser":
+                UserTenantMembership.objects.create(
+                    user=staff,
+                    tenant=store,
+                    role=TenantMembershipRole(kind),
+                )
+            accounts[number] = staff
+    return accounts
+
+
+def _value(name, converter):
+    if converter == "uuid" or name.endswith("uuid"):
+        return str(ROW_UUID)
+    if name == "token":
+        return MARK
+    return str(ROW)
+
+
+def _routes():
+    """``(method, url)`` of every API route, and the plain views."""
+    calls, plain = [], set()
+
+    def walk(patterns, prefix=""):
+        for pattern in patterns:
+            path = prefix + str(pattern.pattern)
+            if isinstance(pattern, URLResolver):
+                if pattern.namespace != "admin":
+                    walk(pattern.url_patterns, path)
+                continue
+            assert isinstance(pattern, URLPattern)
+            view = pattern.callback
+            if view in CUSTOMER_IDENTITY_VIEWS:
+                continue
+            if path.startswith(("__debug__", "^media", "^static")):
+                continue
+            cls = getattr(view, "cls", None) or getattr(
+                view, "view_class", None
+            )
+            if cls is None or not issubclass(cls, APIView):
+                target = cls or view
+                plain.add(f"{target.__module__}.{target.__name__}")
+                continue
+            methods = getattr(view, "actions", None) or [
+                method
+                for method in ("get", "post", "put", "patch", "delete")
+                if hasattr(cls, method)
+            ]
+            url = "/" + re.sub(
+                r"<(?:(\w+):)?(\w+)>",
+                lambda m: _value(m[2], m[1]),
+                path,
+            )
+            assert not set("^$()?<") & set(url), f"cannot call {path}"
+            calls.extend(
+                (method, url) for method in methods if method != "head"
+            )
+
+    walk(get_resolver().url_patterns)
+    return sorted(set(calls)), plain
+
+
+def _tables():
+    """``SELECT``s of every row of the seeded tables, the accounts and the
+    likes: its key, its version and whether it is the customer's."""
+    models = [apps.get_model(label) for label in [*SEEDED, "user.UserAccount"]]
+    models += [
+        apps.get_model("blog", "BlogPost").likes.through,
+        apps.get_model("blog", "BlogComment").likes.through,
+    ]
+    selects = []
+    for model in models:
+        owners = [
+            field.column
+            for field in model._meta.fields
+            if field.is_relation and field.related_model is UserAccount
+        ] or (["id"] if model is UserAccount else [])
+        theirs = (
+            " OR ".join(f"{column} = {ROW}" for column in owners) or "false"
+        )
+        selects.append(
+            f"SELECT '{model._meta.label}', {model._meta.pk.column}::text, "
+            f"xmin::text, COALESCE({theirs}, false) "
+            f"FROM {model._meta.db_table}"
+        )
+    return " UNION ALL ".join(selects)
+
+
+def _snapshot():
+    with connection.cursor() as cursor:
+        cursor.execute(_tables())
+        return {
+            (label, key): (version, theirs)
+            for label, key, version, theirs in cursor.fetchall()
+        }
+
+
+def _changes(before, after):
+    """What a call did to the rows: the ones it wrote or removed, and the ones
+    it added, told apart by whether they are the customer's."""
+    written = {
+        row
+        for row, (version, _) in before.items()
+        if after.get(row, (None, None))[0] != version
+    }
+    added = Counter(
+        (row[0], theirs)
+        for row, (_, theirs) in after.items()
+        if row not in before
+    )
+    return written, added
+
+
+def _steady(value):
+    """*value* without what differs between any two calls."""
+    if isinstance(value, dict):
+        return {
+            key: _steady(item)
+            for key, item in value.items()
+            if key not in VOLATILE
+        }
+    if isinstance(value, list):
+        return [_steady(item) for item in value]
+    if isinstance(value, str):
+        return UUID_TEXT.sub("uuid", MOMENT.sub("moment", value))
+    return value
+
+
+def _call(client, method, url, headers, before):
+    """Make one call and undo it: its status, its body and what it changed."""
+    cache.clear()
+    savepoint = transaction.savepoint_create()
+    try:
+        arguments = {"headers": headers}
+        if method != "get":
+            arguments |= {"data": BODY, "content_type": "application/json"}
+        try:
+            response = getattr(client, method)(url, **arguments)
+            status = response.status_code
+            if response.get("Content-Type", "").startswith("application/json"):
+                body = _steady(json.loads(response.content))
+            else:
+                body = None
+        except DatabaseError:
+            status, body = 500, None
+        connection.set_tenant(client.tenant)
+        try:
+            after = _snapshot()
+        except DatabaseError:
+            # A failed query aborted the transaction: nothing to read.
+            after = before
+    finally:
+        transaction.savepoint_rollback(savepoint)
+    return status, body, _changes(before, after)
+
+
+# Every kind of platform identity, and both ways it signs in for the least and
+# the most privileged; the admin and the owner stand between them.
+@pytest.mark.parametrize(
+    ("kind", "credential"),
+    [
+        (TenantMembershipRole.STAFF.value, "session"),
+        (TenantMembershipRole.STAFF.value, "token"),
+        (TenantMembershipRole.ADMIN.value, "session"),
+        (TenantMembershipRole.OWNER.value, "token"),
+        ("superuser", "session"),
+        ("superuser", "token"),
+    ],
+)
+def test_no_route_takes_a_platform_identity_for_a_customer(
+    mt_tenant, monkeypatch, kind, credential
+):
+    monkeypatch.setattr(APIView, "check_throttles", lambda *args: None)
+    with schema_context(mt_tenant.schema_name):
+        _seed()
+    _switch_everything_on(mt_tenant)
+    accounts = _platform_accounts(mt_tenant, kind)
+    routes, plain = _routes()
+    assert plain == PLAIN_VIEWS, "a new plain view needs an answer here"
+    assert _owned_models() <= SEEDED | NOT_A_CUSTOMERS_OWN_ROWS
+
+    callers = {}
+    for number, staff in accounts.items():
+        client = TenantClient(mt_tenant)
+        client.raise_request_exception = False
+        headers = {}
+        if credential == "session":
+            with schema_context(mt_tenant.schema_name):
+                client.force_login(staff, backend=PLATFORM_STAFF_BACKEND_PATH)
+        else:
+            with schema_context(get_public_schema_name()):
+                _, token = PlatformStaffToken.objects.create(staff)
+            headers = {"Authorization": f"StaffBearer {token}"}
+        callers[number] = client, headers
+
+    connection.set_tenant(mt_tenant)
+    # Every call is undone, so each one starts from these rows.
+    before = _snapshot()
+    apart = []
+    for method, url in routes:
+        first, second = (
+            _call(callers[number][0], method, url, callers[number][1], before)
+            for number in (ROW, OTHER)
+        )
+        if first != second:
+            apart.append((method, url, first, second))
+
+    assert not apart, [
+        (method, url, first[0], second[0], first[2], second[2])
+        for method, url, first, second in apart
+    ]
+    assert len(routes) > 250
+
+
+def test_the_customer_reads_what_the_routes_hold(mt_tenant, monkeypatch):
+    """The rows above are reachable: the customer's own token reads them."""
+    monkeypatch.setattr(APIView, "check_throttles", lambda *args: None)
+    with schema_context(mt_tenant.schema_name):
+        _seed()
+        _, token = AuthToken.objects.create(UserAccount.objects.get(id=ROW))
+    _switch_everything_on(mt_tenant)
+    client = TenantClient(mt_tenant)
+    client.raise_request_exception = False
+    headers = {
+        "Authorization": f"{settings.REST_KNOX['AUTH_HEADER_PREFIX']} {token}"
+    }
+    routes, _ = _routes()
+
+    connection.set_tenant(mt_tenant)
+    before = _snapshot()
+    read = {
+        url
+        for method, url in routes
+        if method == "get"
+        and MARK in json.dumps(_call(client, method, url, headers, before)[1])
+    }
+
+    assert {
+        "/api/v1/user/address",
+        f"/api/v1/user/account/{ROW}",
+        f"/api/v1/user/account/{ROW}/addresses",
+        "/api/v1/order/my_orders",
+        "/api/v1/loyalty/transactions",
+    } <= read

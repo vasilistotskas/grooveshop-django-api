@@ -334,6 +334,7 @@ _storefront_i18n_patterns = [
     path("api/v1/", include("b2b.urls")),
     path("api/v1/", include("page_config.urls")),
     path("api/v1/", include("texts.urls")),
+    path("api/v1/", include("redirects.urls")),
     path("api/v1/", include("builder.urls")),
     path(
         "api/v1/whats-new/summary",

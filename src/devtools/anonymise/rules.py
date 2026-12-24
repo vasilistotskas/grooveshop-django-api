@@ -667,6 +667,7 @@ NOT_PERSONAL: dict[str, str] = {
         "newsletter.HistoricalNewsletterCampaign",
         "newsletter.CampaignProduct",
         "allauth_idp_oidc.Client",
+        "redirects.Redirect",
     ),
     **_exempt(
         "operational record of an order, keyed by an opaque id: amounts, "

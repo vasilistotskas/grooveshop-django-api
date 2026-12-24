@@ -62,6 +62,10 @@ stored like any other (`docs/celery-results.md`).
 - A product's page exists for every language the store serves; the URL of a
   language the product has no translation in is still sent.
 - A slug change announces the new address only; the old one is not known.
+- A redirect's old address is announced when the redirect is saved, switched
+  or removed, a renamed one under both names (`docs/redirects.md`). One that names a language (`/en/...`) is
+  announced as that URL alone; any other in every language the store serves.
+  Paths are percent-encoded at sending.
 - Environment: `INDEXNOW_ENDPOINT` and `INDEXNOW_TIMEOUT_SECONDS` (settings).
   The staging anonymiser (`src/devtools/anonymise/rules.py`) forces
   `INDEXNOW_ENABLED` off (`FORCED_OFF_SETTINGS`) and deletes the queue, so a

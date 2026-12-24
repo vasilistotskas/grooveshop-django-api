@@ -3,6 +3,30 @@
 
 
 
+## v3.337.3 (2026-12-24)
+
+### Bug fixes
+
+* fix(auth): confirming a new email address keeps the shopper signed in (#1294) ([`277b84f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/277b84f66b62c56c104b38efdf7672375f82960d))
+
+* fix(notification): a WebSocket ticket names the login that asked for it ([`277b84f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/277b84f66b62c56c104b38efdf7672375f82960d))
+
+* fix(auth): confirming a new email address keeps the shopper signed in ([`277b84f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/277b84f66b62c56c104b38efdf7672375f82960d))
+
+* fix(auth): a session ends in the cache at the commit too ([`277b84f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/277b84f66b62c56c104b38efdf7672375f82960d))
+
+* fix(auth): an email change ends only what it changes
+
+Choosing the address that is primary already ends nothing, a password reset gives no token, a push that arrives twice spares the same socket, and the push carries the kept login only when there is one. ([`277b84f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/277b84f66b62c56c104b38efdf7672375f82960d))
+
+* fix(user): drop the guest newsletter index over Lower(email) (#1295)
+
+The contract step of 0045_guest_mailbox_unique, which serves in production: its index holds one guest row per mailbox and topic. The old one folded more letters than a mailbox does, and the signup no longer needs a branch for its refusal. ([`705d088`](https://github.com/vasilistotskas/grooveshop-django-api/commit/705d088736180ba51ba6318feda794db27876955))
+
+### Testing
+
+* test(auth): the token strategy's requests carry a session ([`277b84f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/277b84f66b62c56c104b38efdf7672375f82960d))
+
 ## v3.337.2 (2026-12-24)
 
 ### Bug fixes

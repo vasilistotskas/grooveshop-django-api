@@ -1,0 +1,231 @@
+"""Making the names an import needs, before its first row.
+
+Each is made in a transaction of its own that also says so on its
+``CatalogueImportName``, which it holds locked, and only when the store still
+does not have it: an import that was cut goes on at the next name, two copies
+of a task never make one twice, and one that staff made meanwhile is used.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+from django.db import IntegrityError, transaction
+
+from core.utils.i18n import store_language
+from product.catalogue import cells
+from product.catalogue.cells import CellError, Ref
+from product.catalogue.relations import Known
+from product.enum.catalogue import CatalogueNameKind, CatalogueNameState
+from product.models.attribute import Attribute
+from product.models.attribute_value import AttributeValue
+from product.models.brand import Brand
+from product.models.catalogue_import import (
+    CatalogueImport,
+    CatalogueImportName,
+)
+from product.models.category import ProductCategory
+from product.models.variant_group import ProductVariantGroup
+from tag.models.tag import Tag
+
+#: Names made in one task.
+MAKE_CHUNK = 200
+
+
+class _Missing(Exception):
+    """The store does not have the name: (what it would be called, the id of
+    the category or the attribute it goes under)."""
+
+    def __init__(self, label: str, under: int | None = None) -> None:
+        super().__init__(label)
+        self.label = label
+        self.under = under
+
+
+def make_names(this: CatalogueImport) -> bool:
+    """Make the next names of an import. Returns whether there were any."""
+    waiting = list(this.names.waiting().values_list("pk", flat=True))
+    known = Known()
+    for pk in waiting[:MAKE_CHUNK]:
+        with transaction.atomic():
+            entry = (
+                CatalogueImportName.objects.waiting()
+                .select_for_update()
+                .filter(pk=pk)
+                .first()
+            )
+            if entry is None:
+                # Another copy of the task was here.
+                continue
+            entry.state, entry.made_id = _made(this, entry, known)
+            entry.save(update_fields=["state", "made_id"])
+    return bool(waiting)
+
+
+def new_groups(this: CatalogueImport) -> dict[str, int]:
+    """The groups made for an import, by the name that ties their rows."""
+    return {
+        str(name): made_id
+        for cell, made_id in this.names.filter(
+            kind=CatalogueNameKind.GROUP, state=CatalogueNameState.CREATED
+        ).values_list("name", "made_id")
+        if isinstance(name := cells.NAME_OR_NUMBER.read(cell), str)
+    }
+
+
+def _made(
+    this: CatalogueImport, entry: CatalogueImportName, known: Known
+) -> tuple[CatalogueNameState, int | None]:
+    """Make *entry* and return what became of it, and its id."""
+    if entry.kind == CatalogueNameKind.GROUP:
+        return _group(entry)
+    try:
+        return CatalogueNameState.THERE, _found(this, entry, known)
+    except CellError:
+        # Someone gave its name to several, or what it goes under is gone.
+        # The rows that need it say so.
+        return CatalogueNameState.LEFT, None
+    except _Missing as missing:
+        try:
+            with transaction.atomic():
+                made = _create(this, entry, missing)
+        except IntegrityError:
+            # A brand of this name, made a moment ago.
+            return CatalogueNameState.THERE, None
+        return CatalogueNameState.CREATED, made
+
+
+def _made_before(
+    this: CatalogueImport, kind: CatalogueNameKind, name: Any
+) -> int | None:
+    """The id of a name this import made or found."""
+    return (
+        this.names.filter(kind=kind, name=name, made_id__isnull=False)
+        .values_list("made_id", flat=True)
+        .first()
+    )
+
+
+def _found(
+    this: CatalogueImport, entry: CatalogueImportName, known: Known
+) -> int:
+    """The id of the row that has the name. Raises ``_Missing``, and
+    ``CellError`` when it can neither be found nor made."""
+    shared = known.shared
+    if entry.kind == CatalogueNameKind.CATEGORY:
+        *above, label = cells.PATH.read(entry.name)
+        if (pk := shared.categories.pick(entry.name)) is not None:
+            return pk
+        if not above:
+            raise _Missing(label)
+        parent = str(cells.PATH.write(above))
+        raise _Missing(
+            label,
+            _needed(
+                _made_before(this, CatalogueNameKind.CATEGORY, parent)
+                or shared.categories.pick(parent)
+            ),
+        )
+    if entry.kind == CatalogueNameKind.VALUE:
+        [(attribute, [label])] = cells.ATTRIBUTES.read(entry.name)
+        attribute_id = _needed(
+            _made_before(
+                this,
+                CatalogueNameKind.ATTRIBUTE,
+                cells.NAME_OR_NUMBER.write(attribute),
+            )
+            or shared.attributes.pick(attribute)
+        )
+        values = shared.values.get(attribute_id)
+        pk = values.pick(label) if values else None
+        if pk is None:
+            raise _Missing(label, attribute_id)
+        return pk
+    names = {
+        CatalogueNameKind.BRAND: shared.brands,
+        CatalogueNameKind.TAG: shared.tags,
+        CatalogueNameKind.ATTRIBUTE: shared.attributes,
+    }[CatalogueNameKind(entry.kind)]
+    label = cells.NAME_OR_NUMBER.read(entry.name)
+    pk = names.pick(label)
+    if pk is None:
+        raise _Missing(str(label))
+    return pk
+
+
+def _needed(pk: int | None) -> int:
+    if pk is None:
+        raise CellError("")
+    return pk
+
+
+def _create(
+    this: CatalogueImport, entry: CatalogueImportName, missing: _Missing
+) -> int:
+    name = missing.label
+    if entry.kind == CatalogueNameKind.BRAND:
+        return Brand.objects.create(name=name).pk
+    if entry.kind == CatalogueNameKind.TAG:
+        return _saved(Tag(), label=name)
+    if entry.kind == CatalogueNameKind.ATTRIBUTE:
+        return _saved(Attribute(is_variant=entry.is_variant), name=name)
+    if entry.kind == CatalogueNameKind.VALUE:
+        return _saved(AttributeValue(attribute_id=missing.under), value=name)
+    # As its products: in the store only when the upload says so.
+    return _saved(
+        ProductCategory(parent_id=missing.under, active=this.publish_new),
+        name=name,
+    )
+
+
+def _saved(row: Any, **texts: str) -> int:
+    row.set_current_language(store_language())
+    for name, text in texts.items():
+        setattr(row, name, text)
+    row.save()
+    return row.pk
+
+
+def _group(
+    entry: CatalogueImportName,
+) -> tuple[CatalogueNameState, int | None]:
+    """Make a group, or give one of the store its new title."""
+    name = cells.NAME_OR_NUMBER.read(entry.name)
+    if not isinstance(name, Ref):
+        group = ProductVariantGroup()
+        _give_titles(
+            group, {code: new for code, (_, new) in entry.titles.items()}
+        )
+        return CatalogueNameState.CREATED, group.pk
+    group = (
+        ProductVariantGroup.objects.select_for_update()
+        .filter(pk=name.id)
+        .first()
+    )
+    if group is None:
+        return CatalogueNameState.LEFT, None
+    now = {
+        text.language_code: cells.plain(text.name or "")
+        for text in group.translations.all()
+    }
+    wanted = {
+        code: new
+        for code, (before, new) in entry.titles.items()
+        if now.get(code, "") != new
+    }
+    if not wanted:
+        return CatalogueNameState.THERE, group.pk
+    if any(
+        now.get(code, "") != (entry.titles[code][0] or "") for code in wanted
+    ):
+        return CatalogueNameState.LEFT, group.pk
+    _give_titles(group, wanted)
+    return CatalogueNameState.CHANGED, group.pk
+
+
+def _give_titles(group: ProductVariantGroup, titles: Mapping[str, str]) -> None:
+    for code, title in titles.items():
+        group.set_current_language(code)
+        group.name = title
+    group.save()

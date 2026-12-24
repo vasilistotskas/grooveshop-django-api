@@ -13,6 +13,7 @@ from measurement.measures import Distance, Weight
 from openpyxl import load_workbook
 
 from product.catalogue import rows
+from product.catalogue.cells import Ref
 from product.catalogue.columns import COLUMNS
 from product.catalogue.rows import Shared
 from product.enum.catalogue import CatalogueFileFormat
@@ -153,7 +154,7 @@ def everything(mug: Product) -> dict[str, object]:
             ("Μέγεθος", ["M"]),
             ("Χρώμα: έξω", ["Κόκκινο|ροζ", "Μπλε"]),
         ],
-        "variant_group": mug.variant_group_id,
+        "variant_group": Ref(mug.variant_group_id),
         "variant_group_name_el": "Κούπα",
         "variant_group_name_en": "Mug",
         "tags": ["a|b", "δώρο"],
@@ -262,7 +263,12 @@ def test_a_name_missing_in_the_stores_language_is_taken_from_another(
 
     [read] = values_of(export(owner, [mug]))
 
-    assert read["category"] == ["Garden", f"#{nameless.pk}"]
+    assert read["category"] == [Ref(nameless.pk)]
+
+    Product.objects.filter(pk=mug.pk).update(category=only_english)
+    [read] = values_of(export(owner, [mug]))
+
+    assert read["category"] == ["Garden"]
 
 
 def test_the_other_sheets_explain_the_file(mug, owner):

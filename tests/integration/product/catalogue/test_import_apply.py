@@ -8,7 +8,6 @@ from unittest import mock
 
 import pytest
 from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
 from django.db import OperationalError
 from django.utils import timezone
 from djmoney.money import Money
@@ -18,6 +17,7 @@ from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
 from product.catalogue import imports
 from product.catalogue.imports import NotNow
+from product.catalogue.relations import Known
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
 from product.factories.product import ProductFactory
 from product.models import (
@@ -38,6 +38,7 @@ from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
     problems,
+    requested,
     rows_of,
     uploaded,
 )
@@ -333,12 +334,7 @@ class TestWhoMayStart:
             apply_all(this, owner)
 
     def test_one_that_is_still_read(self, owner, mug):
-        job = imports.request_import(
-            owner,
-            ContentFile(file_of(line("mug", mpn="M")), name="x"),
-            may_set_cost=False,
-            language="en",
-        )
+        job = requested(owner, file_of(line("mug", mpn="M")))
 
         with pytest.raises(NotNow, match="is not waiting to be applied"):
             imports.start_applying(
@@ -364,12 +360,7 @@ class TestWhoMayStart:
 
 class TestOneAtATime:
     def upload(self, owner, content: bytes) -> CatalogueJob:
-        return imports.request_import(
-            owner,
-            ContentFile(content, name="x"),
-            may_set_cost=False,
-            language="en",
-        )
+        return requested(owner, content)
 
     def test_a_second_upload_waits_for_the_first(
         self, owner, mug, private_root
@@ -445,7 +436,7 @@ class TestInterrupted:
         imports.apply_chunk(started.job_id)
 
         for row_id in ids:
-            imports._apply_row(started, row_id)
+            imports._apply_row(started, row_id, Known())
 
         assert StockLog.objects.count() == 2
 
@@ -519,11 +510,8 @@ class TestInterrupted:
 
     def test_a_check_that_was_cut_starts_over(self, owner, mug, monkeypatch):
         monkeypatch.setattr(imports, "CHECK_CHUNK", 1)
-        started_job = imports.request_import(
-            owner,
-            ContentFile(file_of(line("mug", mpn="M"), line("nope")), name="x"),
-            may_set_cost=False,
-            language="en",
+        started_job = requested(
+            owner, file_of(line("mug", mpn="M"), line("nope"))
         )
         real, calls = imports._write_rows, []
 
@@ -548,12 +536,7 @@ class TestInterrupted:
 
 
 def test_an_unexpected_error_in_the_check_ends_the_import(owner, mug):
-    job = imports.request_import(
-        owner,
-        ContentFile(file_of(line("mug", mpn="M")), name="x"),
-        may_set_cost=False,
-        language="en",
-    )
+    job = requested(owner, file_of(line("mug", mpn="M")))
 
     with (
         mock.patch.object(imports, "_read", side_effect=RuntimeError("bug")),

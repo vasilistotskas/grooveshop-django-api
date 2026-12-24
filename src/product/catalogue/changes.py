@@ -1,10 +1,11 @@
-"""Changing a product by the columns of a catalogue file.
+"""Making and changing a product by the columns of a catalogue file.
 
 The one writer behind an import (and any other caller that knows what a
 product was and what it should be): it locks the product, leaves alone what
 someone changed meanwhile, saves only what changed, through ``Product.save``
 and ``StockManager``, so the price records, the history, the stock log and
-the alerts are those of an edit by hand.
+the alerts are those of an edit by hand. ``create_product`` makes a new one
+the same way, hidden unless it is told otherwise.
 """
 
 from __future__ import annotations
@@ -19,24 +20,41 @@ from django.db import models, transaction
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
 
+from core.fields.plain_text import PlainTextField, normalize_plain_text
+from core.fields.rich_text import RichTextField, stored_rich_text
+from core.utils.i18n import store_language
 from order.enum.stock_log_reason import StockLogReason
 from order.inventory.stock import StockManager
-from product.catalogue.cells import Cell, CellKind
+from product.catalogue.cells import (
+    CODE,
+    CellError,
+    CellKind,
+    Stored,
+    stored,
+)
 from product.catalogue.columns import COLUMNS
+from product.catalogue.relations import (
+    HIGHLIGHTS,
+    Known,
+    Relation,
+    drop_empty_highlights,
+)
 from product.catalogue.rows import NOTHING_SHARED, Row
 from product.models.product import Product
 from product.models.translation import ProductTranslation
+from product.pricing import service as pricing
 from tenant.staff_actors import StaffRef
 from vat.models import Vat
 
-#: A value as a cell holds it, so it can be kept in JSON and read back.
-type Stored = str | int | None
 #: Column to (what it was, what it should be).
 type Changes = Mapping[str, tuple[Stored, Stored]]
 
 STOCK = "stock"
 #: One decision: a discount approved for one price is not one for another.
 PRICE_COLUMNS = ("price", "discount_percent", "vat")
+#: Columns that stand or fall together when someone changed one meanwhile.
+#: The n-th highlight of a language is the n-th of every other.
+_TOGETHER = (PRICE_COLUMNS, HIGHLIGHTS)
 
 
 class ProductGone(Exception):
@@ -63,6 +81,21 @@ class Field:
             self.kind.write(self.read(Row(product, NOTHING_SHARED)))
         )
 
+    def holds(self, product: Product, value: Any) -> bool:
+        """Whether *product* has *value* already."""
+        return self.of(product) == value
+
+    def saved(self, value: Any) -> Any:
+        """*value* as a save leaves it: a text loses what its field does not
+        keep, so the same file read again changes nothing."""
+        if not isinstance(value, str):
+            return value
+        if isinstance(self.model_field, RichTextField):
+            value = stored_rich_text(value)
+        elif isinstance(self.model_field, PlainTextField):
+            value = normalize_plain_text(value)
+        return self.kind.read(value)
+
     def stored(self, value: Any) -> Stored:
         return stored(self.kind.write(value))
 
@@ -88,10 +121,6 @@ class Field:
             self.model_field.name,
             *([currency] if hasattr(Product, currency) else []),
         ]
-
-
-def stored(cell: Cell) -> Stored:
-    return str(cell) if isinstance(cell, Decimal | float) else cell
 
 
 def _money(amount: Decimal | None) -> Money | None:
@@ -172,45 +201,140 @@ def _fields() -> Iterator[Field]:
 FIELDS: dict[str, Field] = {field.key: field for field in _fields()}
 
 
-def _to_make(product: Product, changes: Changes) -> tuple[list[str], list[str]]:
-    """Of *changes*, those to make on *product* and those someone else's
-    edit stands in the way of."""
-    now = {key: FIELDS[key].of(product) for key in changes}
+#: Only a new product is given one: a file never changes a SKU.
+_SKU = Field(
+    "sku",
+    CODE,
+    lambda row: row.product.sku,
+    Product._meta.get_field("sku"),
+    _same,
+    False,
+)
+#: What a new product can be given of its own.
+FIELDS_OF_NEW: dict[str, Field] = {"sku": _SKU, **FIELDS}
+
+
+def _was(spec: Field | Relation, product: Product, before: Stored) -> bool:
+    """Whether *product* is still what it was. A name that is no longer in
+    the store says that it is not."""
+    try:
+        return spec.holds(product, spec.value(before))
+    except CellError:
+        return False
+
+
+def _to_make(
+    product: Product,
+    changes: Changes,
+    specs: Mapping[str, Field | Relation],
+) -> tuple[dict[str, Any], list[str]]:
+    """Of *changes*, the values to give *product*, and the columns someone
+    else's edit stands in the way of."""
+    meant = {
+        key: specs[key].value(after)
+        for key, (_before, after) in changes.items()
+    }
+    there = {
+        key for key, value in meant.items() if specs[key].holds(product, value)
+    }
     in_the_way = {
         key
-        for key, (before, after) in changes.items()
-        if now[key] not in (FIELDS[key].value(before), FIELDS[key].value(after))
+        for key, (before, _after) in changes.items()
+        if key not in there and not _was(specs[key], product, before)
     }
-    if in_the_way.intersection(PRICE_COLUMNS):
-        in_the_way.update(key for key in PRICE_COLUMNS if key in changes)
+    for columns in _TOGETHER:
+        if in_the_way.intersection(columns):
+            in_the_way.update(key for key in columns if key in changes)
     return (
-        [
-            key
-            for key, (_before, after) in changes.items()
-            if key not in in_the_way and now[key] != FIELDS[key].value(after)
-        ],
+        {
+            key: value
+            for key, value in meant.items()
+            if key not in in_the_way and key not in there
+        },
         sorted(in_the_way),
     )
 
 
-def put(product: Product, changes: Changes, keys: list[str]) -> None:
-    """Make the changes of *keys* on *product* in memory and hold it to the
-    model's own rules. Raises ``ValidationError``."""
-    for key in keys:
-        FIELDS[key].put(product, FIELDS[key].value(changes[key][1]))
+def put(
+    product: Product,
+    values: Mapping[str, Any],
+    specs: Mapping[str, Field | Relation] = FIELDS_OF_NEW,
+) -> None:
+    """Give *product* the *values* in memory and hold it to the model's own
+    rules. Raises ``ValidationError``."""
+    for key, value in values.items():
+        specs[key].put(product, value)
     product.clean()
+
+
+def _write_rows(
+    product: Product,
+    values: Mapping[str, Any],
+    specs: Mapping[str, Field | Relation],
+) -> None:
+    """Write what *product* has in rows of their own."""
+    for key, value in values.items():
+        spec = specs[key]
+        if isinstance(spec, Relation):
+            spec.write(product, value)
+    if not values.keys().isdisjoint(HIGHLIGHTS):
+        drop_empty_highlights(product)
+
+
+@transaction.atomic
+def create_product(
+    values: Mapping[str, Stored],
+    *,
+    staff_id: int | None,
+    reason: str,
+    known: Known,
+) -> Product:
+    """A new product of the *values* of a row, hidden unless ``active`` says
+    otherwise. Raises ``ValidationError``, and ``CellError`` for a name the
+    store does not have."""
+    specs = {**FIELDS_OF_NEW, **known.relations}
+    given = {key: specs[key].value(value) for key, value in values.items()}
+    product = Product(active=False)
+    put(product, given, specs)
+    # ``set_stock`` writes it, with the one log row of it.
+    stock, product.stock = product.stock, 0
+    # What its address is made from, when it is given none.
+    product.set_current_language(store_language())
+    product.changed_by_id = staff_id
+    product._change_reason = reason
+    product.save()
+    _write_rows(product, given, specs)
+    _set_stock(product, stock, staff_id=staff_id, reason=reason)
+    return product
+
+
+def _set_stock(
+    product: Product, stock: int, *, staff_id: int | None, reason: str
+) -> None:
+    StockManager.set_stock(
+        product.pk,
+        stock,
+        reason_code=StockLogReason.CATALOGUE_IMPORT,
+        reason=reason,
+        performed_by=None if staff_id is None else StaffRef(staff_id),
+    )
 
 
 @transaction.atomic
 def save_changes(
-    product_id: int, changes: Changes, *, staff_id: int | None, reason: str
+    product_id: int,
+    changes: Changes,
+    *,
+    staff_id: int | None,
+    reason: str,
+    known: Known,
 ) -> list[str]:
     """Make *changes* on the product, but for the columns that are no longer
     what they were; returns those. A price, its discount and its VAT stand or
-    fall together.
+    fall together, and so do the highlights of every language.
 
-    Raises ``ProductGone``, and ``ValidationError`` when the product as it is
-    now cannot take them."""
+    Raises ``ProductGone``, ``CellError`` for a name the store no longer has,
+    and ``ValidationError`` when the product as it is now cannot take them."""
     product = (
         Product.objects.exclude_deleted()
         .select_for_update(of=("self",))
@@ -221,27 +345,30 @@ def save_changes(
     )
     if product is None:
         raise ProductGone
-    keys, in_the_way = _to_make(product, changes)
-    if not keys:
+    specs = {**FIELDS, **known.relations}
+    values, in_the_way = _to_make(product, changes, specs)
+    if not values:
         return in_the_way
-    stock = product.stock
-    put(product, changes, keys)
+    stock_now = product.stock
+    put(product, values, specs)
     # The history row of the save copies the product: its stock changes with
     # ``set_stock``, which writes the one log row of it.
-    stock, product.stock = product.stock, stock
-    fields = [
-        name for key in keys if key != STOCK for name in FIELDS[key].saves
-    ]
-    if any(key != STOCK for key in keys):
+    stock, product.stock = product.stock, stock_now
+    moves_stock = values.pop(STOCK, None) is not None
+    if values:
         product.changed_by_id = staff_id
         product._change_reason = reason
-        product.save(update_fields=[*fields, "changed_by_id", "updated_at"])
-    if STOCK in keys:
-        StockManager.set_stock(
-            product.pk,
-            stock,
-            reason_code=StockLogReason.CATALOGUE_IMPORT,
-            reason=reason,
-            performed_by=None if staff_id is None else StaffRef(staff_id),
+        product.save(
+            update_fields=[
+                *(name for key in values for name in specs[key].saves),
+                "changed_by_id",
+                "updated_at",
+            ]
         )
+        _write_rows(product, values, specs)
+        if "category" in values:
+            # A promotion of one of the two categories can end or begin.
+            pricing.sync_product_prices([product.pk])
+    if moves_stock:
+        _set_stock(product, stock, staff_id=staff_id, reason=reason)
     return in_the_way

@@ -8,16 +8,20 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from functools import cached_property
 from itertools import batched
 from typing import Any
 
+from django.conf import settings
 from django.db.models import Prefetch
 from parler.models import TranslatableModel
 
 from core.utils.i18n import store_language
+from product.catalogue import cells
+from product.catalogue.cells import Name, Ref
+from product.catalogue.names import Names
 from product.managers.image import ORDERED_IMAGES
 from product.models.attribute import Attribute
 from product.models.attribute_value import AttributeValue
@@ -33,17 +37,6 @@ from vat.models import Vat
 CHUNK = 500
 
 
-def _name(row: TranslatableModel, field: str, language: str) -> str:
-    """The name *row* goes by in a file: the store's language, else any it
-    has, else its id."""
-    return (
-        row.safe_translation_getter(
-            field, language_code=language, any_language=True
-        )
-        or f"#{row.pk}"
-    )
-
-
 def translated(row: TranslatableModel, field: str, language: str) -> str:
     """*field* of *row* in *language* and no other, from its prefetched
     translations."""
@@ -57,79 +50,131 @@ def translated(row: TranslatableModel, field: str, language: str) -> str:
     )
 
 
-class Ordered[T](dict[int, T]):
-    """Rows by id, in the order the store shows them."""
-
-    def __init__(self, rows: Iterable[tuple[int, T]]) -> None:
-        super().__init__(rows)
-        self.place = {pk: place for place, pk in enumerate(self)}
-
-
-def _in_order(ids: Iterable[int], rows: Ordered[Any]) -> list[int]:
-    """Those of *ids* that are in *rows*, in its order."""
-    return sorted(rows.keys() & set(ids), key=rows.place.__getitem__)
+def languages() -> list[str]:
+    """The store's language, then the others. Never the reader's: the import
+    finds a category by the name written here, whoever asked for the file."""
+    store = store_language()
+    return [
+        store,
+        *(code for code, _name in settings.LANGUAGES if code != store),
+    ]
 
 
 @dataclass(frozen=True)
 class Shared:
     """What the products name."""
 
-    categories: dict[int, list[str]]
-    attributes: Ordered[str]
-    #: Value id to (attribute id, value).
-    values: Ordered[tuple[int, str]]
-    tags: Ordered[str]
+    #: Each by its whole path, as ``cells.PATH`` writes it.
+    categories: Names = field(default_factory=Names)
+    brands: Names = field(default_factory=Names)
+    attributes: Names = field(default_factory=Names)
+    #: Attribute id to its values.
+    values: dict[int, Names] = field(default_factory=dict)
+    #: Value id to its attribute's.
+    attribute_of: dict[int, int] = field(default_factory=dict)
+    tags: Names = field(default_factory=Names)
 
     @classmethod
     def load(cls) -> Shared:
-        # The store's language, not the reader's: the import finds a category
-        # by the name written here, whoever asked for the file.
-        language = store_language()
+        codes = languages()
 
-        def named(queryset) -> list:
-            return list(queryset.prefetch_related("translations"))
+        def named(queryset, name: str) -> Iterator[tuple[Any, list[str]]]:
+            for row in queryset.prefetch_related("translations"):
+                yield row, [translated(row, name, code) for code in codes]
 
-        paths: dict[int, list[str]] = {}
-        # A tree's rows in ``lft`` order: a parent comes before its children.
-        for category in named(
-            ProductCategory.objects.order_by("tree_id", "lft")
+        values: dict[int, list[tuple[int, list[str]]]] = defaultdict(list)
+        attribute_of: dict[int, int] = {}
+        for row, names in named(
+            AttributeValue.objects.order_by("sort_order", "pk"), "value"
         ):
-            paths[category.pk] = [
-                *paths.get(category.parent_id, []),
-                _name(category, "name", language),
-            ]
+            values[row.attribute_id].append((row.pk, names))
+            attribute_of[row.pk] = row.attribute_id
         return cls(
-            categories=paths,
-            attributes=Ordered(
-                (row.pk, _name(row, "name", language))
-                for row in named(Attribute.objects.order_by("sort_order", "pk"))
-            ),
-            values=Ordered(
-                (row.pk, (row.attribute_id, _name(row, "value", language)))
-                for row in named(
-                    AttributeValue.objects.order_by("sort_order", "pk")
+            # A tree's rows in ``lft`` order: a parent comes before its
+            # children.
+            categories=Names(
+                _paths(
+                    named(
+                        ProductCategory.objects.order_by("tree_id", "lft"),
+                        "name",
+                    )
                 )
             ),
-            tags=Ordered(
-                (row.pk, _name(row, "label", language))
-                for row in named(Tag.objects.order_by("sort_order", "pk"))
+            brands=Names(
+                (
+                    (pk, [name])
+                    for pk, name in Brand.objects.order_by("name").values_list(
+                        "pk", "name"
+                    )
+                ),
+                any_case=True,
+            ),
+            attributes=Names(
+                (row.pk, names)
+                for row, names in named(
+                    Attribute.objects.order_by("sort_order", "pk"), "name"
+                )
+            ),
+            values={pk: Names(rows) for pk, rows in values.items()},
+            attribute_of=attribute_of,
+            tags=Names(
+                (row.pk, names)
+                for row, names in named(
+                    Tag.objects.order_by("sort_order", "pk"), "label"
+                )
             ),
         )
 
-    def grouped(self, value_ids: Iterable[int]) -> list[tuple[str, list[str]]]:
-        """The values of *value_ids* under their attributes."""
-        groups: dict[int, list[str]] = defaultdict(list)
-        for value_id in _in_order(value_ids, self.values):
-            attribute_id, value = self.values[value_id]
-            groups[attribute_id].append(value)
+    def grouped(self, value_ids: Iterable[int]) -> list[tuple[int, list[int]]]:
+        """The values of *value_ids* under their attributes, each in the
+        store's order."""
+        groups: dict[int, list[int]] = defaultdict(list)
+        for value_id in value_ids:
+            if (attribute_id := self.attribute_of.get(value_id)) is not None:
+                groups[attribute_id].append(value_id)
         return [
-            (self.attributes[attribute_id], groups[attribute_id])
-            for attribute_id in _in_order(groups, self.attributes)
+            (pk, self.values[pk].in_order(groups[pk]))
+            for pk in self.attributes.in_order(groups)
+        ]
+
+    def path(self, category_id: int) -> list[Name]:
+        written = self.categories.written(category_id)
+        return (
+            [written] if isinstance(written, Ref) else cells.PATH.read(written)
+        )
+
+    def named_attributes(
+        self, groups: Iterable[tuple[int, Iterable[int]]]
+    ) -> list[tuple[Name, list[Name]]]:
+        return [
+            (
+                self.attributes.written(attribute_id),
+                [self.values[attribute_id].written(pk) for pk in value_ids],
+            )
+            for attribute_id, value_ids in groups
         ]
 
 
-def brand_names() -> list[str]:
-    return list(Brand.objects.order_by("name").values_list("name", flat=True))
+def _paths(
+    categories: Iterable[tuple[ProductCategory, list[str]]],
+) -> Iterator[tuple[int, list[str]]]:
+    """Each category with its path in every language. One without a name, or
+    below one, has none."""
+    paths: dict[int, list[list[str]]] = {}
+    for category, names in categories:
+        shown = next(filter(None, names), "")
+        above = paths.get(category.parent_id, [[] for _name in names])
+        nameless = not shown or (
+            category.parent_id is not None and not all(above)
+        )
+        paths[category.pk] = [
+            [] if nameless else [*parents, name or shown]
+            for parents, name in zip(above, names, strict=True)
+        ]
+        yield (
+            category.pk,
+            [str(cells.PATH.write(path) or "") for path in paths[category.pk]],
+        )
 
 
 def vat_rates() -> list[Decimal]:
@@ -141,7 +186,7 @@ def vat_rates() -> list[Decimal]:
 
 
 #: For reading a product's own columns alone, none that names another row.
-NOTHING_SHARED = Shared({}, Ordered([]), Ordered([]), Ordered([]))
+NOTHING_SHARED = Shared()
 
 
 class Row:
@@ -164,21 +209,39 @@ class Row:
         return translated(group, "name", language) if group else ""
 
     @property
-    def category(self) -> list[str]:
-        return self.shared.categories.get(self.product.category_id, [])
+    def category(self) -> list[Name]:
+        pk = self.product.category_id
+        if pk is None or pk not in self.shared.categories:
+            return []
+        return self.shared.path(pk)
 
     @property
-    def attributes(self) -> list[tuple[str, list[str]]]:
-        return self.shared.grouped(
-            link.attribute_value_id
-            for link in self.product.product_attributes.all()
+    def brand(self) -> Name | None:
+        pk = self.product.brand_id
+        if pk is None or pk not in self.shared.brands:
+            return None
+        return self.shared.brands.written(pk)
+
+    @property
+    def variant_group(self) -> Ref | None:
+        pk = self.product.variant_group_id
+        return None if pk is None else Ref(pk)
+
+    @property
+    def attributes(self) -> list[tuple[Name, list[Name]]]:
+        return self.shared.named_attributes(
+            self.shared.grouped(
+                link.attribute_value_id
+                for link in self.product.product_attributes.all()
+            )
         )
 
     @property
-    def tags(self) -> list[str]:
+    def tags(self) -> list[Name]:
         mine = (item.tag_id for item in self.product.tags.all())
         return [
-            self.shared.tags[tag] for tag in _in_order(mine, self.shared.tags)
+            self.shared.tags.written(pk)
+            for pk in self.shared.tags.in_order(mine)
         ]
 
 
@@ -186,7 +249,7 @@ def _products(ids: Sequence[int]) -> Iterable[Product]:
     return (
         Product.objects.exclude_deleted()
         .filter(pk__in=ids)
-        .select_related("brand", "vat", "variant_group")
+        .select_related("vat", "variant_group")
         .prefetch_related(
             "translations",
             "variant_group__translations",

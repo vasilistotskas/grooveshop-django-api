@@ -76,6 +76,34 @@ class ImportCatalogueForm(forms.Form):
             "exported file. Leave out what you do not want to change."
         ),
     )
+    create_names = forms.BooleanField(
+        label=_("Create new brands, tags and attribute values"),
+        required=False,
+        initial=True,
+        widget=UnfoldBooleanSwitchWidget,
+        help_text=_(
+            "When the file names one your store does not have. You see each "
+            "of them before anything is created."
+        ),
+    )
+    create_structure = forms.BooleanField(
+        label=_("Create new categories and attributes"),
+        required=False,
+        widget=UnfoldBooleanSwitchWidget,
+        help_text=_(
+            "Otherwise a row that names one your store does not have is an "
+            "error."
+        ),
+    )
+    publish_new = forms.BooleanField(
+        label=_("Show new products in the store"),
+        required=False,
+        widget=UnfoldBooleanSwitchWidget,
+        help_text=_(
+            "Otherwise new products and categories stay hidden until you "
+            "show them."
+        ),
+    )
 
     def clean_file(self) -> UploadedFile:
         upload = self.cleaned_data["file"]
@@ -116,6 +144,9 @@ class CatalogueFilesMixin:
                             COST_PRICE_PERMISSION
                         ),
                         language=active_language_code(),
+                        publish_new=form.cleaned_data["publish_new"],
+                        create_names=form.cleaned_data["create_names"],
+                        create_structure=form.cleaned_data["create_structure"],
                     )
                     tenant_celery.dispatch_on_commit(
                         check_catalogue_import, [job.pk]

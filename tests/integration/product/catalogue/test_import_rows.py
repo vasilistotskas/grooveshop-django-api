@@ -186,19 +186,24 @@ class TestWhichProduct:
         ("codes", "column", "why"),
         [
             ({"sku": None}, "", "The row has no SKU"),
-            ({"sku": "nope"}, "sku", "No product has this SKU."),
+            ({"sku": "nope"}, "sku", "No product has this code."),
             (
                 {"sku": "123"},
                 "sku",
-                "No product has this SKU. A spreadsheet may have removed",
+                "A product has the code 00123: a spreadsheet may have",
             ),
-            ({"sku": 5.2e12}, "sku", "No product has this SKU. A spread"),
+            (
+                {"sku": None, "external_reference": 77},
+                "external_reference",
+                "A product has the code 077: a spreadsheet may have",
+            ),
+            ({"sku": 5.2e12}, "sku", "No product has this code."),
             ({"sku": "5,2E+12"}, "sku", "The spreadsheet shortened"),
             ({"sku": "#CLEAR"}, "sku", "This cannot be emptied."),
             (
                 {"sku": "nope", "external_reference": "woo:7"},
                 "sku",
-                "No product has this SKU.",
+                "The product with this external reference has the SKU mug,",
             ),
             (
                 {"external_reference": "woo:9"},
@@ -207,8 +212,8 @@ class TestWhichProduct:
             ),
             (
                 {"sku": None, "external_reference": "nope"},
-                "",
-                "No product has this external reference.",
+                "external_reference",
+                "No product has this code.",
             ),
         ],
     )
@@ -216,6 +221,7 @@ class TestWhichProduct:
         self, owner, mug, codes, column, why
     ):
         ProductFactory(sku="other", external_reference="woo:9")
+        ProductFactory(sku="00123", external_reference="077")
 
         found = row(owner, **codes, price=5)
 

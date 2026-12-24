@@ -32,7 +32,7 @@ from product.catalogue.columns import (
     NOT_IN_THE_FILE,
     Column,
 )
-from product.catalogue.rows import Row, Shared, brand_names, vat_rates
+from product.catalogue.rows import Row, Shared, vat_rates
 from product.enum.catalogue import CatalogueFileFormat
 from tenant.credentials import tenant_site_name
 
@@ -201,14 +201,21 @@ def _lists(shared: Shared) -> list[Sequence[Cell]]:
     names: dict[str, list[Cell]] = {
         "vat": [cells.NUMBER.write(rate) for rate in vat_rates()],
         "category": [
-            cells.PATH.write(path) for path in shared.categories.values()
+            cells.PATH.write(shared.path(pk)) for pk in shared.categories
         ],
-        "brand": [cells.TEXT.write(name) for name in brand_names()],
+        "brand": [
+            cells.NAME_OR_NUMBER.write(shared.brands.written(pk))
+            for pk in shared.brands
+        ],
         "attributes": [
             cells.ATTRIBUTES.write([group])
-            for group in shared.grouped(shared.values)
+            for group in shared.named_attributes(
+                shared.grouped(shared.attribute_of)
+            )
         ],
-        "tags": [cells.ITEMS.write([tag]) for tag in shared.tags.values()],
+        "tags": [
+            cells.NAMES.write([shared.tags.written(pk)]) for pk in shared.tags
+        ],
     }
     return [tuple(names), *zip_longest(*names.values())]
 

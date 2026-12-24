@@ -37,6 +37,7 @@ class CatalogueJobError(models.TextChoices):
 class CatalogueRowAction(models.TextChoices):
     """What a row of an uploaded file would do."""
 
+    CREATE = "CREATE", _("New product")
     UPDATE = "UPDATE", _("Changes")
     UNCHANGED = "UNCHANGED", _("No change")
     ERROR = "ERROR", _("Error")
@@ -49,3 +50,27 @@ class CatalogueRowState(models.TextChoices):
     APPLIED = "APPLIED", _("Applied")
     PARTLY = "PARTLY", _("Changed meanwhile")
     FAILED = "FAILED", _("Failed")
+
+
+class CatalogueNameKind(models.TextChoices):
+    """What a name of an uploaded file would create, in the order it is
+    made: a value needs its attribute."""
+
+    BRAND = "BRAND", _("Brand")
+    TAG = "TAG", _("Tag")
+    CATEGORY = "CATEGORY", _("Category")
+    ATTRIBUTE = "ATTRIBUTE", _("Attribute")
+    VALUE = "VALUE", _("Attribute Value")
+    GROUP = "GROUP", _("Variant Group")
+
+
+class CatalogueNameState(models.TextChoices):
+    """What became of a name of the file."""
+
+    WAITING = "WAITING", _("Not applied")
+    CREATED = "CREATED", _("Created")
+    CHANGED = "CHANGED", _("Changed")
+    # Someone made it, or gave the title, before the import was applied.
+    THERE = "THERE", _("There already")
+    # Its parent went, or someone gave another title: left as it was.
+    LEFT = "LEFT", _("Left as it was")

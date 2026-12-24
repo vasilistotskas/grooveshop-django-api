@@ -1,0 +1,70 @@
+"""A row of an uploaded file once it is checked: what it would do and what is
+wrong with it."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from django.core.exceptions import ValidationError
+from django.db import models
+from django_stubs_ext import StrOrPromise
+
+from product.catalogue.cells import Stored
+from product.enum.catalogue import CatalogueRowAction
+
+#: What empties a field: an empty cell changes nothing.
+CLEAR = "#CLEAR"
+
+
+@dataclass(frozen=True)
+class Problem:
+    #: The column it is about; ``""`` for the row.
+    column: str
+    text: str
+    #: Whether the row cannot be imported.
+    blocks: bool
+
+
+@dataclass
+class Checked:
+    """One row of the file and what it would do."""
+
+    number: int
+    code: str = ""
+    product_id: int | None = None
+    #: Whether its code is no product's yet.
+    is_new: bool = False
+    #: Column to (what it is, what it would be); a new product was nothing.
+    changes: dict[str, tuple[Stored, Stored]] = field(default_factory=dict)
+    problems: list[Problem] = field(default_factory=list)
+    #: Whether the change can send a price-drop or back-in-stock alert.
+    alerts: bool = False
+
+    def error(self, column: str, text: StrOrPromise) -> None:
+        self.problems.append(Problem(column, str(text), blocks=True))
+
+    def warning(self, column: str, text: StrOrPromise) -> None:
+        self.problems.append(Problem(column, str(text), blocks=False))
+
+    def holds_to(
+        self, column: str, model_field: models.Field, value: Any
+    ) -> bool:
+        """Whether *value* is one *model_field* takes; else it is said."""
+        try:
+            model_field.clean(value, None)
+        except ValidationError as error:
+            for message in error.messages:
+                self.error(column, message)
+            return False
+        return True
+
+    @property
+    def action(self) -> CatalogueRowAction:
+        if any(problem.blocks for problem in self.problems):
+            return CatalogueRowAction.ERROR
+        if self.is_new:
+            return CatalogueRowAction.CREATE
+        if self.changes:
+            return CatalogueRowAction.UPDATE
+        return CatalogueRowAction.UNCHANGED

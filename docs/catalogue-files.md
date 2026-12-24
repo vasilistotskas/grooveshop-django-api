@@ -1,20 +1,25 @@
 # Catalogue files
 
 Staff export the store's products to an Excel or a CSV file, change it in a
-spreadsheet and import it again. An import changes products the store has;
-creating them, and their categories, brands, attributes, groups, tags and
-pictures, is django#1251 and the parts after it.
+spreadsheet and import it again. An import changes products the store has and
+creates new ones, with their categories, brands, attributes, variant groups and
+tags. Pictures are not imported yet (django#1252).
 
 | Where | What |
 |---|---|
 | `src/product/catalogue/cells.py` | how one value is written in a cell and read back |
 | `src/product/catalogue/columns.py` | the one list of columns: key, title, help, kind of cell |
+| `src/product/catalogue/names.py` | what a file calls a category, brand, attribute, value or tag, and which one a name means |
 | `src/product/catalogue/rows.py` | the products of an export, 500 at a time |
 | `src/product/catalogue/files.py` | the XLSX and the CSV |
 | `src/product/catalogue/jobs.py` | the life of an export |
 | `src/product/catalogue/reading.py` | an uploaded file as rows of cells, or why it is refused |
-| `src/product/catalogue/checking.py` | what a row would change and what is wrong with it |
-| `src/product/catalogue/changes.py` | the one writer of a product's changes |
+| `src/product/catalogue/checking.py` | what a row would do and what is wrong with it (`checked.py` is the row once checked) |
+| `src/product/catalogue/related.py` | the same for the columns that name other rows of the store |
+| `src/product/catalogue/groups.py` | the variant groups, which only all the rows together show |
+| `src/product/catalogue/relations.py` | reading and writing those columns on a product |
+| `src/product/catalogue/changes.py` | the one writer of a new product and of a product's changes |
+| `src/product/catalogue/making.py` | making the names an import needs, before its rows |
 | `src/product/catalogue/imports.py` | the life of an import |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
@@ -44,16 +49,15 @@ key means, or how it is written, and `CONTRACT_VERSION` goes up.
   `Colour: Red | Blue; Size: M`. A `>`, `|`, `:`, `;` or `\` that is part of a
   name follows a `\`.
 - Categories, attributes and tags go by their name in the **store's** language,
-  whoever asks for the file; one without a name there by another language's,
-  and one with none at all by `#<id>`.
+  whoever asks for the file; one without a name there by another language's.
+- **`#12`** is the row with that id. The export writes it for a variant group,
+  for one without any name, and wherever the name alone does not pick out the
+  row: two categories of one path, two tags or attributes of one name
+  (`Names.written`). A name that itself looks like `#12` is written `\#12`.
 
 A value read back is the value written, but for what no spreadsheet keeps: a
 line break is `\n` and a character XML cannot hold is gone (`cells.plain`). In
 a name or a value of a list, every run of spaces and line breaks is one space.
-
-Two categories with the same name under the same parent have the same path, and
-two attributes or tags with the same name look the same: the file cannot tell
-them apart.
 
 Not in the file: related products, loyalty points, counters, reviews, wholesale
 prices, the manufacturer and the safety information, price-drop alerts. A
@@ -108,28 +112,37 @@ delete keeps its row as it was, for the next night.
 ## An import
 
 **Nothing changes before a person has seen what would change.** Uploading a file
-only checks it. The page then shows each change as before → after, and Apply is
-a button on that page.
+only checks it. The page then shows each new product, each change as before →
+after and each name the import would create, and Apply is a button on that page.
 
 1. **Upload** (`imports.request_import`): the file goes to the store's private
    folder. One import is checked or applied at a time in a store, by a unique
    constraint on `CatalogueImport.is_busy`.
 2. **Check** (`check_catalogue_import`): reads the file 500 rows at a time and
-   writes a `CatalogueImportRow` for each: the product, UPDATE, UNCHANGED or
-   ERROR, the changes and the problems. No product is written. It ends in REVIEW,
-   or in FAILED with the reason when the whole file is refused.
+   writes a `CatalogueImportRow` for each: the product, CREATE, UPDATE,
+   UNCHANGED or ERROR, the changes and the problems. What only the whole file
+   shows (a code twice, the variant groups) is settled after the last row, and
+   the names to create become `CatalogueImportName` rows. Nothing else is
+   written. It ends in REVIEW, or in FAILED with the reason when the whole file is
+   refused.
 3. **Apply** (`imports.start_applying`, from the page): refused while there are
    errors, unless "Skip the rows with errors" is ticked.
-4. `apply_catalogue_import` writes 200 rows and queues itself for the next. Each
-   row is one short transaction, so a checkout never waits for a file. What is
-   done is on the rows: a worker that died, a message delivered twice or a deploy
-   in the middle goes on at the first row that is not.
+4. `apply_catalogue_import` first makes the names (`making.make_names`), then
+   writes 200 rows, and queues itself for the next. Each name and each row is one
+   short transaction, so a checkout never waits for a file. What is done is on
+   them: a worker that died, a message delivered twice or a deploy in the middle
+   goes on at the first that is not.
    `resume_catalogue_imports` (every five minutes) queues again an import that
    did not move for `STALLED_AFTER`, and ends it after `MAX_RESUMES` times.
 5. **Stop** ends it between two chunks. What was applied stays.
 
-The file, its report and its rows go after 7 days (`imports.purge`); the job and
-its counts stay.
+The file, its report and its rows go after 7 days (`imports.purge`); the job, its
+counts and the names it made stay.
+
+While the first release with new products rolls out, a worker of the release
+before it can take an import that the new one checked. It does not know new
+products or the columns that name other rows, so it leaves them out or fails the
+import: upload the file again once the rollout has ended.
 
 ### The file
 
@@ -143,9 +156,16 @@ file that was applied already within a week.
 
 ### What a row means
 
-- The product is found by `sku`, else by `external_reference`. An unknown code, a
-  deleted product, two codes of two products and the same product in two rows are
-  errors. A SKU is never changed.
+- The product is found by `sku`, else by `external_reference`. A deleted product,
+  two codes of two products and the same product in two rows are errors. A SKU is
+  never changed.
+- **An unknown code is a new product.** It needs a name in the store's language, a
+  price (`price` or `price_gross`) and a VAT rate the store has. A code of digits
+  that a product has with more or fewer zeros before it is an error, never a second
+  product. The same new code in two rows is an error of both.
+- A new product and a new category are hidden, unless "Show new products in the
+  store" was ticked at the upload; `active` = 0 hides a product all the same. The
+  address is made from the name when `slug` is empty.
 - A missing column and an empty cell change nothing. `#CLEAR` empties what may be
   empty.
 - What a spreadsheet does to a cell is an error and never a guess: a code cut to
@@ -159,7 +179,37 @@ file that was applied already within a week.
 - A `stock` that equals its `stock_exported` is left alone, whatever was sold
   since. One changed on both sides is set, with a warning.
 - The model's own rules hold (`Product.clean`, the fields' validators,
-  `validate_rich_text`). A text in a language needs the product's name in it.
+  `validate_rich_text`). A text in a language needs the product's name in it. A
+  text is compared as a save would store it (`Field.saved`), so a page whose HTML
+  a save cleans changes once and not at every import.
+
+### Names of other rows
+
+- A name is looked for in the store's language, then in the others. A brand is
+  found in any letter case.
+- **A name that several rows have is an error that gives their numbers**; the
+  number in place of the name (`#12`) picks one. So is a number the store does not
+  have, and any number in a file that another store exported (from its `_meta`),
+  except in `variant_group`, where it then only ties rows.
+- A name that differs from one of the store only in accents or letter case is never
+  matched: it is a new name, shown with the one it is close to.
+- **What may be created** is chosen at the upload: brands, tags and attribute values
+  (on), categories and attributes (off). What may not is an error of its row. The
+  page lists each new name once with the number of rows that use it; a row with an
+  error does not count, and a name only such rows use is not made.
+- `tags` is the whole set. `attributes` gives each attribute it names exactly its
+  values (`Colour:` takes them all away) and leaves the others.
+- `highlights_<language>`: the n-th is the n-th of every language, and a place that is
+  empty in all of them is none. When someone edited one language since the check,
+  all are left alone.
+- **`variant_group`**: `#12` is a group of the store. Any other text ties the rows that
+  have it: to the group their products share already, else to a new one. Products of
+  two groups under one text are an error of all its rows.
+- `variant_group_name_<language>` is the group's title, changed once for the group. A
+  row that has the title as it was exported says nothing; two new titles for one
+  group are an error.
+- A new attribute becomes a variant choice (`is_variant`) only when products of one
+  group in the file have different values of it.
 
 ### What is written
 
@@ -169,7 +219,16 @@ meanwhile"; the price, its discount and its VAT stand or fall together. It saves
 only what changed, with `Product.save` (so the price records of
 [`product-pricing.md`](product-pricing.md), the history with "catalogue import
 #N" and the alerts are those of an edit by hand) and `StockManager.set_stock` (one
-stock log row). Anything else that changes a product by these columns uses it too.
+stock log row). A new category also brings the price records in line
+(`sync_product_prices`), since a promotion can cover it. Anything else that changes a
+product by these columns uses it too.
+
+`changes.create_product` makes a new product the same way: hidden unless `active` says
+otherwise, its stock through `set_stock`. A row that fails leaves no product.
+
+`making.make_names` looks again for each name before it makes it, holding its
+`CatalogueImportName` locked: one that staff made after the check is used, one that is
+ambiguous by now is left, and the rows that need it fail and say why.
 
 ## Who
 

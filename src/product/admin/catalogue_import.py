@@ -29,17 +29,22 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from product.catalogue import cells, imports
-from product.catalogue.changes import FIELDS, Stored
-from product.catalogue.checking import COST
+from product.catalogue.cells import Stored
+from product.catalogue.checking import COST, KINDS
 from product.catalogue.columns import COLUMNS
 from product.enum.catalogue import (
     CatalogueFileFormat,
     CatalogueJobKind,
     CatalogueJobStatus,
+    CatalogueNameKind,
     CatalogueRowAction,
     CatalogueRowState,
 )
-from product.models.catalogue_import import CatalogueImport, CatalogueImportRow
+from product.models.catalogue_import import (
+    CatalogueImport,
+    CatalogueImportName,
+    CatalogueImportRow,
+)
 from product.models.catalogue_job import IMPORT_PERMISSION, CatalogueJob
 from product.models.product import COST_PRICE_PERMISSION, Product
 from product.tasks import apply_catalogue_import
@@ -54,6 +59,7 @@ CONTENT_TYPES = {
 }
 
 ROWS_PER_PAGE = 50
+NAMES_PER_PAGE = 50
 #: Of a long text, how much is shown and how much before the first change.
 _EXCERPT, _LEAD = 160, 30
 
@@ -66,6 +72,7 @@ SHOWN = {
         ~Q(problems=[]) & ~Q(action=CatalogueRowAction.ERROR),
         _("Warnings"),
     ),
+    "new": (Q(action=CatalogueRowAction.CREATE), _("New products")),
     "changes": (Q(action=CatalogueRowAction.UPDATE), _("Changes")),
     "left": (
         Q(state__in=(CatalogueRowState.PARTLY, CatalogueRowState.FAILED)),
@@ -78,7 +85,7 @@ SHOWN = {
 def _shown_value(key: str, value: Stored) -> str:
     if value is None or value == "":
         return gettext("empty")
-    kind = FIELDS[key].kind
+    kind = KINDS[key]
     if kind is cells.FLAG:
         return gettext("Yes") if value else gettext("No")
     if kind is cells.MONEY:
@@ -195,6 +202,9 @@ class CatalogueImportPage:
         page = Paginator(self._rows(this, shown), ROWS_PER_PAGE).get_page(
             request.GET.get("page")
         )
+        names = Paginator(self._names(this), NAMES_PER_PAGE).get_page(
+            request.GET.get("names")
+        )
         return TemplateResponse(
             request,
             "admin/product/catalogue_import.html",
@@ -211,23 +221,65 @@ class CatalogueImportPage:
                 "shown": shown,
                 "page": page,
                 "rows": list(self._shown(page.object_list, may_see_cost)),
-                "may_apply": job.status == CatalogueJobStatus.REVIEW
-                and this.to_update > 0
-                and (may_see_cost or not job.with_cost_price),
+                "names": names,
+                "named": [self._shown_name(name) for name in names],
+                "changes_something": this.to_apply > 0
+                or names.paginator.count > 0,
+                "may_apply": may_see_cost or not job.with_cost_price,
                 "needs_owner": job.with_cost_price and not may_see_cost,
             },
         )
 
     @staticmethod
     def _percent(this: CatalogueImport) -> int:
-        if this.job.status != CatalogueJobStatus.APPLYING or not this.to_update:
+        if this.job.status != CatalogueJobStatus.APPLYING or not this.to_apply:
             return 0
-        return round(100 * this.job.done / this.to_update)
+        return round(100 * this.job.done / this.to_apply)
+
+    @staticmethod
+    def _names(this: CatalogueImport) -> QuerySet[CatalogueImportName]:
+        """What else the import would make; first what is most likely a typing
+        error, then what is hardest to undo."""
+        kinds = (
+            CatalogueNameKind.CATEGORY,
+            CatalogueNameKind.ATTRIBUTE,
+            CatalogueNameKind.GROUP,
+            CatalogueNameKind.BRAND,
+            CatalogueNameKind.TAG,
+            CatalogueNameKind.VALUE,
+        )
+        return this.names.annotate(
+            place=Case(
+                When(~Q(near=""), then=Value(-1)),
+                *(
+                    When(kind=kind, then=Value(place))
+                    for place, kind in enumerate(kinds)
+                ),
+            )
+        ).order_by("place", "pk")
+
+    @staticmethod
+    def _shown_name(name: CatalogueImportName) -> dict[str, Any]:
+        return {
+            "entry": name,
+            "titles": [
+                {
+                    "heading": _HEADINGS[f"variant_group_name_{language}"](),
+                    "is_new": before is None,
+                    "before": before or gettext("empty"),
+                    "after": after or gettext("empty"),
+                }
+                for language, (before, after) in name.titles.items()
+            ],
+            "without_title": name.kind == CatalogueNameKind.GROUP
+            and not name.titles,
+        }
 
     @staticmethod
     def _counts(this: CatalogueImport) -> list[tuple[Any, int, str]]:
         """(label, count, tone) of each figure worth showing."""
         checked = [
+            (_("New products"), this.to_create, "primary"),
             (_("To change"), this.to_update, "primary"),
             (_("Without a change"), this.unchanged, "info"),
             (_("With warnings"), this.with_warnings, "warning"),
@@ -237,6 +289,7 @@ class CatalogueImportPage:
             return checked
         return [
             *checked,
+            (_("Created"), this.created, "success"),
             (_("Applied"), this.applied, "success"),
             (_("Changed meanwhile"), this.partly, "warning"),
             (_("Failed"), this.failed, "danger"),
@@ -250,6 +303,7 @@ class CatalogueImportPage:
             "all": this.rows_total,
             "errors": this.with_errors,
             "warnings": this.with_warnings,
+            "new": this.to_create,
             "changes": this.to_update,
         }
         return {
@@ -267,8 +321,9 @@ class CatalogueImportPage:
             .annotate(
                 first=Case(
                     When(action=CatalogueRowAction.ERROR, then=Value(0)),
-                    When(action=CatalogueRowAction.UPDATE, then=Value(1)),
-                    default=Value(2),
+                    When(action=CatalogueRowAction.CREATE, then=Value(1)),
+                    When(action=CatalogueRowAction.UPDATE, then=Value(2)),
+                    default=Value(3),
                 )
             )
             .order_by("first", "number")
@@ -296,6 +351,7 @@ class CatalogueImportPage:
                 ),
                 "changes": [
                     self._shown_change(key, change, may_see_cost)
+                    | {"is_new": row.action == CatalogueRowAction.CREATE}
                     for key, change in row.changes.items()
                 ],
                 "problems": [
@@ -317,7 +373,7 @@ class CatalogueImportPage:
 
     def _shown_change(
         self, key: str, change: list[Stored], may_see_cost: bool
-    ) -> dict[str, str]:
+    ) -> dict[str, Any]:
         if key == COST and not may_see_cost:
             hidden = gettext("Only an owner sees the cost price.")
             return {"heading": self._heading(key), "hidden": hidden}

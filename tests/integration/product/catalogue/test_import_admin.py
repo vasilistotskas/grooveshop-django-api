@@ -200,7 +200,7 @@ class TestThePreview:
         assert queries(2) == queries(7)
 
     def test_a_refused_file_says_why(self, as_admin, owner):
-        this = uploaded(owner, csv_file(["sku", "brand"], ["mug", "Acme"]))
+        this = uploaded(owner, csv_file(["sku", "images"], ["mug", "a.jpg"]))
 
         assert "The file has no column that can be imported yet." in text(
             as_admin.get(page(this))
@@ -261,7 +261,14 @@ class TestTheButtons:
         assert [list(row) for row in sheet.iter_rows(values_only=True)] == [
             ["problem", "sku", "mpn"],
             [None, "mug", "M"],
-            ["sku: No product has this SKU.", "nope", "M"],
+            [
+                (
+                    "sku: No product has this code. To create one, fill in "
+                    "its name_el, price, vat too."
+                ),
+                "nope",
+                "M",
+            ],
         ]
 
     def test_the_corrected_report_can_be_uploaded(self, owner, this):

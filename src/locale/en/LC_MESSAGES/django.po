@@ -5834,6 +5834,9 @@ msgstr "Expiry Date"
 msgid "Expiry Reminder Sent At"
 msgstr "Expiry Reminder Sent At"
 
+msgid "Explanation"
+msgstr "Explanation"
+
 msgid "Export CSV"
 msgstr "Export CSV"
 
@@ -6035,6 +6038,9 @@ msgstr "Fill in details"
 
 msgid "Fill in the email, the web address or both."
 msgstr "Fill in the email, the web address or both."
+
+msgid "Fill the options in order, without leaving one empty."
+msgstr "Fill the options in order, without leaving one empty."
 
 msgid "Filter EU member countries"
 msgstr "Filter EU member countries"
@@ -7153,6 +7159,9 @@ msgstr "Financial Summary"
 msgid "Fine-grained event identifier. See ``notification.enum.NotificationTypeEnum`` for the full catalogue. Left blank for ad-hoc admin broadcasts."
 msgstr "Fine-grained event identifier. See ``notification.enum.NotificationTypeEnum`` for the full catalogue. Left blank for ad-hoc admin broadcasts."
 
+msgid "Finish a post's quiz"
+msgstr "Finish a post's quiz"
+
 msgid "Finished at"
 msgstr "Finished at"
 
@@ -7248,6 +7257,9 @@ msgstr "Footer text"
 
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
+
+msgid "For a quiz you were rewarded for: the post, the day and the points. Your answers are not sent to the store. It is deleted when you delete your account or the store removes the post; the points stay in your loyalty history."
+msgstr "For a quiz you were rewarded for: the post, the day and the points. Your answers are not sent to the store. It is deleted when you delete your account or the store removes the post; the points stay in your loyalty history."
 
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -8486,6 +8498,9 @@ msgstr "If you WERE paid for a parcel outside ACS, open the shipment in the admi
 
 msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
 msgstr "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
+
+msgid "If you are signed in and finish the quiz of a blog post, the store gives you loyalty points, once for each post. The legal basis is the reward you take part in (Article 6(1)(b) GDPR)."
+msgstr "If you are signed in and finish the quiz of a blog post, the store gives you loyalty points, once for each post. The legal basis is the reward you take part in (Article 6(1)(b) GDPR)."
 
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "If you did not request this cancellation or have any questions, please contact our customer service immediately."
@@ -11233,6 +11248,18 @@ msgstr "Operator who recorded the settlement. Id of a platform staff account (pu
 msgid "Operator who resolved the voucher. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Operator who resolved the voucher. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 
+msgid "Option 1"
+msgstr "Option 1"
+
+msgid "Option 2"
+msgstr "Option 2"
+
+msgid "Option 3"
+msgstr "Option 3"
+
+msgid "Option 4"
+msgstr "Option 4"
+
 msgid "Optional ISO 3166-1 alpha-2 filter applied against each provider's ``metadata['supported_countries']`` list."
 msgstr "Optional ISO 3166-1 alpha-2 filter applied against each provider's ``metadata['supported_countries']`` list."
 
@@ -12587,6 +12614,9 @@ msgstr "Points earned for %(product)s x%(quantity)s"
 msgid "Points expired from transaction %(transaction)s"
 msgstr "Points expired from transaction %(transaction)s"
 
+msgid "Points for Blog quizzes"
+msgstr "Points for Blog quizzes"
+
 msgid "Points have already been redeemed for this order."
 msgstr "Points have already been redeemed for this order."
 
@@ -13293,6 +13323,10 @@ msgstr "Quarter"
 msgid "Query"
 msgstr "Query"
 
+# Email Template Translations
+msgid "Question"
+msgstr "Question"
+
 #, python-format
 msgid "Questions or already renewed? Reply to this email or contact us at %(email)s."
 msgstr "Questions or already renewed? Reply to this email or contact us at %(email)s."
@@ -13309,6 +13343,27 @@ msgstr "Queued"
 
 msgid "Queued at"
 msgstr "Queued at"
+
+msgid "Quiz"
+msgstr "Quiz"
+
+msgid "Quiz completion"
+msgstr "Quiz completion"
+
+# Email Template Translations
+msgid "Quiz completions"
+msgstr "Quiz completions"
+
+# Email Template Translations
+msgid "Quiz question"
+msgstr "Quiz question"
+
+# Email Template Translations
+msgid "Quiz questions"
+msgstr "Quiz questions"
+
+msgid "Quiz reward"
+msgstr "Quiz reward"
 
 msgid "Quote the cart's checkout total"
 msgstr "Quote the cart's checkout total"
@@ -13637,6 +13692,9 @@ msgstr "Recording payment"
 
 msgid "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
 msgstr "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
+
+msgid "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
+msgstr "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
@@ -14522,6 +14580,9 @@ msgstr "Rewrite runs"
 
 msgid "Rewritten content hash"
 msgstr "Rewritten content hash"
+
+msgid "Right answer"
+msgstr "Right answer"
 
 msgid "Right of withdrawal"
 msgstr "Right of withdrawal"
@@ -15504,6 +15565,9 @@ msgstr "Shown to shoppers and sent to shopping platforms (Google's item group ti
 
 msgid "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
 msgstr "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
+
+msgid "Shown with the right answer: why it is right."
+msgstr "Shown with the right answer: why it is right."
 
 msgid "Sign In"
 msgstr "Sign In"
@@ -17370,6 +17434,9 @@ msgstr "The newest published posts with their full body, in one response, for th
 msgid "The newsletter topic to subscribe to. The store's default when left out."
 msgstr "The newsletter topic to subscribe to. The store's default when left out."
 
+msgid "The number of the right option."
+msgstr "The number of the right option."
+
 msgid "The number of the version this one restores (kind restore)."
 msgstr "The number of the version this one restores (kind restore)."
 
@@ -17692,6 +17759,9 @@ msgstr "The public offers listing and the per-product offer panel. An offer is a
 msgid "The quantity exceeds the available stock."
 msgstr "The quantity exceeds the available stock."
 
+msgid "The questions of the post's quiz, in their order. Empty for a post without one."
+msgstr "The questions of the post's quiz, in their order. Empty for a post without one."
+
 msgid "The rate's own price for this (provider, zone, kind), before a free-shipping threshold or a live carrier quote changes what a particular cart pays."
 msgstr "The rate's own price for this (provider, zone, kind), before a free-shipping threshold or a live carrier quote changes what a particular cart pays."
 
@@ -17811,6 +17881,9 @@ msgstr "The review was approved."
 
 msgid "The review was rejected."
 msgstr "The review was rejected."
+
+msgid "The right answer must be an option of every language."
+msgstr "The right answer must be an option of every language."
 
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "The run is recorded as a failure. Fix the component, then check the next scheduled run."
@@ -18389,6 +18462,9 @@ msgstr "This pickup point is not available. Choose another one."
 
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "This pickup point is not in the delivery country. Choose another one."
+
+msgid "This post has no quiz."
+msgstr "This post has no quiz."
 
 msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
 msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."

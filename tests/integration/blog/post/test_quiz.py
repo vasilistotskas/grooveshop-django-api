@@ -25,7 +25,6 @@ from tests.utils.store_settings import (
     set_store_setting_int,
     switch_store_settings,
 )
-from user.factories.account import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user
 
 pytestmark = pytest.mark.django_db

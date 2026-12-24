@@ -51,8 +51,7 @@ from cart.models.checkout_visit import (
 )
 from contact.models import Contact
 from emails import optout
-from giftcard.models import GiftCard, GiftCardPurchase
-from giftcard.privacy import erase_withdrawals, export_withdrawals
+from giftcard.privacy import erase_gift_cards, export_withdrawals
 from loyalty.models import (
     PointsTransaction,
     Referral,
@@ -925,28 +924,13 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
         )
     )
 
-    # Gift cards are bearer instruments: the balance and the code must
-    # survive, or erasing a buyer would destroy a stranger's money. Only
-    # the SUBJECT's side of each row is scrubbed, and which side that is
-    # depends on which FK points at them:
-    #
-    #   issued_to == subject → they are the recipient, so
-    #                          recipient_email/recipient_name are theirs.
-    #   buyer == subject     → they are the purchaser, so
-    #                          buyer_email/sender_name are theirs, while
-    #                          the recipient fields belong to a third
-    #                          party still holding a live card.
-    counts["giftcards_scrubbed"] = GiftCard.objects.filter(
-        issued_to=user
-    ).update(recipient_email="", recipient_name=placeholder_name)
-    counts["giftcard_withdrawals_scrubbed"] = erase_withdrawals(
-        user,
-        placeholder_name=placeholder_name,
-        placeholder_email=placeholder_email,
+    counts.update(
+        erase_gift_cards(
+            user,
+            placeholder_name=placeholder_name,
+            placeholder_email=placeholder_email,
+        )
     )
-    counts["giftcard_purchases_scrubbed"] = GiftCardPurchase.objects.filter(
-        buyer=user
-    ).update(buyer_email=placeholder_email, sender_name=placeholder_name)
 
     # Right-of-access bundles are the single most complete copy of the
     # subject's data the system produces, and UserDataExport.user is

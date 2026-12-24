@@ -47,6 +47,10 @@ purchases, and the guest purchases made with one of its verified addresses
 (`giftcard.privacy.export_purchases`). Each carries the amount, the status, who
 it was for, the message and when. A gift card's code is not in it.
 
+Erasure never touches a card's value or code. On the same purchases it replaces
+the buyer's address and name; a paid one also loses the recipient and the
+message, which the minted card holds its own copy of. An unpaid purchase keeps
+them, since its card is still to be minted from them.
 ## The profile photo in the export
 
 The bundle is one JSON file, so the photo is inside it: `profile.photo` holds

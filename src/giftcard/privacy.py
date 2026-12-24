@@ -1,24 +1,36 @@
-"""A gift card purchase's personal data: what a data export lists
-(``user.services.gdpr``)."""
+"""A gift card's personal data: what a data export lists and GDPR erasure
+clears (``user.services.gdpr``).
+
+A card is a bearer instrument: its balance and code survive any erasure, or
+erasing a buyer would destroy somebody else's money. Only the subject's own
+side of each row is cleared.
+"""
 
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Any
 
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 
+from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCardPurchase
 
 
-def export_purchases(
+def _subject_purchases(
     user, verified_emails: Iterable[str]
-) -> list[dict[str, Any]]:
+) -> QuerySet[GiftCardPurchase]:
     """The gift cards the subject bought: the account's purchases, and the
     guest purchases made with one of its verified addresses."""
     theirs = Q(buyer=user)
     for email in verified_emails:
         theirs |= Q(buyer__isnull=True, buyer_email__same_mailbox=email)
+    return GiftCardPurchase.objects.filter(theirs)
+
+
+def export_purchases(
+    user, verified_emails: Iterable[str]
+) -> list[dict[str, Any]]:
     return [
         {
             "id": purchase.id,
@@ -38,5 +50,30 @@ def export_purchases(
             ),
             "created_at": purchase.created_at.isoformat(),
         }
-        for purchase in GiftCardPurchase.objects.filter(theirs).order_by("pk")
+        for purchase in _subject_purchases(user, verified_emails).order_by("pk")
     ]
+
+
+def erase_purchases(
+    user,
+    verified_emails: Iterable[str],
+    *,
+    placeholder_name: str,
+    placeholder_email: str,
+) -> int:
+    """Clear the subject from the purchases they made.
+
+    The card minted at payment holds its own copy of whom it is for, so a
+    paid purchase loses the recipient and the message too. An unpaid one
+    keeps them: its card is still to be minted from them.
+    """
+    purchases = _subject_purchases(user, verified_emails)
+    # First: the next update changes the address guest purchases are found by.
+    purchases.filter(status=GiftCardPurchaseStatus.PAID).update(
+        recipient_email=placeholder_email,
+        recipient_name=placeholder_name,
+        message="",
+    )
+    return purchases.update(
+        buyer_email=placeholder_email, sender_name=placeholder_name
+    )

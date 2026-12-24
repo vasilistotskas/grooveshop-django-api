@@ -1,5 +1,5 @@
 [project]
-version = "3.343.0"
+version = "3.343.1"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -329,7 +329,13 @@ django_settings_module = "settings"
 [tool.ruff]
 target-version = "py315"
 line-length = 80
-exclude = ["**/migrations/**"]
+exclude = [
+    "**/migrations/**",
+    # Copies of a dependency's own stubs with a few declarations changed:
+    # kept as written upstream (tests/unit/test_typing_stubs.py).
+    "typings/celery-stubs/**",
+    "typings/django-stubs/**",
+]
 # Where a first-party import is looked up: the apps in ``src/``, and
 # ``tests``/``tests_mt`` at the root.
 src = ["src", "."]

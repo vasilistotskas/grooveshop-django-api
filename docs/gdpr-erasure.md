@@ -49,6 +49,14 @@ delete only hides an order. What hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 
+## Gift cards in the export
+
+`gift_cards` lists the cards linked to the account, the ones "My gift cards"
+shows (`giftcard.privacy.export_issued_cards`): those the store issued to it and
+those it bought signed in, which name their purchase in `purchase_id`. Each
+carries the value it was issued with, the status, the expiry, the recipient, the
+sender's name and the message. Its code is not in it.
+
 ## Gift card purchases in the export
 
 `gift_card_purchases` lists the gift cards the subject bought: the account's
@@ -102,6 +110,14 @@ account's cart and of guest carts that hold one of its verified addresses
 hours that email counted), and the erasure deletes them. Both cover the proof kept of a
 consent a reminder went out under too (`checkout_reminder_consents`), found by
 the address's keyed hash.
+
+## Newsletter campaigns
+
+`newsletter.CampaignRecipient` says which mailbox a campaign was sent to, by its
+keyed hash. The export lists the campaigns of the account's subscriptions and
+of its verified addresses (`newsletter_campaigns`). The erasure deletes the
+subscriptions, which clears the rows' link to the person; the hash stays, as in
+the email log, until `EMAIL_LOG_RETENTION_DAYS` after the campaign ended.
 
 ## What erasure does to an order
 

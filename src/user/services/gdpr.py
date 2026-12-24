@@ -53,6 +53,7 @@ from contact.models import Contact
 from emails import optout
 from giftcard.privacy import (
     erase_gift_cards,
+    export_issued_cards,
     export_purchases,
     export_withdrawals,
 )
@@ -63,6 +64,7 @@ from loyalty.models import (
     ReferralReward,
 )
 from meta_capi.models import MetaCapiEventLog
+from newsletter.privacy import export_campaigns
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.privacy import (
@@ -570,6 +572,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "profile": profile,
         "addresses": addresses,
         "orders": orders,
+        "gift_cards": export_issued_cards(user),
         "gift_card_purchases": export_purchases(user, _verified_emails(user)),
         "gift_card_withdrawals": export_withdrawals(
             user, _verified_emails(user)
@@ -580,6 +583,9 @@ def compile_user_data(user) -> dict[str, Any]:
         **reactions_of(user),
         "notifications": notifications,
         "subscriptions": subscriptions,
+        "newsletter_campaigns": export_campaigns(
+            _subject_subscriptions(user), _verified_emails(user)
+        ),
         "product_alerts": product_alerts,
         "contact_messages": contact_messages,
         "loyalty": loyalty,

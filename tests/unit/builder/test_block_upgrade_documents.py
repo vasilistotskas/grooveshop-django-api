@@ -30,7 +30,7 @@ class TestDocument:
         }
 
         upgraded, _, moved = upgrade_document(
-            data, {}, catalogue(hero_carousel=1, hero_slide=2)
+            "template:home", data, {}, catalogue(hero_carousel=1, hero_slide=2)
         )
 
         child = upgraded["sections"]["a"]["blocks"]["b"]
@@ -53,7 +53,7 @@ class TestDocument:
         }
 
         upgraded, _, moved = upgrade_document(
-            data, {}, catalogue(offers_preview=2, hero_slide=2)
+            "template:home", data, {}, catalogue(offers_preview=2, hero_slide=2)
         )
 
         section = upgraded["sections"]["a"]
@@ -67,7 +67,7 @@ class TestDocument:
             "order": ["a"],
         }
 
-        upgrade_document(data, {}, catalogue(offers_preview=2))
+        upgrade_document("template:home", data, {}, catalogue(offers_preview=2))
 
         assert data["sections"]["a"]["type"] == "offers_preview@1"
 
@@ -78,7 +78,7 @@ class TestDocument:
         }
 
         upgraded, _, moved = upgrade_document(
-            data, {}, catalogue(offers_preview=2)
+            "template:home", data, {}, catalogue(offers_preview=2)
         )
 
         assert upgraded == data
@@ -109,7 +109,7 @@ class TestOverlay:
             "order": ["old", "new"],
         }
         block = catalogue(translatable=("/heading",), testimonials=2)
-        return upgrade_document(data, i18n, block)[1]
+        return upgrade_document("template:home", data, i18n, block)[1]
 
     def test_each_language_moves_with_its_node_at_every_depth(self):
         assert self.upgraded(

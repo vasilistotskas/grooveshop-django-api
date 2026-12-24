@@ -16,11 +16,14 @@ from django.utils.translation import gettext_noop
 from emails import optout
 from emails.declare import marketing_email
 from emails.gates import FeatureGate
+from emails.models import EmailLog
+from emails.status import Status
 from emails.types import MarketingBasis, RenderEnv
 from newsletter.mail import campaign_context
 from newsletter.models import NewsletterCampaign
 from product.models import Product
 from user.models import SubscriptionTopic
+lazy from newsletter import outcomes
 
 #: The products a sample shows.
 SAMPLE_PRODUCTS = 3
@@ -60,6 +63,14 @@ def _campaign(campaign: NewsletterCampaign, env: RenderEnv) -> dict[str, Any]:
             env.recipient, CAMPAIGN, language=env.language
         ),
     }
+
+
+def _refused(log: EmailLog, reported: Status) -> None:
+    outcomes.record_refusal(log, reported)
+
+
+def _may_have_left(log: EmailLog) -> bool:
+    return outcomes.may_have_left(log)
 
 
 def _sample(env: RenderEnv) -> NewsletterCampaign:
@@ -105,5 +116,7 @@ CAMPAIGN = marketing_email(
     # A campaign's send names each subscriber itself, with the subscription
     # its unsubscribe ends.
     recipients=lambda campaign: [],
+    on_refusal=_refused,
+    may_have_left=_may_have_left,
     gates=(FeatureGate(feature="newsletter", label=_("Newsletter feature")),),
 )

@@ -94,7 +94,7 @@ class TestStaticParts:
         data, i18n = self.stored()
 
         upgraded, overlay, moved = upgrade_document(
-            data, i18n, self.parts_catalogue()
+            "template:home", data, i18n, self.parts_catalogue()
         )
 
         assert upgraded["sections"]["s"] == {
@@ -120,7 +120,7 @@ class TestStaticParts:
         data, i18n = self.stored()
 
         upgraded, _, moved = upgrade_document(
-            data, i18n, self.parts_catalogue(button_version=2)
+            "template:home", data, i18n, self.parts_catalogue(button_version=2)
         )
 
         part = upgraded["sections"]["s"]["blocks"]["s-primaryButton"]
@@ -141,6 +141,7 @@ class TestStaticParts:
         data, i18n = self.stored()
 
         upgraded, overlay, _ = upgrade_document(
+            "template:home",
             data,
             i18n,
             self.parts_catalogue(button_version=2, button_translatable="/text"),
@@ -153,6 +154,7 @@ class TestStaticParts:
         # A text that only repeats the draft's stays out: the draft's part
         # is read at /text too.
         _, repeated, _ = upgrade_document(
+            "template:home",
             data,
             {"en": {"s": {"/ctaText": "Αγορά"}}},
             self.parts_catalogue(button_version=2, button_translatable="/text"),
@@ -167,7 +169,7 @@ class TestStaticParts:
         data, i18n = self.stored(section_id)
 
         upgraded, overlay, _ = upgrade_document(
-            data, i18n, self.parts_catalogue()
+            "template:home", data, i18n, self.parts_catalogue()
         )
 
         assert list(upgraded["sections"][section_id]["blocks"]) == [

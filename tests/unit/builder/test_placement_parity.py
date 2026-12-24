@@ -9,9 +9,11 @@ runs ``builderPlacementAllowed`` over. Running ``_placement_allowed`` over the
 same cases means a change to the rule on one side that the other does not make
 fails one of the two suites.
 
-A case is ``{groups, templates, document, allowed}``: the block's ``groups``
-and ``templates`` (``null``: not declared), the document key it is placed at
-the top of, and whether that is allowed.
+A case is ``{groups, templates, anchorOf, document, allowed}``: the block's
+``groups`` and ``templates`` (``null``: not declared), the pages it is the
+anchor of (left out: none), the document key it is placed at the top of, and
+whether that is allowed. An anchor goes on its page under either key:
+``page:contact`` is drawn on the contact page too.
 """
 
 from __future__ import annotations
@@ -36,7 +38,11 @@ CASES: list[dict[str, Any]] = json.loads(
 )
 
 
-def block(groups: list[str] | None, templates: list[str] | None):
+def block(
+    groups: list[str] | None,
+    templates: list[str] | None,
+    anchor_of: list[str] | None,
+):
     """A section definition that declares only where it may sit."""
     raw: dict[str, Any] = {
         "type": "probe",
@@ -53,6 +59,8 @@ def block(groups: list[str] | None, templates: list[str] | None):
         raw["groups"] = groups
     if templates is not None:
         raw["templates"] = templates
+    if anchor_of is not None:
+        raw["anchorOf"] = anchor_of
     return _parse_block(raw)
 
 
@@ -70,7 +78,7 @@ def test_the_cases_cover_the_rule():
     CASES,
     ids=lambda case: (
         f"{case['document']} groups={case['groups']} "
-        f"templates={case['templates']}"
+        f"templates={case['templates']} anchorOf={case.get('anchorOf')}"
     ),
 )
 def test_placement_agrees_with_the_editors_filter(case):
@@ -79,7 +87,9 @@ def test_placement_agrees_with_the_editors_filter(case):
     assert kind is not None, f"{document} is not a document key"
 
     allowed = _placement_allowed(
-        block(case["groups"], case["templates"]), kind, document
+        block(case["groups"], case["templates"], case.get("anchorOf")),
+        kind,
+        document,
     )
 
     assert allowed is case["allowed"]

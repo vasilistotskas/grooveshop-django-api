@@ -26,6 +26,7 @@ from product.alerts import (
     purge_unconfirmed_guest_alerts as _purge_unconfirmed_guest_alerts,
 )
 from product.alerts import request_guest_alert
+from product.catalogue import jobs as catalogue_jobs
 from product.emails import (
     ALERTS_GATE,
     LowStock,
@@ -43,7 +44,11 @@ from product.models.review import ProductReview
 from product.pricing.service import sync_product_prices
 from promotion import offer_sync
 from tenant import features as tenant_features
-from tenant.celery import dispatch_on_commit
+from tenant.celery import (
+    TenantTask,
+    dispatch_on_commit,
+    run_for_all_tenants,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -593,3 +598,51 @@ def send_review_pending_alert(
         )
     )
     return {"status": "sent" if sent else "skipped", "review_id": review.pk}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def export_catalogue(self, job_id: int) -> dict:
+    """Write the file of a catalogue export and email who asked for it.
+
+    The file is written once: a run that finds it READY (the email's own
+    retry, a redelivery) only sends the email, which carries the page's link
+    and never the file.
+    """
+    job = catalogue_jobs.claim(job_id, retrying=self.request.retries > 0)
+    if job is None:
+        return {"status": "skipped", "job_id": job_id}
+    if job.is_unfinished:
+        try:
+            job = catalogue_jobs.write_export(job)
+        except catalogue_jobs.GivenUp:
+            return {"status": "skipped", "job_id": job_id}
+        except Exception:
+            catalogue_jobs.fail(job_id)
+            logger.exception("Catalogue export %s failed", job_id)
+            raise
+    send_email("team.catalogue_file_ready", job)
+    return {"status": "success", "job_id": job_id, "products": job.done}
+
+
+@celery_app.task(base=MonitoredTask)
+def cleanup_catalogue_files() -> dict:
+    """Delete the catalogue files past their expiry and fail the jobs whose
+    worker died."""
+    return catalogue_jobs.sweep()
+
+
+# Suspended stores too: a file past its expiry holds a store's prices.
+@celery_app.task(
+    base=TenantTask, name="tenant.tasks.fanout_cleanup_catalogue_files"
+)
+def fanout_cleanup_catalogue_files():
+    return run_for_all_tenants(
+        "product.tasks.cleanup_catalogue_files", include_suspended=True
+    )

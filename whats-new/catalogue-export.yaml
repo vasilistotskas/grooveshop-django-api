@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Εξαγωγή προϊόντων σε Excel ή CSV με όλα τα στοιχεία τους
+  body: Στα Προϊόντα πατήστε «Εξαγωγή της λίστας» ή επιλέξτε προϊόντα. Το αρχείο έχει κείμενα σε κάθε γλώσσα, τιμές, απόθεμα, κατηγορίες, χαρακτηριστικά και εικόνες. Ετοιμάζεται στο παρασκήνιο, σας έρχεται email και το κατεβάζετε για 7 ημέρες.
+en:
+  title: Export products to Excel or CSV with all their details
+  body: In Products choose "Export the list", or select products first. The file has the texts in every language, prices, stock, categories, attributes and pictures. It is made in the background, an email tells you, and you can download it for 7 days.

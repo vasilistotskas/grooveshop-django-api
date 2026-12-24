@@ -138,8 +138,9 @@ Platform superusers pass every check as usual.
 
 `Product.cost_price` is hidden the same way: `ProductAdmin.get_fieldsets` adds
 it to the form only for a holder of `product.manage_cost_price` (a crafted POST
-cannot write a field the form does not have), it is in `export_exclude_fields`
-(the admin's CSV/XML export), it is excluded from the product history table
+cannot write a field the form does not have), a catalogue file has it only when
+an OWNER asks for it, and then only a holder can download it
+(`docs/catalogue-files.md`), it is excluded from the product history table
 (`COST_PRICE_FIELDS`, which the history page shows to anyone who can change the
 product), and it is in no serializer. `OrderItem.unit_cost` is `editable=False`
 and in no serializer or fieldset. An admin that reads a deferred money field

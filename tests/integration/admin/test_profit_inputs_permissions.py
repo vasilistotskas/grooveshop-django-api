@@ -21,7 +21,6 @@ from djmoney.money import Money
 
 from order.enum.expense import ExpenseCategory
 from order.models import Expense
-from product.admin.product import ProductAdmin
 from product.factories import ProductFactory
 from product.models import Product
 from product.models.product import COST_PRICE_PERMISSION
@@ -199,15 +198,6 @@ class TestCostPriceOnTheProductPage:
         user = _client(tenant, role)
 
         assert "cost_price" not in self._form_fields(user, product)
-
-    def test_the_cost_never_reaches_an_exported_file(self, tenant):
-        exported = {
-            field.name
-            for field in Product._meta.get_fields()
-            if field.name not in ProductAdmin.export_exclude_fields
-        }
-
-        assert not {"cost_price", "cost_price_currency"} & exported
 
     def test_the_cost_is_not_kept_in_the_history_the_admin_shows(self):
         history_fields = {

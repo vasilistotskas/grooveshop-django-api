@@ -1,7 +1,6 @@
 """An export of a changelist queryset reads whole rows in one query.
 
-``ProductAdmin``'s changelist loads only the columns it lists
-(``.only()``), and an admin action receives that queryset. The export
+A changelist may load only the columns it lists (``.only()``), and an admin action receives that queryset. The export
 writes every field, so it read each deferred column with a query of its
 own, per row. ``ExportActionMixin`` now clears the deferral first.
 """
@@ -15,12 +14,17 @@ from django.db import connection
 from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 
-from product.admin.product import ProductAdmin
+from admin.base import BaseModelAdmin
+from admin.export import ExportActionMixin
 from product.factories.product import ProductFactory
 from product.models.product import Product
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
+
+
+class _ExportAdmin(ExportActionMixin, BaseModelAdmin):
+    pass
 
 
 def _export_queries(rows: int) -> int:
@@ -30,7 +34,7 @@ def _export_queries(rows: int) -> int:
     request.user = UserAccountFactory(is_staff=True, is_superuser=True)
     request.session = {}
     request._messages = FallbackStorage(request)
-    model_admin = ProductAdmin(Product, AdminSite())
+    model_admin = _ExportAdmin(Product, AdminSite())
     slim = Product.objects.only("id", "sku", "price", "price_currency")
 
     with CaptureQueriesContext(connection) as captured:

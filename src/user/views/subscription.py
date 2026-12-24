@@ -341,7 +341,16 @@ class UserSubscriptionViewSet(BaseModelViewSet):
         )
 
     def perform_create(self, serializer):
-        serializer.save(user=self.request.user)
+        # Through the one writer, so a topic that needs a click gets a
+        # pending row and its confirmation mail, never an active one.
+        result = subscribe_account(
+            self.request.user,
+            serializer.validated_data["topic"],
+            language=resolve_request_language(self.request),
+        )
+        serializer.instance = result.subscription
+        if "metadata" in serializer.validated_data:
+            serializer.save()
 
     @action(detail=False, methods=["POST"])
     def bulk_update(self, request):

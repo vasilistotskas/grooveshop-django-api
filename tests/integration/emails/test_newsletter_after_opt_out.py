@@ -20,6 +20,11 @@ from emails.registry import registry
 from emails.types import Kind
 from tests.utils.concurrency import in_thread
 from tests.utils.emails import probe
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_tenant,
+    unbind_store_tenant,
+)
 from user.factories.account import UserAccountFactory
 from user.factories.subscription import (
     SubscriptionTopicFactory,
@@ -56,6 +61,14 @@ def types(monkeypatch):
     for each in (campaign, offer):
         monkeypatch.setitem(registry._types, each.key, each)
     return campaign, offer
+
+
+@pytest.fixture
+def a_store():
+    """This suite's schema is ``public``, where nobody proves an address."""
+    previous = bind_store_tenant(store_tenant("consent_store"))
+    yield
+    unbind_store_tenant(previous)
 
 
 @pytest.fixture
@@ -125,7 +138,7 @@ def test_the_form_asks_a_refused_address_again_and_the_click_lifts_it(
 
 
 def test_the_form_still_says_already_subscribed_without_a_refusal(types, topic):
-    _guest(topic)
+    _guest(topic, confirmed_at=timezone.now())
 
     result = _submit(topic)
 
@@ -416,18 +429,22 @@ def test_an_account_subscribing_is_judged_by_its_address_now(types):
 
 
 def test_a_click_lifts_the_refusal_of_the_address_the_account_has_now(
-    types, topic
+    types, topic, a_store
 ):
     user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    _stop_all("new@example.test")
     row = UserSubscriptionFactory(user=user, topic=topic, status=Status.PENDING)
     row.arm_confirmation()
     row.save()
     read_before = UserSubscription.objects.select_related("user", "topic").get(
         pk=row.pk
     )
+    # A change the account proved: an unproven one kills the link.
+    EmailAddress.objects.create(
+        user=user, email="new@example.test", verified=True
+    )
     user.email = "new@example.test"
     user.save(update_fields=["email"])
-    _stop_all("new@example.test")
 
     confirm_subscription(read_before, row.confirmation_token, ip=None)
 

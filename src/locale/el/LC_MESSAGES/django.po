@@ -341,6 +341,12 @@ msgid "%(count)d shipment(s) skipped — only parcels in 'new' state can be canc
 msgstr "%(count)d αποστολή/ές παραλείφθηκαν — μόνο δέματα σε κατάσταση 'new' μπορούν να ακυρωθούν μέσω του API της BoxNow."
 
 #, python-format
+msgid "%(count)d subscriber reads %(language)s, and there is no subject and body in it."
+msgid_plural "%(count)d subscribers read %(language)s, and there is no subject and body in it."
+msgstr[0] "%(count)d συνδρομητής διαβάζει τη γλώσσα %(language)s και δεν υπάρχει θέμα και κείμενο σε αυτή."
+msgstr[1] "%(count)d συνδρομητές διαβάζουν τη γλώσσα %(language)s και δεν υπάρχει θέμα και κείμενο σε αυτή."
+
+#, python-format
 msgid "%(count)d subscriptions were deactivated."
 msgstr "%(count)d συνδρομές απενεργοποιήθηκαν."
 
@@ -578,6 +584,14 @@ msgstr "Διαχείριση %(name)s"
 #, python-format
 msgid "%(name)s is not declared in the schedule."
 msgstr "Το %(name)s δεν υπάρχει στο πρόγραμμα."
+
+#, python-format
+msgid "%(name)s is not for sale, so the message leaves it out."
+msgstr "Το %(name)s δεν διατίθεται προς πώληση, οπότε το μήνυμα το παραλείπει."
+
+#, python-format
+msgid "%(name)s is sold out, and the message still shows it."
+msgstr "Το %(name)s έχει εξαντληθεί και το μήνυμα εξακολουθεί να το δείχνει."
 
 #, python-format
 msgid "%(name)s: %(requested)s unit(s) cannot be refunded, %(sold)s were sold and %(paid)s already paid back."
@@ -1228,6 +1242,9 @@ msgstr "Η διαδρομή του καταστήματος δεν μπορεί 
 
 msgid "A storefront path cannot start with a locale prefix."
 msgstr "Η διαδρομή του καταστήματος δεν μπορεί να ξεκινά με πρόθεμα γλώσσας."
+
+msgid "A subscription keeps its topic. Subscribe to the other one."
+msgstr "Μια συνδρομή κρατά το θέμα της. Εγγραφείτε στο άλλο θέμα."
 
 msgid "A subscription topic with this slug already exists."
 msgstr "Υπάρχει ήδη θέμα εγγραφής με αυτό το slug."
@@ -2566,6 +2583,9 @@ msgstr "Πίσω στη σύνδεση"
 msgid "Back to product"
 msgstr "Επιστροφή στο προϊόν"
 
+msgid "Back to the campaign"
+msgstr "Επιστροφή στην καμπάνια"
+
 msgid "Back to the default text."
 msgstr "Το κείμενο επανήλθε στο αρχικό."
 
@@ -2616,6 +2636,9 @@ msgstr "Πριν"
 
 msgid "Before the first reminder, the store sends you an email that tells you of this consent and has a link for withdrawing it at once. It is not sent if you have already confirmed a newsletter subscription with the same address."
 msgstr "Πριν από την πρώτη υπενθύμιση, το κατάστημα σας στέλνει ένα email που σας ενημερώνει για τη συγκατάθεση αυτή και έχει σύνδεσμο για να την ανακαλέσετε αμέσως. Δεν αποστέλλεται αν έχετε ήδη επιβεβαιώσει εγγραφή στο newsletter με την ίδια διεύθυνση."
+
+msgid "Before this campaign can be sent"
+msgstr "Πριν μπορέσει να σταλεί η καμπάνια"
 
 msgid "Benefit"
 msgstr "Όφελος"
@@ -3052,6 +3075,9 @@ msgstr "Το εταιρικό προφίλ τέθηκε σε αναστολή."
 
 msgid "Businesses"
 msgstr "Επιχειρήσεις"
+
+msgid "Button"
+msgstr "Κουμπί"
 
 msgid "Button link"
 msgstr "Σύνδεσμος κουμπιού"
@@ -12343,6 +12369,9 @@ msgstr "Εκκρεμεί σάρωση"
 msgid "Pending submission"
 msgstr "Σε αναμονή υποβολής"
 
+msgid "People were added to this topic without asking, so it cannot become a marketing one. Make a new topic."
+msgstr "Σε αυτό το θέμα προστέθηκαν άνθρωποι χωρίς να ερωτηθούν, οπότε δεν μπορεί να γίνει θέμα marketing. Δημιουργήστε νέο θέμα."
+
 msgid "Per-customer Usage Limit"
 msgstr "Όριο χρήσης ανά πελάτη"
 
@@ -12772,6 +12801,9 @@ msgstr "Πατήστε «Δημιουργία δέματος BoxNow τώρα» �
 
 msgid "Preview"
 msgstr "Προεπισκόπηση"
+
+msgid "Preview and test"
+msgstr "Προεπισκόπηση και δοκιμή"
 
 msgid "Preview link"
 msgstr "Σύνδεσμος προεπισκόπησης"
@@ -15064,6 +15096,9 @@ msgstr "Αποστολή δοκιμής"
 msgid "Send test goes only to the email address of your own account, in the language and with the data chosen above, and is marked as a test in the log."
 msgstr "Η αποστολή δοκιμής γίνεται μόνο στη διεύθυνση email του δικού σας λογαριασμού, στη γλώσσα και με τα δεδομένα που επιλέξατε παραπάνω, και σημειώνεται ως δοκιμή στο αρχείο."
 
+msgid "Send test goes only to the email address of your own account, in the language shown, and is marked as a test in the log."
+msgstr "Η αποστολή δοκιμής γίνεται μόνο στη διεύθυνση email του δικού σας λογαριασμού, στη γλώσσα που βλέπετε, και σημειώνεται ως δοκιμή στο αρχείο."
+
 msgid "Send the link"
 msgstr "Αποστολή συνδέσμου"
 
@@ -15776,6 +15811,9 @@ msgstr "Ορισμένες σελίδες του καταστήματος δεί
 
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά δεν έχουν καταχωριστεί: προϊόντα που πουλήθηκαν χωρίς τιμή κόστους ή πληρωμές με κάρτα των οποίων ο πάροχος δεν έχει αναφέρει προμήθεια. Παραλείπονται, δεν θεωρούνται ποτέ δωρεάν, οπότε το κέρδος που εμφανίζεται είναι μεγαλύτερο από το πραγματικό μέχρι να συμπληρωθούν και τα δύο μεγέθη κάλυψης."
+
+msgid "Some subscribers of this topic never confirmed, so confirmation stays on."
+msgstr "Κάποιοι συνδρομητές αυτού του θέματος δεν έχουν επιβεβαιώσει, οπότε η επιβεβαίωση μένει ενεργή."
 
 #, python-format
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
@@ -17433,6 +17471,14 @@ msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "Τα προωθητικά email που στέλνει αυτό το κατάστημα, με ένδειξη αν η διεύθυνση του λογαριασμού σας τα λαμβάνει ακόμη."
 
+#, python-format
+msgid "The message in %(language)s cannot be built. Tell us if it stays so."
+msgstr "Το μήνυμα στη γλώσσα %(language)s δεν μπορεί να δημιουργηθεί. Ενημερώστε μας αν συνεχιστεί."
+
+#, python-format
+msgid "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten the body."
+msgstr "Το μήνυμα στη γλώσσα %(language)s ξεπερνά τα 102 KB: το Gmail το κόβει εκεί. Μικρύνετε το κείμενο."
+
 msgid "The message that came with that code."
 msgstr "Το μήνυμα που συνόδευε αυτόν τον κωδικό."
 
@@ -17995,6 +18041,9 @@ msgstr "Το κατάστημα δεν χρησιμοποιεί αυτή τη σ
 msgid "The store has appointed a data protection officer, whom you can reach at: %(contact)s"
 msgstr "Το κατάστημα έχει ορίσει υπεύθυνο προστασίας δεδομένων, με τον οποίο μπορείτε να επικοινωνείτε στα εξής στοιχεία: %(contact)s"
 
+msgid "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
+msgstr "Το κατάστημα δεν έχει ακόμη δικό του domain αποστολής. Μπορείτε να γράψετε και να δοκιμάσετε την καμπάνια· για να τη στείλετε, ζητήστε μας να ρυθμίσουμε το domain σας."
+
 msgid "The store in the platform admin"
 msgstr "Το κατάστημα στο admin της πλατφόρμας"
 
@@ -18004,6 +18053,10 @@ msgstr "Η γραμμή του καταστήματος στις υπόλοιπ�
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "Το κατάστημα δημιουργήθηκε, αλλά οι παρακάτω προεπιλογές δεν αρχικοποιήθηκαν: %(steps)s. Είναι λειτουργικό, αλλά ελέγξτε το log του server — ένα ευρετήριο Meilisearch που λείπει κάνει ΚΑΘΕ αναζήτηση σε αυτό το κατάστημα να επιστρέφει σφάλμα μέχρι να το επιδιορθώσει ο νυχτερινός συγχρονισμός."
+
+#, python-format
+msgid "The store's legal details are incomplete (%(fields)s): every newsletter must name the sender."
+msgstr "Τα νομικά στοιχεία του καταστήματος είναι ελλιπή (%(fields)s): κάθε newsletter πρέπει να αναφέρει τον αποστολέα."
 
 msgid "The store's own"
 msgstr "Του ίδιου του καταστήματος"
@@ -18077,6 +18130,9 @@ msgstr "Η δοκιμή που στέλνει ένα μέλος της ομάδ�
 
 msgid "The test email could not be sent. The email log has the reason."
 msgstr "Το δοκιμαστικό email δεν στάλθηκε. Ο λόγος αναγράφεται στο αρχείο email."
+
+msgid "The test email could not be sent. Try again, and tell us if it keeps failing."
+msgstr "Το δοκιμαστικό email δεν στάλθηκε. Δοκιμάστε ξανά και ενημερώστε μας αν συνεχίσει να αποτυγχάνει."
 
 #, python-format
 msgid "The test to %(address)s could not be sent. The email log has the reason; try again later."
@@ -18208,8 +18264,15 @@ msgstr "Δεν υπάρχει ακόμη αυτοματοποιημένο καν
 msgid "There is no pending refund of this order to retry."
 msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επιστροφή προς επανάληψη."
 
+msgid "There is no saved subject and body in this language."
+msgstr "Δεν υπάρχει αποθηκευμένο θέμα και κείμενο σε αυτή τη γλώσσα."
+
 msgid "There is no store here."
 msgstr "Δεν υπάρχει κατάστημα εδώ."
+
+#, python-format
+msgid "There is no subject and body in %(language)s, the store's main language."
+msgstr "Δεν υπάρχει θέμα και κείμενο στη γλώσσα %(language)s, την κύρια γλώσσα του καταστήματος."
 
 msgid "There is no such action."
 msgstr "Δεν υπάρχει τέτοια ενέργεια."
@@ -20593,6 +20656,9 @@ msgstr "Χωρίς κατηγορία"
 msgid "Working hours"
 msgstr "Ωράριο λειτουργίας"
 
+msgid "Worth checking"
+msgstr "Αξίζει να ελέγξετε"
+
 msgid "Write a review"
 msgstr "Γράψτε κριτική"
 
@@ -21992,9 +22058,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "B2B"
 #~ msgstr "B2B"
-
-#~ msgid "Back to Admin"
-#~ msgstr "Επιστροφή στο Admin"
 
 #~ msgid "Background image"
 #~ msgstr "Εικόνα φόντου"

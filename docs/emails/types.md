@@ -78,8 +78,8 @@ module (`autodiscover_modules`), then freezes the registry.
   submitter.
 - `by_topic`: marketing with basis `consent` whose consent is a topic
   subscription. Its unsubscribe ends that subscription and records no opt-out,
-  and the account page offers no switch for it (see Marketing sent by topic in
-  [`sending.md`](sending.md)).
+  and the account page offers no switch for it (see
+  [`topics.md`](topics.md)).
 - `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
   of, for a mail to customers that is not marketing itself but tells of the
   consent to that type (`cart.reminder_consent_notice`): it gets that type's
@@ -203,8 +203,7 @@ so neither the body nor the cost tells a known address from a new one. What the
 address's owner learns arrives by email: a new, expired-pending, unsubscribed or
 bounced address gets `newsletter.confirmation`; an address that is already
 ACTIVE gets `newsletter.already_subscribed`, unless an opt-out stops the mail
-sent by topic to it: then it is asked to confirm again (see Marketing sent by
-topic in [`sending.md`](sending.md)). An account row's notice carries the
+sent by topic to it: then it is asked to confirm again (see [`topics.md`](topics.md)). An account row's notice carries the
 link to `/account/subscriptions/`, except on a store with customer accounts off,
 where no account has that page. A guest row's carries no link: the mail
 says the address IS subscribed, so it offers no unsubscribe; the copy points

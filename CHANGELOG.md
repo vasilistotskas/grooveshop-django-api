@@ -3,6 +3,82 @@
 
 
 
+## v3.342.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(newsletter): a new campaign product saves, and the campaign page survives a message it cannot build ([`264af1d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/264af1d877697ff06f199e4e489df3d293a00727))
+
+* fix(newsletter): the sort order migrations follow main's ([`264af1d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/264af1d877697ff06f199e4e489df3d293a00727))
+
+* fix(newsletter): no subscription without its click, and an opt-out honoured in the widest sense (#1323) ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+* fix(newsletter): no subscription without its click, and stop-all covers the account's address today ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+* fix(newsletter): a merge keeps an unsubscribe, and the consent states are written down ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+* fix(newsletter): a repeated refusal, an unproven address and a topic edit never make someone mailable ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+* fix(newsletter): no confirmation goes unasked to an address that refused ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+* fix(user): gift cards in the personal data export and in account erasure (#1322) ([`3ac5649`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac56491a552ee469ffc0b68811c4a4b6d233b1f))
+
+* fix(user): list gift card purchases in the personal data export ([`3ac5649`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac56491a552ee469ffc0b68811c4a4b6d233b1f))
+
+* fix(user): erasure clears the buyer's details from gift card purchases made as a guest
+
+Purchases made with a verified address of the account are the subject's, and a paid purchase also loses whom the card was for. ([`3ac5649`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac56491a552ee469ffc0b68811c4a4b6d233b1f))
+
+* fix(giftcard): erasure keeps the address of a card bought for somebody else
+
+Every card issued to the account lost its recipient, the ones it bought for others too, so a scheduled one was never sent. ([`3ac5649`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac56491a552ee469ffc0b68811c4a4b6d233b1f))
+
+* fix(giftcard): erasure clears the buyer from their own cards and canceled purchases
+
+Cards bought for oneself as a guest or with an old address kept it; a canceled purchase kept the recipient; a payment landing during the erasure was not waited for; an erased buyer could still be sent a receipt. ([`3ac5649`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac56491a552ee469ffc0b68811c4a4b6d233b1f))
+
+* fix(agent): a proposal stores and shows exactly what approving writes
+
+Texts are stored as a save would store them, an unknown or empty text is refused, and the approval page shows the changed parts of a long text, the addresses it adds or removes, hidden characters, cleared values, both cover images and why an approval would be refused. ([`3152449`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31524491d1c834cfc4dd6d3b7cac22ee2d1841a0))
+
+* fix(agent): the approval page reads line breaks and addresses as they are
+
+A change of line breaks alone is shown, "(empty)" only for an empty text; an address is shown as a browser would read it, its host encoded with UTS 46; a text that normalising makes too long is refused. ([`3152449`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31524491d1c834cfc4dd6d3b7cac22ee2d1841a0))
+
+* fix(agent): approving writes only the texts it names, and the page shows line breaks
+
+A change of one text no longer saves the whole translation row, which normalised its other columns again. The approval page marks line breaks in a short text, names a nested refusal by its labels, compares a text of many repeated parts at once and opens a stored input of an older shape. ([`3152449`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31524491d1c834cfc4dd6d3b7cac22ee2d1841a0))
+
+* fix(agent): a proposed level is compared and named ([`3152449`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31524491d1c834cfc4dd6d3b7cac22ee2d1841a0))
+
+### Documentation
+
+* docs(newsletter): what a rollback does to links already sent ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+### Features
+
+* feat(newsletter): write a campaign in the admin, preview it and test it (#1324) ([`264af1d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/264af1d877697ff06f199e4e489df3d293a00727))
+
+* feat(newsletter): write a campaign in the admin, preview it and test it
+
+* wip(newsletter): sortable inline save test ([`264af1d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/264af1d877697ff06f199e4e489df3d293a00727))
+
+* feat(agent): an AI app proposes a change to a published blog post (#1301) ([`3152449`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31524491d1c834cfc4dd6d3b7cac22ee2d1841a0))
+
+* feat(agent): an AI app proposes a change to a published blog post
+
+update_published_post is the first tier B action. Texts per language are now a bounded input tier B and C actions can store, the registry refuses a proposed field of a type it cannot check, and the approval page shows each value beside the one it replaces. ([`3152449`](https://github.com/vasilistotskas/grooveshop-django-api/commit/31524491d1c834cfc4dd6d3b7cac22ee2d1841a0))
+
+### Refactoring
+
+* refactor(newsletter): the guest rows' merge has its own module ([`88d936c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88d936c8e872a08f7534b108188f31cae0219a8c))
+
+### Testing
+
+* test(user): the erasure detector follows an app's privacy helpers
+
+The gift card querysets moved to giftcard.privacy, where it did not look. ([`3ac5649`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac56491a552ee469ffc0b68811c4a4b6d233b1f))
+
 ## v3.341.0 (2026-12-24)
 
 ### Bug fixes

@@ -413,6 +413,12 @@ REGISTRY: dict[str, Scrub | Delete] = {
         },
     ),
     "giftcard.GiftCardTransaction": _scrub_all(description=Kind.TEXT),
+    "giftcard.GiftCardWithdrawal": _scrub_all(
+        full_name=Kind.FULL_NAME,
+        email=Kind.EMAIL,
+        reason=Kind.FREE_TEXT,
+        staff_note=Kind.FREE_TEXT,
+    ),
     "promotion.PromotionCode": Scrub(
         user_fk="assigned_to",
         where=Q(assigned_to__isnull=False) | ~Q(assigned_to_email=""),

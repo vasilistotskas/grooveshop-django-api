@@ -27,6 +27,15 @@ lines, status and date, its name and email become the placeholders, its reason
 is emptied and staff's note is redacted. `tests/unit/user/test_erasure_covers_every_order_personal_field.py`
 holds `PERSONAL_FIELDS` to the staging anonymiser's list.
 
+## Gift card withdrawal statements
+
+A statement about a gift card purchase (`GiftCardWithdrawal`: name, email,
+reason, staff's note) is the buyer's. The export lists the statements of the
+purchases the subject bought (`gift_card_withdrawals`); erasure replaces the
+name and email with the placeholders, empties the reason and the note, and
+stamps the statement, which then takes no new note. What is owed on it stays
+visible to staff. `src/giftcard/privacy.py` does both.
+
 ## Whose orders
 
 `_subject_orders` in `src/user/services/gdpr.py` is the one queryset the

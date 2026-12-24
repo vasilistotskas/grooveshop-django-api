@@ -186,19 +186,36 @@ def _problems(
     return errors
 
 
+def _looping(graph: _Graph) -> list[str]:
+    """The sources of *graph* that send a visitor round in a loop."""
+    return [
+        source
+        for source in graph.redirects
+        if any(
+            graph.loops(landing)
+            for landing in landings(
+                graph.redirects, source, served=graph.served
+            )
+        )
+    ]
+
+
 def plan(
     existing: Mapping[str, str],
     added: Mapping[str, str],
     *,
     temporary: Collection[str],
     served: Collection[str],
+    looping: Collection[str],
 ) -> Plan:
     """Check *added* beside the *existing* active redirects (both source to
     target; no source in both). *temporary* are the sources of either that
-    are temporary, *served* the language prefixes the store has.
+    are temporary, *served* the language prefixes the store has, *looping*
+    the sources that loop before this write.
 
     With nothing added, *existing* is what a removal leaves, which is
-    refused only if it loops."""
+    refused only if it makes a loop. One that was there before is no reason
+    to refuse: with two of them, neither could be taken away first."""
     combined = {**existing, **added}
     graph = _Graph(combined, temporary=temporary, served=served)
     changed = {source: source for source in added}
@@ -231,17 +248,16 @@ def plan(
             )
     # Taking a redirect away can close a loop: one that was answering an
     # address under a language no longer does.
-    if not errors:
-        for source in after.redirects:
-            if any(
-                after.loops(landing)
-                for landing in landings(after.redirects, source, served=served)
-            ):
-                errors[next(iter(added), source)] = gettext(
-                    "%(source)s would then send visitors round in a loop. "
-                    "Change or switch off %(source)s first."
-                ) % {"source": source}
-                break
+    if not errors and (
+        source := next(
+            (source for source in _looping(after) if source not in looping),
+            None,
+        )
+    ):
+        errors[next(iter(added), source)] = gettext(
+            "%(source)s would then send visitors round in a loop. "
+            "Change or switch off %(source)s first."
+        ) % {"source": source}
     return Plan(errors=errors, moved=moved)
 
 
@@ -265,6 +281,22 @@ def lock() -> None:
         )
 
 
+def looping_redirects() -> list[str]:
+    """The old addresses whose active redirect sends visitors round in a
+    loop, in the languages the bound store serves now.
+
+    No write here makes one. A change of the store's languages can: it
+    changes which addresses a redirect answers and where it leads."""
+    active = Redirect.objects.filter(is_active=True).order_by("from_path")
+    return _looping(
+        _Graph(
+            dict(active.values_list("from_path", "to_path")),
+            temporary=(),
+            served=served_prefixes(),
+        )
+    )
+
+
 def plan_rows(rows: list[Redirect]) -> Plan:
     """``plan`` for *rows*, new or edited, beside the other active ones."""
     others = Redirect.objects.filter(is_active=True).exclude(
@@ -282,7 +314,13 @@ def plan_rows(rows: list[Redirect]) -> Plan:
     temporary.update(
         row.from_path for row in rows if row.is_active and not row.permanent
     )
-    return plan(existing, added, temporary=temporary, served=served_prefixes())
+    return plan(
+        existing,
+        added,
+        temporary=temporary,
+        served=served_prefixes(),
+        looping=looping_redirects(),
+    )
 
 
 def over_the_limit(adding: int) -> str | None:

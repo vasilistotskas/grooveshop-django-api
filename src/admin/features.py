@@ -152,6 +152,7 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
             "giftcard.GiftCard",
             "giftcard.GiftCardPurchase",
             "giftcard.GiftCardTransaction",
+            "giftcard.GiftCardWithdrawal",
         )
     ),
     "wholesale": Surfaces(

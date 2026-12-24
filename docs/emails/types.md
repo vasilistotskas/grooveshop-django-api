@@ -145,13 +145,16 @@ ops alert `ops.review_pending` is under Operational alerts below):
 | `product.alert_confirmation` | a guest's pending `ProductAlert` (its confirmation link) | customer, transactional (it answers the request just made); `FeatureGate("product_alerts")` |
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
 
-Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on all):
+Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the first
+three; a withdrawal is answered whether or not the store still sells cards):
 
 | Key | About | Requirement |
 |---|---|---|
 | `giftcard.delivery` | the `GiftCard`, to its recipient | required |
 | `giftcard.purchase_receipt` | the `GiftCardPurchase`, to the buyer | required |
 | `giftcard.expiry_reminder` | the `GiftCard`, to its recipient | switchable |
+| `giftcard.withdrawal_received` | the `GiftCardWithdrawal`, to the buyer: the acknowledgement of their statement | required |
+| `team.giftcard_withdrawal_received` | a `GiftCardWithdrawalAlert` (the statement, what is owed, whether the store was told before) | store staff |
 
 Declared in `src/b2b/emails.py` (`FeatureGate("wholesale")` on all):
 
@@ -256,14 +259,14 @@ the order note, whatever the switch says.
 | `ops.overcharged` | an `Overcharged` (order, the payment that tipped it, the excess) | `src/order/emails/ops.py` | |
 | `ops.refund_failed` | a `RefundFailed` | `src/order/emails/ops.py` | |
 | `ops.builder_schedule_failed` | a `ScheduleFailed` (a failed scheduled page publish) | `src/builder/emails.py` | |
-| `ops.gift_card_reversal` | a `GiftCardReversal` (the purchase, and what was already spent, or none when only disputed) | `src/giftcard/emails.py` | none |
+| `ops.gift_card_reversal` | a `GiftCardReversal` (the purchase, what went wrong with its payment and the amount that names) | `src/giftcard/emails.py` | none |
 | `ops.review_pending` | a `PendingReview` (the review and its product's name as queued) | `src/product/emails.py` | `FeatureGate("product_reviews")` |
 | `ops.comment_pending` | a `PendingComment` (the comment and its post's title as queued) | `src/blog/emails.py` | `FeatureGate("blog_comments")` |
 
 `ops.gift_card_reversal` is not behind the gift cards feature, unlike the
 other gift card mail: a store that switched the feature off can still have a
 sold card whose payment is reversed or disputed, and that alert must not
-vanish. The two outcomes share one type, one switch and one template (the
+vanish. The outcomes share one type, one switch and one template (the
 headline is chosen in the builder, under the recipient's language).
 
 A task treats a skip by what it protects. The stale digest claims its rows

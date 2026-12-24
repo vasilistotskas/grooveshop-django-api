@@ -1229,6 +1229,9 @@ msgstr "Η διαδρομή του καταστήματος δεν μπορεί 
 msgid "A storefront path cannot start with a locale prefix."
 msgstr "Η διαδρομή του καταστήματος δεν μπορεί να ξεκινά με πρόθεμα γλώσσας."
 
+msgid "A subscription keeps its topic. Subscribe to the other one."
+msgstr "Μια συνδρομή κρατά το θέμα της. Εγγραφείτε στο άλλο θέμα."
+
 msgid "A subscription topic with this slug already exists."
 msgstr "Υπάρχει ήδη θέμα εγγραφής με αυτό το slug."
 
@@ -12316,6 +12319,9 @@ msgstr "Εκκρεμεί σάρωση"
 msgid "Pending submission"
 msgstr "Σε αναμονή υποβολής"
 
+msgid "People were added to this topic without asking, so it cannot become a marketing one. Make a new topic."
+msgstr "Σε αυτό το θέμα προστέθηκαν άνθρωποι χωρίς να ερωτηθούν, οπότε δεν μπορεί να γίνει θέμα marketing. Δημιουργήστε νέο θέμα."
+
 msgid "Per-customer Usage Limit"
 msgstr "Όριο χρήσης ανά πελάτη"
 
@@ -15712,6 +15718,9 @@ msgstr "Ορισμένες σελίδες του καταστήματος δεί
 
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά δεν έχουν καταχωριστεί: προϊόντα που πουλήθηκαν χωρίς τιμή κόστους ή πληρωμές με κάρτα των οποίων ο πάροχος δεν έχει αναφέρει προμήθεια. Παραλείπονται, δεν θεωρούνται ποτέ δωρεάν, οπότε το κέρδος που εμφανίζεται είναι μεγαλύτερο από το πραγματικό μέχρι να συμπληρωθούν και τα δύο μεγέθη κάλυψης."
+
+msgid "Some subscribers of this topic never confirmed, so confirmation stays on."
+msgstr "Κάποιοι συνδρομητές αυτού του θέματος δεν έχουν επιβεβαιώσει, οπότε η επιβεβαίωση μένει ενεργή."
 
 #, python-format
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."

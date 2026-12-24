@@ -256,6 +256,12 @@ def _carry(
                     created_at=refused.created_at
                 )
                 continue
+            # Of two refusals the later date stands: nothing sent before it
+            # may lift the carried one.
+            if refused.created_at > row.created_at:
+                EmailOptOut.objects.filter(pk=row.pk).update(
+                    created_at=refused.created_at
+                )
             both_allow = set(row.except_types) & set(refused.except_types)
             if both_allow != set(row.except_types):
                 _set_except_types(row, both_allow)
@@ -350,14 +356,35 @@ def unsubscribe_from_all_marketing(
     of a valid token: every marketing type is opted out, every topic
     subscription of the mailbox ends, a guest's and a pending one included,
     and an account's flag is set, together. So do the rows the token names
-    itself (``_named_by``), whatever address they write to now.
+    itself (``_named_by``), whatever address they write to now, and the
+    address the account behind them has today is opted out too: the person
+    asked the store to stop, not one spelling of where it reaches them.
     """
     with transaction.atomic():
-        opt_out_of_marketing(
-            claims.address_hash,
-            account_pk=claims.account_pk,
-            source=source,
+        # The accounts behind the mail: the token's, and those its own rows
+        # belong to now, ended ones included. Locked before any opt-out.
+        everything = UserSubscription.objects.all()
+        owner_pks = set(
+            everything.filter(
+                pk__in=_named_by(everything, claims), user__isnull=False
+            ).values_list("user_id", flat=True)
         )
+        if claims.account_pk is not None:
+            owner_pks.add(claims.account_pk)
+        owners = list(
+            UserAccount.objects.select_for_update(no_key=True)
+            .filter(pk__in=owner_pks)
+            .order_by("pk")
+        )
+        refused = {(claims.address_hash, claims.account_pk)} | {
+            (optout.address_hash(owner.email), owner.pk) for owner in owners
+        }
+        # Sorted, so that two requests naming the same addresses wait for
+        # each other instead of deadlocking.
+        for hashed, account_pk in sorted(
+            refused, key=lambda each: (each[0], each[1] or 0)
+        ):
+            opt_out_of_marketing(hashed, account_pk=account_pk, source=source)
         live = UserSubscription.objects.filter(status__in=_LIVE)
         _end(
             [
@@ -365,6 +392,44 @@ def unsubscribe_from_all_marketing(
                 *_of_mailbox(live, claims.address_hash),
             ]
         )
+
+
+def needs_asking(subscription: UserSubscription, address: str) -> bool:
+    """Whether an ACTIVE row must be confirmed before it counts: an opt-out
+    stops its mail, or its topic needs a click it never got."""
+    return subscription.status == Status.ACTIVE and (
+        _refused(subscription.topic, address)
+        or (
+            subscription.topic.requires_confirmation
+            and subscription.confirmed_at is None
+        )
+    )
+
+
+def ask_again_at_new_address(account_pk: int) -> None:
+    """An account's address moved to one nobody proved: what a click at the
+    old one consented to, or was about to, is asked again at the new one, and
+    the links already sent die. In the transaction of that change."""
+    rows = (
+        UserSubscription.objects.select_for_update(of=("self",))
+        .select_related("topic")
+        .filter(
+            models.Q(status=Status.PENDING)
+            | models.Q(status=Status.ACTIVE, topic__requires_confirmation=True),
+            user_id=account_pk,
+        )
+        .order_by("pk")
+    )
+    address = UserAccount.objects.values_list("email", flat=True).get(
+        pk=account_pk
+    )
+    for row in rows:
+        row.arm_confirmation()
+        row.save()
+        # A mail nobody asked for, whose click would lift the refusal: none
+        # goes to an address that refused this topic's mail.
+        if not _refused(row.topic, address):
+            dispatch_confirmation(row)
 
 
 @dataclass(frozen=True)
@@ -536,8 +601,8 @@ def subscribe_account(
             )
         )
         if not created:
-            if subscription.status == Status.ACTIVE and not _refused(
-                topic, address
+            if subscription.status == Status.ACTIVE and not needs_asking(
+                subscription, address
             ):
                 return SubscribeResult(
                     subscription, SubscribeOutcome.ALREADY_ACTIVE, False
@@ -559,8 +624,11 @@ def subscribe_account(
 
         subscription.status = Status.ACTIVE
         subscription.unsubscribed_at = None
+        # A click of an earlier time is no click for this sign-up.
+        subscription.confirmed_at = None
+        subscription.confirmed_ip = None
         subscription.save()
-        _lift_topic_refusal(subscription, address)
+        _lift_topic_refusal(subscription, address, asked_at=timezone.now())
         return SubscribeResult(
             subscription, SubscribeOutcome.SUBSCRIBED, created
         )
@@ -585,9 +653,13 @@ def _refused(topic: SubscriptionTopic, address: str) -> bool:
     return bool(_refused_types(topic, address))
 
 
-def _lift_topic_refusal(subscription: UserSubscription, address: str) -> None:
-    """A consent given by *subscription* after an opt-out of *address* lifts
-    it for the types sent by topic, and for no other: the later choice wins.
+def _lift_topic_refusal(
+    subscription: UserSubscription, address: str, *, asked_at: datetime
+) -> None:
+    """A consent given by *subscription*, asked for at *asked_at*, lifts an
+    opt-out of *address* recorded before that, for the types sent by topic
+    and for no other: the later choice wins. A link sent before the refusal
+    lifts nothing.
 
     The refusal is kept per type, so lifting it would free every other topic
     the mailbox was on too: those subscriptions end here, all but the account
@@ -595,6 +667,15 @@ def _lift_topic_refusal(subscription: UserSubscription, address: str) -> None:
     """
     refused = _refused_types(subscription.topic, address)
     if not refused:
+        return
+    refusals = EmailOptOut.objects.filter(
+        address_hash=optout.address_hash(address)
+    )
+    if any(
+        row.created_at >= asked_at and optout.stops(row, email_type)
+        for row in refusals
+        for email_type in refused
+    ):
         return
     others = (
         UserSubscription.objects.filter(status=Status.ACTIVE)
@@ -640,8 +721,9 @@ def confirm_subscription(
         except UserSubscription.DoesNotExist:
             return ConfirmOutcome.INVALID
         outcome = subscription.confirm(token, ip=ip)
-        if outcome == ConfirmOutcome.CONFIRMED:
-            _lift_topic_refusal(subscription, address)
+        sent_at = subscription.confirmation_sent_at
+        if outcome == ConfirmOutcome.CONFIRMED and sent_at is not None:
+            _lift_topic_refusal(subscription, address, asked_at=sent_at)
     return outcome
 
 
@@ -658,11 +740,10 @@ def _resolve_submission(
     cooldown when it asks for a mail; ``None`` when a mail already went
     out inside the cooldown. The caller holds the row's lock."""
     match subscription.status:
-        case Status.ACTIVE if _refused(
-            subscription.topic, subscription.recipient_email
+        case Status.ACTIVE if needs_asking(
+            subscription, subscription.recipient_email
         ):
-            # An opt-out stops the mail, so "already subscribed" would be
-            # untrue: ask again, and the click lifts it.
+            # "Already subscribed" would be untrue: ask again.
             if not _cooldown_over(subscription.confirmation_sent_at):
                 return None
         case Status.ACTIVE:
@@ -781,14 +862,15 @@ def holds_active_newsletter_subscription(
     about their own data. An address that is not theirs answers False
     exactly as an unsubscribed one does.
     """
+    row = UserSubscription.objects.filter(
+        user=user, topic=topic, status=Status.ACTIVE
+    ).first()
     return (
-        EmailAddress.objects.filter(
+        row is not None
+        and not needs_asking(row, user.email)
+        and EmailAddress.objects.filter(
             user=user, email__same_mailbox=email, verified=True
         ).exists()
-        and UserSubscription.objects.filter(
-            user=user, topic=topic, status=Status.ACTIVE
-        ).exists()
-        and not _refused(topic, user.email)
     )
 
 
@@ -862,42 +944,3 @@ def ensure_default_newsletter_topic() -> SubscriptionTopic | None:
             topic.description = fields["description"]
         topic.save()
     return topic
-
-
-def claim_guest_subscriptions(user: UserAccount, email: str) -> int:
-    """Attach the guest subscriptions made with ``email`` to ``user``.
-
-    Call ONLY once ``email`` is a verified address of ``user``: a guest
-    row carries its subscriber's consent record, and an unverified
-    address may belong to someone else. Where the account already has a
-    row for the same topic, the ACTIVE one wins and the other is
-    deleted (neither active: the account's own row stays).
-
-    Returns the number of guest rows attached.
-    """
-    active = UserSubscription.SubscriptionStatus.ACTIVE
-    claimed = 0
-    with transaction.atomic():
-        guests = UserSubscription.objects.select_for_update().filter(
-            user__isnull=True, email__same_mailbox=email
-        )
-        for guest in guests:
-            existing = (
-                UserSubscription.objects.select_for_update()
-                .filter(user=user, topic_id=guest.topic_id)
-                .first()
-            )
-            if existing is not None:
-                if guest.status == active and existing.status != active:
-                    existing.delete()
-                else:
-                    guest.delete()
-                    continue
-            guest.user = user
-            guest.save(update_fields=["user", "updated_at"])
-            claimed += 1
-    if claimed:
-        logger.info(
-            "Claimed %s guest subscription(s) for user %s", claimed, user.pk
-        )
-    return claimed

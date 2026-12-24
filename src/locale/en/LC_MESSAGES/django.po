@@ -1224,6 +1224,9 @@ msgstr "A storefront path cannot contain whitespace."
 msgid "A storefront path cannot start with a locale prefix."
 msgstr "A storefront path cannot start with a locale prefix."
 
+msgid "A subscription keeps its topic. Subscribe to the other one."
+msgstr "A subscription keeps its topic. Subscribe to the other one."
+
 msgid "A subscription topic with this slug already exists."
 msgstr "A subscription topic with this slug already exists."
 
@@ -12307,6 +12310,9 @@ msgstr "Pending scan"
 msgid "Pending submission"
 msgstr "Pending submission"
 
+msgid "People were added to this topic without asking, so it cannot become a marketing one. Make a new topic."
+msgstr "People were added to this topic without asking, so it cannot become a marketing one. Make a new topic."
+
 msgid "Per-customer Usage Limit"
 msgstr "Per-customer Usage Limit"
 
@@ -15704,6 +15710,9 @@ msgstr "Some of the store's pages show YouTube videos, through YouTube API Servi
 
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
+
+msgid "Some subscribers of this topic never confirmed, so confirmation stays on."
+msgstr "Some subscribers of this topic never confirmed, so confirmation stays on."
 
 #, python-format
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."

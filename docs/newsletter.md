@@ -2,8 +2,13 @@
 
 What a store writes to the confirmed subscribers of one topic. The store
 writes it in each language; nothing sends it yet. The model and the mail are
-in `src/newsletter/`; subscriptions, opt-outs and unsubscribe links are in
-[`docs/emails/sending.md`](emails/sending.md) (Marketing sent by topic).
+in `src/newsletter/`; subscriptions, consent and topic unsubscribe links are in
+[`docs/emails/topics.md`](emails/topics.md).
+
+**Rolling back.** A link in a mail already sent is answered by the running
+release. Rolling the API back to one that does not know `newsletter.campaign`
+answers those links `400`, so a release that has sent campaigns is fixed
+forward.
 
 ## Models
 

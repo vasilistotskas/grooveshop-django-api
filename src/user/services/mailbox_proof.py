@@ -46,7 +46,7 @@ does not sign in through it, and no sign-in code goes to it
 The receivers in ``user.signals`` and the provider signup
 (``user.adapter.SocialAccountAdapter.save_user``) call these functions; the guest claims
 themselves are ``order.guest_claim`` and
-``user.services.subscription.claim_guest_subscriptions``.
+``user.services.subscription_claim.claim_guest_subscriptions``.
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from user import tasks
 from user.models.account import UserAccount
 from user.services import logins
-from user.services.subscription import claim_guest_subscriptions
+from user.services.subscription_claim import claim_guest_subscriptions
 
 logger = logging.getLogger(__name__)
 

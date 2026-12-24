@@ -34,6 +34,7 @@ from core.utils.i18n import active_language_code
 from product.models.category import ProductCategory
 from product.models.product import Product
 from tag.models.tag import Tag
+from videos.serializers import EmbeddedVideosMixin
 
 _CATEGORY_TEXTS = (
     "name",
@@ -156,7 +157,7 @@ class RenameTagInputSerializer(serializers.Serializer):
         return attrs
 
 
-class CategoryOutputSerializer(serializers.Serializer):
+class CategoryOutputSerializer(EmbeddedVideosMixin, serializers.Serializer):
     id = serializers.IntegerField()
     parent_id = serializers.IntegerField(allow_null=True)
     active = serializers.BooleanField()
@@ -241,8 +242,11 @@ def _shown_under(category: ProductCategory) -> int:
 
 def category_visibility_effects(data: dict[str, Any]) -> list[StrOrPromise]:
     """What showing or hiding a category does beside the category itself. Its
-    products are found by their own switch, whatever the category's."""
+    products are found by their own switch, whatever the category's. Nothing,
+    once the category is as asked."""
     category = data["category"]
+    if category.active == data["active"]:
+        return []
     if category.get_ancestors().filter(active=False).exists():
         # Shoppers see neither it nor what is under it, before and after.
         return (

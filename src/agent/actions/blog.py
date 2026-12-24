@@ -58,6 +58,7 @@ from blog.serializers.post import (
 )
 from builder.models import MediaAsset
 from core.utils.i18n import active_language_code
+from videos.serializers import EmbeddedVideosMixin
 
 VIEW_PERMISSION = "blog.view_blogpost"
 ADD_PERMISSION = "blog.add_blogpost"
@@ -215,7 +216,7 @@ class UpdatePostInputSerializer(_PostFieldsSerializer):
 _CHANGES = ("category", "tags", "cover", "level")
 
 
-class PostWriteOutputSerializer(serializers.Serializer):
+class PostWriteOutputSerializer(EmbeddedVideosMixin, serializers.Serializer):
     id = serializers.IntegerField()
     slug = serializers.CharField()
     is_published = serializers.BooleanField(
@@ -270,7 +271,7 @@ class PostSerializer(serializers.Serializer):
         return post_state(post)
 
 
-class PostDetailSerializer(PostSerializer):
+class PostDetailSerializer(EmbeddedVideosMixin, PostSerializer):
     tags = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
     main_image_path = serializers.CharField()
     level = serializers.ChoiceField(

@@ -26,6 +26,7 @@ from tag.factories.tag import TagFactory
 from tag.models.tag import Tag
 from tests.utils.real_actions import RealActionsTestCase
 from tests.utils.store_settings import switch_store_settings
+from tests.utils.youtube import VIDEO, embed
 from user.factories.account import UserAccountFactory
 
 
@@ -114,6 +115,21 @@ class CreateCategoryTests(TaxonomyTestCase):
         change = AgentChange.objects.get()
         self.assertEqual(change.input_ids, {"parent_category": parent.pk})
 
+    def test_its_answer_lists_the_videos_its_texts_embed(self) -> None:
+        result = self._applied(
+            "create_category",
+            {
+                "translations": {
+                    "el": {"name": "Φορτιστές", "footer_text": embed(VIDEO)}
+                }
+            },
+        )
+
+        self.assertEqual(
+            result["embeddedVideos"],
+            [{"videoId": VIDEO, "madeForKids": None}],
+        )
+
     def test_every_language_given_needs_a_name(self) -> None:
         response = self._run(
             "create_category",
@@ -193,13 +209,15 @@ class CategoryChangeTests(TaxonomyTestCase):
 
     def test_hiding_says_what_goes_with_it(self) -> None:
         child = ProductCategoryFactory(parent=self.category)
-        for category in (self.category, child, child):
+        on_sale = {
             ProductFactory(
                 category=category,
                 active=True,
                 num_images=0,
                 num_reviews=0,
-            )
+            ).pk
+            for category in (self.category, child, child)
+        }
         ProductFactory(
             category=child, active=False, num_images=0, num_reviews=0
         )
@@ -240,13 +258,32 @@ class CategoryChangeTests(TaxonomyTestCase):
         self.category.refresh_from_db()
         self.assertIs(self.category.active, False)
 
-        for product in Product.objects.active():
-            self.assertEqual(
-                self.client_class()
-                .get(reverse("product-detail", args=[product.pk]))
-                .status_code,
-                status.HTTP_200_OK,
+        self.assertEqual(
+            set(Product.objects.active().values_list("pk", flat=True)), on_sale
+        )
+        self.assertEqual(
+            {
+                pk: self.client_class()
+                .get(reverse("product-detail", args=[pk]))
+                .status_code
+                for pk in on_sale
+            },
+            dict.fromkeys(on_sale, status.HTTP_200_OK),
+        )
+
+    def test_once_it_is_as_asked_nothing_more_follows(self) -> None:
+        ProductCategoryFactory(parent=self.category, active=True)
+        ProductFactory(category=self.category, num_images=0, num_reviews=0)
+        for active in (False, True):
+            ProductCategory.objects.filter(pk=self.category.pk).update(
+                active=active
             )
+            self.category.refresh_from_db()
+
+            with self.subTest(active=active):
+                self.assertEqual(
+                    self._switch(self.category, active=active).effects, []
+                )
 
     def test_hiding_an_empty_one_has_nothing_to_say(self) -> None:
         self.assertEqual(self._switch(self.category, active=False).effects, [])

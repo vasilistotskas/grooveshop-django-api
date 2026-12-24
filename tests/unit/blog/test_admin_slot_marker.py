@@ -18,7 +18,7 @@ from django.contrib.admin.sites import site
 from django.contrib.staticfiles import finders
 from django.test import RequestFactory, override_settings
 
-from blog.admin import BlogPostBodyTinyMCE
+from blog.admin.body import BlogPostBodyTinyMCE
 from blog.models.author import BlogAuthor
 from blog.models.post import BlogPost
 from core.utils.sanitize import BLOG_POST_MIDDLE_SLOT, BUILDER_SLOT_ATTR

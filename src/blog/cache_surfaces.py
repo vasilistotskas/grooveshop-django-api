@@ -47,6 +47,9 @@ SURFACES = (
         invalidated_by=(
             "blog.BlogPost",
             "blog.BlogPostTranslation",
+            # A part's page names its series and its neighbours.
+            "blog.BlogSeries",
+            "blog.BlogSeriesTranslation",
             "blog.BlogCategory",
             "blog.BlogCategoryTranslation",
             "blog.BlogAuthor",

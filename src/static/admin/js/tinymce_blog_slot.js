@@ -41,6 +41,28 @@
 		object: "data",
 	};
 
+	// Matches ``_HIDING_CLASSES`` in ``src/core/utils/sanitize.py``.
+	var HIDING_CLASSES = ["collapse", "hidden", "invisible", "opacity-0", "sr-only"];
+
+	/**
+	 * DOM port of ``core.utils.sanitize._conceals``: the ``hidden`` attribute,
+	 * a hiding style or class. The browser has parsed the style already.
+	 */
+	function isConcealed(el) {
+		var style = el.style;
+		return (
+			el.hasAttribute("hidden")
+			|| HIDING_CLASSES.some(function (name) {
+				return el.classList.contains(name);
+			})
+			|| style.display === "none"
+			|| style.visibility === "hidden"
+			|| style.visibility === "collapse"
+			|| style.contentVisibility === "hidden"
+			|| (style.opacity !== "" && parseFloat(style.opacity) === 0)
+		);
+	}
+
 	function isSlotNode(node) {
 		return (
 			!!node
@@ -89,7 +111,8 @@
 
 	/**
 	 * DOM port of ``core.utils.sanitize.has_visible_content``: text outside
-	 * a ``hidden`` subtree, an ``<svg>``, or media with a non-blank source.
+	 * a concealed subtree, an ``<svg>``, or media with a non-blank source.
+	 * An ``<iframe>`` shows its source, never its own text.
 	 */
 	function hasVisibleContent(node) {
 		if (!node) {
@@ -101,7 +124,7 @@
 		if (node.nodeType !== 1) {
 			return false;
 		}
-		if (node.hasAttribute("hidden") || isBogusElement(node)) {
+		if (isConcealed(node) || isBogusElement(node)) {
 			return false;
 		}
 		var tag = node.nodeName.toLowerCase();
@@ -114,6 +137,9 @@
 			if (src && src.trim().length > 0) {
 				return true;
 			}
+		}
+		if (tag === "iframe") {
+			return false;
 		}
 		var children = node.childNodes;
 		for (var i = 0; i < children.length; i++) {

@@ -8191,11 +8191,11 @@ msgstr "How long it is kept."
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
-msgid "How many posts to return."
-msgstr "How many posts to return."
+msgid "How many rows to return."
+msgstr "How many rows to return."
 
-msgid "How many posts to skip, to read the next page."
-msgstr "How many posts to skip, to read the next page."
+msgid "How many rows to skip, to read the next page."
+msgstr "How many rows to skip, to read the next page."
 
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
@@ -9214,6 +9214,9 @@ msgstr "List %(name)s"
 msgid "List GDPR data exports"
 msgstr "List GDPR data exports"
 
+msgid "List VAT rates"
+msgstr "List VAT rates"
+
 msgid "List all available settings"
 msgstr "List all available settings"
 
@@ -9223,8 +9226,17 @@ msgstr "List all loyalty tiers"
 msgid "List an order's withdrawal statements"
 msgstr "List an order's withdrawal statements"
 
+msgid "List blog categories"
+msgstr "List blog categories"
+
 msgid "List blog posts"
 msgstr "List blog posts"
+
+msgid "List blog tags"
+msgstr "List blog tags"
+
+msgid "List brands"
+msgstr "List brands"
 
 msgid "List cart items"
 msgstr "List cart items"
@@ -9269,6 +9281,15 @@ msgstr "List of reservation IDs to release (at most {max})"
 msgid "List of topic IDs to subscribe/unsubscribe"
 msgstr "List of topic IDs to subscribe/unsubscribe"
 
+msgid "List product categories"
+msgstr "List product categories"
+
+msgid "List product tags"
+msgstr "List product tags"
+
+msgid "List promotions"
+msgstr "List promotions"
+
 msgid "List public offers"
 msgstr "List public offers"
 
@@ -9296,11 +9317,32 @@ msgstr "List what an order can be withdrawn from"
 msgid "Lists the ACS parcels that have shown no tracking movement for several days."
 msgstr "Lists the ACS parcels that have shown no tracking movement for several days."
 
+msgid "Lists the blog's active tags with their names per language. A post takes tags by their ids."
+msgstr "Lists the blog's active tags with their names per language. A post takes tags by their ids."
+
+msgid "Lists the blog's categories as a tree (each with its parent's id), with their names per language. A post takes a category by its id."
+msgstr "Lists the blog's categories as a tree (each with its parent's id), with their names per language. A post takes a category by its id."
+
 msgid "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 msgstr "Lists the delivered COD parcels ACS has not paid out, with their voucher numbers to chase."
 
+msgid "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+msgstr "Lists the product categories as a tree (each with its parent's id), hidden ones included, with their names per language. active is a category's own switch: one under a hidden category is hidden too. A product takes a category by its id."
+
+msgid "Lists the product tags, switched off ones included, with their labels per language."
+msgstr "Lists the product tags, switched off ones included, with their labels per language."
+
+msgid "Lists the store's VAT rates. A product needs one, taken by its id."
+msgstr "Lists the store's VAT rates. A product needs one, taken by its id."
+
 msgid "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
 msgstr "Lists the store's blog posts, most recently changed first, with their state (draft, scheduled or published). Use it to find a draft to continue before creating another. Read a post's texts with get_post."
+
+msgid "Lists the store's brands. A product takes a brand by its id."
+msgstr "Lists the store's brands. A product takes a brand by its id."
+
+msgid "Lists the store's promotions, newest first, with their state (draft, scheduled, live or ended) and what they give. Read one in full with get_promotion."
+msgstr "Lists the store's promotions, newest first, with their state (draft, scheduled, live or ended) and what they give. Read one in full with get_promotion."
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
@@ -13227,14 +13269,29 @@ msgstr "Re-poll tracking for selected shipments"
 msgid "Read a blog post"
 msgstr "Read a blog post"
 
+msgid "Read a product"
+msgstr "Read a product"
+
+msgid "Read a promotion"
+msgstr "Read a promotion"
+
 msgid "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 msgstr "Read the address in the store's settings, check with the store that the mailbox exists and accepts mail, then, in the provider's dashboard, choose each team the address is held by (above) and remove the address on that team's suppressions page. The provider reports the removal back, and the store's warning goes."
 
 msgid "Read the guide"
 msgstr "Read the guide"
 
+msgid "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
+msgstr "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
+
 msgid "Reads one blog post: its state, the texts of every language, its category, tags and cover."
 msgstr "Reads one blog post: its state, the texts of every language, its category, tags and cover."
+
+msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, stock, whether it is shown in the store (active) and its photos. It has three prices: price is before VAT; finalPrice adds VAT and takes off the product's own discount; effectivePrice is what a shopper pays now, automatic promotions included (empty until computed)."
+
+msgid "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
+msgstr "Reads one promotion: its texts, state, benefit, what it applies to, its conditions and limits, and its coupon codes. Each list of products or categories gives its first ids and their count; codes are the newest ones, codeCount says how many there are in all. Codes reserved for a customer are only counted."
 
 msgid "Ready"
 msgstr "Ready"
@@ -14672,6 +14729,9 @@ msgstr "Security key removed"
 
 msgid "See the comment in the admin"
 msgstr "See the comment in the admin"
+
+msgid "See what an order can move to"
+msgstr "See what an order can move to"
 
 msgid "Seed product"
 msgstr "Seed product"
@@ -16933,11 +16993,20 @@ msgstr "The id of the AI app's OAuth client."
 msgid "The id of the draft to change."
 msgstr "The id of the draft to change."
 
+msgid "The id of the order, as list_orders gives."
+msgstr "The id of the order, as list_orders gives."
+
 msgid "The id of the post to read."
 msgstr "The id of the post to read."
 
 msgid "The id of the post's category."
 msgstr "The id of the post's category."
+
+msgid "The id of the product to read, as list_products gives."
+msgstr "The id of the product to read, as list_products gives."
+
+msgid "The id of the promotion to read."
+msgstr "The id of the promotion to read."
 
 msgid "The id of the showing the event was recorded under."
 msgstr "The id of the showing the event was recorded under."
@@ -22154,6 +22223,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Random token carried by the download URL."
 #~ msgstr "Random token carried by the download URL."
+
+#~ msgid "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
+#~ msgstr "Reads one product: its texts in every language, category, brand, tags, VAT rate, price before VAT, the price a shopper pays, stock, whether it is on sale, and its photos."
 
 #~ msgid "Recent"
 #~ msgstr "Recent"

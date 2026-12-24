@@ -1,0 +1,11 @@
+kind: new
+area: settings
+audience: staff
+feature: staff_ai_access
+guide: /admin/getting-started/ai-apps
+el:
+  title: Οι εφαρμογές AI διαβάζουν προϊόντα, προσφορές και τις λίστες του καταστήματος
+  body: Η εφαρμογή AI σας βρίσκει πλέον κατηγορίες, ετικέτες, μάρκες και συντελεστές ΦΠΑ, διαβάζει ένα προϊόν ή μια προσφορά ολόκληρα και βλέπει σε ποια κατάσταση μπορεί να περάσει μια παραγγελία.
+en:
+  title: AI apps can read products, promotions and your store's lists
+  body: Your AI app can now find categories, tags, brands and VAT rates, read one product or promotion in full, and see which status an order can move to next.

@@ -50,7 +50,7 @@ Athens, 10563
 ΣΤΟΙΧΕΙΑ ΠΩΛΗΤΗ
 Acme Gadgets, IKE
 Tsimiski 10
-54624 Thessaloniki, GR
+54624 Thessaloniki, Ελλάδα
 ΑΦΜ: EL123456789
 Αριθμός ΓΕΜΗ: 123456701000
 Email: owner@store.test

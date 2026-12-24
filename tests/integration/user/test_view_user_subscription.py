@@ -252,9 +252,7 @@ class SubscriptionTopicViewSetTest(BaseSubscriptionAPITest):
 
         def unsubscribe(own):
             return self.client.post(
-                reverse(
-                    "user-subscription-topic-unsubscribe", args=[topic.pk]
-                )
+                reverse("user-subscription-topic-unsubscribe", args=[topic.pk])
             )
 
         def bulk(own):

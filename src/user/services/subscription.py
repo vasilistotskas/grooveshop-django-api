@@ -346,7 +346,7 @@ def end_bounced(address_hash: str, topic_id: int) -> None:
 
 
 @transaction.atomic
-def unsubscribe_account(user: UserAccount, topic: SubscriptionTopic) -> bool:
+def unsubscribe_account(user, topic: SubscriptionTopic) -> bool:
     """The account ends its ACTIVE subscription to the topic, and with it
     every other row of the topic that writes to its mailbox, as the mail's own
     link does: a guest's row left behind would keep the newsletter coming.

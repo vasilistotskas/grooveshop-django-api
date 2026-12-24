@@ -38,7 +38,7 @@ from promotion.engine.teasers import (
 from promotion.enum import BenefitType, CouponRejectionReason
 from promotion.models import Promotion, PromotionCode
 from tenant.membership import tenant_plan_allows
-lazy from cart.models import CartItem
+lazy from cart.models import Cart, CartItem
 lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
@@ -67,7 +67,7 @@ class PromotionEngine:
         user=None,
         email: str = "",
         lock: bool = False,
-        items: Sequence[CartItem] | None = None,
+        items: Sequence[CartItem | SimulatedLine] | None = None,
         replaceable: ReplaceableOrders | None = None,
     ) -> CartDiscountResult:
         """Compute the discount the cart is entitled to right now.
@@ -81,7 +81,9 @@ class PromotionEngine:
 
         ``items`` are the cart's lines as the caller already read them:
         the checkout quote prices the lines it evaluated, from one read.
-        Without them the engine reads the lines itself.
+        They may hold a line the cart does not have yet
+        (``SimulatedLine``), to learn what it would get with it. Without
+        them the engine reads the lines itself.
 
         ``replaceable`` are the cart's unpaid orders a checkout of it would
         replace, evaluated as if they did not exist; the quote passes the
@@ -163,6 +165,7 @@ class PromotionEngine:
             if cls._teaser_holds(
                 entry,
                 candidates,
+                cart=cart,
                 cart_items=cart_items,
                 currency=currency,
                 user=user,
@@ -243,6 +246,7 @@ class PromotionEngine:
         entry: NearMissEntry,
         candidates: list[tuple[Promotion, PromotionCode | None]],
         *,
+        cart: Cart,
         cart_items,
         currency: str,
         user,
@@ -261,7 +265,7 @@ class PromotionEngine:
         the third cable unlocks a "2+1" worth more), a free gift that is
         out of stock, a reward the clamp would erase.
         """
-        future_items = items_after_teaser(entry, cart_items)
+        future_items = items_after_teaser(entry, cart_items, cart=cart)
         if future_items is None:
             return False
         future_total = sum(

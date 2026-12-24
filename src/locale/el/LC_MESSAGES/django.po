@@ -1141,6 +1141,9 @@ msgstr "Υπάρχει ήδη άρθρο με αυτό το slug."
 msgid "A preview can carry at most %(limit)s documents."
 msgstr "Μια προεπισκόπηση μπορεί να περιέχει το πολύ %(limit)s έγγραφα."
 
+msgid "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
+msgstr "Ένα προϊόν που ο αγοραστής μπορεί να προσθέσει σε καλύτερη τιμή, χάρη σε όσα έχει το καλάθι. Null όταν το κατάστημα δεν δείχνει κανένα στο ταμείο του ή δεν ισχύει κανένα."
+
 msgid "A promotion discounts a cart line that is not part of the order."
 msgstr "Μια προσφορά εκπτώνει γραμμή του καλαθιού που δεν ανήκει στην παραγγελία."
 
@@ -18039,6 +18042,9 @@ msgstr "Η προσφορά έχει λήξει"
 msgid "The promotion has not started yet"
 msgstr "Η προσφορά δεν έχει ξεκινήσει ακόμα"
 
+msgid "The promotion's name in the request's language."
+msgstr "Το όνομα της προσφοράς στη γλώσσα του αιτήματος."
+
 msgid "The provider of the GrooveShop platform the store runs on"
 msgstr "Ο πάροχος της πλατφόρμας GrooveShop, στην οποία λειτουργεί το κατάστημα"
 
@@ -20441,6 +20447,9 @@ msgstr "Τι έκανε τη δήλωση «Επιστράφηκαν τα χρή
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα, χωρίς ΦΠΑ. Αντιγράφεται σε κάθε γραμμή παραγγελίας όταν πουλιέται, οπότε μια μεταγενέστερη αλλαγή δεν αλλάζει ποτέ μια περασμένη πώληση. Κενό σημαίνει άγνωστο: η αναφορά κέρδους καταγράφει τέτοιες πωλήσεις ως πωλήσεις χωρίς κόστος, δεν τις μετράει ποτέ ως δωρεάν."
 
+msgid "What one unit costs this shopper today without the offer, VAT included."
+msgstr "Τι κοστίζει σήμερα μία μονάδα σε αυτόν τον αγοραστή χωρίς την προσφορά, με ΦΠΑ."
+
 msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 msgstr "Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``, εκτός από τα ``total_changed``, ``cart_changed``, ``legal_document_changed`` και ``payment_in_progress``, των οποίων το ``error.type`` είναι ``invalid_order_data``."
 
@@ -20464,6 +20473,9 @@ msgstr "Το μέρος του συνόλου που εξοφλούν οι δω�
 
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
+
+msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
+msgstr "Πόσο περισσότερο κοστίζουν τα προϊόντα αυτού του καλαθιού μόλις προστεθεί μία μονάδα, με ΦΠΑ: το itemsSubtotal μείον το discountTotal του επόμενου υπολογισμού αυξάνεται ακριβώς τόσο. Τα μεταφορικά και η χρέωση του τρόπου πληρωμής δεν περιλαμβάνονται."
 
 msgid "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 msgstr "Όσα χρέωσε ο πάροχος για αυτή την κίνηση, όπως τα ανέφερε. Κενό μέχρι να αναφερθούν· ποτέ εκτίμηση."

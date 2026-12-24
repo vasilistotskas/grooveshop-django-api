@@ -78,7 +78,7 @@ class SimulatedLine:
     the cart yet takes ``NEW_LINE_PK``, which no row can have."""
 
     pk: int
-    product: object
+    product: Product
     quantity: int
     final_price: Money
 

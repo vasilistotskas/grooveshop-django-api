@@ -174,6 +174,30 @@ caller:
   without a country) and `payWays` (every pay way a shopper is offered
   for the chosen delivery, `PayWayService.shopper_facing` and
   `filter_for_shipping`, each with its fee and `waived`).
+  - **`checkoutOffer`**: one product the shopper may add at a better
+    price, or null (`CheckoutOfferService.for_quote`,
+    `src/order/checkout/offer.py`). Only for a store that turned
+    `CHECKOUT_OFFER_ENABLED` on (off by default). It is an automatic
+    buy-X-get-Y whose X the cart holds and whose Y is a single product it
+    lacks (`CartDiscountResult.near_miss`); of several, the lowest
+    `priority`, then the oldest.
+    - `offerPrice` is what the products total rises by: the quote's lines
+      plus one unit go through the same engine, `priced_lines` and
+      `threshold_value`, so the next quote rises by exactly that, an offer
+      that does not combine with it included. `price` is what the product
+      sells at alone today (markdown, wholesale price and the promotions
+      that need nothing from the basket taken off). VAT is in both;
+      delivery, the pay-way fee, points and gift cards are in neither.
+    - Null when the price could not be kept: `offerPrice` is not below
+      `price`, or below 0; a coupon blocks the order; the offer has a limit
+      per customer and neither an account nor an email is known; no unit is
+      free of other checkouts' reservations; the chosen delivery would
+      refuse the bigger parcel (`ShippingQuote.takes_parcel`).
+    - It is in no total, digest or order. The client adds the product only
+      when the shopper asks for it, never beforehand (Directive 2011/83/EU,
+      art. 22). It is a conditional offer, not a price reduction with a
+      prior price ([product pricing](../product-pricing.md)), so the answer
+      carries no percentage.
   - The cart is found as order creation finds it (`get_existing_cart`):
     404 `cart_not_found`, never a new cart; an empty one is 400
     `cart_empty`.

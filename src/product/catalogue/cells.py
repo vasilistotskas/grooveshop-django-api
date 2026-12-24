@@ -16,8 +16,9 @@ from typing import Any
 
 type Cell = str | int | float | Decimal | None
 
-#: What XML 1.0 cannot hold, so no XLSX can (openpyxl refuses the cell).
-_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+#: What XML 1.0 cannot hold, so no XLSX can: openpyxl refuses the control
+#: characters and writes the last two into a file nothing opens.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
 
 #: Between the values of a list, the levels of a path, an attribute and its
 #: values, and two attributes. In a name each follows a backslash.

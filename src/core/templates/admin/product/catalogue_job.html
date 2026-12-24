@@ -21,9 +21,9 @@ job runs the card asks for itself again; one that ended does not.
             {% if job.texts_left_out %}
                 {% component "unfold/components/text.html" with class="mb-4" %}
                     {% blocktrans count counter=job.texts_left_out trimmed %}
-                        {{ counter }} text is longer than an Excel cell can hold, so its cell is empty. Export as CSV to get it.
+                        {{ counter }} text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel.
                     {% plural %}
-                        {{ counter }} texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them.
+                        {{ counter }} texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel.
                     {% endblocktrans %}
                 {% endcomponent %}
             {% endif %}

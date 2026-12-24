@@ -343,3 +343,25 @@ def test_what_products_share_costs_the_same_for_more_of_it(owner):
     more("en")
 
     assert queries() == few
+
+
+@FORMATS
+def test_what_xml_cannot_hold_never_spoils_the_file(mug, owner, file_format):
+    named(mug, name={"el": "a\ufffeb\uffffc\x0bd"})
+
+    [read] = values_of(export(owner, [mug], file_format))
+
+    assert read["name_el"] == "abcd"
+
+
+@FORMATS
+def test_a_text_that_looks_like_a_coded_character(mug, owner, file_format):
+    named(mug, name={"el": "size _x0041_ and _x005F_"})
+
+    job = export(owner, [mug], file_format)
+
+    [read] = values_of(job)
+    assert read["name_el"] == "size _x0041_ and _x005F_"
+    if file_format == CatalogueFileFormat.XLSX:
+        [raw] = cells_of(job)
+        assert raw["name_el"] == "size _x005F_x0041_ and _x005F_x005F_"

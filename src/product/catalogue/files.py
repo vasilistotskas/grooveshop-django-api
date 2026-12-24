@@ -107,14 +107,31 @@ def write_csv(
     return 0
 
 
+#: What an XLSX reads as one character: ``_x0041_`` is an A (ECMA-376,
+#: ST_Xstring), so a text that has it by itself is written ``_x005F_x0041_``.
+_CODED = re.compile(r"_(?=x[0-9A-Fa-f]{4}_)")
+_WRITTEN_OUT = re.compile(r"_x005F_(?=x[0-9A-Fa-f]{4}_)")
+
+
+def xlsx_text(value: str) -> str:
+    """*value* so that a spreadsheet shows it as it is."""
+    return _CODED.sub("_x005F_", value)
+
+
+def read_xlsx_text(cell: str) -> str:
+    return _WRITTEN_OUT.sub("_", cell)
+
+
 def _too_long(value: Cell) -> bool:
     return (
         isinstance(value, str)
-        and len(value.encode("utf-16-le")) // 2 > XLSX_CELL_LENGTH
+        and len(xlsx_text(value).encode("utf-16-le")) // 2 > XLSX_CELL_LENGTH
     )
 
 
 def _xlsx_cell(sheet: Any, value: Cell, number_format: str) -> Any:
+    if isinstance(value, str):
+        value = xlsx_text(value)
     cell = WriteOnlyCell(sheet, value=value)
     cell.number_format = number_format
     if isinstance(value, str):
@@ -158,7 +175,8 @@ def _instructions(
             (
                 gettext(
                     "Some texts are longer than an Excel cell can hold, so "
-                    "their cells are empty. Export as CSV to get them."
+                    "their cells are empty. A CSV has them whole, for programs "
+                    "other than Excel."
                 ),
             ),
         ]

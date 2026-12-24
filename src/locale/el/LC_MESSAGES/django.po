@@ -463,10 +463,10 @@ msgstr[0] "%(counter)s προϊόν. Μπορείτε να κατεβάσετε 
 msgstr[1] "%(counter)s προϊόντα. Μπορείτε να κατεβάσετε το αρχείο έως %(until)s."
 
 #, python-format
-msgid "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. Export as CSV to get it."
-msgid_plural "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them."
-msgstr[0] "%(counter)s κείμενο είναι μεγαλύτερο από όσο χωρά ένα κελί του Excel, οπότε το κελί του είναι κενό. Κάντε εξαγωγή σε CSV για να το πάρετε."
-msgstr[1] "%(counter)s κείμενα είναι μεγαλύτερα από όσο χωρά ένα κελί του Excel, οπότε τα κελιά τους είναι κενά. Κάντε εξαγωγή σε CSV για να τα πάρετε."
+msgid "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel."
+msgid_plural "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+msgstr[0] "%(counter)s κείμενο είναι μεγαλύτερο από όσο χωρά ένα κελί του Excel, οπότε το κελί του είναι κενό. Το CSV το έχει ολόκληρο, για άλλα προγράμματα εκτός από το Excel."
+msgstr[1] "%(counter)s κείμενα είναι μεγαλύτερα από όσο χωρά ένα κελί του Excel, οπότε τα κελιά τους είναι κενά. Το CSV τα έχει ολόκληρα, για άλλα προγράμματα εκτός από το Excel."
 
 #, python-format
 msgctxt "return window"
@@ -5886,8 +5886,8 @@ msgstr "Τα παραδείγματα πρέπει να είναι λίστα κ
 msgid "Excel (XLSX)"
 msgstr "Excel (XLSX)"
 
-msgid "Excel keeps codes that start with a zero and comes with instructions. CSV is for other programs."
-msgstr "Το Excel κρατά τους κωδικούς που αρχίζουν με μηδέν και έχει οδηγίες. Το CSV είναι για άλλα προγράμματα."
+msgid "Excel keeps every code as it is and comes with instructions. CSV is for other programs: a spreadsheet that opens it can shorten codes or turn them into dates."
+msgstr "Το Excel κρατά κάθε κωδικό όπως είναι και έχει οδηγίες. Το CSV είναι για άλλα προγράμματα: ένα υπολογιστικό φύλλο που το ανοίγει μπορεί να συντομεύσει κωδικούς ή να τους κάνει ημερομηνίες."
 
 msgid "Except"
 msgstr "Εκτός από"
@@ -15899,8 +15899,8 @@ msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά
 msgid "Some subscribers of this topic never confirmed, so confirmation stays on."
 msgstr "Κάποιοι συνδρομητές αυτού του θέματος δεν έχουν επιβεβαιώσει, οπότε η επιβεβαίωση μένει ενεργή."
 
-msgid "Some texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them."
-msgstr "Κάποια κείμενα είναι μεγαλύτερα από όσο χωρά ένα κελί του Excel, οπότε τα κελιά τους είναι κενά. Κάντε εξαγωγή σε CSV για να τα πάρετε."
+msgid "Some texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+msgstr "Κάποια κείμενα είναι μεγαλύτερα από όσο χωρά ένα κελί του Excel, οπότε τα κελιά τους είναι κενά. Το CSV τα έχει ολόκληρα, για άλλα προγράμματα εκτός από το Excel."
 
 #, python-format
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."

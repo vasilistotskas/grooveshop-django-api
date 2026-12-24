@@ -63,7 +63,7 @@ def messages_of(response) -> list[str]:
 class TestTheSelectedProducts:
     def ask(self, client, products, **data):
         return client.post(
-            f"{reverse(LIST)}?q=lamp",
+            f"{reverse(LIST)}?q=q7x",
             {
                 "action": "export_selected",
                 ACTION_CHECKBOX_NAME: [product.pk for product in products],
@@ -72,21 +72,21 @@ class TestTheSelectedProducts:
         )
 
     def test_the_format_is_asked_first(self, as_staff):
-        products = [ProductFactory(sku=f"lamp-{number}") for number in range(2)]
+        products = [ProductFactory(sku=f"q7x-{number}") for number in range(2)]
 
         response = self.ask(as_staff, products)
 
         content = response.content.decode()
         assert response.status_code == 200
         assert "2 products selected." in content
-        assert f'action="{reverse(LIST)}?q=lamp"' in content
+        assert f'action="{reverse(LIST)}?q=q7x"' in content
         assert "with_cost_price" not in content
         assert CatalogueJob.objects.count() == 0
 
     def test_the_job_is_made_and_its_page_opened(
         self, as_staff, queued, django_capture_on_commit_callbacks
     ):
-        chosen, _other = (ProductFactory(sku=f"lamp-{n}") for n in range(2))
+        chosen, _other = (ProductFactory(sku=f"q7x-{n}") for n in range(2))
 
         with django_capture_on_commit_callbacks(execute=True):
             response = self.ask(
@@ -104,7 +104,7 @@ class TestTheSelectedProducts:
         assert queued.call_args.kwargs["args"] == [job.pk]
 
     def test_all_of_the_search_can_be_selected(self, as_staff):
-        lamps = [ProductFactory(sku=f"lamp-{number}") for number in range(3)]
+        lamps = [ProductFactory(sku=f"q7x-{number}") for number in range(3)]
         ProductFactory(sku="mug")
 
         page = self.ask(as_staff, lamps[:1], select_across="1")
@@ -137,7 +137,7 @@ class TestTheList:
 
     def test_what_its_filters_show_is_exported(self, as_staff):
         lamps = [
-            ProductFactory(sku=f"lamp-{number}", active=number != 1)
+            ProductFactory(sku=f"q7x-{number}", active=number != 1)
             for number in range(3)
         ]
         ProductFactory(sku="mug", active=True)
@@ -145,7 +145,7 @@ class TestTheList:
         response = self.ask(
             as_staff,
             "https://api.example.com/admin/product/product/"
-            "?q=lamp&active__exact=1&p=2",
+            "?q=q7x&active__exact=1&p=2",
         )
 
         job = CatalogueJob.objects.get()
@@ -217,7 +217,9 @@ class TestTheJobsPage:
 
         content = as_staff.get(job_page(job)).content.decode()
 
-        until = date_format(job.expires_at, "SHORT_DATE_FORMAT")
+        until = date_format(
+            timezone.localtime(job.expires_at), "SHORT_DATE_FORMAT"
+        )
         assert 'hx-trigger="every' not in content
         assert f"1 product. You can download the file until {until}." in content
         assert download(job) in content

@@ -458,10 +458,10 @@ msgstr[0] "%(counter)s product. You can download the file until %(until)s."
 msgstr[1] "%(counter)s products. You can download the file until %(until)s."
 
 #, python-format
-msgid "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. Export as CSV to get it."
-msgid_plural "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them."
-msgstr[0] "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. Export as CSV to get it."
-msgstr[1] "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them."
+msgid "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel."
+msgid_plural "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+msgstr[0] "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel."
+msgstr[1] "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
 
 #, python-format
 msgctxt "return window"
@@ -5880,8 +5880,8 @@ msgstr "Examples must be a list of strings."
 msgid "Excel (XLSX)"
 msgstr "Excel (XLSX)"
 
-msgid "Excel keeps codes that start with a zero and comes with instructions. CSV is for other programs."
-msgstr "Excel keeps codes that start with a zero and comes with instructions. CSV is for other programs."
+msgid "Excel keeps every code as it is and comes with instructions. CSV is for other programs: a spreadsheet that opens it can shorten codes or turn them into dates."
+msgstr "Excel keeps every code as it is and comes with instructions. CSV is for other programs: a spreadsheet that opens it can shorten codes or turn them into dates."
 
 msgid "Except"
 msgstr "Except"
@@ -15890,8 +15890,8 @@ msgstr "Some of what these figures need is not recorded: goods sold without a co
 msgid "Some subscribers of this topic never confirmed, so confirmation stays on."
 msgstr "Some subscribers of this topic never confirmed, so confirmation stays on."
 
-msgid "Some texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them."
-msgstr "Some texts are longer than an Excel cell can hold, so their cells are empty. Export as CSV to get them."
+msgid "Some texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+msgstr "Some texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
 
 #, python-format
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."

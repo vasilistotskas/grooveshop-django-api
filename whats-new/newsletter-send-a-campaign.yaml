@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Στείλτε το newsletter στους συνδρομητές σας
+  body: Σε μια έτοιμη καμπάνια πατήστε Αποστολή, δείτε πόσοι θα τη λάβουν και επιβεβαιώστε. Τη λαμβάνουν μόνο όσοι επιβεβαίωσαν την εγγραφή τους, μία φορά ο καθένας. Όσο στέλνεται, έχετε Παύση, Συνέχεια και Ακύρωση. Χρειάζεται δικό σας domain αποστολής.
+en:
+  title: Send your newsletter to your subscribers
+  body: Open a finished campaign, press Send, see how many get it and confirm. Only people who confirmed their subscription get it, once each. While it is being sent you have Pause, Continue and Cancel. It needs a sending domain of your own.

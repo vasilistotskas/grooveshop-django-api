@@ -1,8 +1,7 @@
 # Newsletter campaigns (`newsletter`)
 
 What a store writes to the confirmed subscribers of one topic. The store
-writes it in each language. The states of a campaign and of its recipients are
-built (below); nothing starts them yet. The model and the mail are
+writes it in each language and somebody presses Send. The model and the mail are
 in `src/newsletter/`; subscriptions, consent and topic unsubscribe links are in
 [`docs/emails/topics.md`](emails/topics.md).
 
@@ -109,8 +108,48 @@ lost is sent again under the same key only. When the provider takes the repeat,
 the first request never arrived, so whoever was left out of the repeat (they
 unsubscribed meanwhile) got nothing; when it says the key was used, the first
 went out, with them. After 23 hours the provider may have forgotten the key and
-the batch is `UNKNOWN`. A request refused as invalid is split into batches of
+the batch is `UNKNOWN`. A batch whose every request was refused has reached
+nobody and goes on under a new number and key. A request refused as invalid is split into batches of
 one message, so only the bad one fails.
+
+**One run** (`src/newsletter/delivery.py`, `newsletter.tasks.send_campaign_batch`)
+sends one batch and queues the next, two seconds later. It holds the store's
+sender lock, reads what could stop the campaign (`sending.obstacle`), builds the
+mails, reads the consents again, looks whether somebody pressed Pause or Cancel
+and posts the batch (`emails.send.send_batch`: up to 100 messages in one Resend
+request; over SMTP, on staging, one message for each run). The answer decides:
+
+| Answer | What happens |
+|---|---|
+| Accepted | recipients `SENT`; the next batch in 2 s |
+| "This key was used" | the earlier request went out: `SENT` |
+| None, a 5xx, or "still in progress" | uncertain; the same batch and key again in a minute or two, for up to 23 hours. Over SMTP, which has no key: `UNKNOWN` at once |
+| 429, too many requests | the same batch again in a minute or two |
+| 429, the day's quota | the same batch after the next 10:00 |
+| 429, the month's quota | `PAUSED` |
+| 401, 403, no key | `PAUSED`, and an error in our log: we put it right |
+| 400, 422 | split; a single message refused is `FAILED`, and every tenth one pauses the campaign |
+
+A mail that cannot be built pauses the campaign before any request.
+
+**What keeps it going.** `newsletter.tasks.queue_due_campaigns` runs in every
+store each minute and queues a run that is a minute late: the next day's, one
+after a fault, and one whose message or worker was lost (a deploy). It reaches
+suspended stores too, where a run only pauses the campaign.
+
+**The daily limit** (`src/newsletter/daily.py`, store setting
+`NEWSLETTER_DAILY_LIMIT`, default 50, `0` for none). Resend's free plan sends 100
+emails a day, order mail included. The count of a day starts at the earlier of
+the store's midnight and UTC's, which is Resend's, so neither day passes the
+limit. The rest goes on after the next 10:00 of the store.
+
+**From** is `Tenant.newsletter_from_email`, on the domain of `from_email`, or
+`from_email` when it is empty (`emails.sender.from_address_of`). A store without a
+verified domain of its own cannot send: from the platform's shared address, one
+store's complaints would hurt every store's order mail.
+
+**The store is told** (`team.campaign_paused`) when anything but its own team
+paused a campaign, with the reason and what to do.
 
 A recipient whose account changed its address is mailed at the new one, unless
 that mailbox is in the campaign already.
@@ -132,6 +171,13 @@ block says so.
 the store's newsletter feature. STAFF write drafts, their product lines
 included, and send themselves a test.
 
+- **Send** (`newsletter.send_campaign`: ADMIN and OWNER) opens a page with how
+  many get it in each language, over how many days, and what is missing; a second
+  click starts it. It carries the campaign's `updated_at`, so one edited since is
+  refused. **Pause**, **Continue** and **Cancel** act between two batches;
+  **Duplicate** makes a new draft.
+- A campaign that left the draft is read-only and cannot be deleted; its page
+  shows how many recipients are in each state.
 - **The page** lists what is missing (`newsletter.readiness`): no subject and
   body in the store's main language, or (a warning: those readers get the main
   language) in another that subscribers read, incomplete legal details, no sending domain of the store's own, a product

@@ -71,6 +71,76 @@ class Receipt:
     message_id: str | None = None
 
 
+@dataclass(frozen=True, slots=True)
+class Message:
+    """One recipient's mail, built and ready to be sent."""
+
+    rendered: RenderedEmail
+    from_email: str
+    to: str
+    reply_to: Sequence[str]
+    headers: Mapping[str, str]
+
+
+def batch_limit() -> int:
+    """How many messages one request of :func:`deliver_batch` takes."""
+    return (
+        resend.MAX_BATCH
+        if EmailProvider(settings.EMAIL_TRANSPORT) is EmailProvider.RESEND
+        else 1
+    )
+
+
+def recognises_repeats() -> bool:
+    """Whether a request sent again under its key sends nobody a second
+    mail. SMTP has no such key."""
+    return EmailProvider(settings.EMAIL_TRANSPORT) is EmailProvider.RESEND
+
+
+def deliver_batch(
+    messages: Mapping[uuid.UUID, Message], *, key: str
+) -> dict[uuid.UUID, Receipt] | None:
+    """Send up to :func:`batch_limit` messages in one request, each named by
+    its ``EmailLog.uuid``, and return a receipt for each. *key* is the
+    request's idempotency key; None when a request under it was accepted
+    before, so this one sent nothing."""
+    if EmailProvider(settings.EMAIL_TRANSPORT) is not EmailProvider.RESEND:
+        return {
+            ref: _deliver_smtp(
+                message.rendered,
+                from_email=message.from_email,
+                to=[message.to],
+                reply_to=message.reply_to,
+                headers=message.headers,
+                attachments=(),
+            )
+            for ref, message in messages.items()
+        }
+    payloads = {
+        ref: _resend_payload(
+            message.rendered,
+            from_email=message.from_email,
+            to=recipients,
+            reply_to=message.reply_to,
+            headers=message.headers,
+            attachments=(),
+            message_ref=ref,
+        )
+        for ref, message in messages.items()
+        if (recipients := without_demo_mailboxes([message.to]))
+    }
+    ids: dict[uuid.UUID, str] = {}
+    if payloads:
+        answered = resend.send_batch(list(payloads.values()), key=key)
+        if answered is None:
+            return None
+        ids = dict(zip(payloads, answered, strict=True))
+    return {
+        ref: Receipt(provider=EmailProvider.RESEND, message_id=ids.get(ref))
+        for ref in messages
+    }
+
+
 def deliver(
     rendered: RenderedEmail,
     *,
@@ -176,9 +246,34 @@ def _deliver_resend(
     recipients = without_demo_mailboxes(to)
     if not recipients:
         return Receipt(provider=EmailProvider.RESEND)
+    payload = _resend_payload(
+        rendered,
+        from_email=from_email,
+        to=recipients,
+        reply_to=reply_to,
+        headers=headers,
+        attachments=attachments,
+        message_ref=message_ref,
+    )
+    return Receipt(
+        provider=EmailProvider.RESEND,
+        message_id=resend.send(payload, message_ref=message_ref),
+    )
+
+
+def _resend_payload(
+    rendered: RenderedEmail,
+    *,
+    from_email: str,
+    to: Sequence[str],
+    reply_to: Sequence[str],
+    headers: Mapping[str, str],
+    attachments: Sequence[Attachment],
+    message_ref: uuid.UUID,
+) -> dict[str, Any]:
     payload: dict[str, Any] = {
         "from": from_email,
-        "to": recipients,
+        "to": list(to),
         "subject": rendered.subject,
         "html": rendered.html,
         "text": rendered.text,
@@ -200,7 +295,4 @@ def _deliver_resend(
             }
             for attachment in attachments
         ]
-    return Receipt(
-        provider=EmailProvider.RESEND,
-        message_id=resend.send(payload, message_ref=message_ref),
-    )
+    return payload

@@ -1,0 +1,56 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            {% component "unfold/components/title.html" %}{{ title }}{% endcomponent %}
+            {% trans "Back to the campaign" as back_label %}
+            {% component "unfold/components/button.html" with href=back_url icon="arrow_back" variant="default" size="sm" %}{{ back_label }}{% endcomponent %}
+        </div>
+
+        {% include "admin/newsletter/state.html" %}
+
+        {% trans "Who gets it" as reach_title %}
+        {% component "unfold/components/card.html" with title=reach_title %}
+            {% if total %}
+                <p class="text-sm mb-2">
+                    {% blocktrans trimmed with topic=campaign.topic count total=total %}
+                        {{ total }} confirmed subscriber of {{ topic }}.
+                    {% plural %}
+                        {{ total }} confirmed subscribers of {{ topic }}.
+                    {% endblocktrans %}
+                </p>
+                <ul class="list-disc pl-5 text-sm mb-2">
+                    {% for language in languages %}<li>{{ language.name }}: {{ language.count }}</li>{% endfor %}
+                </ul>
+                {% if limit and days > 1 %}
+                    <p class="text-sm mb-2">
+                        {% blocktrans trimmed count days=days %}
+                            It goes out on {{ days }} day: the store sends up to {{ limit }} newsletter emails a day and goes on each morning after 10:00.
+                        {% plural %}
+                            It goes out over {{ days }} days: the store sends up to {{ limit }} newsletter emails a day and goes on each morning after 10:00.
+                        {% endblocktrans %}
+                    </p>
+                {% endif %}
+                <p class="text-sm">
+                    {% trans "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it." %}
+                </p>
+            {% else %}
+                <p class="text-sm">{% trans "The topic has no confirmed subscribers." %}</p>
+            {% endif %}
+        {% endcomponent %}
+
+        {% if total and not readiness.blockers %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="seen" value="{{ seen }}">
+                {% component "unfold/components/button.html" with submit=True icon="send" variant="primary" %}{% blocktrans trimmed count total=total %}Send to {{ total }} subscriber{% plural %}Send to {{ total }} subscribers{% endblocktrans %}{% endcomponent %}
+            </form>
+        {% endif %}
+    </div>
+{% endblock %}

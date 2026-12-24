@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import ExitStack, contextmanager
 from typing import Any
 
@@ -141,6 +141,45 @@ def delivering(
         yield _claim(entry)
 
 
+def claim(
+    type_key: str, recipient: Recipient, subject: str, *, ref: uuid.UUID
+) -> EmailLog:
+    """The row of one message of a batch about to be sent, QUEUED, under the
+    uuid the caller names it by. An earlier attempt's row is taken over, with
+    the address and the subject this one has. The caller sees to it that one
+    copy of it runs."""
+    return _claim(
+        EmailLog(
+            uuid=ref,
+            type_key=type_key,
+            status=Status.QUEUED,
+            subject=subject,
+            **_recipient_fields(recipient),
+        )
+    )
+
+
+def mark_taken(refs: Iterable[uuid.UUID], provider: EmailProvider) -> None:
+    """The provider had accepted the messages of an earlier attempt whose
+    answer was lost: SENT, without its id, which its first event brings."""
+    try:
+        with transaction.atomic():
+            EmailLog.objects.filter(
+                uuid__in=list(refs), status__in=NOT_SENT
+            ).update(
+                status=Status.SENT, provider=provider, sent_at=timezone.now()
+            )
+    except Error:
+        logger.exception("A batch taken by the provider is not logged")
+
+
+def mark_refused(ref: uuid.UUID, error: BaseException) -> None:
+    """The provider refused the message for good."""
+    entry = EmailLog.objects.filter(uuid=ref).first()
+    if entry is not None:
+        mark_failed(entry, error)
+
+
 def _claim(entry: EmailLog) -> EmailLog:
     try:
         # A savepoint: a failed read must not poison the transaction the
@@ -153,9 +192,19 @@ def _claim(entry: EmailLog) -> EmailLog:
         _write(entry)
         return entry
     if earlier.status in NOT_SENT:
-        earlier.status = Status.QUEUED
-        earlier.error = ""
-        _write(earlier, update_fields=["status", "error", "updated_at"])
+        # Its recipient can have moved since (a caller's own ``ref``), and an
+        # event must find the address this attempt goes to.
+        fields = [
+            "status",
+            "error",
+            "subject",
+            "recipient_hash",
+            "recipient_masked",
+            "language",
+        ]
+        for field in fields:
+            setattr(earlier, field, getattr(entry, field))
+        _write(earlier, update_fields=[*fields, "updated_at"])
     return earlier
 
 

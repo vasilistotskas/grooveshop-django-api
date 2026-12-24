@@ -29,6 +29,10 @@ A demo store's own mailboxes are dropped on both transports
 (`core.mail.without_demo_mailboxes`); a message left with no recipient posts
 nothing.
 
+A campaign goes out through `POST https://api.resend.com/emails/batch`
+(`resend.send_batch`), up to 100 messages of the same shape in one request,
+under one key for the batch ([`newsletter.md`](../newsletter.md)).
+
 ### Which Resend team
 
 One Resend team per store that has its own verified domain (owner decision

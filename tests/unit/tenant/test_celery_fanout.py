@@ -137,6 +137,8 @@ class TestSuspendedStores:
         "google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs",
         "meta_capi.tasks.purge_expired_meta_capi_event_logs",
         "newsletter.tasks.purge_expired_campaign_recipients",
+        # Sends nothing for a suspended store: it pauses the campaign.
+        "newsletter.tasks.queue_due_campaigns",
         "order.tasks.allocate_credit_sources",
         "order.tasks.finish_pending_shipment_cancels",
         "order.tasks.purge_expired_pending_payment_fees",

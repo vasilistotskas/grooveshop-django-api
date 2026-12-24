@@ -49,6 +49,7 @@ from tenant.models.tenant_rules import (
     validate_google_ads,
     validate_legal_documents_for_new_locales,
     validate_meta_pixel_id,
+    validate_newsletter_sender,
     validate_openai_pixel_id,
     validate_resend_credentials,
     validate_schema_name,
@@ -877,6 +878,18 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
             "every message from this store fail DMARC and land in spam."
         ),
     )
+    newsletter_from_email = models.EmailField(
+        _("Newsletter From Email"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The sender address of your newsletter campaigns, e.g. "
+            "news@your-domain.gr, on the same domain as From Email. Empty "
+            "means From Email. Mail programs prefer a newsletter that does "
+            "not share its address with order emails."
+        ),
+    )
     resend_api_key = EncryptedCharField(
         _("Resend API key"),
         max_length=255,
@@ -1452,6 +1465,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         validate_box_now_partner_id(self)
         validate_cloudflare_credentials(self)
         validate_resend_credentials(self)
+        validate_newsletter_sender(self)
         validate_ai_profile(self)
 
     @property

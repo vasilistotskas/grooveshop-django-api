@@ -132,10 +132,15 @@ def test_the_first_went_out_so_who_left_since_got_it(campaign, readers):
     assert outcomes(campaign) == {ADA: "SENT", BOB: "SENT", CY: "SENT"}
 
 
-def test_a_refused_request_leaves_nothing_uncertain(campaign):
-    _requested(campaign).not_taken()
+def test_a_refused_request_is_made_again_under_a_new_key(campaign):
+    refused = _requested(campaign)
+    refused.not_taken()
 
-    assert not batches.next_batch(campaign, 100).uncertain
+    batch = batches.next_batch(campaign, 100)
+
+    assert not batch.uncertain
+    assert [row.pk for row in batch.rows] == [row.pk for row in refused.rows]
+    assert (refused.number, batch.number) == (1, 2)
 
 
 def test_a_refused_repeat_says_nothing_about_the_first(campaign):
@@ -146,6 +151,7 @@ def test_a_refused_repeat_says_nothing_about_the_first(campaign):
     batch = batches.next_batch(campaign, 100)
 
     assert {row.attempted_at for row in batch.rows} == {first}
+    assert batch.number == 1
 
 
 def test_a_batch_is_expired_a_day_after_its_first_request(campaign):
@@ -172,7 +178,7 @@ def test_an_invalid_batch_is_split_and_only_the_bad_message_fails(campaign):
         else:
             batch.taken(timezone.now())
 
-    assert seen == [(1, [ADA]), (2, [BOB]), (3, [CY])]
+    assert seen == [(2, [ADA]), (3, [BOB]), (4, [CY])]
     assert outcomes(campaign) == {ADA: "SENT", BOB: "FAILED", CY: "SENT"}
 
 
@@ -190,7 +196,7 @@ def test_a_lower_limit_puts_the_rest_of_an_open_batch_back(campaign):
     batch = batches.next_batch(campaign, 1)
     batch.consult()
 
-    assert (batch.number, _addresses(batch)) == (1, [ADA])
+    assert (batch.number, _addresses(batch)) == (2, [ADA])
     assert CampaignRecipient.objects.filter(batch__isnull=True).count() == 2
 
 

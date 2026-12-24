@@ -20,6 +20,7 @@ from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models import Product
 from product.models.image import ProductImage
+from tenant.enum import TenantMembershipRole
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -61,6 +62,22 @@ def store(settings):
         yield row
     unbind_store_tenant(previous)
     mail.outbox.clear()
+
+
+@pytest.fixture(autouse=True)
+def queued():
+    """The runs of the sender that were queued: ``(campaign, step)`` and the
+    delay. The suite runs a task where it is queued, so without this Send
+    would send the whole campaign before it returns."""
+    runs: list[tuple[list[int], float]] = []
+
+    def record(*, args, countdown, **options):
+        runs.append((args, countdown))
+
+    with patch(
+        "newsletter.tasks.send_campaign_batch.apply_async", side_effect=record
+    ):
+        yield runs
 
 
 @pytest.fixture
@@ -160,7 +177,7 @@ def sender(store):
     store.from_email = "news@acme.example"
     store.from_email_verified = True
     store.save()
-    return store_staff(store, "OWNER")
+    return store_staff(store, TenantMembershipRole.OWNER)
 
 
 def subscriber(topic, email: str, **fields):

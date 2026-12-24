@@ -1,4 +1,5 @@
-"""The campaign mail. ``newsletter.mail`` reads what it holds.
+"""The campaign mail, and the notice of a campaign that something paused.
+``newsletter.mail`` reads what a campaign holds.
 
 Marketing sent by topic: its recipients are the topic's subscribers, each
 named with their subscription by whoever sends it, and its unsubscribe ends
@@ -9,19 +10,22 @@ from __future__ import annotations
 
 from typing import Any
 
+from django import urls
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
+from core.utils.tenant_urls import get_tenant_api_base_url
 from emails import optout
-from emails.declare import marketing_email
+from emails.declare import marketing_email, staff_email
 from emails.gates import FeatureGate
 from emails.models import EmailLog
 from emails.status import Status
 from emails.types import MarketingBasis, RenderEnv
 from newsletter.mail import campaign_context
-from newsletter.models import NewsletterCampaign
+from newsletter.models import NewsletterCampaign, PauseReason
 from product.models import Product
+from tenant.credentials import tenant_site_name
 from user.models import SubscriptionTopic
 lazy from newsletter import outcomes
 
@@ -114,4 +118,87 @@ CAMPAIGN = marketing_email(
     recipients=lambda campaign: [],
     on_refusal=_refused,
     gates=(FeatureGate(feature="newsletter", label=_("Newsletter feature")),),
+)
+
+
+PAUSED_KEY = "team.campaign_paused"
+
+#: What the store can do about each thing that pauses a campaign: in the
+#: mail, and on the dashboard, since a provider that refuses the store's mail
+#: refuses this one too.
+PAUSE_ADVICE = {
+    PauseReason.STORE_SUSPENDED: _(
+        "Once your store is active again, open the campaign and press Continue."
+    ),
+    PauseReason.SWITCHED_OFF: _(
+        "Switch the newsletter and its email on again, then press Continue."
+    ),
+    PauseReason.NO_DOMAIN: _(
+        "A newsletter is sent only from a domain of your own. Contact us to "
+        "set it up, then press Continue."
+    ),
+    PauseReason.TOPIC_CLOSED: _(
+        "Make the topic active again, with a newsletter or marketing "
+        "category, then press Continue."
+    ),
+    PauseReason.SENDER_REFUSED: _(
+        "Contact us: your sending domain or its key needs a correction. Then "
+        "press Continue."
+    ),
+    PauseReason.MONTHLY_QUOTA: _(
+        "Press Continue next month, or contact us for a larger plan. Your "
+        "order emails use the same allowance."
+    ),
+    PauseReason.CANNOT_BUILD: _(
+        "Contact us: the message could not be prepared, so nobody was sent a "
+        "broken one."
+    ),
+    PauseReason.REFUSED: _(
+        "Look at the campaign's text and links, or contact us, before you "
+        "press Continue."
+    ),
+    PauseReason.BOUNCES: _(
+        "Those addresses will not be written to again. The email provider can "
+        "close an account that writes to many addresses that do not exist, so "
+        "continue only if you know where this list comes from."
+    ),
+    PauseReason.COMPLAINTS: _(
+        "Those people will not be written to again. The email provider can "
+        "close an account over spam complaints, so think twice before you "
+        "press Continue."
+    ),
+}
+
+
+def _paused(campaign: NewsletterCampaign, env: RenderEnv) -> dict[str, Any]:
+    reason = PauseReason(campaign.pause_reason)
+    return {
+        "site": tenant_site_name(),
+        "campaign": str(campaign),
+        "reason": reason.label,
+        "what_to_do": PAUSE_ADVICE[reason],
+        "admin_url": get_tenant_api_base_url()
+        + urls.reverse(
+            "admin:newsletter_newslettercampaign_change", args=[campaign.pk]
+        ),
+    }
+
+
+def _paused_sample(env: RenderEnv) -> NewsletterCampaign:
+    return NewsletterCampaign(
+        pk=1, name="Sample", pause_reason=PauseReason.MONTHLY_QUOTA
+    )
+
+
+staff_email(
+    PAUSED_KEY,
+    title=_("A newsletter campaign was paused"),
+    description=_(
+        "Tells your team that a campaign stopped before everybody got it, "
+        "why, and what to do."
+    ),
+    templates="emails/team/campaign_paused",
+    subject=gettext_noop("[{site}] The campaign {campaign} is paused"),
+    build_context=_paused,
+    sample=_paused_sample,
 )

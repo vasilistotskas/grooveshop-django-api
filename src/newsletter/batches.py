@@ -12,6 +12,10 @@ new number:
 * the provider says the key was used: the first request went out;
 * neither within :data:`UNCERTAIN_FOR`: the outcome is unknown, for good.
 
+A batch whose every request was refused has reached nobody. It goes on under a
+new number, so under a key of its own: Resend does not say whether it keeps the
+key of a request it refused.
+
 ``newsletter.sending`` moves the campaign itself. One sender per store runs at
 a time, so no two writers work on a batch.
 """
@@ -172,9 +176,13 @@ class Batch:
 
     def not_taken(self) -> None:
         """The provider refused this request. That says nothing about an
-        earlier one, so an uncertain batch stays so."""
+        earlier one, so an uncertain batch stays as it is."""
         if not self.uncertain:
-            _settle([row.pk for row in self.rows], attempted_at=None)
+            _settle(
+                [row.pk for row in self.rows],
+                batch=_last_number(self.campaign.pk) + 1,
+                attempted_at=None,
+            )
 
     @transaction.atomic
     def refused_as_invalid(self) -> bool:
@@ -189,9 +197,8 @@ class Batch:
             _settle([self.rows[0].pk], status=Status.FAILED, attempted_at=None)
             return True
         free = _last_number(self.campaign.pk) + 1
-        for number, row in enumerate(self.rows[1:], start=free):
+        for number, row in enumerate(self.rows, start=free):
             _settle([row.pk], batch=number, attempted_at=None)
-        _settle([self.rows[0].pk], attempted_at=None)
         return False
 
     def give_up(self) -> None:

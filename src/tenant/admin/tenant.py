@@ -634,6 +634,7 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                 "classes": ["tab"],
                 "fields": [
                     "from_email",
+                    "newsletter_from_email",
                     "from_email_verified",
                     "resend_api_key",
                     "resend_webhook_secret",

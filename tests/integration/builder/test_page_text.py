@@ -185,7 +185,7 @@ def test_page_text_follows_every_release_path(
         BuilderScheduledPublish.objects.filter(pk=schedule.pk).update(
             scheduled_for=timezone.now() - timedelta(minutes=1)
         )
-        assert scheduling.execute(schedule.pk) is not None
+        assert scheduling.execute(schedule.pk, None) is not None
         assert (
             BuilderPageText.objects.get(
                 document_key="page:sched", language_code="el"

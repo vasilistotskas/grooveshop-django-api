@@ -84,3 +84,12 @@ def test_the_blocks_that_carry_a_link_say_so():
     assert block("button").link_refs == ("/to",)
     # The band's two links moved into its button parts.
     assert block("features_grid").link_refs == ()
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_the_blog_post_templates_have_no_address(design):
+    """Named by the storefront, never here: a post page draws them."""
+    found = catalogue(design)
+
+    assert found.templates_without_address == {"blog-post", "blog-post-middle"}
+    assert found.templates_without_address <= found.templates

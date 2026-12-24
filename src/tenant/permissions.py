@@ -104,7 +104,9 @@ def log_refusal(request, gate: str, switch: str) -> None:
 
     * ``caller``: ``gateway`` or ``storefront`` for a request carrying that
       client's secret, else ``unverified``. The storefront's server sends
-      its own with Meta's events only, so its other calls are unverified.
+      its own on every call, so ``storefront`` means the call came through
+      our server, not that a page of ours made it: a visitor or a script
+      calling a route the server forwards is ``storefront`` too.
     * ``edge``: ``true`` when the request carried the proof that it came
       through our Cloudflare. ``false`` means no proof reached Django, not
       that the call came from inside the cluster: a storefront route cached

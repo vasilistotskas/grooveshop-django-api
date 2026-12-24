@@ -4,6 +4,7 @@ of one document goes live alone; the draft and every other document stay."""
 from __future__ import annotations
 
 import pytest
+import requests
 from django.core.cache import cache
 from django.urls import reverse
 from rest_framework import status
@@ -15,9 +16,16 @@ from builder.models import (
     BuilderRelease,
     BuilderVersion,
 )
+from builder.storefront import clear_catalogue_cache
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, reviewed_now, section
+from tests.utils.builder import (
+    catalogue_reads_at_release_locks,
+    document,
+    hero,
+    reviewed_now,
+    section,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -191,6 +199,37 @@ class TestRefusing:
         assert error["code"] == "reference_not_found"
         assert error["document"] == HOME
         assert BuilderRelease.objects.count() == 2
+
+    def test_a_version_naming_a_page_needs_the_storefront(
+        self, history, catalogue
+    ):
+        BuilderVersion.objects.filter(document__key=HOME, number=1).update(
+            refs={"page": {"home": ["/sections/h/settings/link"]}}
+        )
+        clear_catalogue_cache()
+        catalogue.failure = requests.ConnectionError("down")
+
+        response = publish_version(history, HOME, 1)
+
+        assert response.status_code == status.HTTP_503_SERVICE_UNAVAILABLE
+        assert response.json()["code"] == "storefront_unavailable"
+        assert BuilderRelease.objects.count() == 2
+
+    def test_the_catalogue_is_read_before_the_release_lock(
+        self, history, catalogue
+    ):
+        BuilderVersion.objects.filter(document__key=HOME, number=1).update(
+            refs={"page": {"home": ["/sections/h/settings/link"]}}
+        )
+        clear_catalogue_cache()
+        catalogue.calls.clear()
+
+        with catalogue_reads_at_release_locks(catalogue) as asked_before_lock:
+            response = publish_version(history, HOME, 1)
+
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
+        assert asked_before_lock == [1]
+        assert len(catalogue.calls) == 1
 
     def test_an_unknown_version_or_document_is_a_404(self, history):
         assert (

@@ -25,7 +25,9 @@ fallback for a setting it could not fetch.
   (`tenant.permissions.log_refusal`), with the `gate`, `switch`, `route`
   and `method`, and what the API can verify of the caller: `caller`
   (`gateway` for the agent gateway's secret, `storefront` for the
-  storefront server's, which it sends with Meta's events only, else
+  storefront server's, which it sends on every call: the call came through
+  our server, not necessarily from a page of ours, since a visitor or a
+  script calling a route the server forwards reads the same; else
   `unverified`), `edge` (`true` when the request carried the proof that it
   came through our Cloudflare) and `client_hash` (a keyed hash of
   `client_ip_or_peer`, an IPv6 address by its /64, to count distinct

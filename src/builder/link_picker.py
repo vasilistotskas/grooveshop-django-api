@@ -9,7 +9,8 @@ shows "Summer sale" and a warning rather than a bare id.
 The existence rule is ``references.VISIBLE``, the one the publish check and
 the link resolution use: ``search`` answers only what satisfies it and
 ``labels`` marks each record by it (``active``). Nothing here knows a route:
-the storefront builds the path from the slug (``link-targets``).
+the storefront builds the path from the slug (``link-targets``), and its
+catalogue says which page types have none (``references._pages``).
 
 A label is the record's name in the asked language, else in the default
 language, else its slug, in the database (an annotation, not a query per

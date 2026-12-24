@@ -122,6 +122,16 @@ def test_a_catalogue_that_cannot_be_read_is_logged_as_an_error(
     assert record.exc_info is not None
 
 
+def test_a_catalogue_that_does_not_say_which_pages_have_no_address_refuses(
+    catalogue,
+):
+    """An older storefront's: a link to such a page could not be refused."""
+    catalogue.templates_without_address = None
+
+    with pytest.raises(StorefrontUnavailable, match="shape"):
+        storefront.fetch_catalogue("shop")
+
+
 def test_a_reference_kind_the_platform_does_not_know_is_a_bad_shape(catalogue):
     blocks = default_blocks()
     blocks[0]["refs"] = {"/x": "spaceship"}

@@ -92,7 +92,9 @@ results: []}` is returned without calling Meilisearch.
 
 **Outages**: transient engine errors (`SEARCH_TRANSIENT_ERRORS`, logged at
 WARNING) and `MeilisearchApiError` (logged at ERROR) answer `503
-search_unavailable`.
+search_unavailable`. A search whose hits include a builder page also reads
+the storefront's catalogue, to leave out the page types without an address:
+while the storefront does not answer it is `503 storefront_unavailable`.
 
 ### How this complements `link-search`
 

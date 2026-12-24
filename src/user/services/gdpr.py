@@ -51,9 +51,9 @@ from cart.models.checkout_visit import (
 )
 from contact.models import Contact
 from emails import optout
-from giftcard.models import GiftCard
 from giftcard.privacy import (
     erase_purchases,
+    erase_recipient,
     export_purchases,
 )
 from loyalty.models import (
@@ -921,9 +921,9 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
 
     # Gift cards: the card and its value stay (``giftcard.privacy``).
     verified = _verified_emails(user)
-    counts["giftcards_scrubbed"] = GiftCard.objects.filter(
-        issued_to=user
-    ).update(recipient_email="", recipient_name=placeholder_name)
+    counts["giftcards_scrubbed"] = erase_recipient(
+        user, [user.email, *verified], placeholder_name=placeholder_name
+    )
     counts["giftcard_purchases_scrubbed"] = erase_purchases(
         user,
         verified,

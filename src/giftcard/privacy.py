@@ -14,7 +14,7 @@ from typing import Any
 from django.db.models import Q, QuerySet
 
 from giftcard.enum import GiftCardPurchaseStatus
-from giftcard.models import GiftCardPurchase
+from giftcard.models import GiftCard, GiftCardPurchase
 
 
 def _subject_purchases(
@@ -76,4 +76,22 @@ def erase_purchases(
     )
     return purchases.update(
         buyer_email=placeholder_email, sender_name=placeholder_name
+    )
+
+
+def erase_recipient(
+    user, own_emails: Iterable[str], *, placeholder_name: str
+) -> int:
+    """Clear the subject from the cards issued to them as their recipient.
+
+    A card they bought for somebody else is issued to them too, and keeps
+    that address: it is where the card still has to go.
+    """
+    own = Q()
+    for email in own_emails:
+        own |= Q(recipient_email__same_mailbox=email)
+    return (
+        GiftCard.objects.filter(issued_to=user)
+        .exclude(Q(purchase__buyer=user) & ~own)
+        .update(recipient_email="", recipient_name=placeholder_name)
     )

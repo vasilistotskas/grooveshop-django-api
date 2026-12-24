@@ -3,12 +3,18 @@ still reaches the person it was bought for."""
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from allauth.account.models import EmailAddress
+from django.core import mail
+from django.utils import timezone
 
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.services import GiftCardService
+from giftcard.tasks import deliver_gift_card_email
+from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user
 
@@ -90,3 +96,29 @@ def test_a_purchase_that_is_not_the_subjects_is_untouched(account):
             "Maria",
             FRIEND,
         )
+
+
+def test_a_scheduled_card_for_somebody_else_is_still_sent(account):
+    switch_store_settings(GIFT_CARDS_ENABLED=True)
+    card = GiftCardService.complete_purchase(
+        _purchase(buyer=account, deliver_at=timezone.now() + timedelta(days=30))
+    )
+
+    anonymise_and_delete_user(account)
+    mail.outbox.clear()
+    result = deliver_gift_card_email.run(card.pk)
+
+    assert result["status"] == "success"
+    assert [message.to for message in mail.outbox] == [[FRIEND]]
+
+
+def test_a_card_the_subject_bought_for_their_own_address_loses_it(account):
+    card = GiftCardService.complete_purchase(
+        _purchase(buyer=account, recipient_email=ADDRESS.upper())
+    )
+
+    anonymise_and_delete_user(account)
+
+    card.refresh_from_db()
+    assert card.recipient_email == ""
+    assert card.recipient_name != "Nikos"

@@ -56,6 +56,7 @@ from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.models.image import ProductImage
+from product.models.product import Product
 from product.tasks import (
     check_low_stock_products,
     send_product_alert_confirmation,
@@ -228,6 +229,23 @@ class TestProductEmails:
         send_product_alert_price_drop.run(product.pk, 25.5)
 
         assert_sent("product_price_drop_alert_member", language)
+
+    def test_price_drop_alert_that_names_the_prior_price(self, language):
+        product = named_product(id=700_001, slug="wireless-earbuds", stock=5)
+        ProductAlert.objects.create(
+            kind=ProductAlertKind.PRICE_DROP,
+            product=product,
+            user=customer(language),
+            target_price=Money(Decimal("30.00"), "EUR"),
+        )
+        Product.objects.filter(pk=product.pk).update(
+            effective_price=Decimal("25.50"), prior_price=Decimal("34.90")
+        )
+        mail.outbox.clear()
+
+        send_product_alert_price_drop.run(product.pk, 25.5)
+
+        assert_sent("product_price_drop_alert_prior_price", language)
 
     def test_alert_confirmation_for_a_guest(self, language):
         product = named_product(id=700_001, slug="wireless-earbuds", stock=0)

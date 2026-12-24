@@ -249,24 +249,13 @@ def reindex_product_translations(sender, instance, **kwargs):
 @receiver(
     product_price_lowered, dispatch_uid="product.notify_product_price_lowered"
 )
-def notify_product_price_lowered(
-    sender, instance, old_price, new_price, **kwargs
-):
-    product_id = instance.id
-    old_price_f = float(old_price)
-    new_price_f = float(new_price)
-
+def notify_product_price_lowered(sender, instance, new_price, **kwargs):
+    reached = {"product_id": instance.id, "new_price": float(new_price)}
     dispatch_on_commit(
-        product_tasks.send_price_drop_notifications,
-        kwargs={
-            "product_id": product_id,
-            "old_price": old_price_f,
-            "new_price": new_price_f,
-        },
+        product_tasks.send_price_drop_notifications, kwargs=reached
     )
     dispatch_on_commit(
-        product_tasks.send_product_alert_price_drop,
-        kwargs={"product_id": product_id, "new_price": new_price_f},
+        product_tasks.send_product_alert_price_drop, kwargs=reached
     )
 
 

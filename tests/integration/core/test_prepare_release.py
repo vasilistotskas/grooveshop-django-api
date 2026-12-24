@@ -1,0 +1,243 @@
+"""``manage.py prepare_release`` runs the deploy's steps in one process, by
+the rules the PreSync job's shell had: a gate that fails stops the run, any
+other step reports and the run goes on, and no step inherits another's
+database session, schema or language."""
+
+from __future__ import annotations
+
+from io import StringIO
+from typing import Any
+
+import pytest
+from django.conf import settings
+from django.core.management.base import CommandError
+from django.db import OperationalError, connection
+from django.utils import translation
+
+from core.management.commands import prepare_release
+from core.management.tenant_mixin import NO_ACTIVE_TENANTS_RETURNCODE
+
+STEPS = [
+    ("migration_preflight", {}),
+    ("migrate_schemas", {}),
+    ("check_store_settings", {}),
+    ("collectstatic", {"interactive": False}),
+    ("meilisearch_apply_settings", {"all_tenants": True}),
+    ("backfill_recommendation_slots", {}),
+    ("mark_migrations_may_serve", {}),
+]
+NAMES = [name for name, _ in STEPS]
+GATES = [
+    "migration_preflight",
+    "migrate_schemas",
+    "check_store_settings",
+    "collectstatic",
+    "mark_migrations_may_serve",
+]
+MEILI = "meilisearch_apply_settings"
+BACKFILL = "backfill_recommendation_slots"
+
+
+class FakeSteps:
+    """Stands for the step commands: records each call, raises what a test
+    gives a step."""
+
+    def __init__(self) -> None:
+        self.ran: list[tuple[str, dict[str, Any]]] = []
+        self.failures: dict[str, Exception] = {}
+
+    def __call__(self, name: str, **options: Any) -> None:
+        self.ran.append((name, options))
+        if name in self.failures:
+            raise self.failures[name]
+
+    @property
+    def names(self) -> list[str]:
+        return [name for name, _ in self.ran]
+
+
+@pytest.fixture
+def steps(monkeypatch) -> FakeSteps:
+    fake = FakeSteps()
+    monkeypatch.setattr(prepare_release.management, "call_command", fake)
+    # The fresh start is tested against the database below.
+    monkeypatch.setattr(
+        prepare_release, "_start_as_a_new_process_would", lambda: None
+    )
+    return fake
+
+
+def run() -> tuple[int, str, str]:
+    """The command as ``manage.py`` runs it: its exit status and output."""
+    out, err = StringIO(), StringIO()
+    command = prepare_release.Command(stdout=out, stderr=err)
+    try:
+        command.run_from_argv(["manage.py", "prepare_release", "--skip-checks"])
+    except SystemExit as exit_:
+        return int(exit_.code or 0), out.getvalue(), err.getvalue()
+    return 0, out.getvalue(), err.getvalue()
+
+
+def test_every_step_runs_in_order_and_names_itself(steps):
+    code, out, err = run()
+
+    assert (code, err) == (0, "")
+    assert steps.ran == STEPS
+    assert out.splitlines() == [
+        "[prepare] step 0/6: migration_preflight (deploy safety)",
+        "[prepare] step 1/6: migrate_schemas (tenant-aware)",
+        (
+            "[prepare] step 2/6: check_store_settings (stored settings pass "
+            "their validators)"
+        ),
+        "[prepare] step 3/6: collectstatic (static files)",
+        "[prepare] step 4/6: meilisearch_apply_settings (index settings)",
+        (
+            "[prepare] step 5/6: backfill_recommendation_slots (missing "
+            "recommendation slots)"
+        ),
+        (
+            "[prepare] step 6/6: mark_migrations_may_serve (this release may "
+            "serve from here on)"
+        ),
+        "[prepare] all steps complete",
+    ]
+
+
+@pytest.mark.parametrize("failing", GATES)
+def test_a_failed_gate_stops_the_run_with_its_exit_status(steps, failing):
+    steps.failures[failing] = CommandError("refused", returncode=7)
+
+    code, out, err = run()
+
+    assert code == 7
+    assert steps.names == NAMES[: NAMES.index(failing) + 1]
+    number = NAMES.index(failing)
+    assert err.splitlines() == [
+        f"[prepare] step {number}/6 FAILED: {failing}. The deploy stops.",
+        "CommandError: refused",
+    ]
+    assert "all steps complete" not in out
+
+
+def test_a_gate_that_crashes_keeps_its_own_error(steps):
+    steps.failures["migrate_schemas"] = OperationalError(
+        "canceling statement due to lock timeout"
+    )
+
+    with pytest.raises(OperationalError, match="lock timeout"):
+        run()
+
+    assert steps.names == NAMES[:2]
+
+
+def test_the_job_s_retry_runs_every_step_again(steps):
+    steps.failures["migrate_schemas"] = OperationalError("lock timeout")
+    with pytest.raises(OperationalError):
+        run()
+
+    del steps.failures["migrate_schemas"]
+    steps.ran.clear()
+    code, _, _ = run()
+
+    assert code == 0
+    assert steps.ran == STEPS
+
+
+@pytest.mark.parametrize(
+    ("failing", "advice"),
+    [
+        (MEILI, "meilisearch_apply_settings --all-tenants"),
+        (BACKFILL, "Run manage.py backfill_recommendation_slots again"),
+    ],
+)
+@pytest.mark.parametrize(
+    "error",
+    [CommandError("Index settings NOT applied"), OSError("connection refused")],
+)
+def test_a_failed_report_step_is_said_and_the_run_goes_on(
+    steps, failing, advice, error
+):
+    steps.failures[failing] = error
+
+    code, out, err = run()
+
+    assert code == 0
+    assert steps.names == NAMES
+    assert str(error) in err
+    number = NAMES.index(failing)
+    assert (
+        f"[prepare] step {number}/6 FAILED: {failing}. The deploy CONTINUES."
+        in err
+    )
+    assert advice in err
+    assert out.splitlines()[-1] == "[prepare] all steps complete"
+
+
+def test_no_active_tenants_is_not_a_failure(steps):
+    steps.failures[MEILI] = CommandError(
+        "No stores found", returncode=NO_ACTIVE_TENANTS_RETURNCODE
+    )
+
+    code, out, err = run()
+
+    assert (code, err) == (0, "")
+    assert steps.names == NAMES
+    assert (
+        "[prepare] step 4/6: no active tenants yet - nothing to converge" in out
+    )
+
+
+def _query(sql: str, params: list | None = None) -> Any:
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        return cursor.fetchone()
+
+
+@pytest.fixture
+def pooled(transactional_db, monkeypatch):
+    """The connection with a pool, as a deploy has it (the suite runs
+    without): a session then outlives ``close()`` unless the pool goes."""
+    connection.close()
+    monkeypatch.setitem(connection.settings_dict, "CONN_MAX_AGE", 0)
+    monkeypatch.setitem(
+        connection.settings_dict["OPTIONS"],
+        "pool",
+        {"min_size": 1, "max_size": 2},
+    )
+    yield
+    connection.close()
+    connection.close_pool()
+
+
+def test_no_step_inherits_another_s_session_schema_or_language(
+    pooled, monkeypatch
+):
+    seen: dict[str, Any] = {}
+
+    def step(name: str, **options: Any) -> None:
+        if name == "migration_preflight":
+            seen["pid"] = _query("SELECT pg_backend_pid()")[0]
+            seen["default_timeout"] = _query("SHOW lock_timeout")[0]
+            _query("SELECT set_config('lock_timeout', '123ms', false)")
+            connection.set_schema("left_behind")
+            translation.activate("en")
+        elif name == "migrate_schemas":
+            seen["schema"] = connection.schema_name
+            seen["language"] = translation.get_language()
+            seen["timeout"] = _query("SHOW lock_timeout")[0]
+            seen["old_session"] = _query(
+                "SELECT count(*) FROM pg_stat_activity WHERE pid = %s",
+                [seen["pid"]],
+            )[0]
+
+    monkeypatch.setattr(prepare_release.management, "call_command", step)
+    translation.deactivate()
+
+    code, _, _ = run()
+
+    assert code == 0
+    assert seen["schema"] == "public"
+    assert seen["language"] == settings.LANGUAGE_CODE
+    assert seen["timeout"] == seen["default_timeout"] != "123ms"
+    assert seen["old_session"] == 0

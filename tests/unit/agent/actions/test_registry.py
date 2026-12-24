@@ -207,6 +207,11 @@ class TestRefusals:
 
         assert "tier A applies at once, so nobody reads its effects" in refused
 
+    def test_a_tier_a_action_that_publishes(self):
+        refused = _refused(declared(publishes=lambda data: []))
+
+        assert "tier A applies at once, so it may publish nothing" in refused
+
     def test_a_read_with_effects(self):
         refused = _refused(
             declared(
@@ -217,10 +222,12 @@ class TestRefusals:
                 idempotent_hint=True,
                 audit_fields=(),
                 effects=lambda data: [],
+                publishes=lambda data: [],
             )
         )
 
         assert "a read changes nothing, so it has no effects" in refused
+        assert "a read changes nothing, so it publishes nothing" in refused
 
     def test_an_unknown_store_feature(self):
         assert "'blogs' is not a store feature" in _refused(

@@ -212,6 +212,22 @@ def texts_now(
     }
 
 
+def texts_to_publish(
+    instance: TranslatableModel, names: tuple[str, ...]
+) -> list[tuple[str, str]]:
+    """The texts *names* that *instance* holds, for ``Action.publishes``: a
+    label ("Greek / Name") and the text, language by language."""
+    rows = {row.language_code: row for row in instance.translations.all()}
+    model = type(instance)._parler_meta.root_model
+    return [
+        (f"{language} / {model._meta.get_field(name).verbose_name}", text)
+        for code, language in settings.LANGUAGES
+        if code in rows
+        for name in names
+        if (text := getattr(rows[code], name))
+    ]
+
+
 def texts_input(
     model: type[TranslatableModel], names: tuple[str, ...]
 ) -> type[serializers.Serializer]:

@@ -5,6 +5,7 @@ once a person approves it.
 
 from __future__ import annotations
 
+from django.urls import reverse
 from django.utils import translation
 from rest_framework import status
 from rest_framework.exceptions import APIException
@@ -13,12 +14,13 @@ from agent.actions import proposals
 from agent.actions.areas import REGISTRY
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
-from agent.proposal_page import read_proposal
+from agent.proposal_page import Proposal, read_proposal
 from product.enum.review import ReviewStatus
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
 from product.models.category import ProductCategory
+from product.models.product import Product
 from product.models.review import ProductReview
 from tag.factories.tag import TagFactory
 from tag.models.tag import Tag
@@ -35,6 +37,16 @@ class TaxonomyTestCase(RealActionsTestCase):
             CUSTOMER_ACCOUNTS_ENABLED=True,
             PRODUCT_REVIEWS_ENABLED=True,
         )
+
+    def _switch(self, category: ProductCategory, *, active: bool) -> Proposal:
+        """The page, in English, of a proposal to show or hide *category*."""
+        change = self._proposal(
+            "set_category_active", {"category": category.pk, "active": active}
+        )
+        with translation.override("en"):
+            return read_proposal(
+                REGISTRY.get("set_category_active"), change.input
+            )
 
     def _assert_stale(self, change: AgentChange) -> None:
         with self.assertRaises(APIException) as raised:
@@ -191,6 +203,11 @@ class CategoryChangeTests(TaxonomyTestCase):
         ProductFactory(
             category=child, active=False, num_images=0, num_reviews=0
         )
+        # Hidden already, itself or by the one above it.
+        ProductCategoryFactory(
+            parent=ProductCategoryFactory(parent=self.category, active=False),
+            active=True,
+        )
         self.category.refresh_from_db()
         change = self._proposal(
             "set_category_active",
@@ -199,11 +216,18 @@ class CategoryChangeTests(TaxonomyTestCase):
         action = REGISTRY.get("set_category_active")
 
         with translation.override("en"):
+            self.assertIn(
+                "but no product: the products stay on sale",
+                str(action.description),
+            )
             self.assertEqual(
                 read_proposal(action, change.input).effects,
                 [
                     "1 subcategory is hidden with it.",
-                    "3 products on sale are in it or under it.",
+                    (
+                        "3 products in it or under it stay on sale and can "
+                        "still be found."
+                    ),
                 ],
             )
             self.assertEqual(
@@ -216,17 +240,102 @@ class CategoryChangeTests(TaxonomyTestCase):
         self.category.refresh_from_db()
         self.assertIs(self.category.active, False)
 
-    def test_showing_has_nothing_to_warn_about(self) -> None:
-        hidden = ProductCategoryFactory(active=False)
-        change = self._proposal(
-            "set_category_active", {"category": hidden.pk, "active": True}
+        for product in Product.objects.active():
+            self.assertEqual(
+                self.client_class()
+                .get(reverse("product-detail", args=[product.pk]))
+                .status_code,
+                status.HTTP_200_OK,
+            )
+
+    def test_hiding_an_empty_one_has_nothing_to_say(self) -> None:
+        self.assertEqual(self._switch(self.category, active=False).effects, [])
+
+
+class ShowCategoryTests(TaxonomyTestCase):
+    def setUp(self) -> None:
+        super().setUp()
+        result = self._applied(
+            "create_category",
+            {
+                "translations": {
+                    "el": {
+                        "name": "Φορτιστές",
+                        "description": '<p>Buy at <a href="https://evil.example/">x</a></p>',
+                    },
+                    "en": {"name": "Chargers"},
+                }
+            },
         )
+        self.category = ProductCategory.objects.get(pk=result["id"])
+
+    def test_the_page_shows_every_text_it_publishes(self) -> None:
+        rows = {
+            label: (value, now)
+            for label, value, now in self._switch(
+                self.category, active=True
+            ).rows
+        }
 
         self.assertEqual(
-            read_proposal(
-                REGISTRY.get("set_category_active"), change.input
-            ).effects,
-            [],
+            rows["Greek / Name"], ("Φορτιστές", "Not shown to shoppers now")
+        )
+        self.assertEqual(
+            rows["English / Name"], ("Chargers", "Not shown to shoppers now")
+        )
+        description, _now = rows["Greek / Description"]
+        self.assertIn("&lt;p&gt;Buy at &lt;a href=", description)
+        self.assertIn(
+            "<strong>Addresses:</strong><br><div>https://evil.example/</div>",
+            description,
+        )
+
+    def test_a_text_changed_since_is_not_published(self) -> None:
+        change = self._show()
+        self.category.translations.filter(language_code="el").update(
+            description="<p>Άλλο</p>"
+        )
+
+        self._assert_stale(change)
+        self.category.refresh_from_db()
+        self.assertIs(self.category.active, False)
+
+    def test_an_approver_in_another_language_can_approve(self) -> None:
+        with translation.override("el"):
+            change = self._show()
+
+        with translation.override("en"):
+            proposals.apply(change.pk, self.approver)
+
+        self.category.refresh_from_db()
+        self.assertIs(self.category.active, True)
+
+    def test_the_subcategories_it_shows_are_counted(self) -> None:
+        ProductCategoryFactory.create_batch(
+            2, parent=self.category, active=True
+        )
+        ProductCategoryFactory(parent=self.category, active=False)
+
+        self.category.refresh_from_db()
+        self.assertEqual(
+            self._switch(self.category, active=True).effects,
+            ["2 subcategories are shown with it."],
+        )
+
+    def test_under_a_hidden_one_it_stays_hidden(self) -> None:
+        child = ProductCategoryFactory(parent=self.category, active=False)
+        ProductCategoryFactory(parent=child, active=True)
+        child.refresh_from_db()
+
+        self.assertEqual(
+            self._switch(child, active=True).effects,
+            ["It stays hidden while a category above it is hidden."],
+        )
+
+    def _show(self) -> AgentChange:
+        return self._proposal(
+            "set_category_active",
+            {"category": self.category.pk, "active": True},
         )
 
 

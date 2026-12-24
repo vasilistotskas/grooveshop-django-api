@@ -248,10 +248,10 @@ msgid "%(count)d posts were successfully unpublished."
 msgstr "%(count)d posts were successfully unpublished."
 
 #, python-format
-msgid "%(count)d product on sale is in it or under it."
-msgid_plural "%(count)d products on sale are in it or under it."
-msgstr[0] "%(count)d product on sale is in it or under it."
-msgstr[1] "%(count)d products on sale are in it or under it."
+msgid "%(count)d product in it or under it stays on sale and can still be found."
+msgid_plural "%(count)d products in it or under it stay on sale and can still be found."
+msgstr[0] "%(count)d product in it or under it stays on sale and can still be found."
+msgstr[1] "%(count)d products in it or under it stay on sale and can still be found."
 
 #, python-format
 msgid "%(count)d product was successfully activated."
@@ -346,6 +346,12 @@ msgid "%(count)d subcategory is hidden with it."
 msgid_plural "%(count)d subcategories are hidden with it."
 msgstr[0] "%(count)d subcategory is hidden with it."
 msgstr[1] "%(count)d subcategories are hidden with it."
+
+#, python-format
+msgid "%(count)d subcategory is shown with it."
+msgid_plural "%(count)d subcategories are shown with it."
+msgstr[0] "%(count)d subcategory is shown with it."
+msgstr[1] "%(count)d subcategories are shown with it."
 
 #, python-format
 msgid "%(count)d subscriber reads %(language)s, and there is no subject and body in it."
@@ -1913,6 +1919,9 @@ msgstr "Addresses added:"
 msgid "Addresses removed:"
 msgstr "Addresses removed:"
 
+msgid "Addresses:"
+msgstr "Addresses:"
+
 msgid "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 msgstr "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 
@@ -2331,8 +2340,8 @@ msgstr "Asks to change a published or scheduled blog post: texts, category, tags
 msgid "Asks to create a product tag. A tag is live once it exists, so a person approves it in the store admin first. Look at list_product_tags before creating one."
 msgstr "Asks to create a product tag. A tag is live once it exists, so a person approves it in the store admin first. Look at list_product_tags before creating one."
 
-msgid "Asks to show or hide a product category. Hiding it hides every subcategory and product under it too. Nothing changes until a person approves it in the store admin."
-msgstr "Asks to show or hide a product category. Hiding it hides every subcategory and product under it too. Nothing changes until a person approves it in the store admin."
+msgid "Asks to show or hide a product category. Hiding it hides its subcategories too, but no product: the products stay on sale and can still be found. Nothing changes until a person approves it in the store admin."
+msgstr "Asks to show or hide a product category. Hiding it hides its subcategories too, but no product: the products stay on sale and can still be found. Nothing changes until a person approves it in the store admin."
 
 msgid "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 msgstr "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
@@ -9028,6 +9037,9 @@ msgstr "It stays hidden from readers until you approve it."
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "It stays hidden from shoppers until you approve it."
 
+msgid "It stays hidden while a category above it is hidden."
+msgstr "It stays hidden while a category above it is hidden."
+
 #, python-format
 msgid "Item #%(id)s"
 msgstr "Item #%(id)s"
@@ -10890,6 +10902,9 @@ msgstr "Not set"
 
 msgid "Not shipped yet"
 msgstr "Not shipped yet"
+
+msgid "Not shown to shoppers now"
+msgstr "Not shown to shoppers now"
 
 msgid "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 msgstr "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"

@@ -13,6 +13,7 @@ from typing import Any
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
+from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
 from rest_framework.relations import PrimaryKeyRelatedField
 
@@ -23,6 +24,7 @@ from agent.actions.inputs import (
     set_texts,
     texts_input,
     texts_now,
+    texts_to_publish,
 )
 from agent.actions.names import translated
 from agent.actions.registry import Action
@@ -210,32 +212,85 @@ def set_category_active(user: Any, data: dict[str, Any]) -> ProductCategory:
     return category
 
 
-def hidden_with_category(data: dict[str, Any]) -> list[str]:
-    """What hiding a category takes off the storefront with it
-    (``CategoryQuerySet.active_branch``)."""
-    if data["active"]:
+def category_to_publish(data: dict[str, Any]) -> list[tuple[str, str]]:
+    """The texts showing a hidden category shows: an AI app may have written
+    them without approval while it was hidden."""
+    category = _locked_category(data["category"])
+    if not data["active"] or category.active:
         return []
+    return texts_to_publish(category, _CATEGORY_TEXTS)
+
+
+def _shown_under(category: ProductCategory) -> int:
+    """How many subcategories shoppers see while they see *category*: the
+    active ones with nothing inactive between (as
+    ``CategoryQuerySet.active_branch``)."""
+    shown = 0
+    hidden_until = 0
+    for right, active in (
+        category.get_descendants().order_by("lft").values_list("rght", "active")
+    ):
+        if right < hidden_until:
+            continue
+        if active:
+            shown += 1
+        else:
+            hidden_until = right
+    return shown
+
+
+def category_visibility_effects(data: dict[str, Any]) -> list[StrOrPromise]:
+    """What showing or hiding a category does beside the category itself. Its
+    products are found by their own switch, whatever the category's."""
     category = data["category"]
-    subcategories = category.get_descendants().count()
+    if category.get_ancestors().filter(active=False).exists():
+        # Shoppers see neither it nor what is under it, before and after.
+        return (
+            [_("It stays hidden while a category above it is hidden.")]
+            if data["active"]
+            else []
+        )
+    subcategories = _shown_under(category)
+    if data["active"]:
+        return (
+            [
+                ngettext(
+                    "%(count)d subcategory is shown with it.",
+                    "%(count)d subcategories are shown with it.",
+                    subcategories,
+                )
+                % {"count": subcategories}
+            ]
+            if subcategories
+            else []
+        )
     products = (
         Product.objects.active()
         .filter(category__in=category.get_descendants(include_self=True))
         .count()
     )
-    return [
-        ngettext(
-            "%(count)d subcategory is hidden with it.",
-            "%(count)d subcategories are hidden with it.",
-            subcategories,
+    effects: list[StrOrPromise] = []
+    if subcategories:
+        effects.append(
+            ngettext(
+                "%(count)d subcategory is hidden with it.",
+                "%(count)d subcategories are hidden with it.",
+                subcategories,
+            )
+            % {"count": subcategories}
         )
-        % {"count": subcategories},
-        ngettext(
-            "%(count)d product on sale is in it or under it.",
-            "%(count)d products on sale are in it or under it.",
-            products,
+    if products:
+        effects.append(
+            ngettext(
+                "%(count)d product in it or under it stays on sale and can "
+                "still be found.",
+                "%(count)d products in it or under it stay on sale and can "
+                "still be found.",
+                products,
+            )
+            % {"count": products}
         )
-        % {"count": products},
-    ]
+    return effects
 
 
 def _locked_tag(tag: Tag) -> Tag:
@@ -311,9 +366,10 @@ SET_CATEGORY_ACTIVE = Action(
     name="set_category_active",
     title=_("Show or hide a product category"),
     description=_(
-        "Asks to show or hide a product category. Hiding it hides every "
-        "subcategory and product under it too. Nothing changes until a "
-        "person approves it in the store admin."
+        "Asks to show or hide a product category. Hiding it hides its "
+        "subcategories too, but no product: the products stay on sale and "
+        "can still be found. Nothing changes until a person approves it in "
+        "the store admin."
     ),
     scope=SCOPE_STAFF_CATALOG_WRITE,
     permission="product.change_productcategory",
@@ -322,7 +378,8 @@ SET_CATEGORY_ACTIVE = Action(
     output_serializer=CategoryOutputSerializer,
     run=set_category_active,
     current_state=category_visibility_now,
-    effects=hidden_with_category,
+    effects=category_visibility_effects,
+    publishes=category_to_publish,
     features=("catalogue",),
     destructive_hint=True,
     idempotent_hint=True,

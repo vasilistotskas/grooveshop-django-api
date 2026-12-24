@@ -38,6 +38,9 @@ from builder.models import MediaAsset
 
 #: A value not compared: the action reads nothing for it.
 _NOT_READ = "—"
+
+#: The "now" of a value the change publishes.
+_NOT_SHOWN = _("Not shown to shoppers now")
 #: A text longer than this, or holding markup, is shown by its changes.
 _LONG_TEXT = 200
 #: Where a long text is cut into parts to compare: after a block, a line or
@@ -301,7 +304,7 @@ def _proposed_cell(field: Any, stored: Any, validated: Any) -> str:
     by theirs; any other value as the proposal stored it."""
     if isinstance(field, ChoiceField):
         return str(field.choices.get(stored, stored))
-    if isinstance(field, DecimalField):
+    if isinstance(field, DecimalField) and stored is not None:
         return _amount(field, stored)
     relation = _relation(field)
     if relation is None or validated in (None, []):
@@ -377,6 +380,15 @@ def _rows(
             )
 
 
+def _published(value: str) -> str:
+    """A value the change puts before shoppers, whole, with every address in
+    it: nobody may have read it yet."""
+    text = _shown(value)
+    if not (urls := _addresses(value)):
+        return text
+    return _with_addresses([text], value, _("Addresses:"), urls)
+
+
 def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
     """The stored input of a waiting proposal, beside what is there now.
 
@@ -390,6 +402,7 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
     valid = serializer.is_valid()
     validated = serializer.validated_data if valid else {}
     now: Mapping[str, Any] = {}
+    published: list[tuple[str, str, str]] = []
     refusal: str | None = None
     if not valid:
         refusal = refusal_text(
@@ -399,6 +412,11 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
         try:
             with transaction.atomic():
                 now = action_.current_state(validated)
+                if action_.publishes is not None:
+                    published = [
+                        (str(label), _published(str(value)), str(_NOT_SHOWN))
+                        for label, value in action_.publishes(validated)
+                    ]
         except APIException as error:
             refusal = refusal_text(error, serializer.fields)
     effects = (
@@ -407,7 +425,7 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
         else []
     )
     return Proposal(
-        list(_rows(serializer.fields, proposed, validated, now)),
+        [*_rows(serializer.fields, proposed, validated, now), *published],
         refusal,
         effects,
     )

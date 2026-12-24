@@ -10,7 +10,7 @@ same cases means a change to the rule on one side that the other does not make
 fails one of the two suites.
 
 A case is ``{groups, templates, document, allowed}``: the block's ``groups``
-and ``templates`` (``null``: not declared), the document key it is placed at
+and ``templates`` (``null``: not declared; ``anchorOf`` may be left out), the document key it is placed at
 the top of, and whether that is allowed.
 """
 
@@ -36,7 +36,33 @@ CASES: list[dict[str, Any]] = json.loads(
 )
 
 
-def block(groups: list[str] | None, templates: list[str] | None):
+#: The same kind of case for a page's anchor (``anchorOf``), which goes on its
+#: page under either key: ``page:contact`` is drawn on the contact page too. The
+#: storefront's list does not hold them yet (storefront #806).
+ANCHOR_CASES: list[dict[str, Any]] = [
+    {
+        "groups": None,
+        "templates": ["contact"],
+        "anchorOf": ["contact"],
+        "document": document,
+        "allowed": allowed,
+    }
+    for document, allowed in (
+        ("template:contact", True),
+        ("page:contact", True),
+        ("template:feedback", False),
+        ("page:summer-sale", False),
+        ("group:contact", False),
+        ("theme", False),
+    )
+]
+
+
+def block(
+    groups: list[str] | None,
+    templates: list[str] | None,
+    anchor_of: list[str] | None,
+):
     """A section definition that declares only where it may sit."""
     raw: dict[str, Any] = {
         "type": "probe",
@@ -53,6 +79,8 @@ def block(groups: list[str] | None, templates: list[str] | None):
         raw["groups"] = groups
     if templates is not None:
         raw["templates"] = templates
+    if anchor_of is not None:
+        raw["anchorOf"] = anchor_of
     return _parse_block(raw)
 
 
@@ -67,10 +95,10 @@ def test_the_cases_cover_the_rule():
 
 @pytest.mark.parametrize(
     "case",
-    CASES,
+    [*CASES, *ANCHOR_CASES],
     ids=lambda case: (
         f"{case['document']} groups={case['groups']} "
-        f"templates={case['templates']}"
+        f"templates={case['templates']} anchorOf={case.get('anchorOf')}"
     ),
 )
 def test_placement_agrees_with_the_editors_filter(case):
@@ -79,7 +107,9 @@ def test_placement_agrees_with_the_editors_filter(case):
     assert kind is not None, f"{document} is not a document key"
 
     allowed = _placement_allowed(
-        block(case["groups"], case["templates"]), kind, document
+        block(case["groups"], case["templates"], case.get("anchorOf")),
+        kind,
+        document,
     )
 
     assert allowed is case["allowed"]

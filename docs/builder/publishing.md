@@ -193,9 +193,11 @@ publishes.
   out a person's saves or the draft of theirs frozen before it wrote.
 - **What the check costs.** The frozen draft is validated against the
   current catalogue, so its restore and discard fetch the catalogue too (a
-  person's only for a page that lacks its anchor), and a stored draft that no longer validates refuses the
-  app's write (``400 invalid_document``, about the stored draft) until a
-  person fixes it. It is never frozen unvalidated: a version is valid when it
+  person's only for a page that lacks its anchor), and a stored draft that no
+  longer validates refuses the app's write (``400 invalid_document``, about the
+  stored draft) until a person fixes it. A draft that lacks only its page's
+  anchor refuses nothing: it is frozen with the anchor
+  ([documents](documents.md), "A page's anchor"). It is never frozen unvalidated: a version is valid when it
   is made, which is what lets a person publish it without checking it again
   (``publish_version``), and its ``refs`` drive that publish's reference
   check.

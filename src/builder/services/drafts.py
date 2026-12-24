@@ -331,17 +331,22 @@ def _keep_before_ai(
     It is credited to whoever saved the draft last, as a person: every AI
     write leaves a version equal to the draft, so a draft no version holds
     was last saved by a person. The caller holds the document's lock.
+
+    A draft from before its page had an anchor is frozen with it
+    (``review.whole``): the AI's change is judged by what it holds, never
+    refused for what the draft before it lacked.
     """
     person = document.updated_by_staff_id
+    draft = whole(document.key, document.draft, catalogue)
     new_version(
         StaffRef(person) if person is not None else None,
         document,
         validated_of(
             document.key,
-            document.draft,
+            draft,
             document.draft_i18n,
             catalogue,
-            kept=validation.node_types(document.draft),
+            kept=validation.node_types(draft),
         ),
         kind=VersionKind.CHECKPOINT,
         note="",

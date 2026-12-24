@@ -20,6 +20,7 @@ from django.core.management.base import CommandError
 from django.utils import timezone
 
 from builder import scheduling
+from builder.block_upgrades import UPGRADES
 from builder.errors import DocumentInvalid, StorefrontUnavailableError
 from builder.models import (
     BuilderDocument,
@@ -209,6 +210,85 @@ class TestDrafts:
         assert stored().draft_revision == old.draft_revision
 
 
+class TestAnAiWritesToTheOldPage:
+    """The draft it replaces is frozen first, and lacks the anchor: that is no
+    fault of the write, which holds it or gains it."""
+
+    @pytest.fixture
+    def app(self, admin, old):
+        # A draft of the person's that no version holds yet.
+        BuilderDocument.objects.filter(key=CONTACT).update(
+            draft=document(("a", text("theirs")))
+        )
+        setattr(admin, AGENT_CLIENT_ATTR, "Claude")
+        return admin
+
+    @staticmethod
+    def history() -> list[tuple[str, dict]]:
+        return [
+            (version.agent, version.data)
+            for version in stored().versions.order_by("number")[2:]
+        ]
+
+    THEIRS = document(("a", text("theirs")), ("contact_form", FORM))
+
+    def test_a_save_that_holds_it(self, app):
+        saved = save(app, "new", 2, form=True)
+
+        assert self.history() == [("", self.THEIRS), ("Claude", saved.draft)]
+        assert saved.draft == document(("a", text("new")), ("form", FORM))
+
+    def test_a_save_that_lacks_it_is_still_refused(self, app):
+        with pytest.raises(DocumentInvalid) as refused:
+            save(app, "new", 2)
+
+        assert refusals(refused) == [(None, "/sections", "anchor_missing")]
+        assert self.history() == []
+
+    def test_a_restore(self, app):
+        restored = drafts.restore_version(
+            app, key=CONTACT, number=1, expected_revision=2
+        )
+
+        assert restored.draft == document(
+            ("a", text("one")), ("contact_form", FORM)
+        )
+        assert self.history() == [
+            ("", self.THEIRS),
+            ("Claude", restored.draft),
+        ]
+
+    def test_a_discard(self, app):
+        discarded = drafts.discard_draft(app, key=CONTACT, expected_revision=2)
+
+        assert discarded.draft == document(
+            ("a", text("two")), ("contact_form", FORM)
+        )
+        assert self.history() == [
+            ("", self.THEIRS),
+            ("Claude", discarded.draft),
+        ]
+
+    def test_a_change_a_person_keeps_from_the_editors_assistant(
+        self, admin, old
+    ):
+        saved = drafts.save_draft(
+            admin,
+            key=CONTACT,
+            draft=document(("a", text("new")), ("form", FORM)),
+            i18n={},
+            expected_revision=2,
+            assistant=True,
+        )
+
+        before, kept = stored().versions.order_by("number")[2:]
+        assert before.data == document(
+            ("a", text("two")), ("contact_form", FORM)
+        )
+        assert (before.assistant, kept.assistant) == (False, True)
+        assert kept.data == saved.draft
+
+
 class TestReleases:
     def test_a_version_without_it_is_not_released(self, admin, old):
         with pytest.raises(DocumentInvalid) as refused:
@@ -391,6 +471,68 @@ class TestTheStoredUpgrade:
 
         assert "restored 1 draft(s), 2 version(s)" in report
         assert stored().draft == old.draft
+
+
+class TestTheWayBackAfterTheAnchor:
+    def test_a_restore_that_cannot_be_judged_is_one_line_of_the_report(
+        self, catalogue, old, run
+    ):
+        report = run("persist_block_upgrades")
+        run_id = report.rsplit("backup run ", 1)[1].split()[0]
+        clear_catalogue_cache()
+        catalogue.failure = requests.ConnectionError("down")
+
+        with pytest.raises(CommandError) as refused:
+            run("builder_rewrite_backups", "--restore", run_id)
+
+        assert str(refused.value).endswith(
+            "the storefront does not answer, so it cannot be checked that "
+            "each page keeps its working part; nothing of this store restored"
+        )
+        assert stored().draft["order"] == ["a", "contact_form"]
+        assert BuilderRelease.objects.count() == 2
+
+    def test_an_older_run_is_judged_by_the_rows_it_would_put_back(
+        self, admin, catalogue, features_on, run
+    ):
+        """The contact page was rewritten again since, to give it its anchor,
+        so it is left; the rest of the older run is restored."""
+        save(admin, "one", 0)
+        save(admin, "about", 0, key="template:about")
+        self.move_the_banner(catalogue, 2)
+        with self.banner_step():
+            older = run("persist_block_upgrades")
+            run_id = older.rsplit("backup run ", 1)[1].split()[0]
+            catalogue.gain_anchor("contact_form", "contact")
+            run("persist_block_upgrades")
+
+            with pytest.raises(CommandError) as left:
+                run(
+                    "builder_rewrite_backups",
+                    "--restore",
+                    run_id,
+                    "--leave-changed-rows",
+                )
+
+        assert str(left.value).endswith(
+            "template:contact draft: saved since the run; left as it is, the "
+            "rest of the run restored"
+        )
+        assert stored().draft["order"] == ["a", "contact_form"]
+        about = BuilderDocument.objects.get(key="template:about")
+        assert about.draft["sections"]["a"]["type"] == "banner@1"
+
+    @staticmethod
+    def move_the_banner(catalogue, version: int) -> None:
+        for block in catalogue.blocks:
+            if block["type"] == "banner":
+                block["version"] = version
+        catalogue.hash = f"banner-{version}"
+        clear_catalogue_cache()
+
+    @staticmethod
+    def banner_step():
+        return mock.patch.dict(UPGRADES, {"banner": {1: dict}})
 
 
 class TestThePagesANewPageTypeWouldTake:

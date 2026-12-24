@@ -197,10 +197,11 @@ version without validating it again is held to the anchor alone, in
 
 | Path | A version from before the page had its anchor |
 |---|---|
+| the draft an AI's change replaces (`_keep_before_ai`) | is frozen with it, so the change is judged by what it holds itself |
 | `restore_version`, `discard_draft` | gains it on the way into the draft (`whole`); a discarded draft then differs from the published version, and says so. A page never published is discarded to its anchor alone |
 | `publish_version`, a due schedule | refused, `anchor_missing` |
 | `rollback` | refused when it would change that page; a page the rollback leaves as it is does not stop it |
-| `builder_rewrite_backups --restore` | refused while the storefront that serves needs the anchor |
+| `builder_rewrite_backups --restore` | refused while the storefront that serves needs the anchor or does not answer; only the rows it would put back count |
 
 Whether a stored copy may lack it is judged against the pinned catalogue, so
 none of these asks the storefront about a page that holds its anchor. One that
@@ -294,7 +295,11 @@ proved itself: `--dry-run` first, which names each page that would gain its
 anchor (`template:contact gained contact_form@1`). After the run an older
 storefront still draws these pages, but Django refuses to save one
 (`unknown_block_type`). So going back means two steps, in this order: the older
-storefront, then `builder_rewrite_backups --restore <run>`. It rewrites a `BuilderVersion` in place
+storefront, then `builder_rewrite_backups --restore <run>`. The run's backup
+does not cover a page staff saved with its anchor since the newer storefront
+went live, whether or not the run was made: under the older one its save and
+publish answer `unknown_block_type` until a version from before the anchor is
+restored. It rewrites a `BuilderVersion` in place
 (`src/builder/document_rewrite.py`, [the way back](media.md#a-rewrite-in-place-and-the-way-back)
 ): a version keeps its number and what it renders. A draft moves to a
 new revision and stays published if it was, so a store is not told it has

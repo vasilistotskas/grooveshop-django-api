@@ -137,11 +137,18 @@ class TestClaim:
         assert result.subscription.user_id is None
         assert result.subscription.email == "guest@example.com"
 
-    def test_conflict_active_guest_row_wins(self, topic):
-        guest = _guest(topic, status=Status.ACTIVE)
+    def test_conflict_a_later_consent_beats_an_unsubscribe(self, topic):
         user = UserAccountFactory(email="guest@example.com")
         own = UserSubscription.objects.create(
-            user=user, topic=topic, status=Status.UNSUBSCRIBED
+            user=user,
+            topic=topic,
+            status=Status.UNSUBSCRIBED,
+            unsubscribed_at=timezone.now() - timedelta(days=2),
+        )
+        guest = _guest(
+            topic,
+            status=Status.ACTIVE,
+            confirmed_at=timezone.now() - timedelta(days=1),
         )
 
         assert claim_guest_subscriptions(user, "guest@example.com") == 1
@@ -149,6 +156,53 @@ class TestClaim:
         assert not UserSubscription.objects.filter(pk=own.pk).exists()
         guest.refresh_from_db()
         assert guest.user == user
+
+    @pytest.mark.parametrize("unsubscribed", ["account", "guest"])
+    def test_conflict_an_older_consent_does_not_undo_an_unsubscribe(
+        self, topic, unsubscribed
+    ):
+        consented = {
+            "status": Status.ACTIVE,
+            "confirmed_at": timezone.now() - timedelta(days=2),
+        }
+        ended = {
+            "status": Status.UNSUBSCRIBED,
+            "unsubscribed_at": timezone.now() - timedelta(days=1),
+        }
+        user = UserAccountFactory(email="guest@example.com")
+        own = UserSubscription.objects.create(
+            user=user,
+            topic=topic,
+            **(ended if unsubscribed == "account" else consented),
+        )
+        guest = _guest(
+            topic, **(ended if unsubscribed == "guest" else consented)
+        )
+
+        claim_guest_subscriptions(user, "guest@example.com")
+
+        [row] = UserSubscription.objects.filter(topic=topic)
+        assert (row.user, row.status) == (user, Status.UNSUBSCRIBED)
+        assert row.pk == (own if unsubscribed == "account" else guest).pk
+
+    def test_conflict_an_unconfirmed_row_does_not_undo_an_unsubscribe(
+        self, topic
+    ):
+        topic.requires_confirmation = True
+        topic.save(update_fields=["requires_confirmation"])
+        user = UserAccountFactory(email="guest@example.com")
+        own = UserSubscription.objects.create(
+            user=user,
+            topic=topic,
+            status=Status.UNSUBSCRIBED,
+            unsubscribed_at=timezone.now() - timedelta(days=2),
+        )
+        _guest(topic, status=Status.ACTIVE)
+
+        claim_guest_subscriptions(user, "guest@example.com")
+
+        [row] = UserSubscription.objects.filter(topic=topic)
+        assert (row.pk, row.status) == (own.pk, Status.UNSUBSCRIBED)
 
     def test_conflict_active_account_row_wins(self, topic):
         guest = _guest(topic, status=Status.PENDING)

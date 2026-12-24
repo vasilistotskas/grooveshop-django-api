@@ -890,18 +890,49 @@ def ensure_default_newsletter_topic() -> SubscriptionTopic | None:
     return topic
 
 
+def _guest_row_stays(
+    guest: UserSubscription, account_row: UserSubscription
+) -> bool:
+    """Whether the guest's row is the one kept of two rows of one mailbox and
+    topic. Of an ACTIVE and an UNSUBSCRIBED one the later decision stays: an
+    unsubscribe is not undone by an older consent. Otherwise an ACTIVE row
+    wins, else the account's."""
+    if {guest.status, account_row.status} != {
+        Status.ACTIVE,
+        Status.UNSUBSCRIBED,
+    }:
+        return (
+            guest.status == Status.ACTIVE
+            and account_row.status != Status.ACTIVE
+        )
+    active, ended = (
+        (guest, account_row)
+        if guest.status == Status.ACTIVE
+        else (account_row, guest)
+    )
+    # A topic that needs no confirmation records none: the sign-up is it.
+    consented_at = active.confirmed_at or (
+        None if active.topic.requires_confirmation else active.subscribed_at
+    )
+    renewed = (
+        consented_at is not None
+        and ended.unsubscribed_at is not None
+        and consented_at > ended.unsubscribed_at
+    )
+    return (active if renewed else ended) is guest
+
+
 def claim_guest_subscriptions(user: UserAccount, email: str) -> int:
     """Attach the guest subscriptions made with ``email`` to ``user``.
 
     Call ONLY once ``email`` is a verified address of ``user``: a guest
     row carries its subscriber's consent record, and an unverified
     address may belong to someone else. Where the account already has a
-    row for the same topic, the ACTIVE one wins and the other is
-    deleted (neither active: the account's own row stays).
+    row for the same topic, one of the two stays (``_guest_row_stays``)
+    and the other is deleted.
 
     Returns the number of guest rows attached.
     """
-    active = UserSubscription.SubscriptionStatus.ACTIVE
     claimed = 0
     with transaction.atomic():
         guests = UserSubscription.objects.select_for_update().filter(
@@ -914,7 +945,7 @@ def claim_guest_subscriptions(user: UserAccount, email: str) -> int:
                 .first()
             )
             if existing is not None:
-                if guest.status == active and existing.status != active:
+                if _guest_row_stays(guest, existing):
                     existing.delete()
                 else:
                     guest.delete()

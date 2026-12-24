@@ -52,7 +52,13 @@ UNASKED = {REVIEW, REENGAGEMENT, REMINDER}
 
 
 def _marketing_keys() -> set[str]:
-    return {t.key for t in registry.all_types() if t.opt_out_applies}
+    """The marketing types the account page can switch: one sent by topic has
+    no switch there."""
+    return {
+        t.key
+        for t in registry.all_types()
+        if t.opt_out_applies and not t.by_topic
+    }
 
 
 @pytest.fixture

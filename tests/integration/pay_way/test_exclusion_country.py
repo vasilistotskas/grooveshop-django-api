@@ -175,6 +175,12 @@ class ExclusionCountryServiceTests(TestCase):
 @pytest.mark.usefixtures("checkout_legal_documents")
 class ExclusionCountryCallerTests(APITestCase):
     def setUp(self):
+        # The card is offered only by a store that can charge it.
+        configured = patch.object(
+            PayWayService, "is_provider_configured", return_value=True
+        )
+        configured.start()
+        self.addCleanup(configured.stop)
         self.potg = PayWayFactory.create_carrier_terminal_payment()
         self.card = PayWayFactory.create_online_payment(
             provider_code="viva_wallet"

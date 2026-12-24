@@ -29,6 +29,8 @@ ROW_KEYS = {
     "deliveryDaysMax",
     "maxWeightGrams",
     "regionCodes",
+    "excludedRegionCodes",
+    "payWayKeys",
 }
 
 

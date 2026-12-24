@@ -226,7 +226,8 @@ class ShippingPolicyView(APIView):
         summary="The store's shipping policy",
         description=(
             "One row per (provider, kind, country) the store actually "
-            "ships: the rate's price, free-shipping threshold, delivery "
+            "ships, and one more per region zone that differs (see "
+            "regionCodes): the rate's price, free-shipping threshold, delivery "
             "estimate and weight cap. Eligibility is the checkout's own, "
             "so a row appears here exactly when checkout would offer it "
             "to that country."

@@ -32149,10 +32149,11 @@ paths:
   /api/v1/shipping/policy:
     get:
       operationId: getShippingPolicy
-      description: 'One row per (provider, kind, country) the store actually ships:
-        the rate''s price, free-shipping threshold, delivery estimate and weight cap.
-        Eligibility is the checkout''s own, so a row appears here exactly when checkout
-        would offer it to that country.'
+      description: 'One row per (provider, kind, country) the store actually ships,
+        and one more per region zone that differs (see regionCodes): the rate''s price,
+        free-shipping threshold, delivery estimate and weight cap. Eligibility is
+        the checkout''s own, so a row appears here exactly when checkout would offer
+        it to that country.'
       summary: The store's shipping policy
       tags:
       - Shipping
@@ -57134,7 +57135,9 @@ components:
       - key
     ShippingPolicyEntry:
       type: object
-      description: One (provider, kind, country) the store ships.
+      description: |-
+        One offer of a (provider, kind) to a country, or to some of its
+        regions.
       properties:
         countryCode:
           type: string
@@ -57146,7 +57149,22 @@ components:
             type: string
           description: Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό
             όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε
-            ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ.
+            ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ, και μια περιοχή με μικρότερο
+            όριο βάρους έχει δική της γραμμή, που ισχύει εκεί αντί για της χώρας.
+            Μια περιοχή που δέχεται βαρύτερα δέματα από τη χώρα δεν έχει δική της
+            γραμμή.
+        excludedRegionCodes:
+          type: array
+          items:
+            type: string
+          description: Σε παράδοση στη διεύθυνση που ισχύει για ολόκληρη τη χώρα,
+            οι περιοχές της χώρας στις οποίες δεν φτάνει. Κενό σε κάθε άλλη γραμμή.
+        payWayKeys:
+          type: array
+          items:
+            type: string
+          description: Τα κλειδιά των ενεργών τρόπων πληρωμής που μπορεί να χρησιμοποιήσει
+            μια παραγγελία με αυτή την παράδοση, με τη σειρά της λίστας τρόπων πληρωμής.
         kind:
           $ref: '#/components/schemas/ShippingKind'
         providerCode:
@@ -57198,9 +57216,11 @@ components:
       - currency
       - deliveryDaysMax
       - deliveryDaysMin
+      - excludedRegionCodes
       - freeShippingThreshold
       - kind
       - maxWeightGrams
+      - payWayKeys
       - price
       - providerCode
       - providerName
@@ -58441,6 +58461,12 @@ components:
         blogFaqFirstOpen:
           type: boolean
           readOnly: true
+        blogReadingAids:
+          type: boolean
+          readOnly: true
+        blogListen:
+          type: boolean
+          readOnly: true
         newsSitemap:
           type: boolean
           readOnly: true
@@ -58449,6 +58475,8 @@ components:
           readOnly: true
       required:
       - blogFaqFirstOpen
+      - blogListen
+      - blogReadingAids
       - cartDrawerSuggestions
       - checkoutReminders
       - demoAccount

@@ -3,6 +3,14 @@
 
 
 
+## v3.337.1 (2026-12-24)
+
+### Refactoring
+
+* refactor(blog): a post's detail answers with its like count, without the likes array (#1287)
+
+likesCount and userHasLiked already say what a reader needs. ([`9c11a4b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c11a4bb529ef3176057762697bc204cac40916a))
+
 ## v3.337.0 (2026-12-24)
 
 ### Bug fixes

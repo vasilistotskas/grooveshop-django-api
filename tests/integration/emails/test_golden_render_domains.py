@@ -127,7 +127,7 @@ def _store(settings, language):
     settings.DEFAULT_FROM_EMAIL = "noreply@platform.test"
     settings.SECRET_KEY = "golden-secret-key-not-used-anywhere-else"
     settings.EMAIL_HASH_KEY = "golden-hash-key-not-used-anywhere-else"
-    switch_store_settings(PRODUCT_ALERTS_ENABLED=True)
+    switch_store_settings(PRODUCT_ALERTS_ENABLED=True, GIFT_CARDS_ENABLED=True)
     PeriodicTask.objects.update_or_create(
         name=BEAT_ENTRY,
         defaults={"enabled": True},
@@ -139,6 +139,7 @@ def _store(settings, language):
             store_name="Acme Gadgets",
             contact_email=STORE_INBOX,
             owner_email=STORE_INBOX,
+            gift_cards_enabled=True,
         )
     )
     with (

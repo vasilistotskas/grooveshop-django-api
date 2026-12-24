@@ -6,10 +6,10 @@
 {% trans "Amount" %}: {{ purchase.amount }}
 {% trans "Recipient" %}: {{ purchase.recipient_email }}
 {% if purchase.deliver_at %}{% trans "Delivery date" %}: {{ purchase.deliver_at|date:"SHORT_DATE_FORMAT" }}
-{% else %}{% trans "The gift card has been emailed to the recipient." %}
-{% endif %}
+{% elif card_is_sent %}{% trans "The gift card has been emailed to the recipient." %}
+{% endif %}{% if card_is_sent %}
 {% trans "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out." %}
-
+{% endif %}
 {% trans "This confirmation is not a tax document. VAT is charged when the gift card is redeemed for goods." %}
 
 {% include "emails/base/_gift_card_contract_terms.txt" %}

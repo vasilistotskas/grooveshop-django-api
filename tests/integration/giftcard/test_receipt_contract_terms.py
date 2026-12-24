@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.db import connection
 from django.urls import reverse
 from djmoney.money import Money
 from extra_settings.models import Setting
@@ -21,7 +22,7 @@ from pypdf import PdfReader
 from rest_framework.test import APIClient
 
 from giftcard.enum import GiftCardPurchaseStatus
-from giftcard.factories import GiftCardPurchaseFactory
+from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCardPurchase
 from giftcard.tasks import send_gift_card_purchase_receipt
 from page_config.models import (
@@ -34,6 +35,7 @@ from tests.utils.legal import (
     publish_checkout_legal_documents,
     shown_legal_documents,
 )
+from user.factories.account import UserAccountFactory
 
 pytestmark = [
     pytest.mark.django_db,
@@ -160,11 +162,81 @@ def test_a_document_that_fails_is_left_out_and_not_named(caplog):
     ) in [record.getMessage() for record in caplog.records]
 
 
-def test_a_paid_purchase_is_confirmed_after_gift_cards_are_switched_off():
-    purchase = _purchase()
-    Setting.objects.filter(name="GIFT_CARDS_ENABLED").update(value_bool=False)
+SENT = (
+    "The gift card has been emailed to the recipient.",
+    (
+        "The recipient receives the card code by email and can redeem it at "
+        "checkout, across as many orders as they like, until the balance runs "
+        "out."
+    ),
+)
 
-    _receipt(purchase)
+
+@pytest.mark.parametrize("on", [True, False], ids=["on", "off"])
+def test_the_receipt_promises_the_card_only_while_gift_cards_are_on(on):
+    """A paid purchase is confirmed either way; with them off nothing is sent
+    to the recipient."""
+    purchase = _purchase()
+    Setting.objects.filter(name="GIFT_CARDS_ENABLED").update(value_bool=on)
+
+    _message, text, html = _receipt(purchase)
+
+    assert [sentence in body for body in (text, html) for sentence in SENT] == [
+        on
+    ] * 4
+
+
+HOW_ONLINE = {
+    ("en", True): (
+        "For the online feature, sign in to the account you bought the card "
+        "with, give purchase number {n} and leave the email address empty."
+    ),
+    ("en", False): (
+        "The online feature asks for purchase number {n} and the email "
+        "address of this receipt."
+    ),
+    ("el", True): (
+        "Για την ηλεκτρονική λειτουργία, συνδεθείτε στον λογαριασμό με τον "
+        "οποίο αγοράσατε την κάρτα, δώστε τον αριθμό αγοράς {n} και αφήστε "
+        "κενή τη διεύθυνση email."
+    ),
+    ("el", False): (
+        "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς {n} και τη διεύθυνση "
+        "email αυτής της επιβεβαίωσης."
+    ),
+}
+
+
+@pytest.mark.parametrize("language", ["en", "el"])
+@pytest.mark.parametrize("signed_in", [True, False], ids=["account", "guest"])
+def test_the_receipt_says_what_opens_the_purchase_online(language, signed_in):
+    """What each sentence tells the buyer to send is what the lookup takes."""
+    connection.tenant.available_locales = ["en", "el"]
+    purchase = _purchase(recorded=False)
+    buyer = UserAccountFactory(email=BUYER) if signed_in else None
+    GiftCardPurchase.objects.filter(pk=purchase.pk).update(
+        buyer=buyer, language_code=language
+    )
+
+    _message, text, html = _receipt(purchase)
+
+    for body in (text, html):
+        assert [
+            key
+            for key, sentence in HOW_ONLINE.items()
+            if sentence.format(n=purchase.pk) in body
+        ] == [(language, signed_in)]
+    GiftCardFactory(purchase=purchase)
+    client = APIClient()
+    asked = {"purchaseId": purchase.pk}
+    if signed_in:
+        client.force_authenticate(user=buyer)
+    else:
+        asked["email"] = BUYER
+    response = client.post(
+        reverse("giftcard:giftcard-withdrawal-lookup"), asked, format="json"
+    )
+    assert response.status_code == 200
 
 
 class TestThePurchaseRequest:

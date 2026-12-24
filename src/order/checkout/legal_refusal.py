@@ -31,7 +31,7 @@ def legal_document_refusal(
         # with no published text in this language, so nothing could
         # be accepted. Logged as an error so the store gets fixed.
         logger.error(
-            "Order refused: legal page %r has no published text in %r",
+            "Purchase refused: legal page %r has no published text in %r",
             error.slug,
             error.language_code,
         )

@@ -7408,6 +7408,10 @@ msgstr "For the goods the European product safety rules cover, the product page 
 msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 msgstr "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 
+#, python-format
+msgid "For the online feature, sign in to the account you bought the card with, give purchase number %(number)s and leave the email address empty."
+msgstr "For the online feature, sign in to the account you bought the card with, give purchase number %(number)s and leave the email address empty."
+
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
 
@@ -17769,8 +17773,8 @@ msgid "The official European Union notice of the legal guarantee is attached to 
 msgstr "The official European Union notice of the legal guarantee is attached to this email."
 
 #, python-format
-msgid "The online feature asks for purchase number %(number)s and the email address of this receipt. If you were signed in when you bought the card, sign in first."
-msgstr "The online feature asks for purchase number %(number)s and the email address of this receipt. If you were signed in when you bought the card, sign in first."
+msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
+msgstr "The online feature asks for purchase number %(number)s and the email address of this receipt."
 
 msgid "The order carries no GA4 client context"
 msgstr "The order carries no GA4 client context"
@@ -18317,11 +18321,11 @@ msgstr "The store's owner received the matching notice."
 msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 msgstr "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 
-msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
-msgstr "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
+msgid "The store's terms of use or privacy policy cannot be shown right now, so the purchase cannot be completed. Please contact the store."
+msgstr "The store's terms of use or privacy policy cannot be shown right now, so the purchase cannot be completed. Please contact the store."
 
-msgid "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
-msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
+msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
+msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
@@ -20779,6 +20783,9 @@ msgstr "Whether the store delivers to this address at home today (its shipping z
 
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Whether the store has a default newsletter topic the form can subscribe to."
+
+msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
+msgstr "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
 
 msgid "Whether this code is the one currently on the cart."
 msgstr "Whether this code is the one currently on the cart."

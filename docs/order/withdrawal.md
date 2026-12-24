@@ -249,7 +249,11 @@ the right of withdrawal and the seller in its body
 (`emails/base/_gift_card_contract_terms.{html,txt}`), and as PDFs the model
 withdrawal form and the terms of use the purchase was made under
 (`src/giftcard/receipt_documents.py`). It is sent even when the store has
-switched gift cards off since the payment. The terms are
+switched gift cards off since the payment, and then says nothing of the card
+reaching its recipient, whose email waits for the switch. The online form is
+described by how the purchase was made: a guest gives the purchase number and
+the receipt's address; a buyer who was signed in signs in and leaves the email
+empty, because with it the lookup answers the 404 below. The terms are
 `GiftCardPurchase.terms_version`, recorded from the `legalDocuments` the
 purchase request names, the same field, checks and 409 answers as an order's
 (`OrderLegalAcceptanceService.accept`). The field is optional until the
@@ -399,7 +403,7 @@ failed", "dispute", "loss" and "pay" are the payment alert
 | A refund made before the statement succeeds after it (Stripe's `requires_action`) | It counts as made before the statement. The statement closes if nothing is owed any more. |
 | Two disputes of one payment | The latest one announced is followed. A loss of either is final; a win of the other changes nothing. |
 | A dispute's notices arrive out of order | A dispute that has closed is not opened again by its late first notice (Stripe). Viva numbers a payment's disputes alike and is read for how the payment stands now, so there a new round after a win opens again. |
-| Gift cards switched off in the store | Still available: the right does not depend on the switch. |
+| Gift cards switched off in the store | Still available: the right does not depend on the switch. `GET /settings/public` answers `withdrawalTakesGiftCards`, true while cards are on or the store has a paid gift card purchase, so the storefront keeps asking. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
 
 **Once, after the rollout that applies `giftcard 0014`.** That migration marks

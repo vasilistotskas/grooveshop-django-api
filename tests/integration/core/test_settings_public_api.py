@@ -17,6 +17,8 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from core.store_settings import PUBLIC_SETTING_KEYS, declared_default
+from giftcard.enum import GiftCardPurchaseStatus
+from giftcard.factories import GiftCardPurchaseFactory
 from order.factories import OrderFactory
 from tenant.features import feature_setting_keys, preference_setting_keys
 
@@ -154,6 +156,32 @@ def test_the_withdrawal_period_is_the_one_an_order_placed_now_records(
         response.json()["withdrawalPeriodDays"],
         order.withdrawal_period_days,
     ) == (period, period)
+
+
+@pytest.mark.parametrize(
+    ("enabled", "purchase", "asks"),
+    [
+        (True, None, True),
+        (False, None, False),
+        (False, GiftCardPurchaseStatus.PENDING, False),
+        (False, GiftCardPurchaseStatus.CANCELED, False),
+        (False, GiftCardPurchaseStatus.PAID, True),
+    ],
+)
+def test_the_withdrawal_form_asks_of_gift_cards_where_one_can_be_withdrawn(
+    enabled, purchase, asks
+):
+    """Switching gift cards off does not hide the right from their buyers."""
+    Setting.objects.update_or_create(
+        name="GIFT_CARDS_ENABLED",
+        defaults={"value_type": Setting.TYPE_BOOL, "value_bool": enabled},
+    )
+    if purchase is not None:
+        GiftCardPurchaseFactory(status=purchase)
+
+    response = APIClient().get(reverse("api-settings-public"))
+
+    assert response.json()["withdrawalTakesGiftCards"] is asks
 
 
 def test_the_announcement_bar_is_public_and_empty_by_default():

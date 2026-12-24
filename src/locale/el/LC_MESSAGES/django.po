@@ -7413,6 +7413,10 @@ msgstr "Για τα είδη που καλύπτουν οι ευρωπαϊκοί
 msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 msgstr "Για τα είδη που καλύπτουν οι ευρωπαϊκοί κανόνες για την ασφάλεια των προϊόντων, η σελίδα του προϊόντος δείχνει ποιος το κατασκευάζει, πώς επικοινωνεί κανείς μαζί του και τις προειδοποιήσεις του προϊόντος. Δεν καλύπτονται τρόφιμα, ζωοτροφές, φάρμακα, ζωντανά φυτά και ζώα, φυτοπροστατευτικά προϊόντα και αντίκες: για αυτά αφήστε τα πεδία κενά. Συμπληρώστε και το GTIN ή το MPN, αν το προϊόν έχει: δείχνουν ακριβώς ποιο προϊόν είναι."
 
+#, python-format
+msgid "For the online feature, sign in to the account you bought the card with, give purchase number %(number)s and leave the email address empty."
+msgstr "Για την ηλεκτρονική λειτουργία, συνδεθείτε στον λογαριασμό με τον οποίο αγοράσατε την κάρτα, δώστε τον αριθμό αγοράς %(number)s και αφήστε κενή τη διεύθυνση email."
+
 msgid "For the store's staff only; never shown to the customer."
 msgstr "Μόνο για το προσωπικό του καταστήματος· δεν εμφανίζεται ποτέ στον πελάτη."
 
@@ -17772,8 +17776,8 @@ msgid "The official European Union notice of the legal guarantee is attached to 
 msgstr "Η επίσημη ανακοίνωση της Ευρωπαϊκής Ένωσης για τη νόμιμη εγγύηση επισυνάπτεται σε αυτό το email."
 
 #, python-format
-msgid "The online feature asks for purchase number %(number)s and the email address of this receipt. If you were signed in when you bought the card, sign in first."
-msgstr "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς %(number)s και τη διεύθυνση email αυτής της επιβεβαίωσης. Αν ήσασταν συνδεδεμένοι όταν αγοράσατε την κάρτα, συνδεθείτε πρώτα."
+msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
+msgstr "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς %(number)s και τη διεύθυνση email αυτής της επιβεβαίωσης."
 
 msgid "The order carries no GA4 client context"
 msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
@@ -18320,11 +18324,11 @@ msgstr "Ο ιδιοκτήτης του καταστήματος έλαβε τη�
 msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 msgstr "Οι ώρες υπενθύμισης του καταστήματος όταν γράφτηκε αυτό το email: αναφέρει πόσες υπενθυμίσεις μπορούν να ακολουθήσουν και έως πότε, οπότε ο επισκέπτης δεν λαμβάνει καμία σε άλλο βήμα."
 
-msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
-msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η παραγγελία δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."
+msgid "The store's terms of use or privacy policy cannot be shown right now, so the purchase cannot be completed. Please contact the store."
+msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η αγορά δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."
 
-msgid "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
-msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την παραγγελία."
+msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
+msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την αγορά."
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "Δεν ήταν δυνατή η επικοινωνία με το κατάστημα για τον έλεγχο της αλλαγής. Δοκίμασε ξανά σε λίγο."
@@ -20782,6 +20786,9 @@ msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτ
 
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Αν το κατάστημα έχει προεπιλεγμένο θέμα newsletter στο οποίο μπορεί να εγγράψει η φόρμα."
+
+msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
+msgstr "Αν η φόρμα υπαναχώρησης ρωτά για παραγγελία ή για αγορά δωροκάρτας: οι δωροκάρτες είναι ενεργές ή το κατάστημα έχει πληρωμένη αγορά δωροκάρτας από τότε που ήταν."
 
 msgid "Whether this code is the one currently on the cart."
 msgstr "Αν αυτός ο κωδικός είναι αυτός που βρίσκεται τώρα στο καλάθι."

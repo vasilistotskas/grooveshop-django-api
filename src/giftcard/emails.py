@@ -30,6 +30,7 @@ from giftcard.enum import (
 )
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
 from order.emails.context import withdrawal_and_seller
+from tenant import features
 from tenant.credentials import tenant_site_name
 
 TEMPLATE_DIR = "emails/giftcard"
@@ -89,6 +90,9 @@ def _purchase(purchase: GiftCardPurchase, env: RenderEnv) -> dict[str, Any]:
     return {
         "site": tenant_site_name(),
         "purchase": purchase,
+        # With gift cards off the card's email is not sent, nor can the card
+        # pay at checkout, so the receipt promises neither.
+        "card_is_sent": features.feature_on("gift_cards"),
         "withdrawal_days": purchase.withdrawal_period_days,
         **withdrawal_and_seller(language),
         "form_attached": env.is_preview

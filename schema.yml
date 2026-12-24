@@ -56092,6 +56092,11 @@ components:
             που υποβάλλεται τώρα: οι 14 ημέρες του νόμου ή το μεγαλύτερο διάστημα
             επιστροφών του καταστήματος. Είναι η προθεσμία που καταγράφει κάθε παραγγελία
             όταν υποβάλλεται.'
+        withdrawalTakesGiftCards:
+          type: boolean
+          description: 'Αν η φόρμα υπαναχώρησης ρωτά για παραγγελία ή για αγορά δωροκάρτας:
+            οι δωροκάρτες είναι ενεργές ή το κατάστημα έχει πληρωμένη αγορά δωροκάρτας
+            από τότε που ήταν.'
       required:
       - announcementBar
       - authPanel
@@ -56102,6 +56107,7 @@ components:
       - storeOffices
       - values
       - withdrawalPeriodDays
+      - withdrawalTakesGiftCards
     PublicValues:
       type: object
       properties:

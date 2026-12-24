@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from celery.result import AsyncResult
 from django import db as django_db
 from django import urls as django_urls
 from django.conf import settings
@@ -936,7 +937,7 @@ def alert_failed_database_backup(task_id: str) -> None:
     result backend before it calls the errbacks, so the error is read
     from there. A dump run by hand links no errback and alerts no one.
     """
-    outcome = celery_app.AsyncResult(task_id)
+    outcome = AsyncResult(task_id, app=celery_app)
     failure = outcome.result
     if isinstance(failure, BaseException):
         error = describe_error(failure)

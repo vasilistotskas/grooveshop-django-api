@@ -58441,6 +58441,12 @@ components:
         blogFaqFirstOpen:
           type: boolean
           readOnly: true
+        blogReadingAids:
+          type: boolean
+          readOnly: true
+        blogListen:
+          type: boolean
+          readOnly: true
         newsSitemap:
           type: boolean
           readOnly: true
@@ -58449,6 +58455,8 @@ components:
           readOnly: true
       required:
       - blogFaqFirstOpen
+      - blogListen
+      - blogReadingAids
       - cartDrawerSuggestions
       - checkoutReminders
       - demoAccount

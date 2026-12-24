@@ -461,6 +461,26 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "BLOG_READING_AIDS_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Show a reading-progress bar and a back-to-top button on blog "
+            "articles. A store UI preference, off by default, served in "
+            "TenantConfig.preferences."
+        ),
+    },
+    {
+        "name": "BLOG_LISTEN_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Let a reader listen to a blog article, read aloud by the "
+            "voice of their own device. A store UI preference, off by "
+            "default, served in TenantConfig.preferences."
+        ),
+    },
+    {
         "name": "NEWS_SITEMAP_ENABLED",
         "type": "bool",
         "value": False,

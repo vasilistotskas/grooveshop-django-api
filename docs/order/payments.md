@@ -529,7 +529,7 @@ dispute is an event of its own).
 
 A gift-card purchase is not an order, so the order lookups above do not
 find it. Each reversal of its payment reaches
-`GiftCardService.handle_purchase_reversal`: a Viva refund (once the refunds
+`GiftCardService.record_provider_refunds` or `lose_dispute`: a Viva refund (once the refunds
 reach the purchase amount) or refund claim (types 13 / 46 / 83 / 90, whatever
 amount it names), a Viva 2054 whose sale reads `ML`, a Stripe `charge.refunded`
 (cumulative; voids once it reaches the purchase amount) and a lost

@@ -365,13 +365,13 @@ class TestVivaReversals:
         assert purchase.dispute_status == GiftCardDisputeStatus.LOST
         assert card.status == GiftCardStatus.DISABLED
 
-    def _dispute(self, status_id, order_code=ORDER_CODE):
+    def _dispute(self, status_id, order_code=ORDER_CODE, event_id="acct-1"):
         sale = retrieve_transaction(
             orderCode=int(order_code), statusId=status_id, amount=40.0
         )
         with FakeVivaApi(retrieve=(200, sale)):
             return _process_dispute_event_in_tenant(
-                sale_id=SALE_ID, transaction_id="acct-1"
+                sale_id=SALE_ID, transaction_id=event_id
             )
 
     def test_a_lost_dispute_voids_the_card(self):
@@ -407,7 +407,7 @@ class TestVivaReversals:
         with patch(
             "giftcard.tasks.send_gift_card_withdrawal_alert_email"
         ) as alert:
-            self._dispute("MW")
+            self._dispute("MW", event_id="acct-2")
 
         statement = purchase.withdrawals.get()
         purchase.refresh_from_db()
@@ -425,7 +425,7 @@ class TestVivaReversals:
         _paid(purchase)
 
         for status_id in ("M", "MW", "MA"):
-            self._dispute(status_id)
+            self._dispute(status_id, event_id=f"acct-{status_id}")
 
         purchase.refresh_from_db()
         assert purchase.dispute_status == GiftCardDisputeStatus.OPEN

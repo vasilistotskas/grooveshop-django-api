@@ -502,7 +502,7 @@ class GiftCardService:
         return card
 
     @classmethod
-    def handle_purchase_reversal(cls, purchase) -> str:
+    def _reverse_purchase(cls, purchase) -> str:
         """The provider took a purchase's payment back: refunds that reach
         the purchase amount, or a dispute lost (:meth:`lose_dispute`).
 
@@ -572,7 +572,7 @@ class GiftCardService:
         """The provider's refunds of a purchase's payment now add up to
         *refunded*, of which *since* were made after its standing withdrawal
         statement was sent. The purchase row must be locked by the caller.
-        Returns the webhook's outcome, as :meth:`handle_purchase_reversal`.
+        Returns the webhook's outcome, as :meth:`_reverse_purchase`.
 
         Reaching the price reverses the purchase; less than the price leaves
         the card the value the buyer still owns, and answers a withdrawal
@@ -590,7 +590,7 @@ class GiftCardService:
             statement.save(update_fields=["refunded_since", "updated_at"])
         if refunded >= purchase.amount.amount:
             purchase.save(update_fields=fields)
-            return cls.handle_purchase_reversal(purchase)
+            return cls._reverse_purchase(purchase)
         if (
             statement is not None
             and purchase.status == GiftCardPurchaseStatus.CANCELED
@@ -701,11 +701,11 @@ class GiftCardService:
     def lose_dispute(cls, purchase, dispute_id: str) -> str:
         """A dispute of the payment was lost, or the buyer's bank claimed it
         back: the payment is reversed for good. Returns the outcome of
-        :meth:`handle_purchase_reversal`."""
+        :meth:`_reverse_purchase`."""
         purchase.dispute_id = dispute_id
         purchase.dispute_status = GiftCardDisputeStatus.LOST
         purchase.save(update_fields=["dispute_id", "dispute_status"])
-        return cls.handle_purchase_reversal(purchase)
+        return cls._reverse_purchase(purchase)
 
     @classmethod
     def win_dispute(cls, purchase, dispute_id: str) -> bool:

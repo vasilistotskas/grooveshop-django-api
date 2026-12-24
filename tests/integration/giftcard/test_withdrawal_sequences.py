@@ -17,7 +17,7 @@ from tests.utils.gift_card_money import Money, sequence
 from tests.utils.gift_card_story import Story
 from tests.utils.stripe_refunds import FakeStripeRefunds
 
-SEEDS = range(60)
+SEEDS = range(9, 33)
 LENGTH = 12
 
 

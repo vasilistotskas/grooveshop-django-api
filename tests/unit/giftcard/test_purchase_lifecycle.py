@@ -39,7 +39,7 @@ class TestPurchaseReversal:
     def test_pending_purchase_is_cancelled(self, enable_gift_cards):
         purchase = GiftCardPurchaseFactory()
 
-        outcome = GiftCardService.handle_purchase_reversal(purchase)
+        outcome = GiftCardService.lose_dispute(purchase, "dp_1")
 
         purchase.refresh_from_db()
         assert outcome == "processed"
@@ -49,7 +49,7 @@ class TestPurchaseReversal:
         purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
         card = GiftCardService.complete_purchase(purchase, "txn_1")
 
-        outcome = GiftCardService.handle_purchase_reversal(purchase)
+        outcome = GiftCardService.lose_dispute(purchase, "dp_1")
 
         purchase.refresh_from_db()
         card.refresh_from_db()
@@ -70,7 +70,7 @@ class TestPurchaseReversal:
         )
 
         with patch("emails.send.send_email") as alert:
-            GiftCardService.handle_purchase_reversal(purchase)
+            GiftCardService.lose_dispute(purchase, "dp_1")
 
         card.refresh_from_db()
         purchase.refresh_from_db()

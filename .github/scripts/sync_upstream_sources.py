@@ -36,7 +36,11 @@ is COPIED here:
   fixtures/builder/placement-cases.json``, the cases both the editor's
   placement filter (``shared/builder/placement.ts``) and ``builder.validation.
   _placement_allowed`` are run over (``tests/unit/builder/test_placement_
-  parity.py``), so a change to one rule that the other lacks fails a suite.
+  parity.py``), so a change to one rule that the other lacks fails a suite;
+* ``templates``: ``test/fixtures/builder/template-cases.json`` -> ``tests/
+  fixtures/builder/template-cases.json``, pages with and without their anchor:
+  what the storefront draws (``withPageAnchor``) and what ``builder.anchors``
+  stores or refuses (``tests/unit/builder/test_anchors.py``).
 
 It also answers a store's redirects, by rules ``redirects.paths`` shares:
 
@@ -128,6 +132,13 @@ SOURCES: tuple[Source, ...] = (
         STOREFRONT,
         "test/fixtures/builder/placement-cases.json",
         "tests/fixtures/builder/placement-cases.json",
+        "blob",
+    ),
+    Source(
+        "templates",
+        STOREFRONT,
+        "test/fixtures/builder/template-cases.json",
+        "tests/fixtures/builder/template-cases.json",
         "blob",
     ),
     Source(

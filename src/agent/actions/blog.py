@@ -38,7 +38,11 @@ from rest_framework import serializers, status
 from rest_framework.exceptions import APIException
 from rest_framework.relations import PrimaryKeyRelatedField
 
-from agent.actions.inputs import BoundedListField, texts_input
+from agent.actions.inputs import (
+    BoundedListField,
+    has_visible_character,
+    texts_input,
+)
 from agent.actions.registry import Action
 from agent.enum import PostState, Tier
 from agent.staff import SCOPE_STAFF_BLOG_READ, SCOPE_STAFF_BLOG_WRITE
@@ -84,8 +88,8 @@ class PostIsDraft(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = POST_IS_DRAFT
     default_detail = _(
-        "This post is a draft, so its changes need no confirmation. Change it "
-        "with update_draft_post."
+        "This post is a draft, not a published post. A draft is changed "
+        "without approval."
     )
 
 
@@ -160,9 +164,9 @@ def _untitled(
     slug read it.
     """
     for language, fields in translations.items():
-        if ("title" in fields or language not in has) and not str(
-            fields.get("title", "")
-        ).strip():
+        if (
+            "title" in fields or language not in has
+        ) and not has_visible_character(fields.get("title", "")):
             return {language: {"title": [_("A title is required.")]}}
     return None
 
@@ -297,7 +301,14 @@ def _set_texts(post: BlogPost, translations: dict[str, dict[str, Any]]) -> None:
 def _set_cover(post: BlogPost, asset: MediaAsset) -> None:
     """Copy the library image into the post's own file: the library may
     still delete the asset, the post keeps its cover."""
-    with asset.file.open("rb") as stream:
+    try:
+        stream = asset.file.open("rb")
+    except FileNotFoundError:
+        raise serializers.ValidationError(
+            {"cover": [_("The image file is missing from the media library.")]},
+            code="file_missing",
+        ) from None
+    with stream:
         post.image.save(
             asset.file.name.rsplit("/", 1)[-1], File(stream), save=False
         )
@@ -430,7 +441,7 @@ def published_post_now(data: dict[str, Any]) -> dict[str, Any]:
             post.tags.order_by("pk").values_list("pk", flat=True)
         )
     if "cover" in data:
-        now["cover"] = post.main_image_path
+        now["cover"] = post.image.name
     return now
 
 

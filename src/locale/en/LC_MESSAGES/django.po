@@ -780,8 +780,14 @@ msgstr "'%(value)s' (%(type_given)s) value must be of type %(type_wanted)s."
 msgid "'%(value)s' is a reserved schema name and cannot be used for a tenant."
 msgstr "'%(value)s' is a reserved schema name and cannot be used for a tenant."
 
+msgid "(empty)"
+msgstr "(empty)"
+
 msgid "(no email)"
 msgstr "(no email)"
+
+msgid "(the same)"
+msgstr "(the same)"
 
 msgid "- Select an option -"
 msgstr "- Select an option -"
@@ -1803,6 +1809,12 @@ msgstr "Address line 2"
 
 msgid "Addresses"
 msgstr "Addresses"
+
+msgid "Addresses added:"
+msgstr "Addresses added:"
+
+msgid "Addresses removed:"
+msgstr "Addresses removed:"
 
 msgid "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 msgstr "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
@@ -16928,6 +16940,9 @@ msgstr "The ids to resolve are not valid."
 msgid "The image cannot be reduced to fit the %(limit)s MB limit."
 msgstr "The image cannot be reduced to fit the %(limit)s MB limit."
 
+msgid "The image file is missing from the media library."
+msgstr "The image file is missing from the media library."
+
 #, python-format
 msgid "The image has more than %(limit)s megapixels."
 msgstr "The image has more than %(limit)s megapixels."
@@ -17834,6 +17849,9 @@ msgstr "There is no such release."
 msgid "There is no such schedule."
 msgstr "There is no such schedule."
 
+msgid "There is no such text."
+msgstr "There is no such text."
+
 msgid "There is no such version."
 msgstr "There is no such version."
 
@@ -18088,8 +18106,8 @@ msgstr "This pickup point is not available. Choose another one."
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "This pickup point is not in the delivery country. Choose another one."
 
-msgid "This post is a draft, so its changes need no confirmation. Change it with update_draft_post."
-msgstr "This post is a draft, so its changes need no confirmation. Change it with update_draft_post."
+msgid "This post is a draft, not a published post. A draft is changed without approval."
+msgstr "This post is a draft, not a published post. A draft is changed without approval."
 
 msgid "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
 msgstr "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
@@ -18224,6 +18242,9 @@ msgstr "This text no longer exists in the storefront, so it cannot be edited."
 
 msgid "This text no longer exists in the storefront."
 msgstr "This text no longer exists in the storefront."
+
+msgid "This text would be saved as empty."
+msgstr "This text would be saved as empty."
 
 msgid "This topic is not available for subscription."
 msgstr "This topic is not available for subscription."

@@ -7,15 +7,22 @@ both). These are the shapes several actions take.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import unicodedata
+from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from django.conf import settings
 from django.core.validators import MaxLengthValidator
+from django.db.models import Field
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel
 from parler_rest.fields import TranslatedFieldsField
 from rest_framework import serializers
+from rest_framework.fields import empty
+
+from core.fields.plain_text import PlainTextField, normalize_plain_text
+from core.fields.rich_text import RichTextField, stored_rich_text
 
 
 class BoundedListField(serializers.ListField):
@@ -36,27 +43,73 @@ class BoundedListField(serializers.ListField):
         return super().to_internal_value(data)
 
 
+def has_visible_character(text: str) -> bool:
+    """Whether *text* shows anything: spaces, controls and format characters
+    (a zero-width space, a direction mark) do not."""
+    return any(unicodedata.category(char)[0] not in "CZ" for char in text)
+
+
+class _StoredCharField(serializers.CharField):
+    """A text validated as its column validates it, then turned into what
+    saving it would store, so the person approves what will be written.
+
+    ``stored`` is the column's own function; it is applied until it changes
+    nothing more, so the save that follows changes nothing either.
+    """
+
+    def __init__(self, *, stored: Callable[[str], str], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self.stored = stored
+
+    def run_validation(self, data: Any = empty) -> str:
+        given = super().run_validation(data)
+        value = given
+        while (changed := self.stored(value).strip()) != value:
+            value = changed
+        if has_visible_character(given) and not value:
+            raise serializers.ValidationError(
+                _("This text would be saved as empty."), code="saved_empty"
+            )
+        return value
+
+
+def _as_stored(column: Field) -> Callable[[str], str] | None:
+    """What *column*'s save does to a text, or ``None`` when it keeps it."""
+    if isinstance(column, RichTextField):
+        return stored_rich_text
+    if isinstance(column, PlainTextField):
+        return normalize_plain_text
+    return None
+
+
 # A comment, not a docstring: drf-spectacular would tell the AI app a
-# docstring as the input's description. An unknown language code is refused,
-# since DRF would drop it and the text given would be lost without a word.
+# docstring as the input's description. An unknown language code or text
+# name is refused, since DRF would drop it and what was given would be lost
+# without a word; a language with no text would change nothing.
 class _TextsByLanguage(serializers.Serializer):
     def to_internal_value(self, data: Any) -> Any:
-        if isinstance(data, Mapping):
-            if not data:
-                raise serializers.ValidationError(
-                    TranslatedFieldsField.default_error_messages["empty"],
-                    code="empty",
-                )
-            unknown = {
-                code: [
+        if not isinstance(data, Mapping):
+            return super().to_internal_value(data)
+        empty_message = TranslatedFieldsField.default_error_messages["empty"]
+        if not data:
+            raise serializers.ValidationError(empty_message, code="empty")
+        problems: dict[str, Any] = {}
+        for code, texts in data.items():
+            if code not in self.fields:
+                problems[code] = [
                     _("Unsupported language code. Expected one of: %(codes)s.")
                     % {"codes": ", ".join(sorted(self.fields))}
                 ]
-                for code in data
-                if code not in self.fields
-            }
-            if unknown:
-                raise serializers.ValidationError(unknown)
+            elif isinstance(texts, Mapping):
+                known = self.fields[code].fields
+                if not texts:
+                    problems[code] = [empty_message]
+                elif unknown := [name for name in texts if name not in known]:
+                    problems[code] = {
+                        name: [_("There is no such text.")] for name in unknown
+                    }
+        if problems:
+            raise serializers.ValidationError(problems)
         return super().to_internal_value(data)
 
 
@@ -75,7 +128,12 @@ def texts_input(
     fields: dict[str, serializers.Field] = {}
     for name in names:
         column = translation._meta.get_field(name)
-        fields[name] = serializers.CharField(
+        stored = _as_stored(column)
+        fields[name] = (
+            partial(_StoredCharField, stored=stored)
+            if stored
+            else serializers.CharField
+        )(
             required=False,
             allow_blank=column.blank,
             max_length=column.max_length

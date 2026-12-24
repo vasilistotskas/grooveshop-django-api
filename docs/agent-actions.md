@@ -10,7 +10,8 @@ Django-only change. An action either writes or, if it only finds data, reads
 Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
 `run.py`, `proposals.py`, `views.py`, `serializers.py`, `inputs.py`, and
 one module per area, `blog.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
-its admin in `src/agent/admin.py`, `role_has_permission` in
+its admin in `src/agent/admin.py` (the page of a proposal
+in `src/agent/proposal_page.py`), `role_has_permission` in
 `src/agent/staff.py` and `StaffAgentWriteThrottle` in
 `src/agent/throttles.py`. Tests: `tests/unit/agent/actions/`,
 `tests/integration/agent/actions/` and
@@ -90,8 +91,13 @@ an oversized list before it looks any id up.
 **Texts per language** (`inputs.texts_input(model, names)`): one optional
 object per language of `settings.LANGUAGES`, each text optional and bounded by
 its column's length, or by `STAFF_AGENT_TEXT_MAX_LENGTH` (100000 by default)
-where the column has none, with the column's validators. A language the store
-does not have is refused, never dropped.
+where the column has none, with the column's validators. A language the
+platform does not have (`settings.LANGUAGES`), a text name that is none of
+`names` and a language with no text are refused, never dropped. Rich and
+plain text are turned into what a save would store (`stored_rich_text`,
+`normalize_plain_text`) before the proposal is stored, so the person approves
+what is written; a text that would be saved empty is refused
+(`saved_empty`).
 
 Each write scope is bound to its area in `agent.staff.STAFF_WRITE_SCOPES`
 (`WriteScope`): the app labels whose permissions an action under it may
@@ -174,8 +180,8 @@ call the builder's own staff routes.
   the caches like any unpublished post.
 - **Texts.** Title, subtitle, body and the SEO fields, through
   `inputs.texts_input`. `create_post` needs a title in every language it
-  gives. Both updates refuse a title given blank and needs one for a language
-  the post does not have yet (400 `title_required` under `translations`); a
+  gives. Both updates refuse a title given with nothing visible in it and need
+  one for a language the post does not have yet (400 `title_required` under `translations`); a
   language the post has keeps its title when the input leaves it out. A post
   deleted between the check of the input and the locked read answers the 400
   an unknown `post` gets (`does_not_exist`).
@@ -503,15 +509,20 @@ last named itself, with the id; the name is the app's own choice) and date.
   once its action has been removed, or once it is past its time, swept or
   not). A proposal whose action has been removed since can only be
   declined.
-- It is shown value by value (`admin.proposal_rows`): the field's label (a
+- It is shown value by value (`src/agent/proposal_page.py`): the field's label (a
   nested input field by field, "Texts / Greek / Title"), the proposed
   value (a primary-key relation by the related object's name and its id, since
   two can share a name, a list of them by theirs) and, where the action's
   `current_state` returns a value under the same name, the value now, read in
   a transaction of its own since it locks the rows it reads. An integer it
   returns for a relation field is that relation's id and is named the same
-  way. Every value is escaped. An input that no longer validates, or a target
-  the action no longer applies to, is shown with no current values.
+  way. A long text or markup shows its changed parts only (`<ins>`, `<del>`),
+  with the link and image addresses it adds and removes, their hosts in ASCII
+  (a look-alike letter reads as punycode). Invisible and direction characters
+  are printed (`⟨U+202E⟩`), a cleared value reads "(empty)", and an image is
+  shown. Every value is escaped. An input that no longer validates, or a
+  target the action no longer applies to, is shown with why and with no
+  current values.
 - The store-user filter takes a staff id; any other value is a bad lookup,
   and the list answers its own `?e=1` page.
 - Staging's anonymiser empties the input of every row that has one, and

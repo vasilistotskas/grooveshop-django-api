@@ -7,28 +7,34 @@ and ``proposals.apply``, with the texts input tier B and C actions share.
 
 from __future__ import annotations
 
+import io
 import json
 from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
+from PIL import Image
 from rest_framework import status
+from rest_framework.exceptions import APIException, ValidationError
 
 from agent.actions import proposals
 from agent.actions.areas import REGISTRY
-from agent.admin import proposal_rows
+from agent.actions.blog import UpdatePostInputSerializer
 from agent.enum import ChangeState, Tier
 from agent.models import AgentChange
+from agent.proposal_page import read_proposal, refusal_text
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
 from blog.factories.tag import BlogTagFactory
 from blog.models.post import BlogPost
 from blog.serializers.post import MAX_TAGS_PER_POST
+from builder.factories import MediaAssetFactory
 from tenant.enum import TenantMembershipRole
 from tests.utils.staff import stamp_platform_identity
 from tests.utils.staff_agent import StaffAgentTestCase
@@ -36,6 +42,12 @@ from tests.utils.staff_agent import StaffAgentTestCase
 NAME = "update_published_post"
 OLD_TITLE = "Παλιός τίτλος"
 NEW_TITLE = "Νέος τίτλος"
+
+
+def _png() -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (4, 4), "red").save(buffer, format="PNG")
+    return buffer.getvalue()
 
 
 class PublishedPostTestCase(StaffAgentTestCase):
@@ -242,7 +254,7 @@ class StaleTests(PublishedPostTestCase):
         self.assertEqual(self._text(), OLD_TITLE)
         # The page of the change still opens, with nothing to compare.
         with translation.override("en"):
-            rows = proposal_rows(REGISTRY.get(NAME), change.input)
+            rows = read_proposal(REGISTRY.get(NAME), change.input).rows
         self.assertEqual(rows[-1], ("Texts / Greek / Title", NEW_TITLE, "—"))
 
 
@@ -262,7 +274,7 @@ class ApprovalPageTests(PublishedPostTestCase):
 
         with translation.override("en"):
             self.assertEqual(
-                proposal_rows(REGISTRY.get(NAME), change.input),
+                read_proposal(REGISTRY.get(NAME), change.input).rows,
                 [
                     (
                         "Category",
@@ -334,3 +346,220 @@ class InputTests(PublishedPostTestCase):
         self.assertFalse(
             [q for q in queries.captured_queries if "blog_blogtag" in q["sql"]]
         )
+
+
+class StoredIsShownTests(PublishedPostTestCase):
+    """What the person approves is what is written: the input is stored as
+    the save would store it."""
+
+    def _body(self, value: str, name: str = "body") -> dict[str, Any]:
+        return {
+            "post": self.post.pk,
+            "translations": {"el": {name: value}},
+        }
+
+    def test_the_stored_text_is_what_approval_writes(self) -> None:
+        for name, column, given, stored in (
+            (
+                "body",
+                "body",
+                "<p>Νέο</p> <!-- keep the rest as it is -->",
+                "<p>Νέο</p>",
+            ),
+            ("body", "body", "<p>Νέο</p><h2></h2>", "<p>Νέο</p>"),
+            (
+                "seoDescription",
+                "seo_description",
+                "Tea &amp;amp;lt;green&amp;amp;gt; &amp;amp;amp; black",
+                "Tea & black",
+            ),
+        ):
+            with self.subTest(given=given):
+                change = self._proposal(self._body(given, name))
+
+                kept = change.input["translations"]["el"][column]
+                self.assertEqual(kept, stored)
+                proposals.apply(change.pk, self.approver)
+                self.assertEqual(self._text(column), stored)
+
+    def test_a_text_the_save_would_empty_is_refused(self) -> None:
+        for name, given in (
+            ("body", "<!-- keep the article as it is -->"),
+            ("body", "<h2></h2>"),
+            ("seoDescription", "<img alt='great text'>"),
+        ):
+            with self.subTest(given=given):
+                response = self._run(self._body(given, name))
+
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST
+                )
+                self.assertIn(
+                    name, response.json()["fields"]["translations"]["el"]
+                )
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_change_that_would_change_nothing_is_refused(self) -> None:
+        for texts in ({}, {"content": "<p>x</p>"}):
+            with self.subTest(texts=texts):
+                response = self._run(
+                    {"post": self.post.pk, "translations": {"el": texts}},
+                )
+
+                self.assertEqual(
+                    response.status_code, status.HTTP_400_BAD_REQUEST
+                )
+                self.assertIn("el", response.json()["fields"]["translations"])
+        self.assertFalse(AgentChange.objects.exists())
+
+    def test_a_title_nobody_could_see_is_refused(self) -> None:
+        zero_width, right_to_left = chr(0x200B), chr(0x202E)
+        for title in (zero_width, f" {right_to_left}{zero_width} "):
+            response = self._run(self._body(title, "title"))
+
+            self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+
+class PageShowsChangesTests(PublishedPostTestCase):
+    """The approval page shows what changes, so a person can see it."""
+
+    PARAGRAPHS = "".join(f"<p>Παράγραφος {n}.</p>" for n in range(1, 30))
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.post.set_current_language("el")
+        self.post.body = (
+            self.PARAGRAPHS + '<p><a href="https://webside.gr/a">δείτε</a></p>'
+        )
+        self.post.subtitle = "Σύνοψη"
+        self.post.save()
+
+    def _rows(self, texts: dict[str, str]) -> dict[str, tuple[str, str]]:
+        change = self._proposal(
+            {"post": self.post.pk, "translations": {"el": texts}}
+        )
+        with translation.override("en"):
+            rows = read_proposal(REGISTRY.get(NAME), change.input).rows
+        return {label: (str(new), str(old)) for label, new, old in rows}
+
+    def test_a_long_text_shows_its_changed_parts_only(self) -> None:
+        body = self.post.body.replace("Παράγραφος 15.", "Άλλη παράγραφος.")
+
+        new, old = self._rows({"body": body})["Texts / Greek / Body"]
+
+        self.assertIn("<ins>&lt;p&gt;Άλλη παράγραφος.", new)
+        self.assertIn("<del>&lt;p&gt;Παράγραφος 15.", old)
+        for unchanged in ("Παράγραφος 2.", "Παράγραφος 28."):
+            self.assertNotIn(unchanged, new + old)
+
+    def test_a_look_alike_link_shows_its_real_host(self) -> None:
+        # The "e" of this host is the Cyrillic letter.
+        body = self.post.body.replace(
+            "https://webside.gr/a", f"https://w{chr(0x435)}bside.gr/a"
+        )
+
+        new, old = self._rows({"body": body})["Texts / Greek / Body"]
+
+        self.assertIn("Addresses added:", new)
+        host = f"w{chr(0x435)}bside".encode("idna").decode()
+        self.assertIn(f"https://{host}.gr/a", new)
+        self.assertIn("Addresses removed:", old)
+        self.assertIn("https://webside.gr/a", old)
+
+    def test_hidden_characters_are_printed(self) -> None:
+        new, _old = self._rows({"title": f"abc {chr(0x202E)}gnp.exe"})[
+            "Texts / Greek / Title"
+        ]
+
+        self.assertEqual(
+            new, "abc " + chr(0x27E8) + "U+202E" + chr(0x27E9) + "gnp.exe"
+        )
+
+    def test_a_cleared_value_says_so(self) -> None:
+        self.assertEqual(
+            self._rows({"subtitle": ""})["Texts / Greek / Subtitle"],
+            ("(empty)", "Σύνοψη"),
+        )
+
+    def test_a_refusal_is_said_on_the_page(self) -> None:
+        change = self._proposal(self._retitle())
+        BlogPost.objects.filter(pk=self.post.pk).update(is_published=False)
+
+        with translation.override("en"):
+            proposal = read_proposal(REGISTRY.get(NAME), change.input)
+            self.assertEqual(
+                proposal.refusal,
+                "This post is a draft, not a published post. A draft is "
+                "changed without approval.",
+            )
+
+
+class CoverTests(PublishedPostTestCase):
+    def _cover(self) -> Any:
+        asset = MediaAssetFactory()
+        asset.file.save("new.png", ContentFile(_png()))
+        return asset
+
+    def test_both_images_are_shown(self) -> None:
+        self.post.image.save("old.png", ContentFile(_png()))
+        asset = self._cover()
+        change = self._proposal({"post": self.post.pk, "cover": asset.pk})
+
+        with translation.override("en"):
+            rows = read_proposal(REGISTRY.get(NAME), change.input).rows
+            cover = next(row for row in rows if str(row[0]) == "Cover")
+        self.assertIn(f'src="{asset.file.url}"', str(cover[1]))
+        self.assertIn(f'src="{self.post.image.url}"', str(cover[2]))
+
+    def test_a_cover_changed_since_is_not_overwritten(self) -> None:
+        change = self._proposal(
+            {"post": self.post.pk, "cover": self._cover().pk}
+        )
+        post = BlogPost.objects.get(pk=self.post.pk)
+        post.image.save("set-by-a-person.png", ContentFile(_png()))
+
+        with self.assertRaises(APIException) as raised:
+            proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(raised.exception.get_codes(), "proposal_stale")
+        self.assertEqual(
+            BlogPost.objects.get(pk=self.post.pk).image.name, post.image.name
+        )
+
+    def test_a_file_missing_from_the_library_is_said_not_crashed(
+        self,
+    ) -> None:
+        asset = self._cover()
+        change = self._proposal({"post": self.post.pk, "cover": asset.pk})
+        asset.file.storage.delete(asset.file.name)
+
+        with translation.override("en"):
+            with self.assertRaises(ValidationError) as raised:
+                proposals.apply(change.pk, self.approver)
+            message = refusal_text(
+                raised.exception, UpdatePostInputSerializer().fields
+            )
+
+            self.assertEqual(
+                message,
+                "Cover: The image file is missing from the media library.",
+            )
+
+
+class LockTests(PublishedPostTestCase):
+    def test_the_post_is_locked_while_it_is_compared_and_written(
+        self,
+    ) -> None:
+        change = self._proposal(self._retitle())
+
+        with CaptureQueriesContext(connection) as queries:
+            proposals.apply(change.pk, self.approver)
+
+        locked_posts = [
+            query["sql"]
+            for query in queries.captured_queries
+            if 'FROM "blog_blogpost"' in query["sql"]
+            and "FOR UPDATE" in query["sql"]
+        ]
+        # What is compared, and again what is written.
+        self.assertEqual(len(locked_posts), 2, locked_posts)

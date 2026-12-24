@@ -97,7 +97,7 @@ serializers_config: SerializersConfig = {
         description=_("Like or unlike a comment. Toggles the like status."),
         tags=["Blog Comments"],
     ),
-    "post": ActionConfig(
+    "comment_post": ActionConfig(
         response=BlogPostDetailSerializer,
         operation_id="getBlogCommentPost",
         summary=_("Get comment's blog post"),
@@ -147,7 +147,7 @@ class BlogCommentViewSet(BlogLikeViewSet):
             "destroy",
             "replies",
             "thread",
-            "post",
+            "comment_post",
         }
     )
     queryset = BlogComment.objects.all()
@@ -192,7 +192,7 @@ class BlogCommentViewSet(BlogLikeViewSet):
                 queryset = queryset.reachable()
             # A comment on a post the caller cannot see must not be
             # reachable either. Gating here rather than in each
-            # serializer closes three doors at once: the `post` action
+            # serializer closes three doors at once: the `comment_post` action
             # (`get_object()` now 404s), `BlogCommentDetailSerializer.
             # get_post` (only reachable through a visible comment), and
             # the `?post__isPublished=false` filter, which was the
@@ -332,7 +332,7 @@ class BlogCommentViewSet(BlogLikeViewSet):
         return Response(data, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["GET"])
-    def post(self, request, pk=None):
+    def comment_post(self, request, pk=None):
         self.ordering_fields = []
         self.ordering = []
         self.search_fields = []

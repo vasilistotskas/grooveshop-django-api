@@ -157,7 +157,8 @@ OPEN = {
         "posts reorder retrieve siblings tree update"
     ),
     "BlogCommentViewSet": (
-        "destroy list+ partial_update post+ replies retrieve+ thread+ update"
+        "comment_post+ destroy list+ partial_update replies retrieve+ "
+        "thread+ update"
     ),
     "BlogPostViewSet": (
         "comments+ create destroy featured+ feed+ list+ partial_update "

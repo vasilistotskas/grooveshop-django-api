@@ -406,8 +406,10 @@ class TestHasVisibleContent(unittest.TestCase):
             '<p class="sr-only">a</p>',
             '<p class="collapse">a</p>',
             '<img style="display:none" src="a.png">',
-            '<iframe style="display:none" '
-            'src="https://www.youtube.com/embed/x"></iframe>',
+            (
+                '<iframe style="display:none" '
+                'src="https://www.youtube.com/embed/x"></iframe>'
+            ),
             '<div style="display:none"><p>a</p></div><p>&nbsp;</p>',
             "<iframe>a</iframe>",
         ):

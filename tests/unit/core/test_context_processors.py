@@ -12,12 +12,20 @@ from __future__ import annotations
 
 from unittest import mock
 
+import pytest
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.template import engines
 from django.test import RequestFactory
 
 from core.context_processors import metadata
+from tests.utils.staff import (
+    bind_store_tenant,
+    stamp_platform_identity,
+    store_tenant,
+    unbind_store_tenant,
+)
+from user.factories.account import UserAccountFactory
 
 
 def _request():
@@ -56,6 +64,23 @@ def test_a_template_that_reads_a_value_gets_it():
 def test_request_details_only_for_superusers():
     request = _request()
     assert dict(metadata(request)["REQUEST_DETAILS"]) == {}
+
+
+@pytest.mark.django_db
+def test_on_a_store_a_customers_own_flag_shows_nothing():
+    customer = UserAccountFactory(num_addresses=0, is_superuser=True)
+    request = _request()
+    request.user = customer
+    previous = bind_store_tenant(store_tenant("home_diagnostics"))
+    try:
+        as_customer = dict(metadata(request)["REQUEST_DETAILS"])
+        request.user = stamp_platform_identity(customer)
+        as_platform = dict(metadata(request)["REQUEST_DETAILS"])
+    finally:
+        unbind_store_tenant(previous)
+
+    assert as_customer == {}
+    assert sorted(as_platform) == ["cookies", "headers", "meta"]
 
 
 def test_version_is_the_release_wherever_the_process_runs(

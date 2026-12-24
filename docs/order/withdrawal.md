@@ -255,62 +255,114 @@ and the closing test alike, from recorded facts:
 
 ```text
 used     = what orders took from the card - what they gave back
-paid     = refunded at the provider + paid by staff
-before   = paid, or with a statement the lesser of paid and what was paid
-           when it was sent
-given    = max(staff removals net of staff additions, before) + (paid - before)
+since    = provider refunds made after the statement was sent
+           + paid by staff
+before   = the provider's other refunds
+given    = max(staff removals net of staff additions, before) + since
 owed     = max(0, value - used - given)     0 once the payment is reversed
+lost     = used + paid by staff             0 until the payment is reversed
 ```
 
 A staff removal and a refund made before the statement can be two records of
 the same money (staff take off the card what they refunded), so the larger of
 them counts, not their sum. Money paid back after the statement is paid for it,
-and counts beside the removal. An expiry is not a use. "Refunded at the provider" is the sum of the payment's
-refunds as the provider holds them now; "paid by staff" is what was owed when
-staff marked a statement refunded.
+and counts beside the removal. An expiry is not a use. The provider's refunds
+are the payment's as the provider holds them now, so one that failed counts in
+neither line; which side of the statement a refund is on is told by when it
+was made (Stripe), or by when its notice arrived (Viva, which lists none).
+"Paid by staff" is what was owed when staff marked a statement refunded.
+
+The payment is **reversed** once its refunds reach the price or a dispute of it
+is lost. `lost` is what the store cannot get back
+(`GiftCardPurchase.unrecovered_amount`); staff are mailed when it rises. What
+staff removed and what expired was never spent, so neither is lost.
+
+### A dispute
+
+The purchase records its dispute (`dispute_id`) and where it stands
+(`dispute_status`: open, lost, won). A refund can fail because the payment is
+disputed (Stripe's `charge_for_pending_refund_disputed`), and paying the buyer
+again would then pay twice, so:
+
+- **While it is open** nothing is voided and what is owed stays owed, but every
+  mail to the store says not to pay it: answer the dispute first.
+- **Lost:** the buyer has the money from their bank. The payment is reversed
+  for good: a refund that fails later brings nothing back, and its alert says
+  not to pay it again.
+- **Won,** or closed without a loss: what is still owed is asked for again.
 
 Each row below starts from a new card of 50 and follows the events in order.
 "Back" is what the two columns "already refunded" hold together. The lookup
 offers what is owed, or answers its one 404 when nothing is owed or a
 statement stands; the acknowledgement states what was owed when the statement
-was sent, the store's alert what is owed when it is sent.
+was sent, the store's alert what is owed when it is sent. In "Emails", "store"
+is that alert, and "on hold" says it tells the store not to pay yet; "refund
+failed", "dispute", "loss" and "pay" are the payment alert
+(`ops.gift_card_reversal`), with what it says about paying in brackets.
 
-| Events | Card | Back | Owed | Statement | Lookup | Emails |
-|---|---|---|---|---|---|---|
-| none | 50 | 0 | 50 | none | 50 | none |
-| spend 30 | 20 | 0 | 20 | none | 20 | none |
-| spend 50 | 0 | 0 | 0 | none | 404 | none |
-| statement | 50 | 0 | 50 | submitted | 404 | buyer 50, store 50 |
-| spend 30, statement | 20 | 0 | 20 | submitted | 404 | buyer 20, store 20 |
-| spend 30, order returned, statement | 50 | 0 | 50 | submitted | 404 | buyer 50, store 50 |
-| spend 30, statement, order returned | 50 | 0 | 50 | submitted | 404 | as at the statement |
-| provider refunds 10 | 50 | 10 | 40 | none | 40 | none |
-| provider refunds 10, statement | 50 | 10 | 40 | submitted | 404 | buyer 40, store 40 |
-| statement, provider refunds 20 | 50 | 20 | 30 | submitted | 404 | as at the statement |
-| spend 30, statement, provider refunds 20 | 0 | 20 | 0 | refunded | 404 | none more |
-| ..., order returned | 30 | 20 | 30 | submitted again | 404 | store 30 |
-| ..., order returned, provider refunds 30 more | 0 | 50 | 0 | refunded | 404 | none more |
-| spend 30, statement, staff paid by hand | 0 | 20 | 0 | refunded | 404 | none more |
-| ..., order returned | 30 | 20 | 30 | submitted again | 404 | store 30 |
-| ..., order returned, provider refunds 30 | 0 | 50 | 0 | refunded | 404 | none more |
-| spend 30, statement, provider refunds 30, order returned | 30 | 30 | 20 | submitted again | 404 | store 20 |
-| staff remove 10 | 40 | 0 | 40 | none | 40 | none |
-| staff remove 10, staff put 10 back | 50 | 0 | 50 | none | 50 | none |
-| provider refunds 10, staff remove 10 | 40 | 10 | 40 | none | 40 | none |
-| statement, staff adjust the balance | 50 | 0 | 50 | submitted | 404 | refused |
-| spend 30, statement, provider refunds 20, the refund fails | 0 | 0 | 20 | submitted again | 404 | store 20, payment alert |
-| statement, provider refunds 50, the refund fails | 0 | 0 | 50 | submitted again | 404 | store 50, payment alert |
-| spend 30, statement, provider refunds 10, the refund fails | 20 | 0 | 20 | submitted | 404 | payment alert |
-| statement, reject | 50 | 0 | 50 | rejected | 50 | none more |
-| spend 30, statement, provider refunds 5, reject | 20 | 5 | 15 | submitted | 404 | refused |
-| spend 30, statement, erasure of the buyer's account | 20 | 0 | 20 | submitted | 404 | none more |
-| statement, payment reversed by a dispute | 0 | 0 | 0 | refunded | 404 | none more |
-| staff remove 10, statement, provider refunds 40 | 0 | 40 | 0 | refunded | 404 | buyer 40, store 40 |
-| staff remove 10, statement, staff paid by hand | 0 | 40 | 0 | refunded | 404 | buyer 40, store 40 |
-| staff remove 10, spend 20, statement, staff paid by hand, order returned | 20 | 20 | 20 | submitted again | 404 | buyer 20, store 20, store 20 |
-| staff remove 10, provider refunds 10, statement, staff adjust the balance, provider refunds 40 | 0 | 50 | 0 | refunded | 404 | buyer 40, store 40 |
-| statement, provider refunds 50, the refund fails, reject | 50 | 0 | 50 | rejected | 50 | store 50, payment alert |
-| spend 30, statement, provider refunds 20, the refund fails, reject | 20 | 0 | 20 | rejected | 20 | store 20, payment alert |
+| Events | Card | Back | Owed | Lost | Statement | Lookup | Emails |
+|---|---|---|---|---|---|---|---|
+| none | 50 | 0 | 50 | 0 | none | 50 | none |
+| spend 30 | 20 | 0 | 20 | 0 | none | 20 | none |
+| spend 50 | 0 | 0 | 0 | 0 | none | 404 | none |
+| statement | 50 | 0 | 50 | 0 | submitted | 404 | buyer 50, store 50 |
+| spend 30, statement | 20 | 0 | 20 | 0 | submitted | 404 | buyer 20, store 20 |
+| spend 30, order returned, statement | 50 | 0 | 50 | 0 | submitted | 404 | buyer 50, store 50 |
+| spend 30, statement, order returned | 50 | 0 | 50 | 0 | submitted | 404 | as at the statement |
+| provider refunds 10 | 50 | 10 | 40 | 0 | none | 40 | none |
+| provider refunds 10, statement | 50 | 10 | 40 | 0 | submitted | 404 | buyer 40, store 40 |
+| statement, provider refunds 20 | 50 | 20 | 30 | 0 | submitted | 404 | as at the statement |
+| spend 30, statement, provider refunds 20 | 0 | 20 | 0 | 0 | refunded | 404 | none more |
+| ..., order returned | 30 | 20 | 30 | 0 | submitted again | 404 | store 30 |
+| ..., order returned, provider refunds 30 more | 0 | 50 | 0 | 0 | refunded | 404 | none more |
+| spend 30, statement, staff paid by hand | 0 | 20 | 0 | 0 | refunded | 404 | none more |
+| ..., order returned | 30 | 20 | 30 | 0 | submitted again | 404 | store 30 |
+| ..., order returned, provider refunds 30 | 0 | 50 | 0 | 0 | refunded | 404 | none more |
+| spend 30, statement, provider refunds 30, order returned | 30 | 30 | 20 | 0 | submitted again | 404 | store 20 |
+| staff remove 10 | 40 | 0 | 40 | 0 | none | 40 | none |
+| staff remove 10, staff put 10 back | 50 | 0 | 50 | 0 | none | 50 | none |
+| provider refunds 10, staff remove 10 | 40 | 10 | 40 | 0 | none | 40 | none |
+| statement, staff adjust the balance | 50 | 0 | 50 | 0 | submitted | 404 | refused |
+| spend 30, statement, provider refunds 20, the refund fails | 0 | 0 | 20 | 0 | submitted again | 404 | store 20, refund failed (pay) |
+| statement, provider refunds 50, the refund fails | 0 | 0 | 50 | 0 | submitted again | 404 | store 50, refund failed (pay) |
+| spend 30, statement, provider refunds 10, the refund fails | 20 | 0 | 20 | 0 | submitted | 404 | refund failed (pay) |
+| statement, reject | 50 | 0 | 50 | 0 | rejected | 50 | none more |
+| spend 30, statement, provider refunds 5, reject | 20 | 5 | 15 | 0 | submitted | 404 | refused |
+| spend 30, statement, erasure of the buyer's account | 20 | 0 | 20 | 0 | submitted | 404 | none more |
+| statement, payment reversed by a dispute | 0 | 0 | 0 | 0 | refunded | 404 | none more |
+| staff remove 10, statement, provider refunds 40 | 0 | 40 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
+| staff remove 10, statement, staff paid by hand | 0 | 40 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
+| staff remove 10, spend 20, statement, staff paid by hand, order returned | 20 | 20 | 20 | 0 | submitted again | 404 | buyer 20, store 20, store 20 |
+| staff remove 10, provider refunds 10, statement, staff adjust the balance, provider refunds 40 | 0 | 50 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
+| statement, provider refunds 50, the refund fails, reject | 50 | 0 | 50 | 0 | rejected | 50 | store 50, refund failed (pay) |
+| spend 30, statement, provider refunds 20, the refund fails, reject | 20 | 0 | 20 | 0 | rejected | 20 | store 20, refund failed (pay) |
+| staff remove 10, provider refunds 10, statement, provider refunds 40 | 0 | 50 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
+| staff remove 10, statement, provider refunds 40, dispute lost | 0 | 40 | 0 | 0 | refunded | 404 | buyer 40, store 40 |
+| expired, statement, provider refunds 50 | 0 | 50 | 0 | 0 | refunded | 404 | buyer 50, store 50 |
+| spend 30, statement, provider refunds 50 | 0 | 50 | 0 | 30 | refunded | 404 | buyer 20, store 20, loss 30 |
+| ..., order returned | 30 | 50 | 0 | 0 | refunded | 404 | none more |
+| spend 30, statement, provider refunds 50, the refund fails, provider refunds 20 | 0 | 20 | 0 | 0 | refunded | 404 | buyer 20, store 20, loss 30, store 20, refund failed (pay) |
+| statement, staff paid by hand, dispute lost | 0 | 50 | 0 | 50 | refunded | 404 | buyer 50, store 50, loss 50 |
+| provider refunds 25, statement, provider refunds 25, the first fails, provider refunds 25, the second fails, reject | 0 | 25 | 25 | 0 | submitted | 404 | buyer 25, store 25, twice: store 25, refund failed (pay); the rejection is refused |
+| provider refunds 25, staff remove 5, statement, provider refunds 20, provider refunds 5, the first fails | 0 | 25 | 20 | 0 | submitted again | 404 | buyer 25, store 25, store 20, refund failed (pay) |
+| provider refunds 50, the refund fails | 0 | 0 | 0 | 0 | none | 404 | refund failed (card voided, pay) |
+| spend 30, provider refunds 50, the refund fails | 0 | 0 | 0 | 0 | none | 404 | loss 30, refund failed (card voided, pay) |
+| dispute opened | 50 | 0 | 50 | 0 | none | 50 | dispute |
+| dispute opened, dispute won | 50 | 0 | 50 | 0 | none | 50 | dispute |
+| spend 30, dispute opened, dispute lost | 0 | 0 | 0 | 30 | none | 404 | dispute, loss 30 |
+| statement, dispute opened | 50 | 0 | 50 | 0 | submitted | 404 | buyer 50, store 50, dispute (do not pay) |
+| statement, dispute opened, dispute won | 50 | 0 | 50 | 0 | submitted | 404 | buyer 50, store 50, dispute (do not pay), store 50 |
+| dispute opened, statement | 50 | 0 | 50 | 0 | submitted | 404 | dispute, buyer 50, store 50 on hold |
+| statement, provider refunds 50, dispute opened, the refund fails | 0 | 0 | 50 | 0 | submitted again | 404 | buyer 50, store 50, dispute, store 50 on hold, refund failed (do not pay) |
+| ..., dispute lost | 0 | 0 | 0 | 0 | refunded | 404 | none more |
+| ..., dispute won | 0 | 0 | 50 | 0 | submitted | 404 | store 50 |
+| ..., staff paid by hand, dispute lost | 0 | 50 | 0 | 50 | refunded | 404 | loss 50 |
+| statement, provider refunds 50, dispute opened, dispute lost, the refund fails | 0 | 0 | 0 | 0 | refunded | 404 | buyer 50, store 50, dispute, refund failed (dispute lost) |
+| spend 30, provider refunds 20, dispute opened, dispute lost, the refund fails | 0 | 0 | 0 | 30 | none | 404 | dispute, loss 30, refund failed (dispute lost) |
+| provider refunds 10, dispute lost, the refund fails | 0 | 0 | 0 | 0 | none | 404 | refund failed (dispute lost) |
+| provider refunds 10, dispute opened, the refund fails | 50 | 0 | 50 | 0 | none | 50 | dispute, refund failed (do not pay) |
+| provider refunds 50, the refund fails, dispute opened, dispute won | 0 | 0 | 0 | 0 | none | 404 | refund failed (card voided, pay), dispute (do not pay), pay 50 |
+| provider refunds 50, dispute opened, the refund fails, dispute won | 0 | 0 | 0 | 0 | none | 404 | dispute, refund failed (do not pay), pay 50 |
 
 ### The other cases
 
@@ -326,9 +378,10 @@ was sent, the store's alert what is owed when it is sent.
 | Another person's number, a wrong email, an unknown number, an unpaid or failed purchase, a period that is over | One `404 withdrawal_not_available`. |
 | A platform staff account | Never the buyer. |
 | Staff re-enable the card or adjust its balance while a statement stands | Refused. |
-| Staff reject a statement | The card is as it was (what a closing had taken off it is written back), its expiry moved on by the time it was blocked. Refused once money was paid back since the statement. The note is optional once the buyer's data is erased. |
+| Staff reject a statement | The card is as it was (what a closing had taken off it is written back), its expiry moved on by the time it was blocked. Refused while money paid back since the statement stands. The note is optional once the buyer's data is erased. |
 | A full refund fails and no statement stands | The purchase stays cancelled and its card voided; the store's alert says the buyer must be paid. |
-| The payment is reversed after money was paid back by staff | That money is part of what cannot be recovered. |
+| Two disputes of one payment | The latest one announced is followed. A loss of either is final; a win of the other changes nothing. |
+| A dispute's notices arrive out of order | A dispute that has closed is not opened again by its late first notice (Stripe). Viva numbers a payment's disputes alike and is read for how the payment stands now, so there a new round after a win opens again. |
 | Gift cards switched off in the store | Still available: the right does not depend on the switch. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
 
@@ -345,8 +398,8 @@ The statement is `SUBMITTED` until it closes: `REFUNDED` or `REJECTED`. Nothing
 returns to the store, so there is no accept step. Submitting queues
 `giftcard.withdrawal_received` to the buyer (required) and
 `team.giftcard_withdrawal_received` to the store, which is sent again when a
-closed statement opens. A refund that fails also sends the payment alert
-(`ops.gift_card_reversal`). Staff work from Gift Cards, "Gift card withdrawals"
+closed statement opens, and when a dispute is won with a statement still to pay.
+A refund that fails also sends the payment alert (`ops.gift_card_reversal`). Staff work from Gift Cards, "Gift card withdrawals"
 (`src/giftcard/admin.py`, `GiftCardWithdrawalAdmin`): reject with a note, or record a refund made
 outside the provider. A refund made in the provider's dashboard reaches the
 statement through `GiftCardWithdrawalService.recheck`, which the Stripe and

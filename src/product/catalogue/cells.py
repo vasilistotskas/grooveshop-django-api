@@ -14,6 +14,9 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
+
 type Cell = str | int | float | Decimal | None
 
 #: What XML 1.0 cannot hold, so no XLSX can (openpyxl refuses the cell).
@@ -23,12 +26,35 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 #: values, and two attributes. In a name each follows a backslash.
 ITEM, LEVEL, NAME, GROUP = "|", ">", ":", ";"
 
+#: The digits a spreadsheet keeps of a number: a longer code has lost its end.
+_DIGITS = 15
+
+_THOUSANDS_OR_DECIMALS = re.compile(r"[+-]?\d{1,3}[.,]\d{3}")
+
 #: A measure is stored as a float of another unit: 7 cm is 0.07 m.
 _MEASURE_PLACES = Decimal("0.000001")
 
 
 class CellError(ValueError):
-    """A cell that cannot be read as its column."""
+    """A cell that cannot be read as its column, and why, for the person
+    who has to correct it."""
+
+    def __init__(self, why: StrOrPromise) -> None:
+        super().__init__(why)
+        self.why = why
+
+
+NOT_A_NUMBER = _("This is not a number.")
+TWO_MARKS = _("Write the number with one mark for its decimals, as 12,50.")
+NOT_WHOLE = _("Write a whole number.")
+NOT_A_FLAG = _("Write 1 for yes or 0 for no.")
+NOT_A_REFERENCE = _("Write a number after #, as #12.")
+NOT_ATTRIBUTES = _("Write each attribute as Colour: Red | Blue.")
+TOO_LARGE = _("This number is too large.")
+THOUSANDS_OR_DECIMALS = _(
+    "Write it without a mark for thousands and with two decimals: 1.250 can "
+    "be 1250 or 1,25."
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,10 +96,10 @@ def _write_number(value: Decimal | None) -> Cell:
     return None if value is None else _tidy(value)
 
 
-def _write_measure(value: float | None) -> Cell:
+def _write_measure(value: Decimal | float | None) -> Cell:
     if value is None:
         return None
-    return _tidy(Decimal(repr(value)).quantize(_MEASURE_PLACES))
+    return _tidy(Decimal(str(value)).quantize(_MEASURE_PLACES))
 
 
 def _read_number(cell: Cell) -> Decimal | None:
@@ -83,14 +109,26 @@ def _read_number(cell: Cell) -> Decimal | None:
     if not text:
         return None
     if "," in text and "." in text:
-        raise CellError(text)
+        raise CellError(TWO_MARKS)
     try:
         number = Decimal(text.replace(",", "."))
     except InvalidOperation as error:
-        raise CellError(text) from error
+        raise CellError(NOT_A_NUMBER) from error
     if not number.is_finite():
-        raise CellError(text)
+        raise CellError(NOT_A_NUMBER)
+    if number.adjusted() >= _DIGITS:
+        raise CellError(TOO_LARGE)
+    if number.adjusted() < -_DIGITS:
+        # What a spreadsheet's arithmetic leaves of a zero.
+        return Decimal(0)
     return _tidy(number)
+
+
+def _read_money(cell: Cell) -> Decimal | None:
+    # No price has three decimals, so in a text this is as likely a thousand.
+    if isinstance(cell, str) and _THOUSANDS_OR_DECIMALS.fullmatch(cell.strip()):
+        raise CellError(THOUSANDS_OR_DECIMALS)
+    return _read_number(cell)
 
 
 def _read_whole(cell: Cell) -> int | None:
@@ -98,14 +136,14 @@ def _read_whole(cell: Cell) -> int | None:
     if number is None:
         return None
     if number != number.to_integral_value():
-        raise CellError(str(cell))
+        raise CellError(NOT_WHOLE)
     return int(number)
 
 
 def _read_flag(cell: Cell) -> bool | None:
     number = _read_whole(int(cell) if isinstance(cell, bool) else cell)
     if number not in (None, 0, 1):
-        raise CellError(str(cell))
+        raise CellError(NOT_A_FLAG)
     return None if number is None else bool(number)
 
 
@@ -119,7 +157,7 @@ def _read_reference(cell: Cell) -> int | None:
         return None
     number = text.removeprefix("#")
     if not (number.isascii() and number.isdigit()):
-        raise CellError(text)
+        raise CellError(NOT_A_REFERENCE)
     return int(number)
 
 
@@ -189,7 +227,7 @@ def _read_attributes(cell: Cell) -> list[tuple[str, list[str]]]:
             continue
         name, *values = _parts(group, NAME)
         if len(values) != 1:
-            raise CellError(group.strip())
+            raise CellError(NOT_ATTRIBUTES)
         groups.append(
             (
                 _unescaped(name),
@@ -201,7 +239,7 @@ def _read_attributes(cell: Cell) -> list[tuple[str, list[str]]]:
 
 TEXT = CellKind(_write_text, _read_text)
 CODE = CellKind(_write_text, _read_text, "@")
-MONEY = CellKind(_write_number, _read_number, "0.00")
+MONEY = CellKind(_write_number, _read_money, "0.00")
 NUMBER = CellKind(_write_number, _read_number)
 MEASURE = CellKind(_write_measure, _read_number)
 WHOLE = CellKind(lambda value: value, _read_whole)

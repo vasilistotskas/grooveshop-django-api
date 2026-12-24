@@ -242,6 +242,18 @@ def plan_for_save(
     return plan
 
 
+def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
+    """What saving each of *products* as it is in memory would record, read
+    in a fixed number of queries; nothing is written or set."""
+    now = timezone.now()
+    histories = _load_histories([product.pk for product in products], now)
+    promotions = load_price_reducing_promotions()
+    return [
+        _plan(product, histories.get(product.pk), promotions, now)
+        for product in products
+    ]
+
+
 def record_spells(plans: Iterable[PricePlan]) -> None:
     """Close the spells that ended and open the ones that began."""
     plans = [plan for plan in plans if plan.open_price is not None]

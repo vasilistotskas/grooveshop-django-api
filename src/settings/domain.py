@@ -35,6 +35,19 @@ TEXTS_OVERRIDES_CACHE_SECONDS = int(
 REDIRECTS_MAX_PER_STORE = int(getenv("REDIRECTS_MAX_PER_STORE", "5000"))
 REDIRECTS_MAP_CACHE_SECONDS = int(getenv("REDIRECTS_MAP_CACHE_SECONDS", "3600"))
 
+# What a catalogue file may hold to be imported (``product.catalogue``). The
+# unpacked size is what an XLSX, a zip, grows to when it is read.
+CATALOGUE_IMPORT_MAX_BYTES = int(
+    getenv("CATALOGUE_IMPORT_MAX_BYTES", str(20 * 1024 * 1024))
+)
+CATALOGUE_IMPORT_MAX_UNPACKED_BYTES = int(
+    getenv("CATALOGUE_IMPORT_MAX_UNPACKED_BYTES", str(100 * 1024 * 1024))
+)
+CATALOGUE_IMPORT_MAX_ROWS = int(getenv("CATALOGUE_IMPORT_MAX_ROWS", "20000"))
+CATALOGUE_IMPORT_MAX_COLUMNS = int(
+    getenv("CATALOGUE_IMPORT_MAX_COLUMNS", "200")
+)
+
 # The storefront page builder (``builder``). Like the texts, the catalogue
 # of blocks and their settings schemas is the storefront's, asked over
 # ``NUXT_INTERNAL_BASE_URL`` (``builder.storefront``).

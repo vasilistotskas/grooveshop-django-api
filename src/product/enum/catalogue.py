@@ -13,6 +13,12 @@ class CatalogueJobStatus(models.TextChoices):
     READY = "READY", _("Ready")
     FAILED = "FAILED", _("Failed")
     EXPIRED = "EXPIRED", _("Expired")
+    # An import's own: checked and waiting for a person, being written to the
+    # products, written, and ended by hand on the way.
+    REVIEW = "REVIEW", _("Waiting for your review")
+    APPLYING = "APPLYING", _("Applying")
+    DONE = "DONE", _("Applied")
+    STOPPED = "STOPPED", _("Stopped")
 
 
 class CatalogueFileFormat(models.TextChoices):
@@ -25,3 +31,21 @@ class CatalogueJobError(models.TextChoices):
 
     FAILED = "FAILED", _("Something went wrong while the file was written.")
     TIMED_OUT = "TIMED_OUT", _("The work stopped before it was finished.")
+    REFUSED = "REFUSED", _("The file cannot be imported.")
+
+
+class CatalogueRowAction(models.TextChoices):
+    """What a row of an uploaded file would do."""
+
+    UPDATE = "UPDATE", _("Changes")
+    UNCHANGED = "UNCHANGED", _("No change")
+    ERROR = "ERROR", _("Error")
+
+
+class CatalogueRowState(models.TextChoices):
+    """What became of a row that changes something."""
+
+    WAITING = "WAITING", _("Not applied")
+    APPLIED = "APPLIED", _("Applied")
+    PARTLY = "PARTLY", _("Changed meanwhile")
+    FAILED = "FAILED", _("Failed")

@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Callable
 from decimal import Decimal
 
 from django.conf import settings
@@ -26,6 +27,7 @@ from product.alerts import (
     purge_unconfirmed_guest_alerts as _purge_unconfirmed_guest_alerts,
 )
 from product.alerts import request_guest_alert
+from product.catalogue import imports as catalogue_imports
 from product.catalogue import jobs as catalogue_jobs
 from product.emails import (
     ALERTS_GATE,
@@ -34,6 +36,7 @@ from product.emails import (
     PriceDrop,
     alert_product_name,
 )
+from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
 from product.enum.review import ReviewStatus
 from product.enum.search_text import SearchTextSource
 from product.enum.stock import RESTOCK_STATES, StockState
@@ -633,9 +636,68 @@ def export_catalogue(self, job_id: int) -> dict:
 
 @celery_app.task(base=MonitoredTask)
 def cleanup_catalogue_files() -> dict:
-    """Delete the catalogue files past their expiry and fail the jobs whose
-    worker died."""
-    return catalogue_jobs.sweep()
+    """Delete the catalogue files past their expiry, exported and uploaded,
+    and fail the exports whose worker died."""
+    return {**catalogue_jobs.sweep(), "imports": catalogue_imports.purge()}
+
+
+def _import_step(job_id: int, step: Callable[[int], bool]) -> bool:
+    """One step of an import. A failure that a retry can end leaves the
+    import at work; any other ends it."""
+    try:
+        return step(job_id)
+    except TRANSIENT_ERRORS:
+        raise
+    except Exception:
+        catalogue_imports.end(job_id, CatalogueJobError.FAILED)
+        logger.exception("Catalogue import %s failed", job_id)
+        raise
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def check_catalogue_import(job_id: int) -> dict:
+    """Read an uploaded file and write what each row would change. No product
+    is touched."""
+    return {
+        "job_id": job_id,
+        "checked": _import_step(job_id, catalogue_imports.check),
+    }
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def apply_catalogue_import(job_id: int) -> dict:
+    """Apply the next rows of an import a person approved, then queue the
+    rest."""
+    more = _import_step(job_id, catalogue_imports.apply_chunk)
+    if more:
+        dispatch_on_commit(apply_catalogue_import, [job_id])
+    return {"job_id": job_id, "more": more}
+
+
+@celery_app.task(base=MonitoredTask)
+def resume_catalogue_imports() -> dict:
+    """Queue again the imports whose task was lost."""
+    found = catalogue_imports.stalled()
+    for job_id, status in found:
+        dispatch_on_commit(
+            apply_catalogue_import
+            if status == CatalogueJobStatus.APPLYING
+            else check_catalogue_import,
+            [job_id],
+        )
+    return {"resumed": len(found)}
 
 
 # Suspended stores too: a file past its expiry holds a store's prices.
@@ -646,3 +708,10 @@ def fanout_cleanup_catalogue_files():
     return run_for_all_tenants(
         "product.tasks.cleanup_catalogue_files", include_suspended=True
     )
+
+
+@celery_app.task(
+    base=TenantTask, name="tenant.tasks.fanout_resume_catalogue_imports"
+)
+def fanout_resume_catalogue_imports():
+    return run_for_all_tenants("product.tasks.resume_catalogue_imports")

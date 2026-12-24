@@ -1,8 +1,9 @@
 # Catalogue files
 
-Staff export the store's products to an Excel or a CSV file that can be read
-back. The import that reads it is django#1250 and the parts after it; today a
-file is only written.
+Staff export the store's products to an Excel or a CSV file, change it in a
+spreadsheet and import it again. An import changes products the store has;
+creating them, and their categories, brands, attributes, groups, tags and
+pictures, is django#1251 and the parts after it.
 
 | Where | What |
 |---|---|
@@ -10,9 +11,14 @@ file is only written.
 | `src/product/catalogue/columns.py` | the one list of columns: key, title, help, kind of cell |
 | `src/product/catalogue/rows.py` | the products of an export, 500 at a time |
 | `src/product/catalogue/files.py` | the XLSX and the CSV |
-| `src/product/catalogue/jobs.py` | the life of a `CatalogueJob`, and its only writer |
-| `src/product/admin/catalogue_export.py` | the two actions of the product list |
-| `src/product/admin/catalogue_job.py` | the job's page and the download |
+| `src/product/catalogue/jobs.py` | the life of an export |
+| `src/product/catalogue/reading.py` | an uploaded file as rows of cells, or why it is refused |
+| `src/product/catalogue/checking.py` | what a row would change and what is wrong with it |
+| `src/product/catalogue/changes.py` | the one writer of a product's changes |
+| `src/product/catalogue/imports.py` | the life of an import |
+| `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
+| `src/product/admin/catalogue_job.py` | the export's page and the download |
+| `src/product/admin/catalogue_import.py` | the import's page: the preview, Apply, Stop, the report |
 
 ## The columns
 
@@ -51,7 +57,7 @@ soft-deleted product is left out too.
 ## The two files
 
 **XLSX**: the Products sheet, Instructions and Lists in the language of who
-asked, and a hidden `_meta` sheet (contract version, languages, time). Excel
+asked, and a hidden `_meta` sheet (contract version, languages, store, time). Excel
 holds 32,767 characters in a cell. openpyxl would cut a longer text, and an
 import would then store the cut one, so its cell is left empty; the job counts
 such texts and its page says so.
@@ -64,7 +70,7 @@ before a formula. A text that has that apostrophe already gets a second one, so
 CSV drops the zeros a code starts with (checked in LibreOffice with Greek settings);
 the XLSX keeps them.
 
-## The job
+## An export
 
 Both actions of the product list (the selected products, and all the list shows
 with its search and filters) make a `CatalogueJob` with the ids of the products
@@ -88,9 +94,80 @@ suspended ones too. It deletes the files past `jobs.FILE_TTL` (7 days), keeping
 the rows, and fails a job not touched for `jobs.STUCK_AFTER`. A file it cannot
 delete keeps its row as it was, for the next night.
 
+## An import
+
+**Nothing changes before a person has seen what would change.** Uploading a file
+only checks it. The page then shows each change as before → after, and Apply is
+a button on that page.
+
+1. **Upload** (`imports.request_import`): the file goes to the store's private
+   folder. One import is checked or applied at a time in a store, by a unique
+   constraint on `CatalogueImport.is_busy`.
+2. **Check** (`check_catalogue_import`): reads the file 500 rows at a time and
+   writes a `CatalogueImportRow` for each: the product, UPDATE, UNCHANGED or
+   ERROR, the changes and the problems. No product is written. It ends in REVIEW,
+   or in FAILED with the reason when the whole file is refused.
+3. **Apply** (`imports.start_applying`, from the page): refused while there are
+   errors, unless "Skip the rows with errors" is ticked.
+4. `apply_catalogue_import` writes 200 rows and queues itself for the next. Each
+   row is one short transaction, so a checkout never waits for a file. What is
+   done is on the rows: a worker that died, a message delivered twice or a deploy
+   in the middle goes on at the first row that is not.
+   `resume_catalogue_imports` (every five minutes) queues again an import that
+   did not move for `STALLED_AFTER`, and ends it after `MAX_RESUMES` times.
+5. **Stop** ends it between two chunks. What was applied stays.
+
+The file, its report and its rows go after 7 days (`imports.purge`); the job and
+its counts stay.
+
+### The file
+
+XLSX (the Products sheet, else the first one) or CSV. A CSV is read by its
+byte-order mark, else as UTF-8, else as cp1253, which is what a Greek Excel
+saves; its separator is the one of `;`, `,` and tab that gives the most known
+columns. Limits: `CATALOGUE_IMPORT_MAX_BYTES`, `_MAX_UNPACKED_BYTES`, `_MAX_ROWS`,
+`_MAX_COLUMNS`. The page names the columns that are not known or not imported
+yet, a file that another store exported (from its `_meta`; a CSV has none), and a
+file that was applied already within a week.
+
+### What a row means
+
+- The product is found by `sku`, else by `external_reference`. An unknown code, a
+  deleted product, two codes of two products and the same product in two rows are
+  errors. A SKU is never changed.
+- A missing column and an empty cell change nothing. `#CLEAR` empties what may be
+  empty.
+- What a spreadsheet does to a cell is an error and never a guess: a code cut to
+  `5,2E+12`, a number turned into a date, a formula without a saved result, a
+  `#N/A`, a text of exactly 32,767 characters. A code that only lost the zeros at
+  its start is left as it is, with a warning.
+- `12,50` and `12.50` are the same. A price written `1.250` is an error: it can be
+  1250 or 1.25.
+- `price_gross` becomes the price at the row's VAT rate. One still as it was
+  exported says nothing, so a file with both columns can be edited in either.
+- A `stock` that equals its `stock_exported` is left alone, whatever was sold
+  since. One changed on both sides is set, with a warning.
+- The model's own rules hold (`Product.clean`, the fields' validators,
+  `validate_rich_text`). A text in a language needs the product's name in it.
+
+### What is written
+
+`changes.save_changes` locks the product and compares again. A column that is no
+longer what the preview showed is left as it is and the row says "Changed
+meanwhile"; the price, its discount and its VAT stand or fall together. It saves
+only what changed, with `Product.save` (so the price records of
+[`product-pricing.md`](product-pricing.md), the history with "catalogue import
+#N" and the alerts are those of an edit by hand) and `StockManager.set_stock` (one
+stock log row). Anything else that changes a product by these columns uses it too.
+
 ## Who
 
 `product.view_product` exports, sees the store's jobs and downloads. A file has
 the cost price only when a holder of `product.manage_cost_price` ticks it, and
 only a holder can then download it. No address serves a file but
-`CatalogueJobAdmin.download_view`.
+`CatalogueJobAdmin.download_view` and an import's `report_view`.
+
+`product.import_catalogue` (ADMIN and OWNER) uploads, sees and applies an import.
+The cost prices in a file are read only when a holder of
+`product.manage_cost_price` uploads it. Someone else sees that there are some, not
+what they are, and can neither download the report nor apply the import.

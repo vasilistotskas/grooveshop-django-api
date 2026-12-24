@@ -1,0 +1,297 @@
+"""Which files are read, how, and which are refused (cases A)."""
+
+from __future__ import annotations
+
+import io
+import zipfile
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.utils import timezone
+from openpyxl import Workbook
+
+from product.catalogue.reading import FileRefused
+from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
+from product.factories.product import ProductFactory
+from product.models import CatalogueImport, Product
+from tests.integration.product.catalogue.files import export
+from tests.integration.product.catalogue.uploads import (
+    csv_file,
+    rows_of,
+    saved,
+    uploaded,
+    xlsx_file,
+)
+
+HEAD = ["sku", "price", "name_el"]
+
+
+@pytest.fixture
+def mug() -> Product:
+    product = ProductFactory(
+        sku="mug", price=Decimal("10.00"), discount_percent=0
+    )
+    product.set_current_language("el")
+    product.name = "Κούπα"
+    product.save()
+    return product
+
+
+def read(owner, content: bytes) -> dict:
+    """The changes of the one row of *content*."""
+    [row] = rows_of(uploaded(owner, content))
+    assert row.problems == []
+    return row.changes
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        csv_file(HEAD, ["mug", "12,50", "Ποτήρι ά"], encoding="cp1253"),
+        csv_file(HEAD, ["mug", "12,50", "Ποτήρι ά"]),
+        csv_file(HEAD, ["mug", "12,50", "Ποτήρι ά"], encoding="utf-8-sig"),
+        csv_file(
+            HEAD,
+            ["mug", "12,50", "Ποτήρι ά"],
+            separator="\t",
+            encoding="utf-16",
+        ),
+        csv_file(HEAD, ["mug", "12,50", "Ποτήρι ά"], separator=","),
+        csv_file(HEAD, ["mug", "12.50", "Ποτήρι ά"], separator=","),
+        xlsx_file(HEAD, ["mug", 12.5, "Ποτήρι ά"]),
+        xlsx_file(HEAD, ["mug", 12.5, "Ποτήρι ά"], title="Φύλλο1"),
+        xlsx_file(["SKU ", "Price", "NAME_EL"], ["mug", "12,5", "Ποτήρι ά"]),
+        xlsx_file(
+            [*HEAD, None, None], ["mug", 12.5, "Ποτήρι ά"], [None], [" ", ""]
+        ),
+    ],
+    ids=[
+        "excel-greek",
+        "utf-8",
+        "utf-8-mark",
+        "unicode-text",
+        "sheets-greek",
+        "sheets-english",
+        "xlsx",
+        "xlsx-other-sheet-name",
+        "headings-in-capitals",
+        "blank-rows-and-columns",
+    ],
+)
+def test_the_same_products_from_any_spreadsheet(owner, mug, content):
+    assert read(owner, content) == {
+        "price": ["10", "12.5"],
+        "name_el": ["Κούπα", "Ποτήρι ά"],
+    }
+
+
+@pytest.mark.parametrize("file_format", list(CatalogueFileFormat))
+def test_our_own_file_changes_nothing(owner, file_format):
+    products = ProductFactory.create_batch(3, num_images=1, num_tags=1)
+    Product.objects.filter(pk=products[0].pk).update(stock=3)
+    job = export(owner, products, file_format, with_cost_price=True)
+    Product.objects.filter(pk=products[0].pk).update(stock=1)
+
+    this = uploaded(owner, job.file.read(), may_set_cost=True)
+
+    assert this.refusal == ""
+    assert [(row.action, row.problems) for row in rows_of(this)] == [
+        ("UNCHANGED", [])
+    ] * 3
+    assert (this.to_update, this.unchanged) == (0, 3)
+    [notice] = this.notices
+    assert notice["text"].startswith("Not imported yet: category, brand")
+    assert notice["serious"] is False
+
+
+def test_a_formula_kept_a_text_is_no_change_in_another_kind_of_file(owner, mug):
+    mug.name = "=Mug"
+    mug.save()
+
+    assert read(owner, xlsx_file(HEAD, ["mug", None, "'=Mug"])) == {}
+
+
+def refusal(owner, content: bytes) -> str:
+    this = uploaded(owner, content)
+    assert this.job.status == CatalogueJobStatus.FAILED
+    assert this.job.error_code == "REFUSED"
+    assert this.is_busy is False
+    return this.refusal
+
+
+def ods() -> bytes:
+    content = io.BytesIO()
+    with zipfile.ZipFile(content, "w") as archive:
+        archive.writestr("mimetype", "application/vnd.oasis.opendocument")
+    return content.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("content", "why"),
+    [
+        (b"", "The file is empty."),
+        (b"\n\n", "The file is empty."),
+        (b"\xef\xbb\xbfsku;price\nmug;\xce", "The file cannot be read."),
+        (b"sku;price\n\x81\x8d;1", "The file cannot be read."),
+        (b'sku;price\n"mug;1', "The file cannot be read."),
+        (b"PK\x03\x04 nothing", "The file cannot be read."),
+        (ods(), "This is not an Excel (XLSX) or a CSV file."),
+        (b"%PDF-1.7 text", "The first row must name the columns"),
+        (csv_file(["name_el"], ["Κούπα"]), "The first row must name"),
+        (
+            csv_file(["sku", "brand"], ["mug", "Acme"]),
+            "The file has no column that can be imported yet.",
+        ),
+        (
+            csv_file(["sku", "price", "Price"], ["mug", 1, 2]),
+            "Two columns have the same name in the first row: price.",
+        ),
+        (csv_file(["sku", "price"]), "The file has no products."),
+        (
+            csv_file(["sku", *(f"c{n}" for n in range(200))]),
+            "The file has more than 200 columns.",
+        ),
+        (
+            xlsx_file(["sku", "price"], ["mug", 1], contract_version=2),
+            "This file was exported by a newer version.",
+        ),
+    ],
+)
+def test_a_file_that_cannot_be_imported_is_refused_in_words(
+    owner, content, why
+):
+    assert refusal(owner, content).startswith(why)
+
+
+def test_an_old_excel_file_is_refused_at_the_upload(owner):
+    with pytest.raises(FileRefused, match="old Excel file"):
+        uploaded(owner, b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 100)
+    assert CatalogueImport.objects.count() == 0
+
+
+def test_one_row_too_many(owner, mug, settings):
+    settings.CATALOGUE_IMPORT_MAX_ROWS = 2
+    blank = ["", ""]
+    rows = [["sku", "price"], ["mug", 1], blank, ["b", 1]]
+
+    assert uploaded(owner, csv_file(*rows)).rows_total == 2
+    assert refusal(owner, csv_file(*rows, ["c", 1])) == (
+        "The file has more than 2 products. Upload it in parts."
+    )
+
+
+def test_a_file_that_unpacks_to_too_much(owner, settings):
+    content = xlsx_file(["sku", "price"], ["mug", 1])
+    settings.CATALOGUE_IMPORT_MAX_UNPACKED_BYTES = 100
+
+    assert refusal(owner, content) == (
+        "The file is too large to be read. Upload it in parts."
+    )
+
+
+def test_a_row_far_below_the_last_is_not_read_for_ever(owner, mug):
+    content = io.BytesIO(xlsx_file(["sku", "price"], ["mug", 1]))
+    out = io.BytesIO()
+    with zipfile.ZipFile(content) as old, zipfile.ZipFile(out, "w") as new:
+        for part in old.namelist():
+            data = old.read(part)
+            if part.startswith("xl/worksheets/"):
+                data = data.replace(
+                    b"</sheetData>",
+                    b'<row r="99999999"><c r="A99999999"><v>1</v></c></row>'
+                    b"</sheetData>",
+                )
+            new.writestr(part, data)
+
+    assert uploaded(owner, out.getvalue()).rows_total == 1
+
+
+class TestFormulas:
+    def file(self, cell: str) -> bytes:
+        """An XLSX whose price is the raw XML *cell*."""
+        workbook = Workbook()
+        workbook.active.append(["sku", "price", "name_el"])
+        workbook.active.append(["mug", 987, "x"])
+        content, out = io.BytesIO(saved(workbook)), io.BytesIO()
+        with zipfile.ZipFile(content) as old, zipfile.ZipFile(out, "w") as new:
+            for part in old.namelist():
+                data = old.read(part)
+                if part.startswith("xl/worksheets/"):
+                    assert b'<c r="B2" t="n"><v>987</v></c>' in data
+                    data = data.replace(
+                        b'<c r="B2" t="n"><v>987</v></c>', cell.encode()
+                    )
+                new.writestr(part, data)
+        return out.getvalue()
+
+    def test_its_result_is_read(self, owner, mug):
+        content = self.file('<c r="B2"><f>A1*2</f><v>12.5</v></c>')
+
+        [row] = rows_of(uploaded(owner, content))
+
+        assert row.changes["price"] == ["10", "12.5"]
+
+    def test_without_a_result_it_is_an_error_not_an_empty_cell(
+        self, owner, mug
+    ):
+        [row] = rows_of(uploaded(owner, self.file('<c r="B2"><f>A1</f></c>')))
+
+        [problem] = row.problems
+        assert row.action == "ERROR"
+        assert problem["column"] == "price"
+        assert problem["text"].startswith("The cell has a formula without")
+
+    def test_an_empty_text_as_its_result_is_an_empty_cell(self, owner, mug):
+        content = self.file('<c r="B2" t="str"><f>IF(1,"")</f><v></v></c>')
+
+        [row] = rows_of(uploaded(owner, content))
+
+        assert (row.problems, "price" in row.changes) == ([], False)
+
+
+class TestNotices:
+    def texts(self, this: CatalogueImport) -> list[tuple[str, bool]]:
+        return [(each["text"], each["serious"]) for each in this.notices]
+
+    def test_a_file_of_another_store(self, owner, mug):
+        content = xlsx_file(
+            ["sku", "price"],
+            ["mug", 5],
+            contract_version=1,
+            store="another",
+            store_name="Άλλο κατάστημα",
+        )
+
+        [(text, serious)] = self.texts(uploaded(owner, content))
+
+        assert text.startswith(
+            "This file was exported from another store, Άλλο κατάστημα."
+        )
+        assert serious is True
+
+    def test_columns_nobody_knows(self, owner, mug):
+        this = uploaded(
+            owner, csv_file(["sku", "price", "Κωδ.", "tags"], ["mug", 5, 1, 2])
+        )
+
+        assert self.texts(this) == [
+            ("Not imported yet: tags.", False),
+            ('Columns that are not known: "κωδ.".', False),
+        ]
+
+    def test_the_same_file_again(self, owner, mug):
+        content = csv_file(["sku", "price"], ["mug", 5])
+        first = uploaded(owner, content)
+        assert self.texts(uploaded(owner, content)) == []
+
+        CatalogueImport.objects.filter(pk=first.pk).update(
+            applied_at=timezone.now() - timedelta(days=6)
+        )
+        assert self.texts(uploaded(owner, content)) == [
+            (f"The same file was applied already, as {first.job}.", True)
+        ]
+        CatalogueImport.objects.filter(pk=first.pk).update(
+            applied_at=timezone.now() - timedelta(days=8)
+        )
+        assert self.texts(uploaded(owner, content)) == []

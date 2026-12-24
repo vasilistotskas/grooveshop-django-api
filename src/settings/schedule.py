@@ -425,6 +425,13 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_cleanup_expired_data_exports",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
         },
+        "resume-catalogue-imports": {
+            # Fanout: an import whose task was lost (a worker that died, a
+            # deploy) goes on where it stopped.
+            "task": "tenant.tasks.fanout_resume_catalogue_imports",
+            "schedule": SCHEDULE_PRESETS["every_5_minute"],
+            "options": {"expires": 240},
+        },
         "cleanup-catalogue-files": {
             # Fanout: CatalogueJob is per-tenant.
             "task": "tenant.tasks.fanout_cleanup_catalogue_files",

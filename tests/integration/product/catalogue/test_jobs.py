@@ -44,7 +44,10 @@ def run(job: CatalogueJob, **options):
 
 
 def sweep() -> dict[str, int]:
-    return cleanup_catalogue_files.apply(headers=STORE).get()
+    """What the nightly task did to the exports."""
+    result = cleanup_catalogue_files.apply(headers=STORE).get()
+    assert result.pop("imports") == {"purged": 0, "stranded": 0}
+    return result
 
 
 def files(private_root) -> list[str]:

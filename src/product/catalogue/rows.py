@@ -10,6 +10,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
+from functools import cached_property
 from itertools import batched
 from typing import Any
 
@@ -139,14 +140,24 @@ def vat_rates() -> list[Decimal]:
     )
 
 
+#: For reading a product's own columns alone, none that names another row.
+NOTHING_SHARED = Shared({}, Ordered([]), Ordered([]), Ordered([]))
+
+
 class Row:
     """One product, as the columns read it."""
 
     def __init__(self, product: Product, shared: Shared) -> None:
         self.product = product
         self.shared = shared
-        self.images: list[ProductImage] = list(product.images.all())
-        self.highlights: list[ProductHighlight] = list(product.highlights.all())
+
+    @cached_property
+    def images(self) -> list[ProductImage]:
+        return list(self.product.images.all())
+
+    @cached_property
+    def highlights(self) -> list[ProductHighlight]:
+        return list(self.product.highlights.all())
 
     def group_name(self, language: str) -> str:
         group = self.product.variant_group

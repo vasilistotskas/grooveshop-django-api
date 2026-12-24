@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone, translation
 from django_tenants.test.client import TenantClient
@@ -20,10 +21,16 @@ from django_tenants.utils import (
     tenant_context,
 )
 
+from product.catalogue import imports
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
 from product.models import CatalogueJob, Product
-from product.tasks import cleanup_catalogue_files, export_catalogue
+from product.tasks import (
+    apply_catalogue_import,
+    check_catalogue_import,
+    cleanup_catalogue_files,
+    export_catalogue,
+)
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
@@ -119,3 +126,36 @@ def test_a_sweep_deletes_its_own_stores_files_alone(
         / "catalogue"
         / f"{written[1].uuid}.csv"
     ]
+
+
+def test_two_stores_import_the_same_codes(two_stores, staff):
+    """Each store's file changes its own product, both at the same time."""
+    started = []
+    for number, tenant in enumerate(two_stores, start=1):
+        with tenant_context(tenant):
+            ProductFactory(sku="mt-export-same", mpn="")
+            job = imports.request_import(
+                staff,
+                ContentFile(f"sku;mpn\nmt-export-same;M{number}\n".encode()),
+                may_set_cost=False,
+                language="en",
+            )
+        started.append((tenant, job))
+    for task in (check_catalogue_import, apply_catalogue_import):
+        for tenant, job in started:
+            task.apply(
+                args=[job.pk], headers={"_schema_name": tenant.schema_name}
+            ).get()
+            if task is check_catalogue_import:
+                with tenant_context(tenant):
+                    imports.start_applying(
+                        job.pk, staff, skip_errors=False, may_set_cost=False
+                    )
+
+    found = []
+    for tenant, job in started:
+        with tenant_context(tenant):
+            job.refresh_from_db()
+            assert job.status == CatalogueJobStatus.DONE
+            found.append(Product.objects.get(sku="mt-export-same").mpn)
+    assert found == ["M1", "M2"]

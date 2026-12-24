@@ -17,6 +17,7 @@ from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
+from django import db
 from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -33,6 +34,7 @@ from product.catalogue.columns import (
 )
 from product.catalogue.rows import Row, Shared, brand_names, vat_rates
 from product.enum.catalogue import CatalogueFileFormat
+from tenant.credentials import tenant_site_name
 
 #: What Excel holds in one cell, in UTF-16 units
 #: (https://support.microsoft.com/office/excel-specifications-and-limits).
@@ -40,6 +42,8 @@ XLSX_CELL_LENGTH = 32_767
 
 PRODUCTS_SHEET = "Products"
 META_SHEET = "_meta"
+#: Keys of the ``_meta`` sheet that the import reads.
+VERSION, STORE_ID, STORE_NAME = "contract_version", "store", "store_name"
 
 CSV_DELIMITER = ";"
 
@@ -107,14 +111,16 @@ def write_csv(
     return 0
 
 
-def _too_long(value: Cell) -> bool:
-    return (
-        isinstance(value, str)
-        and len(value.encode("utf-16-le")) // 2 > XLSX_CELL_LENGTH
-    )
+def utf16_length(text: str) -> int:
+    """The length of *text* as Excel counts it."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
-def _xlsx_cell(sheet: Any, value: Cell, number_format: str) -> Any:
+def too_long(value: Cell) -> bool:
+    return isinstance(value, str) and utf16_length(value) > XLSX_CELL_LENGTH
+
+
+def xlsx_cell(sheet: Any, value: Cell, number_format: str) -> Any:
     cell = WriteOnlyCell(sheet, value=value)
     cell.number_format = number_format
     if isinstance(value, str):
@@ -128,7 +134,7 @@ def _add_sheet(
 ) -> Any:
     sheet = workbook.create_sheet(title)
     for row in rows:
-        sheet.append([_xlsx_cell(sheet, value, "General") for value in row])
+        sheet.append([xlsx_cell(sheet, value, "General") for value in row])
     return sheet
 
 
@@ -201,11 +207,11 @@ def write_xlsx(
             written = []
             for column in columns:
                 value = column.kind.write(column.value(row))
-                if _too_long(value):
+                if too_long(value):
                     texts_left_out += 1
                     value = None
                 written.append(
-                    _xlsx_cell(products, value, column.kind.number_format)
+                    xlsx_cell(products, value, column.kind.number_format)
                 )
             products.append(written)
     _add_sheet(
@@ -217,7 +223,7 @@ def write_xlsx(
         workbook,
         gettext("Lists"),
         (
-            [None if _too_long(name) else name for name in row]
+            [None if too_long(name) else name for name in row]
             for row in _lists(shared)
         ),
     )
@@ -225,8 +231,11 @@ def write_xlsx(
         workbook,
         META_SHEET,
         [
-            ("contract_version", CONTRACT_VERSION),
+            (VERSION, CONTRACT_VERSION),
             ("languages", ",".join(code for code, _name in settings.LANGUAGES)),
+            # Which store it is from: its codes may exist in another too.
+            (STORE_ID, db.connection.schema_name),
+            (STORE_NAME, tenant_site_name()),
             ("exported_at", timezone.now().isoformat(timespec="seconds")),
         ],
     )

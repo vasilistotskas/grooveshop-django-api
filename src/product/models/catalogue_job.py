@@ -19,6 +19,9 @@ from product.enum.catalogue import (
 from tenant.staff_actors import StaffActor
 from tenant.storage import TenantPrivateFileSystemStorage
 
+#: Uploading a file, seeing what it would change, and applying it.
+IMPORT_PERMISSION = "product.import_catalogue"
+
 
 def _private_storage() -> Any:
     """The store's private storage. A callable, so that a migration names
@@ -40,8 +43,10 @@ class CatalogueJobQuerySet(models.QuerySet):
         )
 
     def stuck(self, before: datetime) -> Self:
-        """Unfinished jobs not touched since *before*."""
-        return self.unfinished().filter(updated_at__lt=before)
+        """Unfinished exports not touched since *before*."""
+        return self.unfinished().filter(
+            kind=CatalogueJobKind.EXPORT, updated_at__lt=before
+        )
 
     def past_expiry(self) -> Self:
         """Jobs whose file is still to be deleted."""
@@ -53,7 +58,9 @@ class CatalogueJobQuerySet(models.QuerySet):
 class CatalogueJob(UUIDModel, TimeStampMixinModel):
     """One file of the store's catalogue, written in the background.
 
-    ``product.catalogue.jobs`` is its only writer. ``docs/catalogue-files.md``.
+    ``product.catalogue.jobs`` writes an export's, ``product.catalogue.imports``
+    an import's, whose own state is its ``CatalogueImport``.
+    ``docs/catalogue-files.md``.
     """
 
     kind = models.CharField(
@@ -121,6 +128,10 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
         verbose_name = _("Catalogue file")
         verbose_name_plural = _("Catalogue files")
         ordering = ["-created_at"]
+        # ADMIN and OWNER, by the role rules (``tenant.auth_backends``).
+        permissions = [
+            ("import_catalogue", _("Can change products from a file"))
+        ]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             models.Index(fields=["status", "expires_at"]),
@@ -134,6 +145,9 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
 
     @property
     def total(self) -> int:
+        """The products of the file."""
+        if self.kind == CatalogueJobKind.IMPORT:
+            return self.catalogue_import.rows_total
         return len(self.product_ids)
 
     @property

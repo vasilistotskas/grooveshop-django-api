@@ -1,0 +1,341 @@
+"""The page of one import: what the file would change, and the buttons that
+let it. Mixed into ``CatalogueJobAdmin``."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from decimal import Decimal
+from itertools import takewhile
+from typing import Any
+
+from django import urls
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Case, Q, QuerySet, Value, When
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseRedirect,
+)
+from django.http.response import HttpResponseBase
+from django.template.response import TemplateResponse
+from django.utils.formats import number_format
+from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
+from django.views.decorators.http import require_POST
+
+from product.catalogue import cells, imports
+from product.catalogue.changes import FIELDS, Stored
+from product.catalogue.checking import COST
+from product.catalogue.columns import COLUMNS
+from product.enum.catalogue import (
+    CatalogueFileFormat,
+    CatalogueJobKind,
+    CatalogueJobStatus,
+    CatalogueRowAction,
+    CatalogueRowState,
+)
+from product.models.catalogue_import import CatalogueImport, CatalogueImportRow
+from product.models.catalogue_job import IMPORT_PERMISSION, CatalogueJob
+from product.models.product import COST_PRICE_PERMISSION, Product
+from product.tasks import apply_catalogue_import
+from tenant import celery as tenant_celery
+
+#: The type a download of each format is served as.
+CONTENT_TYPES = {
+    CatalogueFileFormat.XLSX: (
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    ),
+    CatalogueFileFormat.CSV: "text/csv; charset=utf-8",
+}
+
+ROWS_PER_PAGE = 50
+#: Of a long text, how much is shown and how much before the first change.
+_EXCERPT, _LEAD = 160, 30
+
+_HEADINGS = {column.key: column.heading for column in COLUMNS}
+
+#: The rows a tab shows, and its label.
+SHOWN = {
+    "errors": (Q(action=CatalogueRowAction.ERROR), _("Errors")),
+    "warnings": (
+        ~Q(problems=[]) & ~Q(action=CatalogueRowAction.ERROR),
+        _("Warnings"),
+    ),
+    "changes": (Q(action=CatalogueRowAction.UPDATE), _("Changes")),
+    "left": (
+        Q(state__in=(CatalogueRowState.PARTLY, CatalogueRowState.FAILED)),
+        _("Not applied in full"),
+    ),
+    "all": (Q(), _("All rows")),
+}
+
+
+def _shown_value(key: str, value: Stored) -> str:
+    if value is None or value == "":
+        return gettext("empty")
+    kind = FIELDS[key].kind
+    if kind is cells.FLAG:
+        return gettext("Yes") if value else gettext("No")
+    if kind is cells.MONEY:
+        return number_format(Decimal(value), 2)
+    if kind in (cells.NUMBER, cells.MEASURE):
+        return number_format(Decimal(value))
+    return str(value)
+
+
+def _excerpts(before: str, after: str) -> tuple[str, str]:
+    """Two long texts from shortly before where they part."""
+    if max(len(before), len(after)) <= _EXCERPT:
+        return before, after
+    same = sum(
+        1
+        for _pair in takewhile(
+            lambda pair: pair[0] == pair[1], zip(before, after, strict=False)
+        )
+    )
+    start = max(0, same - _LEAD)
+
+    def excerpt(text: str) -> str:
+        shown = text[start : start + _EXCERPT]
+        return (
+            f"{'…' if start else ''}{shown}"
+            f"{'…' if start + _EXCERPT < len(text) else ''}"
+        )
+
+    return excerpt(before), excerpt(after)
+
+
+class CatalogueImportPage:
+    """What ``CatalogueJobAdmin`` shows and does for an import."""
+
+    def _import_or_404(self, request: HttpRequest, pk: int) -> CatalogueImport:
+        if not request.user.has_perm(IMPORT_PERMISSION):
+            raise PermissionDenied
+        this = (
+            CatalogueImport.objects.select_related("job").filter(job=pk).first()
+        )
+        if this is None:
+            raise Http404
+        return this
+
+    def _may_see_cost(self, request: HttpRequest) -> bool:
+        return request.user.has_perm(COST_PRICE_PERMISSION)
+
+    def import_urls(self) -> list[Any]:
+        view = self.admin_site.admin_view
+        return [
+            urls.path(
+                f"<int:pk>/{name}/",
+                view(method),
+                name=f"product_cataloguejob_{name}",
+            )
+            for name, method in (
+                ("apply", require_POST(self.apply_view)),
+                ("stop", require_POST(self.stop_view)),
+                ("report", self.report_view),
+            )
+        ]
+
+    def _page(self, pk: int) -> HttpResponseRedirect:
+        return HttpResponseRedirect(
+            urls.reverse("admin:product_cataloguejob_change", args=[pk])
+        )
+
+    def apply_view(self, request: HttpRequest, pk: int) -> HttpResponse:
+        self._import_or_404(request, pk)
+        try:
+            with transaction.atomic():
+                imports.start_applying(
+                    pk,
+                    request.user,
+                    skip_errors=request.POST.get("skip_errors") == "on",
+                    may_set_cost=self._may_see_cost(request),
+                )
+                tenant_celery.dispatch_on_commit(apply_catalogue_import, [pk])
+        except imports.NotNow as refused:
+            messages.error(request, refused.why)
+        return self._page(pk)
+
+    def stop_view(self, request: HttpRequest, pk: int) -> HttpResponse:
+        self._import_or_404(request, pk)
+        try:
+            imports.stop(pk)
+        except imports.NotNow as refused:
+            messages.error(request, refused.why)
+        return self._page(pk)
+
+    def report_view(self, request: HttpRequest, pk: int) -> HttpResponseBase:
+        this = self._import_or_404(request, pk)
+        if this.job.with_cost_price and not self._may_see_cost(request):
+            raise PermissionDenied
+        if not this.report:
+            raise Http404
+        return FileResponse(
+            this.report.open("rb"),
+            as_attachment=True,
+            filename=f"catalogue-import-{pk}-problems.xlsx",
+            content_type=CONTENT_TYPES[CatalogueFileFormat.XLSX],
+        )
+
+    def import_page(self, request: HttpRequest, pk: int) -> HttpResponse:
+        this = self._import_or_404(request, pk)
+        job = this.job
+        may_see_cost = self._may_see_cost(request)
+        tabs = self._tabs(this)
+        shown = request.GET.get("show")
+        if shown not in tabs:
+            # What went wrong in an import that ran, else every row: the
+            # errors, then the changes that Apply would make.
+            shown = "left" if "left" in tabs else "all"
+        page = Paginator(self._rows(this, shown), ROWS_PER_PAGE).get_page(
+            request.GET.get("page")
+        )
+        return TemplateResponse(
+            request,
+            "admin/product/catalogue_import.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": str(job),
+                "opts": self.opts,
+                "original": job,
+                "job": job,
+                "this": this,
+                "percent": self._percent(this),
+                "counts": self._counts(this),
+                "tabs": tabs,
+                "shown": shown,
+                "page": page,
+                "rows": list(self._shown(page.object_list, may_see_cost)),
+                "may_apply": job.status == CatalogueJobStatus.REVIEW
+                and this.to_update > 0
+                and (may_see_cost or not job.with_cost_price),
+                "needs_owner": job.with_cost_price and not may_see_cost,
+            },
+        )
+
+    @staticmethod
+    def _percent(this: CatalogueImport) -> int:
+        if this.job.status != CatalogueJobStatus.APPLYING or not this.to_update:
+            return 0
+        return round(100 * this.job.done / this.to_update)
+
+    @staticmethod
+    def _counts(this: CatalogueImport) -> list[tuple[Any, int, str]]:
+        """(label, count, tone) of each figure worth showing."""
+        checked = [
+            (_("To change"), this.to_update, "primary"),
+            (_("Without a change"), this.unchanged, "info"),
+            (_("With warnings"), this.with_warnings, "warning"),
+            (_("With errors"), this.with_errors, "danger"),
+        ]
+        if this.applied_at is None:
+            return checked
+        return [
+            *checked,
+            (_("Applied"), this.applied, "success"),
+            (_("Changed meanwhile"), this.partly, "warning"),
+            (_("Failed"), this.failed, "danger"),
+        ]
+
+    @staticmethod
+    def _tabs(this: CatalogueImport) -> dict[str, tuple[Any, int]]:
+        """The tabs that have rows."""
+        counts = {
+            "left": this.partly + this.failed,
+            "all": this.rows_total,
+            "errors": this.with_errors,
+            "warnings": this.with_warnings,
+            "changes": this.to_update,
+        }
+        return {
+            name: (SHOWN[name][1], count)
+            for name, count in counts.items()
+            if count
+        }
+
+    @staticmethod
+    def _rows(
+        this: CatalogueImport, shown: str
+    ) -> QuerySet[CatalogueImportRow]:
+        return (
+            this.rows.filter(SHOWN[shown][0])
+            .annotate(
+                first=Case(
+                    When(action=CatalogueRowAction.ERROR, then=Value(0)),
+                    When(action=CatalogueRowAction.UPDATE, then=Value(1)),
+                    default=Value(2),
+                )
+            )
+            .order_by("first", "number")
+        )
+
+    def _shown(self, rows: Any, may_see_cost: bool) -> Iterator[dict[str, Any]]:
+        rows = list(rows)
+        products = {
+            product.pk: product
+            for product in Product.objects.filter(
+                pk__in=[row.product_id for row in rows if row.product_id]
+            )
+            .only("id")
+            .prefetch_related("translations")
+        }
+        for row in rows:
+            product = products.get(row.product_id)
+            yield {
+                "row": row,
+                "name": product
+                and product.safe_translation_getter("name", any_language=True),
+                "url": product
+                and urls.reverse(
+                    "admin:product_product_change", args=[product.pk]
+                ),
+                "changes": [
+                    self._shown_change(key, change, may_see_cost)
+                    for key, change in row.changes.items()
+                ],
+                "problems": [
+                    {
+                        "column": self._heading(problem["column"]),
+                        # It can quote the price.
+                        "text": problem["text"]
+                        if may_see_cost or problem["column"] != COST
+                        else gettext("Only an owner sees the cost price."),
+                        "blocks": problem["blocks"],
+                    }
+                    for problem in row.problems
+                ],
+            }
+
+    @staticmethod
+    def _heading(key: str) -> str:
+        return _HEADINGS[key]() if key in _HEADINGS else key
+
+    def _shown_change(
+        self, key: str, change: list[Stored], may_see_cost: bool
+    ) -> dict[str, str]:
+        if key == COST and not may_see_cost:
+            hidden = gettext("Only an owner sees the cost price.")
+            return {"heading": self._heading(key), "hidden": hidden}
+        before, after = _excerpts(
+            *(_shown_value(key, value) for value in change)
+        )
+        return {
+            "heading": self._heading(key),
+            "before": before,
+            "after": after,
+        }
+
+
+def is_import(pk: str) -> bool:
+    return (
+        pk.isascii()
+        and pk.isdigit()
+        and CatalogueJob.objects.filter(
+            pk=pk, kind=CatalogueJobKind.IMPORT
+        ).exists()
+    )

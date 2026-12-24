@@ -159,8 +159,9 @@ def handle_order_stored_value_returned_loyalty(
     sender: type[Order], order: Order, **kwargs: Any
 ) -> None:
     """The refund that returns the last of what the order paid with gift
-    cards and points completes it (REFUNDED): reverse the points it
-    earned. Anything less reverses nothing."""
+    cards and points completes a paid order (REFUNDED): reverse the points it
+    earned. Anything less reverses nothing, and neither does an order whose
+    money was never collected: it earned none."""
     if order.payment_status != PaymentStatus.REFUNDED:
         return
     _queue_reversal_if_returned_in_full(order)

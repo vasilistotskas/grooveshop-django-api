@@ -67,7 +67,17 @@ chargeback took and what live refund attempts hold), and
 PARTIALLY_REFUNDED** (refunded plus charged back ≥ captured; chargebacks count,
 so a chargeback before the last refund never leaves the order
 PARTIALLY_REFUNDED with nothing refundable and the gift card unreleased; and
-COMPLETED again when every refund was reversed). `record_refund` writes the
+COMPLETED again when every refund was reversed). An order whose money was never
+collected (`amount_due` above 0, nothing received on the ledger, the payment not
+settled as paid) keeps the status it has: giving its gift card or points back
+settles nothing of the cash it owes, so the courier's payout is still recorded,
+and a parcel that comes back still closes the order unpaid. When the rest is paid
+after all, by a courier, a bank transfer or online, `LedgerEntries.mark_paid`,
+the one step the three paths share, makes it PARTIALLY_REFUNDED; what follows a
+payment (the confirmation, its email, `order_paid`) asks
+`order.lifecycle.confirmation.payment_went_through`, not for COMPLETED alone, nor
+for PARTIALLY_REFUNDED alone: a mismatched charge under review that was refunded
+in part never paid the order. `record_refund` writes the
 derived status onto the order in the same step as the row, so no path decides
 it for itself and it cannot go backwards. `payment_status` stays a column
 (every filter, serializer and guard reads it); the ledger is what it is derived

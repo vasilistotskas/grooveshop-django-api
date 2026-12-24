@@ -60,7 +60,9 @@ def test_the_change_form_cannot_edit_status():
     assert "status" not in form_class.base_fields
 
 
-@pytest.mark.parametrize("field", ["payment_status", "payment_id"])
+@pytest.mark.parametrize(
+    "field", ["payment_status", "payment_id", "payment_method"]
+)
 def test_the_change_form_cannot_edit_the_payment(field):
     """A payment changes only through the ledger and the service paths: a
     form save wrote COMPLETED (or another intent's id) straight onto the

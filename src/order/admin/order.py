@@ -215,9 +215,11 @@ class OrderAdmin(
         # Likewise: a payment is recorded by a provider event or a service
         # path (the ledger), never typed in. A form save marked an order
         # COMPLETED, or pointed it at another payment's id, with no charge
-        # behind it.
+        # behind it. ``payment_method`` is what says that an order was paid
+        # (``confirmation.payment_went_through``).
         "payment_status",
         "payment_id",
+        "payment_method",
         # Kept by the payment ledger (``Overcharge.sync_overcharge``).
         "overcharged_at",
         # What the customer owes is a record once the order is placed:

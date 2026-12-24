@@ -3,6 +3,98 @@
 
 
 
+## v3.337.1 (2026-12-24)
+
+### Refactoring
+
+* refactor(blog): a post's detail answers with its like count, without the likes array (#1287)
+
+likesCount and userHasLiked already say what a reader needs. ([`9c11a4b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c11a4bb529ef3176057762697bc204cac40916a))
+
+## v3.337.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(order): a refused parcel's sale stays out of turnover once its gift card or points are returned (#1283) ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): store when an order closed unpaid, and keep its payment status when a gift card goes back ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): a refused parcel's sale stays out of turnover once its gift card or points are returned ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): compare only registered receipts, and list no parcel refunded in full as it left ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): a payment after part of a gift card went back is partly refunded on every path ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): the backfill reopens unpaid orders in transit and never stamps one that may have been paid ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): a part refund of a mismatched charge does not announce the order as paid ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* fix(order): the payment gateway of an order is read-only in the admin ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+### Documentation
+
+* docs(order): the turnover report cites the tax point and describes receipts and months ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): a return's net and VAT can differ from its credit document's ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): describe when a closed unpaid order leaves the turnover ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): say what a cut month compares, what the lists leave out, and quote the law whole ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): what the backfill reopens and names, and the one step that marks an order paid ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* docs(order): what says that an order was paid, and the six return sources ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+### Features
+
+* feat(order): name the receipts and credits myDATA has in another month than turnover ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+* feat(admin): show receipts and months on the turnover page and in its exports ([`3187efb`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3187efbe262d9c1946ce53849168254e55963eb7))
+
+## v3.336.1 (2026-12-24)
+
+### Bug fixes
+
+* fix(user): one address identity for guest newsletter rows and opt-out keys (#1284) ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
+* fix(user): one mailbox rule for stored addresses and opt-out keys
+
+address_hash lower-cased the whole address with str.lower, which folds
+more than a mailbox lookup does: a Kelvin sign before the @ keyed as "k".
+It now hashes fold_mailbox. Every EmailField is stored with the non-ASCII
+letters of its domain lower-cased, as allauth and Django store an
+account's, so a guest row typed with a capital there is the account's own.
+The demo guards compare with the same rule. The key of an ASCII address,
+and of a non-ASCII domain, does not change. ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
+* fix(user): index guest newsletter rows by mailbox
+
+The unique index on Lower("email") folds under the database collation.
+Add the one over the mailbox rule beside it; the next release drops the
+old one. AddUniqueConstraintAdaptively counted duplicates by the
+constraint's fields only, so it checked nothing for a constraint over
+expressions. ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
+* fix(user): a signup the old index refuses is logged as that ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
+* fix(user): lower-case a non-ASCII domain as one string
+
+Lower-casing it letter by letter writes a word-final capital sigma as
+the medial small sigma, where str.lower, and so the keys stored before
+and allauth's accounts, writes the final one: the opt-out key changed.
+
+A unique address is also normalised in clean(), so a form asks whether
+it is taken in the form the save will write, instead of the save being
+refused by the index. ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
+### Refactoring
+
+* refactor(user): normalise in clean() only where a form writes a unique address ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
+### Testing
+
+* test(user): the export test gives the account the address allauth stores ([`23caa30`](https://github.com/vasilistotskas/grooveshop-django-api/commit/23caa30a2eab42418b558072bd476d262946724f))
+
 ## v3.336.0 (2026-12-23)
 
 ### Bug fixes

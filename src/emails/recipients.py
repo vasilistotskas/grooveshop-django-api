@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import Any
+from uuid import UUID
 
 from django.conf import settings
 
@@ -23,6 +24,16 @@ STORE_INBOX_FIELDS = ("contact_email", "owner_email")
 
 
 @dataclass(frozen=True, slots=True)
+class TopicSubscription:
+    """The subscription a ``by_topic`` mail is sent for. Its topic travels too:
+    the row can be merged into another of the same mailbox and topic
+    (``claim_guest_subscriptions``), and the old link must still end it."""
+
+    uuid: UUID
+    topic_id: int
+
+
+@dataclass(frozen=True, slots=True)
 class Recipient:
     address: str
     language: str
@@ -30,6 +41,8 @@ class Recipient:
     #: store may send unasked (a guest who ticked the checkout's reminder
     #: box): refusing the mail sent without consent does not cover it.
     consented: bool = False
+    #: Set by the sender of a ``by_topic`` type, and by no other.
+    subscription: TopicSubscription | None = None
 
 
 def customer_of(obj: Any) -> Recipient:

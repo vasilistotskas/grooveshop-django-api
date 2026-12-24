@@ -23,7 +23,9 @@ from django.contrib.admin.sites import AdminSite
 from django.core import mail
 from django.template.loader import render_to_string
 from django.test import RequestFactory
+from extra_settings.models import Setting
 
+from country.factories import CountryFactory
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from order.accounting.credit_documents import (
@@ -259,6 +261,43 @@ class TestDocuments:
         assert "INVOICE" not in html
         assert credit.has_document()
         assert credit.document_file.name.startswith("invoices/")
+
+    def test_the_sellers_country_code_prints_as_its_name(self):
+        country = CountryFactory(alpha_2="GR")
+        country.set_current_language("el")
+        country.name = "Ελλάδα"
+        country.save()
+        order = paid_receipt_order(lines=(("24", "100.00"),))
+        order.language_code = "el"
+        order.save(update_fields=["language_code"])
+        captured: list[dict] = []
+
+        def fake_render(context):
+            captured.append(context)
+            return b"%PDF-1.4"
+
+        with (
+            mydata_enabled(),
+            FakeAade(),
+            FakeStripeRefunds(),
+            patch(
+                "order.accounting.receipt_render.render_pdf_bytes",
+                side_effect=fake_render,
+            ),
+        ):
+            Setting.objects.update_or_create(
+                name="INVOICE_SELLER_COUNTRY",
+                defaults={"value_type": "string", "value_string": "GR"},
+            )
+            invoice = registered_receipt_of(order)
+            RefundService.refund_order(order, amount=eur("40.00"))
+            render_credit_pdf(credits_of(order).get())
+
+        assert captured
+        assert {c["is_credit"] for c in captured} == {False, True}
+        assert {c["seller"]["country"] for c in captured} == {"Ελλάδα"}
+        invoice.refresh_from_db()
+        assert invoice.seller_snapshot["country"] == "GR"
 
     def test_the_receipt_pdf_is_a_receipt_not_an_invoice(self):
         order = paid_receipt_order(lines=(("24", "100.00"),))

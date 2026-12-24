@@ -33,7 +33,10 @@ from core.utils.tenant_urls import get_tenant_base_url
 from emails import optout
 from emails.models import EmailOptOut
 from emails.throttles import EmailUnsubscribeThrottle
-from user.services.subscription import unsubscribe_from_all_marketing
+from user.services.subscription import (
+    unsubscribe_by_mail,
+    unsubscribe_from_all_marketing,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -103,7 +106,8 @@ class EmailUnsubscribeView(APIView):
         description=_(
             "Invoked by mail clients honoring List-Unsubscribe-Post="
             "One-Click. The token names the email type, or every marketing "
-            "type, and is valid for the store that sent it only. "
+            "type, and is valid for the store that sent it only. For a "
+            "newsletter of a topic it ends the subscription to that topic. "
             "Idempotent: repeating it changes nothing."
         ),
         tags=["Emails"],
@@ -112,9 +116,10 @@ class EmailUnsubscribeView(APIView):
     )
     def post(self, request, token: str):
         try:
-            optout.opt_out_by_token(token, source=EmailOptOut.Source.ONE_CLICK)
+            claims = optout.read_token(token)
         except optout.InvalidToken as error:
             return _invalid_token_response(error)
+        unsubscribe_by_mail(claims, source=EmailOptOut.Source.ONE_CLICK)
         return Response(status=status.HTTP_200_OK)
 
 
@@ -137,8 +142,8 @@ class EmailUnsubscribeAllView(APIView):
         description=_(
             "Called by the storefront confirmation page. The token names "
             "any email type of the store; every marketing type is opted "
-            "out and, for an account, its active subscriptions end. "
-            "Idempotent: repeating it changes nothing."
+            "out and the address's subscriptions end, pending ones "
+            "included. Idempotent: repeating it changes nothing."
         ),
         tags=["Emails"],
         request=None,

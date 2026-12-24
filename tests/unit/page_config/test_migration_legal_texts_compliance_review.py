@@ -118,6 +118,9 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
         videos = importlib.import_module(
             "page_config.migrations.0046_terms_youtube_videos"
         )
+        guarantee = importlib.import_module(
+            "page_config.migrations.0047_terms_guarantee_period"
+        )
 
         assert {
             slug: (revision, LEGAL_DOCUMENTS[slug]["body"])
@@ -131,9 +134,10 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             backups.PREVIOUS["el"],
         )
         assert newest["privacy"].revision == reminders.REVISION
-        # Nor is a terms page it left on revision 2, which 12 changed.
+        # Nor is a terms page it left on revision 2, which 12 and 13 changed.
         assert migration_module.REWRITES["terms"] == (2, videos.PREVIOUS["el"])
-        assert newest["terms"].revision == videos.REVISION
+        assert guarantee.PREVIOUS == videos.CURRENT
+        assert newest["terms"].revision == guarantee.REVISION
 
     def test_the_previous_texts_are_the_seeded_ones(self):
         assert migration_module.PREVIOUS["terms"] == (

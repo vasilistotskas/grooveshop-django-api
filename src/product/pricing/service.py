@@ -280,13 +280,14 @@ def record_spells(plans: Iterable[PricePlan]) -> None:
 
 def signal_lower_price(plan: PricePlan) -> None:
     """Send ``product_price_lowered`` when the save lowered what a customer
-    pays: the amounts are the ones recorded and shown (``effective_price``),
-    so a message never does its own arithmetic."""
+    pays: *new_price* is the one recorded and shown (``effective_price``), so
+    a message never does its own arithmetic. The price it replaced is not
+    sent: the only old price a message names is ``announced_prior_price``."""
     old, new = plan.replaced_price, plan.open_price
     if old is None or new is None or new >= old:
         return
     product_signals.product_price_lowered.send(
-        sender=Product, instance=plan.product, old_price=old, new_price=new
+        sender=Product, instance=plan.product, new_price=new
     )
 
 

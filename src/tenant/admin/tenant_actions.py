@@ -31,7 +31,7 @@ the decorator declares (``TenantAdmin`` has them).
 from __future__ import annotations
 
 from django import urls
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.shortcuts import render
 from django.utils import timezone
@@ -55,7 +55,7 @@ from tenant.models import (
 )
 
 
-class TenantActionsMixin:
+class TenantActionsMixin(admin.ModelAdmin):
     """The store admin's lifecycle actions and what they render."""
 
     # Action — Provision Stripe

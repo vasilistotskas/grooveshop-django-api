@@ -34,9 +34,6 @@ from order.models.withdrawal import OrderWithdrawal
 from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService
 lazy from order.admin.forms import ReturnOrderForm
-lazy from order.admin.order_helpers import OrderAdminHelpers
-
-type Admin = admin.ModelAdmin | OrderAdminHelpers
 
 
 def restock_open(request: HttpRequest, order_id: int | str | None) -> bool:
@@ -57,7 +54,7 @@ def restock_open(request: HttpRequest, order_id: int | str | None) -> bool:
 
 
 def restock(
-    model_admin: Admin,
+    model_admin: admin.ModelAdmin,
     request: HttpRequest,
     order_id: int | str,
     quantities: Mapping[int, int],
@@ -118,7 +115,7 @@ def restock(
 
 
 def return_and_refund(
-    model_admin: Admin,
+    model_admin: admin.ModelAdmin,
     request: HttpRequest,
     form: ReturnOrderForm,
 ) -> None:
@@ -258,7 +255,7 @@ def return_and_refund(
 
 
 def _settle(
-    model_admin: Admin,
+    model_admin: admin.ModelAdmin,
     request: HttpRequest,
     statement: OrderWithdrawal | None,
 ) -> None:

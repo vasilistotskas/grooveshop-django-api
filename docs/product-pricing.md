@@ -107,8 +107,8 @@ shows at once.
 
 The favourites notification, the price-drop email and the target a price alert
 waits for use one price: `effective_price`, what a customer pays, promotions
-included. `Product.save` sends `product_price_lowered` with the price of the
-spell it closed and the one it opened
+included. `Product.save` sends `product_price_lowered` with the price it
+recorded when that is below the one it replaced
 (`src/product/pricing/service.py: signal_lower_price`), and nothing on the way
 computes a price again. A save that leaves that price as it was, or raises it,
 sends nothing.
@@ -118,6 +118,19 @@ not on sale is told when it returns to sale (`src/product/news.py`): the price
 is compared with the one in force as it went off sale, and a restock counts
 if it was sold out then. What shoppers last saw is read from the product's
 history, which is kept for a year.
+
+**The old price in a message is `prior_price`, or none.** A message that
+announces a reduction states the prior price, the lowest of the 30 days before
+it (Directive 98/6/EC, art. 6a), never the price that was replaced.
+`Product.announced_prior_price` is the one rule: `prior_price`, when a whole
+percent may be announced. The favourites notification then says "dropped from
+... to ...", and the alert email names it as the lowest price of the 30 days
+before the reduction. Without one (a lower net price, a product offered for
+under 30 days, a price above the lowest of those days), both name the new
+price alone and do not call it a drop. The alert email's subject never does.
+The newsletter's product cards follow the same property. Both tasks read it
+from the product when they run, and leave it out if the price has changed
+again since the save.
 
 Only a product save sends it. A promotion that starts, an edit of a `Vat` rate
 and the nightly sweep record the new price through `sync_product_prices` and

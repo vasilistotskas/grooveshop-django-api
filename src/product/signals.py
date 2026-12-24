@@ -62,7 +62,7 @@ def post_create_historical_record_callback(
         news = return_news(instance, before=history_instance.history_id)
         back_in_stock = news.back_in_stock
         if news.lower_price is not None:
-            _tell_lower_price(instance.pk, *news.lower_price)
+            _tell_lower_price(instance.pk, news.lower_price)
 
     # Emitted before StockLog writes below so subscribers observe the
     # freshly-restocked product. Not while shoppers cannot open it: the
@@ -255,36 +255,28 @@ def reindex_product_translations(sender, instance, **kwargs):
                 )
 
 
-def _tell_lower_price(product_id, old_price, new_price) -> None:
+def _tell_lower_price(product_id, new_price) -> None:
     """Tell the shoppers who saved the product, and those whose alert waits
     for the price it reached."""
-    new_price = float(new_price)
+    reached = {"product_id": product_id, "new_price": float(new_price)}
     dispatch_on_commit(
-        product_tasks.send_price_drop_notifications,
-        kwargs={
-            "product_id": product_id,
-            "old_price": float(old_price),
-            "new_price": new_price,
-        },
+        product_tasks.send_price_drop_notifications, kwargs=reached
     )
     dispatch_on_commit(
-        product_tasks.send_product_alert_price_drop,
-        kwargs={"product_id": product_id, "new_price": new_price},
+        product_tasks.send_product_alert_price_drop, kwargs=reached
     )
 
 
 @receiver(
     product_price_lowered, dispatch_uid="product.notify_product_price_lowered"
 )
-def notify_product_price_lowered(
-    sender, instance, old_price, new_price, **kwargs
-):
+def notify_product_price_lowered(sender, instance, new_price, **kwargs):
     # Only of a product shoppers can open. One that returned to sale with
     # this save was compared with the price they last saw, by the history
     # receiver above.
     if not instance.is_purchasable or returned_with_last_save(instance):
         return
-    _tell_lower_price(instance.id, old_price, new_price)
+    _tell_lower_price(instance.id, new_price)
 
 
 @receiver(

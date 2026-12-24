@@ -9,7 +9,7 @@
   "reply_to": [
     "owner@store.test"
   ],
-  "subject": "[Acme Gadgets] Price drop: Wireless earbuds is now at your target",
+  "subject": "[Acme Gadgets] Wireless earbuds is now at your target price",
   "to": [
     "customer@example.test"
   ]

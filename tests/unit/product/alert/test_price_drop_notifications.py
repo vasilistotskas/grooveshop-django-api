@@ -32,7 +32,7 @@ class TestSendPriceDropNotifications:
             ProductFavourite.objects.create(user=user, product=product)
 
         result = send_price_drop_notifications(
-            product_id=product.id, old_price=20.0, new_price=15.0
+            product_id=product.id, new_price=15.0
         )
 
         assert result["status"] == "success"
@@ -54,7 +54,7 @@ class TestSendPriceDropNotifications:
 
     def test_skips_when_product_not_found(self):
         result = send_price_drop_notifications(
-            product_id=999_999, old_price=20.0, new_price=15.0
+            product_id=999_999, new_price=15.0
         )
         assert result == {
             "status": "skipped",
@@ -65,7 +65,7 @@ class TestSendPriceDropNotifications:
         product = ProductFactory(active=True, num_images=0, num_reviews=0)
 
         result = send_price_drop_notifications(
-            product_id=product.id, old_price=20.0, new_price=15.0
+            product_id=product.id, new_price=15.0
         )
 
         assert result["status"] == "success"

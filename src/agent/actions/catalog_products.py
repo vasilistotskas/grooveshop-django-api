@@ -367,7 +367,7 @@ def active_effects(data: dict[str, Any]) -> list[StrOrPromise]:
         return []
     news = return_news(product)
     return [
-        *([_TOLD_OF_LOWER_PRICE] if news.lower_price else []),
+        *([] if news.lower_price is None else [_TOLD_OF_LOWER_PRICE]),
         *([_TOLD_OF_RESTOCK] if news.back_in_stock else []),
     ]
 

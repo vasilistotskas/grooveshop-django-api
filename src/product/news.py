@@ -25,9 +25,9 @@ _PRICE_COLUMNS = ("price", "discount_percent", "vat_id")
 
 @dataclass(frozen=True, slots=True)
 class ReturnNews:
-    #: What a customer paid when shoppers last saw it and pays now, when
-    #: that is less.
-    lower_price: tuple[Decimal, Decimal] | None
+    #: What a customer pays now, when that is less than when shoppers last
+    #: saw it.
+    lower_price: Decimal | None
     #: It was sold out when shoppers last saw it, and has stock now.
     back_in_stock: bool
 
@@ -61,7 +61,7 @@ def return_news(product: Product, *, before: int | None = None) -> ReturnNews:
     now = price_paid(product)
     old = _price_last_seen(rows, seen)
     return ReturnNews(
-        lower_price=(old, now) if old is not None and now < old else None,
+        lower_price=now if old is not None and now < old else None,
         back_in_stock=seen.stock <= 0 < product.stock,
     )
 

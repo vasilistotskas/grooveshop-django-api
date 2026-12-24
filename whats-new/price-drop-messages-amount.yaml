@@ -3,8 +3,8 @@ area: catalog
 audience: staff
 feature: null
 el:
-  title: Σωστή τιμή στα μηνύματα μείωσης τιμής
-  body: Σε προϊόν με έκπτωση, η ειδοποίηση για τα αγαπημένα και το email μείωσης τιμής έγραφαν λίγο μεγαλύτερη τιμή από αυτή του καταστήματος. Τώρα γράφουν ό,τι πληρώνει ο πελάτης, μαζί με τις αυτόματες προσφορές, και με αυτό συγκρίνεται η τιμή που περιμένει.
+  title: Σωστές τιμές στα μηνύματα μείωσης τιμής
+  body: Η ειδοποίηση για τα αγαπημένα και το email τιμής γράφουν ό,τι πληρώνει ο πελάτης, με τις αυτόματες προσφορές. Παλιά τιμή γράφουν μόνο σε μείωση που ανακοινώνεται, και είναι η χαμηλότερη των 30 ημερών πριν από αυτήν. Αλλιώς γράφουν μόνο τη νέα τιμή.
 en:
-  title: The right price in price-drop messages
-  body: For a discounted product, the favourites notification and the price-drop email gave a slightly higher price than the shop. They now give what the customer pays, automatic promotions included, and the price a customer waits for is compared with that.
+  title: The right prices in price-drop messages
+  body: The favourites notification and the price email give what the customer pays, automatic promotions included. They name an old price only for a reduction that may be announced, and it is the lowest of the 30 days before it. Otherwise they name the new price alone.

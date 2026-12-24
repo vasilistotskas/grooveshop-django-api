@@ -848,11 +848,10 @@ class CustomersToldTests(ProductActionTestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 yield said
         for call in price.call_args_list:
-            sent = call.kwargs["kwargs"]
-            said.append(("price", (sent["old_price"], sent["new_price"])))
+            said.append(("price", call.kwargs["kwargs"]["new_price"]))
         self.assertEqual(
             [call.kwargs["kwargs"]["new_price"] for call in target.mock_calls],
-            [new for name, (_old, new) in said if name == "price"],
+            [new for name, new in said if name == "price"],
         )
         said += [("stock", None)] * alert.call_count
         self.assertEqual(alert.call_count, restock.call_count)
@@ -879,7 +878,7 @@ class CustomersToldTests(ProductActionTestCase):
 
         self.assertEqual(
             self._save(product, price=Decimal("5.00"), stock=4),
-            [("price", (12.4, 6.2)), ("stock", None)],
+            [("price", 6.2), ("stock", None)],
         )
 
     def test_what_changed_off_sale_is_told_on_its_return(self) -> None:
@@ -906,7 +905,7 @@ class CustomersToldTests(ProductActionTestCase):
         with self._told() as said:
             proposals.apply(change.pk, self.approver)
 
-        self.assertEqual(said, [("price", (12.4, 9.92)), ("stock", None)])
+        self.assertEqual(said, [("price", 9.92), ("stock", None)])
         # Told once.
         self.assertEqual(self._save(product, active=False), [])
         self.assertEqual(self._save(product, active=True), [])
@@ -920,7 +919,7 @@ class CustomersToldTests(ProductActionTestCase):
 
         self.assertEqual(
             self._save(product, active=True, price=Decimal("8.00"), stock=1),
-            [("price", (12.4, 9.92)), ("stock", None)],
+            [("price", 9.92), ("stock", None)],
         )
 
     def test_a_higher_price_than_they_saw_is_no_drop(self) -> None:

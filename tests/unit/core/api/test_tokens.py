@@ -17,6 +17,7 @@ from core.api.tokens import (
     BoundedTokenAuthentication,
     SessionTokenStrategy,
     knox_settings,
+    session_login,
 )
 
 User = get_user_model()
@@ -41,37 +42,41 @@ class TestSessionTokenStrategy:
         self.strategy = SessionTokenStrategy()
         self.factory = RequestFactory()
 
+    def _request(self, user):
+        request = self.factory.get("/")
+        request.user = user
+        request.session = {}
+        return request
+
     def test_strategy_inherits_from_base_session_token_strategy(self):
         assert isinstance(self.strategy, BaseSessionTokenStrategy)
 
     @patch("core.api.tokens.AuthToken.objects.create")
     def test_create_access_token_success(self, mock_create):
         user = User(id=1, email="test@example.com")
-        request = self.factory.get("/")
-        request.user = user
+        request = self._request(user)
 
-        mock_token_instance = MagicMock()
+        mock_token_instance = MagicMock(digest="its-digest")
         mock_token_value = "test_token_value_123"
         mock_create.return_value = (mock_token_instance, mock_token_value)
 
         token = self.strategy.create_access_token(request)
 
         assert token == mock_token_value
+        assert session_login(request) == "its-digest"
         mock_create.assert_called_once_with(user)
 
     @patch("core.api.tokens.AuthToken.objects.create")
     def test_create_access_token_with_different_users(self, mock_create):
         user1 = User(id=1, email="user1@example.com")
-        request1 = self.factory.get("/")
-        request1.user = user1
+        request1 = self._request(user1)
 
         mock_create.return_value = (MagicMock(), "token1")
         token1 = self.strategy.create_access_token(request1)
         assert token1 == "token1"
 
         user2 = User(id=2, email="user2@example.com")
-        request2 = self.factory.get("/")
-        request2.user = user2
+        request2 = self._request(user2)
 
         mock_create.return_value = (MagicMock(), "token2")
         token2 = self.strategy.create_access_token(request2)
@@ -82,8 +87,7 @@ class TestSessionTokenStrategy:
     @patch("core.api.tokens.AuthToken.objects.create")
     def test_create_access_token_exception_handling(self, mock_create):
         user = User(id=1, email="testuser@example.com")
-        request = self.factory.get("/")
-        request.user = user
+        request = self._request(user)
 
         mock_create.side_effect = Exception("Token creation failed")
 
@@ -101,8 +105,7 @@ class TestSessionTokenStrategy:
     @patch("core.api.tokens.AuthToken.objects.create")
     def test_create_access_token_return_type(self, mock_create):
         user = User(id=1, email="testuser@example.com")
-        request = self.factory.get("/")
-        request.user = user
+        request = self._request(user)
 
         mock_instance = MagicMock()
         mock_token = "expected_token_string"

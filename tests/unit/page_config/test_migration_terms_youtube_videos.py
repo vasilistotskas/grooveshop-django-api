@@ -21,8 +21,10 @@ from django_tenants.utils import get_public_schema_name
 
 from core.utils.sanitize import sanitize_html
 from page_config.content_pages import pending_legal_reviews
-from page_config.legal_documents import current_legal_revision
-from page_config.legal_texts import TERMS, TERMS_YOUTUBE_VIDEOS
+from page_config.legal_texts import (
+    TERMS_LEGAL_GUARANTEE,
+    TERMS_YOUTUBE_VIDEOS,
+)
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
 from tests.utils.concurrency import in_thread
@@ -95,15 +97,6 @@ def _stored() -> tuple[dict[str, str], int | None]:
     )
 
 
-def test_the_new_text_is_the_live_document_at_its_revision():
-    """New stores are seeded from ``legal_texts``; migrated stores get the
-    migration's copy. Both must be the same text at the same revision."""
-    assert (migration_module.REVISION, migration_module.CURRENT) == (
-        current_legal_revision("terms"),
-        TERMS,
-    )
-
-
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_the_new_text_is_the_previous_one_with_the_paragraph(language):
     current = migration_module.CURRENT[language]
@@ -162,7 +155,10 @@ class TestTermsYoutubeVideos(TestCase):
         assert [
             (page.slug, update.revision, update.sections)
             for page, update in pending_legal_reviews()
-        ] == [("terms", 12, TERMS_YOUTUBE_VIDEOS)]
+        ] == [
+            ("terms", 12, TERMS_YOUTUBE_VIDEOS),
+            ("terms", 13, TERMS_LEGAL_GUARANTEE),
+        ]
 
     def test_a_merchant_translation_keeps_the_page_flagged(self):
         own = "<p>Our own terms.</p>"

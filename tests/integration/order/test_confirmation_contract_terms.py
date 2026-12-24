@@ -2,9 +2,9 @@
 
 Art. 8(7) of Directive 2011/83/EU: the confirmation carries the withdrawal
 terms, the model withdrawal form and the seller, and the terms of use the
-order was placed under. A link is not enough (CJEU C-49/11), so the body
-states the terms and the form and the terms travel as PDFs
-(``order.confirmation_documents``).
+order was placed under, with the EU notice of the legal guarantee. A link is
+not enough (CJEU C-49/11), so the body states the terms and the form, the
+terms and the notice travel as PDFs (``order.confirmation_documents``).
 
 Runs the real task, templates and WeasyPrint; the mail lands in Django's
 test outbox.
@@ -12,6 +12,7 @@ test outbox.
 
 from __future__ import annotations
 
+import hashlib
 from io import BytesIO
 from unittest.mock import patch
 
@@ -69,6 +70,24 @@ PERIOD = (
 )
 STORE_PAYS = "We will bear the cost of returning the goods."
 CUSTOMER_PAYS = "You will have to bear the direct cost of returning the goods."
+
+GUARANTEE = (
+    "The goods of your order are covered by the legal guarantee of "
+    "conformity, for at least two years."
+)
+NOTICE_SENTENCE = (
+    "The official European Union notice of the legal guarantee is attached "
+    "to this email."
+)
+#: The Commission's files as downloaded, by language.
+NOTICE_SHA256 = {
+    "el": "09e2386c0a7b01d081e76872692e5b0ef46cdd35639cf12feccd14827d7546af",
+    "en": "757f1c81e6a576d59d9dbca821e729cec4683e1601104c240d2011a16d3c6162",
+}
+
+
+def _notice_name(order: Order) -> str:
+    return f"legal-guarantee-{order.id}.pdf"
 
 
 @pytest.fixture(autouse=True)
@@ -212,7 +231,10 @@ def test_the_model_form_is_attached_addressed_to_the_seller():
 
     assert [
         (name, mimetype) for name, _content, mimetype in message.attachments
-    ] == [(f"withdrawal-form-{order.id}.pdf", "application/pdf")]
+    ] == [
+        (f"withdrawal-form-{order.id}.pdf", "application/pdf"),
+        (_notice_name(order), "application/pdf"),
+    ]
     form = _pdf_text(message.attachments[0][1])
     assert form.startswith(
         "Model withdrawal form (complete and return this form only if you "
@@ -241,6 +263,7 @@ def test_the_terms_attached_are_the_version_the_order_recorded():
     assert names == [
         f"withdrawal-form-{order.id}.pdf",
         f"terms-of-use-{order.id}.pdf",
+        _notice_name(order),
     ]
     terms = _pdf_text(message.attachments[1][1])
     assert terms == (
@@ -308,7 +331,8 @@ def test_the_confirmation_goes_without_a_document_that_fails(caplog):
         message, text, html = _send(order)
 
     assert [name for name, _content, _mimetype in message.attachments] == [
-        f"withdrawal-form-{order.id}.pdf"
+        f"withdrawal-form-{order.id}.pdf",
+        _notice_name(order),
     ]
     assert "Attached to this email: the model withdrawal form.\n" in text
     assert "<p>Attached to this email: the model withdrawal form.</p>" in html
@@ -320,12 +344,12 @@ def test_the_confirmation_goes_without_a_document_that_fails(caplog):
     ] == [
         (
             f"Order #{order.id} confirmation: the terms PDF could not be "
-            "rendered and is left out"
+            "made and is left out"
         )
     ]
 
 
-def test_the_confirmation_goes_when_no_document_renders():
+def test_the_confirmation_goes_when_nothing_renders():
     order = _order()
     OrderLegalAcceptanceService.record(order, checkout_acceptance("en"))
 
@@ -335,7 +359,10 @@ def test_the_confirmation_goes_when_no_document_renders():
     ):
         message, text, html = _send(order)
 
-    assert message.attachments == []
+    # The notice is the Commission's file, not rendered here.
+    assert [name for name, _content, _mimetype in message.attachments] == [
+        _notice_name(order)
+    ]
     for body in (text, html):
         assert "Attached to this email" not in body
         assert FORM_SENTENCE not in body
@@ -355,13 +382,78 @@ def test_the_form_alone_failing_leaves_the_terms():
         message, text, html = _send(order)
 
     assert [name for name, _content, _mimetype in message.attachments] == [
-        f"terms-of-use-{order.id}.pdf"
+        f"terms-of-use-{order.id}.pdf",
+        _notice_name(order),
     ]
     assert (
         "Attached to this email: the terms of use your order was placed "
         "under.\n"
     ) in text
     assert FORM_SENTENCE not in html
+
+
+@pytest.mark.parametrize("language", ["el", "en"])
+def test_the_commissions_notice_travels_unchanged(language):
+    """Byte for byte the Commission's file in the order's language: none of
+    the notice's elements may be edited (Regulation (EU) 2025/1960)."""
+    order = _order()
+    Order.objects.filter(pk=order.pk).update(language_code=language)
+    order.refresh_from_db()
+
+    message, _text, _html = _send(order)
+
+    name, content, mimetype = message.attachments[-1]
+    assert hashlib.sha256(content).hexdigest() == NOTICE_SHA256[language]
+    assert mimetype == "application/pdf"
+    assert (
+        name
+        == {
+            "el": f"νόμιμη-εγγύηση-{order.id}.pdf",
+            "en": _notice_name(order),
+        }[language]
+    )
+
+
+def test_every_language_of_the_store_has_a_notice(settings):
+    assert sorted(confirmation_documents.LEGAL_GUARANTEE_NOTICES) == sorted(
+        code for code, _name in settings.LANGUAGES
+    )
+
+
+@pytest.mark.parametrize("paid", [False, True], ids=["received", "paid"])
+def test_the_body_reminds_of_the_legal_guarantee(paid):
+    _message, text, html = _send(_order(paid=paid))
+
+    assert f"LEGAL GUARANTEE\n{GUARANTEE} {NOTICE_SENTENCE}\n" in text
+    assert (
+        f"<h3>Legal guarantee</h3>\n    <p>{GUARANTEE} {NOTICE_SENTENCE}</p>"
+    ) in html
+
+
+def test_a_notice_that_cannot_be_read_is_not_named(caplog, tmp_path):
+    order = _order()
+    missing = {"en": tmp_path / "gone.pdf"}
+
+    with patch.object(
+        confirmation_documents, "LEGAL_GUARANTEE_NOTICES", missing
+    ):
+        message, text, html = _send(order)
+
+    assert [name for name, _content, _mimetype in message.attachments] == [
+        f"withdrawal-form-{order.id}.pdf"
+    ]
+    assert f"LEGAL GUARANTEE\n{GUARANTEE}\n" in text
+    assert f"<p>{GUARANTEE}</p>" in html
+    assert [
+        record.getMessage()
+        for record in caplog.records
+        if record.name == "order.confirmation_documents"
+    ] == [
+        (
+            f"Order #{order.id} confirmation: the legal guarantee notice PDF "
+            "could not be made and is left out"
+        )
+    ]
 
 
 def test_a_resumed_order_carries_the_terms_it_was_finally_placed_under():

@@ -8874,6 +8874,9 @@ msgstr "Είδος"
 msgid "Kiosk"
 msgstr "Kiosk"
 
+msgid "LEGAL GUARANTEE"
+msgstr "ΝΟΜΙΜΗ ΕΓΓΥΗΣΗ"
+
 msgid "LOW STOCK ALERT"
 msgstr "ΕΙΔΟΠΟΙΗΣΗ ΧΑΜΗΛΟΥ ΑΠΟΘΕΜΑΤΟΣ"
 
@@ -9097,6 +9100,9 @@ msgstr "Εκδόσεις νομικών εγγράφων"
 msgctxt "legal details alert"
 msgid "Legal form (e.g. sole trader, IKE, AE)"
 msgstr "Νομική μορφή (π.χ. ατομική, ΙΚΕ, ΑΕ)"
+
+msgid "Legal guarantee"
+msgstr "Νόμιμη εγγύηση"
 
 msgid "Length"
 msgstr "Μήκος"
@@ -16926,6 +16932,9 @@ msgstr "Η δωροκάρτα στάλθηκε με email στον παραλή�
 msgid "The gift for this code is not available right now"
 msgstr "Το δώρο αυτού του κωδικού δεν είναι διαθέσιμο αυτή τη στιγμή"
 
+msgid "The goods of your order are covered by the legal guarantee of conformity, for at least two years."
+msgstr "Τα προϊόντα της παραγγελίας σας καλύπτονται από τη νόμιμη εγγύηση συμμόρφωσης για τουλάχιστον δύο χρόνια."
+
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "Η τελική τιμή μονάδας (με ΦΠΑ) που πλήρωσε ο καταναλωτής: τιμή συν ΦΠΑ, μείον την έκπτωση προϊόντος και κάθε άνευ όρων αυτόματη προσφορά."
 
@@ -17148,6 +17157,9 @@ msgstr "Το αριθμητικό αναγνωριστικό της ενέργε
 
 msgid "The object to tag does not exist."
 msgstr "Το αντικείμενο που θα πάρει την ετικέτα δεν υπάρχει."
+
+msgid "The official European Union notice of the legal guarantee is attached to this email."
+msgstr "Η επίσημη ανακοίνωση της Ευρωπαϊκής Ένωσης για τη νόμιμη εγγύηση επισυνάπτεται σε αυτό το email."
 
 msgid "The order carries no GA4 client context"
 msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
@@ -21054,6 +21066,10 @@ msgstr "Το kinds πρέπει να είναι λίστα, διαχωρισμέ
 
 msgid "last movement"
 msgstr "τελευταία κίνηση"
+
+#, python-format
+msgid "legal-guarantee-%(order_id)s.pdf"
+msgstr "νόμιμη-εγγύηση-%(order_id)s.pdf"
 
 #, python-format
 msgid "limit must be an integer between 1 and %(max)d."

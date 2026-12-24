@@ -43,6 +43,7 @@ from knox.models import AuthToken
 from blog.models.author import BlogAuthor
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
+from blog.models.quiz import BlogQuizCompletion
 from cart.models.cart import Cart
 from cart.models.checkout_visit import (
     CheckoutVisit,
@@ -408,6 +409,16 @@ def compile_user_data(user) -> dict[str, Any]:
         BlogPost.objects.filter(likes=user).values_list("id", flat=True)
     )
 
+    quiz_rewards = [
+        {
+            "post_id": completion.post_id,
+            "day": completion.day.isoformat(),
+            "points": completion.points,
+            "created_at": _iso(completion.created_at),
+        }
+        for completion in BlogQuizCompletion.objects.filter(user=user)
+    ]
+
     notifications = []
     for nu in user.notification_users.select_related("notification"):
         n = nu.notification
@@ -574,6 +585,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "reviews": reviews,
         "blog_comments": blog_comments,
         "liked_blog_posts": liked_posts,
+        "blog_quiz_rewards": quiz_rewards,
         "notifications": notifications,
         "subscriptions": subscriptions,
         "product_alerts": product_alerts,

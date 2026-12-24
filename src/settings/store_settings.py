@@ -1009,6 +1009,27 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": 100,
     },
     {
+        "name": "LOYALTY_QUIZ_POINTS",
+        "type": "int",
+        "value": 0,
+        "validator": "loyalty.setting_validators.validate_referral_setting",
+        "description": (
+            "Points a signed-in customer with a verified email address earns "
+            "for finishing the quiz of a blog post, once per post. 0: none. "
+            "Before turning this on, the loyalty programme's published terms "
+            "name the quiz."
+        ),
+    },
+    {
+        "name": "LOYALTY_QUIZ_DAILY_LIMIT",
+        "type": "int",
+        "value": 1,
+        "validator": "loyalty.setting_validators.validate_referral_setting",
+        "description": (
+            "How many quizzes a customer is rewarded for in one day. 0: none."
+        ),
+    },
+    {
         "name": "LOYALTY_REFERRAL_REFERRER_POINTS",
         "type": "int",
         "value": 0,

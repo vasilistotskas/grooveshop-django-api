@@ -19,7 +19,11 @@ from __future__ import annotations
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
-from parler.admin import TranslatableAdmin, TranslatableTabularInline
+from parler.admin import (
+    TranslatableAdmin,
+    TranslatableStackedInline,
+    TranslatableTabularInline,
+)
 from parler.models import TranslatableModel
 from tinymce.models import HTMLField
 from tinymce.widgets import AdminTinyMCE
@@ -245,3 +249,10 @@ class BaseTranslatableTabularInline(
     parler's ``TranslatableTabularInline`` so translated inlines render
     with the same chrome as every other inline.
     """
+
+
+class BaseTranslatableStackedInline(
+    BaseInlineMixin, FormFieldModelAdminMixin, TranslatableStackedInline
+):
+    """``BaseTranslatableTabularInline`` for rows with too many fields to
+    stand side by side."""

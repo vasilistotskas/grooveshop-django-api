@@ -42,7 +42,7 @@ belong to the blog body alone (``src/blog/validators.py``).
 
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from html.parser import HTMLParser
 from urllib.parse import urljoin
 
@@ -472,6 +472,30 @@ def sanitize_html(html: str) -> str:
 _URL_ATTRIBUTES = frozenset({"href", "src"})
 
 
+def rewrite_urls(html: str, rewrite: Callable[[str, str], str]) -> str:
+    """``html`` under the policy, each link and source it keeps replaced by
+    ``rewrite(tag, url)``; a ``#fragment`` is left as written."""
+    if not html:
+        return html
+
+    def filtered(tag: str, attr: str, value: str) -> str | None:
+        kept = _filter_attribute(tag, attr, value)
+        if kept is None or attr not in _URL_ATTRIBUTES:
+            return kept
+        if kept.startswith("#"):
+            return kept
+        return rewrite(tag, kept)
+
+    return nh3.clean(
+        html,
+        tags=ALLOWED_TAGS,
+        attributes=ALLOWED_ATTRIBUTES,
+        attribute_filter=filtered,
+        set_tag_attribute_values=_SET_ATTRIBUTES,
+        link_rel=None,
+    )
+
+
 def resolve_relative_urls(html: str, base_url: str) -> str:
     """``html`` under the policy, its relative links and sources absolute.
 
@@ -481,24 +505,8 @@ def resolve_relative_urls(html: str, base_url: str) -> str:
     and a ``#fragment`` are left as written. The stored text is not
     touched; this runs where the copy is sent.
     """
-    if not html:
-        return html
-
-    def absolute(tag: str, attr: str, value: str) -> str | None:
-        kept = _filter_attribute(tag, attr, value)
-        if kept is None or attr not in _URL_ATTRIBUTES:
-            return kept
-        if kept.startswith("#"):
-            return kept
-        return urljoin(f"{base_url.rstrip('/')}/", kept)
-
-    return nh3.clean(
-        html,
-        tags=ALLOWED_TAGS,
-        attributes=ALLOWED_ATTRIBUTES,
-        attribute_filter=absolute,
-        set_tag_attribute_values=_SET_ATTRIBUTES,
-        link_rel=None,
+    return rewrite_urls(
+        html, lambda tag, url: urljoin(f"{base_url.rstrip('/')}/", url)
     )
 
 

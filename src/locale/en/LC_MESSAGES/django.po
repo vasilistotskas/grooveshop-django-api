@@ -8865,6 +8865,9 @@ msgstr "Kind"
 msgid "Kiosk"
 msgstr "Kiosk"
 
+msgid "LEGAL GUARANTEE"
+msgstr "LEGAL GUARANTEE"
+
 msgid "LOW STOCK ALERT"
 msgstr "LOW STOCK ALERT"
 
@@ -9088,6 +9091,9 @@ msgstr "Legal document versions"
 msgctxt "legal details alert"
 msgid "Legal form (e.g. sole trader, IKE, AE)"
 msgstr "Legal form (e.g. sole trader, IKE, AE)"
+
+msgid "Legal guarantee"
+msgstr "Legal guarantee"
 
 msgid "Length"
 msgstr "Length"
@@ -16863,6 +16869,9 @@ msgstr "The gift card has been emailed to the recipient."
 msgid "The gift for this code is not available right now"
 msgstr "The gift for this code is not available right now"
 
+msgid "The goods of your order are covered by the legal guarantee of conformity, for at least two years."
+msgstr "The goods of your order are covered by the legal guarantee of conformity, for at least two years."
+
 msgid "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 msgstr "The gross unit price a consumer paid: price plus VAT, minus the product markdown and any unconditional automatic promotion."
 
@@ -17076,6 +17085,9 @@ msgstr "The numeric ID of the purchase conversion action the website tag already
 
 msgid "The object to tag does not exist."
 msgstr "The object to tag does not exist."
+
+msgid "The official European Union notice of the legal guarantee is attached to this email."
+msgstr "The official European Union notice of the legal guarantee is attached to this email."
 
 msgid "The order carries no GA4 client context"
 msgstr "The order carries no GA4 client context"
@@ -20982,6 +20994,10 @@ msgstr "kinds must be a comma-separated list of: %(kinds)s."
 
 msgid "last movement"
 msgstr "last movement"
+
+#, python-format
+msgid "legal-guarantee-%(order_id)s.pdf"
+msgstr "legal-guarantee-%(order_id)s.pdf"
 
 #, python-format
 msgid "limit must be an integer between 1 and %(max)d."

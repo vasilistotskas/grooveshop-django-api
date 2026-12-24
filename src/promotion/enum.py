@@ -18,6 +18,15 @@ class BenefitType(models.TextChoices):
     FREE_GIFT = "FREE_GIFT", _("Free gift item")
 
 
+class PromotionState(models.TextChoices):
+    """Where a promotion stands (``Promotion.state``)."""
+
+    DRAFT = "draft", _("Draft")
+    SCHEDULED = "scheduled", _("Scheduled")
+    LIVE = "live", _("Live")
+    ENDED = "ended", _("Ended")
+
+
 class TargetScope(models.TextChoices):
     ORDER = "ORDER", _("Entire order")
     PRODUCTS = "PRODUCTS", _("Specific products")

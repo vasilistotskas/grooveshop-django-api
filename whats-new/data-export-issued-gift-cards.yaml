@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: admin
+feature: gift_cards
+el:
+  title: Οι δωροκάρτες του λογαριασμού στην εξαγωγή δεδομένων
+  body: Η εξαγωγή δεδομένων ενός πελάτη περιλαμβάνει και τις δωροκάρτες που είναι συνδεδεμένες με τον λογαριασμό του, όπως όσες του εκδώσατε εσείς. Ο κωδικός της κάρτας δεν περιλαμβάνεται.
+en:
+  title: An account's gift cards in the data export
+  body: A customer's data export now also includes the gift cards linked to their account, such as those you issued to them. The code of the card is not included.

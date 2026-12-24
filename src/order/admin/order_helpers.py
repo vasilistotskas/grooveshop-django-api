@@ -1,13 +1,14 @@
 """The helpers the order admin mixins share."""
 
 from django import urls
+from django.contrib import admin
 from django.shortcuts import redirect
 
 from order.accounting.mydata import config as mydata_config
 from order.admin import return_refund
 
 
-class OrderAdminHelpers:
+class OrderAdminHelpers(admin.ModelAdmin):
     """What several of the order admin's mixins call: where an action
     sends staff back to, the restock permission and the receipt gate."""
 

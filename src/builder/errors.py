@@ -202,6 +202,16 @@ FAILURE_MESSAGES = {
         "The colour pair “%(label)s” has a contrast of %(ratio)s:1, "
         "below the required %(min)s:1."
     ),
+    "anchor_missing": _(
+        "The %(type)s section is missing: it is what this page is for."
+    ),
+    "anchor_hidden": _(
+        "The %(type)s section cannot be hidden: it is what this page is for."
+    ),
+    "anchor_repeated": _(
+        "The %(type)s section is what this page is for and can be on it "
+        "only once."
+    ),
 }
 
 

@@ -21,7 +21,11 @@ moves to a new revision, like a rewritten one. A restore ends with a new
 release of the same versions, because the public read is cached per release.
 The command that made the run can then be run again. A run of a command this
 release no longer has is refused (exits 1, writes nothing), because its backups
-hold a shape this release cannot read; ``--delete`` removes it.
+hold a shape this release cannot read; ``--delete`` removes it. So is one that
+would put back a page without its working part (``builder.anchors``) while the
+storefront that serves needs it there (go back to the older storefront first),
+or does not answer. Only the rows it would put back count, not those
+``--leave-changed-rows`` leaves.
 
 ``--delete`` removes a run and its backups, and with them the way back.
 Nothing else does: no schedule deletes a backup. It says what it would delete
@@ -35,14 +39,18 @@ from __future__ import annotations
 
 import json
 import uuid
+from contextlib import suppress
+from typing import Any
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.models import Count
 
 from builder.document_rewrite import RunNotRestorable, restore_run
+from builder.errors import StorefrontUnavailableError
 from builder.models import BuilderRewriteBackup, BuilderRewriteRun
 from builder.services.publishing import release_again
+from builder.services.review import anchor_catalogue, anchor_refusals
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
 
@@ -175,15 +183,36 @@ class Command(TenantCommandMixin, BaseCommand):
             self.stdout.write(f"no backup of run {run}")
             return []
         self._held = True
+        # Read before the release lock, and needed only if a page put back
+        # turns out to lack its working part: ``anchor_refusals`` says so.
+        catalogue = None
+        with suppress(StorefrontUnavailableError):
+            catalogue = anchor_catalogue(self._originals(run))
         try:
             with transaction.atomic():
                 result = restore_run(run, leave_changed=leave_changed)
-                if result.changed:
+                refused = anchor_refusals(result.put_back, catalogue)
+                if result.changed and not refused:
                     release_again(RELEASE_NOTE)
-                if dry_run:
+                if dry_run or refused:
                     transaction.set_rollback(True)
         except RunNotRestorable as exc:
             return [f"{exc}; --delete {run} removes it"]
+        except StorefrontUnavailableError:
+            return [
+                (
+                    "the storefront does not answer, so it cannot be checked that "
+                    "each page keeps its working part; nothing of this store "
+                    "restored"
+                )
+            ]
+        if refused:
+            return [
+                f"{key}: the storefront that serves needs the page's working "
+                "part, which this run's backup does not hold; put the older "
+                "storefront back first; nothing of this store restored"
+                for key in sorted({str(issue.document) for issue in refused})
+            ]
         self.stdout.write(
             f"{'would restore' if dry_run else 'restored'} {result.drafts} "
             f"draft(s), {result.versions} version(s)"
@@ -201,6 +230,19 @@ class Command(TenantCommandMixin, BaseCommand):
             "restores the rest)"
         )
         return [f"{line}; {outcome}" for line in result.left]
+
+    @staticmethod
+    def _originals(run: uuid.UUID) -> list[tuple[str, dict[str, Any]]]:
+        """``(document key, data)`` of every backup of *run*."""
+        return [
+            (
+                key,
+                original["draft"] if "draft" in original else original["data"],
+            )
+            for key, original in BuilderRewriteBackup.objects.filter(
+                run__run=run
+            ).values_list("document__key", "original")
+        ]
 
     def _delete(
         self, run: uuid.UUID, *, yes: bool, latest_too: bool

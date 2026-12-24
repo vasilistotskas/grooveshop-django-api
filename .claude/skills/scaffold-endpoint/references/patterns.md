@@ -692,10 +692,19 @@ def filterset_class(self):
 ### Action-Based Permissions
 
 ```python
+from rest_framework.permissions import AllowAny
+
 from core.api.permissions import (
     IsOwnerOrAdmin,
     IsOwnerOrAdminOrGuest,
     StoreStaffModelPermissions,
+)
+
+
+# The owner's actions that staff take too. Without this a platform identity
+# is a visitor on them, whatever IsOwnerOrAdmin says.
+staff_actions = frozenset(
+    {"list", "retrieve", "update", "partial_update", "destroy"}
 )
 
 
@@ -709,12 +718,18 @@ def get_permissions(self):
     elif self.action in admin_actions:
         self.permission_classes = [StoreStaffModelPermissions]
     elif self.action in public_actions:
-        self.permission_classes = []
+        self.permission_classes = [AllowAny]
     else:
         self.permission_classes = [StoreStaffModelPermissions]
 
     return super().get_permissions()
 ```
+
+On a store a platform identity signs in only on a staff surface: an action
+the view names in `staff_actions`, or a view whose permission class is
+`staff_only` (`StoreStaffModelPermissions`, `IsStoreStaff`,
+`IsPlatformSuperuser` need no declaration). Name an action only where staff
+act on any customer's rows, never where `request.user` is the owner.
 
 Store-scoped staff routes use `StoreStaffModelPermissions`; routes no store
 operator may reach use `IsPlatformSuperuser` (both in

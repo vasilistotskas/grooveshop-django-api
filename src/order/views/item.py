@@ -63,6 +63,7 @@ serializers_config: SerializersConfig = {
     )
 )
 class OrderItemViewSet(BaseModelViewSet):
+    staff_actions = frozenset({"list", "retrieve", "restock"})
     queryset = OrderItem.objects.none()
     serializers_config = serializers_config
     # Reads: the queryset is user-scoped and schema-isolated, so an

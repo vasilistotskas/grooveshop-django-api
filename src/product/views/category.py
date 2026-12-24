@@ -57,6 +57,7 @@ serializers_config: SerializersConfig = {
 )
 @cache_methods(settings.DEFAULT_CACHE_TTL, methods=["list", "retrieve", "all"])
 class ProductCategoryViewSet(BaseModelViewSet):
+    staff_actions = frozenset({"list", "retrieve", "all"})
     queryset = ProductCategory.objects.all()
     filterset_class = ProductCategoryFilter
     serializers_config = serializers_config

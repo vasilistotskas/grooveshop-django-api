@@ -71,6 +71,8 @@ class ProductAlertViewSet(BaseModelViewSet):
     then receives the single-shot notification when the product fires.
     """
 
+    staff_actions = frozenset({"list", "retrieve", "destroy"})
+
     queryset = ProductAlert.objects.all()
     serializers_config = serializers_config
     http_method_names = ["get", "post", "delete", "head", "options"]

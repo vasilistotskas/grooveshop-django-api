@@ -29,7 +29,9 @@ from core.middleware.idempotency import (
     IdempotencyMiddleware,
 )
 from tests.utils.idempotency import enter, plain_view
+from tests.utils.staff import stamp_platform_identity
 from user.factories.account import UserAccountFactory
+from user.models import UserAccount
 
 AuthToken = get_token_model()
 
@@ -109,6 +111,14 @@ class IdempotencyScopeTest(TestCase):
         self._send(plain_view, ip="203.0.113.5", user=user)
 
         assert self._replayed(plain_view, ip="198.51.100.9", user=user)
+
+    def test_staff_and_a_customer_of_one_number_never_share_a_key(self):
+        customer = UserAccountFactory()
+        staff = stamp_platform_identity(UserAccount.objects.get(pk=customer.pk))
+
+        self._send(plain_view, user=customer)
+
+        assert not self._replayed(plain_view, user=staff)
 
     def test_a_view_that_takes_no_credentials_has_no_principal(self):
         """Scoped the way the view sees the caller: anonymous, so by

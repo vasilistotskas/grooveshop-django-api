@@ -140,6 +140,32 @@ The API mirrors the admin with the same three pieces.
    (`tenant.role_scopes` plus `TenantRolePermissionBackend`) decides, so the
    admin and the API share one source of truth for "what may a STAFF do".
 
+### Staff surfaces: where a store takes a platform identity
+
+A store's customer routes read only customers' own rows. On a store a platform
+identity, by admin session or `StaffBearer` alike, signs in only on a **staff
+surface** (`tenant.membership.outside_staff_surface`, read by
+`StoreSessionAuthentication` and `PlatformStaffTokenAuthentication`):
+
+- a view one of whose permission classes is `staff_only` (`IsStoreStaff`,
+  `StoreStaffModelPermissions`, `StoreStaffChangePermission`,
+  `IsPlatformSuperuser`), or
+- an action the view names in `staff_actions`: the mixed ones, where staff
+  read or change any customer's rows (list, retrieve, moderate).
+
+Everywhere else the request is a visitor's: a public read answers as it does to
+anyone, and a route that needs a sign-in answers `401`, to a token too. A view
+that declares nothing takes no platform identity, so a new route starts closed.
+
+Inside a declared action, what means "mine" (the caller's cart, "I liked it")
+answers none for a platform identity (`tenant.membership.owns_rows_here`).
+
+`tests/` cannot see this rule: it runs on the public schema, where the rule is
+off, and `force_authenticate` skips the authenticators. Only a real session or
+token on a store shows it. `tests_mt/test_customer_routes_read_customers_rows.py`
+calls every API route so, and pins the views and actions a platform identity
+signs in on: opening or closing one changes that list.
+
 ### Token model: subclass `knox.models.AbstractAuthToken`
 
 `AbstractAuthToken` is genuinely abstract (digest PK, `token_key`, user FK,

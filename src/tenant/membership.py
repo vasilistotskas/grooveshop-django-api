@@ -257,6 +257,41 @@ def lacks_store_access(user: Any) -> bool:
     )
 
 
+def outside_staff_surface(request: Any, user: Any) -> bool:
+    """True for a platform identity on a store route that takes none.
+
+    A store's customer routes read only customers' own rows, so a platform
+    identity signs in only on a staff surface: a view one of whose
+    permissions is ``staff_only``, or an action the view names in
+    ``staff_actions``. Everywhere else the request is a visitor's. A view
+    that declares neither takes none.
+    """
+    if get_current_tenant() is None or not getattr(
+        user, PLATFORM_IDENTITY_ATTR, False
+    ):
+        return False
+    view = request.parser_context.get("view")
+    if view is None:
+        return True
+    # HEAD reads what GET reads; a view without actions is named by method.
+    method = "get" if request.method == "HEAD" else request.method.lower()
+    action = getattr(view, "action", None) or method
+    if action in getattr(view, "staff_actions", ()):
+        return False
+    return not any(
+        getattr(permission, "staff_only", False)
+        for permission in view.get_permissions()
+    )
+
+
+def owns_rows_here(user: Any) -> bool:
+    """Whether "my cart" or "I liked it" can be answered for *user* here: a
+    platform identity owns no rows on a store."""
+    return get_current_tenant() is None or not getattr(
+        user, PLATFORM_IDENTITY_ATTR, False
+    )
+
+
 def is_store_staff(user: Any) -> bool:
     """True when *user* may act as STAFF of the tenant on this connection.
 

@@ -23,7 +23,7 @@ from core import store_settings
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
 from tenant import celery as tenant_celery
-from tenant.membership import is_store_staff
+from tenant.membership import is_store_staff, owns_rows_here
 from user.serializers.account import UserPublicSerializer
 
 User = get_user_model()
@@ -100,7 +100,11 @@ class BlogCommentSerializer(
 
     def get_user_has_liked(self, obj: BlogComment) -> bool:
         request = self.context.get("request")
-        if request and request.user.is_authenticated:
+        if (
+            request
+            and request.user.is_authenticated
+            and owns_rows_here(request.user)
+        ):
             return obj.likes.filter(id=request.user.id).exists()
         return False
 

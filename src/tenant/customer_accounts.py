@@ -43,6 +43,7 @@ from tenant.membership import (
     get_current_tenant,
     is_platform_identity,
     lacks_store_access,
+    outside_staff_surface,
 )
 
 FEATURE = "customer_accounts"
@@ -68,10 +69,12 @@ def refuses_customer(user: Any) -> bool:
 
 class StoreSessionAuthentication(SessionAuthentication):
     """DRF's session authentication, minus the sessions that are no sign-in
-    on the store: a customer's while its accounts are off, and a platform
+    on the store: a customer's while its accounts are off, a platform
     identity's where it holds no staff role
     (``membership.lacks_store_access``: a removed team member keeps the
-    session, and its public-schema id can equal a customer's).
+    session, and its public-schema id can equal a customer's), and a platform
+    identity's outside the staff surfaces
+    (``membership.outside_staff_surface``).
 
     Checked before DRF's CSRF enforcement: a session that is no sign-in
     has no request to protect, and the request goes on as a guest's.
@@ -80,7 +83,9 @@ class StoreSessionAuthentication(SessionAuthentication):
     def authenticate(self, request):
         user = getattr(request._request, "user", None)
         if getattr(user, "is_authenticated", False) and (
-            refuses_customer(user) or lacks_store_access(user)
+            refuses_customer(user)
+            or lacks_store_access(user)
+            or outside_staff_surface(request, user)
         ):
             return None
         return super().authenticate(request)

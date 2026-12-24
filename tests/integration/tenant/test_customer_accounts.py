@@ -55,6 +55,7 @@ from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from tests.utils.staff import (
+    staff_surface,
     stamp_platform_identity,
     store_staff,
     store_tenant,
@@ -428,7 +429,9 @@ def _session_of(user):
     django_request = APIRequestFactory().get("/api/v1/product")
     django_request.user = user
     django_request._dont_enforce_csrf_checks = True
-    return StoreSessionAuthentication().authenticate(Request(django_request))
+    return StoreSessionAuthentication().authenticate(
+        staff_surface(django_request)
+    )
 
 
 def test_a_staff_session_is_untouched_by_the_customer_switch(

@@ -44,6 +44,8 @@ class BoxNowLabelView(APIView):
     related Order object).
     """
 
+    staff_actions = frozenset({"get"})
+
     permission_classes = [IsOwnerOrAdminOrGuest]
     serializer_class = BoxNowShipmentSerializer
 

@@ -13,7 +13,10 @@ from __future__ import annotations
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.db import connection
+from rest_framework.request import Request
+from rest_framework.views import APIView
 
+from core.api.permissions import IsStoreStaff
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
@@ -60,6 +63,18 @@ def unbind_store_tenant(previous) -> None:
         connection.set_schema_to_public()
     else:
         connection.set_tenant(previous)
+
+
+class StaffSurfaceView(APIView):
+    """A view a platform identity signs in on, for a test that runs an
+    authenticator without one of the real views."""
+
+    permission_classes = [IsStoreStaff]
+
+
+def staff_surface(django_request) -> Request:
+    """*django_request* as the DRF request of a staff surface."""
+    return Request(django_request, parser_context={"view": StaffSurfaceView()})
 
 
 def stamp_platform_identity(user):

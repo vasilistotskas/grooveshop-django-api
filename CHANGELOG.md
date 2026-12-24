@@ -3,6 +3,21 @@
 
 
 
+## v3.338.2 (2026-12-24)
+
+### Bug fixes
+
+* fix(auth): a store's customer routes read only customers' own rows (#1298)
+
+A store's customer routes read only customers' own rows.
+
+- On a store a platform identity (admin session or staff token) signs in only on a staff surface: a view with a staff_only permission class, or an action the view names in staff_actions. Everywhere else the request is a visitor's. A view that declares nothing takes none.
+- Staff keep their rights on the declared actions (list all, retrieve, moderate, catalogue, newsletter topics).
+- A checkout links the provider's customer only to an account that owns rows here.
+- A test calls every API route as each kind of platform identity, and pins the list of open actions.
+
+What's new: none ([`f0d1d7e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0d1d7ebaeaa222171546fbfae1fca209bd44eec))
+
 ## v3.338.1 (2026-12-24)
 
 ### Bug fixes

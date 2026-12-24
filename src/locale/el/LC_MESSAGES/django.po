@@ -722,6 +722,10 @@ msgid "%(source)s would send visitors round in a loop."
 msgstr "Η ανακατεύθυνση από %(source)s θα έστελνε τους επισκέπτες σε κύκλο."
 
 #, python-format
+msgid "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+msgstr "Τότε η διεύθυνση %(source)s θα έστελνε τους επισκέπτες σε κύκλο. Αλλάξτε ή απενεργοποιήστε πρώτα την ανακατεύθυνση από %(source)s."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 

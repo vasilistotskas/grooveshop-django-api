@@ -180,6 +180,15 @@ class RedirectAdmin(BaseModelAdmin):
     def save_model(self, request, obj, form, change):
         self._moved_message(request, services.save_redirects([obj]))
 
+    def get_deleted_objects(self, objs, request):
+        # What the admin shows as protected cannot be deleted: a removal
+        # that would leave a loop, with the redirect to change first.
+        deletable, counts, needed, protected = super().get_deleted_objects(
+            objs, request
+        )
+        refused = services.check_removal([obj.pk for obj in objs])
+        return deletable, counts, needed, [*protected, *refused]
+
     def delete_model(self, request, obj):
         services.delete_redirects([obj.pk])
 

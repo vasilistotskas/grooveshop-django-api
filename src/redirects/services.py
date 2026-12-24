@@ -92,7 +92,7 @@ class _Graph:
             return None
         return source, normalise(target) or "/"
 
-    def _loops_from(self, address: str) -> bool:
+    def loops(self, address: str) -> bool:
         walked: dict[str, None] = {}
         loops = False
         while (known := self._loops.get(address)) is None:
@@ -129,7 +129,7 @@ class _Graph:
         if first is None:
             return None
         answered_by, address = first
-        if self._loops_from(landing):
+        if self.loops(landing):
             return _Problem(
                 gettext("%(source)s would send visitors round in a loop.")
                 % {"source": source},
@@ -158,29 +158,31 @@ class _Graph:
 
 
 def _problems(
-    graph: _Graph, sources: Iterable[str], added: Collection[str]
+    graph: _Graph, sources: Iterable[str], changed: Mapping[str, str]
 ) -> dict[str, str]:
-    """What is wrong with the redirects of *sources* because of *added*, by
-    the new source it is told of."""
+    """What is wrong with the redirects of *sources* because of what changed,
+    by the new source it is told of. *changed* names, for each redirect that
+    is new or moves, the new one that changes it."""
     errors: dict[str, str] = {}
     for source in sources:
         for landing in landings(graph.redirects, source, served=graph.served):
             problem = graph.problem(source, landing)
             if problem is None:
                 continue
-            if source in added:
-                errors.setdefault(source, problem.reason)
-                continue
-            for new_source in problem.through:
-                if new_source in added:
-                    errors.setdefault(
-                        new_source,
-                        gettext(
-                            "%(source)s already leads here and cannot follow: "
-                            "%(reason)s"
-                        )
-                        % {"source": source, "reason": problem.reason},
+            for part in (source, *problem.through):
+                if (new_source := changed.get(part)) is None:
+                    continue
+                errors.setdefault(
+                    new_source,
+                    problem.reason
+                    if source == new_source
+                    else gettext(
+                        "%(source)s already leads here and cannot follow: "
+                        "%(reason)s"
                     )
+                    % {"source": source, "reason": problem.reason},
+                )
+                break
     return errors
 
 
@@ -193,10 +195,14 @@ def plan(
 ) -> Plan:
     """Check *added* beside the *existing* active redirects (both source to
     target; no source in both). *temporary* are the sources of either that
-    are temporary, *served* the language prefixes the store has."""
+    are temporary, *served* the language prefixes the store has.
+
+    With nothing added, *existing* is what a removal leaves, which is
+    refused only if it loops."""
     combined = {**existing, **added}
     graph = _Graph(combined, temporary=temporary, served=served)
-    if errors := _problems(graph, added, added):
+    changed = {source: source for source in added}
+    if errors := _problems(graph, added, changed):
         return Plan(errors=errors)
 
     moved: dict[str, str] = {}
@@ -210,14 +216,32 @@ def plan(
             moved[source] = with_query(final, urlsplit(target).query)
 
     after = _Graph({**combined, **moved}, temporary=temporary, served=served)
-    errors = _problems(after, after.redirects, added)
+    # A row that moves is a change too: what it now leads through is told of
+    # the new redirect that moved it.
+    for source in moved:
+        landing = normalise(existing[source]) or "/"
+        changed[source] = answering(added, landing) or source
+    errors = _problems(after, after.redirects, changed)
     for source, target in moved.items():
         if len(encode_target(target)) > TO_PATH_MAX_LENGTH:
             errors.setdefault(
-                answering(added, normalise(existing[source]) or "/") or source,
+                changed[source],
                 gettext("The new address of %(source)s would be too long.")
                 % {"source": source},
             )
+    # Taking a redirect away can close a loop: one that was answering an
+    # address under a language no longer does.
+    if not errors:
+        for source in after.redirects:
+            if any(
+                after.loops(landing)
+                for landing in landings(after.redirects, source, served=served)
+            ):
+                errors[next(iter(added), source)] = gettext(
+                    "%(source)s would then send visitors round in a loop. "
+                    "Change or switch off %(source)s first."
+                ) % {"source": source}
+                break
     return Plan(errors=errors, moved=moved)
 
 
@@ -349,9 +373,25 @@ def switch_redirects(pks: Collection[int], *, on: bool) -> tuple[int, int]:
     return len(rows), len(planned.moved)
 
 
+def _removal(pks: Collection[int]) -> Plan:
+    """``plan`` for taking the redirects of *pks* away."""
+    rows = list(Redirect.objects.filter(pk__in=pks))
+    for row in rows:
+        row.is_active = False
+    return plan_rows(rows)
+
+
+def check_removal(pks: Collection[int]) -> list[str]:
+    """Why the redirects of *pks* cannot be deleted, if they cannot."""
+    return list(_removal(pks).errors.values())
+
+
 @transaction.atomic
 def delete_redirects(pks: Collection[int]) -> None:
     lock()
+    planned = _removal(pks)
+    if planned.errors:
+        raise _refused(planned)
     rows = Redirect.objects.filter(pk__in=pks)
     paths = set(rows.values_list("from_path", flat=True))
     # Nothing references a redirect, so nothing has to cascade; a

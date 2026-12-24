@@ -174,6 +174,54 @@ def test_making_a_temporary_redirect_permanent_moves_what_led_there(tenant):
     assert stored()["/old-sale"] == ("/soon", True)
 
 
+def test_a_store_in_one_language_is_checked_without_the_prefix(tenant):
+    tenant.available_locales = ["el"]
+    tenant.save()
+    add("/shop", "/products")
+
+    add("/en/products", "/products")
+
+    assert set(stored()) == {"/shop", "/en/products"}
+
+
+class TestARemovalThatLeavesALoop:
+    @pytest.fixture
+    def pair(self, tenant):
+        """ "/about" is fine only while "/en/about" answers itself."""
+        other = add("/en/about", "/en/soon", permanent=False)
+        add("/about", "/en/about")
+        return other
+
+    def refused(self, write) -> None:
+        with pytest.raises(ValidationError) as error:
+            write()
+
+        assert [str(message) for message in error.value.messages] == [
+            (
+                "/about would then send visitors round in a loop. Change or "
+                "switch off /about first."
+            )
+        ]
+        assert stored() == {
+            "/en/about": ("/en/soon", True),
+            "/about": ("/en/about", True),
+        }
+
+    def test_switching_it_off(self, pair):
+        self.refused(lambda: services.switch_redirects([pair.pk], on=False))
+
+    def test_deleting_it(self, pair):
+        assert services.check_removal([pair.pk]) != []
+        self.refused(lambda: services.delete_redirects([pair.pk]))
+
+    def test_deleting_both_is_fine(self, pair):
+        pks = list(Redirect.objects.values_list("pk", flat=True))
+
+        services.delete_redirects(pks)
+
+        assert stored() == {}
+
+
 def test_switching_changes_nothing_else_of_a_row(tenant):
     row = add("/a", "/b")
     Redirect.objects.filter(pk=row.pk).update(to_path="/edited-meanwhile")

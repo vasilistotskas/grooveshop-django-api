@@ -156,6 +156,34 @@ def test_deleting_from_the_list_removes_them(tenant):
     assert stored() == {}
 
 
+@pytest.mark.parametrize("from_the_list", [True, False])
+def test_a_delete_that_would_leave_a_loop_is_not_done(tenant, from_the_list):
+    other = RedirectFactory(
+        from_path="/en/about", to_path="/en/soon", permanent=False
+    )
+    RedirectFactory(from_path="/about", to_path="/en/about")
+    client = client_of(tenant)
+
+    if from_the_list:
+        response = client.post(
+            url(),
+            {
+                "action": "delete_selected",
+                "_selected_action": [other.pk],
+                "post": "yes",
+            },
+        )
+    else:
+        response = client.post(url("delete", other.pk), {"post": "yes"})
+
+    assert response.status_code == 200
+    assert any(
+        "/about would then send visitors round in a loop" in str(item)
+        for item in response.context["protected"]
+    )
+    assert set(stored()) == {"/en/about", "/about"}
+
+
 def test_a_temporary_paste_is_checked_as_temporary(tenant):
     RedirectFactory(from_path="/old-sale", to_path="/sale")
 

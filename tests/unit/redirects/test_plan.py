@@ -183,3 +183,41 @@ def test_a_move_that_would_be_too_long_refuses_the_new_redirect():
     )
 
     assert planned.errors == {"/b": "The new address of /a would be too long."}
+
+
+def test_a_move_that_adds_a_second_step_is_refused():
+    # "/soon -> /new" moves "/sale" onto "/new", a temporary redirect, and
+    # "/old" already leads to "/sale".
+    planned = check(
+        {"/sale": "/soon", "/new": "/x", "/old": "/sale"},
+        {"/soon": "/new"},
+        temporary=["/sale", "/new"],
+    )
+
+    assert planned.errors == {"/soon": follows("/old", longer("/sale", "/new"))}
+
+
+def test_a_move_that_closes_a_loop_is_refused():
+    # "/en/faq -> /guide" moves "/help" onto "/guide", which in English leads
+    # to "/en/help" and so back.
+    planned = check(
+        {"/en/guide": "/en/help", "/help": "/en/faq"},
+        {"/en/faq": "/guide"},
+        temporary=["/help"],
+    )
+
+    assert planned.errors == {
+        "/en/faq": follows("/en/guide", loop("/en/guide"))
+    }
+
+
+def test_a_removal_that_leaves_a_loop_is_refused():
+    # Without "/en/about", "/about" answers it too and leads to itself.
+    planned = check({"/about": "/en/about"}, {}, temporary=["/about"])
+
+    assert planned.errors == {
+        "/about": (
+            "/about would then send visitors round in a loop. Change or "
+            "switch off /about first."
+        )
+    }

@@ -52,10 +52,10 @@ def _collect() -> dict[str, dict[str, str | bool]]:
                 "The store's active redirects as {old path: {to, "
                 "permanent}}. An old path is percent-decoded, Unicode NFC, "
                 "lower case, without a trailing slash or query; one without "
-                "a language prefix also answers under each prefix, and the "
-                "target gets the same prefix. ``to`` is an ASCII path of the "
-                "store, ready for a Location header; permanent is a 301, "
-                "otherwise 302."
+                "a language prefix also answers under each prefix, and in a "
+                "language the store serves the target gets the same prefix. "
+                "``to`` is an ASCII path of the store, ready for a Location "
+                "header; permanent is a 301, otherwise 302."
             ),
         }
     },

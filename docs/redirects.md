@@ -54,7 +54,9 @@ Among the active redirects:
   301.
 
 The check covers both languages; a language with its own redirect for an
-address is not asked. Deleting that redirect can leave one extra step behind.
+address is not asked. Taking such a redirect away (switching it off, renaming
+or deleting it) can leave one extra step behind; a removal that would leave a
+loop is refused and names the redirect to change first.
 Every write of the admin goes through `redirects.services` under one lock per
 store, a paste is all or nothing, and a write of many rows bumps the store's
 cache generation and queues IndexNow once (`redirects_changed`).

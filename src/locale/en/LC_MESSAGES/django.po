@@ -717,6 +717,10 @@ msgid "%(source)s would send visitors round in a loop."
 msgstr "%(source)s would send visitors round in a loop."
 
 #, python-format
+msgid "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+msgstr "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 

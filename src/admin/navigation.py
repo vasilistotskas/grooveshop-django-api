@@ -362,6 +362,10 @@ def store_sidebar(request: Any) -> list[Item]:
                     page("giftcard.GiftCard", _("Gift Cards")),
                     page("giftcard.GiftCardPurchase", _("Purchases")),
                     page("giftcard.GiftCardTransaction", _("Transactions")),
+                    page(
+                        "giftcard.GiftCardWithdrawal",
+                        _("Gift card withdrawals"),
+                    ),
                 ],
                 **_availability_badge(features.state("gift_cards")),
             ),

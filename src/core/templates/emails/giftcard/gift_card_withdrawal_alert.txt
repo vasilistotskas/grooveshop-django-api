@@ -1,0 +1,11 @@
+{% load i18n %}{% trans "Gift card withdrawal statement" %}
+
+{% if reopened %}{% blocktrans with number=purchase.id %}Value came back to the gift card of withdrawn purchase number {{ number }}, so there is more to refund.{% endblocktrans %}{% else %}{% blocktrans with number=purchase.id %}A buyer withdrew from gift card purchase number {{ number }}. The card is blocked.{% endblocktrans %}{% endif %}
+
+- {% trans "To refund" %}: {{ owed }}
+- {% trans "Full name" %}: {{ withdrawal.full_name }}
+- {% trans "Email" %}: {{ withdrawal.email }}
+- {% trans "Sent on" %}: {{ submitted_at|date:"SHORT_DATETIME_FORMAT" }} {{ submitted_at|date:"T" }}{% if withdrawal.reason %}
+- {% trans "Reason" %}: {{ withdrawal.reason }}{% endif %}
+
+{% trans "Refund it in your payment provider's dashboard. The statement closes once the refund arrives." %}

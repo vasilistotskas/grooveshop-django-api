@@ -275,3 +275,22 @@ promise.
 | Staff reject it | The card is as it was, its expiry moved on by the time it was blocked. Refused once money was refunded since the statement. |
 | Gift cards switched off in the store | Still available: the right does not depend on the switch. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
+
+| Request | Answer |
+|---|---|
+| `POST /api/v1/giftcard/withdrawal/lookup` `{purchaseId, email?}` | `{deadline, amount, refundAmount, currency}` |
+| `POST /api/v1/giftcard/withdrawal` `{purchaseId, key, email?, fullName, reason?}` | `201`, `{id, purchaseId, fullName, email, reason, status, statusDisplay, submittedAt, refundAmount, currency}` |
+
+`email` is left out by the purchase's signed-in buyer alone. `purchaseId` is the
+purchase number. Both posts share the order lookup's throttle budget
+(`OrderLookupThrottle`), and `key` works as for an order.
+
+The statement is `SUBMITTED` until it closes: `REFUNDED` or `REJECTED`. Nothing
+returns to the store, so there is no accept step. Submitting queues
+`giftcard.withdrawal_received` to the buyer (required) and
+`team.giftcard_withdrawal_received` to the store, which is sent again when a
+closed statement opens. Staff work from Gift Cards, "Gift card withdrawals"
+(`src/giftcard/admin.py`, `GiftCardWithdrawalAdmin`): reject with a note, or record a refund made
+outside the provider. A refund made in the provider's dashboard reaches the
+statement through `GiftCardWithdrawalService.recheck`, which the Stripe and
+Viva refund and reversal handlers call.

@@ -22,10 +22,20 @@ from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import RenderEnv
-from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
 from tenant.credentials import tenant_site_name
 
 TEMPLATE_DIR = "emails/giftcard"
+
+
+@dataclass(frozen=True, slots=True)
+class GiftCardWithdrawalAlert:
+    """A withdrawal statement with money to refund: *reopened* when value
+    came back to the card after the statement was closed."""
+
+    withdrawal: GiftCardWithdrawal
+    owed: Decimal
+    reopened: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +123,62 @@ def _sample_purchase(env: RenderEnv) -> GiftCardPurchase:
     )
 
 
+def _withdrawal(
+    withdrawal: GiftCardWithdrawal, env: RenderEnv
+) -> dict[str, Any]:
+    purchase = withdrawal.purchase
+    return {
+        "site": tenant_site_name(),
+        "withdrawal": withdrawal,
+        "purchase": purchase,
+        "submitted_at": withdrawal.submitted_at,
+        # What the buyer was owed when they sent it; value returning to the
+        # card since only adds to it.
+        "unused": Money(withdrawal.unused_at_submit, purchase.amount.currency),
+    }
+
+
+def _withdrawal_alert(
+    alert: GiftCardWithdrawalAlert, env: RenderEnv
+) -> dict[str, Any]:
+    return {
+        **_withdrawal(alert.withdrawal, env),
+        "owed": Money(alert.owed, alert.withdrawal.purchase.amount.currency),
+        "reopened": alert.reopened,
+    }
+
+
+def _withdrawal_recipient(withdrawal: GiftCardWithdrawal) -> list[Recipient]:
+    return [
+        Recipient(
+            address=withdrawal.email,
+            language=_purchase_language(withdrawal.purchase),
+        )
+    ]
+
+
+def _sample_withdrawal(env: RenderEnv) -> GiftCardWithdrawal:
+    purchase = _sample_purchase(env)
+    purchase.id = 12
+    return GiftCardWithdrawal(
+        purchase=purchase,
+        full_name="Maria Papadopoulou",
+        email=env.recipient.address,
+        reason="Changed my mind.",
+        submitted_at=datetime(2030, 1, 2, 9, 0, tzinfo=UTC),
+        refunded_before=Decimal(0),
+        unused_at_submit=Decimal("50.00"),
+        card_was_active=True,
+    )
+
+
+def _sample_withdrawal_alert(env: RenderEnv) -> GiftCardWithdrawalAlert:
+    withdrawal = _sample_withdrawal(env)
+    return GiftCardWithdrawalAlert(
+        withdrawal, owed=withdrawal.unused_at_submit, reopened=False
+    )
+
+
 def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
     purchase = alert.purchase
     disputed = alert.disputed
@@ -185,6 +251,36 @@ customer_email(
     recipients=_card_recipient,
     required=False,
     gates=(_gift_cards,),
+)
+# Not gated on the gift cards feature: the right to withdraw, and the refund
+# it asks for, do not depend on whether the store still sells cards.
+customer_email(
+    "giftcard.withdrawal_received",
+    title=_("Gift card withdrawal received"),
+    description=_(
+        "The acknowledgement the law requires of a buyer's withdrawal from "
+        "a gift card purchase."
+    ),
+    area="gift_cards",
+    templates=f"{TEMPLATE_DIR}/gift_card_withdrawal_received",
+    subject=gettext_noop("[{site}] We received your withdrawal"),
+    build_context=_withdrawal,
+    sample=_sample_withdrawal,
+    recipients=_withdrawal_recipient,
+)
+staff_email(
+    "team.giftcard_withdrawal_received",
+    area="team",
+    title=_("Gift card withdrawal statement"),
+    description=_(
+        "Tells the store's staff that a buyer withdrew from a gift card "
+        "purchase, or that value came back to the card since, and what to "
+        "refund."
+    ),
+    templates=f"{TEMPLATE_DIR}/gift_card_withdrawal_alert",
+    subject=gettext_noop("[{site}] Gift card withdrawal: refund to make"),
+    build_context=_withdrawal_alert,
+    sample=_sample_withdrawal_alert,
 )
 staff_email(
     "ops.gift_card_reversal",

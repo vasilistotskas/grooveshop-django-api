@@ -41,6 +41,7 @@ from giftcard.models import (
     GiftCardPurchase,
     GiftCardTransaction,
 )
+from giftcard.withdrawals import GiftCardWithdrawalService
 from tenant.celery import dispatch_on_commit
 from tenant.enum import TenantMembershipRole
 from tenant.membership import (
@@ -548,6 +549,8 @@ class GiftCardService:
                 unrecovered += initial - balance
         purchase.unrecovered_amount = unrecovered
         purchase.save(update_fields=["status", "unrecovered_amount"])
+        # A withdrawal statement waiting for this money is answered by it.
+        GiftCardWithdrawalService.recheck(purchase.pk)
         if unrecovered > 0:
             cls._alert_unrecovered(purchase, unrecovered)
         return "processed"
@@ -683,6 +686,8 @@ class GiftCardService:
                     description=f"Refund of order #{order.id}",
                 )
                 cls._keep_refund_spendable(cards[card_id])
+                if (purchase_id := cards[card_id].purchase_id) is not None:
+                    GiftCardWithdrawalService.recheck_after_commit(purchase_id)
             return sum(shares.values(), Decimal(0))
 
     @staticmethod

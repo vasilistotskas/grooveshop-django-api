@@ -3,8 +3,13 @@ from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from giftcard.models import GiftCard, GiftCardTransaction
+from giftcard.models import (
+    GiftCard,
+    GiftCardTransaction,
+    GiftCardWithdrawal,
+)
 from giftcard.providers import DEFAULT_GIFT_CARD_PROVIDER
+from order.models.withdrawal import WITHDRAWAL_REASON_MAX_LENGTH
 from order.payments.payment import registered_provider_codes
 
 
@@ -171,5 +176,101 @@ class GiftCardSerializer(serializers.ModelSerializer[GiftCard]):
             "delivered_at",
             "transactions",
             "created_at",
+        )
+        read_only_fields = fields
+
+
+class GiftCardWithdrawalLookupSerializer(serializers.Serializer):
+    purchase_id = serializers.IntegerField(
+        min_value=1,
+        help_text=_("The gift card purchase number on the receipt."),
+    )
+    email = serializers.EmailField(
+        required=False,
+        max_length=255,
+        help_text=_(
+            "The buyer's email. Required unless the purchase's signed-in "
+            "buyer asks."
+        ),
+    )
+
+    def validate(self, attrs):
+        if "email" not in attrs and not self.context["is_authenticated"]:
+            raise serializers.ValidationError(
+                {"email": _("Give the email the gift card was bought with.")},
+                code="required",
+            )
+        return attrs
+
+
+class GiftCardWithdrawalOfferSerializer(serializers.Serializer):
+    """What a gift card purchase can still be withdrawn from
+    (``giftcard.withdrawals.Offer``)."""
+
+    deadline = serializers.DateField(
+        help_text=_("The last day a statement can be sent.")
+    )
+    amount = serializers.DecimalField(
+        source="purchase.amount.amount", max_digits=11, decimal_places=2
+    )
+    refund_amount = serializers.DecimalField(
+        source="refund",
+        max_digits=11,
+        decimal_places=2,
+        help_text=_("What would be refunded: the value not used."),
+    )
+    currency = serializers.CharField(
+        source="purchase.amount.currency.code", max_length=3
+    )
+
+
+class GiftCardWithdrawalCreateSerializer(GiftCardWithdrawalLookupSerializer):
+    key = serializers.UUIDField(
+        help_text=_(
+            "A key the client makes once for this statement. Sending the "
+            "same key again returns the statement it first recorded."
+        ),
+    )
+    full_name = serializers.CharField(max_length=255)
+    reason = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        default="",
+        max_length=WITHDRAWAL_REASON_MAX_LENGTH,
+        help_text=_("Optional: a reason is never required."),
+    )
+
+
+class GiftCardWithdrawalSerializer(serializers.ModelSerializer):
+    """A statement as its sender reads it: no staff note."""
+
+    purchase_id = serializers.IntegerField(read_only=True)
+    status_display = serializers.CharField(
+        source="get_status_display", read_only=True
+    )
+    refund_amount = serializers.DecimalField(
+        source="unused_at_submit",
+        max_digits=11,
+        decimal_places=2,
+        read_only=True,
+        help_text=_("The value not used when the statement was sent."),
+    )
+    currency = serializers.CharField(
+        source="purchase.amount.currency.code", read_only=True
+    )
+
+    class Meta:
+        model = GiftCardWithdrawal
+        fields = (
+            "id",
+            "purchase_id",
+            "full_name",
+            "email",
+            "reason",
+            "status",
+            "status_display",
+            "submitted_at",
+            "refund_amount",
+            "currency",
         )
         read_only_fields = fields

@@ -878,6 +878,10 @@ msgstr "Η ανάλυση δείχνει τις πωλήσεις πριν από
 msgid "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 msgstr "Η ανάλυση δείχνει μόνο τα προϊόντα, πριν τις επιστροφές, με τις μεγαλύτερες ομάδες πρώτες. Το κέρδος και το περιθώριο αφορούν τις πωλήσεις που έχουν τιμή κόστους. Οι προμήθειες πληρωμών και τα έξοδα ανήκουν στο κατάστημα, όχι σε ένα προϊόν ή μια παραγγελία. Η εξαγωγή απαριθμεί κάθε ομάδα, περίοδο προς περίοδο."
 
+#, python-format
+msgid "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
+msgstr "Ένας αγοραστής υπαναχώρησε από την αγορά δωροκάρτας με αριθμό %(number)s. Η κάρτα δεσμεύτηκε."
+
 msgid "A charge that does not match its order: decide it"
 msgstr "Χρέωση που δεν ταιριάζει με την παραγγελία της: αποφασίστε"
 
@@ -7156,6 +7160,12 @@ msgstr "Για επιστροφή που δεν αφορά γραμμή της �
 msgid "For a statement that does not count, for example one sent after the period or for goods that cannot be returned."
 msgstr "Για δήλωση που δεν ισχύει, για παράδειγμα επειδή στάλθηκε εκτός προθεσμίας ή αφορά προϊόντα που δεν επιστρέφονται."
 
+msgid "For a statement that does not count. The card can be used again."
+msgstr "Για δήλωση που δεν ισχύει. Η κάρτα μπορεί να χρησιμοποιηθεί ξανά."
+
+msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. A refund in the provider's dashboard closes the statement by itself."
+msgstr "Για χρήματα που επιστράφηκαν εκτός του παρόχου πληρωμών. Δεν πληρώνει τίποτα και μηδενίζει την κάρτα. Μια επιστροφή χρημάτων από τον πίνακα του παρόχου κλείνει τη δήλωση από μόνη της."
+
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "Για ειδοποιήσεις price_drop: ενεργοποιείται όταν η τιμή του προϊόντος πέσει στο ή κάτω από αυτή την τιμή. Αγνοείται για ειδοποιήσεις επαναδιαθεσιμότητας."
 
@@ -7705,6 +7715,18 @@ msgstr "Η αξία της δωροκάρτας πρέπει να είναι θ�
 msgid "Gift card whose payment was reversed or disputed"
 msgstr "Δωροκάρτα της οποίας η πληρωμή ανατράπηκε ή αμφισβητήθηκε"
 
+msgid "Gift card withdrawal"
+msgstr "Υπαναχώρηση από δωροκάρτα"
+
+msgid "Gift card withdrawal received"
+msgstr "Λήψη υπαναχώρησης από δωροκάρτα"
+
+msgid "Gift card withdrawal statement"
+msgstr "Δήλωση υπαναχώρησης από δωροκάρτα"
+
+msgid "Gift card withdrawals"
+msgstr "Υπαναχωρήσεις από δωροκάρτες"
+
 #, python-brace-format
 msgid "Gift card {amount}"
 msgstr "Δωροκάρτα {amount}"
@@ -7744,6 +7766,9 @@ msgstr "Δώστε από 1 έως %(max)d ID προϊόντων, το καθέ�
 
 msgid "Give the bank's transaction reference for the transfer."
 msgstr "Δώστε τον αριθμό συναλλαγής της τράπεζας για τη μεταφορά."
+
+msgid "Give the email the gift card was bought with."
+msgstr "Δώστε το email με το οποίο αγοράστηκε η δωροκάρτα."
 
 msgid "Give the email the order was placed with."
 msgstr "Δώστε το email με το οποίο έγινε η παραγγελία."
@@ -8856,6 +8881,9 @@ msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συ�
 msgid "Kept from the assistant"
 msgstr "Από τον βοηθό"
 
+msgid "Kept on the statement for your team. The buyer is not emailed: tell them yourself."
+msgstr "Αποθηκεύεται στη δήλωση για την ομάδα σας. Δεν στέλνεται email στον αγοραστή: ενημερώστε τον εσείς."
+
 msgid "Kept on the statement for your team. The customer is not emailed: tell them yourself."
 msgstr "Αποθηκεύεται στη δήλωση για την ομάδα σας. Δεν στέλνεται email στον πελάτη: ενημερώστε τον εσείς."
 
@@ -9951,6 +9979,9 @@ msgstr "Έλεγχος"
 msgid "Money ACS paid out that no shipment explains"
 msgstr "Χρήματα που απέδωσε η ACS και καμία αποστολή δεν εξηγεί"
 
+msgid "Money was already refunded for this statement, so it cannot be rejected."
+msgstr "Έχουν ήδη επιστραφεί χρήματα για αυτή τη δήλωση, οπότε δεν μπορεί να απορριφθεί."
+
 msgid "Month"
 msgstr "Μήνας"
 
@@ -10363,6 +10394,9 @@ msgstr "Κανένα email δεν ταιριάζει."
 
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "Δεν απέμεινε υπόλοιπο δωροκάρτας ή πόντοι Loyalty προς επιστροφή για αυτή την παραγγελία."
+
+msgid "No gift card purchase with these details can be withdrawn from."
+msgstr "Δεν υπάρχει αγορά δωροκάρτας με αυτά τα στοιχεία από την οποία μπορεί να γίνει υπαναχώρηση."
 
 msgid "No icon"
 msgstr "Χωρίς εικονίδιο"
@@ -12981,6 +13015,9 @@ msgstr "Αγορά"
 msgid "Purchase not found."
 msgstr "Η αγορά δεν βρέθηκε."
 
+msgid "Purchase number"
+msgstr "Αριθμός αγοράς"
+
 msgid "Purchase time"
 msgstr "Ώρα αγοράς"
 
@@ -13547,6 +13584,9 @@ msgstr "Πίστωση επιστροφής"
 msgid "Refund failed for order #%(order_id)s"
 msgstr "Αποτυχία επιστροφής χρημάτων για την παραγγελία #%(order_id)s"
 
+msgid "Refund it in your payment provider's dashboard. The statement closes once the refund arrives."
+msgstr "Κάντε την επιστροφή χρημάτων από τον πίνακα του παρόχου πληρωμών σας. Η δήλωση κλείνει μόλις φτάσει η επιστροφή."
+
 #, python-format
 msgid "Refund or reconcile the payment in the %(provider)s dashboard."
 msgstr "Επιστρέψτε ή τακτοποιήστε την πληρωμή από τον πίνακα του %(provider)s."
@@ -13593,8 +13633,14 @@ msgstr "Επιστραφέν ποσό"
 msgid "Refunded Quantity"
 msgstr "Επιστραφείσα ποσότητα"
 
+msgid "Refunded before the statement"
+msgstr "Επιστροφές πριν από τη δήλωση"
+
 msgid "Refunded by"
 msgstr "Επιστροφή χρημάτων από"
+
+msgid "Refunded by the provider"
+msgstr "Επιστράφηκαν από τον πάροχο"
 
 msgid "Refunded charge"
 msgstr "Επιστραφείσα χρέωση"
@@ -14713,6 +14759,9 @@ msgstr "Αποστολή δοκιμής στις διευθύνσεις ειδο
 msgid "Send a test to your alert addresses"
 msgstr "Αποστολή δοκιμής στις διευθύνσεις ειδοποιήσεών σας"
 
+msgid "Send a withdrawal statement for a gift card purchase. The card is blocked at once and the buyer is emailed an acknowledgement."
+msgstr "Στείλτε δήλωση υπαναχώρησης για μια αγορά δωροκάρτας. Η κάρτα δεσμεύεται αμέσως και ο αγοραστής λαμβάνει με email επιβεβαίωση."
+
 msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 msgstr "Αποστολή δήλωσης υπαναχώρησης: για παραγγελία επισκέπτη με τον αριθμό παραγγελίας και το email, για παραγγελία λογαριασμού από τον συνδεδεμένο κάτοχό της μόνο με τον αριθμό παραγγελίας. Η δήλωση είναι οριστική: στέλνεται email επιβεβαίωσης με το περιεχόμενο και την ώρα της."
 
@@ -14989,6 +15038,9 @@ msgstr "Ορίζεται από το agent gateway: το αναγνωριστι�
 
 msgid "Set on a refund or a chargeback: the charge it took money from."
 msgstr "Ορίζεται σε επιστροφή ή chargeback: η χρέωση από την οποία αφαιρέθηκαν χρήματα."
+
+msgid "Set on the entry that empties a card whose withdrawal was refunded: it is not value the card was used for."
+msgstr "Συμπληρώνεται στην εγγραφή που μηδενίζει κάρτα της οποίας η υπαναχώρηση αποπληρώθηκε: δεν είναι αξία για την οποία χρησιμοποιήθηκε η κάρτα."
 
 msgid "Set the AI provider, model and API key together, or leave all three empty to disable AI features."
 msgstr "Ορίστε μαζί τον πάροχο AI, το μοντέλο και το κλειδί API, ή αφήστε και τα τρία κενά για να απενεργοποιήσετε τις λειτουργίες AI."
@@ -15619,6 +15671,9 @@ msgstr "Παραμονή σε σύνδεση μέχρι να την αποσυν
 msgid "Step %(current)s of %(total)s"
 msgstr "Βήμα %(current)s από %(total)s"
 
+msgid "Still to refund"
+msgstr "Απομένουν προς επιστροφή"
+
 msgid "Stock"
 msgstr "Απόθεμα"
 
@@ -16215,6 +16270,9 @@ msgstr "Ενημερώνει τους ιδιοκτήτες του καταστή
 msgid "Tells the store's staff that ACS paid COD money that could not be tied to an order."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι το ACS απέδωσε χρήματα αντικαταβολής που δεν μπόρεσαν να συνδεθούν με παραγγελία."
 
+msgid "Tells the store's staff that a buyer withdrew from a gift card purchase, or that value came back to the card since, and what to refund."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι ένας αγοραστής υπαναχώρησε από αγορά δωροκάρτας ή ότι επέστρεψε αξία στην κάρτα έκτοτε, και τι πρέπει να επιστραφεί."
+
 msgid "Tells the store's staff that a carrier refused to create the shipment of an order, and what to do next."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι ένας μεταφορέας αρνήθηκε να δημιουργήσει την αποστολή μιας παραγγελίας και ποιο είναι το επόμενο βήμα."
 
@@ -16530,6 +16588,9 @@ msgstr "Το ``cartDigest`` του ``POST /cart/quote`` που είδε ο αγ�
 msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 msgstr "Το aade-user-id του λογαριασμού προγραμματιστή myDATA του καταστήματος στο TAXISnet. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το myDATA."
 
+msgid "The acknowledgement the law requires of a buyer's withdrawal from a gift card purchase."
+msgstr "Η επιβεβαίωση που απαιτεί ο νόμος για την υπαναχώρηση ενός αγοραστή από αγορά δωροκάρτας."
+
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "Η επιβεβαίωση της υπαναχώρησης που απαιτεί ο νόμος: από τι υπαναχώρησε ο πελάτης και πότε."
 
@@ -16566,8 +16627,14 @@ msgstr "Ο αγοραστής αποδέχεται τους όρους χρήσ�
 msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
 msgstr "Ο αγοραστής αρνείται τα email marketing που το κατάστημα μπορεί να στέλνει στους πελάτες του χωρίς να ρωτήσει πρώτα (υπενθύμιση κριτικής, υπενθύμιση ολοκλήρωσης αγοράς). Καταγράφεται για τη διεύθυνση email της παραγγελίας. Ένα newsletter που έχει επιβεβαιώσει συνεχίζεται. Με false ή χωρίς τιμή δεν αλλάζει τίποτα: δεν αίρεται προηγούμενη άρνηση."
 
+msgid "The buyer's email. Required unless the purchase's signed-in buyer asks."
+msgstr "Το email του αγοραστή. Απαιτείται, εκτός αν ρωτά ο συνδεδεμένος αγοραστής."
+
 msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 msgstr "Τα προσωπικά στοιχεία του αγοραστή σε αυτή την παραγγελία διαγράφηκαν, γι' αυτό οι δηλώσεις της δεν δέχονται πλέον σημείωση."
+
+msgid "The buyer's personal data was erased, so the statement can no longer take a note."
+msgstr "Τα προσωπικά δεδομένα του αγοραστή διαγράφηκαν, οπότε η δήλωση δεν δέχεται πλέον σημείωση."
 
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθεί για πληρωμή. Το υπόλοιπό της διατηρείται."
@@ -16857,11 +16924,18 @@ msgstr "Ο φίλος δεν έχει επιβεβαιωμένη διεύθυν�
 msgid "The friend's first completed order."
 msgstr "Η πρώτη ολοκληρωμένη παραγγελία του φίλου."
 
+#, python-format
+msgid "The gift card can no longer be used. We refund the value that was not used, which is %(unused)s, to the payment method you used."
+msgstr "Η δωροκάρτα δεν μπορεί πλέον να χρησιμοποιηθεί. Σας επιστρέφουμε την αξία που δεν χρησιμοποιήθηκε, δηλαδή %(unused)s, με το μέσο πληρωμής που χρησιμοποιήσατε."
+
 msgid "The gift card cannot be used."
 msgstr "Η δωροκάρτα δεν μπορεί να χρησιμοποιηθεί."
 
 msgid "The gift card has been emailed to the recipient."
 msgstr "Η δωροκάρτα στάλθηκε με email στον παραλήπτη."
+
+msgid "The gift card purchase number on the receipt."
+msgstr "Ο αριθμός της αγοράς δωροκάρτας στην επιβεβαίωση."
 
 msgid "The gift for this code is not available right now"
 msgstr "Το δώρο αυτού του κωδικού δεν είναι διαθέσιμο αυτή τη στιγμή"
@@ -16950,8 +17024,14 @@ msgstr "Η γλώσσα στην οποία συμφώνησε ο επισκέπ
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "Η γλώσσα στην οποία έκανε εγγραφή ο επισκέπτης, και στην οποία γράφεται το email ειδοποίησής του. Κενό σημαίνει η γλώσσα του καταστήματος."
 
+msgid "The last day a statement can be sent."
+msgstr "Η τελευταία ημέρα που μπορεί να σταλεί δήλωση."
+
 msgid "The last day a statement can be sent. Empty while the order has not been delivered."
 msgstr "Η τελευταία ημέρα αποστολής δήλωσης. Κενό όσο η παραγγελία δεν έχει παραδοθεί."
+
+msgid "The last day to withdraw from a gift card purchase and what would be refunded, opened by its number and the buyer's email, or by its signed-in buyer. Everything that opens nothing answers the same 404."
+msgstr "Η τελευταία ημέρα υπαναχώρησης από μια αγορά δωροκάρτας και τι θα επιστρεφόταν, με τον αριθμό της και το email του αγοραστή ή από τον συνδεδεμένο αγοραστή της. Ό,τι δεν ανοίγει τίποτα απαντά με το ίδιο 404."
 
 msgid "The last digit of this GTIN does not match the others."
 msgstr "Το τελευταίο ψηφίο αυτού του GTIN δεν ταιριάζει με τα υπόλοιπα."
@@ -17715,6 +17795,9 @@ msgstr "Η αξία με την οποία κρίνεται κάθε όριο «
 msgid "The value free shipping and a free payment fee are judged on: the products after promotion and coupon discounts, excluding shipping and fees. Compare a free-above threshold with this, never with total_price."
 msgstr "Η αξία με την οποία κρίνονται τα δωρεάν μεταφορικά και το δωρεάν τέλος πληρωμής: τα προϊόντα μετά τις εκπτώσεις προωθήσεων και κουπονιών, χωρίς μεταφορικά και τέλη. Συγκρίνετε ένα όριο «δωρεάν πάνω από» με αυτήν, ποτέ με το total_price."
 
+msgid "The value not used when the statement was sent."
+msgstr "Η αξία που δεν είχε χρησιμοποιηθεί όταν στάλθηκε η δήλωση."
+
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "Η κρίση για κάθε κωδικό κουπονιού που είναι συνδεδεμένος με το καλάθι, όπως την αποφάσισαν οι προωθήσεις αυτής της προσφοράς τιμής."
 
@@ -17911,6 +17994,10 @@ msgstr "Αυτός ο σύνδεσμος επιβεβαίωσης έχει λή�
 
 msgid "This confirmation link has expired. Please subscribe again to get a new one."
 msgstr "Αυτός ο σύνδεσμος επιβεβαίωσης έχει λήξει. Κάντε ξανά εγγραφή για να λάβετε νέο σύνδεσμο."
+
+#, python-format
+msgid "This confirms that we received your statement that you withdraw from gift card purchase number %(number)s. Please keep this email."
+msgstr "Επιβεβαιώνουμε ότι λάβαμε τη δήλωσή σας ότι υπαναχωρείτε από την αγορά δωροκάρτας με αριθμό %(number)s. Παρακαλούμε φυλάξτε αυτό το email."
 
 #, python-format
 msgid "This confirms that we received your statement that you withdraw from the items below of order #%(order_id)s. Please keep this email."
@@ -18143,6 +18230,9 @@ msgstr "Αυτό το token προσωπικού δεν παρέχει πρόσ�
 msgid "This staff token is for the page builder only."
 msgstr "Αυτό το διακριτικό προσωπικού ισχύει μόνο για το Page Builder."
 
+msgid "This statement is already closed."
+msgstr "Αυτή η δήλωση έχει ήδη κλείσει."
+
 msgid "This status means"
 msgstr "Αυτή η κατάσταση σημαίνει"
 
@@ -18347,6 +18437,9 @@ msgstr "Για να τηρήσετε την προθεσμία υπαναχώρ�
 
 msgid "To product"
 msgstr "Προς προϊόν"
+
+msgid "To refund"
+msgstr "Προς επιστροφή"
 
 #, python-format
 msgid "To renew, reply to this email or contact us at %(email)s. As soon as the renewal is recorded, everything continues as normal."
@@ -18857,6 +18950,15 @@ msgstr "Μη χρησιμοποιημένες ετικέτες"
 msgid "Unused answer for shipment"
 msgstr "Αχρησιμοποίητη απάντηση για την αποστολή"
 
+msgid "Unused value"
+msgstr "Αξία που δεν χρησιμοποιήθηκε"
+
+msgid "Unused value at the statement"
+msgstr "Αχρησιμοποίητη αξία κατά τη δήλωση"
+
+msgid "Unused value refunded"
+msgstr "Αχρησιμοποίητη αξία που επιστράφηκε"
+
 #, python-format
 msgid "Update %(name)s information. Requires authentication."
 msgstr "Ενημέρωση πληροφοριών %(name)s. Απαιτεί ταυτοποίηση."
@@ -19217,6 +19319,10 @@ msgstr "Τιμή (URL)"
 
 msgid "Value Information"
 msgstr "Πληροφορίες Τιμής"
+
+#, python-format
+msgid "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
+msgstr "Επέστρεψε αξία στη δωροκάρτα της αγοράς με αριθμό %(number)s από την οποία έγινε υπαναχώρηση, οπότε απομένει και άλλο ποσό προς επιστροφή."
 
 msgid "Values"
 msgstr "Τιμές"
@@ -19643,6 +19749,9 @@ msgstr "Τι Σημαίνει Αυτό"
 msgid "What You'll Receive"
 msgstr "Τι θα λαμβάνετε"
 
+msgid "What a gift card purchase can be withdrawn from"
+msgstr "Τι μπορεί να υπαναχωρηθεί από μια αγορά δωροκάρτας"
+
 msgid "What a person decided for this store in this run, as the decisions file stated it."
 msgstr "Τι αποφάσισε ένας άνθρωπος για αυτό το κατάστημα σε αυτή την εκτέλεση, όπως το έγραφε το αρχείο αποφάσεων."
 
@@ -19744,6 +19853,9 @@ msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλ
 
 msgid "What to do"
 msgstr "Τι να κάνετε"
+
+msgid "What would be refunded: the value not used."
+msgstr "Τι θα επιστρεφόταν: η αξία που δεν χρησιμοποιήθηκε."
 
 msgid "What's New Entries"
 msgstr "Καταχωρήσεις «Τι νέο υπάρχει»"
@@ -19955,6 +20067,9 @@ msgstr "Αν η εφαρμογή αυτού του κωδικού θα μηδέ�
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email"
 
+msgid "Whether the card was active when it was blocked."
+msgstr "Αν η κάρτα ήταν ενεργή όταν δεσμεύτηκε."
+
 msgid "Whether the code is reserved for this customer (assigned to their account or email) rather than offered to everyone."
 msgstr "Αν ο κωδικός είναι δεσμευμένος για αυτόν τον πελάτη (αντιστοιχισμένος στον λογαριασμό ή το email του) αντί να προσφέρεται σε όλους."
 
@@ -20108,6 +20223,9 @@ msgstr "Με τη συγκατάθεσή σας: τις σελίδες που π
 msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
 msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας."
 
+msgid "Withdraw from a gift card purchase"
+msgstr "Υπαναχώρηση από αγορά δωροκάρτας"
+
 msgid "Withdraw from an order"
 msgstr "Υπαναχώρηση από παραγγελία"
 
@@ -20116,6 +20234,10 @@ msgstr "Ανάκληση της συγκατάθεσης"
 
 msgid "Withdrawal"
 msgstr "Υπαναχώρηση"
+
+#, python-format
+msgid "Withdrawal %(id)s of gift card purchase %(purchase)s"
+msgstr "Υπαναχώρηση %(id)s της αγοράς δωροκάρτας %(purchase)s"
 
 #, python-format
 msgid "Withdrawal %(id)s of order %(order)s"
@@ -20788,6 +20910,10 @@ msgid "[{site}] Confirm your alert for {name}"
 msgstr "[{site}] Επιβεβαιώστε την ειδοποίησή σας για το {name}"
 
 #, python-brace-format
+msgid "[{site}] Gift card withdrawal: refund to make"
+msgstr "[{site}] Υπαναχώρηση από δωροκάρτα: απαιτείται επιστροφή χρημάτων"
+
+#, python-brace-format
 msgid "[{site}] Low stock alert — {n} product(s)"
 msgstr "[{site}] Ειδοποίηση χαμηλού αποθέματος — {n} προϊόν(τα)"
 
@@ -20830,6 +20956,10 @@ msgstr "[{site}] Στάδιο χρέωσης καταστήματος {stage}: {
 #, python-brace-format
 msgid "[{site}] Update on your business account application"
 msgstr "[{site}] Ενημέρωση για την αίτηση εταιρικού λογαριασμού"
+
+#, python-brace-format
+msgid "[{site}] We received your withdrawal"
+msgstr "[{site}] Λάβαμε την υπαναχώρησή σας"
 
 #, python-brace-format
 msgid "[{site}] You received a gift card!"

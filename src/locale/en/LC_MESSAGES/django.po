@@ -873,6 +873,10 @@ msgstr "A breakdown shows sales before returns, biggest first. For a product or 
 msgid "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 msgstr "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 
+#, python-format
+msgid "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
+msgstr "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
+
 msgid "A charge that does not match its order: decide it"
 msgstr "A charge that does not match its order: decide it"
 
@@ -7151,6 +7155,12 @@ msgstr "For a refund that is no line of the order. Up to %(refundable)s can stil
 msgid "For a statement that does not count, for example one sent after the period or for goods that cannot be returned."
 msgstr "For a statement that does not count, for example one sent after the period or for goods that cannot be returned."
 
+msgid "For a statement that does not count. The card can be used again."
+msgstr "For a statement that does not count. The card can be used again."
+
+msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. A refund in the provider's dashboard closes the statement by itself."
+msgstr "For money paid back outside your payment provider. Pays nothing, and empties the card. A refund in the provider's dashboard closes the statement by itself."
+
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 
@@ -7698,6 +7708,18 @@ msgstr "Gift card value must be positive."
 msgid "Gift card whose payment was reversed or disputed"
 msgstr "Gift card whose payment was reversed or disputed"
 
+msgid "Gift card withdrawal"
+msgstr "Gift card withdrawal"
+
+msgid "Gift card withdrawal received"
+msgstr "Gift card withdrawal received"
+
+msgid "Gift card withdrawal statement"
+msgstr "Gift card withdrawal statement"
+
+msgid "Gift card withdrawals"
+msgstr "Gift card withdrawals"
+
 #, python-brace-format
 msgid "Gift card {amount}"
 msgstr "Gift card {amount}"
@@ -7737,6 +7759,9 @@ msgstr "Give from 1 to %(max)d product IDs, each a positive integer."
 
 msgid "Give the bank's transaction reference for the transfer."
 msgstr "Give the bank's transaction reference for the transfer."
+
+msgid "Give the email the gift card was bought with."
+msgstr "Give the email the gift card was bought with."
 
 msgid "Give the email the order was placed with."
 msgstr "Give the email the order was placed with."
@@ -8847,6 +8872,9 @@ msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total
 msgid "Kept from the assistant"
 msgstr "Kept from the assistant"
 
+msgid "Kept on the statement for your team. The buyer is not emailed: tell them yourself."
+msgstr "Kept on the statement for your team. The buyer is not emailed: tell them yourself."
+
 msgid "Kept on the statement for your team. The customer is not emailed: tell them yourself."
 msgstr "Kept on the statement for your team. The customer is not emailed: tell them yourself."
 
@@ -9942,6 +9970,9 @@ msgstr "Moderation"
 msgid "Money ACS paid out that no shipment explains"
 msgstr "Money ACS paid out that no shipment explains"
 
+msgid "Money was already refunded for this statement, so it cannot be rejected."
+msgstr "Money was already refunded for this statement, so it cannot be rejected."
+
 msgid "Month"
 msgstr "Month"
 
@@ -10355,6 +10386,9 @@ msgstr "No email matches."
 
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "No gift card credit or loyalty points were left to return for this order."
+
+msgid "No gift card purchase with these details can be withdrawn from."
+msgstr "No gift card purchase with these details can be withdrawn from."
 
 msgid "No icon"
 msgstr "No icon"
@@ -12972,6 +13006,9 @@ msgstr "Purchase"
 msgid "Purchase not found."
 msgstr "Purchase not found."
 
+msgid "Purchase number"
+msgstr "Purchase number"
+
 msgid "Purchase time"
 msgstr "Purchase time"
 
@@ -13538,6 +13575,9 @@ msgstr "Refund credit"
 msgid "Refund failed for order #%(order_id)s"
 msgstr "Refund failed for order #%(order_id)s"
 
+msgid "Refund it in your payment provider's dashboard. The statement closes once the refund arrives."
+msgstr "Refund it in your payment provider's dashboard. The statement closes once the refund arrives."
+
 #, python-format
 msgid "Refund or reconcile the payment in the %(provider)s dashboard."
 msgstr "Refund or reconcile the payment in the %(provider)s dashboard."
@@ -13584,8 +13624,14 @@ msgstr "Refunded Amount"
 msgid "Refunded Quantity"
 msgstr "Refunded Quantity"
 
+msgid "Refunded before the statement"
+msgstr "Refunded before the statement"
+
 msgid "Refunded by"
 msgstr "Refunded by"
+
+msgid "Refunded by the provider"
+msgstr "Refunded by the provider"
 
 msgid "Refunded charge"
 msgstr "Refunded charge"
@@ -14705,6 +14751,9 @@ msgstr "Send a test to the alert addresses"
 msgid "Send a test to your alert addresses"
 msgstr "Send a test to your alert addresses"
 
+msgid "Send a withdrawal statement for a gift card purchase. The card is blocked at once and the buyer is emailed an acknowledgement."
+msgstr "Send a withdrawal statement for a gift card purchase. The card is blocked at once and the buyer is emailed an acknowledgement."
+
 msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 msgstr "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 
@@ -14981,6 +15030,9 @@ msgstr "Set by the agent gateway: the id of its checkout. A checkout places one 
 
 msgid "Set on a refund or a chargeback: the charge it took money from."
 msgstr "Set on a refund or a chargeback: the charge it took money from."
+
+msgid "Set on the entry that empties a card whose withdrawal was refunded: it is not value the card was used for."
+msgstr "Set on the entry that empties a card whose withdrawal was refunded: it is not value the card was used for."
 
 msgid "Set the AI provider, model and API key together, or leave all three empty to disable AI features."
 msgstr "Set the AI provider, model and API key together, or leave all three empty to disable AI features."
@@ -15611,6 +15663,9 @@ msgstr "Stay connected until you disconnect"
 msgid "Step %(current)s of %(total)s"
 msgstr "Step %(current)s of %(total)s"
 
+msgid "Still to refund"
+msgstr "Still to refund"
+
 msgid "Stock"
 msgstr "Stock"
 
@@ -16212,6 +16267,9 @@ msgstr "Tells the store's owners, at their own account addresses, that an addres
 msgid "Tells the store's staff that ACS paid COD money that could not be tied to an order."
 msgstr "Tells the store's staff that ACS paid COD money that could not be tied to an order."
 
+msgid "Tells the store's staff that a buyer withdrew from a gift card purchase, or that value came back to the card since, and what to refund."
+msgstr "Tells the store's staff that a buyer withdrew from a gift card purchase, or that value came back to the card since, and what to refund."
+
 msgid "Tells the store's staff that a carrier refused to create the shipment of an order, and what to do next."
 msgstr "Tells the store's staff that a carrier refused to create the shipment of an order, and what to do next."
 
@@ -16527,6 +16585,9 @@ msgstr "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The 
 msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 msgstr "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 
+msgid "The acknowledgement the law requires of a buyer's withdrawal from a gift card purchase."
+msgstr "The acknowledgement the law requires of a buyer's withdrawal from a gift card purchase."
+
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 
@@ -16563,8 +16624,14 @@ msgstr "The buyer accepts the store's terms of use and privacy policy. Must be t
 msgid "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
 msgstr "The buyer refuses the marketing email the store may send to its customers without asking first (a review request, a checkout reminder). Recorded for the order's email address. A newsletter they confirmed goes on. false, or no value, changes nothing: it does not lift an earlier refusal."
 
+msgid "The buyer's email. Required unless the purchase's signed-in buyer asks."
+msgstr "The buyer's email. Required unless the purchase's signed-in buyer asks."
+
 msgid "The buyer's personal data on this order was erased, so its statements can no longer take a note."
 msgstr "The buyer's personal data on this order was erased, so its statements can no longer take a note."
+
+msgid "The buyer's personal data was erased, so the statement can no longer take a note."
+msgstr "The buyer's personal data was erased, so the statement can no longer take a note."
 
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "The card can no longer be used to pay. Its balance is kept."
@@ -16854,11 +16921,18 @@ msgstr "The friend has no verified email address"
 msgid "The friend's first completed order."
 msgstr "The friend's first completed order."
 
+#, python-format
+msgid "The gift card can no longer be used. We refund the value that was not used, which is %(unused)s, to the payment method you used."
+msgstr "The gift card can no longer be used. We refund the value that was not used, which is %(unused)s, to the payment method you used."
+
 msgid "The gift card cannot be used."
 msgstr "The gift card cannot be used."
 
 msgid "The gift card has been emailed to the recipient."
 msgstr "The gift card has been emailed to the recipient."
+
+msgid "The gift card purchase number on the receipt."
+msgstr "The gift card purchase number on the receipt."
 
 msgid "The gift for this code is not available right now"
 msgstr "The gift for this code is not available right now"
@@ -16947,8 +17021,14 @@ msgstr "The language the guest agreed in; the email uses it."
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 
+msgid "The last day a statement can be sent."
+msgstr "The last day a statement can be sent."
+
 msgid "The last day a statement can be sent. Empty while the order has not been delivered."
 msgstr "The last day a statement can be sent. Empty while the order has not been delivered."
+
+msgid "The last day to withdraw from a gift card purchase and what would be refunded, opened by its number and the buyer's email, or by its signed-in buyer. Everything that opens nothing answers the same 404."
+msgstr "The last day to withdraw from a gift card purchase and what would be refunded, opened by its number and the buyer's email, or by its signed-in buyer. Everything that opens nothing answers the same 404."
 
 msgid "The last digit of this GTIN does not match the others."
 msgstr "The last digit of this GTIN does not match the others."
@@ -17712,6 +17792,9 @@ msgstr "The value every free-above threshold is judged on: the products after di
 msgid "The value free shipping and a free payment fee are judged on: the products after promotion and coupon discounts, excluding shipping and fees. Compare a free-above threshold with this, never with total_price."
 msgstr "The value free shipping and a free payment fee are judged on: the products after promotion and coupon discounts, excluding shipping and fees. Compare a free-above threshold with this, never with total_price."
 
+msgid "The value not used when the statement was sent."
+msgstr "The value not used when the statement was sent."
+
 msgid "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 msgstr "The verdict on each coupon code attached to the cart, as the promotions in this quote decided it."
 
@@ -17908,6 +17991,10 @@ msgstr "This confirmation link has expired. Please ask for the alert again to ge
 
 msgid "This confirmation link has expired. Please subscribe again to get a new one."
 msgstr "This confirmation link has expired. Please subscribe again to get a new one."
+
+#, python-format
+msgid "This confirms that we received your statement that you withdraw from gift card purchase number %(number)s. Please keep this email."
+msgstr "This confirms that we received your statement that you withdraw from gift card purchase number %(number)s. Please keep this email."
 
 #, python-format
 msgid "This confirms that we received your statement that you withdraw from the items below of order #%(order_id)s. Please keep this email."
@@ -18140,6 +18227,9 @@ msgstr "This staff token grants no access to this store."
 msgid "This staff token is for the page builder only."
 msgstr "This staff token is for the page builder only."
 
+msgid "This statement is already closed."
+msgstr "This statement is already closed."
+
 msgid "This status means"
 msgstr "This status means"
 
@@ -18344,6 +18434,9 @@ msgstr "To meet the withdrawal deadline, it is sufficient for you to send your c
 
 msgid "To product"
 msgstr "To product"
+
+msgid "To refund"
+msgstr "To refund"
 
 #, python-format
 msgid "To renew, reply to this email or contact us at %(email)s. As soon as the renewal is recorded, everything continues as normal."
@@ -18854,6 +18947,15 @@ msgstr "Unused Tags"
 msgid "Unused answer for shipment"
 msgstr "Unused answer for shipment"
 
+msgid "Unused value"
+msgstr "Unused value"
+
+msgid "Unused value at the statement"
+msgstr "Unused value at the statement"
+
+msgid "Unused value refunded"
+msgstr "Unused value refunded"
+
 #, python-format
 msgid "Update %(name)s information. Requires authentication."
 msgstr "Update %(name)s information. Requires authentication."
@@ -19214,6 +19316,10 @@ msgstr "Value (URL)"
 
 msgid "Value Information"
 msgstr "Value Information"
+
+#, python-format
+msgid "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
+msgstr "Value came back to the gift card of withdrawn purchase number %(number)s, so there is more to refund."
 
 msgid "Values"
 msgstr "Values"
@@ -19640,6 +19746,9 @@ msgstr "What This Means"
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
 
+msgid "What a gift card purchase can be withdrawn from"
+msgstr "What a gift card purchase can be withdrawn from"
+
 msgid "What a person decided for this store in this run, as the decisions file stated it."
 msgstr "What a person decided for this store in this run, as the decisions file stated it."
 
@@ -19741,6 +19850,9 @@ msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ..
 
 msgid "What to do"
 msgstr "What to do"
+
+msgid "What would be refunded: the value not used."
+msgstr "What would be refunded: the value not used."
 
 msgid "What's New Entries"
 msgstr "What's New Entries"
@@ -19952,6 +20064,9 @@ msgstr "Whether applying this code would waive the shipping cost. False when an 
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Whether subscription to this topic requires email confirmation"
 
+msgid "Whether the card was active when it was blocked."
+msgstr "Whether the card was active when it was blocked."
+
 msgid "Whether the code is reserved for this customer (assigned to their account or email) rather than offered to everyone."
 msgstr "Whether the code is reserved for this customer (assigned to their account or email) rather than offered to everyone."
 
@@ -20105,6 +20220,9 @@ msgstr "With your consent: the pages you view, an identifier of your device and,
 msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
 msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
 
+msgid "Withdraw from a gift card purchase"
+msgstr "Withdraw from a gift card purchase"
+
 msgid "Withdraw from an order"
 msgstr "Withdraw from an order"
 
@@ -20113,6 +20231,10 @@ msgstr "Withdraw the consent"
 
 msgid "Withdrawal"
 msgstr "Withdrawal"
+
+#, python-format
+msgid "Withdrawal %(id)s of gift card purchase %(purchase)s"
+msgstr "Withdrawal %(id)s of gift card purchase %(purchase)s"
 
 #, python-format
 msgid "Withdrawal %(id)s of order %(order)s"
@@ -20785,6 +20907,10 @@ msgid "[{site}] Confirm your alert for {name}"
 msgstr "[{site}] Confirm your alert for {name}"
 
 #, python-brace-format
+msgid "[{site}] Gift card withdrawal: refund to make"
+msgstr "[{site}] Gift card withdrawal: refund to make"
+
+#, python-brace-format
 msgid "[{site}] Low stock alert — {n} product(s)"
 msgstr "[{site}] Low stock alert — {n} product(s)"
 
@@ -20827,6 +20953,10 @@ msgstr "[{site}] Tenant billing stage {stage}: {schema}"
 #, python-brace-format
 msgid "[{site}] Update on your business account application"
 msgstr "[{site}] Update on your business account application"
+
+#, python-brace-format
+msgid "[{site}] We received your withdrawal"
+msgstr "[{site}] We received your withdrawal"
 
 #, python-brace-format
 msgid "[{site}] You received a gift card!"

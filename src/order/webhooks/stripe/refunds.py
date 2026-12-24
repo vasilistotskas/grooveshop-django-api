@@ -8,6 +8,7 @@ from djstripe.models import Event
 
 from emails import send
 from giftcard.services import GiftCardService
+from giftcard.withdrawals import GiftCardWithdrawalService
 from order.emails.ops import RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
@@ -71,6 +72,8 @@ def handle_stripe_charge_refunded(sender, **kwargs):
             purchase.save(update_fields=["refunded_amount"])
             if purchase.refunded_amount >= purchase.amount.amount:
                 GiftCardService.handle_purchase_reversal(purchase)
+            else:
+                GiftCardWithdrawalService.recheck(purchase.pk)
 
     except KeyError, TypeError:
         # Malformed payload only. Everything else must PROPAGATE (G0231):

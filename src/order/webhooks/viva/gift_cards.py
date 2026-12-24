@@ -9,6 +9,7 @@ from django.http import JsonResponse
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCardPurchase
 from giftcard.services import GiftCardService
+from giftcard.withdrawals import GiftCardWithdrawalService
 from order.enum.status import (
     PaymentStatus,
 )
@@ -207,6 +208,8 @@ def _process_gift_card_purchase_event(
                     purchase.refunded_amount += refunded
                     purchase.save(update_fields=["refunded_amount"])
                     if purchase.refunded_amount < purchase.amount.amount:
+                        # A withdrawal's refund is the unused part alone.
+                        GiftCardWithdrawalService.recheck(purchase.pk)
                         logger.warning(
                             "Viva has refunded %s of %s for %s: the card "
                             "is voided once the refunds reach the whole "

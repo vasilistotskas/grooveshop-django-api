@@ -17523,8 +17523,8 @@ msgstr "The refund was not made"
 msgid "The refund whose confirmation email this claims."
 msgstr "The refund whose confirmation email this claims."
 
-msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's."
-msgstr "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's."
+msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's. A region that takes heavier parcels than the country has no row of its own."
+msgstr "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's. A region that takes heavier parcels than the country has no row of its own."
 
 msgid "The release whose versions this one restores."
 msgstr "The release whose versions this one restores."

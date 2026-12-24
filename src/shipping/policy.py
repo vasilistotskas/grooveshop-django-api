@@ -21,8 +21,9 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from country.models import Country
+from order.checkout.pay_way_quote import PayWayQuote
 from order.checkout.quote import OrderQuoteService
-from order.checkout.quote_types import threshold_value
+from order.checkout.quote_types import ShippingChoice, threshold_value
 from order.checkout.shipping_quote import ShippingQuote
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
@@ -274,9 +275,10 @@ class ShippingPolicy:
 
     @classmethod
     def shipping_policy(cls) -> list[dict[str, Any]]:
-        """The store's standing shipping policy, one row per offer.
+        """The store's standing shipping policy.
 
-        One row per (provider, kind, country) the store actually offers
+        A row per (provider, kind, country) the store actually offers, and
+        more where a region differs (below): the offers
         (``ShippingRates.offered_rates``), over :meth:`shippable_country_codes`
         and each country's standing destinations
         (``shipping.zones.standing_destinations``, read for every country
@@ -314,10 +316,7 @@ class ShippingPolicy:
         ) -> dict[str, Any]:
             key = (provider.code, kind, country_code)
             if key not in pay_way_keys:
-                pay_way_keys[key] = [
-                    pay_way.key
-                    for pay_way in ShippingRates.eligible_pay_ways(*key)
-                ]
+                pay_way_keys[key] = cls._pay_way_keys(*key)
             return {
                 "country_code": country_code,
                 "kind": kind.value,
@@ -410,6 +409,28 @@ class ShippingPolicy:
                             )
                         )
         return rows
+
+    @staticmethod
+    def _pay_way_keys(
+        provider_code: str, kind: ShippingKind, country_code: str
+    ) -> list[str]:
+        """The keys the checkout offers for this delivery, each once, in the
+        payment method list's order: ``PayWayQuote.offered_pay_ways``, the rule
+        a quote and order creation accept by. A home delivery names no
+        carrier there (the storefront sends none), so a way any home carrier
+        excludes is not offered."""
+        offered = PayWayQuote.offered_pay_ways(
+            ShippingChoice(
+                kind=kind.value,
+                provider_code=(
+                    None
+                    if kind == ShippingKind.HOME_DELIVERY
+                    else provider_code
+                ),
+                country_id=country_code,
+            )
+        ).order_by("sort_order", "id")
+        return list(dict.fromkeys(way.key for way in offered))
 
     @staticmethod
     def _region_zones(

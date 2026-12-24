@@ -16,7 +16,8 @@ from shipping.enum import ShippingKind
 
 
 class ShippingPolicyEntrySerializer(serializers.Serializer):
-    """One (provider, kind, country) the store ships."""
+    """One offer of a (provider, kind) to a country, or to some of its
+    regions."""
 
     country_code = serializers.CharField(
         max_length=2,
@@ -29,7 +30,8 @@ class ShippingPolicyEntrySerializer(serializers.Serializer):
             "it applies to the whole country. A store that delivers only "
             "to some regions of a country lists them here, and a region "
             "with a lighter weight cap has a row of its own, which "
-            "applies there instead of the country's."
+            "applies there instead of the country's. A region that takes "
+            "heavier parcels than the country has no row of its own."
         ),
     )
     excluded_region_codes = serializers.ListField(

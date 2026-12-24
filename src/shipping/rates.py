@@ -250,11 +250,12 @@ class ShippingRates:
         kind: ShippingKind,
         country_code: str | None = None,
     ) -> QuerySet[PayWay]:
-        """The active ways to pay a (provider, kind) delivery can settle,
-        in the order of the pay-way list: the rules the checkout applies
-        (``PayWayService.filter_by_carrier``)."""
+        """The ways to pay a (provider, kind) delivery can settle, in the
+        order of the pay-way list: active, through a provider the store can
+        charge with (``PayWayService.shopper_facing``), and by the carrier's
+        rules (``filter_by_carrier``)."""
         return PayWayService.filter_by_carrier(
-            PayWay.objects.filter(active=True),
+            PayWayService.shopper_facing(PayWay.objects.all()),
             provider_code=provider_code,
             shipping_kind=kind.value,
             country_code=country_code,

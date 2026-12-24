@@ -23,7 +23,7 @@ from user.factories.subscription import (
     UserSubscriptionFactory,
 )
 from user.models.subscription import UserSubscription
-from user.services.subscription import claim_guest_subscriptions
+from user.services.subscription_claim import claim_guest_subscriptions
 
 pytestmark = pytest.mark.django_db
 

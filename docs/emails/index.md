@@ -26,6 +26,7 @@ the file for what you are changing. The headings keep their names.
 |---|---|
 | [`types.md`](types.md) | what the pipeline is made of, how an email type is declared, the list of registered types (order, shipping, product, gift card, B2B, contact, cart, `ops.*`, `platform.*`, the newsletter form, email preferences) |
 | [`sending.md`](sending.md) | `send_email`: attachments, language, sender, colours, the gates, the store's switch and its admin pages, the preview, the opt-out and the unsubscribe endpoint, `EMAIL_HASH_KEY`, headers, allauth mail |
+| [`topics.md`](topics.md) | mail sent by topic (`EmailType.by_topic`) and newsletter consent: the subscription states and events, what may be mailed after each, the lifting of a refusal |
 | [`delivery.md`](delivery.md) | the transports and Resend, guarding the switch, failures, `EmailLog`, the Resend webhook and suppression, the store's own inboxes on the suppression list (the owners' and the platform operators' notices, the send test, `suppression.removed`), what is not built yet, the tests |
 
 Keep each file well under 40,000 characters. A file that outgrows the

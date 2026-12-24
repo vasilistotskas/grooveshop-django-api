@@ -154,9 +154,20 @@ def _gift_card_withdrawal():
     )
 
 
+def _campaign():
+    """A campaign on a topic of its own, so the topic column grows with it."""
+    topic = __import__(
+        "user.factories.subscription", fromlist=["SubscriptionTopicFactory"]
+    ).SubscriptionTopicFactory(category="NEWSLETTER")
+    return __import__(
+        "newsletter.models", fromlist=["NewsletterCampaign"]
+    ).NewsletterCampaign.objects.create(topic=topic, name=uuid.uuid4().hex)
+
+
 BUILDERS: dict[str, Callable[[], object]] = {
     "order.OrderWithdrawal": _withdrawal,
     "giftcard.GiftCardWithdrawal": _gift_card_withdrawal,
+    "newsletter.NewsletterCampaign": _campaign,
     "emails.EmailLog": lambda: __import__(
         "emails.models", fromlist=["EmailLog"]
     ).EmailLog.objects.create(

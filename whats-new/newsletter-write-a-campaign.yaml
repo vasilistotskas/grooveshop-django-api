@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Γράψτε το newsletter σας μέσα από τη διαχείριση
+  body: Στο Πελάτες, Newsletter, Καμπάνιες γράφετε το μήνυμα σε κάθε γλώσσα, προσθέτετε προϊόντα και κουμπί, το βλέπετε σε προεπισκόπηση και στέλνετε δοκιμή στον εαυτό σας. Η αποστολή στους συνδρομητές έρχεται σύντομα.
+en:
+  title: Write your newsletter in the admin
+  body: Under Customers, Newsletter, Campaigns you write the message in each language, add products and a button, preview it and send yourself a test. Sending it to subscribers comes soon.

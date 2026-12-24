@@ -1,0 +1,46 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            {% component "unfold/components/title.html" %}{{ title }}{% endcomponent %}
+            {% trans "Back to the campaign" as back_label %}
+            {% component "unfold/components/button.html" with href=back_url icon="arrow_back" variant="default" size="sm" %}{{ back_label }}{% endcomponent %}
+        </div>
+
+        {% include "admin/newsletter/problems.html" %}
+
+        {% trans "Preview" as preview_title %}
+        {% component "unfold/components/card.html" with title=preview_title %}
+            <form method="get" class="flex flex-wrap gap-4 items-end mb-4">
+                {% include "unfold/helpers/field.html" with field=form.language %}
+                {% include "unfold/helpers/field.html" with field=form.format %}
+                {% trans "Show" as show_label %}
+                {% component "unfold/components/button.html" with submit=True variant="default" %}{{ show_label }}{% endcomponent %}
+            </form>
+            {% if can_test %}
+                <form method="post" action="{{ test_send_url }}" class="flex flex-wrap gap-4 items-center mb-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="language" value="{{ language }}">
+                    {% trans "Send test" as test_label %}
+                    {% component "unfold/components/button.html" with submit=True icon="send" variant="primary" %}{{ test_label }}{% endcomponent %}
+                    {% component "unfold/components/text.html" %}
+                        {% blocktrans trimmed %}
+                            Send test goes only to the email address of your own
+                            account, in the language shown, and is marked as a
+                            test in the log.
+                        {% endblocktrans %}
+                    {% endcomponent %}
+                </form>
+            {% endif %}
+            {% if preview %}
+                {% include "admin/emails/_preview.html" with error=preview.error subject=preview.subject html=preview.html text=preview.text format=format %}
+            {% endif %}
+        {% endcomponent %}
+    </div>
+{% endblock %}

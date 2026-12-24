@@ -2,8 +2,13 @@
 
 What a store writes to the confirmed subscribers of one topic. The store
 writes it in each language; nothing sends it yet. The model and the mail are
-in `src/newsletter/`; subscriptions, opt-outs and unsubscribe links are in
-[`docs/emails/sending.md`](emails/sending.md) (Marketing sent by topic).
+in `src/newsletter/`; subscriptions, consent and topic unsubscribe links are in
+[`docs/emails/topics.md`](emails/topics.md).
+
+**Rolling back.** A link in a mail already sent is answered by the running
+release. Rolling the API back to one that does not know `newsletter.campaign`
+answers those links `400`, so a release that has sent campaigns is fixed
+forward.
 
 ## Models
 
@@ -56,3 +61,21 @@ The text part is built from the body with each link's address kept
 
 The preview on the Emails page renders a made-up campaign showing the store's
 newest products.
+
+## The store admin
+
+**Customers → Newsletter → Campaigns** (`src/newsletter/admin.py`), shown with
+the store's newsletter feature. STAFF write drafts, their product lines
+included, and send themselves a test.
+
+- **The page** lists what is missing (`newsletter.readiness`): no subject and
+  body in the store's main language or in one that confirmed subscribers read,
+  incomplete legal details, no sending domain of the store's own, a product
+  that is not for sale or is sold out, and a message over 102 KB (Gmail cuts it
+  there).
+- **Preview and test** (`newsletter.preview`) renders the SAVED campaign in
+  each language, as HTML or text. **Send test** goes to the signed-in person's
+  own address only, is marked as a test in the email log and counts towards the
+  hourly allowance of test sends.
+- A campaign takes at most `MAX_PRODUCTS` products, counted over the whole
+  submitted list, so one can be swapped for another in one save.

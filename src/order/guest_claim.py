@@ -3,7 +3,7 @@
 A guest order is stored with ``Order.user`` empty and the email it was
 placed with. When an account later proves it owns that address, the orders
 become the account's, as a guest's newsletter subscriptions do
-(``user.services.subscription.claim_guest_subscriptions``).
+(``user.services.subscription_claim.claim_guest_subscriptions``).
 """
 
 from __future__ import annotations

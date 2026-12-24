@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: admin
+feature: null
+el:
+  title: Διευθύνσεις πελατών και καταστήματος, και μέτρηση σχολίων
+  body: Τα email των πελατών δεν γράφουν πια «χωρίς αριθμό», η διεύθυνση του καταστήματος σας δείχνει το όνομα της χώρας αντί τον κωδικό, και το Blog μετρά μόνο τα σχόλια που φαίνονται.
+en:
+  title: Customer and store addresses, and the comment count
+  body: Customer emails no longer print «χωρίς αριθμό», your store's address shows the country's name instead of its code, and the Blog counts only the comments readers can see.

@@ -17,6 +17,7 @@ from core.publication import went_live
 from indexnow.models import PendingUrl
 from page_config.models import ContentPage
 from product.factories.product import ProductFactory
+from redirects.factories import RedirectFactory
 from tests.unit.indexnow.conftest import setting_reader
 
 pytestmark = pytest.mark.django_db
@@ -28,6 +29,24 @@ def queued() -> set[str]:
 
 def drain() -> None:
     PendingUrl.objects.all().delete()
+
+
+class TestRedirect:
+    def test_the_old_address_is_queued_when_saved_and_when_removed(
+        self, indexnow_on
+    ):
+        redirect = RedirectFactory(from_path="/παλιό")
+        assert queued() == {"/παλιό"}
+        drain()
+
+        redirect.delete()
+
+        assert queued() == {"/παλιό"}
+
+    def test_nothing_is_queued_while_the_store_has_it_off(self, store):
+        RedirectFactory(from_path="/a")
+
+        assert queued() == set()
 
 
 class TestProduct:

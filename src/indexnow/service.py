@@ -17,6 +17,7 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from urllib.parse import quote
 
 import requests
 from django.conf import settings
@@ -27,10 +28,12 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from core.retry import is_permanent_http_failure
 from core.store_settings import store_setting
 from core.utils.tenant_urls import (
+    STOREFRONT_DEFAULT_LOCALE,
     get_tenant_frontend_url,
     tenant_storefront_locales,
 )
 from indexnow.models import PendingUrl
+from redirects.paths import split_prefix
 from tenant.membership import bound_tenant
 lazy from tenant.models import Tenant
 
@@ -80,15 +83,27 @@ def queue(paths: Iterable[str]) -> None:
 
 
 def notification_urls(paths: Iterable[str]) -> list[str]:
-    """Each path as the canonical storefront URL in every language the
-    bound store serves, on its primary domain (the locale prefix is the
-    one ``get_tenant_frontend_url`` puts on an email link)."""
+    """Each path, percent-encoded, as the canonical storefront URL in every
+    language the bound store serves, on its primary domain (the locale
+    prefix is the one ``get_tenant_frontend_url`` puts on an email link). A
+    path that names a language already (a redirect's old address) is that
+    one URL."""
     languages = tenant_storefront_locales(bound_tenant())
-    return [
-        get_tenant_frontend_url(path, language=language)
-        for path in paths
-        for language in languages
-    ]
+    urls: list[str] = []
+    for path in paths:
+        encoded = quote(path, safe="/!$&'()*+,;=:@")
+        if split_prefix(path)[0]:
+            urls.append(
+                get_tenant_frontend_url(
+                    encoded, language=STOREFRONT_DEFAULT_LOCALE
+                )
+            )
+            continue
+        urls += [
+            get_tenant_frontend_url(encoded, language=language)
+            for language in languages
+        ]
+    return urls
 
 
 def post(host: str, key: str, urls: list[str]) -> None:

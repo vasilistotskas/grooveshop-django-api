@@ -229,8 +229,9 @@ def next_batch(campaign: NewsletterCampaign, size: int) -> Batch | None:
     a new one of the recipients who wait. None when nobody does.
 
     An open batch larger than *size* (the day's limit was lowered) puts the
-    rest back to wait. An uncertain one never changes size: its messages
-    count towards the limit already.
+    rest back to wait. An uncertain one never changes size, because its key
+    names one request: its run waits for a day with room for all of it
+    (``newsletter.daily.takes_repeat``).
     """
     batch = open_batch(campaign)
     if batch is not None:

@@ -190,7 +190,7 @@ def start(
     if not readers:
         raise SendRefused(
             Refusal.NO_READERS,
-            gettext("The topic has no confirmed subscribers."),
+            gettext("The topic has no subscribers who may get it."),
         )
     written = {
         language

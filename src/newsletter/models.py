@@ -78,7 +78,7 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
             is_active=True,
             category__in=sorted(SubscriptionTopic.CAMPAIGN_CATEGORIES),
         ),
-        help_text=_("Its confirmed subscribers receive the campaign."),
+        help_text=_("Its subscribers receive the campaign."),
     )
     status = models.CharField(
         _("Status"),

@@ -17,6 +17,7 @@ from typing import Any
 
 import requests
 from django.db import Error, InterfaceError, OperationalError, transaction
+from django.db.models import Case, F, Value, When
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut, held_across_calls
@@ -248,7 +249,12 @@ def _one_copy_at_a_time(delivery: uuid.UUID | None) -> Generator[None]:
 def mark_sent(
     log: EmailLog, *, provider: EmailProvider, message_id: str | None
 ) -> None:
-    log.status = Status.SENT
+    # An event can come before the answer is written here (a batch's mail,
+    # ``EmailType.may_have_left``): what it reported stands.
+    log.status = Case(
+        When(status__in=NOT_SENT, then=Value(Status.SENT)),
+        default=F("status"),
+    )
     log.provider = provider
     log.provider_message_id = message_id
     log.sent_at = timezone.now()

@@ -355,6 +355,43 @@ class TestSend:
         assert (campaign.status, campaign.sent_by_id) == ("SENDING", user.pk)
         assert queued == [([campaign.pk, 1], 0)]
 
+    def test_a_second_send_from_another_tab_is_told_so(
+        self, owner, topic, readers, queued
+    ):
+        client, _user = owner
+        campaign = campaign_of(topic)
+        sent = {"seen": client.get(url("send", campaign.pk)).context["seen"]}
+        client.post(url("send", campaign.pk), sent)
+
+        second = client.post(url("send", campaign.pk), sent, follow=True)
+
+        assert second.redirect_chain == [(url("change", campaign.pk), 302)]
+        assert [str(each) for each in second.context["messages"]][-1] == (
+            "The campaign has moved on since you opened the page."
+        )
+        assert queued == [([campaign.pk, 1], 0)]
+
+    def test_a_send_of_no_campaign_is_not_found(self, owner):
+        client, _user = owner
+
+        response = client.post(url("send", 999), {"seen": "2026-03-14"})
+
+        assert response.status_code == 404
+
+    def test_the_page_calls_nobody_confirmed_who_was_not_asked_to(
+        self, owner, topic
+    ):
+        client, _user = owner
+        topic.requires_confirmation = False
+        topic.save()
+        subscriber(topic, "ada@example.test", confirmed_at=None)
+
+        page = client.get(url("send", campaign_of(topic).pk))
+
+        text = " ".join(page.content.decode().split())
+        assert "1 subscriber of Weekly news (NEWSLETTER)." in text
+        assert "confirmed" not in text
+
     def test_an_edit_meanwhile_asks_to_look_again(
         self, owner, topic, readers, queued
     ):

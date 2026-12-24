@@ -5,6 +5,7 @@ allowance its order mail lives on too."""
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable
 from datetime import UTC, datetime, time, timedelta
 
 from django.utils import timezone
@@ -32,13 +33,28 @@ def room(now: datetime) -> int | None:
     allowed = limit()
     if allowed is None:
         return None
-    local = timezone.localtime(now)
-    starts = min(
-        moment.replace(hour=0, minute=0, second=0, microsecond=0)
-        for moment in (local, now.astimezone(UTC))
-    )
-    used = CampaignRecipient.objects.filter(attempted_at__gte=starts).count()
+    used = CampaignRecipient.objects.filter(
+        attempted_at__gte=_starts(now)
+    ).count()
     return max(allowed - used, 0)
+
+
+def _starts(now: datetime) -> datetime:
+    return min(
+        moment.replace(hour=0, minute=0, second=0, microsecond=0)
+        for moment in (timezone.localtime(now), now.astimezone(UTC))
+    )
+
+
+def takes_repeat(attempts: Iterable[datetime | None], now: datetime) -> bool:
+    """Whether an uncertain batch, first sent at *attempts*, may be sent again
+    today. The provider may take the repeat as today's mail, so what an
+    earlier day counted needs room today; what today counted has it."""
+    left = room(now)
+    if left is None:
+        return True
+    starts = _starts(now)
+    return left >= sum(at is None or at < starts for at in attempts)
 
 
 def goes_on_at(now: datetime) -> datetime:

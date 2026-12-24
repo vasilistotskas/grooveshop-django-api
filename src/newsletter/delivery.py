@@ -176,6 +176,14 @@ def _run(campaign: NewsletterCampaign, now: datetime) -> str:
     ):
         batch.give_up()
         return _go_on(campaign, now, "outcome unknown")
+    if (
+        batch is not None
+        and uncertain
+        and not daily.takes_repeat(
+            (row.attempted_at for row in batch.rows), now
+        )
+    ):
+        return _go_on(campaign, daily.goes_on_at(now), "day's limit reached")
     room = daily.room(now)
     if room == 0 and not uncertain and _anybody_waits(campaign):
         return _go_on(campaign, daily.goes_on_at(now), "day's limit reached")

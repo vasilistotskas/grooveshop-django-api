@@ -798,10 +798,10 @@ msgid "%(total)s (-%(discount)s saved)"
 msgstr "%(total)s (-%(discount)s εξοικονόμηση)"
 
 #, python-format
-msgid "%(total)s confirmed subscriber of %(topic)s."
-msgid_plural "%(total)s confirmed subscribers of %(topic)s."
-msgstr[0] "%(total)s επιβεβαιωμένος συνδρομητής του θέματος %(topic)s."
-msgstr[1] "%(total)s επιβεβαιωμένοι συνδρομητές του θέματος %(topic)s."
+msgid "%(total)s subscriber of %(topic)s."
+msgid_plural "%(total)s subscribers of %(topic)s."
+msgstr[0] "%(total)s συνδρομητής του θέματος %(topic)s."
+msgstr[1] "%(total)s συνδρομητές του θέματος %(topic)s."
 
 #, python-format
 msgid "%(total)s text"
@@ -978,8 +978,11 @@ msgstr "Η ανάλυση δείχνει μόνο τα προϊόντα, πρι�
 msgid "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
 msgstr "Ένας αγοραστής υπαναχώρησε από την αγορά δωροκάρτας με αριθμό %(number)s. Η κάρτα δεσμεύτηκε."
 
-msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
-msgstr "Μια καμπάνια που έγραψε η ομάδα σας και στέλνεται στους επιβεβαιωμένους συνδρομητές του θέματός της."
+msgid "A campaign being sent cannot be changed. If its text or links are at fault, press Cancel, then Duplicate, and correct the copy; the copy also goes to whoever got this one. If you do not see what is wrong, contact us."
+msgstr "Μια καμπάνια που στέλνεται δεν αλλάζει. Αν φταίει το κείμενο ή οι σύνδεσμοί της, πατήστε Ακύρωση, μετά Αντιγραφή, και διορθώστε το αντίγραφο· το αντίγραφο πάει και σε όσους έλαβαν αυτήν. Αν δεν βλέπετε τι φταίει, επικοινωνήστε μαζί μας."
+
+msgid "A campaign your team wrote, sent to the subscribers of its topic."
+msgstr "Μια καμπάνια που έγραψε η ομάδα σας και στέλνεται στους συνδρομητές του θέματός της."
 
 msgid "A charge that does not match its order: decide it"
 msgstr "Χρέωση που δεν ταιριάζει με την παραγγελία της: αποφασίστε"
@@ -9188,8 +9191,8 @@ msgstr "Προϊόντα από τα οποία υπαναχωρείτε"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συνολική τιμή: %(price)s. Συνολική έκπτωση: %(disc)s. ΦΠΑ: %(vat)s. Τελευταία δραστηριότητα: %(last)s. Δημιουργήθηκε: %(created)s."
 
-msgid "Its confirmed subscribers receive the campaign."
-msgstr "Την καμπάνια τη λαμβάνουν οι επιβεβαιωμένοι συνδρομητές του."
+msgid "Its subscribers receive the campaign."
+msgstr "Την καμπάνια τη λαμβάνουν οι συνδρομητές του."
 
 msgid "Its topic no longer takes campaigns"
 msgstr "Το θέμα της δεν δέχεται πια καμπάνιες"
@@ -9774,9 +9777,6 @@ msgstr "Γεωγραφικό μήκος"
 
 msgid "Longitude (string as returned by BoxNow)"
 msgstr "Γεωγραφικό μήκος (συμβολοσειρά όπως επιστρέφεται από το BoxNow)"
-
-msgid "Look at the campaign's text and links, or contact us, before you press Continue."
-msgstr "Δείτε το κείμενο και τους συνδέσμους της καμπάνιας ή επικοινωνήστε μαζί μας, πριν πατήσετε Συνέχεια."
 
 #, python-format
 msgid "Look in the ACS portal for a voucher of order #%(order_id)s (its reference is the order number). Then open the order's ACS shipment: if you found one, use “Adopt ACS voucher” and enter its number; if there is none, use “No voucher at ACS: request again”."
@@ -18603,8 +18603,8 @@ msgstr "Ο χρόνος πληρωμής αυτής της παραγγελία�
 msgid "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 msgstr "Ο τίτλος που εμφανίζεται στο Google Merchant Center και στα άλλα feeds προϊόντων αντί για το όνομα του προϊόντος. Έως 150 χαρακτήρες. Κενό → χρησιμοποιείται το όνομα του προϊόντος."
 
-msgid "The topic has no confirmed subscribers."
-msgstr "Το θέμα δεν έχει επιβεβαιωμένους συνδρομητές."
+msgid "The topic has no subscribers who may get it."
+msgstr "Το θέμα δεν έχει συνδρομητές που μπορούν να τη λάβουν."
 
 msgid "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
 msgstr "Το σύνολο που είδε ο αγοραστής: το ``expectedTotal`` του ``POST /cart/quote``. Η παραγγελία δημιουργείται μόνο αν είναι ακριβώς το οφειλόμενο ποσό που υπολογίζεται τώρα· διαφορετικά η απάντηση είναι 409 ``total_changed`` με τη νέα κοστολόγηση και δεν δημιουργείται τίποτα."
@@ -23235,6 +23235,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Locker ID required when shipping method is BoxNow"
 #~ msgstr "Το ID locker είναι υποχρεωτικό όταν η μέθοδος αποστολής είναι BoxNow"
+
+#~ msgid "Look at the campaign's text and links, or contact us, before you press Continue."
+#~ msgstr "Δείτε το κείμενο και τους συνδέσμους της καμπάνιας ή επικοινωνήστε μαζί μας, πριν πατήσετε Συνέχεια."
 
 #, python-format
 #~ msgid "Low (%(stock)s)"

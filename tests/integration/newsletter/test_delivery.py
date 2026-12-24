@@ -15,9 +15,16 @@ from django.core import mail
 from django.utils import timezone
 
 from admin.dashboard.store.alerts import StoreAlerts
-from emails.models import EmailLog
+from emails import optout
+from emails.events import process
+from emails.models import EmailLog, EmailSuppression
 from newsletter import daily, delivery, sending
-from newsletter.models import CampaignRecipient, NewsletterCampaign
+from newsletter.emails import PAUSE_ADVICE
+from newsletter.models import (
+    CampaignRecipient,
+    NewsletterCampaign,
+    PauseReason,
+)
 from newsletter.tasks import queue_due_campaigns, tell_campaign_paused
 from tenant.enum import TenantMembershipRole
 from tests.integration.newsletter.conftest import (
@@ -349,6 +356,71 @@ def test_no_known_answer_within_a_day_is_never_sent_again(
     assert _state(campaign) == ("SENT", "")
 
 
+def _report(kind: str, address: str) -> None:
+    """The provider's event about the campaign's mail to *address*."""
+    log = EmailLog.objects.get(
+        type_key="newsletter.campaign",
+        recipient_hash=optout.address_hash(address),
+    )
+    process(
+        f"evt-{log.uuid}",
+        {
+            "type": kind,
+            "created_at": "2026-03-14T10:00:00.000Z",
+            "data": {
+                "email_id": "0a9a1a52-7c0f-4b55-9ac5-3f6f7a0c1d2e",
+                "tags": {"schema": "acme", "log": str(log.uuid)},
+                "bounce": {"type": "Permanent"},
+            },
+        },
+        team=EmailSuppression.Team.OWN,
+    )
+
+
+@pytest.mark.parametrize(
+    ("event", "became"),
+    [("email.complained", "COMPLAINED"), ("email.bounced", "BOUNCED")],
+)
+@pytest.mark.parametrize("moment", ["uncertain", "cancelled", "23 hours"])
+def test_who_reported_a_mail_of_unknown_outcome_gets_no_other(
+    topic, sender, resend, three, clock, moment, event, became
+):
+    campaign = started(topic, sender)
+    resend.script = ["lost"]
+    assert _run(campaign) == "no answer"
+    others = "SENT"
+    if moment == "cancelled":
+        sending.cancel(campaign.pk)
+        assert _run(campaign) == "closed"
+        others = "UNKNOWN"
+    elif moment == "23 hours":
+        clock.now += timedelta(hours=23)
+        assert _run(campaign) == "outcome unknown"
+        others = "UNKNOWN"
+
+    _report(event, ADA)
+    _finish(campaign, clock)
+
+    assert outcomes(campaign) == {ADA: became, BOB: others, CY: others}
+    assert resend.mailed == {ADA: 1, BOB: 1, CY: 1}
+    _finish(started(topic, sender, name="Next"), clock)
+    assert resend.mailed == {ADA: 1, BOB: 2, CY: 2}
+
+
+def test_a_report_that_comes_before_the_answer_stands(
+    topic, sender, resend, three, clock
+):
+    campaign = started(topic, sender)
+    resend.during = lambda: _report("email.complained", ADA)
+
+    assert _run(campaign) == "batch sent"
+
+    log = EmailLog.objects.get(recipient_hash=optout.address_hash(ADA))
+    assert log.status == "complained"
+    assert log.sent_at == clock.now
+    assert outcomes(campaign) == {ADA: "COMPLAINED", BOB: "SENT", CY: "SENT"}
+
+
 def test_only_the_invalid_message_fails(topic, sender, resend, three, clock):
     campaign = started(topic, sender)
     resend.invalid = {BOB}
@@ -595,6 +667,43 @@ class TestDailyLimit:
 
         assert _run(second) == "day's limit reached"
 
+    def _lost_yesterday(self, topic, sender, resend, clock):
+        """A campaign paused with yesterday's batch of two uncertain, and
+        what another one sent today."""
+        first = started(topic, sender)
+        resend.script = [(500, "application_error")]
+        assert _run(first) == "no answer"
+        sending.pause(first.pk)
+        clock.now += timedelta(hours=22)
+        second = started(topic, sender, name="Second")
+        assert _run(second) == "batch sent"
+        sending.cancel(second.pk)
+        sending.resume(first.pk)
+        return first
+
+    def test_yesterdays_uncertain_batch_waits_for_room_today(
+        self, topic, sender, resend, clock
+    ):
+        first = self._lost_yesterday(topic, sender, resend, clock)
+
+        assert _run(first) == "day's limit reached"
+
+        assert sum(resend.mailed.values()) == 2
+        first.refresh_from_db()
+        clock.now = first.next_batch_at
+        assert _run(first) == "outcome unknown"
+        assert sum(resend.mailed.values()) == 2
+
+    def test_todays_uncertain_batch_is_repeated_within_the_limit(
+        self, topic, sender, resend, clock
+    ):
+        campaign = started(topic, sender)
+        resend.script = [(500, "application_error")]
+        assert _run(campaign) == "no answer"
+        clock.now += timedelta(minutes=1)
+
+        assert _run(campaign) == "batch sent"
+
     @pytest.mark.parametrize(
         ("limit", "count", "days"),
         [(0, 500, 1), (2, 2, 1), (2, 3, 2), (2, 5, 3)],
@@ -756,6 +865,13 @@ def test_the_dashboard_says_what_paused_it(
         len([each for each in alerts if "Spring offers" in str(each["title"])])
         == shown
     )
+
+
+def test_a_refused_text_is_corrected_in_a_copy():
+    # A campaign that left the draft is read-only (``NewsletterCampaignAdmin``).
+    advice = str(PAUSE_ADVICE[PauseReason.REFUSED])
+
+    assert "press Cancel, then Duplicate, and correct the copy" in advice
 
 
 def test_your_own_pause_tells_nobody(topic, sender, three):

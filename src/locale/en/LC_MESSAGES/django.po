@@ -793,10 +793,10 @@ msgid "%(total)s (-%(discount)s saved)"
 msgstr "%(total)s (-%(discount)s saved)"
 
 #, python-format
-msgid "%(total)s confirmed subscriber of %(topic)s."
-msgid_plural "%(total)s confirmed subscribers of %(topic)s."
-msgstr[0] "%(total)s confirmed subscriber of %(topic)s."
-msgstr[1] "%(total)s confirmed subscribers of %(topic)s."
+msgid "%(total)s subscriber of %(topic)s."
+msgid_plural "%(total)s subscribers of %(topic)s."
+msgstr[0] "%(total)s subscriber of %(topic)s."
+msgstr[1] "%(total)s subscribers of %(topic)s."
 
 #, python-format
 msgid "%(total)s text"
@@ -973,8 +973,11 @@ msgstr "A breakdown shows the goods only, before returns, biggest first. The pro
 msgid "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
 msgstr "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
 
-msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
-msgstr "A campaign your team wrote, sent to the confirmed subscribers of its topic."
+msgid "A campaign being sent cannot be changed. If its text or links are at fault, press Cancel, then Duplicate, and correct the copy; the copy also goes to whoever got this one. If you do not see what is wrong, contact us."
+msgstr "A campaign being sent cannot be changed. If its text or links are at fault, press Cancel, then Duplicate, and correct the copy; the copy also goes to whoever got this one. If you do not see what is wrong, contact us."
+
+msgid "A campaign your team wrote, sent to the subscribers of its topic."
+msgstr "A campaign your team wrote, sent to the subscribers of its topic."
 
 msgid "A charge that does not match its order: decide it"
 msgstr "A charge that does not match its order: decide it"
@@ -9179,8 +9182,8 @@ msgstr "Items you withdraw from"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 
-msgid "Its confirmed subscribers receive the campaign."
-msgstr "Its confirmed subscribers receive the campaign."
+msgid "Its subscribers receive the campaign."
+msgstr "Its subscribers receive the campaign."
 
 msgid "Its topic no longer takes campaigns"
 msgstr "Its topic no longer takes campaigns"
@@ -9765,9 +9768,6 @@ msgstr "Longitude"
 
 msgid "Longitude (string as returned by BoxNow)"
 msgstr "Longitude (string as returned by BoxNow)"
-
-msgid "Look at the campaign's text and links, or contact us, before you press Continue."
-msgstr "Look at the campaign's text and links, or contact us, before you press Continue."
 
 #, python-format
 msgid "Look in the ACS portal for a voucher of order #%(order_id)s (its reference is the order number). Then open the order's ACS shipment: if you found one, use “Adopt ACS voucher” and enter its number; if there is none, use “No voucher at ACS: request again”."
@@ -18600,8 +18600,8 @@ msgstr "The time to pay for this order has run out. Place a new order from your 
 msgid "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 msgstr "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 
-msgid "The topic has no confirmed subscribers."
-msgstr "The topic has no confirmed subscribers."
+msgid "The topic has no subscribers who may get it."
+msgstr "The topic has no subscribers who may get it."
 
 msgid "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
 msgstr "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
@@ -22865,6 +22865,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Locker ID required when shipping method is BoxNow"
 #~ msgstr "Locker ID required when shipping method is BoxNow"
+
+#~ msgid "Look at the campaign's text and links, or contact us, before you press Continue."
+#~ msgstr "Look at the campaign's text and links, or contact us, before you press Continue."
 
 #, python-format
 #~ msgid "Low (%(stock)s)"

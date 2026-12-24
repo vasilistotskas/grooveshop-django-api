@@ -402,11 +402,14 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
 
     def send_view(self, request: HttpRequest, pk: int) -> HttpResponse:
         """What Send will do, and the second click that does it."""
+        if not request.user.has_perm(SEND):
+            raise PermissionDenied
+        campaign = self._campaign_or_404(request, pk)
+        if request.method == "POST":
+            # A second one, from another tab, is told that it was sent.
+            return self._send(request, pk)
         if not self.has_send_permission(request, pk):
             raise PermissionDenied
-        if request.method == "POST":
-            return self._send(request, pk)
-        campaign = self._campaign_or_404(request, pk)
         languages = reach(campaign)
         total = sum(each.count for each in languages)
         return TemplateResponse(

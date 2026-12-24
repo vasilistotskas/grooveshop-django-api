@@ -20,9 +20,9 @@
             {% if total %}
                 <p class="text-sm mb-2">
                     {% blocktrans trimmed with topic=campaign.topic count total=total %}
-                        {{ total }} confirmed subscriber of {{ topic }}.
+                        {{ total }} subscriber of {{ topic }}.
                     {% plural %}
-                        {{ total }} confirmed subscribers of {{ topic }}.
+                        {{ total }} subscribers of {{ topic }}.
                     {% endblocktrans %}
                 </p>
                 <ul class="list-disc pl-5 text-sm mb-2">
@@ -41,7 +41,7 @@
                     {% trans "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it." %}
                 </p>
             {% else %}
-                <p class="text-sm">{% trans "The topic has no confirmed subscribers." %}</p>
+                <p class="text-sm">{% trans "The topic has no subscribers who may get it." %}</p>
             {% endif %}
         {% endcomponent %}
 

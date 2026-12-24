@@ -109,8 +109,7 @@ CAMPAIGN = marketing_email(
     by_topic=True,
     title=_("Newsletter campaign"),
     description=_(
-        "A campaign your team wrote, sent to the confirmed subscribers of its "
-        "topic."
+        "A campaign your team wrote, sent to the subscribers of its topic."
     ),
     area="account",
     templates="emails/newsletter/campaign",
@@ -159,8 +158,10 @@ PAUSE_ADVICE = {
         "broken one."
     ),
     PauseReason.REFUSED: _(
-        "Look at the campaign's text and links, or contact us, before you "
-        "press Continue."
+        "A campaign being sent cannot be changed. If its text or links are at "
+        "fault, press Cancel, then Duplicate, and correct the copy; the copy "
+        "also goes to whoever got this one. If you do not see what is wrong, "
+        "contact us."
     ),
     PauseReason.BOUNCES: _(
         "Those addresses will not be written to again. The email provider can "

@@ -1,6 +1,6 @@
 # Newsletter campaigns (`newsletter`)
 
-What a store writes to the confirmed subscribers of one topic. The store
+What a store writes to the subscribers of one topic. The store
 writes it in each language and somebody presses Send. The model and the mail are
 in `src/newsletter/`; subscriptions, consent and topic unsubscribe links are in
 [`docs/emails/topics.md`](emails/topics.md).
@@ -141,7 +141,9 @@ suspended stores too, where a run only pauses the campaign.
 `NEWSLETTER_DAILY_LIMIT`, default 50, `0` for none). Resend's free plan sends 100
 emails a day, order mail included. The count of a day starts at the earlier of
 the store's midnight and UTC's, which is Resend's, so neither day passes the
-limit. The rest goes on after the next 10:00 of the store.
+limit. The rest goes on after the next 10:00 of the store. A batch whose answer
+was lost on an earlier day counts again today, so its repeat waits for a day with
+room for all of it, or ends `UNKNOWN` after its 23 hours.
 
 **From** is `Tenant.newsletter_from_email`, on the domain of `from_email`, or
 `from_email` when it is empty (`emails.sender.from_address_of`). A store without a

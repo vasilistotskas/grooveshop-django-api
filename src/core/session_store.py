@@ -1,0 +1,65 @@
+"""The session engine (``SESSION_ENGINE``): Django's ``cached_db``, whose
+cache entry never outlives its row.
+
+Every sign-in is a row and a cache entry beside it. The requests here run in
+transactions, so a row deleted in one (a sign-out, a session ended from
+another) is still read by others until the commit, and a read fills the
+cache. So the entry goes at the commit too, and a store that has filled the
+cache looks at the row again: whichever of the two comes last removes it.
+
+Sync only: nothing here loads a session through its async methods.
+"""
+
+from __future__ import annotations
+
+from django import db
+from django.contrib.sessions.backends.cached_db import (
+    SessionStore as CachedDBStore,
+)
+from django.contrib.sessions.backends.db import SessionStore as DBStore
+from django.db import transaction
+from django_tenants import utils as tenant_utils
+
+
+class SessionStore(CachedDBStore):
+    _row_read = False
+
+    def _get_session_from_db(self):
+        self._row_read = True
+        return super()._get_session_from_db()
+
+    def _drop_entry_without_row(self) -> bool:
+        """Whether the session's row is gone; its cache entry goes too."""
+        key = self.session_key
+        if key is None or DBStore.exists(self, key):
+            return False
+        self._cache.delete(self.cache_key_prefix + key)
+        return True
+
+    def load(self):
+        self._row_read = False
+        data = super().load()
+        if self._row_read and self._drop_entry_without_row():
+            self._session_key = None
+            return {}
+        return data
+
+    def save(self, must_create=False):
+        super().save(must_create)
+        if not must_create:
+            self._drop_entry_without_row()
+
+    def delete(self, session_key=None):
+        super().delete(session_key)
+        key = session_key or self.session_key
+        if key is None:
+            return
+        # The cache keys carry the schema (``tenant.cache``), and the commit
+        # can come after the caller has left it.
+        schema_name = db.connection.schema_name
+
+        def drop_entry() -> None:
+            with tenant_utils.schema_context(schema_name):
+                self._cache.delete(self.cache_key_prefix + key)
+
+        transaction.on_commit(drop_entry, robust=True)

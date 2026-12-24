@@ -1,7 +1,6 @@
 """Bring every terms-of-use page still on the platform's text to revision 13.
 
-The section on the legal guarantee says how long it lasts, at least two
-years, and what may be shorter for second-hand goods
+The section on the legal guarantee says how long it lasts, at least two years
 (grooveshop-django-api#1302): the seller reminds the shopper of it before the
 order (art. 6(1)(l) of Directive 2011/83/EU).
 
@@ -52,11 +51,11 @@ PREVIOUS: dict[str, str] = importlib.import_module(
 _REPLACED: dict[str, tuple[str, str]] = {
     "el": (
         "<p>Για όλα τα προϊόντα ισχύει η ευθύνη του πωλητή για έλλειψη συμμόρφωσης που προβλέπει ο νόμος. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p>",
-        "<p>Για όλα τα προϊόντα ισχύει η νόμιμη εγγύηση συμμόρφωσης: ο πωλητής ευθύνεται για κάθε έλλειψη συμμόρφωσης που υπάρχει κατά την παράδοση και εμφανίζεται μέσα σε τουλάχιστον δύο χρόνια από αυτήν. Για τα μεταχειρισμένα προϊόντα μπορεί να προβλέπεται συντομότερη προθεσμία, όχι όμως μικρότερη του ενός έτους. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p>",
+        "<p>Για όλα τα προϊόντα ισχύει η νόμιμη εγγύηση συμμόρφωσης: ο πωλητής ευθύνεται για κάθε έλλειψη συμμόρφωσης που υπάρχει κατά την παράδοση και εμφανίζεται μέσα σε τουλάχιστον δύο χρόνια από αυτήν. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p>",
     ),
     "en": (
         "<p>The seller's liability for a lack of conformity that the law provides applies to every product. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p>",
-        "<p>The legal guarantee of conformity applies to every product: the seller is liable for any lack of conformity that exists at delivery and shows within at least two years of it. For second-hand goods a shorter period may apply, but not less than one year. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p>",
+        "<p>The legal guarantee of conformity applies to every product: the seller is liable for any lack of conformity that exists at delivery and shows within at least two years of it. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p>",
     ),
 }
 

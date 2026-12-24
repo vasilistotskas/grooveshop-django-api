@@ -159,14 +159,15 @@ TERMS_YOUTUBE_VIDEOS: dict[str, str] = {
     "en": '<p>Pages of the site may show YouTube videos, through YouTube API Services. By using these videos, you agree to be bound by the <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube Terms of Service</a>.</p>',
 }
 
-# The legal guarantee, opening the terms' section on it. Directive (EU)
-# 2019/771 art. 10: the seller answers for any lack of conformity that exists
-# at delivery and shows within two years of it, and Member States may set
-# longer, or for second-hand goods shorter, never under one year. The wording
-# follows the harmonised notice of Implementing Regulation (EU) 2025/1960.
+# The legal guarantee, opening the terms' section on it. The seller answers
+# for any lack of conformity that exists at delivery and shows within two years
+# of it (ΑΚ 534 ff. and 554 for all movables, second-hand ones included: ν.
+# 4967/2022 art. 63 made any agreement against them void for a consumer). The
+# directive lets a Member State allow a shorter period for second-hand goods
+# (2019/771 art. 10(6)); Greece does not, so the terms state no exception.
 TERMS_LEGAL_GUARANTEE: dict[str, str] = {
-    "el": "<p>Για όλα τα προϊόντα ισχύει η νόμιμη εγγύηση συμμόρφωσης: ο πωλητής ευθύνεται για κάθε έλλειψη συμμόρφωσης που υπάρχει κατά την παράδοση και εμφανίζεται μέσα σε τουλάχιστον δύο χρόνια από αυτήν. Για τα μεταχειρισμένα προϊόντα μπορεί να προβλέπεται συντομότερη προθεσμία, όχι όμως μικρότερη του ενός έτους. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p>",
-    "en": "<p>The legal guarantee of conformity applies to every product: the seller is liable for any lack of conformity that exists at delivery and shows within at least two years of it. For second-hand goods a shorter period may apply, but not less than one year. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p>",
+    "el": "<p>Για όλα τα προϊόντα ισχύει η νόμιμη εγγύηση συμμόρφωσης: ο πωλητής ευθύνεται για κάθε έλλειψη συμμόρφωσης που υπάρχει κατά την παράδοση και εμφανίζεται μέσα σε τουλάχιστον δύο χρόνια από αυτήν. Τυχόν εμπορική εγγύηση του κατασκευαστή ή του πωλητή ισχύει επιπλέον αυτής και δεν την περιορίζει.</p>",
+    "en": "<p>The legal guarantee of conformity applies to every product: the seller is liable for any lack of conformity that exists at delivery and shows within at least two years of it. Any commercial guarantee of the manufacturer or the seller applies in addition to it and does not limit it.</p>",
 }
 
 

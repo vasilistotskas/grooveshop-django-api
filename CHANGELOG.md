@@ -3,6 +3,173 @@
 
 
 
+## v3.343.1 (2026-12-24)
+
+### Bug fixes
+
+* fix(user): the personal data export lists the gift cards linked to the account (#1340) ([`6ac177f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6ac177fe592a7a5204a45f29a77f5a2f38a9861a))
+
+## v3.343.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(agent): showing a category shows its texts, and hiding one keeps its products
+
+A hidden category is written without approval, so the page of a proposal to show it now lists its texts and addresses, and an edit made since refuses the approval. Hiding a category never took its products off sale: the action, its page and the docs say so. Only subcategories shoppers see are counted. ([`544c996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/544c996a3df197660715b3e19ca83f8a7be4ab4c))
+
+* fix(agent): the AI app's answers list the videos their texts embed
+
+Categories, products and posts, as every other answer with a rich text does; the guard now reads plain serializers too. A category that is already as a proposal asks says no effects. ([`544c996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/544c996a3df197660715b3e19ca83f8a7be4ab4c))
+
+* fix(blog): the quiz's throttle, export and reward sentence in their guards ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* fix(admin): a row written in one language no longer blocks the page's save in another
+
+A product highlight written only in Greek refused the whole English save of the product. Every translated inline now accepts a language left empty on a row another language has, and stores no empty translation for it. ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* fix(blog): a quiz in one language, its migration after main's, and its guards
+
+The quiz accepts a language left empty, its rows join the customer-route guard, a saved question's purge is tested, the points setting has an upper limit, and the docs say when an account can earn again. ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* fix(legal): the quiz record keeps the time too ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* fix(redirects): name the redirects a change of languages makes loop (#1331) ([`6088aca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6088aca9c831b83def9f7ed36c6eee634785421b))
+
+* fix(redirects): a change of languages names the redirects that loop
+
+Turning a language on or off changes which addresses a redirect answers, so
+two redirects that were fine can lead to each other. The store's form now
+names them after saving the languages. A loop that is already there no longer
+refuses other writes: with two of them, neither could be ended first. ([`6088aca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6088aca9c831b83def9f7ed36c6eee634785421b))
+
+* fix(gift-cards): the period check is a contract step, and the statement's flag has a label
+
+The CHECK on the purchase's withdrawal period moves to its own migration,
+which declares contract_of: the release still serving never writes the
+column, so its rows take the database default.
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* fix(gift-cards): one rule for what a withdrawn purchase is owed
+
+The lookup, the answer, the acknowledgement, the store's alert, the admin
+page and the closing test read one function over recorded facts: used on
+orders, removed by staff, refunded at the provider and paid by staff.
+
+- What was refunded before a statement is left out of its amounts.
+- Staff marking a statement refunded records what they paid.
+- Stripe's refunds of a purchase are read as they stand, so a refund that
+  failed lowers them, opens the statement again and alerts the store.
+- The value a withdrawal emptied from a card is not counted as spent when
+  the payment is reversed.
+- A staff removal that records an earlier refund counts once, one put back
+  not at all, and a balance cannot be adjusted while a statement stands.
+- Value returning to a card is rechecked by a retried task, a statement is
+  opened again only when something is owed, and an erased one is rejected
+  without a note.
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* fix(gift-cards): a removal before a statement, and a rejection after a failed refund
+
+- Only money paid back before a statement can be the same money as a staff
+  removal; what is paid for the statement counts beside it.
+- Rejecting a statement writes back what a closing had taken off the card.
+- A purchase refund that succeeds after it needed the buyer is recorded.
+- What staff paid another way is lost when the payment is then reversed.
+- A failed full refund with no statement says the buyer has no card either.
+- The mark-as-refunded dialog says not to record a dashboard refund.
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* fix(gift-cards): a disputed payment is never paid twice, and only what was spent counts as lost ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+### Code style
+
+* style(gift-cards): the payment alert's text part without a blank first line ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+### Documentation
+
+* docs(deploy): the PreSync job runs prepare_release
+
+Its job template calls the one command, so the text no longer says it runs
+the steps one by one. ([`6088aca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6088aca9c831b83def9f7ed36c6eee634785421b))
+
+* docs(order): the cases of a withdrawal from a gift card purchase
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* docs(order): what a withdrawn gift card purchase owes, event by event
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* docs(order): a removal before a withdrawal statement, and a rejection after a failed refund
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* docs(gift-cards): what a disputed payment and a failed refund owe, row by row ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* docs(gift-cards): the two withdrawal emails in the email reference ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+### Features
+
+* feat(agent): category, tag and review actions (#1328) ([`544c996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/544c996a3df197660715b3e19ca83f8a7be4ab4c))
+
+* feat(agent): category, tag and review actions
+
+A hidden category is made at once; its texts and visibility, a tag and a review's approval or rejection are proposed for a person. A proposal's page now says what else follows from it, or shows what the person decides about. ([`544c996`](https://github.com/vasilistotskas/grooveshop-django-api/commit/544c996a3df197660715b3e19ca83f8a7be4ab4c))
+
+* feat(blog): a quiz in a post that rewards signed-in readers once (#1327) ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* feat(blog): quiz questions on posts, their reward settings and completions ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* feat(blog): finishing a post's quiz pays the store's points once ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* feat(blog): a generated privacy block for quiz points, the quiz's texts and docs ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* feat(page_config): the privacy policy says what is kept of a quiz that earned points
+
+Plain text in revision 14 instead of a generated block, so it ships in the release that adds the setting, and stays true for the records kept once a store stops giving points. ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* feat(gift-cards): a gift card purchase can be withdrawn from (#1311) ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* feat(gift-cards): a gift card purchase can be withdrawn from
+
+A buyer withdraws from a purchase by its number and email, or signed in. The
+statement blocks the card under its row lock, is acknowledged by email and
+tells the store what to refund: the value of the purchase that was not used,
+less what the provider has refunded. A refund in the provider's dashboard
+closes it; value that returns to the card later opens it again. Staff reject
+it or record a refund made another way.
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+### Refactoring
+
+* refactor(gift-cards): gift cards erase their own personal data
+
+The scrubbing of cards, purchases and withdrawal statements moves to
+giftcard.privacy, which keeps user.services.gdpr under the module limit; the
+golden renders of the reversed-payment alert follow its wording.
+
+Refs #1303 ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+### Testing
+
+* test(blog): the quiz's admin page ([`504fbfd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/504fbfd7c0cf749d24e965f0f5c896e9009a2309))
+
+* test(redirects): pin the redirect cases shared with the storefront
+
+The storefront owns test/fixtures/redirects/redirect-cases.json;
+sync_upstream_sources.py now copies it and the lock pins it. The lock holds
+one commit per repository, so the run brings the storefront's catalogues of
+v3.409.0 too: the quote, partners and contact band are every design's now, and
+ekfyseosfyteias has no catalogue of its own. ([`6088aca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6088aca9c831b83def9f7ed36c6eee634785421b))
+
+* test(gift-cards): the dispute and refund alerts, and reversals through the entry points webhooks use ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
+* test(gift-cards): a guest buyer's withdrawal statement is exported and erased ([`efb3992`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efb39927f0a420625589df2d328f5c032aa71452))
+
 ## v3.342.0 (2026-12-24)
 
 ### Bug fixes

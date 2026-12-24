@@ -254,6 +254,11 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
   A dependency that ships no types gets a partial stub package (PEP 561) in
   `typings/` (`djmoney-stubs` types `MoneyField`), found through
   `extra-paths`; a string foreign-key target needs an explicit annotation.
+  Where a dependency's own stubs miss what this project adds (the tenant
+  wrapper on `django.db.connection`, `UserAccount` as the user model, Celery
+  tasks from `shared_task`), `typings/` holds a copy of that stub file with
+  only those statements changed; `tests/unit/test_typing_stubs.py` fails when
+  a copy and its installed original differ in anything else.
 - **Max POSITIONAL args**: 6 (`PLR0917` via ruff). Deliberately not
   `PLR0913`, which counts every parameter and so penalises
   keyword-only arguments — the very shape that removes the hazard,

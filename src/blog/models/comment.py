@@ -112,4 +112,4 @@ class BlogComment(TranslatableModel, TimeStampMixinModel, UUIDModel, MPTTModel):
 
     @property
     def approved_descendants_count(self) -> int:
-        return self.get_descendants().filter(approved=True).count()
+        return self.get_descendants().reachable().count()

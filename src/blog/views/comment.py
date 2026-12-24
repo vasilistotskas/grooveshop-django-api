@@ -271,9 +271,8 @@ class BlogCommentViewSet(BlogLikeViewSet):
         queryset = queryset.select_related("user", "post")
         if is_store_staff(self.request.user):
             return queryset
-        return queryset.filter(
-            approved=True,
-            post__in=BlogPost.objects.visible_to(self.request.user),
+        return queryset.reachable().filter(
+            post__in=BlogPost.objects.visible_to(self.request.user)
         )
 
     @action(detail=True, methods=["GET"])

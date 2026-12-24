@@ -63,3 +63,22 @@ def test_flat_lists_leave_the_hidden_replies_out(
 
     assert response.status_code == 200
     assert [row["id"] for row in response.json()["results"]] == [top.pk]
+
+
+def test_a_thread_and_its_count_leave_the_hidden_replies_out():
+    post = BlogPostFactory(is_published=True)
+    top = BlogCommentFactory(post=post, approved=True, parent=None)
+    shown = BlogCommentFactory(post=post, approved=True, parent=top)
+    waiting = BlogCommentFactory(post=post, approved=False, parent=top)
+    BlogCommentFactory(post=post, approved=True, parent=waiting)
+    top.refresh_from_db()
+
+    response = APIClient().get(
+        reverse("blog-comment-thread", kwargs={"pk": top.pk})
+    )
+
+    assert response.status_code == 200
+    assert sorted(row["id"] for row in response.json()["results"]) == sorted(
+        [top.pk, shown.pk]
+    )
+    assert top.approved_descendants_count == 1

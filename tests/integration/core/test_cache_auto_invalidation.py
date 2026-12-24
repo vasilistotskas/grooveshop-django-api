@@ -542,6 +542,8 @@ class TestPageSurfacesAreWired:
             ("products", "product.ProductReviewTranslation"),
             ("blog", "blog.BlogComment"),
             ("blog", "blog.BlogCommentTranslation"),
+            ("blog", "blog.BlogSeries"),
+            ("blog", "blog.BlogSeriesTranslation"),
         ],
     )
     def test_declares(self, code, label):

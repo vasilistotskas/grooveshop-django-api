@@ -28,7 +28,7 @@ from django.db import IntegrityError, transaction
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
-from rest_framework.fields import ListField
+from rest_framework.fields import ChoiceField, ListField
 from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.serializers import Serializer
 
@@ -283,6 +283,8 @@ def _plain(value: Any) -> str:
 def _proposed_cell(field: Any, stored: Any, validated: Any) -> str:
     """A related object by its name and id (an image shown), a list of them
     by theirs; any other value as the proposal stored it."""
+    if isinstance(field, ChoiceField):
+        return str(field.choices.get(stored, stored))
     relation = _relation(field)
     if relation is None or validated in (None, []):
         return _shown(stored) if isinstance(stored, str) else _plain(stored)
@@ -296,6 +298,8 @@ def _proposed_cell(field: Any, stored: Any, validated: Any) -> str:
 def _current_cell(field: Any, value: Any) -> str:
     """A value the change would overwrite. An integer of a relation is an
     id, named as the proposed one is; an image's is its file."""
+    if isinstance(field, ChoiceField) and value is not None:
+        return str(field.choices.get(value, value))
     relation = _relation(field)
     ids = value if isinstance(value, list) else [value]
     if relation is not None and value not in (None, "", []):

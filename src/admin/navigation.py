@@ -429,6 +429,7 @@ def store_sidebar(request: Any) -> list[Item]:
                     page("blog.BlogAuthor", _("Blog Authors")),
                     page("blog.BlogComment", _("Blog Comments")),
                     page("blog.BlogTag", _("Blog Tags")),
+                    page("blog.BlogSeries", _("Blog Series")),
                 ],
                 **_count_badge(
                     counts["pending_comments"]

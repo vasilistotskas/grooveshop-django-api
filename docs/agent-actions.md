@@ -142,8 +142,8 @@ call the builder's own staff routes.
 
 | Action | Tier | Permission | What it does |
 |---|---|---|---|
-| `create_post` | A | `blog.add_blogpost` | Creates a post as a draft: its texts by language (`title` required in each language given, `subtitle` as the excerpt, `body`, the SEO fields), and optionally a `category`, `tags` (active ones, at most `MAX_TAGS_PER_POST`) and a `cover`. |
-| `update_draft_post` | A | `blog.change_blogpost` | Changes a draft: only what is given. `tags` replaces the post's tags; a language the post lacks is added. A post that is published or scheduled is refused: 409 `post_is_published`. |
+| `create_post` | A | `blog.add_blogpost` | Creates a post as a draft: its texts by language (`title` required in each language given, `subtitle` as the excerpt, `body`, the SEO fields), and optionally a `category`, `tags` (active ones, at most `MAX_TAGS_PER_POST`), a `level` (1 easy, 2 medium, 3 advanced) and a `cover`. |
+| `update_draft_post` | A | `blog.change_blogpost` | Changes a draft: only what is given. A `level` is set, not removed: a person removes one in the admin. `tags` replaces the post's tags; a language the post lacks is added. A post that is published or scheduled is refused: 409 `post_is_published`. |
 | `update_published_post` | B | `blog.change_blogpost` | The same input and rules for a published or scheduled post, proposed for a person to approve. A draft is refused: 409 `post_is_draft`. |
 
 - **Nothing publishes.** No input can set `is_published`, `published_at` or
@@ -198,7 +198,7 @@ call the builder's own staff routes.
   | Action | What it does |
   |---|---|
   | `list_posts` | `{count, results}` of posts, most recently changed first: id, slug, title, `state` (`draft`, `scheduled` or `published`), category, dates. Inputs: `state`, `search` (title or address, at most `SEARCH_MAX_LENGTH` characters), and the paging every list read takes (below). |
-  | `get_post` | One post: the same fields plus the texts of every language, tags and the cover path. An unknown id is a 400 on `post`, as for a write. |
+  | `get_post` | One post: the same fields plus the texts of every language, tags, `level` and the cover path. An unknown id is a 400 on `post`, as for a write. |
 
   A post's category and tags are ids from `list_blog_categories` and
   `list_blog_tags`, below.

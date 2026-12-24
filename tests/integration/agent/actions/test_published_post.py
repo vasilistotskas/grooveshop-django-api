@@ -232,6 +232,13 @@ class StaleTests(PublishedPostTestCase):
 
         self._assert_refused(change, "proposal_stale")
 
+    def test_a_level_changed_since_is_not_overwritten(self) -> None:
+        change = self._proposal({"post": self.post.pk, "level": 3})
+        BlogPost.objects.filter(pk=self.post.pk).update(level=1)
+
+        self._assert_refused(change, "proposal_stale")
+        self.assertEqual(BlogPost.objects.get(pk=self.post.pk).level, 1)
+
     def test_an_edit_of_what_the_proposal_leaves_alone_is_not_stale(
         self,
     ) -> None:
@@ -493,6 +500,15 @@ class PageShowsChangesTests(PublishedPostTestCase):
         self.assertIn(f"https://{host}.gr/a", new)
         self.assertIn("Addresses removed:", old)
         self.assertIn("https://webside.gr/a", old)
+
+    def test_a_level_is_named_beside_the_one_it_replaces(self) -> None:
+        BlogPost.objects.filter(pk=self.post.pk).update(level=None)
+        change = self._proposal({"post": self.post.pk, "level": 2})
+
+        with translation.override("en"):
+            rows = read_proposal(REGISTRY.get(NAME), change.input).rows
+
+        self.assertIn(("Level", "Medium", "(empty)"), rows)
 
     def test_a_line_break_alone_is_a_shown_change(self) -> None:
         body = self.post.body.replace("</p><p>", "</p>\n<p>")

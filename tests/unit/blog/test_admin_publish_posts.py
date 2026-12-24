@@ -17,7 +17,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 
-from blog.admin import BlogPostAdmin
+from blog.admin.post import BlogPostAdmin
 from blog.factories.post import BlogPostFactory
 from blog.models import BlogPost
 from user.factories.account import UserAccountFactory

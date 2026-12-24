@@ -599,6 +599,8 @@ NOT_PERSONAL: dict[str, str] = {
         "blog.BlogCategoryTranslation",
         "blog.BlogPost",
         "blog.BlogPostTranslation",
+        "blog.BlogSeries",
+        "blog.BlogSeriesTranslation",
         "blog.BlogTag",
         "blog.BlogTagTranslation",
         # The videos the store's texts embed, and YouTube's public details of

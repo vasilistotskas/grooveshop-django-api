@@ -40,9 +40,9 @@ from django.db.models import Q
 from django.utils import timezone
 from knox.models import AuthToken
 
+from blog.data_export import reactions_of
 from blog.models.author import BlogAuthor
 from blog.models.comment import BlogComment
-from blog.models.post import BlogPost
 from cart.models.cart import Cart
 from cart.models.checkout_visit import (
     CheckoutVisit,
@@ -408,10 +408,6 @@ def compile_user_data(user) -> dict[str, Any]:
             }
         )
 
-    liked_posts = list(
-        BlogPost.objects.filter(likes=user).values_list("id", flat=True)
-    )
-
     notifications = []
     for nu in user.notification_users.select_related("notification"):
         n = nu.notification
@@ -581,7 +577,7 @@ def compile_user_data(user) -> dict[str, Any]:
         "favourites": favourites,
         "reviews": reviews,
         "blog_comments": blog_comments,
-        "liked_blog_posts": liked_posts,
+        **reactions_of(user),
         "notifications": notifications,
         "subscriptions": subscriptions,
         "product_alerts": product_alerts,

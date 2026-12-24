@@ -62,6 +62,8 @@ def test_xp_per_level_validator_refuses_non_positive_or_wrong_type(value):
     [
         (0, True),
         (50, True),
+        (2_147_483_647, True),
+        (2_147_483_648, False),
         (-1, False),
         (True, False),
         (None, False),

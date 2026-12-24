@@ -5900,6 +5900,9 @@ msgstr "Ημερομηνία Λήξης"
 msgid "Expiry Reminder Sent At"
 msgstr "Υπενθύμιση λήξης στάλθηκε στις"
 
+msgid "Explanation"
+msgstr "Εξήγηση"
+
 msgid "Export CSV"
 msgstr "Εξαγωγή CSV"
 
@@ -6101,6 +6104,9 @@ msgstr "Συμπλήρωση στοιχείων"
 
 msgid "Fill in the email, the web address or both."
 msgstr "Συμπληρώστε το email, τη διεύθυνση ιστοσελίδας ή και τα δύο."
+
+msgid "Fill the options in order, without leaving one empty."
+msgstr "Συμπληρώστε τις επιλογές με τη σειρά, χωρίς να αφήνετε κενή."
 
 msgid "Filter EU member countries"
 msgstr "Φίλτρο χωρών μελών ΕΕ"
@@ -7218,6 +7224,9 @@ msgstr "Οικονομική σύνοψη"
 
 msgid "Fine-grained event identifier. See ``notification.enum.NotificationTypeEnum`` for the full catalogue. Left blank for ad-hoc admin broadcasts."
 msgstr "Λεπτομερές αναγνωριστικό συμβάντος. Δείτε ``notification.enum.NotificationTypeEnum`` για τον πλήρη κατάλογο. Αφήνεται κενό για περιστασιακές ανακοινώσεις διαχειριστή."
+
+msgid "Finish a post's quiz"
+msgstr "Ολοκλήρωση του κουίζ ενός άρθρου"
 
 msgid "Finished at"
 msgstr "Ολοκληρώθηκε στις"
@@ -11346,6 +11355,18 @@ msgstr "Χειριστής που κατέγραψε τον διακανονισ
 msgid "Operator who resolved the voucher. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Χειριστής που διευθέτησε το voucher. Αναγνωριστικό λογαριασμού προσωπικού της πλατφόρμας (public schema), όχι χρήστη του καταστήματος. Διαβάζεται μέσω του αντίστοιχου accessor."
 
+msgid "Option 1"
+msgstr "Επιλογή 1"
+
+msgid "Option 2"
+msgstr "Επιλογή 2"
+
+msgid "Option 3"
+msgstr "Επιλογή 3"
+
+msgid "Option 4"
+msgstr "Επιλογή 4"
+
 msgid "Optional ISO 3166-1 alpha-2 filter applied against each provider's ``metadata['supported_countries']`` list."
 msgstr "Προαιρετικό φίλτρο ISO 3166-1 alpha-2 που εφαρμόζεται στη λίστα ``metadata['supported_countries']`` κάθε παρόχου."
 
@@ -13429,6 +13450,10 @@ msgstr "Τρίμηνο"
 msgid "Query"
 msgstr "Ερώτημα"
 
+# Email Template Translations
+msgid "Question"
+msgstr "Ερώτηση"
+
 #, python-format
 msgid "Questions or already renewed? Reply to this email or contact us at %(email)s."
 msgstr "Απορίες ή έχετε ήδη ανανεώσει; Απαντήστε σε αυτό το email ή επικοινωνήστε μαζί μας στο %(email)s."
@@ -13445,6 +13470,27 @@ msgstr "Σε αναμονή"
 
 msgid "Queued at"
 msgstr "Σε αναμονή από"
+
+msgid "Quiz"
+msgstr "Κουίζ"
+
+msgid "Quiz completion"
+msgstr "Ολοκλήρωση κουίζ"
+
+# Email Template Translations
+msgid "Quiz completions"
+msgstr "Ολοκληρώσεις κουίζ"
+
+# Email Template Translations
+msgid "Quiz question"
+msgstr "Ερώτηση κουίζ"
+
+# Email Template Translations
+msgid "Quiz questions"
+msgstr "Ερωτήσεις κουίζ"
+
+msgid "Quiz reward"
+msgstr "Πόντοι για κουίζ"
 
 msgid "Quote the cart's checkout total"
 msgstr "Κοστολόγηση του συνόλου του καλαθιού στο ταμείο"
@@ -13773,6 +13819,9 @@ msgstr "Καταχώρηση πληρωμής"
 
 msgid "Recordings of how visitors use the pages (clicks, scrolling, movements) and maps of where they click, to improve the pages."
 msgstr "Καταγραφές του τρόπου με τον οποίο οι επισκέπτες χρησιμοποιούν τις σελίδες (κλικ, κύλιση, κινήσεις) και χάρτες των σημείων όπου κάνουν κλικ, για τη βελτίωση των σελίδων."
+
+msgid "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
+msgstr "Καταγράφει ότι ο συνδεδεμένος πελάτης ολοκλήρωσε το κουίζ του άρθρου και δίνει τους πόντους του καταστήματος γι' αυτό, μία φορά ανά άρθρο. Δεν δέχεται σώμα αιτήματος. Όταν δεν δίνονται πόντοι, η απάντηση λέει γιατί."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Μόνο για παραγγελία τραπεζικής μεταφοράς που περιμένει ακόμη την πληρωμή της."
@@ -14669,6 +14718,9 @@ msgstr "Εκτελέσεις επανεγγραφής"
 
 msgid "Rewritten content hash"
 msgstr "Αποτύπωμα του νέου περιεχομένου"
+
+msgid "Right answer"
+msgstr "Σωστή απάντηση"
 
 msgid "Right of withdrawal"
 msgstr "Δικαίωμα υπαναχώρησης"
@@ -15660,6 +15712,9 @@ msgstr "Εμφανίζεται στους αγοραστές και αποστέ
 
 msgid "Shown to the customer after the order, in the order confirmation email and on the thank-you page, whatever the payment state (for example: the receipt comes with the parcel). Payment instructions stay in their own field."
 msgstr "Εμφανίζεται στον πελάτη μετά την παραγγελία, στο email επιβεβαίωσης της παραγγελίας και στη σελίδα ευχαριστίας, όποια κι αν είναι η κατάσταση πληρωμής (για παράδειγμα: η απόδειξη έρχεται με το δέμα). Οι οδηγίες πληρωμής μένουν στο δικό τους πεδίο."
+
+msgid "Shown with the right answer: why it is right."
+msgstr "Εμφανίζεται μαζί με τη σωστή απάντηση: γιατί είναι σωστή."
 
 msgid "Sign In"
 msgstr "Είσοδος"
@@ -17587,6 +17642,9 @@ msgstr "Τα πιο πρόσφατα δημοσιευμένα άρθρα με ο
 msgid "The newsletter topic to subscribe to. The store's default when left out."
 msgstr "Το θέμα newsletter στο οποίο γίνεται η εγγραφή. Το προεπιλεγμένο του καταστήματος όταν παραλείπεται."
 
+msgid "The number of the right option."
+msgstr "Ο αριθμός της σωστής επιλογής."
+
 msgid "The number of the version this one restores (kind restore)."
 msgstr "Ο αριθμός της έκδοσης που επαναφέρει αυτή (είδος επαναφορά)."
 
@@ -17915,6 +17973,9 @@ msgstr "Η δημόσια λίστα προσφορών και το πλαίσι
 msgid "The quantity exceeds the available stock."
 msgstr "Η ποσότητα υπερβαίνει το διαθέσιμο απόθεμα."
 
+msgid "The questions of the post's quiz, in their order. Empty for a post without one."
+msgstr "Οι ερωτήσεις του κουίζ του άρθρου, με τη σειρά τους. Κενό για άρθρο χωρίς κουίζ."
+
 msgid "The rate's own price for this (provider, zone, kind), before a free-shipping threshold or a live carrier quote changes what a particular cart pays."
 msgstr "Η ίδια η τιμή αποστολής για αυτόν τον συνδυασμό (πάροχος, ζώνη, τρόπος αποστολής), πριν το όριο δωρεάν αποστολής ή μια ζωντανή τιμή του courier αλλάξει όσα πληρώνει ένα συγκεκριμένο καλάθι."
 
@@ -18034,6 +18095,9 @@ msgstr "Η κριτική εγκρίθηκε."
 
 msgid "The review was rejected."
 msgstr "Η κριτική απορρίφθηκε."
+
+msgid "The right answer must be an option of every language."
+msgstr "Η σωστή απάντηση πρέπει να είναι επιλογή σε κάθε γλώσσα."
 
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "Η εκτέλεση καταγράφεται ως αποτυχία. Διορθώστε το στοιχείο και ελέγξτε την επόμενη προγραμματισμένη εκτέλεση."
@@ -18636,6 +18700,9 @@ msgstr "Αυτό το σημείο παραλαβής δεν είναι διαθ
 
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "Αυτό το σημείο παραλαβής δεν βρίσκεται στη χώρα παράδοσης. Επιλέξτε άλλο."
+
+msgid "This post has no quiz."
+msgstr "Αυτό το άρθρο δεν έχει κουίζ."
 
 msgid "This post is a draft, not a published post. A draft is changed without approval."
 msgstr "Το άρθρο είναι πρόχειρο, όχι δημοσιευμένο. Ένα πρόχειρο αλλάζει χωρίς έγκριση."

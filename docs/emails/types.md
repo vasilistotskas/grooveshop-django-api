@@ -84,6 +84,10 @@ module (`autodiscover_modules`), then freezes the registry.
   new status when the provider reports a permanent bounce or a complaint about
   a mail of the type: what it means for the domain's own rows. A campaign's
   subscription ends ([`topics.md`](topics.md)).
+- `may_have_left`: whether a request with the mail of a `QUEUED` log row may
+  have reached the provider though nobody read its answer. An event is applied
+  to such a row too. A campaign's batch answers it from its recipient
+  (`newsletter.outcomes`); every other type leaves it out.
 - `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
   of, for a mail to customers that is not marketing itself but tells of the
   consent to that type (`cart.reminder_consent_notice`): it gets that type's

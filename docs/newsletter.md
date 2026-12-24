@@ -117,7 +117,9 @@ A recipient whose account changed its address is mailed at the new one, unless
 that mailbox is in the campaign already.
 
 **What comes back** (`src/newsletter/outcomes.py`, `EmailType.on_refusal`). A
-permanent bounce marks the subscription `BOUNCED`, a complaint ends it. The
+permanent bounce marks the subscription `BOUNCED`, a complaint ends it, also
+when the answer to the request was lost: while the batch is uncertain, after
+Cancel, and once it is `UNKNOWN` (`EmailType.may_have_left`). The
 campaign pauses when over 4% of at least 100 sent mails bounced, or from the
 second complaint on while complaints are over 0.08%: Resend may close an account
 above either (https://resend.com/legal/acceptable-use).

@@ -32,6 +32,15 @@ COMPLAINTS_JUDGED_FROM = 2
 WENT_OUT = (Status.SENT, Status.BOUNCED, Status.COMPLAINED)
 
 
+def may_have_left(log: EmailLog) -> bool:
+    """Whether a request with *log*'s mail was made whose answer is not known
+    (``EmailType.may_have_left``): while the batch is uncertain, and for good
+    once its recipients are ``UNKNOWN``."""
+    return CampaignRecipient.objects.filter(
+        uuid=log.uuid, attempted_at__isnull=False
+    ).exists()
+
+
 def record_refusal(log: EmailLog, reported: Reported) -> None:
     """Apply a permanent bounce or a complaint about *log*'s mail
     (``EmailType.on_refusal``), in the event's own transaction.

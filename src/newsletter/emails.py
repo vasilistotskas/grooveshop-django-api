@@ -69,6 +69,10 @@ def _refused(log: EmailLog, reported: Status) -> None:
     outcomes.record_refusal(log, reported)
 
 
+def _may_have_left(log: EmailLog) -> bool:
+    return outcomes.may_have_left(log)
+
+
 def _sample(env: RenderEnv) -> NewsletterCampaign:
     """A made-up campaign showing the store's own newest products, so its
     owner sees the email with their own."""
@@ -113,5 +117,6 @@ CAMPAIGN = marketing_email(
     # its unsubscribe ends.
     recipients=lambda campaign: [],
     on_refusal=_refused,
+    may_have_left=_may_have_left,
     gates=(FeatureGate(feature="newsletter", label=_("Newsletter feature")),),
 )

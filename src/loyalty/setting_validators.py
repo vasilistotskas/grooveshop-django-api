@@ -11,6 +11,9 @@ from __future__ import annotations
 import math
 from decimal import Decimal
 
+#: The most points one ``PointsTransaction`` holds, its column's limit.
+MAX_POINTS = 2_147_483_647
+
 
 def validate_xp_per_level_setting(value: object) -> bool:
     """django-extra-settings validator for ``LOYALTY_XP_PER_LEVEL``.
@@ -23,8 +26,13 @@ def validate_xp_per_level_setting(value: object) -> bool:
 
 def validate_referral_setting(value: object) -> bool:
     """django-extra-settings validator for ``LOYALTY_REFERRAL_*`` and
-    ``LOYALTY_QUIZ_*``: whole points, friends or quizzes, from 0 up."""
-    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
+    ``LOYALTY_QUIZ_*``: whole points, friends or quizzes, from 0 to
+    ``MAX_POINTS``."""
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 <= value <= MAX_POINTS
+    )
 
 
 def validate_redemption_ratio_setting(value: object) -> bool:

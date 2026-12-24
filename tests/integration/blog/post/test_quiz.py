@@ -236,6 +236,7 @@ def test_the_reward_is_exported_and_goes_with_the_account(paying_store):
     anonymise_and_delete_user(user)
 
     assert not BlogQuizCompletion.objects.exists()
+    assert not PointsTransaction.objects.exists()
 
 
 def test_deleting_the_post_keeps_the_points(paying_store):

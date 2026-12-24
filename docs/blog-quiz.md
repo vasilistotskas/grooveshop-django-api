@@ -7,7 +7,10 @@ One to five questions inside a post. The code wins over this page.
 - `blog.BlogQuizQuestion`: the post, its place, and per language the question,
   two to four options and an explanation. `correct_option` is the number of the
   right one. Written on the post's admin page (`src/blog/admin/quiz.py`), which
-  refuses a gap among the options and a right answer some language lacks.
+  refuses a gap among the options and a right answer some language lacks. A
+  question may be written in one language only: the other's page saves with the
+  question left empty there, and stores no empty translation
+  (`TranslatableRowForm`, `src/admin/base.py`, for every translated inline).
 - `blog.BlogQuizCompletion`: the account, the post, the store's local date and
   the points. Written **only with the points**, so it holds no one who was not
   rewarded, and never an answer.
@@ -39,10 +42,28 @@ The first that applies, in the table's order, is given. The points are a
 once, for one post or two, pay once. A unique constraint on (account, post)
 stands behind it.
 
+An account earns once per post, and the daily limit is per account, not per
+person. Two ways to earn again for the same post are accepted, because they cost
+more effort than the points are worth and closing them would mean keeping data
+about people who left:
+
+- **Erasing the account and signing up again.** The completions go with the
+  account, and so do its unspent points. Points already spent are not recovered.
+- **A second account with another verified address.** Each verified address is an
+  account of its own.
+
+A store that sets a high amount should know both.
+
 ## Privacy
 
-While the store gives points, the generated block `quiz-rewards` describes
-them (`page_config.legal_disclosures`). The platform's privacy text does not
-mark the block yet: a text that marks a new block ships one release after the
-block (`src/page_config/legal_documents.py`). The data export lists the
-completions (`blog_quiz_rewards`), and they go with the account.
+The platform's privacy policy says what is kept, on which legal basis and for how
+long (`PRIVACY_QUIZ_REWARDS` in `src/page_config/legal_texts.py`, revision 14).
+It is plain text that says when it applies, not a generated block, so it ships in
+the release that adds the setting and stays true for the rows kept after a store
+stops giving points. `page_config` migration 0048 adds it to every page still on
+the platform's text, before the setting can be turned on. A store that wrote its
+own policy is shown the section in the admin, and the setting's description says
+so.
+
+The data export lists the completions (`blog_quiz_rewards`). Erasing the account
+deletes them and its points; deleting the post deletes them and leaves the points.

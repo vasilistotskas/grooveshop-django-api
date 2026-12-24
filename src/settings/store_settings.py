@@ -1017,7 +1017,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "Points a signed-in customer with a verified email address earns "
             "for finishing the quiz of a blog post, once per post. 0: none. "
             "Before turning this on, the loyalty programme's published terms "
-            "name the quiz."
+            "name the quiz, and a privacy policy the store wrote itself "
+            "takes the section its page offers in the admin."
         ),
     },
     {

@@ -99,24 +99,32 @@ def test_a_question_the_reader_could_not_answer_is_refused(
     assert not BlogQuizQuestion.objects.exists()
 
 
-def test_the_right_answer_is_an_option_of_the_other_languages_too(client):
-    post = BlogPostFactory.create(is_published=True)
-    question = BlogQuizQuestion(post=post, correct_option=1)
-    question.set_current_language("en")
+def _written_in(language: str) -> BlogQuizQuestion:
+    question = BlogQuizQuestion(
+        post=BlogPostFactory.create(is_published=True), correct_option=1
+    )
+    question.set_current_language(language)
     question.question = "Which one?"
     question.option_1 = "This"
     question.option_2 = "That"
     question.save()
+    return question
 
-    url = _url(post) + "?language=el"
+
+@pytest.mark.parametrize(
+    "written",
+    [{**QUESTION, "option_3": "Third"}, {}],
+    ids=["translated", "left-untranslated"],
+)
+def test_the_right_answer_is_an_option_of_the_other_languages_too(
+    client, written
+):
+    question = _written_in("en")
+
     response = submit_change_page(
         client,
-        url,
-        inline_changes={
-            **QUESTION,
-            "option_3": "Third",
-            "correct_option": "3",
-        },
+        _url(question.post) + "?language=el",
+        inline_changes={**written, "correct_option": "3"},
     )
 
     assert response.status_code == 200
@@ -124,6 +132,43 @@ def test_the_right_answer_is_an_option_of_the_other_languages_too(client):
         "correct_option": [
             "The right answer must be an option of every language."
         ]
+    }
+
+
+def test_a_quiz_in_one_language_lets_the_post_be_saved_in_the_other(client):
+    question = _written_in("el")
+
+    response = submit_change_page(
+        client,
+        _url(question.post) + "?language=en",
+        inline_changes={"correct_option": "2"},
+        title="An English title",
+    )
+
+    assert response.status_code == 302, response.context_data["errors"]
+    question.refresh_from_db()
+    question.post.refresh_from_db()
+    assert question.correct_option == 2
+    assert list(
+        question.translations.values_list("language_code", "question")
+    ) == [("el", "Which one?")]
+    assert question.post.translations.get(language_code="en").title == (
+        "An English title"
+    )
+
+
+def test_a_translation_begun_is_finished(client):
+    question = _written_in("el")
+
+    response = submit_change_page(
+        client,
+        _url(question.post) + "?language=en",
+        inline_changes={"question": "Which one?", "option_1": "This"},
+    )
+
+    assert response.status_code == 200
+    assert _question_errors(response) == {
+        "option_2": ["This field is required."]
     }
 
 

@@ -1,7 +1,6 @@
 from django.utils.translation import gettext_lazy as _
-from parler.forms import TranslatableModelForm
 
-from admin.base import BaseTranslatableStackedInline
+from admin.base import BaseTranslatableStackedInline, TranslatableRowForm
 from blog.models.quiz import (
     MAX_QUIZ_QUESTIONS,
     QUIZ_OPTION_FIELDS,
@@ -16,48 +15,48 @@ def _options_in_order(values) -> int | None:
     return None if any(filled[count:]) else count
 
 
-class QuizQuestionForm(TranslatableModelForm):
+class QuizQuestionForm(TranslatableRowForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for name in ("question", *QUIZ_OPTION_FIELDS[:2]):
             self.fields[name].required = True
-        # A new question has no place yet: the model gives it the last one.
-        self.fields["sort_order"].required = False
 
     def clean(self):
         super().clean()
         data = self.cleaned_data
-        if any(name not in data for name in QUIZ_OPTION_FIELDS[:2]):
-            return data
-        count = _options_in_order(data.get(n) for n in QUIZ_OPTION_FIELDS)
-        if count is None:
-            self.add_error(
-                None,
-                _("Fill the options in order, without leaving one empty."),
-            )
-            return data
+        counts = self._options_of_other_languages()
+        if not self.left_untranslated:
+            if any(name not in data for name in QUIZ_OPTION_FIELDS[:2]):
+                return data
+            count = _options_in_order(data.get(n) for n in QUIZ_OPTION_FIELDS)
+            if count is None:
+                self.add_error(
+                    None,
+                    _("Fill the options in order, without leaving one empty."),
+                )
+                return data
+            counts.append(count)
         correct = data.get("correct_option")
-        if correct and correct > self._fewest_options(count):
+        if correct and correct > min(counts, default=0):
             self.add_error(
                 "correct_option",
                 _("The right answer must be an option of every language."),
             )
         return data
 
-    def _fewest_options(self, count: int) -> int:
-        """The fewest options any language of the question has, *count*
-        being the one in the form."""
+    def _options_of_other_languages(self) -> list[int]:
+        """How many options each other language the question is written in
+        has. Every saved one was filled in order, by this form."""
         if not self.instance.pk:
-            return count
+            return []
         others = self.instance.translations.exclude(
-            language_code=self.instance.get_current_language()
+            language_code=self.language_code
         )
-        # Every saved language was filled in order, by this form.
-        counts = [
+        counts = (
             sum(1 for name in QUIZ_OPTION_FIELDS if getattr(other, name))
             for other in others
-        ]
-        return min([count, *counts])
+        )
+        return [count for count in counts if count]
 
 
 class BlogQuizQuestionInline(BaseTranslatableStackedInline):

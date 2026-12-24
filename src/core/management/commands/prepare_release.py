@@ -124,6 +124,6 @@ class Command(BaseCommand):
         else:
             self.stderr.write("".join(traceback.format_exception(error)))
         self.stderr.write(
-            f"\n{label} FAILED: {step.command}. The deploy CONTINUES. "
+            f"{label} FAILED: {step.command}. The deploy CONTINUES. "
             f"{step.advice}"
         )

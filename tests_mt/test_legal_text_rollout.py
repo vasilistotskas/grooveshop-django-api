@@ -3,8 +3,8 @@
 A new schema is migrated from scratch: 0021 seeds the legal documents
 with the text of its day, 0022 corrects their identity, 0032 brings the
 privacy policy forward by its server-log section, 0042 replaces each
-document with the 2026-12-18 rewrite and 0043 and 0045 add to the privacy
-policy, each recognising the output of the one before it. The main suite
+document with the 2026-12-18 rewrite and 0043, 0045 and 0048 add to the
+privacy policy, each recognising the output of the one before it. The main suite
 runs every migration on ``public`` only, where they all return early, so
 this chain can only be observed here.
 If any link stops matching the one before it, new stores are provisioned

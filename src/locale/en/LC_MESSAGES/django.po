@@ -7305,9 +7305,6 @@ msgstr "Footer text"
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 
-msgid "For a quiz you were rewarded for: the post, the day and the points. Your answers are not sent to the store. It is deleted when you delete your account or the store removes the post; the points stay in your loyalty history."
-msgstr "For a quiz you were rewarded for: the post, the day and the points. Your answers are not sent to the store. It is deleted when you delete your account or the store removes the post; the points stay in your loyalty history."
-
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -8545,9 +8542,6 @@ msgstr "If you WERE paid for a parcel outside ACS, open the shipment in the admi
 
 msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
 msgstr "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
-
-msgid "If you are signed in and finish the quiz of a blog post, the store gives you loyalty points, once for each post. The legal basis is the reward you take part in (Article 6(1)(b) GDPR)."
-msgstr "If you are signed in and finish the quiz of a blog post, the store gives you loyalty points, once for each post. The legal basis is the reward you take part in (Article 6(1)(b) GDPR)."
 
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "If you did not request this cancellation or have any questions, please contact our customer service immediately."
@@ -12663,9 +12657,6 @@ msgstr "Points earned for %(product)s x%(quantity)s"
 #, python-format
 msgid "Points expired from transaction %(transaction)s"
 msgstr "Points expired from transaction %(transaction)s"
-
-msgid "Points for Blog quizzes"
-msgstr "Points for Blog quizzes"
 
 msgid "Points have already been redeemed for this order."
 msgstr "Points have already been redeemed for this order."

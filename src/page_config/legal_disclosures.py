@@ -554,19 +554,6 @@ def _checkout_reminders(tenant: object) -> str:
     )
 
 
-def _quiz_rewards(tenant: object) -> str:
-    """The section on the points for finishing a blog post's quiz, only
-    while the store gives them. What is kept is ``blog.quiz``'s rule."""
-    values = store_settings(("LOYALTY_QUIZ_POINTS", "LOYALTY_QUIZ_DAILY_LIMIT"))
-    if not (
-        all(values.values())
-        and features.feature_on("blog")
-        and features.feature_on("loyalty")
-    ):
-        return ""
-    return render_to_string("legal/quiz_rewards.html")
-
-
 def _email_log(tenant: object) -> str:
     """What the log of the store's emails (``emails.EmailLog``) holds about
     their recipient, and for how long; 0 days keeps it."""
@@ -583,7 +570,6 @@ GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "cookie-services": _cookie_services,
     "data-recipients": _data_recipients,
     "checkout-reminders": _checkout_reminders,
-    "quiz-rewards": _quiz_rewards,
     "email-log": _email_log,
 }
 

@@ -36,7 +36,13 @@ from emails.registry import registry
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, reviewed_now, section
+from tests.utils.builder import (
+    catalogue_reads_at_release_locks,
+    document,
+    hero,
+    reviewed_now,
+    section,
+)
 from tests.utils.sql_locks import document_lock_statements, in_key_order
 
 pytestmark = pytest.mark.django_db
@@ -428,14 +434,8 @@ class TestExecuting:
         # Every read of the catalogue asks the storefront.
         settings.BUILDER_CATALOGUE_REVALIDATE_SECONDS = 0
         catalogue.calls.clear()
-        asked_before_lock: list[int] = []
-        real_lock = scheduling.lock_release_sequence
 
-        def lock():
-            asked_before_lock.append(len(catalogue.calls))
-            real_lock()
-
-        with mock.patch("builder.scheduling.lock_release_sequence", lock):
+        with catalogue_reads_at_release_locks(catalogue) as asked_before_lock:
             assert scheduling.run_due() == {"due": 2, "published": 2}
 
         assert asked_before_lock == [1, 1]

@@ -3,8 +3,6 @@ of one document goes live alone; the draft and every other document stay."""
 
 from __future__ import annotations
 
-from unittest import mock
-
 import pytest
 import requests
 from django.core.cache import cache
@@ -18,11 +16,16 @@ from builder.models import (
     BuilderRelease,
     BuilderVersion,
 )
-from builder.services import publishing
 from builder.storefront import clear_catalogue_cache
 from product.factories.product import ProductFactory
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, reviewed_now, section
+from tests.utils.builder import (
+    catalogue_reads_at_release_locks,
+    document,
+    hero,
+    reviewed_now,
+    section,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -220,16 +223,8 @@ class TestRefusing:
         )
         clear_catalogue_cache()
         catalogue.calls.clear()
-        asked_before_lock: list[int] = []
-        real_lock = publishing.lock_release_sequence
 
-        def lock():
-            asked_before_lock.append(len(catalogue.calls))
-            real_lock()
-
-        with mock.patch(
-            "builder.services.publishing.lock_release_sequence", lock
-        ):
+        with catalogue_reads_at_release_locks(catalogue) as asked_before_lock:
             response = publish_version(history, HOME, 1)
 
         assert response.status_code == status.HTTP_201_CREATED, response.json()

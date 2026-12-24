@@ -11,10 +11,13 @@ settings.
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Any
 from unittest import mock
 
 import requests
+from django.db import connection
 
 from builder.models import BuilderDocument
 
@@ -355,3 +358,20 @@ def reviewed_now(*keys: str) -> dict[str, int]:
             "key", "draft_revision"
         )
     )
+
+
+@contextmanager
+def catalogue_reads_at_release_locks(
+    catalogue: FakeCatalogue,
+) -> Generator[list[int]]:
+    """How often the storefront had been asked for the catalogue each time the
+    store's release lock (``publishing.lock_release_sequence``) was taken."""
+    seen: list[int] = []
+
+    def watch(execute, sql, params, many, context):
+        if "pg_advisory_xact_lock" in sql:
+            seen.append(len(catalogue.calls))
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(watch):
+        yield seen

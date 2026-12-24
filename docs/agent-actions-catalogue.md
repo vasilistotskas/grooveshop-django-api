@@ -177,3 +177,23 @@ and has its tracking; one the store turned off does not), the message in the
 account of a customer who has one, which needs no tracking, the receipt that
 shipping can issue and send to myDATA (`handle_order_shipped`), and the loyalty
 points and referral reward that completing can give.
+
+## Promotions (`promotions.py`, inputs in `promotion_inputs.py`; scope `admin:promotions:write`, feature `promotions`)
+
+| Action | Tier | Permission | What it does |
+|---|---|---|---|
+| `create_promotion` | A | `promotion.add_promotion` (a `code` also `promotion.add_promotioncode`) | Always switched off; texts, benefit, scope, lists (at most `MAX_PROMOTION_ITEMS`), conditions, limits, window, and optionally one coupon `code`. |
+| `update_inactive_promotion` | A | `promotion.change_promotion` | The same on one that is off (409 `promotion_is_active` otherwise); a code given is added. Only the texts given are written (`inputs.save_texts`). |
+| `set_promotion_active` | B | `promotion.change_promotion` | On or off. Switching it on publishes its texts, benefit, scope, lists, conditions, window and codes, so the proposal's page shows them all and a change to one answers 409 `proposal_stale` (`publishes`). The page also says when it changes shown prices, that a code of it is shown to every shopper, where no usage limit is set, and names the other promotions switched on in the same period. |
+
+- **Switching on needs a complete promotion** (`promotion.activation`): the
+  specific-products or -categories scope names some, a free gift names exactly
+  one product, a coupon promotion has an active code. The admin's form and
+  bulk action hold to the same checks; saving a draft does not need them.
+- **A code is public.** The offers page and the checkout's coupon picker show
+  a code that is not personal and not single-use (`publishable_code_q`), and
+  one made here is neither. Single-use and personal codes stay in the admin.
+- **Every code an app wrote is read.** The page lists the first codes made
+  (`_CODES_SHOWN`), and a promotion that has as many takes no more from an app (400 `too_many_codes`).
+- No overlap check exists or is added: `stackable` and `priority` decide how
+  promotions combine.

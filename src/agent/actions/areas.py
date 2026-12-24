@@ -15,6 +15,7 @@ from agent.actions import (
     order_reads,
     orders,
     promotion_reads,
+    promotions,
     reviews,
 )
 from agent.actions.registry import Registry
@@ -29,6 +30,7 @@ REGISTRY = Registry(
         *order_reads.ACTIONS,
         *orders.ACTIONS,
         *promotion_reads.ACTIONS,
+        *promotions.ACTIONS,
         *reviews.ACTIONS,
     )
 )

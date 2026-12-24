@@ -293,6 +293,10 @@ msgid "%(count)d promotions deactivated."
 msgstr "Απενεργοποιήθηκαν %(count)d προσφορές."
 
 #, python-format
+msgid "%(count)d promotions lack something and stayed off: open each one to see what."
+msgstr "%(count)d προσφορές δεν ήταν πλήρεις και έμειναν κλειστές: ανοίξτε την καθεμία για να δείτε τι λείπει."
+
+#, python-format
 msgid "%(count)d redirect added."
 msgid_plural "%(count)d redirects added."
 msgstr[0] "Προστέθηκε %(count)d ανακατεύθυνση."
@@ -1018,6 +1022,9 @@ msgstr "Χρέωση που δεν ταιριάζει με την παραγγε
 msgid "A click carries the impression id of its showing."
 msgstr "Ένα κλικ φέρει το αναγνωριστικό προβολής της εμφάνισής του."
 
+msgid "A code of it is shown to every shopper, on the offers page and at checkout: it is not a secret."
+msgstr "Ένας κωδικός της εμφανίζεται σε κάθε πελάτη, στη σελίδα των προσφορών και στο ταμείο: δεν είναι μυστικός."
+
 msgid "A completed payment needs an amount due, unless discounts, loyalty points or gift cards cover the whole order total."
 msgstr "Μια ολοκληρωμένη πληρωμή χρειάζεται οφειλόμενο ποσό, εκτός αν εκπτώσεις, πόντοι Loyalty ή δωροκάρτες καλύπτουν όλο το σύνολο της παραγγελίας."
 
@@ -1037,6 +1044,12 @@ msgstr "Το αναγνωριστικό ενέργειας μετατροπής 
 
 msgid "A conversion label is letters, digits, '_' and '-' only — the part after the slash in 'AW-…/LABEL', not the whole 'send_to'."
 msgstr "Μια ετικέτα μετατροπής περιέχει μόνο γράμματα, ψηφία, '_' και '-' — είναι το τμήμα μετά την κάθετο στο 'AW-…/LABEL', όχι ολόκληρο το 'send_to'."
+
+msgid "A coupon code to add, stored in capitals."
+msgstr "Κωδικός κουπονιού προς προσθήκη, αποθηκεύεται με κεφαλαία."
+
+msgid "A coupon promotion needs an active code before it is switched on."
+msgstr "Μια προσφορά με κουπόνι χρειάζεται ενεργό κωδικό πριν ενεργοποιηθεί."
 
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "Ένα πιστωτικό παραστατικό χωρίς ημερομηνία επιστροφής αναιρεί κάτι που αυτή η αναφορά δεν μέτρησε ποτέ, όπως μια παραγγελία που δεν έφυγε ποτέ από το κατάστημα. Οι παραγγελίες με τιμολόγιο δεν εμφανίζονται: το κατάστημά σας τα εκδίδει εκτός της πλατφόρμας."
@@ -1064,6 +1077,9 @@ msgstr "Ένα domain χρειάζεται τουλάχιστον δύο τμή�
 
 msgid "A focal point is between 0 and 1."
 msgstr "Το σημείο εστίασης είναι μεταξύ 0 και 1."
+
+msgid "A free gift promotion names exactly one gift product."
+msgstr "Μια προσφορά δώρου ορίζει ακριβώς ένα προϊόν δώρο."
 
 #, python-format
 msgid "A heartbeat can name at most %(limit)s documents."
@@ -1190,6 +1206,12 @@ msgstr "Ένα προϊόν που ο αγοραστής μπορεί να πρ�
 
 msgid "A promotion discounts a cart line that is not part of the order."
 msgstr "Μια προσφορά εκπτώνει γραμμή του καλαθιού που δεν ανήκει στην παραγγελία."
+
+msgid "A promotion for specific categories names at least one."
+msgstr "Μια προσφορά για συγκεκριμένες κατηγορίες ορίζει τουλάχιστον μία."
+
+msgid "A promotion for specific products names at least one."
+msgstr "Μια προσφορά για συγκεκριμένα προϊόντα ορίζει τουλάχιστον ένα."
 
 #, python-format
 msgid "A publish can be scheduled at most %(days)s days ahead."
@@ -2152,6 +2174,10 @@ msgstr "Ήδη εγγεγραμμένος σε αυτό το θέμα."
 msgid "Already-Subscribed Notice Sent At"
 msgstr "Ειδοποίηση «ήδη εγγεγραμμένος» στάλθηκε στις"
 
+#, python-format
+msgid "Also switched on in this period: %(name)s."
+msgstr "Ενεργή την ίδια περίοδο: %(name)s."
+
 msgid "Alt Text"
 msgstr "Εναλλακτικό κείμενο"
 
@@ -2276,6 +2302,10 @@ msgstr "Παρουσιάστηκε μη αναμενόμενο σφάλμα κα
 msgid "Analytics"
 msgstr "Αναλυτικά"
 
+#, python-format
+msgid "And %(count)d more."
+msgstr "Και %(count)d ακόμη."
+
 msgid "Anonymises the user's orders (kept for tax/accounting) and hard-deletes every other linked record. Irreversible. A customer deleting their own account must have re-authenticated via allauth within ``ACCOUNT_REAUTHENTICATION_TIMEOUT``, in the allauth session it names with ``X-Session-Token``; the refusal lists the ways it can."
 msgstr "Ανωνυμοποιεί τις παραγγελίες του χρήστη (διατηρούνται για φορολογικούς/λογιστικούς λόγους) και διαγράφει οριστικά κάθε άλλη συνδεδεμένη εγγραφή. Μη αναστρέψιμο. Ένας πελάτης που διαγράφει τον δικό του λογαριασμό πρέπει να έχει επανα-ταυτοποιηθεί μέσω allauth εντός του ``ACCOUNT_REAUTHENTICATION_TIMEOUT``, στη συνεδρία allauth που ορίζει με το ``X-Session-Token``· η άρνηση αναφέρει τους τρόπους με τους οποίους μπορεί."
 
@@ -2315,6 +2345,9 @@ msgid "Applied %(discount)s%% discount to %(count)d product."
 msgid_plural "Applied %(discount)s%% discount to %(count)d products."
 msgstr[0] "Εφαρμόστηκε έκπτωση %(discount)s%% σε %(count)d προϊόν."
 msgstr[1] "Εφαρμόστηκε έκπτωση %(discount)s%% σε %(count)d προϊόντα."
+
+msgid "Applied automatically, or with a coupon code."
+msgstr "Εφαρμόζεται αυτόματα ή με κωδικό κουπονιού."
 
 msgid "Applies to the whole order"
 msgstr "Ισχύει για ολόκληρη την παραγγελία"
@@ -2438,6 +2471,9 @@ msgstr "Ζητά να οριστεί ο αριθμός των τεμαχίων �
 
 msgid "Asks to show or hide a product category. Hiding it hides its subcategories too, but no product: the products stay on sale and can still be found. Nothing changes until a person approves it in the store admin."
 msgstr "Ζητά να εμφανιστεί ή να κρυφτεί μια κατηγορία προϊόντων. Όταν κρύβεται, κρύβονται και οι υποκατηγορίες της, αλλά κανένα προϊόν: τα προϊόντα συνεχίζουν να πωλούνται και να βρίσκονται στο κατάστημα. Τίποτα δεν αλλάζει ώσπου να το εγκρίνει άτομο στο διαχειριστικό του καταστήματος."
+
+msgid "Asks to switch a promotion on or off. It is refused while the promotion lacks what it needs (its products, gift or code). Nothing changes until a person approves it in the store admin."
+msgstr "Ζητά να ενεργοποιηθεί ή να απενεργοποιηθεί μια προσφορά. Απορρίπτεται όσο της λείπει κάτι που χρειάζεται (προϊόντα, δώρο ή κωδικός). Τίποτα δεν αλλάζει ώσπου να το εγκρίνει άτομο στο διαχειριστικό του καταστήματος."
 
 msgid "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 msgstr "Αναθέστε μια ομάδα παραλλαγών για να συνδέσετε αυτό το προϊόν με τις αδερφές παραλλαγές του (π.χ. άλλα χρώματα). Επισημάνετε τα σχετικά χαρακτηριστικά (Χρώμα, Μνήμη) ως άξονες παραλλαγής στα Χαρακτηριστικά ώστε να εμφανίζονται ως επιλογείς στο κατάστημα."
@@ -3242,6 +3278,9 @@ msgstr "Αγορά δωροκάρτας (ηλεκτρονική πληρωμή)"
 msgid "Buy now"
 msgstr "Αγοράστε τώρα"
 
+msgid "Buy-X-get-Y rewards, or the one free gift."
+msgstr "Τα προϊόντα-ανταμοιβή του «πάρε Χ, κέρδισε Υ» ή το ένα δώρο."
+
 msgid "Buyer"
 msgstr "Αγοραστής"
 
@@ -3697,6 +3736,9 @@ msgstr "Τύπος πηγής καλαθιού"
 msgid "Cart subtotal in the response's currency above which this (provider, kind) ships free."
 msgstr "Υποσύνολο καλαθιού στο νόμισμα της απόκρισης πάνω από το οποίο αυτός ο συνδυασμός (πάροχος, τύπος) αποστέλλει δωρεάν."
 
+msgid "Cart total, VAT included, required."
+msgstr "Απαιτούμενο σύνολο καλαθιού, με ΦΠΑ."
+
 msgid "Carts"
 msgstr "Καλάθια"
 
@@ -3770,6 +3812,12 @@ msgstr "Η κατηγορία δεν μπορεί να είναι γονέας �
 msgid "Category cannot have a descendant as parent."
 msgstr "Η κατηγορία δεν μπορεί να έχει απόγονο ως γονέα."
 
+msgid "Category ids it never discounts."
+msgstr "Αναγνωριστικά κατηγοριών που δεν εκπτώνονται ποτέ."
+
+msgid "Category ids, for the specific-categories scope."
+msgstr "Αναγνωριστικά κατηγοριών, για την εμβέλεια συγκεκριμένων κατηγοριών."
+
 msgid "Category list"
 msgstr "Λίστα κατηγοριών"
 
@@ -3784,6 +3832,9 @@ msgstr "Προσοχή: η αναστολή ρίχνει το storefront αλλ�
 
 msgid "Ceiling for the discount of a single application"
 msgstr "Ανώτατο όριο έκπτωσης για μία εφαρμογή"
+
+msgid "Ceiling of one discount."
+msgstr "Ανώτατο όριο μίας έκπτωσης."
 
 msgid "Chain"
 msgstr "Αλυσίδα"
@@ -3820,6 +3871,9 @@ msgstr "Αλλαγή προϊόντος που δεν πωλείται"
 
 msgid "Change a product's price"
 msgstr "Αλλαγή τιμής προϊόντος"
+
+msgid "Change a promotion that is switched off"
+msgstr "Αλλαγή απενεργοποιημένης προσφοράς"
 
 msgid "Change a published blog post"
 msgstr "Αλλαγή δημοσιευμένου άρθρου blog"
@@ -3862,6 +3916,9 @@ msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, 
 
 msgid "Changes a product that is not on sale: any field create_product takes. Only what is given changes; photos are added. A product on sale is refused (product_is_active), and so is one a customer still has in an order, their favourites, a cart, a review or an alert (product_is_held)."
 msgstr "Αλλάζει ένα προϊόν που δεν πωλείται: όποιο πεδίο δέχεται το create_product. Αλλάζει μόνο ό,τι δίνεται· οι φωτογραφίες προστίθενται. Προϊόν που πωλείται απορρίπτεται (product_is_active), όπως και ένα που πελάτης έχει ακόμη σε παραγγελία, στα αγαπημένα, σε καλάθι, σε αξιολόγηση ή σε ειδοποίηση (product_is_held)."
+
+msgid "Changes a promotion that is switched off. Only what is given changes; a code given is added, until it has too many (too_many_codes), and is shown to every shopper once the promotion is on. A promotion that is on is refused (promotion_is_active)."
+msgstr "Αλλάζει μια απενεργοποιημένη προσφορά. Αλλάζει μόνο ό,τι δίνεται· ένας κωδικός που δίνεται προστίθεται, ώσπου να έχει υπερβολικά πολλούς (too_many_codes), και εμφανίζεται σε κάθε πελάτη μόλις η προσφορά ενεργοποιηθεί. Προσφορά που είναι ενεργή απορρίπτεται (promotion_is_active)."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Δεν αλλάζει τίποτα: ανακατευθύνει στη σελίδα του καταστήματος όπου ο παραλήπτης επιβεβαιώνει την απεγγραφή με ένα κουμπί."
@@ -4169,6 +4226,9 @@ msgstr "Χρώμα"
 
 msgid "Column"
 msgstr "Στήλη"
+
+msgid "Combines with other stackable promotions."
+msgstr "Συνδυάζεται με άλλες συνδυαζόμενες προσφορές."
 
 msgid "Come back and see what's new"
 msgstr "Επιστρέψτε και δείτε τι νέο υπάρχει"
@@ -4654,6 +4714,9 @@ msgstr "Δημιουργία ετικέτας προϊόντων"
 msgid "Create a product, not yet on sale"
 msgstr "Δημιουργία προϊόντος που δεν πωλείται ακόμη"
 
+msgid "Create a promotion, switched off"
+msgstr "Δημιουργία προσφοράς, απενεργοποιημένης"
+
 msgid "Create an account"
 msgstr "Δημιουργία λογαριασμού"
 
@@ -4693,6 +4756,9 @@ msgstr "Δημιουργεί ένα άρθρο blog ως πρόχειρο: τα 
 
 msgid "Creates a product category, hidden from shoppers, optionally under a parent. Show it with set_category_active, which a person approves. Call it once per category."
 msgstr "Δημιουργεί κατηγορία προϊόντων κρυφή από τους πελάτες, προαιρετικά κάτω από άλλη. Εμφανίστε τη με το set_category_active, που το εγκρίνει άτομο. Καλέστε το μία φορά για κάθε κατηγορία."
+
+msgid "Creates a promotion that is switched off, so nothing changes for shoppers: its texts, what it gives, what it applies to and its conditions, and optionally one coupon code. Once it is on, that code is shown to every shopper on the offers page and at checkout; a code for one customer is made in the admin. Uses have no limit unless one is given. A person approves switching it on (set_promotion_active). Call it once per promotion."
+msgstr "Δημιουργεί μια απενεργοποιημένη προσφορά, οπότε τίποτα δεν αλλάζει για τους πελάτες: τα κείμενά της, τι δίνει, πού ισχύει και τις προϋποθέσεις της, και προαιρετικά έναν κωδικό κουπονιού. Μόλις ενεργοποιηθεί, ο κωδικός εμφανίζεται σε κάθε πελάτη στη σελίδα των προσφορών και στο ταμείο· κωδικός για έναν πελάτη φτιάχνεται στο διαχειριστικό. Οι χρήσεις δεν έχουν όριο αν δεν δοθεί. Ένα άτομο εγκρίνει την ενεργοποίησή της (set_promotion_active). Καλέστε το μία φορά για κάθε προσφορά."
 
 msgid "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
 msgstr "Δημιουργεί τώρα ένα voucher ACS για αυτή την αποστολή. Ένα ακυρωμένο voucher επαναφέρεται και εκδίδεται νέο."
@@ -5315,6 +5381,9 @@ msgstr "Η έκπτωση δεν μπορεί να υπερβαίνει το 100
 
 msgid "Discount granted by live promotions (automatic + applied coupon), on top of any product markdown already inside the line prices"
 msgstr "Έκπτωση από τις ενεργές προσφορές (αυτόματες + κουπόνι που εφαρμόστηκε), επιπλέον οποιασδήποτε μείωσης τιμής προϊόντος περιλαμβάνεται ήδη στις τιμές των γραμμών"
+
+msgid "Discount on the rewarded units, 100 is free (BXGY)."
+msgstr "Έκπτωση στα τεμάχια-ανταμοιβή, 100 σημαίνει δωρεάν (BXGY)."
 
 msgid "Discount percent"
 msgstr "Ποσοστό έκπτωσης"
@@ -6285,6 +6354,9 @@ msgstr "Λήφθηκε στις"
 
 msgid "Fetches every active locker from BOX NOW and updates the list: new ones are added and removed ones are deactivated."
 msgstr "Φέρνει όλα τα ενεργά lockers από το BOX NOW και ενημερώνει τη λίστα: τα νέα προστίθενται και όσα αφαιρέθηκαν απενεργοποιούνται."
+
+msgid "Fewest eligible units in the cart."
+msgstr "Ελάχιστα επιλέξιμα τεμάχια στο καλάθι."
 
 msgid "Field"
 msgstr "Πεδίο"
@@ -9290,6 +9362,9 @@ msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβ�
 msgid "Issuing receipts through myDATA"
 msgstr "Έκδοση αποδείξεων μέσω myDATA"
 
+msgid "It changes the prices shoppers see."
+msgstr "Αλλάζει τις τιμές που βλέπουν οι πελάτες."
+
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "Συγκρούεται με δεδομένα που έχει ήδη το κατάστημα. Ζητήστε την ξανά."
 
@@ -9995,6 +10070,9 @@ msgstr "Ειδοποίηση χαμηλού αποθέματος"
 msgid "Low-stock threshold"
 msgstr "Όριο χαμηλού αποθέματος"
 
+msgid "Lower applies first among stackable ones."
+msgstr "Ο μικρότερος αριθμός εφαρμόζεται πρώτος στις συνδυαζόμενες."
+
 msgid "Lower numbers apply first among stackable promotions"
 msgstr "Οι μικρότεροι αριθμοί εφαρμόζονται πρώτοι μεταξύ των συνδυάσιμων προσφορών"
 
@@ -10524,6 +10602,12 @@ msgstr "Έχουν ήδη επιστραφεί χρήματα για αυτή τ
 msgid "Month"
 msgstr "Μήνας"
 
+msgid "Most orders per customer."
+msgstr "Μέγιστες παραγγελίες ανά πελάτη."
+
+msgid "Most orders that may use it."
+msgstr "Μέγιστες παραγγελίες που μπορούν να τη χρησιμοποιήσουν."
+
 #, python-brace-format
 msgid "Most posts to return, from 1 to {max} (the default)."
 msgstr "Μέγιστος αριθμός άρθρων προς επιστροφή, από 1 έως {max} (η προεπιλογή)."
@@ -10616,6 +10700,9 @@ msgstr "Όνομα"
 
 msgid "Name an image path of this store."
 msgstr "Δώστε τη διαδρομή μιας εικόνας αυτού του καταστήματος."
+
+msgid "Name and description by language code."
+msgstr "Όνομα και περιγραφή ανά κωδικό γλώσσας."
 
 #, python-format
 msgid "Name between 1 and %(limit)s asset ids."
@@ -10968,6 +11055,9 @@ msgstr "Κανένα προϊόν του καλαθιού δεν καλύπτε�
 
 msgid "No items selected for export."
 msgstr "Δεν επιλέχθηκαν αντικείμενα για εξαγωγή."
+
+msgid "No limit"
+msgstr "Χωρίς όριο"
 
 msgid "No location"
 msgstr "Χωρίς τοποθεσία"
@@ -11521,6 +11611,9 @@ msgstr "Επιστροφή χρημάτων γίνεται μόνο για δή�
 
 msgid "Only an owner can then download the file."
 msgstr "Τότε μόνο ιδιοκτήτης μπορεί να κατεβάσει το αρχείο."
+
+msgid "Only for a customer's first order."
+msgstr "Μόνο για την πρώτη παραγγελία ενός πελάτη."
 
 msgid "Only for a manufacturer outside the European Union."
 msgstr "Μόνο για κατασκευαστή εκτός Ευρωπαϊκής Ένωσης."
@@ -12788,6 +12881,9 @@ msgstr "Ποσοστό (0-100) για ποσοστιαία οφέλη, ποσό 
 msgid "Percent off the retail NET (VAT-exclusive) price. A fixed price-list entry for a product wins over this."
 msgstr "Ποσοστό έκπτωσης επί της καθαρής (προ ΦΠΑ) λιανικής τιμής. Μια σταθερή τιμή τιμοκαταλόγου για ένα προϊόν υπερισχύει."
 
+msgid "Percent off, or the amount off in EUR."
+msgstr "Ποσοστό έκπτωσης ή ποσό σε EUR."
+
 msgid "Percentage benefits require a value between 0 and 100."
 msgstr "Τα ποσοστιαία οφέλη απαιτούν τιμή μεταξύ 0 και 100."
 
@@ -13470,8 +13566,14 @@ msgstr "Προϊόν που δεσμεύεται"
 msgid "Product feed"
 msgstr "Ροή προϊόντων"
 
+msgid "Product ids it never discounts."
+msgstr "Αναγνωριστικά προϊόντων που δεν εκπτώνονται ποτέ."
+
 msgid "Product ids must be positive."
 msgstr "Τα ID προϊόντων πρέπει να είναι θετικά."
+
+msgid "Product ids, for the specific-products scope."
+msgstr "Αναγνωριστικά προϊόντων, για την εμβέλεια συγκεκριμένων προϊόντων."
 
 msgid "Product in cart no longer exists"
 msgstr "Το προϊόν στο καλάθι δεν υπάρχει πλέον"
@@ -16185,6 +16287,9 @@ msgstr "Μέγεθος (bytes)"
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Παράλειψη προϊόντων που έχουν ήδη έκπτωση σε επίπεδο προϊόντος (ποσοστό έκπτωσης > 0)"
 
+msgid "Skip products with their own markdown."
+msgstr "Παράλειψη προϊόντων με δική τους έκπτωση."
+
 msgid "Skip reason"
 msgstr "Λόγος παράλειψης"
 
@@ -16931,6 +17036,9 @@ msgstr "Θέσεις σάρωσης"
 msgid "Swept up to"
 msgstr "Σαρώθηκε έως"
 
+msgid "Switch a promotion on or off"
+msgstr "Ενεργοποίηση ή απενεργοποίηση προσφοράς"
+
 msgid "Switch off"
 msgstr "Απενεργοποίηση"
 
@@ -17242,6 +17350,9 @@ msgstr "Κείμενα που έμειναν έξω"
 
 msgid "Texts longer than one cell of an Excel file can hold."
 msgstr "Κείμενα μεγαλύτερα από όσο χωρά ένα κελί αρχείου Excel."
+
+msgid "Texts to change, by language code."
+msgstr "Κείμενα που αλλάζουν, ανά κωδικό γλώσσας."
 
 msgid "Thank You for Your Purchase!"
 msgstr "Ευχαριστούμε για την Αγορά σας!"
@@ -17968,8 +18079,14 @@ msgstr "Το αναγνωριστικό της κατηγορίας του πρ�
 msgid "The id of the product."
 msgstr "Το αναγνωριστικό του προϊόντος."
 
+msgid "The id of the promotion to change."
+msgstr "Το αναγνωριστικό της προσφοράς που θα αλλάξει."
+
 msgid "The id of the promotion to read."
 msgstr "Το αναγνωριστικό της προσφοράς προς ανάγνωση."
+
+msgid "The id of the promotion."
+msgstr "Το αναγνωριστικό της προσφοράς."
 
 msgid "The id of the review, as list_reviews gives."
 msgstr "Το αναγνωριστικό της κριτικής, όπως το δίνει το list_reviews."
@@ -19044,6 +19161,9 @@ msgstr "Οι προειδοποιήσεις και οι οδηγίες ασφά�
 msgid "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 msgstr "Ολόκληρη η λίστα χωρών σε έναν πίνακα, φιλτραρισμένη και ταξινομημένη όπως η σελιδοποιημένη λίστα: για έναν επιλογέα που χρειάζεται κάθε γραμμή."
 
+msgid "The whole order, specific products or categories."
+msgstr "Ολόκληρη η παραγγελία, συγκεκριμένα προϊόντα ή κατηγορίες."
+
 msgid "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name."
 msgstr "Όλη η διαδρομή, από την κορυφή: Σπίτι > Κουζίνα. Γράψτε \\> για ένα > που είναι μέρος ενός ονόματος."
 
@@ -19217,6 +19337,9 @@ msgstr "Αυτή η αλλαγή δεν επιβεβαιώθηκε εγκαίρ�
 
 msgid "This changed since it was proposed, so the change was not made. Ask for it again."
 msgstr "Αυτό άλλαξε από τότε που προτάθηκε, γι' αυτό η αλλαγή δεν έγινε. Ζητήστε την ξανά."
+
+msgid "This code is taken."
+msgstr "Ο κωδικός χρησιμοποιείται ήδη."
 
 msgid "This confirmation is not a tax document. VAT is charged when the gift card is redeemed for goods."
 msgstr "Η παρούσα επιβεβαίωση δεν αποτελεί φορολογικό παραστατικό. Ο ΦΠΑ χρεώνεται όταν η δωροκάρτα εξαργυρώνεται για αγορά προϊόντων."
@@ -19441,6 +19564,13 @@ msgstr "Το προϊόν πωλείται, οπότε οι αλλαγές το�
 
 msgid "This product is the reward"
 msgstr "Αυτό το προϊόν είναι η ανταμοιβή"
+
+#, python-format
+msgid "This promotion has %(count)d codes or more. Add others in the admin."
+msgstr "Η προσφορά έχει ήδη %(count)d κωδικούς ή περισσότερους. Προσθέστε άλλους στο διαχειριστικό."
+
+msgid "This promotion is switched on, so it is not changed here. Edit it in the admin, or ask to switch it off first."
+msgstr "Η προσφορά είναι ενεργή, οπότε δεν αλλάζει εδώ. Επεξεργαστείτε τη στο διαχειριστικό ή ζητήστε πρώτα να απενεργοποιηθεί."
 
 #, python-format
 msgid "This range would show more than %(rows)s rows: choose longer periods, or export it."
@@ -19907,6 +20037,9 @@ msgstr "true για να βγει το προϊόν προς πώληση, false
 msgid "True to show the category, false to hide it."
 msgstr "true για να εμφανιστεί η κατηγορία, false για να κρυφτεί."
 
+msgid "True to switch it on, false to switch it off."
+msgstr "true για ενεργοποίηση, false για απενεργοποίηση."
+
 msgid "True when BOX NOW rates the chance of a free compartment below BOXNOW_LIMITED_AVAILABILITY_BELOW; false when it is not known."
 msgstr "True όταν η BOX NOW εκτιμά την πιθανότητα ελεύθερης θυρίδας κάτω από το BOXNOW_LIMITED_AVAILABILITY_BELOW· false όταν δεν είναι γνωστή."
 
@@ -20066,6 +20199,9 @@ msgstr "Τεμάχια της δήλωσης που απομένουν προς 
 msgid "Units paid for"
 msgstr "Πληρωμένα τεμάχια"
 
+msgid "Units rewarded (BXGY or free gift)."
+msgstr "Τεμάχια ανταμοιβής (BXGY ή δώρο)."
+
 msgid "Units sold"
 msgstr "Τεμάχια που πουλήθηκαν"
 
@@ -20075,6 +20211,9 @@ msgstr "Τεμάχια για τα οποία μπορεί ακόμη να γί�
 #, python-format
 msgid "Units still to refund: %(left)s of %(sold)s, %(value)s left to refund (VAT %(rate)s%%)."
 msgstr "Τεμάχια προς επιστροφή: %(left)s από %(sold)s, απομένουν %(value)s προς επιστροφή (ΦΠΑ %(rate)s%%)."
+
+msgid "Units to buy (BXGY)."
+msgstr "Τεμάχια προς αγορά (BXGY)."
 
 msgid "Unknown"
 msgstr "Άγνωστος"
@@ -21084,6 +21223,9 @@ msgstr "Ποια στοιχεία τηρούνται."
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "Ό,τι απομένει προς πληρωμή μετά την έκπτωση πόντων και τις δωροκάρτες: το ποσό που αποθηκεύει μια παραγγελία με αυτές τις επιλογές και για το οποίο πληρώνεται."
 
+msgid "What it gives."
+msgstr "Τι δίνει."
+
 msgid "What it holds"
 msgstr "Τι περιέχει"
 
@@ -21224,6 +21366,12 @@ msgstr "Όταν είναι ενεργοποιημένο, αυτό το χαρα
 
 msgid "When issue_held_acs_vouchers last sent this held request. It sends the one it tried longest ago first, so a request that cannot be sent never keeps the others waiting."
 msgstr "Πότε το issue_held_acs_vouchers έστειλε τελευταία φορά αυτό το αίτημα που ήταν σε αναμονή. Στέλνει πρώτα εκείνο που δοκίμασε πιο παλιά, ώστε ένα αίτημα που δεν μπορεί να σταλεί να μην κρατά ποτέ τα υπόλοιπα σε αναμονή."
+
+msgid "When it ends (ISO 8601 with its offset)."
+msgstr "Πότε λήγει (ISO 8601 με τη ζώνη ώρας)."
+
+msgid "When it starts (ISO 8601 with its offset)."
+msgstr "Πότε ξεκινά (ISO 8601 με τη ζώνη ώρας)."
 
 msgid "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
 msgstr "Πότε έκλεισε το myDATA τη διακίνηση της απόδειξης του δέματος (ConfirmDeliveryReturn) ή απάντησε ότι είναι ήδη κλειστή."
@@ -22167,6 +22315,9 @@ msgstr "Η επιστροφή σας έχει ληφθεί και είναι υ�
 msgid "Your role in this store cannot view anything through an AI app."
 msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επιτρέπει την προβολή τίποτα μέσω εφαρμογής AI."
 
+msgid "Your role in this store does not allow adding a code."
+msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επιτρέπει την προσθήκη κωδικού."
+
 msgid "Your role in this store does not allow this action."
 msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επιτρέπει αυτή την ενέργεια."
 
@@ -22434,6 +22585,10 @@ msgstr "admin/"
 
 msgid "amountDue as order creation compares it. Send it back as ``expectedTotal`` when creating the order: the order is created only at this total."
 msgstr "Το amountDue όπως το συγκρίνει η δημιουργία παραγγελίας. Στείλτε το πίσω ως ``expectedTotal`` κατά τη δημιουργία της παραγγελίας: η παραγγελία δημιουργείται μόνο σε αυτό το σύνολο."
+
+#, python-format
+msgid "and %(count)d more"
+msgstr "και %(count)d ακόμη"
 
 msgid "approve publishes the review, reject hides it."
 msgstr "Το approve δημοσιεύει την κριτική, το reject την κρύβει."
@@ -22889,10 +23044,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "%(slot)s navigation"
 #~ msgstr "Πλοήγηση: %(slot)s"
-
-#, python-format
-#~ msgid "... and %(n)d more"
-#~ msgstr "... και %(n)d ακόμα"
 
 #~ msgid "1 template found"
 #~ msgstr "Βρέθηκε 1 πρότυπο"

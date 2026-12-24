@@ -1,0 +1,360 @@
+"""A page's anchor, its working part: in its document exactly once and shown.
+
+The storefront draws the anchor whatever it was given (``withPageAnchor``);
+Django refuses to store a page without it. ``template-cases.json`` holds what
+both do with the same page: ``drawn`` is what the storefront shows, ``stored``
+what an upgrade writes, ``refused`` why a save says no.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from django.utils import translation
+
+from builder.anchors import with_anchor
+from builder.block_upgrades import upgrade_document
+from builder.storefront import (
+    NODE_ID_MAX_LENGTH,
+    StorefrontUnavailable,
+    parse_catalogue,
+)
+from builder.validation import validate_document
+from tests.utils.builder import (
+    HASH,
+    PAGE_ADDRESS,
+    anchor_block,
+    anchor_default,
+    default_blocks,
+    default_document_kinds,
+    default_icons,
+    document,
+    section,
+)
+from tests.utils.real_catalogues import DESIGNS
+from tests.utils.real_catalogues import catalogue as real_catalogue
+
+CASES: list[dict[str, Any]] = json.loads(
+    (
+        Path(__file__).resolve().parents[2]
+        / "fixtures"
+        / "builder"
+        / "template-cases.json"
+    ).read_text(encoding="utf-8")
+)
+CONTACT = "template:contact"
+FORM = section("contact_form@1")
+TEXT = section("banner@1", {"text": "Hi"})
+
+
+def payload(**extra: Any) -> dict[str, Any]:
+    return {
+        "hash": HASH,
+        "icons": default_icons(),
+        "blocks": [*default_blocks(), anchor_block("contact_form", "contact")],
+        "documentKinds": default_document_kinds(),
+        "templates": ["home", "about", "contact"],
+        "templateDefaults": {"contact": anchor_default("contact_form")},
+        **PAGE_ADDRESS,
+        **extra,
+    }
+
+
+CATALOGUE = parse_catalogue(payload())
+
+
+def problems(
+    data: dict[str, Any], key: str = CONTACT, catalogue=CATALOGUE
+) -> list[tuple[str, str]]:
+    issues, validated = validate_document(
+        key=key,
+        data=data,
+        i18n={},
+        catalogue=catalogue,
+        feature_on=lambda _name: True,
+        kept={},
+    )
+    assert (validated is None) is bool(issues)
+    return [(issue.path, issue.code) for issue in issues]
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+@pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
+def test_the_vectors(case, design):
+    catalogue = real_catalogue(design)
+    anchor = catalogue.get(case["anchor"])
+    assert anchor is not None
+    (page,) = anchor.anchor_of
+    settings = {"location_map@2": {"address": "Τσιμισκή 100"}}
+    data = document(
+        *(
+            (node_id, section(type_, settings.get(type_)))
+            for node_id, type_ in case["sections"]
+        )
+    )
+    # The cases name a section by its type; its version is the catalogue's.
+    for node in data["sections"].values():
+        name, _, version = node["type"].partition("@")
+        definition = catalogue.get(name)
+        assert definition is not None
+        assert definition.version >= int(version)
+        node["type"] = definition.versioned_type
+        if name == "rich_text":
+            node["settings"] = {"content": "<p>Κείμενο</p>"}
+
+    upgraded, _i18n, moved = upgrade_document(
+        f"template:{page}", data, {}, catalogue
+    )
+    found = {
+        code
+        for _path, code in problems(upgraded, f"template:{page}", catalogue)
+    }
+
+    if "refused" in case:
+        assert found == {case["refused"]}
+    else:
+        assert upgraded["order"] == case["stored"]
+        assert found == set()
+        gained = {f"template:{page} gained {anchor.versioned_type}": 1}
+        assert moved == ({} if upgraded == data else gained)
+
+
+@pytest.mark.parametrize(
+    ("data", "expected"),
+    [
+        (document(("a", FORM)), []),
+        (document(("a", TEXT), ("b", FORM)), []),
+        (document(), [("/sections", "anchor_missing")]),
+        (document(("a", TEXT)), [("/sections", "anchor_missing")]),
+        (
+            document(("a", {**FORM, "disabled": True})),
+            [("/sections/a/disabled", "anchor_hidden")],
+        ),
+        (
+            document(("a", FORM), ("b", FORM), ("c", FORM)),
+            [
+                ("/sections/b", "anchor_repeated"),
+                ("/sections/c", "anchor_repeated"),
+            ],
+        ),
+    ],
+)
+# ``page:contact`` is drawn on the contact page, before ``template:contact``.
+@pytest.mark.parametrize("key", [CONTACT, "page:contact"])
+def test_a_save_holds_the_anchor_once_and_shown(key, data, expected):
+    assert problems(data, key) == expected
+
+
+def test_the_one_repeated_is_the_later_one_the_page_draws():
+    data = document(("a", FORM), ("b", FORM))
+    data["order"] = ["b", "a"]
+
+    assert problems(data) == [("/sections/a", "anchor_repeated")]
+
+
+def test_an_anchor_goes_on_its_own_page_alone():
+    data = document(("a", FORM))
+
+    for key in ("template:home", "page:summer-sale"):
+        assert problems(data, key) == [
+            ("/sections/a/type", "block_not_allowed_here")
+        ]
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        ("el", "Λείπει η ενότητα contact_form: για αυτήν υπάρχει η σελίδα."),
+        (
+            "en",
+            "The contact_form section is missing: it is what this page is for.",
+        ),
+    ],
+)
+def test_the_problem_names_the_section_and_the_page(language, message):
+    with translation.override(language):
+        issues, _ = validate_document(
+            key=CONTACT,
+            data=document(),
+            i18n={},
+            catalogue=CATALOGUE,
+            feature_on=lambda _name: True,
+            kept={},
+        )
+
+    assert [issue.as_dict() for issue in issues] == [
+        {
+            "path": "/sections",
+            "code": "anchor_missing",
+            "message": message,
+            "document": None,
+            "params": {"type": "contact_form", "template": "contact"},
+        }
+    ]
+
+
+class TestTemplateAccepts:
+    CATALOGUE = parse_catalogue(
+        payload(templateAccepts={"contact": ["columns"], "about": []})
+    )
+
+    def test_a_page_takes_what_is_listed_and_its_anchor(self):
+        data = document(("a", section("columns@1")), ("b", FORM))
+
+        assert problems(data, catalogue=self.CATALOGUE) == []
+
+    def test_what_is_not_listed_is_refused_with_what_the_editor_needs(self):
+        issues, _ = validate_document(
+            key=CONTACT,
+            data=document(("a", TEXT), ("b", FORM)),
+            i18n={},
+            catalogue=self.CATALOGUE,
+            feature_on=lambda _name: True,
+            kept={"a": "banner"},
+        )
+
+        assert [(i.path, i.code, i.params) for i in issues] == [
+            (
+                "/sections/a/type",
+                "section_not_accepted",
+                {"type": "banner", "template": "contact"},
+            )
+        ]
+
+    def test_an_empty_list_takes_nothing_and_no_list_takes_all(self):
+        data = document(("a", TEXT))
+
+        assert problems(data, "template:about", self.CATALOGUE) == [
+            ("/sections/a/type", "section_not_accepted")
+        ]
+        assert problems(data, "template:home", self.CATALOGUE) == []
+
+
+class TestWithAnchor:
+    def test_a_page_that_holds_it_or_has_none_is_the_same_object(self):
+        whole = document(("a", FORM))
+        home = document(("a", TEXT))
+
+        assert with_anchor(CONTACT, whole, CATALOGUE) is whole
+        assert with_anchor("template:home", home, CATALOGUE) is home
+
+    def test_the_document_and_the_default_are_not_touched(self):
+        data = document(("a", TEXT))
+        before = copy.deepcopy(data)
+
+        gained = with_anchor(CONTACT, data, CATALOGUE)
+        gained["sections"]["contact_form"]["settings"]["x"] = 1
+
+        assert data == before
+        assert CATALOGUE.template_defaults["contact"] == anchor_default(
+            "contact_form"
+        )
+
+    def test_an_id_the_document_uses_anywhere_is_not_used_again(self):
+        data = document(
+            (
+                "a",
+                section(
+                    "columns@1",
+                    blocks={"contact_form": section("column@1")},
+                    blockOrder=["contact_form"],
+                ),
+            ),
+            ("contact_form_2", TEXT),
+        )
+
+        gained = with_anchor(CONTACT, data, CATALOGUE)
+
+        assert gained["order"] == ["a", "contact_form_2", "contact_form_3"]
+        assert gained["sections"]["contact_form_3"] == FORM
+        assert problems(gained) == []
+
+    def test_a_long_id_stays_within_the_limit(self):
+        long = "f" * NODE_ID_MAX_LENGTH
+        default = document((long, FORM))
+        catalogue = parse_catalogue(
+            payload(templateDefaults={"contact": default})
+        )
+
+        gained = with_anchor(CONTACT, document((long, TEXT)), catalogue)
+
+        assert gained["order"] == [long, "f" * (NODE_ID_MAX_LENGTH - 2) + "_2"]
+
+
+class TestTheCatalogue:
+    def test_a_storefront_from_before_anchors_is_read(self):
+        """The one that serves when this release goes live."""
+        old = payload(blocks=default_blocks())
+        del old["templateDefaults"]
+
+        catalogue = parse_catalogue(old)
+
+        assert (catalogue.anchors, catalogue.template_defaults) == ({}, {})
+        assert problems(document(("a", TEXT)), catalogue=catalogue) == []
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"templateDefaults": {}},
+            {"templateDefaults": {"contact": document()}},
+            {
+                "templateDefaults": {
+                    "contact": document(("a", {**FORM, "disabled": True}))
+                }
+            },
+            {
+                "blocks": [
+                    anchor_block("contact_form", "contact"),
+                    anchor_block("other_form", "contact"),
+                ]
+            },
+            *(
+                {
+                    "blocks": [
+                        {**anchor_block("contact_form", "contact"), **broken}
+                    ]
+                }
+                for broken in (
+                    {"feature": "newsletter"},
+                    {"kinds": ["section", "block"]},
+                    {"templates": ["home"]},
+                )
+            ),
+        ],
+        ids=[
+            "no default",
+            "a default without it",
+            "a default that hides it",
+            "two on a page",
+            "a feature switches it off",
+            "a block inside another",
+            "not placed on its page",
+        ],
+    )
+    def test_one_no_page_could_satisfy_is_refused(self, change):
+        with pytest.raises(StorefrontUnavailable):
+            parse_catalogue(payload(**change))
+
+    @pytest.mark.parametrize("design", DESIGNS)
+    def test_the_real_pages_with_an_anchor(self, design):
+        catalogue = real_catalogue(design)
+
+        assert {
+            page: block.type for page, block in catalogue.anchors.items()
+        } == {
+            "contact": "contact_form",
+            "feedback": "feedback_form",
+            "withdrawal": "withdrawal_form",
+        }
+        assert catalogue.template_defaults.keys() == catalogue.anchors.keys()
+
+    @pytest.mark.parametrize("design", DESIGNS)
+    def test_every_default_document_is_valid(self, design):
+        catalogue = real_catalogue(design)
+
+        for page, default in catalogue.template_defaults.items():
+            assert problems(default, f"template:{page}", catalogue) == [], page

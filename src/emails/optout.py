@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 from uuid import UUID
@@ -125,6 +126,19 @@ def is_opted_out(address: str, email_type: EmailType) -> bool:
     """Whether *address* declined this type, by itself or with others. Never
     true for a type that takes no opt-out."""
     return _declined(address, email_type, covering_keys(email_type))
+
+
+def declined_among(hashes: Iterable[str], email_type: EmailType) -> set[str]:
+    """:func:`is_opted_out` for many addresses, by their hashes: the ones
+    that declined the type."""
+    return {
+        row.address_hash
+        for row in EmailOptOut.objects.filter(
+            address_hash__in=list(hashes),
+            type_key__in=covering_keys(email_type),
+        )
+        if stops(row, email_type)
+    }
 
 
 def is_consent_withdrawn(address: str, email_type: EmailType) -> bool:

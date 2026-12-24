@@ -34,6 +34,7 @@ writes a hold of its own. Every writer of an address's holds takes
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from contextlib import AbstractContextManager, nullcontext
 from datetime import datetime
 
@@ -56,15 +57,30 @@ def blocking(address: str, email_type: EmailType) -> EmailSuppression | None:
     """A hold that suppresses *address* for this type, or ``None``: ``ALL``
     blocks every type, ``MARKETING`` only a marketing one. The oldest, when
     several do."""
-    scopes = [Scope.ALL]
-    if email_type.opt_out_applies:
-        scopes.append(Scope.MARKETING)
     return (
         EmailSuppression.objects.filter(
-            address_hash=optout.address_hash(address), scope__in=scopes
+            address_hash=optout.address_hash(address),
+            scope__in=_scopes(email_type),
         )
         .order_by("created_at", "pk")
         .first()
+    )
+
+
+def _scopes(email_type: EmailType) -> list[str]:
+    """The scopes whose holds suppress the type."""
+    if email_type.opt_out_applies:
+        return [Scope.ALL, Scope.MARKETING]
+    return [Scope.ALL]
+
+
+def blocked_among(hashes: Iterable[str], email_type: EmailType) -> set[str]:
+    """:func:`blocking` for many addresses, by their hashes: the ones a hold
+    suppresses for the type."""
+    return set(
+        EmailSuppression.objects.filter(
+            address_hash__in=list(hashes), scope__in=_scopes(email_type)
+        ).values_list("address_hash", flat=True)
     )
 
 

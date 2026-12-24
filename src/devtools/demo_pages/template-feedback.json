@@ -2,7 +2,8 @@
   "key": "template:feedback",
   "document": {
     "order": [
-      "da78692f-97cf-49ef-abbf-840d2bbca88c"
+      "da78692f-97cf-49ef-abbf-840d2bbca88c",
+      "feedback_form"
     ],
     "sections": {
       "da78692f-97cf-49ef-abbf-840d2bbca88c": {
@@ -38,6 +39,10 @@
           "heading": "Τι λένε οι πελάτες μας"
         },
         "type": "testimonials@3"
+      },
+      "feedback_form": {
+        "type": "feedback_form@1",
+        "settings": {}
       }
     }
   },

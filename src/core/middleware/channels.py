@@ -3,22 +3,21 @@ from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
 from channels.middleware import BaseMiddleware
-from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django_tenants import utils as tenant_utils
 from knox.models import get_token_model
 
 from core import tickets
-from tenant.customer_accounts import customer_accounts_on
+from core.api.tokens import is_auth_token_live
 
 logger = logging.getLogger(__name__)
-
-User = get_user_model()
 
 
 @database_sync_to_async
 def authenticate_ticket(ticket: str, tenant=None):
-    """Consume a single-use WebSocket ticket and return the owning user.
+    """Consume a single-use WebSocket ticket: the user it signs in and the
+    login it names (the digest of that login's Knox token), or an anonymous
+    user and ``None``.
 
     Runs inside ``tenant_context(tenant)``. ``TenantWebsocketMiddleware``
     resolves the tenant into ``scope`` but deliberately does not touch
@@ -40,13 +39,14 @@ def authenticate_ticket(ticket: str, tenant=None):
     concurrent connection attempts with the same value can never both
     succeed.
 
-    Also verifies that at least one live Knox token exists for the user.
-    If Knox tokens were revoked (e.g. password/email change) between
-    ticket minting and WS connect, the connection is denied even though
-    the ticket itself is still valid.
+    Also verifies that the login the ticket names is still live. If its
+    Knox token was revoked (e.g. password/email change) between ticket
+    minting and WS connect, the connection is denied even though the ticket
+    itself is still valid, and although another login of the same customer
+    may go on (the session that changed the email address).
     """
     if not ticket:
-        return AnonymousUser()
+        return AnonymousUser(), None
 
     if tenant is None:
         return _authenticate_ticket_inner(ticket, get_token_model())
@@ -57,34 +57,25 @@ def authenticate_ticket(ticket: str, tenant=None):
 def _authenticate_ticket_inner(ticket: str, token_model):
     """Ticket consumption proper — always called with the tenant's
     schema already bound by the caller."""
-    user_id = tickets.spend(tickets.WEBSOCKET, ticket)
-    if user_id is None:
-        return AnonymousUser()
+    login = tickets.spend(tickets.WEBSOCKET, ticket)
+    if login is None:
+        return AnonymousUser(), None
+
+    # Revoked since the ticket was minted, e.g. by a password change.
+    token = (
+        token_model.objects.select_related("user").filter(digest=login).first()
+    )
+    if token is None:
+        logger.info("WS ticket rejected: its login was revoked")
+        return AnonymousUser(), None
 
     # Every socket identity is a shopper, and a store with customer
     # accounts off signs none in: a ticket minted before the switch-off
-    # opens no session either.
-    if not customer_accounts_on():
-        return AnonymousUser()
+    # opens no session either (``is_auth_token_live``).
+    if not token.user.is_active or not is_auth_token_live(token.user_id, login):
+        return AnonymousUser(), None
 
-    try:
-        user = User.objects.get(pk=user_id)
-    except User.DoesNotExist:
-        return AnonymousUser()
-
-    if not user.is_active:
-        return AnonymousUser()
-
-    # Deny connections if all Knox tokens have been revoked — e.g. because
-    # the user changed their password between minting the ticket and
-    # opening the WebSocket.
-    if not token_model.objects.filter(user=user).exists():
-        logger.info(
-            "WS ticket rejected: no live Knox tokens for user %s", user.pk
-        )
-        return AnonymousUser()
-
-    return user
+    return token.user, login
 
 
 class TokenAuthMiddleware(BaseMiddleware):
@@ -102,11 +93,14 @@ class TokenAuthMiddleware(BaseMiddleware):
         # nothing on another and the connection stays anonymous.
         tenant = scope.get("tenant")
         if ticket:
-            user = await authenticate_ticket(ticket, tenant)
+            user, login = await authenticate_ticket(ticket, tenant)
         else:
-            user = AnonymousUser()
+            user, login = AnonymousUser(), None
 
         scope["user"] = user
+        # Which of the user's logins this socket belongs to: a forced logout
+        # may spare one (``NotificationConsumer.force_logout``).
+        scope["login"] = login
 
         return await super().__call__(scope, receive, send)
 

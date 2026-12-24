@@ -64,13 +64,17 @@ WS_TICKET_TTL_SECONDS = 60
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def create_websocket_ticket(request):
-    # Guard against the edge case where Knox tokens were revoked between
-    # the moment the HTTP request was authenticated (DRF Knox auth) and
-    # this line — e.g. a concurrent password-change request arrived first.
-    # In practice this window is tiny, but the check is cheap.
-    if not get_token_model().objects.filter(user=request.user).exists():
+    # The ticket names the login that asks for it, so only a customer's API
+    # token gets one (a staff token's user is a platform identity, whose id is
+    # not a customer's), and only while it exists: a concurrent password
+    # change may have revoked it since the request was authenticated.
+    login = request.auth
+    if (
+        not isinstance(login, get_token_model())
+        or not get_token_model().objects.filter(digest=login.digest).exists()
+    ):
         logger.warning(
-            "WS ticket denied: no live Knox tokens for user %s",
+            "WS ticket denied: no live customer login, user %s",
             request.user.pk,
         )
         return Response(
@@ -79,7 +83,7 @@ def create_websocket_ticket(request):
         )
 
     ticket = tickets.mint(
-        tickets.WEBSOCKET, request.user.pk, WS_TICKET_TTL_SECONDS
+        tickets.WEBSOCKET, login.digest, WS_TICKET_TTL_SECONDS
     )
     return Response(
         {"ticket": ticket, "expires_in": WS_TICKET_TTL_SECONDS},

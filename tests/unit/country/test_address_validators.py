@@ -327,6 +327,10 @@ class TestSplitStreetLine:
             ("Πλατεία 1821 5", ("Πλατεία 1821", "5")),
             # A letter written apart from its number.
             ("Ερμού 12 Α", ("Ερμού", "12 Α")),
+            # A street whose name ends in a kind of street.
+            ("Ιερά Οδός 265", ("Ιερά Οδός", "265")),
+            ("ΙΕΡΑ ΟΔΟΣ 28", ("ΙΕΡΑ ΟΔΟΣ", "28")),
+            ("Iera Odos 10", ("Iera Odos", "10")),
         ],
     )
     def test_splits_the_trailing_number(self, line, expected):
@@ -404,7 +408,75 @@ class TestSplitStreetLine:
     def test_refuses_a_floor_or_a_flat(self, line):
         assert split_street_line(line) is None
 
-    def test_a_postcode_at_the_end_is_split_for_the_postcode_guard(self):
-        # The address rules then refuse it as ``street_number_is_postcode``
-        # (tests/integration/order/test_address_rules.py).
-        assert split_street_line("Εγνατίας 54622") == ("Εγνατίας", "54622")
+    @pytest.mark.parametrize(
+        "line",
+        [
+            # What the storefront refuses to split (``streetNumber.spec.ts``):
+            # one table on both sides.
+            "3is Septemvriou",
+            "12 rue de Rivoli",
+            "Ηρώων 1940",
+            "Plateia 1821",
+            "Ερμού 54621",
+            "Ερμού 546 21",
+            "546 21",
+            "Ερμού 12, 546 21",
+            "Ερμού 12, Αθήνα 10563",
+            "3. 12",
+            "Οδός 25",
+            "ΛΕΩΦΌΡΟΣ 62",
+            "Πλατεία 3",
+            "Ερμού Πάροδος 3",
+            "Παλαιά Εθνική Οδός Αθηνών Κορίνθου χλμ. 12",
+            "Τ.Θ. 40",
+            "PO Box 40",
+            "Ερμού 12 όροφος 3",
+            "Ερμού 12 ορ. 3",
+            "Ερμού 12 όροφος Β 3",
+            "Ερμού 12 ημιώροφος 1",
+            "Ερμού 12 υπόγειο 1",
+            "Ermou 12 fl 3",
+            "Ermou 12 ap. 3",
+            "Ermou ap. 3",
+            "Ερμού 12 κτ. 3",
+            "Ερμού 12 γραφ. 3",
+            "Ερμού 12 κουδούνι 4",
+            "Ερμού 12 πόρτα 3",
+            "Ermou 12 door 3",
+            "Ερμού κτίριο Β 3",
+            "Ερμού 12 Θεσσαλονίκη 5",
+            "12 Main St 3",
+            "12 Ερμού 3",
+            "Οδός 12 Ερμού 3",
+            "Οδός 25 7",
+            "Πάροδος 3 12",
+            "Ερμού 1234",
+            "Ερμού 12ΑΒ",
+            "Ερμού 12-14-16",
+            "Ερμού Β12",
+            "Ερμού 12, διαμ. 5",
+            "Ermou 12 apt 5",
+            "Ερμού 3ος",
+            "Ερμού 12, κτίριο Β 3",
+            "Ερμού 12 14",
+            "Ερμού 12 Β 3",
+            "Ερμού 12 Α 3 Β 5",
+            "Ερμού 12 & Αιόλου 3",
+            "Ερμού12",
+            "Ερμού # 12",
+            # A postcode, a semicolon before the number and a line with no
+            # letter.
+            "Εγνατίας 54622",
+            "Ερμού; Αθήνα 12",
+            "& 1821 40",
+            # Letters written apart and the other spellings of a box.
+            "Τ. Θ. 40",
+            "Τ. Κ. 12",
+            "Ο. Τ. 5",
+            "PO-Box 40",
+            "P.O.Box 40",
+            "P.O. Box 40",
+        ],
+    )
+    def test_refuses_what_the_storefront_refuses(self, line):
+        assert split_street_line(line) is None

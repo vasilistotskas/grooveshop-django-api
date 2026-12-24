@@ -13,7 +13,9 @@ explicit address, so no domain data is needed.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from django.core import mail
@@ -23,7 +25,7 @@ from cart.emails import RemindersGate
 from emails import optout
 from emails.gates import CarrierGate, FeatureGate, ScheduleGate, StoreSwitchGate
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut, EmailSwitch
-from emails.recipients import Recipient
+from emails.recipients import Recipient, TopicSubscription
 from emails.registry import registry
 from emails.render import render
 from emails.send import Status, send_email
@@ -57,12 +59,29 @@ SENT_WITH = {
 WITHOUT_CONSENT = [t for t in ALL if optout.sent_without_consent(t)]
 
 
+#: A type that takes an opt-out row of its own: mail sent by topic ends a
+#: subscription instead.
+OPTED_OUT_BY_TYPE = [t for t in MARKETING if not t.by_topic]
+
+
 def ids(email_type: EmailType) -> str:
     return email_type.key
 
 
+def recipient_of(email_type: EmailType) -> Recipient:
+    """Who *email_type* is sent to here: a mail sent by topic names the
+    subscription it is for."""
+    if not email_type.by_topic:
+        return RECIPIENT
+    return replace(
+        RECIPIENT, subscription=TopicSubscription(UUID(int=1), topic_id=1)
+    )
+
+
 def sample_of(email_type: EmailType):
-    return email_type.sample(RenderEnv(language="en", recipient=RECIPIENT))
+    return email_type.sample(
+        RenderEnv(language="en", recipient=recipient_of(email_type))
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -92,7 +111,7 @@ def send(email_type: EmailType, obj=None, attachments=()):
     return send_email(
         email_type.key,
         obj or sample_of(email_type),
-        recipient=RECIPIENT,
+        recipient=recipient_of(email_type),
         attachments=attachments,
     )
 
@@ -170,7 +189,7 @@ def test_the_list_headers_are_exactly_what_the_audience_and_kind_call_for(
         assert "List-ID" in headers
 
 
-@pytest.mark.parametrize("email_type", MARKETING, ids=ids)
+@pytest.mark.parametrize("email_type", OPTED_OUT_BY_TYPE, ids=ids)
 def test_an_opt_out_stops_marketing_mail(email_type):
     optout.opt_out(
         RECIPIENT.address,
@@ -224,7 +243,9 @@ def test_an_opt_out_never_stops_transactional_mail(email_type):
 @pytest.mark.parametrize("email_type", ALL, ids=ids)
 def test_the_preview_is_the_mail_that_is_sent(email_type):
     obj = sample_of(email_type)
-    env = RenderEnv(language="en", recipient=RECIPIENT, is_preview=True)
+    env = RenderEnv(
+        language="en", recipient=recipient_of(email_type), is_preview=True
+    )
 
     previewed = render(email_type, obj, env)
     send(

@@ -70,6 +70,10 @@ SAVED_IN_THE_EDITOR = json.loads(
 BEFORE_THE_ADDITIONS: dict[str, str] = importlib.import_module(
     "page_config.migrations.0043_privacy_backups_retention"
 ).CURRENT
+#: The platform's terms of use at revision 12, by language.
+BEFORE_THE_PERIOD: dict[str, str] = importlib.import_module(
+    "page_config.migrations.0046_terms_youtube_videos"
+).CURRENT
 LANGUAGE = settings.PARLER_DEFAULT_LANGUAGE_CODE
 
 
@@ -423,10 +427,12 @@ class TestOutdatedWords:
             if update.outdated
         }
 
-        assert list(outdated) == [7, 8]
-        for words in outdated.values():
-            assert BEFORE_THE_ADDITIONS[language].count(words) == 1
-            assert words not in PRIVACY[language]
+        assert list(outdated) == [7, 8, 13]
+        for revision in (7, 8):
+            assert BEFORE_THE_ADDITIONS[language].count(outdated[revision]) == 1
+            assert outdated[revision] not in PRIVACY[language]
+        assert BEFORE_THE_PERIOD[language].count(outdated[13]) == 1
+        assert outdated[13] not in TERMS[language]
 
 
 class TestPendingLegalUpdates:
@@ -436,7 +442,7 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 12, "privacy": 11, "cookies": 4, "faq": None}
+        } == {"terms": 13, "privacy": 11, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log

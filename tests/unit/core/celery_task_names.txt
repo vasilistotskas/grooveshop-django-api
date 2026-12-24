@@ -119,6 +119,7 @@ order.tasks.send_withdrawal_alert_email
 order.tasks.send_withdrawal_received_email
 order.tasks.settle_canceled_receipt
 page_config.tasks.purge_legal_disclosures
+pay_way.tasks.purge_payment_gate_surfaces
 product.tasks.check_low_stock_products
 product.tasks.notify_back_in_stock_favourites_live
 product.tasks.purge_unconfirmed_guest_alerts

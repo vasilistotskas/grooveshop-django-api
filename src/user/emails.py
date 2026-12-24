@@ -113,7 +113,7 @@ def _reengagement(user: UserAccount, env: RenderEnv) -> dict[str, Any]:
             "email": user.email,
         },
         "unsubscribe_url": optout.confirm_url(
-            env.recipient.address, REENGAGEMENT, language=env.language
+            env.recipient, REENGAGEMENT, language=env.language
         ),
     }
 

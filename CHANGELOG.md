@@ -3,6 +3,150 @@
 
 
 
+## v3.339.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(legal): state the guarantee period without a second-hand exception
+
+Greek law gives a consumer no shorter period for second-hand goods (ν.
+4967/2022 art. 63, ΑΚ 554), so the terms state the two years alone.
+
+Refs #1302 ([`f944eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f944eed9521c7a831a1dd21a345c4af73c9b2112))
+
+* fix(newsletter): stop-all ends guest subscriptions, and a mail sent by topic unsubscribes that topic (#1305) ([`14a15c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/14a15c8f3d5b313d911b7c2657aacf146481578d))
+
+* fix(newsletter): stop-all ends guest subscriptions, and a mail sent by topic unsubscribes that topic
+
+After "stop all marketing emails" a guest's subscription stayed ACTIVE, so
+signing up again answered "already subscribed" while the opt-out still
+stopped the mail. Stop-all now ends every ACTIVE subscription of the
+mailbox, and subscribing again is confirmed by link and lifts the refusal
+for the mail sent by topic only.
+
+Adds EmailType.by_topic: the unsubscribe of such a mail ends that topic for
+the mailbox and records no opt-out of the type. ([`14a15c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/14a15c8f3d5b313d911b7c2657aacf146481578d))
+
+* fix(newsletter): nothing sent before an opt-out brings the mail back
+
+"Stop all" also ends PENDING subscriptions and the rows the token names,
+whatever address they write to now. A confirmation click reads the row again
+under its lock. Lifting a refusal ends the mailbox's other topics, since the
+refusal is kept per type. The account page's opt-out flag no longer counts
+mail sent by topic. ([`14a15c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/14a15c8f3d5b313d911b7c2657aacf146481578d))
+
+* fix(newsletter): judge an opt-out by the address the account has under its lock
+
+Subscribing from the account and the confirmation click read the account
+again under its lock instead of the address the request had read; endings lock
+their rows in pk order. ([`14a15c8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/14a15c8f3d5b313d911b7c2657aacf146481578d))
+
+* fix: street addresses, the store's country name, hidden text, comment counts and a 500 on a comment route (#1312) ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(blog): count and list only comments a reader can open
+
+A reply under a comment that waits for approval was counted on the post, though no thread shows it. ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(order): leave the words for a street without a number out of what the customer reads
+
+The customer's order emails and fullAddress printed them after the street. The courier's voucher and the store's email keep them. ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(country): read a street named with a number from one address line
+
+A count before a genitive plural, a genitive ordinal, a year and a demotic month now belong to the name, as the storefront reads them, and more floor, door and bell words refuse the line. ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(tenant): name the country of the store's address in the reader's language
+
+A country code in the seller settings was printed as written on product pages, legal pages and order confirmations. ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(core): text hidden by a style or class is not visible content
+
+has_visible_content read only the hidden attribute. What a save may delete (empty headings, a slot marker's content) still reads that attribute alone, so styled text is never removed. ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(blog): answer 405, not 500, to a POST on a comment route that only reads
+
+The action named post was DRF's handler for the POST method on every route of the comment viewset. Its route and operation id are unchanged. ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(blog): leave hidden replies out of a comment's thread and reply count ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(order): name the seller's country on receipts and credit documents ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* fix(agent): the reads say which price is which and cut long lists
+
+The product read's description names its three prices, a category's own switch and the cut lists are said, a promotion's product and category ids are capped with their count and leave out deleted products. ([`6340f2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6340f2a80dc2b20c221785baea87cc1815cf8a90))
+
+### Continuous integration
+
+* ci(tests): seven test shards, and skip main only for the tree the PR run tested (#1300) ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+* ci(release): call a push tested when the PR run tested its tree
+
+tested_in_pr.sh compared the pushed tree with the PR head's, and asked that
+the head contain the previous tip of main. A pull_request run tests GitHub's
+test merge of the head into main, so it now compares with that commit's tree.
+The run names it in the first step of its "Already tested in its PR" job; no
+artifact is read.
+
+Everything it cannot prove runs in full, now also a push that changes
+.github/, a re-run, a run from a fork and a head whose newest run did not
+succeed. ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+* ci(tests): run the test suite on eight shards ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+* ci(tests): name eight shards in the CI page ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+* ci(tests): measure seven shards ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+* ci(tests): seven shards, with the measured figures ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+* ci(release): trust a test merge only into the previous tip of main
+
+Migration Check replayed a pull request from pull_request.base.sha, which can
+be older than the base GitHub merged, and equal trees then certified a push
+whose replay had not started where main's would. The replay now starts from
+the test merge's first parent, and tested_in_pr.sh requires that parent to be
+the previous tip. The CI page gets the figures for seven shards. ([`7935b04`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7935b0486ac3184e44c6baafddd550c28b5263cf))
+
+### Documentation
+
+* docs(whats-new): customer address, store address and comment count fixes ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* docs(whats-new): name the places that show the store's country ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+### Features
+
+* feat(legal): the order confirmation carries the EU notice of the legal guarantee (#1310) ([`f944eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f944eed9521c7a831a1dd21a345c4af73c9b2112))
+
+* feat(legal): state the legal guarantee's length in the terms of use
+
+The guarantee paragraph of the platform's terms says it lasts at least two
+years. Revision 13 of the legal texts rewrites the pages still on the
+platform's text; a store's own text is offered the change in its update
+review.
+
+Refs #1302 ([`f944eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f944eed9521c7a831a1dd21a345c4af73c9b2112))
+
+* feat(legal): send the EU notice of the legal guarantee with the order confirmation
+
+The confirmation reminds the buyer of the legal guarantee and attaches the
+Commission's harmonised notice in the email's language, unchanged.
+
+Refs #1302 ([`f944eed`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f944eed9521c7a831a1dd21a345c4af73c9b2112))
+
+* feat(agent): the reads an AI app's writes need (#1304) ([`6340f2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6340f2a80dc2b20c221785baea87cc1815cf8a90))
+
+* feat(agent): the reads an AI app's writes need
+
+Blog and product categories and tags, brands, VAT rates, one product, one promotion and an order's next statuses, as read actions. The promotion's state moves from its admin page onto the model, and every list read shares one paging. ([`6340f2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6340f2a80dc2b20c221785baea87cc1815cf8a90))
+
+### Testing
+
+* test(core): parenthesise a split case string ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* test(tenant): a platform identity's writes on staff routes succeed, and a notification delete removes the row ([`784674e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/784674e3753ab52ede771c7f06ae1ee25895a0c6))
+
+* test(agent): the product read's effective price includes an automatic promotion ([`6340f2a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6340f2a80dc2b20c221785baea87cc1815cf8a90))
+
 ## v3.338.2 (2026-12-24)
 
 ### Bug fixes

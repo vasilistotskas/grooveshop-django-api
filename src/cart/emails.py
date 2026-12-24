@@ -108,7 +108,7 @@ def _guest_links(cart: Cart, env: RenderEnv) -> dict[str, str]:
             f"/cart/restore/{cart.uuid}", language=env.language
         ),
         "unsubscribe_url": optout.confirm_url(
-            env.recipient.address,
+            env.recipient,
             registry.get(REMINDER_EMAIL),
             language=env.language,
         ),
@@ -204,7 +204,7 @@ def _reminder_consent_notice(
         "reminders": notice.reminders,
         "days": notice.days,
         "withdraw_url": optout.confirm_url(
-            env.recipient.address,
+            env.recipient,
             registry.get(REMINDER_EMAIL),
             language=env.language,
         ),

@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/content/pages
+el:
+  title: Το email επιβεβαίωσης παραγγελίας θυμίζει τη νόμιμη εγγύηση
+  body: 'Επισυνάπτεται η επίσημη ανακοίνωση της ΕΕ. Οι όροι χρήσης γράφουν τουλάχιστον δύο χρόνια. Αν το κείμενο των όρων είναι δικό σας, δείτε την Ενημέρωση της πλατφόρμας προς έλεγχο.'
+en:
+  title: The order confirmation email reminds of the legal guarantee
+  body: 'The official EU notice is attached. The terms of use say at least two years. If the terms text is your own, see Platform update to review.'

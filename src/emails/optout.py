@@ -5,7 +5,8 @@ address, so the opt-out list holds none. Only marketing types honour a row:
 a receipt or a security mail is not something a person can decline.
 
 The unsubscribe link carries a signed token naming the owning schema, the
-address hash and the type (or ``*`` for every marketing type). It is signed
+address hash and the type (or ``*`` for every marketing type), and for a
+``by_topic`` type the subscription the mail went to. It is signed
 under a salt of its own, so it cannot be replayed as another kind of token,
 and it names the schema because ``SECRET_KEY`` is global: a token minted for
 one store must not verify on another's host.
@@ -23,6 +24,7 @@ import hashlib
 import hmac
 from dataclasses import dataclass
 from datetime import timedelta
+from uuid import UUID
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -39,7 +41,7 @@ from emails.models import (
     MARKETING_WITHOUT_CONSENT,
     EmailOptOut,
 )
-from emails.recipients import Recipient
+from emails.recipients import Recipient, TopicSubscription
 from emails.registry import UnknownEmailType, registry
 from emails.types import EmailType, MarketingBasis
 
@@ -73,6 +75,11 @@ def _takes_opt_out(type_key: str) -> bool:
         type_key in (EVERY_MARKETING_TYPE, MARKETING_WITHOUT_CONSENT)
         or registry.get(type_key).opt_out_applies
     )
+
+
+def topic_types() -> tuple[EmailType, ...]:
+    """The types sent by topic (``EmailType.by_topic``)."""
+    return tuple(each for each in registry.all_types() if each.by_topic)
 
 
 def sent_without_consent(email_type: EmailType) -> bool:
@@ -170,7 +177,9 @@ def opt_out_hashed(
 ) -> EmailOptOut:
     """:func:`opt_out` for a caller that holds the address hash only, such
     as the claims of a token."""
-    if not _takes_opt_out(type_key):
+    if not _takes_opt_out(type_key) or type_key in {
+        each.key for each in topic_types()
+    }:
         raise ValueError(f"Email type {type_key!r} takes no opt-out.")
     return _record(hashed, type_key, source)
 
@@ -185,10 +194,16 @@ def _account_pk(address: str) -> int | None:
     )
 
 
-def make_token(address: str, type_key: str) -> str:
+def make_token(
+    address: str,
+    type_key: str,
+    *,
+    subscription: TopicSubscription | None = None,
+) -> str:
     """Sign the schema, the address hash and the type; for an account's
     address also its pk (``a``), because the hash cannot be turned back
-    into an account and the address must not travel in a URL."""
+    into an account and the address must not travel in a URL; for a
+    ``by_topic`` mail its subscription (``s``) and topic (``tp``)."""
     payload = {
         "schema": connection.schema_name,
         "h": address_hash(address),
@@ -197,13 +212,24 @@ def make_token(address: str, type_key: str) -> str:
     account_pk = _account_pk(address)
     if account_pk is not None:
         payload["a"] = account_pk
+    if subscription is not None:
+        payload["s"] = str(subscription.uuid)
+        payload["tp"] = subscription.topic_id
     return signing.dumps(payload, salt=TOKEN_SALT)
 
 
-def unsubscribe_url(address: str, email_type: EmailType) -> str:
+def _token_for(recipient: Recipient, email_type: EmailType) -> str:
+    return make_token(
+        recipient.address,
+        email_type.key,
+        subscription=recipient.subscription,
+    )
+
+
+def unsubscribe_url(recipient: Recipient, email_type: EmailType) -> str:
     return (
         f"{get_tenant_api_base_url()}{UNSUBSCRIBE_PATH}/"
-        f"{make_token(address, email_type.key)}"
+        f"{_token_for(recipient, email_type)}"
     )
 
 
@@ -212,11 +238,13 @@ def confirm_url_for_token(token: str, *, language: str) -> str:
     return get_tenant_frontend_url(f"{CONFIRM_PATH}/{token}", language=language)
 
 
-def confirm_url(address: str, email_type: EmailType, *, language: str) -> str:
+def confirm_url(
+    recipient: Recipient, email_type: EmailType, *, language: str
+) -> str:
     """The storefront confirm page for a link in a mail body, in the
     language the mail is rendered in."""
     return confirm_url_for_token(
-        make_token(address, email_type.key), language=language
+        _token_for(recipient, email_type), language=language
     )
 
 
@@ -227,6 +255,9 @@ class TokenClaims:
     #: The account the address belonged to when the mail was sent; None
     #: for a guest.
     account_pk: int | None = None
+    #: The subscription a ``by_topic`` mail went to; None for every other
+    #: type, and for a test send, which belongs to no subscription.
+    subscription: TopicSubscription | None = None
 
 
 def read_token(token: str) -> TokenClaims:
@@ -243,10 +274,9 @@ def read_token(token: str) -> TokenClaims:
         address_hash=claims["h"],
         type_key=claims["t"],
         account_pk=claims.get("a"),
+        subscription=(
+            TopicSubscription(UUID(claims["s"]), claims["tp"])
+            if "s" in claims
+            else None
+        ),
     )
-
-
-def opt_out_by_token(token: str, *, source: EmailOptOut.Source) -> EmailOptOut:
-    """Record the opt-out a token carries. Raises :class:`InvalidToken`."""
-    claims = read_token(token)
-    return _record(claims.address_hash, claims.type_key, source)

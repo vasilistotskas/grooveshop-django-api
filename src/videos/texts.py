@@ -27,16 +27,23 @@ from builder.models import (
 from core.fields.rich_text import RichTextField
 from core.utils.embeds import youtube_video_ids
 
+#: Rich text no page shows and whose validator refuses every player, so no
+#: video can stand in it: a campaign is read in a mail program
+#: (``newsletter.validators``).
+_NO_PLAYERS = frozenset({("newsletter.NewsletterCampaignTranslation", "body")})
+
 
 @cache
 def rich_text_columns() -> dict[type[Model], tuple[str, ...]]:
-    """Each model with rich text columns, and their names."""
+    """Each model with rich text columns a video can stand in, and their
+    names."""
     found = {}
     for model in apps.get_models():
         columns = tuple(
             field.attname
             for field in model._meta.concrete_fields
             if isinstance(field, RichTextField)
+            and (model._meta.label, field.attname) not in _NO_PLAYERS
         )
         if columns:
             found[model] = columns

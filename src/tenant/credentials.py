@@ -616,6 +616,18 @@ CARRIER_CREDENTIAL_FIELDS = (
 )
 
 
+#: The ``Tenant`` fields a payment provider's ``is_configured_for_tenant`` reads:
+#: a way to pay through a provider the store cannot charge is not offered, so
+#: ``tenant.signals`` purges what lists the ways when one of them changes.
+PAYMENT_CREDENTIAL_FIELDS = (
+    "stripe_secret_key",
+    "viva_wallet_merchant_id",
+    "viva_wallet_api_key",
+    "viva_wallet_client_id",
+    "viva_wallet_client_secret",
+)
+
+
 def tenant_resend_webhook_secret() -> str:
     """The bound store's own Resend webhook signing secret, ``""`` when it
     has none. Tenant-only, with no platform fallback: a delivery to a store's

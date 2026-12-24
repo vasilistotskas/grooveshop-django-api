@@ -143,6 +143,8 @@ STORE_PREFERENCES: dict[str, str] = {
     "demo_account": "DEMO_ACCOUNT_ENABLED",
     "external_links_new_tab": "EXTERNAL_LINKS_NEW_TAB_ENABLED",
     "blog_faq_first_open": "BLOG_FAQ_FIRST_OPEN_ENABLED",
+    "blog_reading_aids": "BLOG_READING_AIDS_ENABLED",
+    "blog_listen": "BLOG_LISTEN_ENABLED",
     "news_sitemap": "NEWS_SITEMAP_ENABLED",
 }
 

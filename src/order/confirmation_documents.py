@@ -6,7 +6,7 @@ information of art. 6(1), the model withdrawal form included. An email is
 a durable medium; a link to a web page is not (CJEU C-49/11, Content
 Services). So the confirmation (``order.received`` or
 ``order.payment_confirmed``) states the withdrawal terms in its body
-(``order.emails.customer._contract_terms_context``) and travels with two PDFs:
+(``order.emails.customer._contract_terms_context``) and travels with three PDFs:
 
 - the model withdrawal form of Annex I(B), the Directive's own words in the
   email's language (``order.withdrawals.model_form``), with the store's
@@ -14,16 +14,20 @@ Services). So the confirmation (``order.received`` or
 - the terms of use the order was last placed under: the
   ``LegalDocumentVersion`` it points at (``Order.terms_version``), the exact
   text it recorded, not the page as it reads today. An order that recorded none (one staff created)
-  has no terms to send, and gets the form alone.
+  has no terms to send;
+- the harmonised notice of the legal guarantee of conformity (art. 6(1)(l)
+  and 22a, Implementing Regulation (EU) 2025/1960), the Commission's own
+  file in the email's language, unchanged.
 
 PDFs rather than more body text: the form is printed and filled in by
 hand, and a store's terms can run long enough for a mail client to clip
-the message, where an attachment stays whole. They are rendered with
-WeasyPrint, as the retail receipts are (``order.accounting.invoicing``).
+the message, where an attachment stays whole. The form and the terms are
+rendered with WeasyPrint, as the retail receipts are
+(``order.accounting.invoicing``).
 
-The confirmation is never held back by a document: each PDF is rendered
-on its own, one that fails is logged and left out, and the email goes
-with the others. Its body names only the documents that travel with it
+The confirmation is never held back by a document: each PDF is made on its
+own, one that fails is logged and left out, and the email goes with the
+others. Its body names only the documents that travel with it
 (``order.emails.customer._contract_terms_context`` reads the attachments).
 """
 
@@ -31,6 +35,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from pathlib import Path
 
 from django.template.loader import render_to_string
 from django.utils import translation
@@ -50,6 +55,19 @@ from tenant import legal_identity
 logger = logging.getLogger(__name__)
 
 PDF_MIMETYPE = "application/pdf"
+
+#: The Commission's notice of the legal guarantee, by language: its files as
+#: published, never edited (Annex I of Implementing Regulation (EU)
+#: 2025/1960: "None of the elements of the harmonised notice can be
+#: edited"). Page 1 of each is the colour version, page 2 the black and
+#: white one. From the "PDF" archive on
+#: commission.europa.eu/publications/high-resolution-vector-files-eu-notice-and-label-product-guarantees_en
+LEGAL_GUARANTEE_NOTICES: dict[str, Path] = {
+    language: Path(__file__).parent
+    / "legal_guarantee"
+    / f"notice_{language}.pdf"
+    for language in ("el", "en")
+}
 
 
 def _pdf(template: str, context: dict[str, object]) -> bytes:
@@ -77,6 +95,25 @@ def terms_filename(order: Order, *, language: str) -> str:
     """The name the terms *order* was placed under travel under."""
     with translation.override(language):
         return gettext("terms-of-use-%(order_id)s.pdf") % {"order_id": order.id}
+
+
+def legal_guarantee_notice_filename(order: Order, *, language: str) -> str:
+    """The name the notice of the legal guarantee travels under."""
+    with translation.override(language):
+        return gettext("legal-guarantee-%(order_id)s.pdf") % {
+            "order_id": order.id
+        }
+
+
+def legal_guarantee_notice_attachment(
+    order: Order, *, language: str
+) -> Attachment:
+    """The Commission's notice of the legal guarantee in *language*."""
+    return Attachment(
+        filename=legal_guarantee_notice_filename(order, language=language),
+        content=LEGAL_GUARANTEE_NOTICES[language].read_bytes(),
+        mimetype=PDF_MIMETYPE,
+    )
 
 
 def withdrawal_form_attachment(order: Order, *, language: str) -> Attachment:
@@ -130,9 +167,9 @@ def terms_attachment(
 
 def confirmation_attachments(order: Order) -> list[Attachment]:
     """What the confirmation of *order* carries: the model withdrawal form,
-    and the terms the order was placed under when it recorded them. In the
-    language the confirmation is written in (``emails.recipients.
-    customer_of``)."""
+    the terms the order was placed under when it recorded them, and the
+    notice of the legal guarantee. In the language the confirmation is
+    written in (``emails.recipients.customer_of``)."""
     language = get_order_language(order)
     documents: list[tuple[str, Callable[[], Attachment]]] = [
         (
@@ -148,6 +185,12 @@ def confirmation_attachments(order: Order) -> list[Attachment]:
                 lambda: terms_attachment(order, terms, language=language),
             )
         )
+    documents.append(
+        (
+            "legal guarantee notice",
+            lambda: legal_guarantee_notice_attachment(order, language=language),
+        )
+    )
     attachments = []
     for document, build in documents:
         try:
@@ -157,8 +200,8 @@ def confirmation_attachments(order: Order) -> list[Attachment]:
         # rather than not at all.
         except Exception:
             logger.exception(
-                "Order #%s confirmation: the %s PDF could not be rendered "
-                "and is left out",
+                "Order #%s confirmation: the %s PDF could not be made and "
+                "is left out",
                 order.id,
                 document,
             )

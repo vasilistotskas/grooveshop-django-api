@@ -225,6 +225,23 @@ def test_a_lost_answer_sends_nobody_a_second_mail(
     assert set(EmailLog.objects.values_list("status", flat=True)) == {"sent"}
 
 
+def test_who_unsubscribed_after_a_lost_answer_is_recorded_as_sent(
+    topic, sender, resend, three, clock
+):
+    campaign = started(topic, sender)
+    resend.script = ["lost"]
+    _run(campaign)
+    three[1].unsubscribe()
+    clock.now += timedelta(minutes=2)
+
+    _finish(campaign, clock)
+
+    # They did get it: the first request had gone out with them in it.
+    assert resend.mailed == Counter([ADA, BOB, CY])
+    assert outcomes(campaign) == {ADA: "SENT", BOB: "SENT", CY: "SENT"}
+    assert set(EmailLog.objects.values_list("status", flat=True)) == {"sent"}
+
+
 def test_a_request_that_never_arrived_is_sent(
     topic, sender, resend, three, clock
 ):

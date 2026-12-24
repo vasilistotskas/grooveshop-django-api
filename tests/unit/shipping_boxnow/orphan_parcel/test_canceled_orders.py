@@ -434,6 +434,7 @@ class TestNoParcelIsCreatedOverAnUnresolvedOne:
         assert shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
         assert shipment.metadata == metadata
 
+    @pytest.mark.assert_english
     def test_the_task_tells_staff_and_does_not_retry(self, http):
         order = _paid_order()
         _pending_shipment(

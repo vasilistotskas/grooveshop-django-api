@@ -1,24 +1,25 @@
 {% extends "emails/base/email_base.html" %}
+{% load i18n %}
 
-{% block email_title %}New order #{{ order.id }} - {{ SITE_NAME }}{% endblock %}
+{% block email_title %}{% blocktrans with order_id=order.id %}New order #{{ order_id }}{% endblocktrans %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
-<h1>New order placed — #{{ order.id }}</h1>
+<h1>{% blocktrans with order_id=order.id %}New order placed — #{{ order_id }}{% endblocktrans %}</h1>
 
-<p>A new order has just been placed on {{ SITE_NAME }}. Review the details below and follow up if needed.</p>
+<p>{% blocktrans with site_name=SITE_NAME %}A new order has just been placed on {{ site_name }}. Review the details below and follow up if needed.{% endblocktrans %}</p>
 
 <div class="email-card">
-    <h2>Order</h2>
-    <p><strong>Order ID:</strong> #{{ order.id }}</p>
-    <p><strong>Placed:</strong> {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
-    <p><strong>Status:</strong> {{ order.status }}</p>
-    <p><strong>Payment status:</strong> {{ order.payment_status }}</p>
-    {% if pay_way %}<p><strong>Payment method:</strong> {{ pay_way.display_name }}</p>{% endif %}
-    <p><strong>Total:</strong> {{ order.calculate_order_total_amount }}</p>
+    <h2>{% trans "Order" %}</h2>
+    <p><strong>{% trans "Order ID" %}:</strong> #{{ order.id }}</p>
+    <p><strong>{% trans "Placed" %}:</strong> {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+    <p><strong>{% trans "Status" %}:</strong> {{ order.get_status_display }}</p>
+    <p><strong>{% trans "Payment status" %}:</strong> {{ order.get_payment_status_display }}</p>
+    {% if pay_way %}<p><strong>{% trans "Payment method" %}:</strong> {{ pay_way.display_name }}</p>{% endif %}
+    <p><strong>{% trans "Total" %}:</strong> {{ order.calculate_order_total_amount }}</p>
 </div>
 
 <div class="email-card">
-    <h2>Customer</h2>
+    <h2>{% trans "Customer" %}</h2>
     <p>
         {{ order.first_name }} {{ order.last_name }}<br>
         <a href="mailto:{{ order.email }}">{{ order.email }}</a>{% if order.phone %}<br>{{ order.phone }}{% endif %}
@@ -26,7 +27,7 @@
 </div>
 
 <div class="email-card">
-    <h2>Shipping address</h2>
+    <h2>{% trans "Shipping address" %}</h2>
     <p>
         {{ order.street }} {{ order.street_number }}<br>{% if order.address_line_2 %}
         {{ order.address_line_2 }}<br>{% endif %}
@@ -35,14 +36,14 @@
     </p>
 </div>
 
-<h2>Items</h2>
+<h2>{% trans "Items" %}</h2>
 <table class="email-table">
     <thead>
         <tr>
-            <th>Product</th>
-            <th>Qty</th>
-            <th>Price</th>
-            <th>Total</th>
+            <th>{% trans "Product" %}</th>
+            <th>{% trans "Quantity" %}</th>
+            <th>{% trans "Price" %}</th>
+            <th>{% trans "Total" %}</th>
         </tr>
     </thead>
     <tbody>
@@ -58,19 +59,19 @@
 </table>
 
 <div class="text-right mt-3">
-    <p><strong>Subtotal:</strong> {{ order.total_price_items }}</p>
-    <p><strong>Shipping:</strong> {{ order.shipping_price }}</p>
+    <p><strong>{% trans "Subtotal" %}:</strong> {{ order.total_price_items }}</p>
+    <p><strong>{% trans "Shipping" %}:</strong> {{ order.shipping_price }}</p>
     {% if order.discount_amount.amount > 0 %}
-    <p><strong>Discount:</strong> -{{ order.discount_amount }}</p>
+    <p><strong>{% trans "Discount" %}:</strong> -{{ order.discount_amount }}</p>
     {% endif %}
     {% if order.loyalty_discount.amount > 0 %}
-    <p><strong>Loyalty discount:</strong> -{{ order.loyalty_discount }}</p>
+    <p><strong>{% trans "Loyalty discount" %}:</strong> -{{ order.loyalty_discount }}</p>
     {% endif %}
     {% if order.gift_card_amount.amount > 0 %}
-    <p><strong>Gift card:</strong> -{{ order.gift_card_amount }}</p>
+    <p><strong>{% trans "Gift card" %}:</strong> -{{ order.gift_card_amount }}</p>
     {% endif %}
-    <p class="text-bold"><strong>Total:</strong> {{ order.calculate_order_total_amount }}</p>
+    <p class="text-bold"><strong>{% trans "Total" %}:</strong> {{ order.calculate_order_total_amount }}</p>
 </div>
 
-<p class="mt-3">This email is operational; staff only.</p>
+<p class="mt-3">{% trans "This email is operational; staff only." %}</p>
 {% endblock %}

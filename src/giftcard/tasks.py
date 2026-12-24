@@ -45,7 +45,9 @@ def deliver_gift_card_email(self, gift_card_id: int) -> dict:
 
 def _deliver(gift_card_id: int) -> dict:
     try:
-        card = GiftCard.objects.select_related("issued_to").get(id=gift_card_id)
+        card = GiftCard.objects.select_related(
+            "issued_to", "purchase__buyer"
+        ).get(id=gift_card_id)
     except GiftCard.DoesNotExist:
         logger.error("Gift card %s not found for delivery", gift_card_id)
         return {"status": "error", "reason": "not_found"}
@@ -173,7 +175,7 @@ def send_gift_card_expiry_reminders(self) -> dict:
             expiry_reminder_sent_at__isnull=True,
         )
         .exclude(recipient_email="")
-        .select_related("issued_to")
+        .select_related("issued_to", "purchase__buyer")
     )
 
     sent = 0

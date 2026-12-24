@@ -307,12 +307,13 @@ write path for a shopper.
   (`ops.comment_pending`, `docs/emails/types.md`).
 
 A waiting comment is served to store staff only, and to its author in their own
-lists (`GET /blog/comment/my_comments`, `GET /user/account/{id}/blog_post_comments`)
-and data export. Every other read and count leaves it out, a reply's
-`parentComment` included (`null`). The create and update answers carry
-`approved`, which tells a client which message to show. A waiting comment's
-own address (`/blog/comment/{id}`) answers 404 to its author, so they cannot
-edit or delete it there.
+lists (`GET /blog/comment/my_comments`, `GET /user/account/{id}/blog_post_comments`),
+at its own address (`GET`, `PATCH` and `DELETE /blog/comment/{id}`, so they can
+read, edit or delete it; not delete it while it waits and others have replied
+to it, `403 comment_has_replies`, since a delete takes the replies with it) and
+their data export. Every other read and count
+leaves it out, a reply's `parentComment` included (`null`). The create and
+update answers carry `approved`, which tells a client which message to show.
 
 ## Cart and catalogue
 

@@ -167,7 +167,7 @@ class TestKnownOutcomes:
         # The rejection alert (``shipping.alerts``), not the check alert.
         assert sent.call_count == 0
         assert any(
-            "shipment creation failed" in h.new_value["note"]
+            "η δημιουργία αποστολής απέτυχε" in h.new_value["note"]
             for h in OrderHistory.objects.filter(
                 order_id=shipment.order_id, change_type="NOTE"
             )

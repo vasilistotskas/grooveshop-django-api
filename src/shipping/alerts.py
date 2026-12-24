@@ -23,6 +23,11 @@ from __future__ import annotations
 
 import logging
 
+from django.utils import translation
+from django.utils.translation import gettext
+from django_stubs_ext import StrOrPromise
+
+from core.utils.i18n import store_language
 from emails.send import send_email, was_sent
 from order.models.history import OrderHistory
 from order.models.order import Order
@@ -45,7 +50,7 @@ def _note_on_order(order_id: int, note: str) -> None:
 
 
 def alert_admins_shipment_creation_failed(
-    *, order_id: int, carrier: str, error: str, remedy: str
+    *, order_id: int, carrier: str, error: StrOrPromise, remedy: StrOrPromise
 ) -> None:
     """Tell the tenant's operators that a courier rejected the shipment.
 
@@ -60,10 +65,12 @@ def alert_admins_shipment_creation_failed(
     original carrier error or fail the calling task — the task's own
     error handling and return value stay authoritative.
     """
-    _note_on_order(
-        order_id,
-        f"{carrier} shipment creation failed: {error}. {remedy}",
-    )
+    # The note is written once and read by the store's staff.
+    with translation.override(store_language()):
+        note = gettext(
+            "{carrier} shipment creation failed: {error}. {remedy}"
+        ).format(carrier=carrier, error=error, remedy=remedy)
+    _note_on_order(order_id, note)
     try:
         sent = was_sent(
             send_email(

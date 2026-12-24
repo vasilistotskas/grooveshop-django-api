@@ -22,6 +22,7 @@ from core.api.action_config import (
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
+from core.utils.i18n import active_language_code
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCard, GiftCardPurchase
 from giftcard.providers import DEFAULT_GIFT_CARD_PROVIDER
@@ -283,6 +284,7 @@ class GiftCardViewSet(BaseModelViewSet):
             message=data.get("message", ""),
             deliver_at=data.get("deliver_at"),
             provider_code=provider_code,
+            language_code=active_language_code(),
         )
 
         provider = payment.get_payment_provider(provider_code)

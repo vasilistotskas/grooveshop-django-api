@@ -1,29 +1,29 @@
-ΤΟ ΔΕΜΑ ΣΑΣ ΕΙΝΑΙ ΚΑΘ' ΟΔΟΝ
+YOUR PARCEL IS ON ITS WAY
 Acme Gadgets
 ================================================================================
 
-Χαρούμενοι να σας ενημερώσουμε ότι η παραγγελία σας #900001 είναι σε διανομή και αναμένεται να παραδοθεί σήμερα.
+We are happy to tell you that your order #900001 is out for delivery and should arrive today.
 
-ΣΤΟΙΧΕΙΑ ΑΠΟΣΤΟΛΗΣ
+SHIPMENT DETAILS
 --------------------------------------------------------------------------------
-Μεταφορέας:     ACS Courier
-Αριθμός voucher: 7000000001
+Carrier: ACS Courier
+Voucher number: 7000000001
 
-ΔΙΕΥΘΥΝΣΗ ΠΑΡΑΔΟΣΗΣ
+DELIVERY ADDRESS
 --------------------------------------------------------------------------------
 Maria Papadopoulou
 Ermou 12
 Athens, 10563
 
-Μπορείτε να παρακολουθήσετε την αποστολή σας με τον αριθμό voucher στον ιστότοπο της ACS Courier.
+You can track your shipment with the voucher number on the ACS Courier website.
 
-ΔΕΙΤΕ ΤΗΝ ΠΑΡΑΓΓΕΛΙΑ ΣΑΣ
+VIEW YOUR ORDER
 --------------------------------------------------------------------------------
 https://shop.example/en/account/orders/900001
 
-Αν έχετε οποιαδήποτε απορία σχετικά με την αποστολή σας, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας.
+If you have any questions about your shipment, please contact our customer service.
 
-Ευχαριστούμε που επιλέξατε Acme Gadgets!
+Thank you for choosing Acme Gadgets!
 
 ================================================================================
 Acme Gadgets - https://shop.example/en

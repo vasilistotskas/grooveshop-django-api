@@ -65,6 +65,17 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         blank=True,
         help_text=_("Empty means deliver immediately after payment"),
     )
+    language_code = models.CharField(
+        _("Language"),
+        max_length=10,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "Language the card was bought in, used for its emails; empty "
+            "means the buyer's account language, else the store's"
+        ),
+    )
     status = models.CharField(
         _("Status"),
         max_length=10,

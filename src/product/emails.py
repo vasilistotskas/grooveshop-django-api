@@ -107,8 +107,10 @@ def _restock(alert: ProductAlert, env: RenderEnv) -> dict[str, Any]:
 def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
     return {
         **_alert_context(drop.alert, env.language),
-        "new_price": drop.new_price,
-        "target_price": str(drop.alert.target_price.amount),
+        "new_price": Money(
+            Decimal(str(drop.new_price)), drop.alert.target_price.currency
+        ),
+        "target_price": drop.alert.target_price,
     }
 
 
@@ -116,11 +118,7 @@ def _confirmation(alert: ProductAlert, env: RenderEnv) -> dict[str, Any]:
     return {
         **_alert_context(alert, env.language),
         "kind": alert.kind,
-        "target_price": (
-            f"{alert.target_price.amount} {alert.target_price.currency}"
-            if alert.target_price
-            else ""
-        ),
+        "target_price": alert.target_price or "",
         "confirmation_url": confirmation_url(alert, language=env.language),
     }
 

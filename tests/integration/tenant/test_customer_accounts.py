@@ -54,7 +54,11 @@ from tests.utils.checkout import quoted_body
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
-from tests.utils.staff import stamp_platform_identity
+from tests.utils.staff import (
+    stamp_platform_identity,
+    store_staff,
+    store_tenant,
+)
 from tests.utils.store_settings import switch_store_settings
 from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.account import UserAccountFactory
@@ -420,20 +424,35 @@ def test_a_customer_session_is_no_sign_in_without_accounts(
     assert (result is not None and result[0] == shopper) is on
 
 
+def _session_of(user):
+    django_request = APIRequestFactory().get("/api/v1/product")
+    django_request.user = user
+    django_request._dont_enforce_csrf_checks = True
+    return StoreSessionAuthentication().authenticate(Request(django_request))
+
+
 def test_a_staff_session_is_untouched_by_the_customer_switch(
     bind_tenant_and_schema,
 ):
 
     switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
-    _store_host(bind_tenant_and_schema)
-    staff = stamp_platform_identity(UserAccountFactory(is_staff=True))
-    django_request = APIRequestFactory().get("/api/v1/product")
-    django_request.user = staff
-    django_request._dont_enforce_csrf_checks = True
+    tenant = store_tenant("no_accounts_staff")
+    bind_tenant_and_schema(tenant)
+    staff = store_staff(tenant)
 
-    result = StoreSessionAuthentication().authenticate(Request(django_request))
+    result = _session_of(staff)
 
     assert result is not None and result[0] == staff
+
+
+def test_a_platform_identity_without_a_role_here_is_no_sign_in(
+    bind_tenant_and_schema,
+):
+    tenant = store_tenant("no_role_here")
+    bind_tenant_and_schema(tenant)
+    stranger = stamp_platform_identity(UserAccountFactory(is_staff=True))
+
+    assert _session_of(stranger) is None
 
 
 def test_the_agent_token_is_not_even_looked_at_without_accounts(

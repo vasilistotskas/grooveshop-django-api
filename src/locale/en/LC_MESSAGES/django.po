@@ -631,6 +631,10 @@ msgid "%(provider)s dispute lost — Order #%(order_id)s"
 msgstr "%(provider)s dispute lost — Order #%(order_id)s"
 
 #, python-format
+msgid "%(provider)s dispute opened — Order #%(order_id)s"
+msgstr "%(provider)s dispute opened — Order #%(order_id)s"
+
+#, python-format
 msgid "%(provider)s does not support %(kind)s shipments."
 msgstr "%(provider)s does not support %(kind)s shipments."
 
@@ -831,6 +835,10 @@ msgid "90 days"
 msgstr "90 days"
 
 #, python-format
+msgid "A %(provider)s dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the %(provider)s dashboard and decide whether to accept or contest it."
+msgstr "A %(provider)s dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the %(provider)s dashboard and decide whether to accept or contest it."
+
+#, python-format
 msgid "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
 msgstr "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
 
@@ -968,6 +976,10 @@ msgstr "A lot has happened since your last visit, and we'd love to have you back
 
 msgid "A main address already exists for this user"
 msgstr "A main address already exists for this user"
+
+#, python-format
+msgid "A new order has just been placed on %(site_name)s. Review the details below and follow up if needed."
+msgstr "A new order has just been placed on %(site_name)s. Review the details below and follow up if needed."
 
 msgid "A new security key has been added."
 msgstr "A new security key has been added."
@@ -1338,6 +1350,10 @@ msgstr "ACS company password. No platform fallback — empty disables ACS."
 
 msgid "ACS courier API key. No platform fallback — empty disables ACS."
 msgstr "ACS courier API key. No platform fallback — empty disables ACS."
+
+#, python-brace-format
+msgid "ACS credentials missing for this store: {error}"
+msgstr "ACS credentials missing for this store: {error}"
 
 msgid "ACS customer code"
 msgstr "ACS customer code"
@@ -1720,6 +1736,12 @@ msgstr "Add and edit products, categories and tags; a change customers would see
 
 msgid "Add synonyms, products or content for these."
 msgstr "Add synonyms, products or content for these."
+
+msgid "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
+msgstr "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
+
+msgid "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
+msgstr "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
 
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
@@ -2379,6 +2401,10 @@ msgstr "B2B Price Lists"
 msgid "B2B invoicing is currently disabled."
 msgstr "B2B invoicing is currently disabled."
 
+#, python-format
+msgid "BACK IN STOCK: %(product_name)s"
+msgstr "BACK IN STOCK: %(product_name)s"
+
 msgid "BLOG POST INDEX INSPECTION"
 msgstr "BLOG POST INDEX INSPECTION"
 
@@ -2396,6 +2422,9 @@ msgstr "BOX NOW parcel at the locker"
 
 msgid "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
 msgstr "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
+
+msgid "BUY NOW"
+msgstr "BUY NOW"
 
 msgid "BXGY promotions need both a buy quantity and a get quantity."
 msgstr "BXGY promotions need both a buy quantity and a get quantity."
@@ -2424,6 +2453,10 @@ msgstr "Back in stock (%(refunded)s/%(qty)s)"
 
 msgid "Back in stock (favourited product)"
 msgstr "Back in stock (favourited product)"
+
+#, python-format
+msgid "Back in stock: %(product_name)s"
+msgstr "Back in stock: %(product_name)s"
 
 #, python-format
 msgid "Back to %(store)s"
@@ -2763,6 +2796,10 @@ msgstr "BoxNow Warehouse ID"
 msgid "BoxNow Webhook Secret"
 msgstr "BoxNow Webhook Secret"
 
+#, python-brace-format
+msgid "BoxNow credentials missing for this store: {error}"
+msgstr "BoxNow credentials missing for this store: {error}"
+
 msgid "BoxNow delivery-request ID returned from POST /api/v1/delivery-requests"
 msgstr "BoxNow delivery-request ID returned from POST /api/v1/delivery-requests"
 
@@ -2787,6 +2824,10 @@ msgstr "BoxNow parcel state vocabulary (data.parcelState)"
 
 msgid "BoxNow partner identifier (digits only). Used by the storefront BoxNow widget. No platform fallback — empty disables BoxNow."
 msgstr "BoxNow partner identifier (digits only). Used by the storefront BoxNow widget. No platform fallback — empty disables BoxNow."
+
+#, python-brace-format
+msgid "BoxNow refused the store's credentials (HTTP {status}) while {waiting} parcel creation(s) of uncertain outcome waited to be settled"
+msgstr "BoxNow refused the store's credentials (HTTP {status}) while {waiting} parcel creation(s) of uncertain outcome waited to be settled"
 
 #, python-format
 msgid "BoxNow shipment %(parcel)s (order %(order)s)"
@@ -2919,6 +2960,9 @@ msgstr "Buy X get Y discounted"
 msgid "Buy a gift card (online payment)"
 msgstr "Buy a gift card (online payment)"
 
+msgid "Buy now"
+msgstr "Buy now"
+
 msgid "Buyer"
 msgstr "Buyer"
 
@@ -3014,6 +3058,9 @@ msgstr "CONFIRM YOUR SUBSCRIPTION"
 
 msgid "CSV export successful."
 msgstr "CSV export successful."
+
+msgid "CUSTOMER"
+msgstr "CUSTOMER"
 
 msgid "Cache"
 msgstr "Cache"
@@ -3562,6 +3609,12 @@ msgstr "Check the ACS voucher of an order"
 msgid "Check the health status of database, Redis, and Celery"
 msgstr "Check the health status of database, Redis, and Celery"
 
+msgid "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
+msgstr "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
+
+msgid "Check the store's BoxNow credentials (client id and secret). The waiting shipments are settled automatically once BoxNow accepts them."
+msgstr "Check the store's BoxNow credentials (client id and secret). The waiting shipments are settled automatically once BoxNow accepts them."
+
 msgid "Check the system logs and make sure the backup system is working properly."
 msgstr "Check the system logs and make sure the backup system is working properly."
 
@@ -3573,6 +3626,9 @@ msgstr "Check this to also apply discount to inactive products"
 
 msgid "Check which comments from a list are liked by the current user."
 msgstr "Check which comments from a list are liked by the current user."
+
+msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
+msgstr "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
 
 msgid "Check your email"
 msgstr "Check your email"
@@ -4499,6 +4555,9 @@ msgstr "DELIVERY ADDRESS"
 msgid "DELIVERY INFORMATION"
 msgstr "DELIVERY INFORMATION"
 
+msgid "DISPUTE"
+msgstr "DISPUTE"
+
 msgid "Daily movements"
 msgstr "Daily movements"
 
@@ -4592,6 +4651,9 @@ msgstr "Dear %(name)s,"
 
 msgid "Decide how to reconcile it (see the purchase in the admin)."
 msgstr "Decide how to reconcile it (see the purchase in the admin)."
+
+msgid "Decide whether to submit evidence (contest) or accept the dispute."
+msgstr "Decide whether to submit evidence (contest) or accept the dispute."
 
 msgid "Decided at"
 msgstr "Decided at"
@@ -4728,6 +4790,9 @@ msgstr "Delivery Information"
 msgid "Delivery Request ID"
 msgstr "Delivery Request ID"
 
+msgid "Delivery address"
+msgstr "Delivery address"
+
 msgid "Delivery attempted"
 msgstr "Delivery attempted"
 
@@ -4754,6 +4819,9 @@ msgstr "Delivery place"
 
 msgid "Delivery products"
 msgstr "Delivery products"
+
+msgid "Delivery today"
+msgstr "Delivery today"
 
 msgid "Demo Store"
 msgstr "Demo Store"
@@ -4929,6 +4997,13 @@ msgstr "Display name shown to customers (e.g. 'ACS Courier')."
 
 msgid "Disposable / temporary email addresses are not allowed"
 msgstr "Disposable / temporary email addresses are not allowed"
+
+msgid "Dispute"
+msgstr "Dispute"
+
+#, python-format
+msgid "Dispute - Order #%(order_id)s"
+msgstr "Dispute - Order #%(order_id)s"
 
 msgid "Dispute ID"
 msgstr "Dispute ID"
@@ -7008,8 +7083,14 @@ msgstr "Five"
 msgid "Fix in settings"
 msgstr "Fix in settings"
 
+msgid "Fix the address on the order, then press “Issue ACS voucher now” on the order's ACS shipment."
+msgstr "Fix the address on the order, then press “Issue ACS voucher now” on the order's ACS shipment."
+
 msgid "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
 msgstr "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
+
+msgid "Fix the locker on the BoxNow shipment or the contact details on the order, then press “Create BoxNow parcel now” on that shipment."
+msgstr "Fix the locker on the BoxNow shipment or the contact details on the order, then press “Create BoxNow parcel now” on that shipment."
 
 msgid "Fixed"
 msgstr "Fixed"
@@ -8215,6 +8296,9 @@ msgstr "ISO Country Code"
 msgid "ISO country code must be between 1 and 999."
 msgstr "ISO country code must be between 1 and 999."
 
+msgid "ITEMS"
+msgstr "ITEMS"
+
 msgid "Icon"
 msgstr "Icon"
 
@@ -8335,6 +8419,12 @@ msgstr "If you have any questions, please contact our customer service."
 
 msgid "If you leave the checkout without completing your order, the store can remind you by email of the products in your cart. The reminder is a promotional message."
 msgstr "If you leave the checkout without completing your order, the store can remind you by email of the products in your cart. The reminder is a promotional message."
+
+msgid "If you no longer want price alerts, you can remove the alert from the product page."
+msgstr "If you no longer want price alerts, you can remove the alert from the product page."
+
+msgid "If you no longer want stock alerts, you can remove the alert from the product page."
+msgstr "If you no longer want stock alerts, you can remove the alert from the product page."
 
 #, python-format
 msgid "If you shop without an account and a reminder was sent to you, the proof of your consent is kept, with your address in a hashed form, for %(proof_days)s days after the last reminder, so that the store can demonstrate your consent (Article 7(1) GDPR) and limit how often it reminds the same address."
@@ -8818,6 +8908,9 @@ msgstr "Language code to filter results (e.g., 'en', 'el'). If not provided, sea
 
 msgid "Language guidance must be an object."
 msgstr "Language guidance must be an object."
+
+msgid "Language the card was bought in, used for its emails; empty means the buyer's account language, else the store's"
+msgstr "Language the card was bought in, used for its emails; empty means the buyer's account language, else the store's"
 
 msgid "Language the subscription was made in; its emails use it."
 msgstr "Language the subscription was made in; its emails use it."
@@ -9929,6 +10022,9 @@ msgstr "Must equal the literal string \"DELETE\"."
 msgid "N/A"
 msgstr "N/A"
 
+msgid "NEXT STEPS"
+msgstr "NEXT STEPS"
+
 msgid "Name"
 msgstr "Name"
 
@@ -10097,12 +10193,23 @@ msgstr "New feedback ({rating}★ {category}) submission"
 msgid "New messages"
 msgstr "New messages"
 
+#, python-format
+msgid "New order #%(order_id)s"
+msgstr "New order #%(order_id)s"
+
 msgid "New order alert"
 msgstr "New order alert"
+
+#, python-format
+msgid "New order placed — #%(order_id)s"
+msgstr "New order placed — #%(order_id)s"
 
 #, python-brace-format
 msgid "New order — #{order_id}"
 msgstr "New order — #{order_id}"
+
+msgid "New price:"
+msgstr "New price:"
 
 msgid "New product"
 msgstr "New product"
@@ -10157,6 +10264,9 @@ msgstr "Next attempt at"
 
 msgid "Next poll at"
 msgstr "Next poll at"
+
+msgid "Next steps"
+msgstr "Next steps"
 
 msgid "Nine"
 msgstr "Nine"
@@ -10664,6 +10774,9 @@ msgstr "OAuth Tokens"
 msgid "OK"
 msgstr "OK"
 
+msgid "ORDER"
+msgstr "ORDER"
+
 msgid "ORDER DETAILS"
 msgstr "ORDER DETAILS"
 
@@ -10853,6 +10966,10 @@ msgstr "Open full stock history chart"
 
 msgid "Open it in the admin"
 msgstr "Open it in the admin"
+
+#, python-format
+msgid "Open the %(provider)s dashboard and find the dispute:"
+msgstr "Open the %(provider)s dashboard and find the dispute:"
 
 msgid "Open the credit documents"
 msgstr "Open the credit documents"
@@ -11215,6 +11332,9 @@ msgstr "Order Details"
 msgid "Order History"
 msgstr "Order History"
 
+msgid "Order ID"
+msgstr "Order ID"
+
 msgid "Order Information"
 msgstr "Order Information"
 
@@ -11327,6 +11447,9 @@ msgstr "Order not found or does not belong to you."
 msgid "Order not found."
 msgstr "Order not found."
 
+msgid "Order placed"
+msgstr "Order placed"
+
 msgid "Order processing"
 msgstr "Order processing"
 
@@ -11432,6 +11555,9 @@ msgstr "Other expenses"
 msgid "Other pages or menus link to this page."
 msgstr "Other pages or menus link to this page."
 
+msgid "Others have replied to this comment, so it cannot be deleted while it waits for approval."
+msgstr "Others have replied to this comment, so it cannot be deleted while it waits for approval."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Our own unused voucher that ACS would not delete"
 
@@ -11476,6 +11602,13 @@ msgstr "PAYMENT CONFIRMED"
 
 msgid "PENDING / PAID / FAILED / CANCELED"
 msgstr "PENDING / PAID / FAILED / CANCELED"
+
+#, python-format
+msgid "PRICE DROP: %(product_name)s"
+msgstr "PRICE DROP: %(product_name)s"
+
+msgid "PRODUCT"
+msgstr "PRODUCT"
 
 msgid "PRODUCT INDEX INSPECTION"
 msgstr "PRODUCT INDEX INSPECTION"
@@ -11872,6 +12005,9 @@ msgstr "Payment reference"
 
 msgid "Payment review"
 msgstr "Payment review"
+
+msgid "Payment status"
+msgstr "Payment status"
 
 msgid "Payment that does not match its order"
 msgstr "Payment that does not match its order"
@@ -12357,6 +12493,9 @@ msgstr "Prepaid"
 msgid "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
 msgstr "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
 
+msgid "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
+msgstr "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
+
 msgid "Preview"
 msgstr "Preview"
 
@@ -12407,6 +12546,13 @@ msgstr "Price drop"
 
 msgid "Price drop (favourited product)"
 msgstr "Price drop (favourited product)"
+
+msgid "Price drop!"
+msgstr "Price drop!"
+
+#, python-format
+msgid "Price drop: %(product_name)s"
+msgstr "Price drop: %(product_name)s"
 
 msgid "Price excluding VAT, without discount"
 msgstr "Price excluding VAT, without discount"
@@ -13806,6 +13952,9 @@ msgstr "Resolved at upsert time when the matching AcsShipment row exists. Null f
 msgid "Resolved by"
 msgstr "Resolved by"
 
+msgid "Respond before the provider's deadline — defaults to 7 calendar days for chargebacks."
+msgstr "Respond before the provider's deadline — defaults to 7 calendar days for chargebacks."
+
 msgid "Response"
 msgstr "Response"
 
@@ -14188,6 +14337,9 @@ msgstr "SHA-256 of the file: the same image uploaded or imported twice is one as
 
 msgid "SHA-256 of the title and body, as accepted."
 msgstr "SHA-256 of the title and body, as accepted."
+
+msgid "SHIPMENT DETAILS"
+msgstr "SHIPMENT DETAILS"
 
 msgid "SHIPPING ADDRESS"
 msgstr "SHIPPING ADDRESS"
@@ -14939,6 +15091,9 @@ msgstr "Shipment Configuration"
 msgid "Shipment creation failed"
 msgstr "Shipment creation failed"
 
+msgid "Shipment details"
+msgstr "Shipment details"
+
 msgid "Shipment dispatched"
 msgstr "Shipment dispatched"
 
@@ -15013,6 +15168,9 @@ msgstr "Shipping Zone Regions"
 
 msgid "Shipping Zones"
 msgstr "Shipping Zones"
+
+msgid "Shipping address"
+msgstr "Shipping address"
 
 msgid "Shipping kind"
 msgstr "Shipping kind"
@@ -16186,6 +16344,10 @@ msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
 
 #, python-format
+msgid "Thank you for choosing %(site_name)s!"
+msgstr "Thank you for choosing %(site_name)s!"
+
+#, python-format
 msgid "Thank you for shopping with %(site_name)s!"
 msgstr "Thank you for shopping with %(site_name)s!"
 
@@ -16198,6 +16360,9 @@ msgstr "Thank you for shopping with us!"
 
 msgid "Thank you for your purchase!"
 msgstr "Thank you for your purchase!"
+
+msgid "Thank you for your trust,"
+msgstr "Thank you for your trust,"
 
 msgid "Thank you — we have received your order and your payment is confirmed."
 msgstr "Thank you — we have received your order and your payment is confirmed."
@@ -16267,6 +16432,10 @@ msgstr "The %(carrier)s API permanently rejected the shipment for order #%(order
 #, python-format
 msgid "The %(site_name)s Team"
 msgstr "The %(site_name)s Team"
+
+#, python-format
+msgid "The %(site_name)s team"
+msgstr "The %(site_name)s team"
 
 #, python-format
 msgid "The %(slot)s part of %(parent)s must be a %(type)s."
@@ -16379,6 +16548,9 @@ msgstr "The allauth flow: ``reauthenticate`` (the password), ``mfa_reauthenticat
 msgid "The amount due in minor units (cents): 1999 for 19.99."
 msgstr "The amount due in minor units (cents): 1999 for 19.99."
 
+msgid "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
+msgstr "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
+
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "The bank's id for the transfer. One transfer cannot pay two orders."
 
@@ -16399,6 +16571,9 @@ msgstr "The card can no longer be used to pay. Its balance is kept."
 
 msgid "The carrier rejected the cancellation."
 msgstr "The carrier rejected the cancellation."
+
+msgid "The carrier will be in touch shortly"
+msgstr "The carrier will be in touch shortly"
 
 msgid "The cart cannot be checked out."
 msgstr "The cart cannot be checked out."
@@ -16977,6 +17152,17 @@ msgstr "The pages, theme and sections a store published with the page builder, a
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 
+msgid "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
+msgstr "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
+
+#, python-brace-format
+msgid "The parcel creation had an uncertain outcome, and BoxNow lists parcels for the order ({parcels}) that are not one new parcel created for this shipment's terms, so none was taken over"
+msgstr "The parcel creation had an uncertain outcome, and BoxNow lists parcels for the order ({parcels}) that are not one new parcel created for this shipment's terms, so none was taken over"
+
+#, python-brace-format
+msgid "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
+msgstr "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
+
 #, python-format
 msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
 msgstr "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
@@ -17102,8 +17288,23 @@ msgstr "The points the signed-in customer would earn per product, for every list
 msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 msgstr "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 
+msgid "The price has dropped!"
+msgstr "The price has dropped!"
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
+
+msgid "The price reached your target"
+msgstr "The price reached your target"
+
+msgid "The price reached your target!"
+msgstr "The price reached your target!"
+
+msgid "The product is available again!"
+msgstr "The product is available again!"
+
+msgid "The product is available now."
+msgstr "The product is available now."
 
 #, python-format
 msgid "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
@@ -17120,6 +17321,12 @@ msgstr "The product was returned or not delivered"
 
 msgid "The product whose page the visitor opened."
 msgstr "The product whose page the visitor opened."
+
+msgid "The product you are following is back in stock."
+msgstr "The product you are following is back in stock."
+
+msgid "The product you are following is now priced at your target."
+msgstr "The product you are following is now priced at your target."
 
 msgid "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 msgstr "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
@@ -17718,6 +17925,9 @@ msgstr "This document has no such block."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
+
+msgid "This email is operational; staff only."
+msgstr "This email is operational; staff only."
 
 msgid "This email is required and cannot be switched off."
 msgstr "This email is required and cannot be switched off."
@@ -18676,6 +18886,9 @@ msgstr "Update multiple category images at once. Can update active status and so
 msgid "Update on your business account application"
 msgstr "Update on your business account application"
 
+msgid "Update order metadata or status manually if you accept the dispute."
+msgstr "Update order metadata or status manually if you accept the dispute."
+
 msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
 msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
 
@@ -18926,6 +19139,12 @@ msgstr "VIES re-checked."
 
 msgid "VIES status"
 msgstr "VIES status"
+
+msgid "VIEW THE PRODUCT"
+msgstr "VIEW THE PRODUCT"
+
+msgid "VIEW YOUR ORDER"
+msgstr "VIEW YOUR ORDER"
 
 msgid "Valid"
 msgstr "Valid"
@@ -19302,6 +19521,10 @@ msgstr "Warnings and safety information"
 
 msgid "We Miss You!"
 msgstr "We Miss You!"
+
+#, python-format
+msgid "We are happy to tell you that your order #%(order_id)s is out for delivery and should arrive today."
+msgstr "We are happy to tell you that your order #%(order_id)s is out for delivery and should arrive today."
 
 msgid "We cannot confirm yet that this locker takes your order's size. Choose another one."
 msgstr "We cannot confirm yet that this locker takes your order's size. Choose another one."
@@ -19992,6 +20215,9 @@ msgstr "YOUR ORDER HAS BEEN DELIVERED"
 msgid "YOUR ORDER HAS SHIPPED"
 msgstr "YOUR ORDER HAS SHIPPED"
 
+msgid "YOUR PARCEL IS ON ITS WAY"
+msgstr "YOUR PARCEL IS ON ITS WAY"
+
 msgid "YOUR RECEIPT"
 msgstr "YOUR RECEIPT"
 
@@ -20080,6 +20306,9 @@ msgstr "You can see these emails but you do not have permission to switch them."
 
 msgid "You can track your package using the tracking number above on the carrier's website."
 msgstr "You can track your package using the tracking number above on the carrier's website."
+
+msgid "You can track your shipment with the voucher number on the ACS Courier website."
+msgstr "You can track your shipment with the voucher number on the ACS Courier website."
 
 msgid "You can update your details from your account page and submit the application again — it will be reviewed anew."
 msgstr "You can update your details from your account page and submit the application again — it will be reviewed anew."
@@ -20359,6 +20588,12 @@ msgstr "Your parcel is already with the courier, so the order can no longer be c
 msgid "Your parcel is available for pickup 24 hours a day, 7 days a week."
 msgstr "Your parcel is available for pickup 24 hours a day, 7 days a week."
 
+msgid "Your parcel is on its way"
+msgstr "Your parcel is on its way"
+
+msgid "Your parcel is on its way!"
+msgstr "Your parcel is on its way!"
+
 msgid "Your password has been changed."
 msgstr "Your password has been changed."
 
@@ -20469,6 +20704,9 @@ msgstr "Your store's emails are not being sent"
 
 msgid "Your subscription to this topic is pending confirmation."
 msgstr "Your subscription to this topic is pending confirmation."
+
+msgid "Your target:"
+msgstr "Your target:"
 
 #, python-format
 msgid "Your trial ended on %(date)s. Your store is still running, but not for long."
@@ -20971,6 +21209,10 @@ msgstr "withdrawal-form-%(order_id)s.pdf"
 
 msgid "without voucher"
 msgstr "without voucher"
+
+#, python-brace-format
+msgid "{carrier} shipment creation failed: {error}. {remedy}"
+msgstr "{carrier} shipment creation failed: {error}. {remedy}"
 
 msgid "{column: value} of the row as it was before the run."
 msgstr "{column: value} of the row as it was before the run."
@@ -21807,9 +22049,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Payment provider not available"
 #~ msgstr "Payment provider not available"
-
-#~ msgid "Payment status"
-#~ msgstr "Payment status"
 
 #~ msgid "Payment verification failed"
 #~ msgstr "Payment verification failed"

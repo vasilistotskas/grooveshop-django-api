@@ -1,26 +1,26 @@
-ΜΕΙΩΣΗ ΤΙΜΗΣ: Wireless earbuds
+PRICE DROP: Wireless earbuds
 Acme Gadgets
 ================================================================================
 
-Η τιμή έφτασε στον στόχο σας!
+The price reached your target!
 
-Το προϊόν που παρακολουθείτε έχει πλέον τιμή στο επίπεδο του στόχου σας.
+The product you are following is now priced at your target.
 
-ΠΡΟΪΟΝ
+PRODUCT
 --------------------------------------------------------------------------------
 Wireless earbuds
 
-Νέα τιμή:  25.5 EUR
-Στόχος σας: 30.00 EUR
+New price: €25.50
+Your target: €30.00
 
-ΑΓΟΡΑΣΤΕ ΤΩΡΑ
+BUY NOW
 --------------------------------------------------------------------------------
 https://shop.example/en/products/700001/wireless-earbuds
 
-Αν δεν επιθυμείτε να λαμβάνετε ειδοποιήσεις τιμής, μπορείτε να καταργήσετε την ειδοποίηση από τη σελίδα του προϊόντος.
+If you no longer want price alerts, you can remove the alert from the product page.
 
-Ευχαριστούμε για την εμπιστοσύνη σας,
-Η ομάδα Acme Gadgets
+Thank you for your trust,
+The Acme Gadgets team
 
 ================================================================================
 Acme Gadgets - https://shop.example/en

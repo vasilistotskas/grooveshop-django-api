@@ -6,13 +6,13 @@ Open the order and use Settle chargeback (goods) to say whether the goods came b
 
 
 DISPUTE
-  Dispute ID:        dp_0001
-  Reason:            unknown
-  Chargeback:        €50.00
-  Order:             #900001
-  Customer:          Maria Papadopoulou <customer@example.test>
-  Order placed:      03/14/2026 12:30 p.m.
-  Order total:       €87.90
+  Dispute ID: dp_0001
+  Reason: unknown
+  Chargeback: €50.00
+  Order: #900001
+  Customer: Maria Papadopoulou <customer@example.test>
+  Order placed: 03/14/2026 12:30 p.m.
+  Order total: €87.90
 
 
 

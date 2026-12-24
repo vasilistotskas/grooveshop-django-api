@@ -1,23 +1,23 @@
-ΞΑΝΑ ΣΕ ΑΠΟΘΕΜΑ: Wireless earbuds
+BACK IN STOCK: Wireless earbuds
 Acme Gadgets
 ================================================================================
 
-Σας ενημερώνουμε ότι το προϊόν που παρακολουθείτε είναι ξανά σε απόθεμα.
+The product you are following is back in stock.
 
-ΠΡΟΪΟΝ
+PRODUCT
 --------------------------------------------------------------------------------
 Wireless earbuds
 
-Το προϊόν είναι τώρα διαθέσιμο.
+The product is available now.
 
-ΔΕΙΤΕ ΤΟ ΠΡΟΪΟΝ
+VIEW THE PRODUCT
 --------------------------------------------------------------------------------
 https://shop.example/en/products/700001/wireless-earbuds
 
-Αν δεν επιθυμείτε να λαμβάνετε ειδοποιήσεις αποθέματος, μπορείτε να καταργήσετε την ειδοποίηση από τη σελίδα του προϊόντος.
+If you no longer want stock alerts, you can remove the alert from the product page.
 
-Ευχαριστούμε για την εμπιστοσύνη σας,
-Η ομάδα Acme Gadgets
+Thank you for your trust,
+The Acme Gadgets team
 
 ================================================================================
 Acme Gadgets - https://shop.example/en

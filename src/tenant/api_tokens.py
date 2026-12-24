@@ -212,9 +212,7 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         control plane, where the token is minted and used) there is no
         tenant to be a customer of, and the check does not apply.
         """
-        if membership.get_current_tenant() is None:
-            return
-        if not membership.is_store_staff(user):
+        if membership.lacks_store_access(user):
             raise exceptions.AuthenticationFailed(
                 _("This staff token grants no access to this store."),
                 code="staff_token_no_access",

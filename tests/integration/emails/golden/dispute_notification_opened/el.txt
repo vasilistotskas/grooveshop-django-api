@@ -1,21 +1,19 @@
-Stripe dispute opened — Order #900001
+Άνοιξε αμφισβήτηση Stripe — Παραγγελία #900001
 
-A Stripe dispute has been opened against this order. The order
-status has NOT been changed automatically — please review the dispute
-in the Stripe dashboard and decide whether to accept or contest it.
+Άνοιξε αμφισβήτηση Stripe για αυτή την παραγγελία. Η κατάσταση της παραγγελίας ΔΕΝ άλλαξε αυτόματα — δείτε την αμφισβήτηση στον πίνακα του Stripe και αποφασίστε αν θα την αποδεχτείτε ή θα την αντικρούσετε.
 
-DISPUTE
-  Dispute ID:        dp_0001
-  Reason:            unknown
-  Order:             #900001
-  Customer:          Maria Papadopoulou <customer@example.test>
-  Order placed:      14/03/2026 12:30 μμ.
-  Order total:       87,90 €
+ΑΜΦΙΣΒΗΤΗΣΗ
+  Αναγνωριστικό αμφισβήτησης: dp_0001
+  Αιτία: άγνωστο
+  Παραγγελία: #900001
+  Πελάτης: Maria Papadopoulou <customer@example.test>
+  Καταχώρηση παραγγελίας: 14/03/2026 12:30 μμ.
+  Σύνολο παραγγελίας: 87,90 €
 
-NEXT STEPS
-  - Open the Stripe dashboard, find dispute dp_0001.
-  - Decide whether to submit evidence (contest) or accept the dispute.
-  - Respond before the provider's deadline — defaults to 7 calendar days for chargebacks.
-  - Update order metadata or status manually if you accept the dispute.
+ΕΠΟΜΕΝΑ ΒΗΜΑΤΑ
+  - Ανοίξτε τον πίνακα του Stripe και βρείτε την αμφισβήτηση: dp_0001
+  - Αποφασίστε αν θα υποβάλετε αποδείξεις (αντίκρουση) ή θα αποδεχτείτε την αμφισβήτηση.
+  - Απαντήστε πριν από την προθεσμία του παρόχου — συνήθως 7 ημερολογιακές ημέρες για αντιλογισμούς χρεώσεων.
+  - Αν αποδεχτείτε την αμφισβήτηση, ενημερώστε χειροκίνητα τα στοιχεία ή την κατάσταση της παραγγελίας.
 
-This email is operational; staff only.
+Λειτουργικό email, μόνο για το προσωπικό.

@@ -22,7 +22,7 @@ from django.core import mail
 from django.core.cache import cache
 from django.db import connection
 from django.utils import translation
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from djmoney.money import Money
 
 from blog.emails import alert_post_title
@@ -132,7 +132,7 @@ class TestCarrierAlerts:
             order_id=1234,
             carrier="ACS",
             error="ACS [ACS_Create_Voucher]: fill data error",
-            remedy=(
+            remedy=gettext_lazy(
                 "Fix the address on the order, then press “Issue ACS "
                 "voucher now” on the order's ACS shipment."
             ),

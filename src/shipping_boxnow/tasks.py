@@ -11,6 +11,8 @@ from django.core import cache as django_cache
 from django.db import connection
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 
 from core.db.locks import LockWaitRanOut
 from core.retention import delete_in_batches
@@ -177,8 +179,11 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
         shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="BoxNow",
-            error=f"BoxNow credentials missing for this tenant: {exc}",
-            remedy=(
+            error=format_lazy(
+                _("BoxNow credentials missing for this store: {error}"),
+                error=exc,
+            ),
+            remedy=_(
                 "Add the store's BoxNow credentials, then press “Create "
                 "BoxNow parcel now” on the order's BoxNow shipment."
             ),
@@ -202,7 +207,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
-            remedy=(
+            remedy=_(
                 "Check with BOX NOW for the parcel, cancel it there, then "
                 "press “Release the order's delivery lock” on the BoxNow "
                 "shipment and “Create BoxNow parcel now”."
@@ -266,7 +271,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
-            remedy=(
+            remedy=_(
                 "Fix the locker on the BoxNow shipment or the contact "
                 "details on the order, then press “Create BoxNow parcel "
                 "now” on that shipment."

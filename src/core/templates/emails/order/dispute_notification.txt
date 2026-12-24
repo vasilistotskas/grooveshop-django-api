@@ -4,26 +4,24 @@
 {% if chargeback %}
 {% trans "Open the order and use Settle chargeback (goods) to say whether the goods came back or were never delivered: if they did, the receipt is credited, and the order stays on the dashboard until you decide." %}
 {% endif %}
-{% else %}{{ provider_name }} dispute opened — Order #{{ order.id }}
+{% else %}{% blocktrans with order_id=order.id provider=provider_name %}{{ provider }} dispute opened — Order #{{ order_id }}{% endblocktrans %}
 
-A {{ provider_name }} dispute has been opened against this order. The order
-status has NOT been changed automatically — please review the dispute
-in the {{ provider_name }} dashboard and decide whether to accept or contest it.
+{% blocktrans with provider=provider_name %}A {{ provider }} dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the {{ provider }} dashboard and decide whether to accept or contest it.{% endblocktrans %}
 {% endif %}
-DISPUTE
-  Dispute ID:        {{ dispute_id }}
-  Reason:            {{ reason|default:"unknown" }}
-{% if chargeback %}  {% trans "Chargeback" %}:        {{ chargeback.amount }}
-{% endif %}  Order:             #{{ order.id }}
-  Customer:          {{ order.first_name }} {{ order.last_name }} <{{ order.email }}>
-{% if order.payment_id %}  Payment reference: {{ order.payment_id }}
-{% endif %}  Order placed:      {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}
-  Order total:       {{ order.calculate_order_total_amount }}
+{% trans "DISPUTE" %}
+  {% trans "Dispute ID" %}: {{ dispute_id }}
+  {% trans "Reason" %}: {% if reason %}{{ reason }}{% else %}{% trans "unknown" %}{% endif %}
+{% if chargeback %}  {% trans "Chargeback" %}: {{ chargeback.amount }}
+{% endif %}  {% trans "Order" %}: #{{ order.id }}
+  {% trans "Customer" %}: {{ order.first_name }} {{ order.last_name }} <{{ order.email }}>
+{% if order.payment_id %}  {% trans "Payment reference" %}: {{ order.payment_id }}
+{% endif %}  {% trans "Order placed" %}: {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}
+  {% trans "Order total" %}: {{ order.calculate_order_total_amount }}
 
-{% if not lost %}NEXT STEPS
-  - Open the {{ provider_name }} dashboard, find dispute {{ dispute_id }}.
-  - Decide whether to submit evidence (contest) or accept the dispute.
-  - Respond before the provider's deadline — defaults to 7 calendar days for chargebacks.
-  - Update order metadata or status manually if you accept the dispute.{% endif %}
+{% if not lost %}{% trans "NEXT STEPS" %}
+  - {% blocktrans with provider=provider_name %}Open the {{ provider }} dashboard and find the dispute:{% endblocktrans %} {{ dispute_id }}
+  - {% trans "Decide whether to submit evidence (contest) or accept the dispute." %}
+  - {% trans "Respond before the provider's deadline — defaults to 7 calendar days for chargebacks." %}
+  - {% trans "Update order metadata or status manually if you accept the dispute." %}{% endif %}
 
-This email is operational; staff only.
+{% trans "This email is operational; staff only." %}

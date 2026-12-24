@@ -1,23 +1,23 @@
 New order placed — #900001
 
-A new order has just been placed on Acme Gadgets.
+A new order has just been placed on Acme Gadgets. Review the details below and follow up if needed.
 
 ORDER
-  Order ID:        #900001
-  Placed:          03/14/2026 12:30 p.m.
-  Status:          PROCESSING
-  Payment status:  PENDING
-  Payment method:  Bank Transfer
-  Total:           €87.90
+  Order ID: #900001
+  Placed: 03/14/2026 12:30 p.m.
+  Status: Processing
+  Payment status: Pending
+  Payment method: Bank Transfer
+  Total: €87.90
 
 CUSTOMER
   Maria Papadopoulou <customer@example.test>
-  Phone:           +302101234567
+  Phone: +302101234567
 
 SHIPPING ADDRESS
   Ermou 12
   Athens, 10563
-  Ελλάδα
+  Greece
 
 ITEMS
   Wireless earbuds — 1 x €20.00 = €20.00
@@ -25,6 +25,6 @@ ITEMS
 
   Subtotal: €83.00
   Shipping: €4.90
-  Total:    €87.90
+  Total: €87.90
 
 This email is operational; staff only.

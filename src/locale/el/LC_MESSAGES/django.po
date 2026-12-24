@@ -636,6 +636,10 @@ msgid "%(provider)s dispute lost — Order #%(order_id)s"
 msgstr "Χαμένη αμφισβήτηση %(provider)s — Παραγγελία #%(order_id)s"
 
 #, python-format
+msgid "%(provider)s dispute opened — Order #%(order_id)s"
+msgstr "Άνοιξε αμφισβήτηση %(provider)s — Παραγγελία #%(order_id)s"
+
+#, python-format
 msgid "%(provider)s does not support %(kind)s shipments."
 msgstr "Ο πάροχος %(provider)s δεν υποστηρίζει αποστολές τύπου «%(kind)s»."
 
@@ -836,6 +840,10 @@ msgid "90 days"
 msgstr "90 ημέρες"
 
 #, python-format
+msgid "A %(provider)s dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the %(provider)s dashboard and decide whether to accept or contest it."
+msgstr "Άνοιξε αμφισβήτηση %(provider)s για αυτή την παραγγελία. Η κατάσταση της παραγγελίας ΔΕΝ άλλαξε αυτόματα — δείτε την αμφισβήτηση στον πίνακα του %(provider)s και αποφασίστε αν θα την αποδεχτείτε ή θα την αντικρούσετε."
+
+#, python-format
 msgid "A %(provider)s payment collected a different amount than the order is for. The order was not marked paid and will not be canceled automatically."
 msgstr "Μια πληρωμή %(provider)s εισέπραξε διαφορετικό ποσό από αυτό της παραγγελίας. Η παραγγελία δεν σημειώθηκε ως πληρωμένη και δεν θα ακυρωθεί αυτόματα."
 
@@ -973,6 +981,10 @@ msgstr "Πολλά έχουν συμβεί από την τελευταία σα
 
 msgid "A main address already exists for this user"
 msgstr "Υπάρχει ήδη κύρια διεύθυνση για αυτόν τον χρήστη"
+
+#, python-format
+msgid "A new order has just been placed on %(site_name)s. Review the details below and follow up if needed."
+msgstr "Μόλις καταχωρήθηκε νέα παραγγελία στο %(site_name)s. Δείτε τα στοιχεία παρακάτω και προχωρήστε όπου χρειάζεται."
 
 msgid "A new security key has been added."
 msgstr "Προστέθηκε νέο κλειδί ασφαλείας."
@@ -1343,6 +1355,10 @@ msgstr "Κωδικός πρόσβασης εταιρείας ACS. Χωρίς ε�
 
 msgid "ACS courier API key. No platform fallback — empty disables ACS."
 msgstr "Κλειδί API της μεταφορικής ACS. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί την ACS."
+
+#, python-brace-format
+msgid "ACS credentials missing for this store: {error}"
+msgstr "Λείπουν τα διαπιστευτήρια ACS του καταστήματος: {error}"
 
 msgid "ACS customer code"
 msgstr "Κωδικός πελάτη ACS"
@@ -1725,6 +1741,12 @@ msgstr "Προσθήκη και επεξεργασία προϊόντων, κα�
 
 msgid "Add synonyms, products or content for these."
 msgstr "Προσθέστε συνώνυμα, προϊόντα ή περιεχόμενο για αυτές."
+
+msgid "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
+msgstr "Προσθέστε τα διαπιστευτήρια ACS του καταστήματος και πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας."
+
+msgid "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
+msgstr "Προσθέστε τα διαπιστευτήρια BoxNow του καταστήματος και πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας."
 
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Προσθέστε τον αριθμό μετά το όνομα της οδού, για παράδειγμα Ερμού 12, ή συμπληρώστε τον στο πεδίο του αριθμού οδού."
@@ -2384,6 +2406,10 @@ msgstr "Τιμοκατάλογοι B2B"
 msgid "B2B invoicing is currently disabled."
 msgstr "Η τιμολόγηση B2B είναι προσωρινά απενεργοποιημένη."
 
+#, python-format
+msgid "BACK IN STOCK: %(product_name)s"
+msgstr "ΞΑΝΑ ΣΕ ΑΠΟΘΕΜΑ: %(product_name)s"
+
 msgid "BLOG POST INDEX INSPECTION"
 msgstr "ΕΛΕΓΧΟΣ INDEX ΑΡΘΡΩΝ BLOG"
 
@@ -2401,6 +2427,9 @@ msgstr "Δέμα BOX NOW στο locker"
 
 msgid "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
 msgstr "Η εκτίμηση της BOX NOW, από 0 έως 1, ότι το locker έχει ελεύθερη θυρίδα. Κενό σημαίνει άγνωστη."
+
+msgid "BUY NOW"
+msgstr "ΑΓΟΡΑΣΤΕ ΤΩΡΑ"
 
 msgid "BXGY promotions need both a buy quantity and a get quantity."
 msgstr "Οι προσφορές BXGY απαιτούν τόσο ποσότητα αγοράς όσο και ποσότητα λήψης."
@@ -2429,6 +2458,10 @@ msgstr "Επέστρεψαν στο απόθεμα (%(refunded)s/%(qty)s)"
 
 msgid "Back in stock (favourited product)"
 msgstr "Διαθέσιμο ξανά (αγαπημένο προϊόν)"
+
+#, python-format
+msgid "Back in stock: %(product_name)s"
+msgstr "Ξανά σε απόθεμα: %(product_name)s"
 
 #, python-format
 msgid "Back to %(store)s"
@@ -2768,6 +2801,10 @@ msgstr "Αναγνωριστικό Αποθήκης BoxNow"
 msgid "BoxNow Webhook Secret"
 msgstr "Webhook Secret BoxNow"
 
+#, python-brace-format
+msgid "BoxNow credentials missing for this store: {error}"
+msgstr "Λείπουν τα διαπιστευτήρια BoxNow του καταστήματος: {error}"
+
 msgid "BoxNow delivery-request ID returned from POST /api/v1/delivery-requests"
 msgstr "ID αιτήματος παράδοσης BoxNow που επιστρέφεται από το POST /api/v1/delivery-requests"
 
@@ -2792,6 +2829,10 @@ msgstr "Λεξιλόγιο κατάστασης δέματος BoxNow (data.parc
 
 msgid "BoxNow partner identifier (digits only). Used by the storefront BoxNow widget. No platform fallback — empty disables BoxNow."
 msgstr "Αναγνωριστικό συνεργάτη BoxNow (μόνο ψηφία). Χρησιμοποιείται από το widget BoxNow του storefront. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το BoxNow."
+
+#, python-brace-format
+msgid "BoxNow refused the store's credentials (HTTP {status}) while {waiting} parcel creation(s) of uncertain outcome waited to be settled"
+msgstr "Το BoxNow απέρριψε τα διαπιστευτήρια του καταστήματος (HTTP {status}) ενώ {waiting} δημιουργίες δεμάτων με αβέβαιο αποτέλεσμα περίμεναν να διευθετηθούν"
 
 #, python-format
 msgid "BoxNow shipment %(parcel)s (order %(order)s)"
@@ -2925,6 +2966,9 @@ msgstr "Αγόρασε X, πάρε Y με έκπτωση"
 msgid "Buy a gift card (online payment)"
 msgstr "Αγορά δωροκάρτας (ηλεκτρονική πληρωμή)"
 
+msgid "Buy now"
+msgstr "Αγοράστε τώρα"
+
 msgid "Buyer"
 msgstr "Αγοραστής"
 
@@ -3020,6 +3064,9 @@ msgstr "ΕΠΙΒΕΒΑΙΩΣΤΕ ΤΗΝ ΕΓΓΡΑΦΗ ΣΑΣ"
 
 msgid "CSV export successful."
 msgstr "Η εξαγωγή CSV ολοκληρώθηκε επιτυχώς."
+
+msgid "CUSTOMER"
+msgstr "ΠΕΛΑΤΗΣ"
 
 msgid "Cache"
 msgstr "Cache"
@@ -3569,6 +3616,12 @@ msgstr "Ελέγξτε το voucher ACS μιας παραγγελίας"
 msgid "Check the health status of database, Redis, and Celery"
 msgstr "Έλεγχος κατάστασης υγείας βάσης δεδομένων, Redis και Celery"
 
+msgid "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
+msgstr "Ελέγξτε με το BoxNow τα δέματα της παραγγελίας και πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας μόνο αν το BoxNow δεν έχει κανένα για αυτήν."
+
+msgid "Check the store's BoxNow credentials (client id and secret). The waiting shipments are settled automatically once BoxNow accepts them."
+msgstr "Ελέγξτε τα διαπιστευτήρια BoxNow του καταστήματος (client id και secret). Οι αποστολές που περιμένουν διευθετούνται αυτόματα μόλις τα δεχτεί το BoxNow."
+
 msgid "Check the system logs and make sure the backup system is working properly."
 msgstr "Ελέγξτε τα αρχεία καταγραφής του συστήματος και βεβαιωθείτε ότι το σύστημα αντιγράφων ασφαλείας λειτουργεί σωστά."
 
@@ -3580,6 +3633,9 @@ msgstr "Επιλέξτε το για να εφαρμοστεί η έκπτωση
 
 msgid "Check which comments from a list are liked by the current user."
 msgstr "Έλεγχος ποια σχόλια από μια λίστα έχει επισημάνει ο τρέχων χρήστης."
+
+msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
+msgstr "Ελέγξτε με το BOX NOW για το δέμα, ακυρώστε το εκεί και μετά πατήστε «Άρση του κλειδώματος της παράδοσης της παραγγελίας» στην αποστολή BoxNow και «Δημιουργία δέματος BoxNow τώρα»."
 
 msgid "Check your email"
 msgstr "Ελέγξτε το email σας"
@@ -4504,6 +4560,9 @@ msgstr "ΔΙΕΥΘΥΝΣΗ ΠΑΡΑΔΟΣΗΣ"
 msgid "DELIVERY INFORMATION"
 msgstr "ΠΛΗΡΟΦΟΡΙΕΣ ΠΑΡΑΔΟΣΗΣ"
 
+msgid "DISPUTE"
+msgstr "ΑΜΦΙΣΒΗΤΗΣΗ"
+
 msgid "Daily movements"
 msgstr "Ημερήσιες κινήσεις"
 
@@ -4597,6 +4656,9 @@ msgstr "Αγαπητέ/ή %(name)s,"
 
 msgid "Decide how to reconcile it (see the purchase in the admin)."
 msgstr "Αποφασίστε πώς θα τακτοποιηθεί (δείτε την αγορά στο διαχειριστικό)."
+
+msgid "Decide whether to submit evidence (contest) or accept the dispute."
+msgstr "Αποφασίστε αν θα υποβάλετε αποδείξεις (αντίκρουση) ή θα αποδεχτείτε την αμφισβήτηση."
 
 msgid "Decided at"
 msgstr "Ημερομηνία απόφασης"
@@ -4733,6 +4795,9 @@ msgstr "Πληροφορίες Παράδοσης"
 msgid "Delivery Request ID"
 msgstr "Αναγνωριστικό αιτήματος παράδοσης"
 
+msgid "Delivery address"
+msgstr "Διεύθυνση παράδοσης"
+
 msgid "Delivery attempted"
 msgstr "Απόπειρα παράδοσης"
 
@@ -4759,6 +4824,9 @@ msgstr "Τόπος παράδοσης"
 
 msgid "Delivery products"
 msgstr "Προϊόντα παράδοσης"
+
+msgid "Delivery today"
+msgstr "Παράδοση σήμερα"
 
 msgid "Demo Store"
 msgstr "Κατάστημα Επίδειξης"
@@ -4934,6 +5002,13 @@ msgstr "Όνομα εμφάνισης προς τους πελάτες (π.χ. '
 
 msgid "Disposable / temporary email addresses are not allowed"
 msgstr "Δεν επιτρέπονται προσωρινές/αναλώσιμες διευθύνσεις email"
+
+msgid "Dispute"
+msgstr "Αμφισβήτηση"
+
+#, python-format
+msgid "Dispute - Order #%(order_id)s"
+msgstr "Αμφισβήτηση - Παραγγελία #%(order_id)s"
 
 msgid "Dispute ID"
 msgstr "Αναγνωριστικό αμφισβήτησης"
@@ -7013,8 +7088,14 @@ msgstr "Πέντε"
 msgid "Fix in settings"
 msgstr "Διόρθωση στις ρυθμίσεις"
 
+msgid "Fix the address on the order, then press “Issue ACS voucher now” on the order's ACS shipment."
+msgstr "Διορθώστε τη διεύθυνση στην παραγγελία και πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας."
+
 msgid "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
 msgstr "Διόρθωσε την αιτία στο Page Builder και προγραμμάτισε ξανά τη δημοσίευση, ή δημοσίευσέ την τώρα."
+
+msgid "Fix the locker on the BoxNow shipment or the contact details on the order, then press “Create BoxNow parcel now” on that shipment."
+msgstr "Διορθώστε τη θυρίδα στην αποστολή BoxNow ή τα στοιχεία επικοινωνίας στην παραγγελία και πατήστε «Δημιουργία δέματος BoxNow τώρα» σε αυτή την αποστολή."
 
 msgid "Fixed"
 msgstr "Διορθώθηκε"
@@ -8223,6 +8304,9 @@ msgstr "Κωδικός ISO χώρας"
 msgid "ISO country code must be between 1 and 999."
 msgstr "Ο κωδικός χώρας ISO πρέπει να είναι μεταξύ 1 και 999."
 
+msgid "ITEMS"
+msgstr "ΕΙΔΗ"
+
 msgid "Icon"
 msgstr "Εικονίδιο"
 
@@ -8343,6 +8427,12 @@ msgstr "Εάν έχετε οποιεσδήποτε ερωτήσεις, παρα�
 
 msgid "If you leave the checkout without completing your order, the store can remind you by email of the products in your cart. The reminder is a promotional message."
 msgstr "Αν φύγετε από την ολοκλήρωση αγοράς χωρίς να ολοκληρώσετε την παραγγελία σας, το κατάστημα μπορεί να σας υπενθυμίσει με email τα προϊόντα που έχετε στο καλάθι σας. Η υπενθύμιση είναι διαφημιστικό μήνυμα."
+
+msgid "If you no longer want price alerts, you can remove the alert from the product page."
+msgstr "Αν δεν επιθυμείτε να λαμβάνετε ειδοποιήσεις τιμής, μπορείτε να καταργήσετε την ειδοποίηση από τη σελίδα του προϊόντος."
+
+msgid "If you no longer want stock alerts, you can remove the alert from the product page."
+msgstr "Αν δεν επιθυμείτε να λαμβάνετε ειδοποιήσεις αποθέματος, μπορείτε να καταργήσετε την ειδοποίηση από τη σελίδα του προϊόντος."
 
 #, python-format
 msgid "If you shop without an account and a reminder was sent to you, the proof of your consent is kept, with your address in a hashed form, for %(proof_days)s days after the last reminder, so that the store can demonstrate your consent (Article 7(1) GDPR) and limit how often it reminds the same address."
@@ -8827,6 +8917,9 @@ msgstr "Κωδικός γλώσσας για φιλτράρισμα αποτελ
 
 msgid "Language guidance must be an object."
 msgstr "Οι οδηγίες γλώσσας πρέπει να είναι αντικείμενο."
+
+msgid "Language the card was bought in, used for its emails; empty means the buyer's account language, else the store's"
+msgstr "Γλώσσα στην οποία αγοράστηκε η κάρτα, για τα email της· κενό σημαίνει τη γλώσσα του λογαριασμού του αγοραστή, αλλιώς του καταστήματος"
 
 msgid "Language the subscription was made in; its emails use it."
 msgstr "Η γλώσσα στην οποία έγινε η εγγραφή· τη χρησιμοποιούν τα email της."
@@ -9938,6 +10031,9 @@ msgstr "Πρέπει να ισούται ακριβώς με τη συμβολο
 msgid "N/A"
 msgstr "N/A"
 
+msgid "NEXT STEPS"
+msgstr "ΕΠΟΜΕΝΑ ΒΗΜΑΤΑ"
+
 msgid "Name"
 msgstr "Όνομα"
 
@@ -10106,12 +10202,23 @@ msgstr "Νέα υποβολή σχολίων ({rating}★ {category})"
 msgid "New messages"
 msgstr "Νέα μηνύματα"
 
+#, python-format
+msgid "New order #%(order_id)s"
+msgstr "Νέα παραγγελία #%(order_id)s"
+
 msgid "New order alert"
 msgstr "Ειδοποίηση νέας παραγγελίας"
+
+#, python-format
+msgid "New order placed — #%(order_id)s"
+msgstr "Νέα παραγγελία — #%(order_id)s"
 
 #, python-brace-format
 msgid "New order — #{order_id}"
 msgstr "Νέα παραγγελία — #{order_id}"
+
+msgid "New price:"
+msgstr "Νέα τιμή:"
 
 msgid "New product"
 msgstr "Νέο προϊόν"
@@ -10166,6 +10273,9 @@ msgstr "Επόμενη προσπάθεια"
 
 msgid "Next poll at"
 msgstr "Επόμενη ανάκτηση"
+
+msgid "Next steps"
+msgstr "Επόμενα βήματα"
 
 msgid "Nine"
 msgstr "Εννέα"
@@ -10671,6 +10781,9 @@ msgstr "Tokens OAuth"
 msgid "OK"
 msgstr "OK"
 
+msgid "ORDER"
+msgstr "ΠΑΡΑΓΓΕΛΙΑ"
+
 msgid "ORDER DETAILS"
 msgstr "ΛΕΠΤΟΜΕΡΕΙΕΣ ΠΑΡΑΓΓΕΛΙΑΣ"
 
@@ -10860,6 +10973,10 @@ msgstr "Άνοιγμα πλήρους ιστορικού αποθέματος �
 
 msgid "Open it in the admin"
 msgstr "Ανοίξτε το στο admin"
+
+#, python-format
+msgid "Open the %(provider)s dashboard and find the dispute:"
+msgstr "Ανοίξτε τον πίνακα του %(provider)s και βρείτε την αμφισβήτηση:"
 
 msgid "Open the credit documents"
 msgstr "Άνοιγμα των πιστωτικών στοιχείων"
@@ -11223,6 +11340,10 @@ msgstr "Λεπτομέρειες Παραγγελίας"
 msgid "Order History"
 msgstr "Ιστορικό Παραγγελιών"
 
+# Greek translations added by fill_admin_greek_translations.py
+msgid "Order ID"
+msgstr "Αριθμός παραγγελίας"
+
 msgid "Order Information"
 msgstr "Στοιχεία Παραγγελίας"
 
@@ -11335,6 +11456,9 @@ msgstr "Η παραγγελία δεν βρέθηκε ή δεν σας ανήκ�
 msgid "Order not found."
 msgstr "Η παραγγελία δεν βρέθηκε."
 
+msgid "Order placed"
+msgstr "Καταχώρηση παραγγελίας"
+
 msgid "Order processing"
 msgstr "Επεξεργασία παραγγελίας"
 
@@ -11440,6 +11564,9 @@ msgstr "Λοιπά έξοδα"
 msgid "Other pages or menus link to this page."
 msgstr "Άλλες σελίδες ή μενού έχουν σύνδεσμο προς αυτή τη σελίδα."
 
+msgid "Others have replied to this comment, so it cannot be deleted while it waits for approval."
+msgstr "Άλλοι έχουν απαντήσει σε αυτό το σχόλιο, οπότε δεν μπορεί να διαγραφεί όσο περιμένει έγκριση."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Δικό μας αχρησιμοποίητο voucher που η ACS δεν διέγραψε"
 
@@ -11484,6 +11611,13 @@ msgstr "Η ΠΛΗΡΩΜΗ ΕΠΙΒΕΒΑΙΩΘΗΚΕ"
 
 msgid "PENDING / PAID / FAILED / CANCELED"
 msgstr "PENDING / PAID / FAILED / CANCELED"
+
+#, python-format
+msgid "PRICE DROP: %(product_name)s"
+msgstr "ΜΕΙΩΣΗ ΤΙΜΗΣ: %(product_name)s"
+
+msgid "PRODUCT"
+msgstr "ΠΡΟΪΟΝ"
 
 msgid "PRODUCT INDEX INSPECTION"
 msgstr "ΕΛΕΓΧΟΣ INDEX ΠΡΟΪΟΝΤΩΝ"
@@ -11880,6 +12014,9 @@ msgstr "Αναφορά πληρωμής"
 
 msgid "Payment review"
 msgstr "Έλεγχος πληρωμής"
+
+msgid "Payment status"
+msgstr "Κατάσταση πληρωμής"
 
 msgid "Payment that does not match its order"
 msgstr "Πληρωμή που δεν ταιριάζει με την παραγγελία της"
@@ -12365,6 +12502,9 @@ msgstr "Προπληρωμένο"
 msgid "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
 msgstr "Υπάρχει όταν στις τιμές γραμμών αυτού του καλαθιού εφαρμόζεται τιμολόγηση ομάδας χονδρικής· null για καλάθια λιανικής. Επιτρέπει στο storefront να εμφανίσει badge χονδρικής και να κρύψει το πεδίο κουπονιού (οι προσφορές δεν συνδυάζονται με τιμές B2B, εκτός αν το ενεργοποιήσει ο έμπορος)."
 
+msgid "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
+msgstr "Πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας."
+
 msgid "Preview"
 msgstr "Προεπισκόπηση"
 
@@ -12415,6 +12555,13 @@ msgstr "Πτώση τιμής"
 
 msgid "Price drop (favourited product)"
 msgstr "Πτώση τιμής (αγαπημένο προϊόν)"
+
+msgid "Price drop!"
+msgstr "Μείωση τιμής!"
+
+#, python-format
+msgid "Price drop: %(product_name)s"
+msgstr "Μείωση τιμής: %(product_name)s"
 
 msgid "Price excluding VAT, without discount"
 msgstr "Τιμή χωρίς ΦΠΑ, χωρίς έκπτωση"
@@ -13814,6 +13961,9 @@ msgstr "Επιλύεται κατά τη στιγμή του upsert όταν υ�
 msgid "Resolved by"
 msgstr "Διευθετήθηκε από"
 
+msgid "Respond before the provider's deadline — defaults to 7 calendar days for chargebacks."
+msgstr "Απαντήστε πριν από την προθεσμία του παρόχου — συνήθως 7 ημερολογιακές ημέρες για αντιλογισμούς χρεώσεων."
+
 msgid "Response"
 msgstr "Απάντηση"
 
@@ -14195,6 +14345,9 @@ msgstr "SHA-256 του αρχείου: η ίδια εικόνα που ανεβ�
 
 msgid "SHA-256 of the title and body, as accepted."
 msgstr "SHA-256 του τίτλου και του κειμένου, όπως έγιναν αποδεκτά."
+
+msgid "SHIPMENT DETAILS"
+msgstr "ΣΤΟΙΧΕΙΑ ΑΠΟΣΤΟΛΗΣ"
 
 msgid "SHIPPING ADDRESS"
 msgstr "ΔΙΕΥΘΥΝΣΗ ΑΠΟΣΤΟΛΗΣ"
@@ -14946,6 +15099,9 @@ msgstr "Διαμόρφωση Αποστολής"
 msgid "Shipment creation failed"
 msgstr "Αποτυχία δημιουργίας αποστολής"
 
+msgid "Shipment details"
+msgstr "Στοιχεία αποστολής"
+
 msgid "Shipment dispatched"
 msgstr "Αποστολή απεστάλη"
 
@@ -15020,6 +15176,9 @@ msgstr "Περιφέρειες ζωνών αποστολής"
 
 msgid "Shipping Zones"
 msgstr "Ζώνες αποστολής"
+
+msgid "Shipping address"
+msgstr "Διεύθυνση αποστολής"
 
 msgid "Shipping kind"
 msgstr "Είδος αποστολής"
@@ -16188,6 +16347,10 @@ msgid "Thank You for Your Purchase!"
 msgstr "Ευχαριστούμε για την Αγορά σας!"
 
 #, python-format
+msgid "Thank you for choosing %(site_name)s!"
+msgstr "Ευχαριστούμε που επιλέξατε %(site_name)s!"
+
+#, python-format
 msgid "Thank you for shopping with %(site_name)s!"
 msgstr "Ευχαριστούμε  %(site_name)s!"
 
@@ -16200,6 +16363,9 @@ msgstr "Ευχαριστούμε που αγοράσατε από μας!"
 
 msgid "Thank you for your purchase!"
 msgstr "Ευχαριστούμε για την αγορά σας!"
+
+msgid "Thank you for your trust,"
+msgstr "Ευχαριστούμε για την εμπιστοσύνη σας,"
 
 msgid "Thank you — we have received your order and your payment is confirmed."
 msgstr "Ευχαριστούμε — λάβαμε την παραγγελία σας και η πληρωμή σας επιβεβαιώθηκε."
@@ -16269,6 +16435,10 @@ msgstr "Το API του %(carrier)s απέρριψε οριστικά την α�
 #, python-format
 msgid "The %(site_name)s Team"
 msgstr "Η ομάδα του %(site_name)s"
+
+#, python-format
+msgid "The %(site_name)s team"
+msgstr "Η ομάδα %(site_name)s"
 
 #, python-format
 msgid "The %(slot)s part of %(parent)s must be a %(type)s."
@@ -16381,6 +16551,9 @@ msgstr "Η ροή του allauth: ``reauthenticate`` (ο κωδικός πρόσ
 msgid "The amount due in minor units (cents): 1999 for 19.99."
 msgstr "Το οφειλόμενο ποσό σε υποδιαιρέσεις του νομίσματος (λεπτά): 1999 για 19,99."
 
+msgid "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
+msgstr "Η απάντηση δεν ήρθε από την ίδια την ACS, επομένως η ACS δεν απέρριψε τίποτα για την παραγγελία. Πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας για να ξανασταλεί το αίτημα."
+
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "Ο κωδικός της τράπεζας για τη μεταφορά. Μία μεταφορά δεν μπορεί να πληρώσει δύο παραγγελίες."
 
@@ -16401,6 +16574,9 @@ msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθε
 
 msgid "The carrier rejected the cancellation."
 msgstr "Ο μεταφορέας απέρριψε την ακύρωση."
+
+msgid "The carrier will be in touch shortly"
+msgstr "Ο μεταφορέας θα επικοινωνήσει σύντομα"
 
 msgid "The cart cannot be checked out."
 msgstr "Το καλάθι δεν μπορεί να ολοκληρωθεί σε παραγγελία."
@@ -16979,6 +17155,17 @@ msgstr "Οι σελίδες, το θέμα και οι ενότητες που �
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "Η τιμή paid_until στην οποία αναφέρεται το στάδιο ειδοποίησης. Ασυμφωνία με το τρέχον paid_until σημαίνει ότι το στάδιο είναι παρωχημένο και μηδενίζεται στην επόμενη εκτέλεση χρέωσης."
 
+msgid "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
+msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow δεν εμφανίζει δέμα για την παραγγελία μετά τον χρόνο διευθέτησης, άρα δεν δημιουργήθηκε κανένα"
+
+#, python-brace-format
+msgid "The parcel creation had an uncertain outcome, and BoxNow lists parcels for the order ({parcels}) that are not one new parcel created for this shipment's terms, so none was taken over"
+msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow εμφανίζει δέματα για την παραγγελία ({parcels}) που δεν είναι ένα νέο δέμα με τους όρους αυτής της αποστολής, άρα δεν υιοθετήθηκε κανένα"
+
+#, python-brace-format
+msgid "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
+msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow απέρριψε την αναζήτηση των δεμάτων της παραγγελίας: {error}"
+
 #, python-format
 msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
 msgstr "Το δέμα της παραγγελίας #%(order_id)s επέστρεψε πριν από τις %(date)s, οπότε το myDATA άρχισε να δέχεται το δελτίο του."
@@ -17104,8 +17291,23 @@ msgstr "Οι πόντοι που θα κέρδιζε ο συνδεδεμένος
 msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 msgstr "Τα κείμενα του άρθρου ανά κωδικό γλώσσας: τίτλος, υπότιτλος (το απόσπασμα), κείμενο (HTML) και τα πεδία SEO."
 
+msgid "The price has dropped!"
+msgstr "Η τιμή μειώθηκε!"
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "Η τιμή ανά μονάδα που πληρώνει ο αγοραστής, πριν από τις προωθήσεις."
+
+msgid "The price reached your target"
+msgstr "Η τιμή έφτασε στον στόχο σας"
+
+msgid "The price reached your target!"
+msgstr "Η τιμή έφτασε στον στόχο σας!"
+
+msgid "The product is available again!"
+msgstr "Το προϊόν είναι ξανά διαθέσιμο!"
+
+msgid "The product is available now."
+msgstr "Το προϊόν είναι τώρα διαθέσιμο."
 
 #, python-format
 msgid "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
@@ -17122,6 +17324,12 @@ msgstr "Το προϊόν επιστράφηκε / δεν παραδόθηκε"
 
 msgid "The product whose page the visitor opened."
 msgstr "Το προϊόν του οποίου τη σελίδα άνοιξε ο επισκέπτης."
+
+msgid "The product you are following is back in stock."
+msgstr "Σας ενημερώνουμε ότι το προϊόν που παρακολουθείτε είναι ξανά σε απόθεμα."
+
+msgid "The product you are following is now priced at your target."
+msgstr "Το προϊόν που παρακολουθείτε έχει πλέον τιμή στο επίπεδο του στόχου σας."
 
 msgid "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 msgstr "Ο κωδικός SKU του προϊόντος όταν δημιουργήθηκε η γραμμή. Τα παραστατικά χρησιμοποιούν αυτόν, ποτέ τον τρέχοντα SKU του προϊόντος."
@@ -17720,6 +17928,9 @@ msgstr "Αυτό το έγγραφο δεν έχει τέτοιο μπλοκ."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "Αυτό διαγράφει οριστικά το schema της PostgreSQL και κάθε εγγραφή μέσα σε αυτό. Η ενέργεια δεν μπορεί να αναιρεθεί."
+
+msgid "This email is operational; staff only."
+msgstr "Λειτουργικό email, μόνο για το προσωπικό."
 
 msgid "This email is required and cannot be switched off."
 msgstr "Αυτό το email είναι υποχρεωτικό και δεν μπορεί να απενεργοποιηθεί."
@@ -18678,6 +18889,9 @@ msgstr "Ενημέρωση πολλαπλών εικόνων κατηγορία�
 msgid "Update on your business account application"
 msgstr "Ενημέρωση για την αίτηση εταιρικού λογαριασμού"
 
+msgid "Update order metadata or status manually if you accept the dispute."
+msgstr "Αν αποδεχτείτε την αμφισβήτηση, ενημερώστε χειροκίνητα τα στοιχεία ή την κατάσταση της παραγγελίας."
+
 msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
 msgstr "Ενημέρωση της κατάστασης υπάρχουσας παραγγελίας. Η κατάσταση CANCELED απορρίπτεται: η ακύρωση παραγγελίας γίνεται μέσω της ενέργειας ακύρωσης."
 
@@ -18928,6 +19142,12 @@ msgstr "Ο έλεγχος VIES επαναλήφθηκε."
 
 msgid "VIES status"
 msgstr "Κατάσταση VIES"
+
+msgid "VIEW THE PRODUCT"
+msgstr "ΔΕΙΤΕ ΤΟ ΠΡΟΪΟΝ"
+
+msgid "VIEW YOUR ORDER"
+msgstr "ΔΕΙΤΕ ΤΗΝ ΠΑΡΑΓΓΕΛΙΑ ΣΑΣ"
 
 msgid "Valid"
 msgstr "Έγκυρο"
@@ -19304,6 +19524,10 @@ msgstr "Προειδοποιήσεις και πληροφορίες ασφάλ�
 
 msgid "We Miss You!"
 msgstr "Μας λείπετε!"
+
+#, python-format
+msgid "We are happy to tell you that your order #%(order_id)s is out for delivery and should arrive today."
+msgstr "Χαρούμενοι να σας ενημερώσουμε ότι η παραγγελία σας #%(order_id)s είναι σε διανομή και αναμένεται να παραδοθεί σήμερα."
 
 msgid "We cannot confirm yet that this locker takes your order's size. Choose another one."
 msgstr "Δεν μπορούμε ακόμη να επιβεβαιώσουμε ότι αυτό το locker δέχεται το μέγεθος της παραγγελίας σας. Διαλέξτε άλλο."
@@ -19994,6 +20218,9 @@ msgstr "Η ΠΑΡΑΓΓΕΛΙΑ ΣΑΣ ΠΑΡΑΔΟΘΗΚΕ"
 msgid "YOUR ORDER HAS SHIPPED"
 msgstr "Η ΠΑΡΑΓΓΕΛΙΑ ΣΑΣ ΕΧΕΙ ΑΠΟΣΤΑΛΕΙ"
 
+msgid "YOUR PARCEL IS ON ITS WAY"
+msgstr "ΤΟ ΔΕΜΑ ΣΑΣ ΕΙΝΑΙ ΚΑΘ' ΟΔΟΝ"
+
 msgid "YOUR RECEIPT"
 msgstr "Η ΑΠΟΔΕΙΞΗ ΣΟΥ"
 
@@ -20082,6 +20309,9 @@ msgstr "Μπορείτε να δείτε αυτά τα email αλλά δεν έ�
 
 msgid "You can track your package using the tracking number above on the carrier's website."
 msgstr "Μπορείτε να παρακολουθήσετε το δέμα σας χρησιμοποιώντας τον παραπάνω αριθμό παρακολούθησης στην ιστοσελίδα του μεταφορέα."
+
+msgid "You can track your shipment with the voucher number on the ACS Courier website."
+msgstr "Μπορείτε να παρακολουθήσετε την αποστολή σας με τον αριθμό voucher στον ιστότοπο της ACS Courier."
 
 msgid "You can update your details from your account page and submit the application again — it will be reviewed anew."
 msgstr "Μπορείτε να ενημερώσετε τα στοιχεία σας από τη σελίδα του λογαριασμού σας και να υποβάλετε ξανά την αίτηση — θα εξεταστεί εκ νέου."
@@ -20361,6 +20591,12 @@ msgstr "Το δέμα σας βρίσκεται ήδη στον courier, επο�
 msgid "Your parcel is available for pickup 24 hours a day, 7 days a week."
 msgstr "Το δέμα σας είναι διαθέσιμο για παραλαβή 24 ώρες το 24ωρο, 7 ημέρες την εβδομάδα."
 
+msgid "Your parcel is on its way"
+msgstr "Το δέμα σας είναι καθ' οδόν"
+
+msgid "Your parcel is on its way!"
+msgstr "Το δέμα σας είναι καθ' οδόν!"
+
 msgid "Your password has been changed."
 msgstr "Ο κωδικός πρόσβασής σας άλλαξε."
 
@@ -20471,6 +20707,9 @@ msgstr "Τα email του καταστήματός σας δεν στέλνον�
 
 msgid "Your subscription to this topic is pending confirmation."
 msgstr "Η εγγραφή σας σε αυτό το θέμα εκκρεμεί επιβεβαίωσης."
+
+msgid "Your target:"
+msgstr "Στόχος σας:"
 
 #, python-format
 msgid "Your trial ended on %(date)s. Your store is still running, but not for long."
@@ -20973,6 +21212,10 @@ msgstr "έντυπο-υπαναχώρησης-%(order_id)s.pdf"
 
 msgid "without voucher"
 msgstr "χωρίς voucher"
+
+#, python-brace-format
+msgid "{carrier} shipment creation failed: {error}. {remedy}"
+msgstr "{carrier}: η δημιουργία αποστολής απέτυχε: {error}. {remedy}"
 
 msgid "{column: value} of the row as it was before the run."
 msgstr "{στήλη: τιμή} της γραμμής όπως ήταν πριν από την εκτέλεση."
@@ -22169,10 +22412,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Optional ISO 3166-1 alpha-2 country code — drives the country-level shipping multiplier. Match what the order-create body will carry."
 #~ msgstr "Προαιρετικός κωδικός χώρας ISO 3166-1 alpha-2 — καθορίζει τον συντελεστή αποστολής σε επίπεδο χώρας. Πρέπει να ταιριάζει με αυτόν που θα φέρει το αίτημα δημιουργίας παραγγελίας."
 
-# Greek translations added by fill_admin_greek_translations.py
-#~ msgid "Order #"
-#~ msgstr "Παραγγελία #"
-
 #, python-brace-format
 #~ msgid "Order #{order_id} is being prepared"
 #~ msgstr "Η παραγγελία #{order_id} ετοιμάζεται"
@@ -22310,9 +22549,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Payment provider not available"
 #~ msgstr "Ο πάροχος πληρωμής δεν είναι διαθέσιμος"
-
-#~ msgid "Payment status"
-#~ msgstr "Κατάσταση πληρωμής"
 
 #~ msgid "Payment verification failed"
 #~ msgstr "Η επαλήθευση πληρωμής απέτυχε"
@@ -22654,10 +22890,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "Stock History — %(name)s"
 #~ msgstr "Ιστορικό αποθέματος — %(name)s"
-
-#, python-format
-#~ msgid "Stock History — %(product_name)s"
-#~ msgstr "Ιστορικό αποθέματος — %(product_name)s"
 
 #~ msgid "Stock Reservation IDs"
 #~ msgstr "ID Δεσμεύσεων Αποθέματος"

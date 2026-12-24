@@ -16,14 +16,17 @@ from decimal import Decimal
 from unittest.mock import ANY, Mock, patch
 
 import pytest
+from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCardPurchase
+from giftcard.services import GiftCardService
 from order.payments.payment_binding import PaymentPurpose
 from order.payments.stripe_provider import StripePaymentProvider
 from order.payments.viva_provider import VivaWalletPaymentProvider
@@ -346,6 +349,33 @@ class TestPurchaseStripe:
         assert purchase.provider_code == "stripe"
         assert purchase.payment_id == "pi_gc_1"
         assert purchase.status == GiftCardPurchaseStatus.PENDING
+
+    @pytest.mark.usefixtures("open_email_gates")
+    def test_a_guests_emails_speak_the_language_the_card_was_bought_in(self):
+        provider = Mock()
+        provider.process_payment.return_value = (
+            True,
+            {"payment_id": "pi_gc_en", "client_secret": "pi_gc_en_secret"},
+        )
+
+        with _gift_cards(), _stripe(provider):
+            response = _client().post(
+                PURCHASE_URL,
+                _purchase_body(buyer_email="guest@example.com"),
+                format="json",
+                HTTP_X_LANGUAGE="en",
+            )
+            assert response.status_code == status.HTTP_200_OK, response.data
+            purchase = GiftCardPurchase.objects.get()
+            mail.outbox.clear()
+            GiftCardService.complete_purchase(purchase, payment_id="pi_gc_en")
+
+        assert purchase.language_code == "en"
+        subjects = {m.to[0]: m.subject for m in mail.outbox}
+        assert subjects["guest@example.com"].endswith("Your gift card purchase")
+        assert subjects["friend@example.com"].endswith(
+            "You received a gift card!"
+        )
 
     def test_guest_buyer_email_is_used_and_no_account_is_linked(self):
         provider = Mock()

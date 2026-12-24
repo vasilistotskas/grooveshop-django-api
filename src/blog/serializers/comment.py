@@ -377,10 +377,11 @@ class BlogCommentWriteSerializer(
 
     def _owner_changed_the_comment(self) -> bool:
         comment = self.instance
+        if not comment.approved:
+            return False
         user = self.context["request"].user
         # Staff first: their ids come from the platform's accounts, so one
-        # can equal a customer's without being that person. A customer only
-        # ever reaches an approved comment here (the view's queryset).
+        # can equal a customer's without being that person.
         if is_store_staff(user) or comment.user_id != user.pk:
             return False
         data = self.validated_data

@@ -4,7 +4,7 @@ Acme Gadgets
 
 Hello,
 
-Please confirm you'd like an email when the price of Wireless earbuds drops to 30.00 EUR or less. Your alert isn't active yet — open the link below to start it.
+Please confirm you'd like an email when the price of Wireless earbuds drops to €30.00 or less. Your alert isn't active yet — open the link below to start it.
 
 CONFIRM HERE
 --------------------------------------------------------------------------------

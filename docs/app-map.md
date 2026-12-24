@@ -347,8 +347,9 @@ is indexed in Meilisearch.
   seam), and the services that call it are `src/promotion/coupons.py`,
   `src/promotion/coupon_picker.py` and `src/promotion/product_offers.py`.
 - `giftcard/`: `GiftCard`, `GiftCardPurchase`, `GiftCardTransaction` (the
-  ledger) and `GiftCardPause`; the rules are in
-  `src/giftcard/services.py`.
+  ledger), `GiftCardPause` and `GiftCardWithdrawal`; the rules are in
+  `src/giftcard/services.py`, a purchase's withdrawal in
+  `src/giftcard/withdrawals.py` ([`docs/order/withdrawal.md`](order/withdrawal.md) §7.6).
 - `b2b/`: `BusinessProfile`, `CustomerGroup` and `PriceListItem`; VIES
   validation in `src/b2b/vies.py`, the rest in `src/b2b/services.py`.
 

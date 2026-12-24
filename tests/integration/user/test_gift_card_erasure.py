@@ -114,7 +114,7 @@ def test_an_unpaid_purchase_for_oneself_loses_the_recipient_too(account):
 def test_a_canceled_purchase_loses_whom_it_was_for(account):
     purchase = _purchase(buyer=account)
     GiftCardService.complete_purchase(purchase)
-    GiftCardService.handle_purchase_reversal(purchase)
+    GiftCardService.lose_dispute(purchase, "dp_1")
     purchase.refresh_from_db()
     assert purchase.status == GiftCardPurchaseStatus.CANCELED
 

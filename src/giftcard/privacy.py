@@ -14,9 +14,14 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.db.models import F, Q, QuerySet
+from django.utils import timezone
 
 from giftcard.enum import GiftCardPurchaseStatus
-from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.models import (
+    GiftCard,
+    GiftCardPurchase,
+    GiftCardWithdrawal,
+)
 
 
 def _subject_purchases(
@@ -56,6 +61,25 @@ def export_purchases(
     ]
 
 
+def export_withdrawals(
+    user, verified_emails: Iterable[str]
+) -> list[dict[str, Any]]:
+    """The withdrawal statements sent for the gift cards the subject bought."""
+    return [
+        {
+            "purchase_id": withdrawal.purchase_id,
+            "full_name": withdrawal.full_name,
+            "email": withdrawal.email,
+            "reason": withdrawal.reason,
+            "status": withdrawal.status,
+            "submitted_at": withdrawal.submitted_at.isoformat(),
+        }
+        for withdrawal in GiftCardWithdrawal.objects.filter(
+            purchase__in=_subject_purchases(user, verified_emails)
+        ).order_by("pk")
+    ]
+
+
 def erase_gift_cards(
     user,
     verified_emails: Iterable[str],
@@ -63,8 +87,9 @@ def erase_gift_cards(
     placeholder_name: str,
     placeholder_email: str,
 ) -> dict[str, int]:
-    """Clear the subject from the gift cards they hold and the purchases
-    they made, and return how many of each."""
+    """Clear the subject from the gift cards they hold, the purchases they
+    made and those purchases' withdrawal statements, and return how many of
+    each. What is owed on a statement stays visible to staff."""
     verified = list(verified_emails)
     # Locked before anything is read: a payment landing meanwhile is waited
     # for, and the card it mints is then found.
@@ -76,6 +101,14 @@ def erase_gift_cards(
     own = Q()
     for email in [user.email, *verified]:
         own |= Q(recipient_email__same_mailbox=email)
+    # By the ids read above: the statements of purchases the subject made.
+    withdrawals = GiftCardWithdrawal.objects.filter(purchase_id__in=ids).update(
+        full_name=placeholder_name,
+        email=placeholder_email,
+        reason="",
+        staff_note="",
+        personal_data_erased_at=timezone.now(),
+    )
     # Cards first: the purchase's buyer address, cleared below, tells a card
     # bought for oneself.
     cards = _erase_cards(user, ids, own, placeholder_name)
@@ -88,6 +121,7 @@ def erase_gift_cards(
     return {
         "giftcards_scrubbed": cards,
         "giftcard_purchases_scrubbed": purchases,
+        "giftcard_withdrawals_scrubbed": withdrawals,
     }
 
 

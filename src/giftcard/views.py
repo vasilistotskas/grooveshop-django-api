@@ -9,6 +9,7 @@ from djmoney.money import Money
 from drf_spectacular.utils import extend_schema_view
 from rest_framework import status
 from rest_framework.decorators import action
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 
@@ -24,7 +25,11 @@ from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from core.api.views import BaseModelViewSet
 from core.utils.i18n import active_language_code
 from giftcard.enum import GiftCardPurchaseStatus
-from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.models import (
+    GiftCard,
+    GiftCardPurchase,
+    GiftCardWithdrawal,
+)
 from giftcard.providers import DEFAULT_GIFT_CARD_PROVIDER
 from giftcard.serializers import (
     GiftCardCheckRequestSerializer,
@@ -34,12 +39,24 @@ from giftcard.serializers import (
     GiftCardPurchaseResponseSerializer,
     GiftCardPurchaseStatusResponseSerializer,
     GiftCardSerializer,
+    GiftCardWithdrawalCreateSerializer,
+    GiftCardWithdrawalLookupSerializer,
+    GiftCardWithdrawalOfferSerializer,
+    GiftCardWithdrawalSerializer,
 )
 from giftcard.services import GiftCardError, GiftCardService
 from giftcard.throttles import GiftCardCheckThrottle
+from giftcard.withdrawals import (
+    GiftCardWithdrawalNotAvailable,
+    GiftCardWithdrawalService,
+)
 from order.payments import payment
 from order.payments.payment_binding import PaymentPurpose
-from order.throttles import PaymentAttemptAnonThrottle, PaymentAttemptThrottle
+from order.throttles import (
+    OrderLookupThrottle,
+    PaymentAttemptAnonThrottle,
+    PaymentAttemptThrottle,
+)
 from pay_way.services import PayWayService
 from tenant.permissions import (
     IsCatalogueEnabled,
@@ -433,4 +450,117 @@ class GiftCardViewSet(BaseModelViewSet):
             .annotate(ledger_total=Sum("transactions__amount"))
             .prefetch_related("transactions")
             .order_by("-created_at")
+        )
+
+
+withdrawal_serializers_config: SerializersConfig = {
+    "lookup": ActionConfig(
+        request=GiftCardWithdrawalLookupSerializer,
+        response=GiftCardWithdrawalOfferSerializer,
+        responses={404: ErrorResponseSerializer},
+        operation_id="lookupGiftCardWithdrawal",
+        summary=_("What a gift card purchase can be withdrawn from"),
+        description=_(
+            "The last day to withdraw from a gift card purchase and what "
+            "would be refunded, opened by its number and the buyer's email, "
+            "or by its signed-in buyer. Everything that opens nothing answers "
+            "the same 404."
+        ),
+        tags=["Gift Cards"],
+    ),
+    "create": ActionConfig(
+        request=GiftCardWithdrawalCreateSerializer,
+        responses={
+            201: GiftCardWithdrawalSerializer,
+            404: ErrorResponseSerializer,
+        },
+        operation_id="createGiftCardWithdrawal",
+        summary=_("Withdraw from a gift card purchase"),
+        description=_(
+            "Send a withdrawal statement for a gift card purchase. The card "
+            "is blocked at once and the buyer is emailed an acknowledgement."
+        ),
+        tags=["Gift Cards"],
+    ),
+}
+
+
+def _withdrawal_not_available() -> NotFound:
+    return NotFound(
+        _("No gift card purchase with these details can be withdrawn from."),
+        code="withdrawal_not_available",
+    )
+
+
+@extend_schema_view(
+    **create_schema_view_config(
+        model_class=GiftCardWithdrawal,
+        display_config={"tag": "Gift Cards"},
+        serializers_config=withdrawal_serializers_config,
+        error_serializer=ErrorResponseSerializer,
+        include_language_param=False,
+        include_pagination_params=False,
+    ),
+)
+class GiftCardWithdrawalViewSet(BaseModelViewSet):
+    """The withdrawal function for a gift card purchase
+    (``giftcard.withdrawals``). Behind no feature switch: the right does not
+    depend on whether the store still sells cards."""
+
+    queryset = GiftCardWithdrawal.objects.none()
+    serializers_config = withdrawal_serializers_config
+    permission_classes = [AllowAny]
+    pagination_class = None
+    filter_backends = []
+
+    def get_throttles(self):
+        # A number and an email that open a purchase say this person bought
+        # here: the order lookup's own budget.
+        return [OrderLookupThrottle(), *super().get_throttles()]
+
+    def _purchase(self, data):
+        user = self.request.user
+        if "email" in data:
+            purchase = GiftCardWithdrawalService.find_by_email(
+                data["purchase_id"], data["email"]
+            )
+        else:
+            purchase = GiftCardWithdrawalService.find_owned(
+                data["purchase_id"], user
+            )
+        if purchase is None:
+            raise _withdrawal_not_available()
+        return purchase
+
+    def _validated(self, request):
+        serializer = self.get_request_serializer()(
+            data=request.data,
+            context={"is_authenticated": request.user.is_authenticated},
+        )
+        serializer.is_valid(raise_exception=True)
+        return serializer.validated_data
+
+    @action(detail=False, methods=["POST"])
+    def lookup(self, request, *args, **kwargs):
+        offer = GiftCardWithdrawalService.offer(
+            self._purchase(self._validated(request))
+        )
+        if offer is None:
+            raise _withdrawal_not_available()
+        return Response(self.get_response_serializer()(offer).data)
+
+    def create(self, request, *args, **kwargs):
+        data = self._validated(request)
+        try:
+            withdrawal = GiftCardWithdrawalService.submit(
+                self._purchase(data),
+                key=data["key"],
+                full_name=data["full_name"],
+                reason=data["reason"],
+            )
+        except GiftCardWithdrawalNotAvailable as error:
+            raise _withdrawal_not_available() from error
+        return Response(
+            GiftCardWithdrawalSerializer(withdrawal).data,
+            status=status.HTTP_201_CREATED,
         )

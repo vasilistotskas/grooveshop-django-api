@@ -10,9 +10,11 @@ from core.monitored_task import MonitoredTask
 from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_ERRORS
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
+from giftcard.emails import GiftCardWithdrawalAlert
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
-from giftcard.models import GiftCard, GiftCardPurchase
+from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
 from giftcard.services import GiftCardService
+from giftcard.withdrawals import GiftCardWithdrawalService
 from order.models.order import Order
 
 logger = logging.getLogger(__name__)
@@ -54,6 +56,11 @@ def _deliver(gift_card_id: int) -> dict:
 
     if card.delivered_at is not None:
         return {"status": "skipped", "reason": "already_delivered"}
+    # A disabled card pays for nothing: one blocked by a withdrawal
+    # statement is not the recipient's to have. Rejecting the statement
+    # sends it (``giftcard.withdrawals``).
+    if card.status == GiftCardStatus.DISABLED:
+        return {"status": "skipped", "reason": "disabled"}
     if not card.recipient_email:
         return {"status": "skipped", "reason": "no_recipient"}
 
@@ -244,3 +251,89 @@ def credit_refund_to_gift_cards(self, order_id: int) -> dict:
 
     credited = GiftCardService.credit_refund(order)
     return {"status": "success", "credited": str(credited)}
+
+
+def _withdrawal(withdrawal_id: int) -> GiftCardWithdrawal | None:
+    withdrawal = (
+        GiftCardWithdrawal.objects.select_related("purchase__buyer")
+        .filter(pk=withdrawal_id)
+        .first()
+    )
+    if withdrawal is None:
+        logger.error("Gift card withdrawal %s not found", withdrawal_id)
+    return withdrawal
+
+
+def _send_withdrawal_email(
+    type_key: str, withdrawal_id: int, payload: object
+) -> bool:
+    deliveries = send_email(type_key, payload)
+    if not was_sent(deliveries):
+        logger.warning(
+            "%s for gift card withdrawal %s not sent (%s)",
+            type_key,
+            withdrawal_id,
+            deliveries[0].status,
+        )
+        return False
+    return True
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=5,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_gift_card_withdrawal_received_email(self, withdrawal_id: int) -> bool:
+    """The acknowledgement the law requires, to the buyer: the statement and
+    when it was sent, on a durable medium."""
+    withdrawal = _withdrawal(withdrawal_id)
+    if withdrawal is None:
+        return False
+    return _send_withdrawal_email(
+        "giftcard.withdrawal_received", withdrawal_id, withdrawal
+    )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_gift_card_withdrawal_alert_email(
+    self, withdrawal_id: int, *, again: bool = False
+) -> bool:
+    """Tell the store's staff there is money to refund."""
+    withdrawal = _withdrawal(withdrawal_id)
+    if withdrawal is None:
+        return False
+    return _send_withdrawal_email(
+        "team.giftcard_withdrawal_received",
+        withdrawal_id,
+        GiftCardWithdrawalAlert(
+            withdrawal,
+            owed=GiftCardWithdrawalService.owed(withdrawal.purchase),
+            again=again,
+        ),
+    )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=5,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def recheck_gift_card_withdrawal(self, purchase_id: int) -> None:
+    """Bring a purchase's withdrawal statement in line with its money after
+    value returned to its card (``GiftCardWithdrawalService.recheck``). Safe
+    to run again."""
+    GiftCardWithdrawalService.recheck(purchase_id)

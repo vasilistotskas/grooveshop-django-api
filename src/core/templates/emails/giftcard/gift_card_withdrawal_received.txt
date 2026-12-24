@@ -1,0 +1,16 @@
+{% load i18n %}{% blocktrans with name=withdrawal.full_name %}Dear {{ name }},{% endblocktrans %}
+
+{% blocktrans with number=purchase.id %}This confirms that we received your statement that you withdraw from gift card purchase number {{ number }}. Please keep this email.{% endblocktrans %}
+
+{% trans "Your statement" %}:
+- {% trans "Purchase number" %}: {{ purchase.id }}
+- {% trans "Amount" %}: {{ purchase.amount }}
+- {% trans "Full name" %}: {{ withdrawal.full_name }}
+- {% trans "Sent on" %}: {{ submitted_at|date:"SHORT_DATETIME_FORMAT" }} {{ submitted_at|date:"T" }}{% if withdrawal.reason %}
+- {% trans "Reason" %}: {{ withdrawal.reason }}{% endif %}
+
+{% blocktrans %}The gift card can no longer be used. We refund the value that was not used, which is {{ refund }}, to the payment method you used.{% endblocktrans %}
+
+{% trans "Best regards" %},
+{{ SITE_NAME }} {% trans "Team" %}
+{{ INFO_EMAIL }}

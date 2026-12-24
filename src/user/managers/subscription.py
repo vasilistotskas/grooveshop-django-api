@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Self
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 
 from core.managers import (
     OptimizedManager,
@@ -10,6 +10,7 @@ from core.managers import (
     TranslatableOptimizedManager,
     TranslatableOptimizedQuerySet,
 )
+lazy from user.models.subscription import SubscriptionTopic
 
 
 class SubscriptionTopicQuerySet(TranslatableOptimizedQuerySet):
@@ -107,6 +108,18 @@ class UserSubscriptionQuerySet(OptimizedQuerySet):
     def active(self) -> Self:
         """Filter only active subscriptions."""
         return self.filter(status="ACTIVE")
+
+    def mailable(self) -> Self:
+        """The subscriptions a campaign may be mailed to, as far as the row
+        and its topic say: ACTIVE, confirmed where the topic asks for it, on
+        an active topic campaigns are written to. The address's own refusals
+        come on top (``newsletter.audience``; ``docs/emails/topics.md``)."""
+        return self.active().filter(
+            Q(confirmed_at__isnull=False)
+            | Q(topic__requires_confirmation=False),
+            topic__is_active=True,
+            topic__category__in=sorted(SubscriptionTopic.CAMPAIGN_CATEGORIES),
+        )
 
     def pending(self) -> Self:
         """Filter pending subscriptions."""

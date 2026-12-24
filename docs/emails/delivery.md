@@ -238,7 +238,9 @@ There is no fallback between the two secrets, and a host with none answers
 4. **Matching** (`events.process`): the row must match BOTH the `log` tag
    (the row's uuid) and `data.email_id` (the provider's id), so a valid event
    can never update another row. A `SENT` row without a provider id (its answer
-   was lost, see above) is matched by the tag and takes the id. A row not there yet (a fast event can beat
+   was lost, see above) is matched by the tag and takes the id, and so is a
+   `QUEUED` one whose type says that a request with it may have arrived
+   (`EmailType.may_have_left`: a campaign's batch). Any other row not there yet (a fast event can beat
    the send's write of the id) retries up to four times with backoff, then
    ends as a recorded task failure.
 5. **Dedupe:** `EmailEvent.provider_event_id` is the `svix-id`, unique per
@@ -260,6 +262,10 @@ There is no fallback between the two secrets, and a host with none answers
 | `email.failed` | `failed` | the reason token in `error` |
 | `email.suppressed` | `provider_suppressed` | `EmailSuppression` (provider, scope all) |
 | `suppression.removed` | (no row: the event is about an address) | the endpoint team's holds of that address made before it are deleted (see Store inboxes on the suppression list) |
+
+   A permanent bounce and a complaint are also handed to the mail's type
+   (`EmailType.on_refusal`), in the same transaction: a campaign ends the
+   subscription it was sent for (`newsletter.outcomes`).
 
    The status only moves forward (`events.RANK`: sent, delayed, delivered,
    failed, bounced or suppressed, complained), because events arrive out of
@@ -473,9 +479,7 @@ these tables, the opt-outs included (`src/devtools/anonymise/rules.py`).
 
 - A deferred (`defer`) send; there is no `X-Entity-Ref-ID`.
 - The order note that tells staff a receipt was not sent because the address
-  is suppressed (it needs a hook on `EmailType` the order types implement),
-  and moving a newsletter subscription to `BOUNCED` on a hard bounce (the
-  event carries an address, the log only its hash).
+  is suppressed (it needs a hook on `EmailType` the order types implement).
 - "Edit the wording" on an email's page (Step 4). A real object is chosen only
   for the order types, every other type previews its `sample`.
 

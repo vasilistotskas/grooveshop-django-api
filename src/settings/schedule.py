@@ -341,6 +341,10 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_email_logs",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "purge-expired-campaign-recipients": {
+            "task": "tenant.tasks.fanout_purge_expired_campaign_recipients",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         # Fans the same task into every store: django_admin_log is per
         # schema, so the public pass above never reaches a store's rows.
         "purge-expired-admin-log-entries-tenants": {

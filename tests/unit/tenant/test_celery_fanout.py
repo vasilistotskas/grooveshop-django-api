@@ -136,6 +136,7 @@ class TestSuspendedStores:
         "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
         "google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs",
         "meta_capi.tasks.purge_expired_meta_capi_event_logs",
+        "newsletter.tasks.purge_expired_campaign_recipients",
         "order.tasks.allocate_credit_sources",
         "order.tasks.finish_pending_shipment_cancels",
         "order.tasks.purge_expired_pending_payment_fees",

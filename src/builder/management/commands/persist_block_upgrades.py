@@ -1,4 +1,6 @@
-"""Write the block upgrades into every stored draft and version of a store.
+"""Write the block upgrades into every stored draft and version of a store,
+and the anchor (a page's working part, ``builder.anchors``) into each page
+stored before it had one.
 
     uv run python manage.py persist_block_upgrades --tenant webside --dry-run
     uv run python manage.py persist_block_upgrades --all-tenants
@@ -13,10 +15,13 @@ stop a store: its block may still be on a page, which is for its next publish
 to refuse and no reason for that page to stay on an old version. A feature the
 platform has never heard of does.
 
-An older storefront leaves out a node newer than it knows, so run this once
-the release it follows has proved itself. What each draft and version held is
-kept as a backup of the run, whose id is printed: ``builder_rewrite_backups``
-puts a run back, and deletes its backups once they are no longer wanted.
+An older storefront leaves out a node newer than it knows, and Django refuses
+to save a page that holds a block that storefront does not have, so run this
+once the release it follows has proved itself. Going back to the older
+storefront after a run means restoring the run's backup too.
+What each draft and version held is kept as a backup of the run, whose id is
+printed: ``builder_rewrite_backups`` puts a run back, and deletes its backups
+once they are no longer wanted.
 
 This rewrites a ``BuilderVersion`` (``builder.document_rewrite``), which is
 otherwise immutable: a version keeps its number and what it renders, the storefront
@@ -79,8 +84,8 @@ class Command(TenantCommandMixin, BaseCommand):
         rolled_back = dry_run
         with transaction.atomic():
             result = rewrite_store(
-                lambda data, i18n, _where: upgrade_document(
-                    data, i18n, catalogue
+                lambda key, data, i18n: upgrade_document(
+                    key, data, i18n, catalogue
                 ),
                 catalogue=catalogue,
                 run=Run(run, PERSIST_BLOCK_UPGRADES),

@@ -10,9 +10,11 @@ from product.serializers.product import (
     TranslatedFieldsFieldExtend,
 )
 from product.serializers.product_attribute import ProductAttributeSerializer
+from videos.serializers import EmbeddedVideosMixin
 
 
 class ProductVariantSerializer(
+    EmbeddedVideosMixin,
     TranslatableModelSerializer,
     serializers.ModelSerializer[Product],
     EffectivePriceFieldsSerializer,
@@ -25,7 +27,7 @@ class ProductVariantSerializer(
     Omnibus-lawful announcement exactly as the product card does.
     """
 
-    translations = TranslatedFieldsFieldExtend(shared_model=Product)
+    translations = TranslatedFieldsFieldExtend()
     price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     final_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     attribute_values = serializers.SerializerMethodField()
@@ -35,6 +37,7 @@ class ProductVariantSerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "active",
             "stock",

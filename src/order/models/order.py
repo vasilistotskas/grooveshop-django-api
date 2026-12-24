@@ -429,6 +429,18 @@ class Order(
             "never shipped has none."
         ),
     )
+    closed_unpaid_at = models.DateTimeField(
+        _("Closed unpaid at"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "When the order was canceled or its parcel came back with its "
+            "payment never collected. The turnover report takes the whole "
+            "sale of a shipped order back at this moment; it never changes, "
+            "whatever is given back later."
+        ),
+    )
     overcharged_at = models.DateTimeField(
         _("Overcharged at"),
         null=True,
@@ -965,6 +977,8 @@ class Order(
             and self.status in PAYMENT_CLOSING_STATUSES
             and self.settle_unpaid_payment()
         )
+        if payment_settled:
+            self.closed_unpaid_at = self.status_updated_at
 
         if (
             not self.email
@@ -1010,7 +1024,7 @@ class Order(
             if shipped_stamped:
                 fields.add("shipped_at")
             if payment_settled:
-                fields.add("payment_status")
+                fields |= {"payment_status", "closed_unpaid_at"}
             if pay_way_key_changed:
                 fields.add("pay_way_key")
             kwargs["update_fields"] = fields

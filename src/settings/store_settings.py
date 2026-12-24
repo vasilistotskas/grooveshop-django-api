@@ -480,6 +480,18 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "BLOG_COMMENTS_MODERATION_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Hold blog comments and replies until your staff approve "
+            "them; a customer's edit of an approved comment holds it "
+            "again. Turning it on leaves published comments published. "
+            "Turning it off leaves waiting comments waiting until staff "
+            "approve them."
+        ),
+    },
+    {
         "name": "BLOG_COVER_CROP_POSITION",
         "type": "string",
         "value": "attention",

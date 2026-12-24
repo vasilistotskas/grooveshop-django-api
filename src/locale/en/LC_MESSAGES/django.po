@@ -316,6 +316,12 @@ msgstr[0] "%(count)d tag was deactivated."
 msgstr[1] "%(count)d tags were deactivated."
 
 #, python-format
+msgid "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgid_plural "%(count)s active products have no manufacturer. For the ones the European product safety rules cover, set the manufacturer on their brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgstr[0] "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+msgstr[1] "%(count)s active products have no manufacturer. For the ones the European product safety rules cover, set the manufacturer on their brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
+
+#, python-format
 msgid "%(count)s email of the platform did not arrive in the last 7 days: a billing notice, a password reset or an alert to the operators."
 msgid_plural "%(count)s emails of the platform did not arrive in the last 7 days: billing notices, password resets or alerts to the operators."
 msgstr[0] "%(count)s email of the platform did not arrive in the last 7 days: a billing notice, a password reset or an alert to the operators."
@@ -846,6 +852,9 @@ msgstr "A Google Ads customer ID is 10 digits without dashes (123-456-7890 is wr
 
 msgid "A VAT rate with this value already exists."
 msgstr "A VAT rate with this value already exists."
+
+msgid "A blog comment is waiting for approval"
+msgstr "A blog comment is waiting for approval"
 
 msgid "A booked refund no attempt claimed (the provider's webhook)."
 msgstr "A booked refund no attempt claimed (the provider's webhook)."
@@ -2652,6 +2661,12 @@ msgstr "Blog category list"
 msgid "Blog comment liked"
 msgstr "Blog comment liked"
 
+msgid "Blog comment waiting for approval"
+msgstr "Blog comment waiting for approval"
+
+msgid "Blog comments feature"
+msgstr "Blog comments feature"
+
 msgid "Blog comments to approve"
 msgstr "Blog comments to approve"
 
@@ -3565,6 +3580,9 @@ msgstr "Check your email"
 msgid "Check your inbox for a link to confirm your alert."
 msgstr "Check your inbox for a link to confirm your alert."
 
+msgid "Checked at"
+msgstr "Checked at"
+
 msgid "Checked by staff"
 msgstr "Checked by staff"
 
@@ -3722,6 +3740,9 @@ msgstr "Close the voucher check"
 
 msgid "Closed"
 msgstr "Closed"
+
+msgid "Closed unpaid at"
+msgstr "Closed unpaid at"
 
 msgid "CloudEvents 'id' field — idempotency key"
 msgstr "CloudEvents 'id' field — idempotency key"
@@ -5191,6 +5212,9 @@ msgstr "Email log"
 msgid "Email logs"
 msgstr "Email logs"
 
+msgid "Email of the responsible person"
+msgstr "Email of the responsible person"
+
 msgid "Email opt-out"
 msgstr "Email opt-out"
 
@@ -5240,6 +5264,12 @@ msgstr "Emails cannot be sent until a Resend key is saved"
 msgid "Emails failing"
 msgstr "Emails failing"
 
+msgid "Embedded video"
+msgstr "Embedded video"
+
+msgid "Embedded videos"
+msgstr "Embedded videos"
+
 msgid "Empty cart"
 msgstr "Empty cart"
 
@@ -5257,6 +5287,9 @@ msgstr "Empty means deliver immediately after payment"
 
 msgid "Empty means deliver right after payment"
 msgstr "Empty means deliver right after payment"
+
+msgid "Empty means not known, never no."
+msgstr "Empty means not known, never no."
 
 msgid "Empty when no HTTP response arrived."
 msgstr "Empty when no HTTP response arrived."
@@ -5810,8 +5843,14 @@ msgstr "File size: %(size)s KB"
 msgid "Files cannot be accepted right now. Please try again in a few minutes."
 msgstr "Files cannot be accepted right now. Please try again in a few minutes."
 
+msgid "Fill in an email or a web address."
+msgstr "Fill in an email or a web address."
+
 msgid "Fill in details"
 msgstr "Fill in details"
+
+msgid "Fill in the email, the web address or both."
+msgstr "Fill in the email, the web address or both."
 
 msgid "Filter EU member countries"
 msgstr "Filter EU member countries"
@@ -5881,12 +5920,6 @@ msgstr "Filter by approval status"
 
 msgid "Filter by author ID"
 msgstr "Filter by author ID"
-
-msgid "Filter by author email (case-insensitive)"
-msgstr "Filter by author email (case-insensitive)"
-
-msgid "Filter by author full name (case-insensitive)"
-msgstr "Filter by author full name (case-insensitive)"
 
 msgid "Filter by bio content (partial match)"
 msgstr "Filter by bio content (partial match)"
@@ -6464,9 +6497,6 @@ msgstr "Filter by user account ID"
 msgid "Filter by user active status"
 msgstr "Filter by user active status"
 
-msgid "Filter by user email"
-msgstr "Filter by user email"
-
 msgid "Filter by user email (case-insensitive)"
 msgstr "Filter by user email (case-insensitive)"
 
@@ -6476,17 +6506,11 @@ msgstr "Filter by user email (partial match)"
 msgid "Filter by user first name (case-insensitive)"
 msgstr "Filter by user first name (case-insensitive)"
 
-msgid "Filter by user first name (partial match)"
-msgstr "Filter by user first name (partial match)"
-
 msgid "Filter by user full name (first or last name)"
 msgstr "Filter by user full name (first or last name)"
 
 msgid "Filter by user last name (case-insensitive)"
 msgstr "Filter by user last name (case-insensitive)"
-
-msgid "Filter by user last name (partial match)"
-msgstr "Filter by user last name (partial match)"
 
 msgid "Filter by user staff status"
 msgstr "Filter by user staff status"
@@ -6580,15 +6604,6 @@ msgstr "Filter comments at or above this nesting level"
 
 msgid "Filter comments at or below this nesting level"
 msgstr "Filter comments at or below this nesting level"
-
-msgid "Filter comments by active users"
-msgstr "Filter comments by active users"
-
-msgid "Filter comments by staff users"
-msgstr "Filter comments by staff users"
-
-msgid "Filter comments liked by specific user ID"
-msgstr "Filter comments liked by specific user ID"
 
 msgid "Filter comments that are ancestors of the given comment ID"
 msgstr "Filter comments that are ancestors of the given comment ID"
@@ -7057,6 +7072,12 @@ msgstr "For a statement that does not count, for example one sent after the peri
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
+
+msgid "For the goods the European product safety rules cover, the product page shows who makes the product and how to reach them. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
+msgstr "For the goods the European product safety rules cover, the product page shows who makes the product and how to reach them. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered. The details are on the product or its packaging. Set the manufacturer on the brand, or on a single product."
+
+msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
+msgstr "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
@@ -7768,6 +7789,9 @@ msgstr "Google Gemini"
 msgid "Google Pay"
 msgstr "Google Pay"
 
+msgid "Google Privacy Policy"
+msgstr "Google Privacy Policy"
+
 msgid "Google Search Console verification token (the content of the google-site-verification meta tag). Empty → not emitted."
 msgstr "Google Search Console verification token (the content of the google-site-verification meta tag). Empty → not emitted."
 
@@ -8236,6 +8260,9 @@ msgstr "Idle for 7+ days"
 msgid "Idle for up to 7 days"
 msgstr "Idle for up to 7 days"
 
+msgid "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
+msgstr "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
+
 msgid "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
 msgstr "If it was not you, or you have changed your mind, all you need to do is withdraw the consent here. The store will send no reminder to this address."
 
@@ -8698,6 +8725,9 @@ msgstr "It conflicts with data the store already holds. Ask for it again."
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 
+msgid "It stays hidden from readers until you approve it."
+msgstr "It stays hidden from readers until you approve it."
+
 msgid "It stays hidden from shoppers until you approve it."
 msgstr "It stays hidden from shoppers until you approve it."
 
@@ -8923,8 +8953,17 @@ msgstr "Learn weights"
 msgid "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 msgstr "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 
+msgid "Leave empty to use the manufacturer of the brand."
+msgstr "Leave empty to use the manufacturer of the brand."
+
 msgid "Leave the reasoning effort empty when AI features are off."
 msgstr "Leave the reasoning effort empty when AI features are off."
+
+msgid "Leave this empty: a manufacturer established in the European Union needs no responsible person."
+msgstr "Leave this empty: a manufacturer established in the European Union needs no responsible person."
+
+msgid "Leave this empty: this store's business details are shown."
+msgstr "Leave this empty: this store's business details are shown."
 
 msgid "Leave unchecked if you do not know the numbers yet."
 msgstr "Leave unchecked if you do not know the numbers yet."
@@ -9400,6 +9439,9 @@ msgstr "Machine-readable reason, e.g. no_business_profile"
 msgid "Machine-readable rejection reason (ACP discount-extension vocabulary, e.g. discount_code_invalid)"
 msgstr "Machine-readable rejection reason (ACP discount-extension vocabulary, e.g. discount_code_invalid)"
 
+msgid "Made For Kids"
+msgstr "Made For Kids"
+
 msgid "Mailpit"
 msgstr "Mailpit"
 
@@ -9423,6 +9465,12 @@ msgstr "Manual"
 
 msgid "Manual stock adjustment via admin panel"
 msgstr "Manual stock adjustment via admin panel"
+
+msgid "Manufacturer"
+msgstr "Manufacturer"
+
+msgid "Manufacturers"
+msgstr "Manufacturers"
 
 msgid "Mark all notifications as seen"
 msgstr "Mark all notifications as seen"
@@ -9910,6 +9958,9 @@ msgstr "Name must be at least 2 characters long."
 msgid "Name of the content type"
 msgstr "Name of the content type"
 
+msgid "Name of the responsible person"
+msgstr "Name of the responsible person"
+
 msgid "Name the reviewed revision of exactly the documents chosen."
 msgstr "Name the reviewed revision of exactly the documents chosen."
 
@@ -10206,6 +10257,9 @@ msgstr "No items selected for export."
 
 msgid "No location"
 msgstr "No location"
+
+msgid "No manufacturer"
+msgstr "No manufacturer"
 
 msgid "No message"
 msgstr "No message"
@@ -10728,6 +10782,9 @@ msgstr "Only after you have checked with BOX NOW that it holds no parcel for thi
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 
+msgid "Only for a manufacturer outside the European Union."
+msgstr "Only for a manufacturer outside the European Union."
+
 msgid "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 msgstr "Only for a page an order records the acceptance of (the terms of use and the privacy policy), else null: the version of the text served in each language, keyed by language code, a language with no text left out. Send the one of the order's language as legalDocuments[].contentHash when placing an order after showing this text."
 
@@ -10817,6 +10874,9 @@ msgstr "Open the order and use Settle chargeback (goods) to say whether the good
 
 msgid "Open the orders"
 msgstr "Open the orders"
+
+msgid "Open the products"
+msgstr "Open the products"
 
 msgid "Open the shipment timeline"
 msgstr "Open the shipment timeline"
@@ -12248,6 +12308,12 @@ msgstr "Postal Code Format"
 msgid "Postal Code Pattern"
 msgstr "Postal Code Pattern"
 
+msgid "Postal address"
+msgstr "Postal address"
+
+msgid "Postal address of the responsible person"
+msgstr "Postal address of the responsible person"
+
 msgid "Postal code"
 msgstr "Postal code"
 
@@ -12493,6 +12559,9 @@ msgstr "Product Review"
 msgid "Product Reviews"
 msgstr "Product Reviews"
 
+msgid "Product Safety"
+msgstr "Product Safety"
+
 msgid "Product Translation"
 msgstr "Product Translation"
 
@@ -12541,8 +12610,8 @@ msgstr "Product is required for order items"
 msgid "Product list"
 msgstr "Product list"
 
-msgid "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
-msgstr "Product list/detail, images, variants, brands, attributes, related products, and the search endpoint."
+msgid "Product list/detail, images, variants, brands, manufacturers, attributes, related products, and the search endpoint."
+msgstr "Product list/detail, images, variants, brands, manufacturers, attributes, related products, and the search endpoint."
 
 msgid "Product markdown"
 msgstr "Product markdown"
@@ -12604,6 +12673,9 @@ msgstr "Products subtotal, after discounts and excluding shipping, from which th
 
 msgid "Products to show beside the seed product(s) on a given surface (product page, cart, out-of-stock, empty cart). Each item carries the strategy that produced it and, for merchant-curated links, the relation type. An empty list means the store has nothing worth showing here — render nothing. Report an impression event once the strip is shown, with no impression_id: its response names the showing's id, which the strip's click events carry."
 msgstr "Products to show beside the seed product(s) on a given surface (product page, cart, out-of-stock, empty cart). Each item carries the strategy that produced it and, for merchant-curated links, the relation type. An empty list means the store has nothing worth showing here — render nothing. Report an impression event once the strip is shown, with no impression_id: its response names the showing's id, which the strip's click events carry."
+
+msgid "Products without a manufacturer"
+msgstr "Products without a manufacturer"
 
 msgid "Profile"
 msgstr "Profile"
@@ -13741,6 +13813,9 @@ msgstr "Response"
 msgid "Response time %(response)s · Notification %(status)s · %(priority)s / %(category)s"
 msgstr "Response time %(response)s · Notification %(status)s · %(priority)s / %(category)s"
 
+msgid "Responsible person in the European Union"
+msgstr "Responsible person in the European Union"
+
 msgid "Restock"
 msgstr "Restock"
 
@@ -14400,6 +14475,9 @@ msgstr "Security key added"
 msgid "Security key removed"
 msgstr "Security key removed"
 
+msgid "See the comment in the admin"
+msgstr "See the comment in the admin"
+
 msgid "Seed product"
 msgstr "Seed product"
 
@@ -14411,6 +14489,9 @@ msgstr "Seen At"
 
 msgid "Seen Today"
 msgstr "Seen Today"
+
+msgid "Seen at"
+msgstr "Seen at"
 
 msgid "Select a BOX NOW locker before placing an order with locker delivery."
 msgstr "Select a BOX NOW locker before placing an order with locker delivery."
@@ -14994,6 +15075,12 @@ msgstr "Show detailed index settings"
 msgid "Show nothing rather than fewer than this many suggestions."
 msgstr "Show nothing rather than fewer than this many suggestions."
 
+msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
+msgstr "Shown on the page of every product of this brand, unless the product names another manufacturer."
+
+msgid "Shown on the product pages"
+msgstr "Shown on the product pages"
+
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 
@@ -15172,6 +15259,9 @@ msgstr "Software and subscriptions"
 
 msgid "Sold"
 msgstr "Sold"
+
+msgid "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
+msgstr "Some of the store's pages show YouTube videos, through YouTube API Services. Only when you play a video, or open it on YouTube, does Google receive your IP address, your browser's identification, the site you came from and which video you watch, and it may store data on your device."
 
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
@@ -15546,6 +15636,9 @@ msgstr "Street"
 
 msgid "Street Number"
 msgstr "Street Number"
+
+msgid "Street and number, postcode, city and country."
+msgstr "Street and number, postcode, city and country."
 
 msgid "Street name and number"
 msgstr "Street name and number"
@@ -15973,6 +16066,9 @@ msgstr "Tells the store's staff that a confirmed payment has no order behind it,
 msgid "Tells the store's staff that a customer withdrew."
 msgstr "Tells the store's staff that a customer withdrew."
 
+msgid "Tells the store's staff that a customer's comment on a blog post waits for their approval before readers see it."
+msgstr "Tells the store's staff that a customer's comment on a blog post waits for their approval before readers see it."
+
 msgid "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
 msgstr "Tells the store's staff that a customer's review waits for their approval before it shows to shoppers."
 
@@ -16253,6 +16349,9 @@ msgstr "The Viva Wallet and Stripe credentials on each tenant are the merchant's
 msgid "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
 msgstr "The YouTube videos the body embeds, in the order they stand in it, in the language asked for. Each video is listed once. A video whose details are not known is left out."
 
+msgid "The YouTube videos the texts embed, in every language, each once."
+msgstr "The YouTube videos the texts embed, in every language, each once."
+
 msgid "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 msgstr "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The order is created only if it is made of exactly what that quote priced (lines, promotions, delivery, pickup point); otherwise the answer is 409 ``cart_changed`` with the new quote and nothing is created."
 
@@ -16393,6 +16492,9 @@ msgstr "The code myDATA last answered instead of closing the movement. 827 and 8
 #, python-format
 msgid "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
 msgstr "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the required %(min)s:1."
+
+msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
+msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 
 msgid "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 msgstr "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
@@ -16749,6 +16851,12 @@ msgstr "The loyalty tier ladder and the pages that show it. Backend Loyalty View
 msgid "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 msgstr "The mail server refused %(address)s, so it is suppressed now and the platform has been told. The email log has the reason."
 
+msgid "The manufacturer is established in the European Union"
+msgstr "The manufacturer is established in the European Union"
+
+msgid "The manufacturer's name, trade name or trade mark."
+msgstr "The manufacturer's name, trade name or trade mark."
+
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 
@@ -16996,6 +17104,10 @@ msgstr "The post's texts by language code: title, subtitle (the excerpt), body (
 
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
+
+#, python-format
+msgid "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
+msgstr "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
 
 msgid "The product ships free on its own: ``price`` is 0."
 msgstr "The product ships free on its own: ``price`` is 0."
@@ -17420,6 +17532,9 @@ msgstr "The voucher request that has the turn: the shipment and the request's ow
 msgid "The voucher's pickup date: the pickup list run that first named it, or the date its voucher request carried."
 msgstr "The voucher's pickup date: the pickup list run that first named it, or the date its voucher request carried."
 
+msgid "The warnings and safety instructions printed on the product, on its packaging or in its leaflet, in this language. Leave empty if the product has none."
+msgstr "The warnings and safety instructions printed on the product, on its packaging or in its leaflet, in this language. Leave empty if the product has none."
+
 msgid "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 msgstr "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 
@@ -17459,6 +17574,9 @@ msgstr "There are more ids than a list may name."
 
 msgid "There can only be one main address per user."
 msgstr "There can only be one main address per user."
+
+msgid "There is already a manufacturer entry for this store. Use that one."
+msgstr "There is already a manufacturer entry for this store. Use that one."
 
 msgid "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
 msgstr "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
@@ -17612,6 +17730,9 @@ msgstr "This export has expired."
 
 msgid "This field is required"
 msgstr "This field is required"
+
+msgid "This field is required."
+msgstr "This field is required."
 
 msgid "This field must be text."
 msgstr "This field must be text."
@@ -17812,6 +17933,9 @@ msgstr "This staff token is for the page builder only."
 msgid "This status means"
 msgstr "This status means"
 
+msgid "This store"
+msgstr "This store"
+
 msgid "This store does not deliver to this country."
 msgstr "This store does not deliver to this country."
 
@@ -17836,6 +17960,9 @@ msgstr "This store has not turned on AI app access for its team."
 
 msgid "This store is temporarily unavailable. Please contact the store owner."
 msgstr "This store is temporarily unavailable. Please contact the store owner."
+
+msgid "This store is the manufacturer"
+msgstr "This store is the manufacturer"
 
 msgid "This store is the platform's own storefront: it renders the brand assets bundled in the storefront image. At most one tenant may carry this."
 msgstr "This store is the platform's own storefront: it renders the brand assets bundled in the storefront image. At most one tenant may carry this."
@@ -17899,6 +18026,9 @@ msgstr "Thumbnail URL"
 
 msgid "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
 msgstr "Tick ONLY once this store's sending domain is authenticated on the platform mail relay — SPF and DKIM published and confirmed by the relay. Until then From Email is ignored and the platform address is used, because that is the only domain the relay can sign for. Ticking this early makes every message from this store fail DMARC and land in spam."
+
+msgid "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
+msgstr "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
 
 msgid "Tier"
 msgstr "Tier"
@@ -18906,6 +19036,9 @@ msgstr "Versions"
 msgid "Very High Usage (50+)"
 msgstr "Very High Usage (50+)"
 
+msgid "Videos"
+msgstr "Videos"
+
 msgid "View Count"
 msgstr "View Count"
 
@@ -19164,6 +19297,9 @@ msgstr "Warehouse"
 msgid "Warning"
 msgstr "Warning"
 
+msgid "Warnings and safety information"
+msgstr "Warnings and safety information"
+
 msgid "We Miss You!"
 msgstr "We Miss You!"
 
@@ -19209,6 +19345,12 @@ msgstr "We will notify you again once your order ships."
 
 msgid "We're delighted to confirm that your order has been completed successfully!"
 msgstr "We're delighted to confirm that your order has been completed successfully!"
+
+msgid "Web address"
+msgstr "Web address"
+
+msgid "Web address of the responsible person"
+msgstr "Web address of the responsible person"
 
 msgid "Webhook Endpoints"
 msgstr "Webhook Endpoints"
@@ -19404,6 +19546,12 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
 
+msgid "When YouTube last answered about the video."
+msgstr "When YouTube last answered about the video."
+
+msgid "When a text was last read that embeds the video."
+msgstr "When a text was last read that embeds the video."
+
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 
@@ -19488,6 +19636,9 @@ msgstr "When the order first left the store. The sale is counted in the month of
 msgid "When the order was canceled before its parcel left the store: the receipt, never handed to the customer, is canceled in myDATA instead of credited, unless the courier could not stop the parcel."
 msgstr "When the order was canceled before its parcel left the store: the receipt, never handed to the customer, is canceled in myDATA instead of credited, unless the courier could not stop the parcel."
 
+msgid "When the order was canceled or its parcel came back with its payment never collected. The turnover report takes the whole sale of a shipped order back at this moment; it never changes, whatever is given back later."
+msgstr "When the order was canceled or its parcel came back with its payment never collected. The turnover report takes the whole sale of a shipped order back at this moment; it never changes, whatever is given back later."
+
 msgid "When the order was confirmed and the customer and the store were told about it: when it was placed, or, for a card payment, when the payment went through. Empty for a card order that was never paid."
 msgstr "When the order was confirmed and the customer and the store were told about it: when it was placed, or, for a card payment, when the payment went through. Empty for a card order that was never paid."
 
@@ -19559,6 +19710,9 @@ msgstr "Where you looked for a voucher of this order at ACS. Kept on the order."
 
 msgid "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
 msgstr "Whether Greek copy addresses shoppers formally (εσείς) or informally (εσύ)."
+
+msgid "Whether YouTube says the video is Made For Kids. Null when that is not known, which is never a no: treat it as one that is."
+msgstr "Whether YouTube says the video is Made For Kids. Null when that is not known, which is never a no: treat it as one that is."
 
 msgid "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
 msgstr "Whether a guest asked, for this cart, to be reminded of the checkout and has not taken it back. It says nothing of whether a reminder will be sent. Always false for an account's cart."
@@ -20090,6 +20244,9 @@ msgstr "Your alerts are not reaching an address"
 msgid "Your business account has been approved"
 msgstr "Your business account has been approved"
 
+msgid "Your business details"
+msgstr "Your business details"
+
 msgid "Your business's legal details are missing"
 msgstr "Your business's legal details are missing"
 
@@ -20376,6 +20533,10 @@ msgstr "[{site}] ACS: {n} voucher(s) matching no order"
 #, python-brace-format
 msgid "[{site}] ALERT: Scheduled Database Backup Failed"
 msgstr "[{site}] ALERT: Scheduled Database Backup Failed"
+
+#, python-brace-format
+msgid "[{site}] Blog comment waiting for approval: {post_title}"
+msgstr "[{site}] Blog comment waiting for approval: {post_title}"
 
 #, python-brace-format
 msgid "[{site}] CRITICAL: System Health Check Failed ({components})"
@@ -21233,11 +21394,35 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Federated search across products and blog posts"
 #~ msgstr "Federated search across products and blog posts"
 
+#~ msgid "Filter by author email (case-insensitive)"
+#~ msgstr "Filter by author email (case-insensitive)"
+
+#~ msgid "Filter by author full name (case-insensitive)"
+#~ msgstr "Filter by author full name (case-insensitive)"
+
 #~ msgid "Filter by online payment methods"
 #~ msgstr "Filter by online payment methods"
 
 #~ msgid "Filter by place (case-insensitive)"
 #~ msgstr "Filter by place (case-insensitive)"
+
+#~ msgid "Filter by user email"
+#~ msgstr "Filter by user email"
+
+#~ msgid "Filter by user first name (partial match)"
+#~ msgstr "Filter by user first name (partial match)"
+
+#~ msgid "Filter by user last name (partial match)"
+#~ msgstr "Filter by user last name (partial match)"
+
+#~ msgid "Filter comments by active users"
+#~ msgstr "Filter comments by active users"
+
+#~ msgid "Filter comments by staff users"
+#~ msgstr "Filter comments by staff users"
+
+#~ msgid "Filter comments liked by specific user ID"
+#~ msgstr "Filter comments liked by specific user ID"
 
 #~ msgid "Flow Steps"
 #~ msgstr "Flow Steps"
@@ -21818,9 +22003,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Street number"
 #~ msgstr "Street number"
-
-#~ msgid "Street, street number, and city are required."
-#~ msgstr "Street, street number, and city are required."
 
 #~ msgid "Stripe PaymentIntent ID that charged the token"
 #~ msgstr "Stripe PaymentIntent ID that charged the token"

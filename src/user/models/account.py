@@ -27,6 +27,7 @@ from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
 from core.store_settings import store_setting
+from core.utils.email import normalise_address
 from core.utils.image_paths import image_to_media_path
 from tenant.membership import is_platform_identity
 from user.managers.account import UserAccountManager
@@ -272,6 +273,12 @@ class UserAccount(
             ).exists()
         )
 
+    def clean(self) -> None:
+        super().clean()
+        # The form the row is saved in, before anything asks the database
+        # whether the address is taken.
+        self.email = normalise_address(self.email)
+
     @classmethod
     def from_db(cls, *args: Any, **kwargs: Any) -> UserAccount:
         account = super().from_db(*args, **kwargs)
@@ -410,6 +417,21 @@ class UserAccount(
 
     def get_short_name(self):
         return self.username
+
+    @property
+    def staff_label(self) -> str:
+        """The account as staff read it: first name and last initial.
+
+        Falls back to the username for an account with no name, never to
+        the email address: the label goes into staff emails and
+        changelists, where an address is personal data nobody needs.
+        """
+        first = (self.first_name or "").strip()
+        last = (self.last_name or "").strip()
+        if not first and not last:
+            return self.username or ""
+        initial = f" {last[0]}." if last else ""
+        return f"{first}{initial}".strip()
 
     # Django permissions belong to platform identities only
     # (``tenant.membership.is_platform_identity``). A tenant-schema row

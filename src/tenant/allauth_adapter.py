@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError
 from django_tenants import utils as tenant_utils
 
 from core import demo_account, store_settings
+from core.utils.email import fold_mailbox
 from tenant.models import TenantDomain
 from user.adapter import SocialAccountAdapter, UserAccountAdapter
 from user.signup import take_signed_up
@@ -127,7 +128,9 @@ class TenantAccountAdapter(UserAccountAdapter):
         another one is already refused by the middleware; this closes
         the same door from the model side.
         """
-        email = str(getattr(email_address, "email", "") or "").strip().lower()
+        email = fold_mailbox(
+            str(getattr(email_address, "email", "") or "").strip()
+        )
         if email and email in demo_account.demo_account_emails():
             return False
         return super().can_delete_email(email_address)

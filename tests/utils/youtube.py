@@ -10,6 +10,9 @@ import json
 from typing import Any
 
 import requests
+from django.core.cache import cache
+
+from videos import youtube
 
 VIDEO = "eIiZ-JHL5aw"
 OTHER_VIDEO = "dQw4w9WgXcQ"
@@ -22,6 +25,12 @@ def embed(
         f'<p><iframe src="{origin}/embed/{video_id}{query}" width="560" '
         f'height="314" allowfullscreen="allowfullscreen"></iframe></p>'
     )
+
+
+def forget_reports() -> None:
+    """As if no run had reported a problem today."""
+    for problem in (youtube.NotFetched, youtube.KeyRefused):
+        cache.delete(f"{youtube._PROBLEM_REPORTED_KEY}:{problem.__name__}")
 
 
 def thumbnail(video_id: str, name: str, width: int, height: int) -> dict:

@@ -3,7 +3,6 @@ from .category import BlogCategory
 from .comment import BlogComment
 from .post import BlogPost
 from .tag import BlogTag
-from .video import YouTubeVideo
 
 __all__ = [
     "BlogAuthor",
@@ -11,5 +10,4 @@ __all__ = [
     "BlogComment",
     "BlogPost",
     "BlogTag",
-    "YouTubeVideo",
 ]

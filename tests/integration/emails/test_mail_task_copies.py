@@ -26,6 +26,9 @@ from b2b.tasks import (
     send_admin_new_business_profile_email,
     send_business_profile_status_email,
 )
+from blog.emails import alert_post_title
+from blog.factories.comment import BlogCommentFactory
+from blog.tasks import send_comment_pending_alert
 from contact.factories import ContactFactory, FeedbackFactory
 from contact.tasks import (
     send_contact_notification_email_task,
@@ -40,6 +43,7 @@ from order.tasks.email import (
     send_dispute_notification_email,
 )
 from product.alerts import request_guest_alert
+from product.emails import alert_product_name
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
@@ -190,7 +194,20 @@ def _alert_confirmation(tenant) -> Dispatch:
 
 def _review_pending(tenant) -> Dispatch:
     review = ProductReviewFactory(status=ReviewStatus.NEW)
-    return Dispatch(send_review_pending_alert, [review.pk], {})
+    return Dispatch(
+        send_review_pending_alert,
+        [review.pk, alert_product_name(review.product)],
+        {},
+    )
+
+
+def _comment_pending(tenant) -> Dispatch:
+    comment = BlogCommentFactory(approved=False)
+    return Dispatch(
+        send_comment_pending_alert,
+        [comment.pk, alert_post_title(comment)],
+        {},
+    )
 
 
 def _subscription_confirmation(tenant) -> Dispatch:
@@ -243,6 +260,7 @@ DISPATCHES: dict[str, Callable[[Any], Dispatch]] = {
     "data export": _data_export,
     "alert confirmation": _alert_confirmation,
     "review pending": _review_pending,
+    "comment pending": _comment_pending,
     "subscription confirmation": _subscription_confirmation,
     "already subscribed": _already_subscribed,
     "acs out for delivery": _acs_out_for_delivery,

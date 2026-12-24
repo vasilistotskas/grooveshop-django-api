@@ -1,4 +1,3 @@
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django_filters import rest_framework as filters
 
@@ -17,11 +16,6 @@ class BlogPostFilter(
         field_name="translations__title",
         lookup_expr="icontains",
         help_text=_("Filter by title (case-insensitive)"),
-    )
-    author_email = filters.CharFilter(
-        field_name="author__user__email",
-        lookup_expr="icontains",
-        help_text=_("Filter by author email (case-insensitive)"),
     )
     min_likes = filters.NumberFilter(
         method="filter_min_likes",
@@ -59,11 +53,6 @@ class BlogPostFilter(
         label="Tag Name",
         help_text=_("Filter by active tag label (case-insensitive)"),
     )
-    author_name = filters.CharFilter(
-        method="filter_author_name",
-        help_text=_("Filter by author full name (case-insensitive)"),
-    )
-
     category = filters.ModelChoiceFilter(
         field_name="category",
         queryset=None,
@@ -130,16 +119,6 @@ class BlogPostFilter(
             tags__active=True,
             tags__translations__name__icontains=value,
         )
-
-    def filter_author_name(self, queryset, name, value):
-        """Filter posts by author full name (case-insensitive)."""
-        if value:
-            return queryset.filter(
-                Q(author__user__first_name__icontains=value)
-                | Q(author__user__last_name__icontains=value)
-                | Q(author__user__username__icontains=value)
-            )
-        return queryset
 
     def filter_min_likes(self, queryset, name, value):
         """Filter posts with minimum number of likes."""

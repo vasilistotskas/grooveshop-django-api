@@ -366,6 +366,26 @@ class TestDemoStoreMailboxes(TestCase):
         self.assertIn(account_content.RETAIL_EMAIL, mailboxes)
         self.assertIn("hello@demo.grooveshop.space", mailboxes)
 
+    def test_another_letter_is_another_mailbox(self):
+        """``str.lower`` turns a Kelvin sign into ``k``; the guards compare
+        mailboxes as every other check does."""
+        login = "kiosk@demo.grooveshop.space"
+        other = f"{chr(0x212A)}iosk@demo.grooveshop.space"
+        with mock.patch.object(
+            core_demo,
+            "demo_account_emails",
+            return_value=frozenset({login}),
+        ):
+            self.assertFalse(
+                core_demo.is_demo_account(SimpleNamespace(email=other))
+            )
+        self.assertEqual(
+            core_mail.without_demo_mailboxes(
+                [other, "Kiosk@Demo.GrooveShop.space"], frozenset({login})
+            ),
+            [other],
+        )
+
     def test_is_empty_on_a_store_with_no_demo_account(self):
         # The gate is the same one that publishes the credentials, so an
         # ordinary merchant's mail is never inspected.

@@ -131,7 +131,7 @@ def test_a_tenant_save_that_leaves_the_services_alone_purges_nothing():
     ] == []
 
 
-def test_the_page_surface_follows_the_pay_ways_carriers_and_email_switches():
+def test_the_page_surface_follows_the_records_the_pages_state():
     (surface,) = [
         surface
         for surface in SURFACES
@@ -142,4 +142,5 @@ def test_the_page_surface_follows_the_pay_ways_carriers_and_email_switches():
         "emails.EmailSwitch",
         "pay_way.PayWay",
         "shipping.ShippingProvider",
+        "videos.EmbeddedVideo",
     } <= set(surface.invalidated_by)

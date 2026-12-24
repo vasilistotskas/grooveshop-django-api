@@ -987,16 +987,6 @@ paths:
           type: string
         description: Δείκτης (cursor) για σελιδοποίηση
       - in: query
-        name: firstName
-        schema:
-          type: string
-        description: Φίλτρο ανά όνομα (μερική αντιστοίχιση)
-      - in: query
-        name: fullName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα (όνομα + επώνυμο)
-      - in: query
         name: hasLikes
         schema:
           oneOf:
@@ -1061,11 +1051,6 @@ paths:
           default: el
         description: Κωδικός γλώσσας για μεταφράσεις (el, en)
       - in: query
-        name: lastName
-        schema:
-          type: string
-        description: Φίλτρο ανά επώνυμο (μερική αντιστοίχιση)
-      - in: query
         name: maxPosts
         schema:
           oneOf:
@@ -1096,12 +1081,11 @@ paths:
         description: 'Which field(s) to use when ordering the results. Multiple fields
           can be combined with commas (e.g. ``-isMain,-createdAt``). Available fields:
           id, -id, createdAt, -createdAt, updatedAt, -updatedAt, user_FirstName, -user_FirstName,
-          user_LastName, -user_LastName, user_Email, -user_Email, user_CreatedAt,
-          -user_CreatedAt, website, -website, numberOfPosts, -numberOfPosts, totalLikesReceived,
-          -totalLikesReceived'
+          user_LastName, -user_LastName, website, -website, numberOfPosts, -numberOfPosts,
+          totalLikesReceived, -totalLikesReceived'
         schema:
           type: string
-          pattern: ^(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|user_Email|\-user_Email|user_CreatedAt|\-user_CreatedAt|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived)(?:,(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|user_Email|\-user_Email|user_CreatedAt|\-user_CreatedAt|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived))*$
+          pattern: ^(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived)(?:,(?:id|\-id|createdAt|\-createdAt|updatedAt|\-updatedAt|user_FirstName|\-user_FirstName|user_LastName|\-user_LastName|website|\-website|numberOfPosts|\-numberOfPosts|totalLikesReceived|\-totalLikesReceived))*$
       - name: page
         required: false
         in: query
@@ -1170,35 +1154,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-      - in: query
-        name: user_Email_Icontains
-        schema:
-          type: string
-      - in: query
-        name: user_FirstName
-        schema:
-          type: string
-      - in: query
-        name: user_FirstName_Icontains
-        schema:
-          type: string
-      - in: query
-        name: user_LastName
-        schema:
-          type: string
-      - in: query
-        name: user_LastName_Icontains
-        schema:
-          type: string
-      - in: query
-        name: userEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη (μερική αντιστοίχιση)
       - in: query
         name: uuid
         schema:
@@ -1604,16 +1559,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -3070,16 +3015,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
       - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
         name: category
         schema:
           oneOf:
@@ -3902,14 +3837,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -4136,35 +4063,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
       - in: query
         name: uuid
         schema:
@@ -4949,14 +4847,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -5172,35 +5062,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
       - in: query
         name: uuid
         schema:
@@ -5477,14 +5338,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -5700,35 +5553,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
       - in: query
         name: uuid
         schema:
@@ -6118,14 +5942,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
       - in: query
-        name: likedBy
-        schema:
-          oneOf:
-          - type: string
-            pattern: ^-?\d+(\.\d+)?$
-          - type: number
-        description: Φίλτρο σχολίων με επισήμανση από συγκεκριμένο χρήστη
-      - in: query
         name: maxContentLength
         schema:
           oneOf:
@@ -6342,35 +6158,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID χρήστη
       - in: query
-        name: user_Email
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη
-      - in: query
-        name: user_IsActive
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από ενεργούς χρήστες
-      - in: query
-        name: user_IsStaff
-        schema:
-          oneOf:
-          - type: string
-            enum:
-            - 'true'
-            - 'false'
-            - '1'
-            - '0'
-          - type: boolean
-        description: Φίλτρο σχολίων από staff
-      - in: query
         name: uuid
         schema:
           type: string
@@ -6437,16 +6224,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -7353,16 +7130,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
       - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
         name: category
         schema:
           oneOf:
@@ -7796,16 +7563,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -8278,16 +8035,6 @@ paths:
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
       - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
         name: category
         schema:
           oneOf:
@@ -8633,16 +8380,6 @@ paths:
             pattern: ^-?\d+$
           - type: integer
         description: Φίλτρο ανά ID συντάκτη
-      - in: query
-        name: authorEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
-      - in: query
-        name: authorName
-        schema:
-          type: string
-        description: Φίλτρο ανά πλήρες όνομα συντάκτη (χωρίς διάκριση πεζών/κεφαλαίων)
       - in: query
         name: category
         schema:
@@ -11563,7 +11300,7 @@ paths:
   /api/v1/builder/preview/resolve:
     post:
       operationId: api_v1_builder_preview_resolve_create
-      description: '`{release, locale, theme, groups, page}`, as `published/<pageKey>`
+      description: '`{release, locale, theme, groups, page, embeddedVideos}`, as `published/<pageKey>`
         answers, if the working copies in `documents` (`{key: {draft, i18n}}`, at
         most `BUILDER_PREVIEW_MAX_DOCUMENTS`) were released now: each stands in for
         the current release''s document of its key and everything else is the release''s,
@@ -11732,12 +11469,13 @@ paths:
   /api/v1/builder/published:
     get:
       operationId: builder_published_index
-      description: '`{release, locale, theme, groups, pages}`: what every page needs
-        and none owns. `theme` and `groups` are resolved like the page read''s; `pages`
-        lists every `page:` and `template:` document of the CURRENT release as `{key,
-        kind, updatedAt}` (`key` is the suffix, `updatedAt` when its version was made).
-        A store with no release answers `{release: 0, theme: null, groups: {}, pages:
-        []}`, not 404. Never reads a draft and never calls the storefront.'
+      description: '`{release, locale, theme, groups, pages, embeddedVideos}`: what
+        every page needs and none owns. `theme` and `groups` are resolved like the
+        page read''s; `pages` lists every `page:` and `template:` document of the
+        CURRENT release as `{key, kind, updatedAt}` (`key` is the suffix, `updatedAt`
+        when its version was made). A store with no release answers `{release: 0,
+        theme: null, groups: {}, pages: [], embeddedVideos: []}`, not 404. Never reads
+        a draft and never calls the storefront.'
       parameters:
       - in: query
         name: locale
@@ -11762,11 +11500,11 @@ paths:
   /api/v1/builder/published/{page_key}:
     get:
       operationId: api_v1_builder_published_retrieve
-      description: '`{release, locale, theme, groups, page}`: the documents of the
-        CURRENT release resolved for the locale (overlay merged, disabled nodes dropped).
-        `page` is the page of that key, else the template of that name. Never reads
-        a draft and never calls the storefront; the content keys are the storefront''s
-        own and are not camelCased.'
+      description: '`{release, locale, theme, groups, page, embeddedVideos}`: the
+        documents of the CURRENT release resolved for the locale (overlay merged,
+        disabled nodes dropped). `page` is the page of that key, else the template
+        of that name. Never reads a draft and never calls the storefront; the content
+        keys are the storefront''s own and are not camelCased.'
       parameters:
       - in: query
         name: locale
@@ -29686,16 +29424,6 @@ paths:
           - type: number
         description: Φίλτρο ανά ID χρήστη
       - in: query
-        name: userEmail
-        schema:
-          type: string
-        description: Φίλτρο ανά email χρήστη (μερική αντιστοίχιση)
-      - in: query
-        name: userFirstName
-        schema:
-          type: string
-        description: Φίλτρο ανά όνομα χρήστη (μερική αντιστοίχιση)
-      - in: query
         name: userId
         schema:
           oneOf:
@@ -29703,11 +29431,6 @@ paths:
             pattern: ^-?\d+(\.\d+)?$
           - type: number
         description: Φίλτρο ανά ID χρήστη
-      - in: query
-        name: userLastName
-        schema:
-          type: string
-        description: Φίλτρο ανά επώνυμο χρήστη (μερική αντιστοίχιση)
       - in: query
         name: userReviewCountMin
         schema:
@@ -39382,6 +39105,13 @@ components:
                 bio:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         id:
           type: integer
           readOnly: true
@@ -39426,6 +39156,7 @@ components:
           readOnly: true
       required:
       - createdAt
+      - embeddedVideos
       - id
       - numberOfPosts
       - sameAs
@@ -39453,6 +39184,13 @@ components:
                 bio:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         id:
           type: integer
           readOnly: true
@@ -39508,6 +39246,7 @@ components:
           readOnly: true
       required:
       - createdAt
+      - embeddedVideos
       - id
       - numberOfPosts
       - recentPosts
@@ -39757,6 +39496,13 @@ components:
           format: date-time
           readOnly: true
           title: Ενημερώθηκε στις
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         children:
           type: array
           items:
@@ -39792,6 +39538,7 @@ components:
       - children
       - createdAt
       - descendantsCount
+      - embeddedVideos
       - hasChildren
       - icon
       - id
@@ -40432,6 +40179,13 @@ components:
           format: date-time
           readOnly: true
           title: Ενημερώθηκε στις
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         children:
           type: array
           items:
@@ -40467,6 +40221,7 @@ components:
       - children
       - createdAt
       - descendantsCount
+      - embeddedVideos
       - hasChildren
       - icon
       - id
@@ -40603,6 +40358,13 @@ components:
         userHasLiked:
           type: boolean
           readOnly: true
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         videos:
           type: array
           items:
@@ -40617,6 +40379,7 @@ components:
       - commentsCount
       - contentPreview
       - createdAt
+      - embeddedVideos
       - id
       - likesCount
       - mainImageHeight
@@ -40674,6 +40437,13 @@ components:
                 body:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         category:
           type: integer
           readOnly: true
@@ -40701,6 +40471,7 @@ components:
       required:
       - category
       - createdAt
+      - embeddedVideos
       - id
       - mainImagePath
       - publishedAt
@@ -44185,6 +43956,13 @@ components:
           format: date-time
           readOnly: true
           title: Ενημερώθηκε στις
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         contentHashes:
           type: object
           additionalProperties:
@@ -44200,6 +43978,7 @@ components:
       required:
       - contentHashes
       - createdAt
+      - embeddedVideos
       - id
       - publishedAt
       - slug
@@ -44824,6 +44603,22 @@ components:
           readOnly: true
       required:
       - types
+    EmbeddedVideo:
+      type: object
+      properties:
+        videoId:
+          type: string
+          readOnly: true
+        madeForKids:
+          type: boolean
+          readOnly: true
+          nullable: true
+          description: 'Αν το YouTube λέει ότι το βίντεο είναι για παιδιά (Made For
+            Kids). Null όταν δεν είναι γνωστό, που δεν σημαίνει ποτέ όχι: αντιμετωπίστε
+            το σαν βίντεο για παιδιά.'
+      required:
+      - madeForKids
+      - videoId
     ErrorResponse:
       type: object
       description: 'A plain error: ``detail`` and its stable ``code``.'
@@ -51330,6 +51125,13 @@ components:
                 confirmationNote:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         id:
           type: integer
           readOnly: true
@@ -51418,6 +51220,7 @@ components:
       required:
       - cost
       - createdAt
+      - embeddedVideos
       - freeThreshold
       - iconFilename
       - id
@@ -51948,6 +51751,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -52145,6 +51955,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -52370,6 +52181,13 @@ components:
                 description:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           readOnly: true
@@ -52473,6 +52291,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - id
       - lowStockThreshold
@@ -52529,6 +52348,13 @@ components:
                 seoKeywords:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -52571,6 +52397,7 @@ components:
           readOnly: true
       required:
       - createdAt
+      - embeddedVideos
       - id
       - level
       - mainImageAlt
@@ -52622,6 +52449,13 @@ components:
                 seoKeywords:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -52670,6 +52504,7 @@ components:
       required:
       - children
       - createdAt
+      - embeddedVideos
       - id
       - level
       - mainImageAlt
@@ -52965,6 +52800,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -53170,6 +53012,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -53239,6 +53082,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -53444,6 +53294,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -53640,6 +53491,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -53845,6 +53703,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - hasNoIdentifiers
@@ -54505,7 +54364,7 @@ components:
 
         ``ProductDetailSerializer`` is also nested in list payloads
         (favourites), where the distribution query would run once per row,
-        so the extra field lives on this single-object subclass.
+        so the extra fields live on this single-object subclass.
       properties:
         id:
           type: integer
@@ -54544,6 +54403,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           maxLength: 255
@@ -54745,6 +54611,11 @@ components:
           items:
             $ref: '#/components/schemas/RatingDistribution'
           readOnly: true
+        productSafety:
+          allOf:
+          - $ref: '#/components/schemas/ProductSafety'
+          nullable: true
+          readOnly: true
       required:
       - active
       - announcedDiscountPercent
@@ -54754,6 +54625,7 @@ components:
       - category
       - createdAt
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - gtin
       - id
@@ -54768,6 +54640,7 @@ components:
       - price
       - priceDropAlertsEnabled
       - priorPrice
+      - productSafety
       - ratingDistribution
       - reductionStartedAt
       - reviewAverage
@@ -54967,6 +54840,44 @@ components:
       - product
       - rate
       - translations
+    ProductSafety:
+      type: object
+      description: |-
+        What Regulation (EU) 2023/988 art. 19 asks an offer to show.
+
+        The product's manufacturer (its own, else its brand's), the responsible
+        person when the manufacturer is outside the European Union, and the
+        warnings and safety information in each language they are written in.
+      properties:
+        manufacturer:
+          allOf:
+          - $ref: '#/components/schemas/SafetyContact'
+          readOnly: true
+          nullable: true
+        responsiblePerson:
+          allOf:
+          - $ref: '#/components/schemas/SafetyContact'
+          readOnly: true
+          nullable: true
+        translations:
+          type: object
+          properties:
+            el:
+              type: object
+              properties:
+                safetyInformation:
+                  type: string
+            en:
+              type: object
+              properties:
+                safetyInformation:
+                  type: string
+          additionalProperties: false
+          readOnly: true
+      required:
+      - manufacturer
+      - responsiblePerson
+      - translations
     ProductShipping:
       type: object
       description: Response payload of the product shipping endpoint.
@@ -55092,6 +55003,13 @@ components:
                 feedTitle:
                   type: string
           additionalProperties: false
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
+          readOnly: true
+          description: Τα βίντεο του YouTube που ενσωματώνουν τα κείμενα, σε κάθε
+            γλώσσα, το καθένα μία φορά.
         slug:
           type: string
           readOnly: true
@@ -55170,6 +55088,7 @@ components:
       - attributeValues
       - discountPercent
       - effectivePrice
+      - embeddedVideos
       - finalPrice
       - id
       - mainImagePath
@@ -55755,7 +55674,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PublishedPageEntry'
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
       required:
+      - embeddedVideos
       - groups
       - locale
       - pages
@@ -55779,7 +55703,12 @@ components:
             $ref: '#/components/schemas/ResolvedDocument'
         page:
           $ref: '#/components/schemas/ResolvedDocument'
+        embeddedVideos:
+          type: array
+          items:
+            $ref: '#/components/schemas/EmbeddedVideo'
       required:
+      - embeddedVideos
       - groups
       - locale
       - page
@@ -56713,6 +56642,36 @@ components:
           maxLength: 255
       required:
       - release
+    SafetyContact:
+      type: object
+      description: |-
+        Who makes the product or answers for it in the European Union.
+
+        A member is null when it is not known. Lines of the postal address are
+        separated by a line break.
+      properties:
+        name:
+          type: string
+          readOnly: true
+          nullable: true
+        postalAddress:
+          type: string
+          readOnly: true
+          nullable: true
+        email:
+          type: string
+          readOnly: true
+          nullable: true
+        website:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+      required:
+      - email
+      - name
+      - postalAddress
+      - website
     ScanStatusEnum:
       enum:
       - PENDING

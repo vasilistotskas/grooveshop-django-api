@@ -1,6 +1,7 @@
 import logging
 
 import django.dispatch
+from django import db
 from django.conf import settings
 from django.db.models.signals import (
     post_delete,
@@ -9,8 +10,10 @@ from django.db.models.signals import (
     pre_save,
 )
 from django.dispatch import receiver
+from django_tenants.utils import get_public_schema_name
 from simple_history.signals import post_create_historical_record
 
+from core.cache import invalidation
 from meili import _client as _meili_client
 from meili import tasks as meili_tasks
 from meili.batching import collect_if_active, queue_documents
@@ -25,6 +28,7 @@ from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
 from product.models.translation import ProductTranslation
 from tenant.celery import dispatch_on_commit
+from tenant.legal_identity import SELLER_SETTING_KEYS
 from vat.models import Vat
 lazy from product import tasks as product_tasks
 
@@ -573,3 +577,25 @@ def reindex_products_of_deleted_category(sender, instance, **kwargs):
             category__in=instance.get_descendants(include_self=True)
         ).values_list("pk", flat=True)
     )
+
+
+_SELLER_SETTINGS = frozenset(SELLER_SETTING_KEYS.values())
+
+
+@receiver(
+    [post_save, post_delete],
+    sender="extra_settings.Setting",
+    dispatch_uid="product.purge_products_on_seller_setting",
+)
+def purge_products_on_seller_setting(sender, instance, **kwargs):
+    """The product pages of a store that is its products' manufacturer show
+    its legal identity (``product.safety``): purge them when it changes.
+
+    Only a store's own row, as ``page_config.signals`` does: a row in the
+    public schema is the platform's, which no storefront reads.
+    """
+    if kwargs.get("raw") or instance.name not in _SELLER_SETTINGS:
+        return
+    if db.connection.schema_name == get_public_schema_name():
+        return
+    invalidation.mark_surface_stale("products")

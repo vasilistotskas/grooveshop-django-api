@@ -323,7 +323,7 @@ class TestWhenASaleIsEarned:
         order.status = OrderStatus.RETURNED
         order.save()
         Order.objects.filter(pk=order.pk).update(
-            status_updated_at=_at(2026, 4, 20)
+            closed_unpaid_at=_at(2026, 4, 20)
         )
 
         rows = _by_month()

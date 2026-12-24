@@ -118,18 +118,8 @@ class ProductReview(
 
     @property
     def reviewer_label(self) -> str:
-        """The author as staff read them: first name and last initial.
-
-        Falls back to the username for an account with no name, never to
-        the email address: the label goes into the staff email and the
-        changelist, where an address is personal data nobody needs.
-        """
-        first = (self.user.first_name or "").strip()
-        last = (self.user.last_name or "").strip()
-        if not first and not last:
-            return self.user.username or ""
-        initial = f" {last[0]}." if last else ""
-        return f"{first}{initial}".strip()
+        """The author as staff read them (``UserAccount.staff_label``)."""
+        return self.user.staff_label
 
     def save(self, *args, **kwargs):
         update_fields = kwargs.get("update_fields")

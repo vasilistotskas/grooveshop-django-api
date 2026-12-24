@@ -20,6 +20,7 @@ from page_config.legal_guard import (
     served_locales,
 )
 from page_config.models import ContentPage
+from videos.serializers import EmbeddedVideosMixin
 
 
 @extend_schema_field(generate_schema_multi_lang(ContentPage))
@@ -92,7 +93,7 @@ class ContentPageSerializer(
         )
 
 
-class ContentPageDetailSerializer(ContentPageSerializer):
+class ContentPageDetailSerializer(EmbeddedVideosMixin, ContentPageSerializer):
     """The detail tier: every translated field, the body and the SEO
     copy included.
 
@@ -116,7 +117,11 @@ class ContentPageDetailSerializer(ContentPageSerializer):
     )
 
     class Meta(ContentPageSerializer.Meta):
-        fields = (*ContentPageSerializer.Meta.fields, "content_hashes")
+        fields = (
+            *ContentPageSerializer.Meta.fields,
+            "embedded_videos",
+            "content_hashes",
+        )
 
     def get_content_hashes(self, obj: ContentPage) -> dict[str, str] | None:
         if obj.slug not in CHECKOUT_CONSENT_SLUGS:

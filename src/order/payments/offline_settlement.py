@@ -93,7 +93,9 @@ class OfflineSettlementService:
             raise PaymentError(
                 _("This transfer reference is already recorded.")
             )
-        locked.mark_as_paid(payment_method=OFFLINE_TRANSFER_PROVIDER)
+        LedgerEntries.mark_paid(
+            locked, payment_method=OFFLINE_TRANSFER_PROVIDER
+        )
         OrderHistory.log_payment_update(
             order=locked,
             previous_value={"payment_status": previous},
@@ -144,8 +146,8 @@ class OfflineSettlementService:
         )
         if payment_status != PaymentStatus.PENDING:
             return False
-        order.mark_as_paid(payment_method=provider)
         LedgerEntries.record_cod_collection(
             order, amount=amount, provider=provider, reference=reference
         )
+        LedgerEntries.mark_paid(order, payment_method=provider)
         return True

@@ -29,6 +29,7 @@ from builder.serializers import (
     PublishedPageSerializer,
 )
 from core.api.serializers import ErrorResponseSerializer
+from videos.serializers import with_embedded_videos
 
 
 class PublishedIndexView(APIView):
@@ -43,18 +44,22 @@ class PublishedIndexView(APIView):
         parameters=[LOCALE_OPENAPI_PARAMETER],
         responses={200: PublishedIndexSerializer},
         description=(
-            "`{release, locale, theme, groups, pages}`: what every page "
+            "`{release, locale, theme, groups, pages, embeddedVideos}`: what every page "
             "needs and none owns. `theme` and `groups` are resolved like "
             "the page read's; `pages` lists every `page:` and `template:` "
             "document of the CURRENT release as `{key, kind, updatedAt}` "
             "(`key` is the suffix, `updatedAt` when its version was "
             "made). A store with no release answers `{release: 0, theme: "
-            "null, groups: {}, pages: []}`, not 404. Never reads a draft "
+            "null, groups: {}, pages: [], embeddedVideos: []}`, not 404. Never reads a draft "
             "and never calls the storefront."
         ),
     )
     def get(self, request: Request) -> Response:
-        return Response(published.published_index(requested_locale(request)))
+        return Response(
+            with_embedded_videos(
+                published.published_index(requested_locale(request))
+            )
+        )
 
 
 class PublishedPageView(APIView):
@@ -71,7 +76,8 @@ class PublishedPageView(APIView):
             404: OpenApiResponse(ErrorResponseSerializer),
         },
         description=(
-            "`{release, locale, theme, groups, page}`: the documents of "
+            "`{release, locale, theme, groups, page, embeddedVideos}`: the "
+            "documents of "
             "the CURRENT release resolved for the locale (overlay merged, "
             "disabled nodes dropped). `page` is the page of that key, else "
             "the template of that name. Never reads a draft and never "
@@ -83,4 +89,4 @@ class PublishedPageView(APIView):
         payload = published.published_page(page_key, requested_locale(request))
         if payload is None:
             raise NotFoundError(code="page_not_published")
-        return Response(payload)
+        return Response(with_embedded_videos(payload))

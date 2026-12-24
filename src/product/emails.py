@@ -24,6 +24,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 from djmoney.money import Money
 
+from core.utils.i18n import store_language
 from core.utils.tenant_urls import (
     get_tenant_api_base_url,
     get_tenant_frontend_url,
@@ -56,6 +57,16 @@ class PriceDrop:
 
     alert: ProductAlert
     new_price: float
+
+
+@dataclass(frozen=True, slots=True)
+class PendingReview:
+    """What the pending-review alert is about: the review, and its product's
+    name as it was queued. The subject carries the name, and a subject that
+    changed between a send and its retry would be a second delivery."""
+
+    review: ProductReview
+    product_name: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -182,17 +193,21 @@ def _sample_low_stock(env: RenderEnv) -> LowStock:
     )
 
 
-def _review_pending(review: ProductReview, env: RenderEnv) -> dict[str, Any]:
+def alert_product_name(product: Product) -> str:
+    """The name the staff alert carries, in the store's language."""
+    return product.safe_translation_getter(
+        "name", language_code=store_language(), any_language=True
+    ) or str(product.pk)
+
+
+def _review_pending(pending: PendingReview, env: RenderEnv) -> dict[str, Any]:
+    review = pending.review
     # parler fixes a row's language when it is loaded: state it here.
     review.set_current_language(env.language)
-    review.product.set_current_language(env.language)
     comment = review.safe_translation_getter("comment", any_language=True)
     return {
         "site": tenant_site_name(),
-        "product_name": review.product.safe_translation_getter(
-            "name", any_language=True
-        )
-        or str(review.product_id),
+        "product_name": pending.product_name,
         "stars": review.stars,
         "reviewer": review.reviewer_label,
         "comment": Truncator(comment or "").chars(REVIEW_ALERT_COMMENT_CHARS),
@@ -201,7 +216,7 @@ def _review_pending(review: ProductReview, env: RenderEnv) -> dict[str, Any]:
     }
 
 
-def _sample_review(env: RenderEnv) -> ProductReview:
+def _sample_review(env: RenderEnv) -> PendingReview:
     review = ProductReview(
         id=SAMPLE_REVIEW_ID,
         product=_sample_product(env, "Wireless headphones"),
@@ -212,7 +227,7 @@ def _sample_review(env: RenderEnv) -> ProductReview:
         review.set_current_language(code)
         review.comment = "Great sound, the battery lasts all week."
     review.set_current_language(env.language)
-    return review
+    return PendingReview(review, product_name="Wireless headphones")
 
 
 ALERTS_GATE = FeatureGate(

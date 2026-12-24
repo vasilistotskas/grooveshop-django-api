@@ -177,6 +177,9 @@ TENANT_APPS = [
     # Tells search engines through IndexNow which product and blog pages
     # changed (``docs/indexnow.md``)
     "indexnow",
+    # The YouTube videos the texts of the apps above embed
+    # (``docs/youtube-videos.md``)
+    "videos",
     # Per-tenant reference data
     "vat",
     "pay_way",

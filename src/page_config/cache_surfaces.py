@@ -51,8 +51,8 @@ SURFACES = (
         )
         + nuxt_functions("builderDataTargets")
         + (f"{NUXT_ROUTE_PREFIX}_:*",),
-        # The legal pages list the store's payment providers and carriers
-        # and, while the store sends them, describe its checkout reminders
+        # The legal pages list the store's payment providers, its carriers
+        # and YouTube once a text embeds a video, and, while the store sends them, describe its checkout reminders
         # (``page_config.legal_disclosures``), so a change to any of them,
         # an email switched on or off included, purges them too.
         invalidated_by=(
@@ -61,6 +61,7 @@ SURFACES = (
             "page_config.ContentPageTranslation",
             "pay_way.PayWay",
             "shipping.ShippingProvider",
+            "videos.EmbeddedVideo",
         ),
         icon="dashboard_customize",
         group="content",

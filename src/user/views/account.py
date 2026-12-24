@@ -590,12 +590,14 @@ class UserAccountViewSet(BaseModelViewSet):
 
         The most complete copy of a person's data the system makes, so
         nobody but its owner reads it: the viewset's check also lets store
-        staff through. Nothing in the address is a credential.
+        staff through. Staff are never the owner: their ids come from the
+        platform's accounts, so one can equal a customer's. Nothing in the
+        address is a credential.
         """
         user = self.get_object()
         export = (
             UserDataExport.objects.filter(user=user, pk=export_id).first()
-            if user.pk == request.user.pk
+            if user.pk == request.user.pk and not is_store_staff(request.user)
             else None
         )
         if export is None:
@@ -627,9 +629,11 @@ class UserAccountViewSet(BaseModelViewSet):
                 status=status.HTTP_403_FORBIDDEN,
             )
 
-        # Require recent reauthentication for the account owner.
-        # Staff acting on behalf of another user are exempt.
-        if request.user == user and _reauthentication_required(request, user):
+        # Require recent reauthentication for the account owner, who is the
+        # only non-staff caller past the check above. Staff are exempt.
+        if not is_store_staff(request.user) and _reauthentication_required(
+            request, user
+        ):
             return Response(
                 {
                     "detail": _("Re-authentication required."),

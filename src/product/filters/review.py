@@ -97,22 +97,6 @@ class ProductReviewFilter(
         field_name="product__active",
         help_text=_("Filter by product active status"),
     )
-    user_email = filters.CharFilter(
-        field_name="user__email",
-        lookup_expr="icontains",
-        help_text=_("Filter by user email (partial match)"),
-    )
-    user_first_name = filters.CharFilter(
-        field_name="user__first_name",
-        lookup_expr="icontains",
-        help_text=_("Filter by user first name (partial match)"),
-    )
-    user_last_name = filters.CharFilter(
-        field_name="user__last_name",
-        lookup_expr="icontains",
-        help_text=_("Filter by user last name (partial match)"),
-    )
-
     recent_days = DaysFilter(
         method="filter_recent_days",
         help_text=_("Filter reviews from the last N days"),

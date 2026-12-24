@@ -352,9 +352,16 @@ class TestCreditDocuments:
 
     def _refused_parcel(self, receipt, when):
         Order.objects.filter(pk=receipt.order_id).update(
-            payment_status=PaymentStatus.CANCELED, status_updated_at=when
+            payment_status=PaymentStatus.CANCELED, closed_unpaid_at=when
         )
         return {"reason": CreditReason.SETTLEMENT}
+
+    def _given_back_after_it_closed(self, receipt, when):
+        """The report took the whole sale back when the parcel came back;
+        the gift card, given back in May, is part of that."""
+        returned = self._gift_card(receipt, datetime(2026, 5, 2, tzinfo=UTC))
+        Order.objects.filter(pk=receipt.order_id).update(closed_unpaid_at=when)
+        return returned
 
     def _closed_refunded(self, receipt, when):
         Order.objects.filter(pk=receipt.order_id).update(
@@ -368,6 +375,7 @@ class TestCreditDocuments:
         "_gift_card",
         "_chargeback",
         "_refused_parcel",
+        "_given_back_after_it_closed",
         "_closed_refunded",
     )
 

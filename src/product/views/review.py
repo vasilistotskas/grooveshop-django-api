@@ -91,9 +91,6 @@ class ProductReviewViewSet(BaseModelViewSet):
     ordering = list(PRODUCT_REVIEW_ORDERING.default)
     search_fields = [
         "product__translations__name",
-        "user__email",
-        "user__first_name",
-        "user__last_name",
         "translations__comment",
     ]
     serializers_config = serializers_config

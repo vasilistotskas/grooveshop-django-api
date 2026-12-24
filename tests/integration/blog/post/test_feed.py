@@ -23,6 +23,7 @@ FEED_KEYS = {
     "uuid",
     "slug",
     "translations",
+    "embeddedVideos",
     "category",
     "mainImagePath",
     "publishedAt",

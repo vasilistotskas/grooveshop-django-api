@@ -34,8 +34,11 @@ order_refunded = Signal()
 # of the share), ``gift_card`` (``Money`` credited to cards), ``points``
 # (int restored), ``reason`` and ``previous_payment_status``. The order's
 # ``payment_status`` is already derived, so REFUNDED here means the whole
-# order is back: the receivers that follow a completed refund (the retail
-# settlement document, the reversal of the points it earned) act then.
+# of a paid order is back: the receivers that follow a completed refund (the
+# retail settlement document, the reversal of the points it earned) act then.
+# An order whose money was never collected stays PENDING or CANCELED
+# (``PaymentLedger.refund_status``), and its settlement document follows the
+# move to CANCELED.
 order_stored_value_returned = Signal()
 # Dispatched once per CHARGEBACK row recorded on the payment ledger
 # (``LedgerEntries.record_chargeback``): a lost dispute took ``amount``

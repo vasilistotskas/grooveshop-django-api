@@ -20,8 +20,11 @@ from rest_framework.relations import PrimaryKeyRelatedField
 from core.api.image_field import MainImageSizeMixin
 from core.api.schema import generate_schema_multi_lang
 from core.api.serializers import MeasurementSerializerField
+from core.api.url_field import WebURLField
+from core.utils.sanitize import has_visible_content
 from core.utils.serializers import TranslatedFieldExtended
 from loyalty.services import LoyaltyService, PointsRates
+from product import safety
 from product.enum.review import RateEnum
 from product.models.brand import Brand
 from product.models.category import ProductCategory
@@ -30,11 +33,35 @@ from product.serializers.product_attribute import ProductAttributeSerializer
 from promotion.enum import OfferKind
 from tenant.features import feature_on
 from vat.models import Vat
+from videos.serializers import EmbeddedVideosMixin
+
+#: The warnings a product page shows, per language: only its own payload
+#: carries them (``ProductSafetySerializer``).
+SAFETY_TRANSLATED_FIELDS = ("safety_information",)
+PRODUCT_TRANSLATED_FIELDS = tuple(
+    name
+    for name in Product._parler_meta.get_all_fields()
+    if name not in SAFETY_TRANSLATED_FIELDS
+)
 
 
-@extend_schema_field(generate_schema_multi_lang(Product))
+@extend_schema_field(
+    generate_schema_multi_lang(Product, fields=PRODUCT_TRANSLATED_FIELDS)
+)
 class TranslatedFieldsFieldExtend(TranslatedFieldExtended):
-    pass
+    """A product's translated texts, without its safety information, which
+    would otherwise be in every row that nests a product."""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            shared_model=Product,
+            serializer_class=create_translated_fields_serializer(
+                Product,
+                related_name="translations",
+                meta={"fields": list(PRODUCT_TRANSLATED_FIELDS)},
+            ),
+            **kwargs,
+        )
 
 
 # What a product card, the sitemap and the RSS feed read of a
@@ -167,6 +194,7 @@ class ProductMainImageSizeMixin(MainImageSizeMixin):
 
 
 class ProductCardSerializer(
+    EmbeddedVideosMixin,
     ProductMainImageSizeMixin,
     HiddenReviewsMixin,
     PotentialPointsMixin,
@@ -204,6 +232,7 @@ class ProductCardSerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "category",
             "brand_name",
@@ -233,6 +262,7 @@ class ProductCardSerializer(
 # shows ``prior_price`` and ``announced_discount_percent``; the markdown is
 # written through ``ProductWriteSerializer``.
 class ProductSerializer(
+    EmbeddedVideosMixin,
     ProductMainImageSizeMixin,
     HiddenReviewsMixin,
     PotentialPointsMixin,
@@ -240,7 +270,7 @@ class ProductSerializer(
     serializers.ModelSerializer[Product],
     EffectivePriceFieldsSerializer,
 ):
-    translations = TranslatedFieldsFieldExtend(shared_model=Product)
+    translations = TranslatedFieldsFieldExtend()
     # Read-only (every row carries it), declared with the column's own
     # range: a read-only ModelSerializer field drops its validators, and
     # with them the schema's minimum and maximum.
@@ -290,6 +320,7 @@ class ProductSerializer(
         fields = (
             "id",
             "translations",
+            "embedded_videos",
             "slug",
             "gtin",
             "mpn",
@@ -421,22 +452,96 @@ class ProductDetailSerializer(ProductSerializer):
         )
 
 
+@extend_schema_field(
+    generate_schema_multi_lang(Product, fields=SAFETY_TRANSLATED_FIELDS)
+)
+class SafetyTranslationsField(TranslatedFieldExtended):
+    """Only the languages whose text shows something: an emptied editor
+    field stores ``<p></p>``."""
+
+    def to_representation(self, value):
+        return {
+            language: fields
+            for language, fields in super().to_representation(value).items()
+            if has_visible_content(fields["safety_information"])
+        }
+
+
+class SafetyContactSerializer(serializers.Serializer):
+    """Who makes the product or answers for it in the European Union.
+
+    A member is null when it is not known. Lines of the postal address are
+    separated by a line break.
+    """
+
+    name = serializers.CharField(read_only=True, allow_null=True)
+    postal_address = serializers.CharField(read_only=True, allow_null=True)
+    # Not an ``EmailField``: a store that is the manufacturer shows its
+    # ``INVOICE_SELLER_EMAIL``, which is saved unchecked, and a consumer
+    # that validates the format would refuse the whole product.
+    email = serializers.CharField(read_only=True, allow_null=True)
+    website = WebURLField(read_only=True, allow_null=True)
+
+
+class ProductSafetySerializer(serializers.Serializer):
+    """What Regulation (EU) 2023/988 art. 19 asks an offer to show.
+
+    The product's manufacturer (its own, else its brand's), the responsible
+    person when the manufacturer is outside the European Union, and the
+    warnings and safety information in each language they are written in.
+    """
+
+    manufacturer = SafetyContactSerializer(read_only=True, allow_null=True)
+    responsible_person = SafetyContactSerializer(
+        read_only=True, allow_null=True
+    )
+    translations = SafetyTranslationsField(
+        read_only=True,
+        shared_model=Product,
+        serializer_class=create_translated_fields_serializer(
+            Product,
+            related_name="translations",
+            meta={"fields": list(SAFETY_TRANSLATED_FIELDS)},
+        ),
+    )
+
+
 class ProductRetrieveSerializer(ProductDetailSerializer):
     """The product page's own payload.
 
     ``ProductDetailSerializer`` is also nested in list payloads
     (favourites), where the distribution query would run once per row,
-    so the extra field lives on this single-object subclass.
+    so the extra fields live on this single-object subclass.
     """
 
     rating_distribution = serializers.SerializerMethodField()
+    product_safety = serializers.SerializerMethodField()
 
     class Meta(ProductDetailSerializer.Meta):
-        fields = (*ProductDetailSerializer.Meta.fields, "rating_distribution")
+        fields = (
+            *ProductDetailSerializer.Meta.fields,
+            "rating_distribution",
+            "product_safety",
+        )
         read_only_fields = (
             *ProductDetailSerializer.Meta.read_only_fields,
             "rating_distribution",
+            "product_safety",
         )
+
+    @extend_schema_field(ProductSafetySerializer(allow_null=True))
+    def get_product_safety(self, obj: Product) -> dict[str, Any] | None:
+        """``null`` when there is nothing at all to show."""
+        manufacturer = obj.effective_manufacturer
+        data = ProductSafetySerializer(
+            {
+                "manufacturer": safety.manufacturer_contact(manufacturer),
+                "responsible_person": safety.responsible_contact(manufacturer),
+                "translations": obj.translations,
+            },
+            context=self.context,
+        ).data
+        return data if any(data.values()) else None
 
     @extend_schema_field(RatingDistributionSerializer(many=True))
     def get_rating_distribution(self, obj: Product) -> list[dict[str, int]]:
@@ -483,7 +588,7 @@ class ProductWriteSerializer(
     weight = MeasurementSerializerField(
         measurement=Weight, required=False, allow_null=True
     )
-    translations = TranslatedFieldsFieldExtend(shared_model=Product)
+    translations = TranslatedFieldsFieldExtend()
 
     def validate(self, attrs):
         attrs = super().validate(attrs)

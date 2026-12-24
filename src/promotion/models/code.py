@@ -1,9 +1,32 @@
 from django.contrib.postgres.indexes import BTreeIndex
+from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
 from core.models import TimeStampMixinModel
+from promotion.managers.code import PromotionCodeManager
+
+
+def end_with_account(collector, field, sub_objs, using):
+    """``on_delete`` of ``PromotionCode.assigned_to``: a personal code ends
+    with its account, however the account is deleted.
+
+    The delete that takes the owner away (``is_personal``) switches the code
+    off and marks it (``owner_deleted``) in the same transaction. The row
+    stays: redemptions name it.
+    """
+    # The owner last: emptying the column the updates are filtered by.
+    for name, value in (("is_active", False), ("owner_deleted", True)):
+        collector.add_field_update(
+            field.model._meta.get_field(name), value, sub_objs
+        )
+    collector.add_field_update(field, None, sub_objs)
+
+
+# Like Django's ``SET_NULL``: the collector hands over an unevaluated
+# queryset and the updates run in the database.
+end_with_account.lazy_sub_objs = True
 
 
 class PromotionCode(TimeStampMixinModel):
@@ -34,7 +57,7 @@ class PromotionCode(TimeStampMixinModel):
         related_name="assigned_promotion_codes",
         null=True,
         blank=True,
-        on_delete=models.SET_NULL,
+        on_delete=end_with_account,
         help_text=_(
             "When set, only this customer can redeem the code (personal coupon)"
         ),
@@ -50,6 +73,18 @@ class PromotionCode(TimeStampMixinModel):
         ),
     )
     is_active = models.BooleanField(_("Active"), default=True)
+    owner_deleted = models.BooleanField(
+        _("Owner account deleted"),
+        default=False,
+        db_default=False,
+        editable=False,
+        help_text=_(
+            "The customer this code was assigned to deleted their account. "
+            "Assign it again before you switch it on."
+        ),
+    )
+
+    objects: PromotionCodeManager = PromotionCodeManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Promotion Code")
@@ -68,6 +103,22 @@ class PromotionCode(TimeStampMixinModel):
     def is_personal(self) -> bool:
         """Whether the code is reserved for one customer (id or email)."""
         return self.assigned_to_id is not None or bool(self.assigned_to_email)
+
+    def clean(self):
+        super().clean()
+        if self.is_active and self.owner_deleted and not self.is_personal:
+            raise ValidationError(
+                {
+                    "is_active": ValidationError(
+                        _(
+                            "The customer this code was assigned to deleted "
+                            "their account. Assign it again before you switch "
+                            "it on."
+                        ),
+                        code="owner_deleted",
+                    )
+                }
+            )
 
     def save(self, *args, **kwargs):
         self.code = self.code.strip().upper()

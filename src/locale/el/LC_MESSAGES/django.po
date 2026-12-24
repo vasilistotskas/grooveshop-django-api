@@ -39,6 +39,14 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d ενεργά"
 
 #, python-format
+msgid "%(address)s is itself redirected, to %(final)s. Lead there instead."
+msgstr "Η διεύθυνση %(address)s έχει κι αυτή ανακατεύθυνση, προς %(final)s. Οδηγήστε απευθείας εκεί."
+
+#, python-format
+msgid "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+msgstr "Η διεύθυνση %(address)s ανακατευθύνεται με περισσότερα από ένα βήματα. Οδηγήστε προς %(next)s."
+
+#, python-format
 msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 msgstr "Το %(address)s αποκλείστηκε στο μεταξύ, οπότε δεν στάλθηκε δοκιμή. Η πλατφόρμα έχει ενημερωθεί."
 
@@ -173,6 +181,10 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d νομικές σελίδες σημάνθηκαν ως ελεγμένες."
 
 #, python-format
+msgid "%(count)d more lines are wrong."
+msgstr "Άλλες %(count)d γραμμές είναι λανθασμένες."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
@@ -273,6 +285,30 @@ msgstr "Ενεργοποιήθηκαν %(count)d προσφορές."
 #, python-format
 msgid "%(count)d promotions deactivated."
 msgstr "Απενεργοποιήθηκαν %(count)d προσφορές."
+
+#, python-format
+msgid "%(count)d redirect added."
+msgid_plural "%(count)d redirects added."
+msgstr[0] "Προστέθηκε %(count)d ανακατεύθυνση."
+msgstr[1] "Προστέθηκαν %(count)d ανακατευθύνσεις."
+
+#, python-format
+msgid "%(count)d redirect switched off."
+msgid_plural "%(count)d redirects switched off."
+msgstr[0] "Απενεργοποιήθηκε %(count)d ανακατεύθυνση."
+msgstr[1] "Απενεργοποιήθηκαν %(count)d ανακατευθύνσεις."
+
+#, python-format
+msgid "%(count)d redirect switched on."
+msgid_plural "%(count)d redirects switched on."
+msgstr[0] "Ενεργοποιήθηκε %(count)d ανακατεύθυνση."
+msgstr[1] "Ενεργοποιήθηκαν %(count)d ανακατευθύνσεις."
+
+#, python-format
+msgid "%(count)d redirect that led to this old address now leads to the new one."
+msgid_plural "%(count)d redirects that led to these old addresses now lead to the new ones."
+msgstr[0] "%(count)d ανακατεύθυνση που οδηγούσε σε αυτή την παλιά διεύθυνση οδηγεί πλέον στη νέα."
+msgstr[1] "%(count)d ανακατευθύνσεις που οδηγούσαν σε αυτές τις παλιές διευθύνσεις οδηγούν πλέον στις νέες."
 
 #, python-format
 msgid "%(count)d region"
@@ -674,6 +710,22 @@ msgid "%(seen)d/%(total)d seen (%(rate).0f%%)"
 msgstr "%(seen)d/%(total)d ορατά (%(rate).0f%%)"
 
 #, python-format
+msgid "%(source)s already leads here and cannot follow: %(reason)s"
+msgstr "Η διεύθυνση %(source)s οδηγεί ήδη εδώ και δεν μπορεί να ακολουθήσει: %(reason)s"
+
+#, python-format
+msgid "%(source)s is already redirected. Edit it in the list."
+msgstr "Η διεύθυνση %(source)s έχει ήδη ανακατεύθυνση. Επεξεργαστείτε τη στη λίστα."
+
+#, python-format
+msgid "%(source)s would send visitors round in a loop."
+msgstr "Η ανακατεύθυνση από %(source)s θα έστελνε τους επισκέπτες σε κύκλο."
+
+#, python-format
+msgid "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+msgstr "Τότε η διεύθυνση %(source)s θα έστελνε τους επισκέπτες σε κύκλο. Αλλάξτε ή απενεργοποιήστε πρώτα την ανακατεύθυνση από %(source)s."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 
@@ -1010,6 +1062,12 @@ msgstr "Ένα δέμα που δημιουργήθηκε μετά την ακύ
 msgid "A password was set on your account"
 msgstr "Ορίστηκε κωδικός πρόσβασης στον λογαριασμό σας"
 
+msgid "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
+msgstr "Μια διαδρομή όπως /product/blue-shoes, ή ολόκληρη διεύθυνση σε ένα από τα domains του καταστήματός σας. Τα κεφαλαία και η κάθετος στο τέλος δεν παίζουν ρόλο. Ισχύει μόνο εκεί όπου το κατάστημα θα έδειχνε «δεν βρέθηκε»."
+
+msgid "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+msgstr "Μια διαδρομή του καταστήματός σας, όπως /products/12/blue-shoes. Τη λίστα των ενεργών ανακατευθύνσεων μπορεί να τη δει οποιοσδήποτε, οπότε μην οδηγείτε σε σελίδα που πρέπει να μείνει ιδιωτική."
+
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "Μια πληρωμή για αυτή την παραγγελία ελήφθη και επιβεβαιώνεται. Μην πληρώσετε ξανά."
 
@@ -1140,6 +1198,10 @@ msgstr "Απαιτείται μεταφορέας για παράδοση σε l
 
 msgid "A signed-in session is required."
 msgstr "Απαιτείται συνδεδεμένη συνεδρία."
+
+#, python-format
+msgid "A store can have at most %(limit)d redirects."
+msgstr "Ένα κατάστημα μπορεί να έχει το πολύ %(limit)d ανακατευθύνσεις."
 
 #, python-format
 msgid "A store can have at most %(limit)s open preview links."
@@ -1869,6 +1931,10 @@ msgstr "Υιοθετήθηκε από αποστολή"
 msgid "Adopted by shipment"
 msgstr "Υιοθετήθηκε από την αποστολή"
 
+msgctxt "blog post level"
+msgid "Advanced"
+msgstr "Προχωρημένο"
+
 msgid "Affordable (€20-€50)"
 msgstr "Προσιτό (€20-€50)"
 
@@ -2029,6 +2095,9 @@ msgstr "Μια διεύθυνση IP δεν είναι domain καταστήμα
 msgid "An account's cart is kept until you place your order, empty it or delete the account."
 msgstr "Το καλάθι ενός λογαριασμού τηρείται μέχρι να παραγγείλετε, να το αδειάσετε ή να διαγράψετε τον λογαριασμό."
 
+msgid "An address cannot contain spaces or backslashes."
+msgstr "Μια διεύθυνση δεν μπορεί να περιέχει κενά ή ανάστροφες καθέτους."
+
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "Μια κινούμενη εικόνα δεν μπορεί να αλλάξει μέγεθος ούτε να χάσει την τοποθεσία της. Ανεβάστε μια μικρότερη ή μια στατική εικόνα."
 
@@ -2067,6 +2136,9 @@ msgstr "Το αναγνωριστικό μιας προβολής δημιουρ
 
 msgid "An item chosen is not on this order or has nothing left to withdraw from."
 msgstr "Ένα προϊόν που επιλέξατε δεν ανήκει στην παραγγελία ή δεν έχει απομείνει ποσότητα για υπαναχώρηση."
+
+msgid "An old address is matched without what follows '?' or '#'. Leave that part out."
+msgstr "Η παλιά διεύθυνση ταιριάζεται χωρίς ό,τι ακολουθεί το «?» ή το «#». Αφαιρέστε αυτό το τμήμα."
 
 msgid "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
 msgstr "Ένα αδιαφανές αποτύπωμα του τι θα περιέχει η παραγγελία: οι γραμμές, οι προωθητικές ενέργειες και η αποστολή με το σημείο παραλαβής της, όχι ο τρόπος πληρωμής. Null μέχρι να επιλεγεί αποστολή. Στείλτε το πίσω ως ``expectedCartDigest`` κατά τη δημιουργία της παραγγελίας: η παραγγελία δημιουργείται μόνο αν το καλάθι της είναι ακόμη αυτό."
@@ -2692,6 +2764,9 @@ msgstr "Μεταφράσεις άρθρου"
 
 msgid "Blog Posts"
 msgstr "Άρθρα Blog"
+
+msgid "Blog Series"
+msgstr "Σειρές Blog"
 
 msgid "Blog Tag"
 msgstr "Ετικέτα Blog"
@@ -3563,8 +3638,8 @@ msgstr "Μόνο όσα άλλαξαν"
 msgid "Changelog"
 msgstr "Ιστορικό αλλαγών"
 
-msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
-msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, κατηγορία, ετικέτες ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται. Ένα άρθρο που είναι δημοσιευμένο ή προγραμματισμένο απορρίπτεται (post_is_published): ένας άνθρωπος το επεξεργάζεται στο διαχειριστικό."
+msgid "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgstr "Αλλάζει ένα πρόχειρο άρθρο blog: κείμενα, κατηγορία, ετικέτες, επίπεδο ή εικόνα εξωφύλλου. Αλλάζει μόνο ό,τι δίνεται. Ένα άρθρο που είναι δημοσιευμένο ή προγραμματισμένο απορρίπτεται (post_is_published): ένας άνθρωπος το επεξεργάζεται στο διαχειριστικό."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Δεν αλλάζει τίποτα: ανακατευθύνει στη σελίδα του καταστήματος όπου ο παραλήπτης επιβεβαιώνει την απεγγραφή με ένα κουμπί."
@@ -4376,8 +4451,8 @@ msgstr "Δημιουργήθηκε από (προσωπικό)"
 msgid "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 msgstr "Δημιουργεί τώρα ένα δέμα BOX NOW για αυτή την αποστολή. Ένα ακυρωμένο δέμα επαναφέρεται και δημιουργείται νέο."
 
-msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
-msgstr "Δημιουργεί ένα άρθρο blog ως πρόχειρο: τα κείμενά του ανά γλώσσα και προαιρετικά κατηγορία, ετικέτες και εικόνα εξωφύλλου από τη βιβλιοθήκη πολυμέσων. Το πρόχειρο δεν είναι ορατό στους αγοραστές. Ένας άνθρωπος το δημοσιεύει στο διαχειριστικό, οπότε αυτή η ενέργεια δεν μπορεί ποτέ να δημοσιεύσει. Κάλεσέ την μία φορά ανά άρθρο."
+msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags, a level and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgstr "Δημιουργεί ένα άρθρο blog ως πρόχειρο: τα κείμενά του ανά γλώσσα και προαιρετικά κατηγορία, ετικέτες, επίπεδο και εικόνα εξωφύλλου από τη βιβλιοθήκη πολυμέσων. Το πρόχειρο δεν είναι ορατό στους αγοραστές. Ένας άνθρωπος το δημοσιεύει στο διαχειριστικό, οπότε αυτή η ενέργεια δεν μπορεί ποτέ να δημοσιεύσει. Κάλεσέ την μία φορά ανά άρθρο."
 
 msgid "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
 msgstr "Δημιουργεί τώρα ένα voucher ACS για αυτή την αποστολή. Ένα ακυρωμένο voucher επαναφέρεται και εκδίδεται νέο."
@@ -5231,6 +5306,10 @@ msgstr "Οι εμπορικοί όροι κάθε καταστήματος κα�
 msgid "Earn"
 msgstr "Κέρδος"
 
+msgctxt "blog post level"
+msgid "Easy"
+msgstr "Εύκολο"
+
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Επεξεργαστείτε απευθείας το «Locker External ID» για να παρακάμψετε το locker σε δοκιμές stage (π.χ. ορίστε το σε «4» σύμφωνα με τις οδηγίες stage της BoxNow)."
 
@@ -5445,6 +5524,9 @@ msgstr "Αγγλικά"
 
 msgid "Enhanced performance and faster loading times"
 msgstr "Καλύτερη απόδοση και πιο γρήγορους χρόνους φόρτωσης"
+
+msgid "Enter a path starting with '/', or a full address on one of your store's own domains."
+msgstr "Δώστε μια διαδρομή που αρχίζει με «/», ή ολόκληρη διεύθυνση σε ένα από τα domains του καταστήματός σας."
 
 msgid "Enter a phone number, using digits and + ( ) - only."
 msgstr "Εισαγάγετε αριθμό τηλεφώνου, χρησιμοποιώντας μόνο ψηφία και + ( ) -."
@@ -8190,6 +8272,9 @@ msgstr "Πώς σας φάνηκε η παραγγελία σας;"
 msgid "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 msgstr "Πόσο απέχει αυτό το καλάθι από τα δωρεάν μεταφορικά, με τον φθηνότερο δρόμο: το όριο δωρεάν μεταφορικών μιας μεταφορικής ή μια προσφορά δωρεάν μεταφορικών, κρινόμενο με τους κανόνες με τους οποίους το checkout τιμολογεί τα μεταφορικά. Το ένα ποσό που δείχνεται για τα δωρεάν μεταφορικά· οι εγγραφές του promotionNearMiss με freeShipping είναι δρόμοι που έχει ήδη σταθμίσει. Null όταν το καλάθι δεν έχει κανέναν δρόμο προς δωρεάν μεταφορικά."
 
+msgid "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
+msgstr "Πόσο δύσκολο είναι το άρθρο: 1 εύκολο, 2 μέτριο, 3 προχωρημένο."
+
 msgid "How it was paid back"
 msgstr "Πώς επιστράφηκαν τα χρήματα"
 
@@ -9182,6 +9267,14 @@ msgid "Limits"
 msgstr "Όρια"
 
 #, python-format
+msgid "Line %(line)d has the same old address."
+msgstr "Η γραμμή %(line)d έχει την ίδια παλιά διεύθυνση."
+
+#, python-format
+msgid "Line %(line)d: %(why)s"
+msgstr "Γραμμή %(line)d: %(why)s"
+
+#, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
 msgstr "Γραμμή %(line)d: αναμενόταν 'sku;καθαρή_τιμή', βρέθηκε %(text)r."
 
@@ -9843,6 +9936,10 @@ msgstr "Αρχεία πολυμέσων"
 msgid "Medium"
 msgstr "Μέτριο"
 
+msgctxt "blog post level"
+msgid "Medium"
+msgstr "Μέτριο"
+
 msgid "Medium (100-500 chars)"
 msgstr "Μεσαίο (100-500 χαρακτήρες)"
 
@@ -10249,6 +10346,9 @@ msgstr "Νέα Κατάσταση"
 
 msgid "New Value"
 msgstr "Νέα τιμή"
+
+msgid "New address"
+msgstr "Νέα διεύθυνση"
 
 msgid "New and improved user interface"
 msgstr "Νέα και βελτιωμένη διεπαφή χρήστη"
@@ -10906,6 +11006,9 @@ msgstr "Κλειστό: %(reason)s"
 msgid "Office"
 msgstr "Γραφείο"
 
+msgid "Old address"
+msgstr "Παλιά διεύθυνση"
+
 msgid "On"
 msgstr "Ενεργό"
 
@@ -10934,6 +11037,9 @@ msgstr "Ένα αίτημα voucher που ήταν σε αναμονή στέλ
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "Ένα από τα αρχεία δεν είναι πλέον διαθέσιμο. Επισυνάψτε το ξανά."
+
+msgid "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
+msgstr "Μία ανά γραμμή: η παλιά διεύθυνση, ένα κενό, η νέα. Τίποτα δεν αποθηκεύεται όσο υπάρχει λανθασμένη γραμμή."
 
 msgid "One product per line: sku;net price (VAT-exclusive). Comma also works as separator and as decimal mark. Existing rows for this group are updated in place."
 msgstr "Ένα προϊόν ανά γραμμή: sku;καθαρή τιμή (προ ΦΠΑ). Το κόμμα λειτουργεί επίσης ως διαχωριστικό και ως υποδιαστολή. Οι υπάρχουσες γραμμές αυτής της ομάδας ενημερώνονται."
@@ -11524,6 +11630,9 @@ msgstr "Τα email παραγγελίας μπορούν να εμφανίσου
 msgid "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
 msgstr "Παραγγελία σε κατάσταση {status} δεν μπορεί να ακυρωθεί. Μόνο παραγγελίες σε κατάσταση PENDING ή PROCESSING μπορούν να ακυρωθούν."
 
+msgid "Order in the series"
+msgstr "Θέση στη σειρά"
+
 msgid "Order item"
 msgstr "Είδος παραγγελίας"
 
@@ -11692,6 +11801,9 @@ msgstr "Ιδιοκτήτης"
 
 msgid "Owner Email"
 msgstr "Email Ιδιοκτήτη"
+
+msgid "Owner account deleted"
+msgstr "Ο λογαριασμός του κατόχου διαγράφηκε"
 
 msgid "Owner address hash"
 msgstr "Κατακερματισμός διεύθυνσης ιδιοκτήτη"
@@ -11930,6 +12042,12 @@ msgstr "Ληξιπρόθεσμο"
 
 msgid "Past due / no term"
 msgstr "Ληξιπρόθεσμα / χωρίς περίοδο"
+
+msgid "Paste many"
+msgstr "Μαζική επικόλληση"
+
+msgid "Paste many redirects"
+msgstr "Μαζική επικόλληση ανακατευθύνσεων"
 
 msgid "Paste one product per line as sku;net price. Rows are created or updated for THIS group only."
 msgstr "Επικόλλησε ένα προϊόν ανά γραμμή ως sku;καθαρή τιμή. Οι γραμμές δημιουργούνται ή ενημερώνονται μόνο για ΑΥΤΗ την ομάδα."
@@ -12230,6 +12348,12 @@ msgstr "Περίοδοι"
 
 msgid "Periods follow your store's timezone."
 msgstr "Οι περίοδοι ακολουθούν τη ζώνη ώρας του καταστήματός σας."
+
+msgid "Permanent"
+msgstr "Μόνιμη"
+
+msgid "Permanent (301) tells search engines the page moved for good. Switch off for a temporary move (302)."
+msgstr "Η μόνιμη (301) λέει στις μηχανές αναζήτησης ότι η σελίδα μεταφέρθηκε οριστικά. Απενεργοποιήστε τη για προσωρινή μεταφορά (302)."
 
 msgid "Permanently destroy tenant + drop schema"
 msgstr "Οριστική διαγραφή καταστήματος + κατάργηση schema"
@@ -12576,6 +12700,9 @@ msgstr "Οι αρχές των ταχυδρομικών κωδικών που κ
 
 msgid "Posts"
 msgstr "Άρθρα"
+
+msgid "Posts in this series"
+msgstr "Άρθρα της σειράς"
 
 msgid "Preferred language for emails and UI messages."
 msgstr "Προτιμώμενη γλώσσα για emails και μηνύματα διεπαφής."
@@ -13552,6 +13679,12 @@ msgstr "Επιστροφή των πόντων που εξαργυρώθηκαν
 msgid "Redemptions"
 msgstr "Εξαργυρώσεις"
 
+msgid "Redirect"
+msgstr "Ανακατεύθυνση"
+
+msgid "Redirects"
+msgstr "Ανακατευθύνσεις"
+
 msgid "Reduced Rate"
 msgstr "Μειωμένος συντελεστής"
 
@@ -13888,6 +14021,9 @@ msgstr "Αφαίρεση από καλάθι"
 
 msgid "Remove the applied coupon code from the cart"
 msgstr "Αφαίρεση του εφαρμοσμένου κωδικού κουπονιού από το καλάθι"
+
+msgid "Remove the level"
+msgstr "Αφαίρεση επιπέδου"
 
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Να αφαιρεθεί η διατύπωση του καταστήματος και να επανέλθει το αρχικό κείμενο;"
@@ -15060,6 +15196,9 @@ msgstr "Διαδοχικό αναγνωριστικό στη μορφή ``INV-{Y
 msgid "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
 msgstr "Αύξων αριθμός της μορφής ``RET-{YEAR}-{NNNNNN}``."
 
+msgid "Series"
+msgstr "Σειρά"
+
 msgid "Series and number of that credit invoice."
 msgstr "Σειρά και αριθμός αυτού του πιστωτικού τιμολογίου."
 
@@ -15104,6 +15243,15 @@ msgstr "Ορίζεται από το agent gateway για παραγγελία �
 
 msgid "Set by the agent gateway: the id of its checkout. A checkout places one order: a repeat with the same id is answered with the order it placed, and creates nothing."
 msgstr "Ορίζεται από το agent gateway: το αναγνωριστικό της ολοκλήρωσης αγοράς του. Μια ολοκλήρωση αγοράς δημιουργεί μία παραγγελία: μια επανάληψη με το ίδιο αναγνωριστικό απαντάται με την παραγγελία που δημιούργησε και δεν δημιουργεί τίποτα."
+
+msgid "Set level: Advanced"
+msgstr "Επίπεδο: Προχωρημένο"
+
+msgid "Set level: Easy"
+msgstr "Επίπεδο: Εύκολο"
+
+msgid "Set level: Medium"
+msgstr "Επίπεδο: Μέτριο"
 
 msgid "Set on a refund or a chargeback: the charge it took money from."
 msgstr "Ορίζεται σε επιστροφή ή chargeback: η χρέωση από την οποία αφαιρέθηκαν χρήματα."
@@ -16657,6 +16805,13 @@ msgstr "Η επιβεβαίωση της υπαναχώρησης που απα�
 msgid "The address a guest agreed to be reminded at."
 msgstr "Η διεύθυνση στην οποία ο επισκέπτης συμφώνησε να λάβει υπενθύμιση."
 
+msgid "The address has a '%' that is not part of a valid code."
+msgstr "Η διεύθυνση έχει ένα «%» που δεν ανήκει σε έγκυρο κωδικό."
+
+#, python-format
+msgid "The address is longer than %(limit)d characters."
+msgstr "Η διεύθυνση ξεπερνά τους %(limit)d χαρακτήρες."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "Η διεύθυνση που δόθηκε στη φόρμα newsletter. Είναι ο παραλήπτης μιας εγγραφής επισκέπτη· η εγγραφή ενός λογαριασμού αποστέλλεται στη διεύθυνση του λογαριασμού."
 
@@ -16837,6 +16992,9 @@ msgstr "Ο πελάτης κράτησε το προϊόν"
 msgid "The customer paid more than the order is for: refund it"
 msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: επιστρέψτε τα"
 
+msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
+msgstr "Ο πελάτης στον οποίο είχε ανατεθεί ο κωδικός διέγραψε τον λογαριασμό του. Αναθέστε τον ξανά πριν τον ενεργοποιήσετε."
+
 msgid "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 msgstr "Ο πελάτης ενημερώθηκε ότι έγινε επιστροφή: επιστρέψτε του τα χρήματα με άλλον τρόπο ή επαναλάβετε την επιστροφή όταν αρθεί η αιτία. Η πίστωση δωροκάρτας και οι πόντοι που αποδεσμεύτηκαν γι' αυτήν παραμένουν."
 
@@ -17002,6 +17160,9 @@ msgstr "Ο επισκέπτης αφαίρεσε τη σημείωση από τ
 msgid "The hold in the store's admin"
 msgstr "Ο αποκλεισμός στο admin του καταστήματος"
 
+msgid "The home page always exists, so it cannot be redirected."
+msgstr "Η αρχική σελίδα υπάρχει πάντα, οπότε δεν μπορεί να ανακατευθυνθεί."
+
 msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 msgstr "Οι ώρες της τελευταίας υπενθύμισης που στάλθηκε σε αυτή την ακολουθία. Σημειώνονται πριν σταλεί το email."
 
@@ -17127,6 +17288,10 @@ msgstr "Η νομική υποχρέωση στην οποία βασίζετα�
 msgid "The legal page's slug."
 msgstr "Το slug της νομικής σελίδας."
 
+#, python-format
+msgid "The level changed on %(count)d posts."
+msgstr "Το επίπεδο άλλαξε σε %(count)d άρθρα."
+
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "Η γραμμή από την οποία προήλθε μια γραμμή προϊόντων· κενό σε κάθε άλλη περίπτωση."
 
@@ -17149,6 +17314,9 @@ msgstr "Ο σύνδεσμος λήγει στις %(expires)s. Μετά από �
 msgid "The link search is not valid."
 msgstr "Η αναζήτηση συνδέσμων δεν είναι έγκυρη."
 
+msgid "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
+msgstr "Η λίστα των ανακατευθύνσεων του καταστήματος που κρατά το storefront. Καθαρίζεται από μόνη της όταν μια ανακατεύθυνση αποθηκεύεται ή διαγράφεται."
+
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "Το μέγεθος θυρίδας locker στο οποίο χωράει το καλάθι (1 μικρό, 2 μεσαίο, 3 μεγάλο) σε μια επιλογή παραλαβής BOX NOW· null αλλού και όταν το καλάθι δεν χωράει σε κανένα. Στείλτε το ως ``compartmentSize`` για να δείτε τα lockers που δέχονται αυτό το καλάθι."
 
@@ -17157,6 +17325,9 @@ msgstr "Ο κωδικός BOX NOW του locker, ακριβώς."
 
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email):"
+
+msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
+msgstr "Ο μικρότερος αριθμός είναι το πρώτο μέρος. Ένα άρθρο που μπαίνει σε σειρά πηγαίνει τελευταίο. Η σειρά αλλάζει σύροντας τα άρθρα στη σελίδα της σειράς."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει δωρεάν. Null όταν καμία δεν το κάνει ποτέ."
@@ -17200,6 +17371,10 @@ msgstr "Τα περισσότερα tokens (σταλμένα και ληφθέν
 
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "Η ένδειξη διακίνησης με την οποία στάλθηκε η απόδειξη στο myDATA: ημερομηνία αποστολής, διεύθυνση φόρτωσης και παράδοσης, και τα αγαθά που διακινούνται με τις ποσότητές τους. Κενή για απόδειξη χωρίς ένδειξη (παραγγελία που δεν διακινείται μέσω μεταφορέα)."
+
+#, python-format
+msgid "The new address of %(source)s would be too long."
+msgstr "Η νέα διεύθυνση της %(source)s θα ήταν υπερβολικά μεγάλη."
 
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "Τα πιο πρόσφατα δημοσιευμένα άρθρα με ολόκληρο το κείμενό τους, σε μία απάντηση, για το RSS feed του καταστήματος."
@@ -17329,6 +17504,9 @@ msgstr "Το μέρος του discountTotal που φέρει αυτή η γρ�
 
 msgid "The part of the source's money that moved but that the receipt had no room to credit; set on one row of the source."
 msgstr "Το μέρος των χρημάτων της πηγής που κινήθηκε αλλά που η απόδειξη δεν είχε περιθώριο να πιστώσει· ορίζεται σε μία γραμμή της πηγής."
+
+msgid "The parts of this series or their order changed after you opened the page. Reload it and try again."
+msgstr "Τα άρθρα αυτής της σειράς ή η σειρά τους άλλαξαν αφού ανοίξατε τη σελίδα. Φορτώστε την ξανά και δοκιμάστε πάλι."
 
 msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "Το κλειδί της μεθόδου πληρωμής, όπως στο endpoint των μεθόδων πληρωμής."
@@ -17678,6 +17856,9 @@ msgstr "Ο επιλεγμένος μεταφορέας δεν είναι δια�
 
 msgid "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
 msgstr "Το κλειδί αποστολής της δικής σας ομάδας Resend, περιορισμένο στο επαληθευμένο domain. Μυστικό. Χρησιμοποιείται μόνο όσο το From Email είναι επαληθευμένο· ένα κατάστημα χωρίς δικό του domain στέλνει μέσω της ομάδας της πλατφόρμας. ΔΕΝ υπάρχει εναλλακτική από την πλατφόρμα για κατάστημα με επαληθευμένο domain: αν είναι κενό, τα email του δεν στέλνονται."
+
+msgid "The series the post is part of, with its place in it and the parts before and after it. Null for a post outside a series."
+msgstr "Η σειρά στην οποία ανήκει το άρθρο, με τη θέση του σε αυτή και το προηγούμενο και επόμενο μέρος. Null για άρθρο εκτός σειράς."
 
 msgid "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 msgstr "Η αποστολή της οποίας το αίτημα voucher επέστρεψε αυτό το voucher αφού είχε αποθηκευτεί άλλο ή είχε διευθετηθεί ο έλεγχος, όταν η ACS δεν το διέγραψε."
@@ -18920,6 +19101,9 @@ msgstr "Ετικέτα χωρίς όνομα"
 
 msgid "Unnamed product"
 msgstr "Προϊόν χωρίς όνομα"
+
+msgid "Unnamed series"
+msgstr "Σειρά χωρίς όνομα"
 
 msgid "Unnamed tag"
 msgstr "Ετικέτα χωρίς όνομα"
@@ -20312,6 +20496,9 @@ msgstr "Γράψτε κριτική"
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Σύνταξη και επεξεργασία άρθρων του blog· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει μέχρι να την επιβεβαιώσετε στο διαχειριστικό του καταστήματος"
 
+msgid "Write the old address, a space, and the new one."
+msgstr "Γράψτε την παλιά διεύθυνση, ένα κενό και τη νέα."
+
 msgid "Write what you checked at ACS."
 msgstr "Γράψτε τι ελέγξατε στην ACS."
 
@@ -21533,6 +21720,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
 #~ msgstr "Έχει ήδη αποθηκευτεί ένα κλειδί. Αφήστε το κενό για να το διατηρήσετε, επικολλήστε νέο κλειδί για αντικατάσταση ή επιλέξτε Εκκαθάριση αποθηκευμένου κλειδιού API AI παρακάτω."
+
+#~ msgid "A path of your store, like /products/12/blue-shoes."
+#~ msgstr "Μια διαδρομή του καταστήματός σας, όπως /products/12/blue-shoes."
 
 #~ msgid "A publication is scheduled."
 #~ msgstr "Υπάρχει προγραμματισμένη δημοσίευση."
@@ -23329,10 +23519,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "View All"
 #~ msgstr "Προβολή όλων"
-
-#, python-format
-#~ msgid "View count increased by 100 for %(count)d posts."
-#~ msgstr "Ο μετρητής προβολών αυξήθηκε κατά 100 για %(count)d άρθρα."
 
 #~ msgid "Vision Content"
 #~ msgstr "Περιεχόμενο «Όραμα»"

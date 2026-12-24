@@ -4,7 +4,9 @@ import uuid
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
+from devtools.factories import ModelFactory
 from product.models.product import ProductImage
 
 available_languages = [
@@ -29,7 +31,7 @@ def get_or_create_product():
         return product_factory_class.create()
 
 
-class ProductImageTranslationFactory(factory.django.DjangoModelFactory):
+class ProductImageTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     alt_text = factory.Faker("sentence")
     master = factory.SubFactory("product.factories.image.ProductImageFactory")
@@ -39,7 +41,7 @@ class ProductImageTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class ProductImageFactory(factory.django.DjangoModelFactory):
+class ProductImageFactory(ModelFactory[ProductImage]):
     product = factory.LazyFunction(get_or_create_product)
     image = factory.django.ImageField(
         filename=factory.LazyFunction(generate_unique_filename),

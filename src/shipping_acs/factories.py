@@ -18,7 +18,7 @@ from shipping_acs.models import (
 )
 
 
-class AcsStationFactory(CustomDjangoModelFactory):
+class AcsStationFactory(CustomDjangoModelFactory[AcsStation]):
     """Factory for AcsStation cache rows."""
 
     auto_translations = False
@@ -41,7 +41,7 @@ class AcsStationFactory(CustomDjangoModelFactory):
         skip_postgeneration_save = True
 
 
-class AcsPickupListFactory(CustomDjangoModelFactory):
+class AcsPickupListFactory(CustomDjangoModelFactory[AcsPickupList]):
     """Factory for AcsPickupList rows (daily manifest)."""
 
     auto_translations = False
@@ -57,7 +57,7 @@ class AcsPickupListFactory(CustomDjangoModelFactory):
         skip_postgeneration_save = True
 
 
-class AcsShipmentFactory(CustomDjangoModelFactory):
+class AcsShipmentFactory(CustomDjangoModelFactory[AcsShipment]):
     """Factory for AcsShipment — one per Order."""
 
     auto_translations = False
@@ -96,7 +96,7 @@ class AcsShipmentFactory(CustomDjangoModelFactory):
         )
 
 
-class AcsTrackingEventFactory(CustomDjangoModelFactory):
+class AcsTrackingEventFactory(CustomDjangoModelFactory[AcsTrackingEvent]):
     """Factory for AcsTrackingEvent rows."""
 
     auto_translations = False

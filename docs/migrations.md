@@ -137,8 +137,32 @@ The Argo CD PreSync hook (`prepare-helm/templates/job.yaml` in the
 infrastructure repository) runs `migrate_schemas` BEFORE the new image
 rolls. Until the last old backend and Celery pod exits, the previous
 release queries the migrated schema — from the moment each schema's
-migrations commit, through the rest of the hook and the rollout. The
-Django ORM names every column in its SELECT and INSERT, so:
+migrations commit, through the rest of the hook and the rollout.
+
+`manage.py prepare_release`
+(`src/core/management/commands/prepare_release.py`) starts Django once and
+runs the hook's commands in order, each as `manage.py` would run it alone.
+The hook calls it once its job template does; until then it runs the same
+commands one by one.
+
+| Step | Command | When it fails |
+|---|---|---|
+| 0 | `migration_preflight` | the deploy stops |
+| 1 | `migrate_schemas` | the deploy stops |
+| 2 | `check_store_settings` | the deploy stops |
+| 3 | `collectstatic --noinput` | the deploy stops |
+| 4 | `meilisearch_apply_settings --all-tenants` | said, and the deploy goes on |
+| 5 | `backfill_recommendation_slots` | said, and the deploy goes on |
+| 6 | `mark_migrations_may_serve` | the deploy stops |
+
+Each step prints `[prepare] step N/6: <command>`, and a failed one names
+itself. A step that stops the deploy ends the run with that command's own
+error and exit status; the Job then runs the whole command again. Between
+steps the database sessions are closed and the connection returns to the
+`public` schema, so no step inherits another's session settings, locks or
+active schema. The system checks run once, before step 0.
+
+The Django ORM names every column in its SELECT and INSERT, so:
 
 - **a column or table that disappears** breaks the old code
   (`RemoveField`, `DeleteModel`, `RenameField`, `RenameModel`,

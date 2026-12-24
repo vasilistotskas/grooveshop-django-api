@@ -5,6 +5,7 @@ from django.apps import apps
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ImproperlyConfigured
 
+from devtools.factories import ModelFactory
 from tag.models.tagged_item import TaggedItem
 
 _factory_cache = {}
@@ -61,7 +62,7 @@ def get_or_create_tag():
     )
 
 
-class TaggedItemFactory(factory.django.DjangoModelFactory):
+class TaggedItemFactory(ModelFactory[TaggedItem]):
     tag = factory.LazyFunction(get_or_create_tag)
 
     class Meta:

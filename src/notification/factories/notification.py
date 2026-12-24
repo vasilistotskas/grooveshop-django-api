@@ -1,7 +1,9 @@
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
+from devtools.factories import ModelFactory
 from notification.enum import NotificationKindEnum
 from notification.models.notification import Notification
 
@@ -10,7 +12,7 @@ available_languages = [
 ]
 
 
-class NotificationTranslationFactory(factory.django.DjangoModelFactory):
+class NotificationTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     title = factory.Faker(
         "random_element",
@@ -71,7 +73,7 @@ class NotificationTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class NotificationFactory(factory.django.DjangoModelFactory):
+class NotificationFactory(ModelFactory[Notification]):
     link = factory.Sequence(lambda n: f"/account/orders/{n}")
     kind = factory.Iterator(NotificationKindEnum, getter=lambda c: c.value)
 

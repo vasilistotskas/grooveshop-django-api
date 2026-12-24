@@ -15,7 +15,7 @@ def _greek_vat(n: int) -> str:
     return base + str(total % 11 % 10)
 
 
-class CustomerGroupFactory(CustomDjangoModelFactory):
+class CustomerGroupFactory(CustomDjangoModelFactory[CustomerGroup]):
     name = factory.Sequence(lambda n: f"Wholesale {n}")
     discount_percent = Decimal("10.00")
     is_active = True
@@ -25,7 +25,7 @@ class CustomerGroupFactory(CustomDjangoModelFactory):
         django_get_or_create = ("name",)
 
 
-class BusinessProfileFactory(CustomDjangoModelFactory):
+class BusinessProfileFactory(CustomDjangoModelFactory[BusinessProfile]):
     user = factory.SubFactory("user.factories.account.UserAccountFactory")
     status = BusinessProfileStatus.PENDING
     company_name = factory.Sequence(lambda n: f"Company {n} IKE")
@@ -44,7 +44,7 @@ class BusinessProfileFactory(CustomDjangoModelFactory):
         )
 
 
-class PriceListItemFactory(CustomDjangoModelFactory):
+class PriceListItemFactory(CustomDjangoModelFactory[PriceListItem]):
     group = factory.SubFactory(CustomerGroupFactory)
     product = factory.SubFactory("product.factories.product.ProductFactory")
     net_price = Money("10.00", "EUR")

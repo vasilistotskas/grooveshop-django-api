@@ -16,7 +16,7 @@ every write path (the admin, DRF, a shell, a command), in this order:
    other lost markup raises `unsupported_markup`, plus `unsupported_embed`
    for unsupported video embeds). `BlogPostTranslation.body` alone also
    carries the placement rules (`src/blog/validators.py`) and the editor
-   button (`src/blog/admin.py`), refusing a nested marker
+   button (`src/blog/admin/body.py`), refusing a nested marker
    (`slot_marker_nested`), more than one marker (`slot_marker_repeated`), or
    a top-level marker without visible content on both sides
    (`slot_marker_edge`).

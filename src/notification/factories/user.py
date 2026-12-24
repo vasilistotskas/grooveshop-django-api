@@ -5,6 +5,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
+from devtools.factories import ModelFactory
 from notification import signals
 from notification.models.user import NotificationUser
 
@@ -39,7 +40,7 @@ def get_or_create_notification():
 
 
 @factory.django.mute_signals(signals.post_save)
-class NotificationUserFactory(factory.django.DjangoModelFactory):
+class NotificationUserFactory(ModelFactory[NotificationUser]):
     user = factory.LazyFunction(get_or_create_user)
     notification = factory.LazyFunction(get_or_create_notification)
     seen = factory.Faker("boolean")

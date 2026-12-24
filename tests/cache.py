@@ -28,6 +28,16 @@ class WorkerScopedCache(CustomCache):
     """
 
     def clear(self) -> None:
+        self._delete_own_keys()
+
+    def clear_keeping_settings(self) -> None:
+        """``clear()``, but the store settings stay cached: after a miss
+        django-extra-settings writes every setting back one by one, which a
+        test that clears between hundreds of requests cannot afford. For a
+        test that writes no setting between those requests."""
+        self._delete_own_keys(keep=b"extra_settings_")
+
+    def _delete_own_keys(self, keep: bytes | None = None) -> None:
         client = self._cache.get_client(None, write=True)
         # ``tenant.cache.make_tenant_key`` puts the ACTIVE SCHEMA in
         # front of every key (``{schema}:{prefix}:{version}:{key}``), so
@@ -38,6 +48,7 @@ class WorkerScopedCache(CustomCache):
             key
             for pattern in patterns
             for key in client.scan_iter(match=pattern, count=1000)
+            if keep is None or keep not in key
         ]
         if keys:
             client.delete(*keys)

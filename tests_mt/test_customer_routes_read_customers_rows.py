@@ -36,6 +36,7 @@ from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from loyalty.factories.transaction import PointsTransactionFactory
 from loyalty.models import ReferralCode
 from notification.factories import NotificationFactory, NotificationUserFactory
+from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.stock_reservation import StockReservation
@@ -201,7 +202,12 @@ def _seed():
         user=customer, email=customer.email, verified=True, primary=True
     )
     UserAddressFactory(
-        id=ROW, uuid=ROW_UUID, user=customer, title=MARK, street=MARK
+        id=ROW,
+        uuid=ROW_UUID,
+        user=customer,
+        title=MARK,
+        street=MARK,
+        is_main=False,
     )
     product = ProductFactory(id=ROW, num_images=0, num_reviews=0)
     order = OrderFactory(
@@ -210,6 +216,10 @@ def _seed():
         user=customer,
         first_name=MARK,
         num_order_items=0,
+        # Fixed where a write depends on it: a random state could leave a
+        # route nothing to change, and so nothing to tell apart.
+        status=OrderStatus.PENDING,
+        payment_status=PaymentStatus.PENDING,
     )
     OrderItemFactory(id=ROW, order=order, product=product)
     ProductFavouriteFactory(id=ROW, user=customer, product=product)
@@ -222,11 +232,14 @@ def _seed():
     )
     cart = CartFactory(id=ROW, user=customer, num_cart_items=0)
     CartItemFactory(id=ROW, cart=cart, product=product)
-    NotificationUserFactory(
-        id=ROW,
-        user=customer,
-        notification=NotificationFactory(id=ROW),
-    )
+    # One unseen and one seen, for each way of marking them.
+    for number, seen in ((ROW, False), (ROW + 1, True)):
+        NotificationUserFactory(
+            id=number,
+            user=customer,
+            seen=seen,
+            notification=NotificationFactory(id=number),
+        )
     PointsTransactionFactory(id=ROW, user=customer, description=MARK)
     ReferralCode.objects.create(id=ROW, user=customer, code=MARK)
     GiftCardFactory(id=ROW, issued_to=customer)
@@ -413,9 +426,11 @@ def _steady(value):
 
 
 def _call(client, method, url, headers, before):
-    """Make one call and undo it: its status, its body and what it changed."""
-    cache.clear()
+    """Make one call and undo it: whether it ran signed out, and its answer
+    (status, body and what it changed)."""
+    cache.clear_keeping_settings()
     savepoint = transaction.savepoint_create()
+    response = None
     try:
         arguments = {"headers": headers}
         if method != "get":
@@ -435,28 +450,34 @@ def _call(client, method, url, headers, before):
         except DatabaseError:
             # A failed query aborted the transaction: nothing to read.
             after = before
+        # Without an answer to read it from, the call counts as signed in.
+        request = getattr(response, "wsgi_request", None)
+        signed_out = not getattr(
+            getattr(request, "user", None), "is_authenticated", True
+        )
     finally:
         transaction.savepoint_rollback(savepoint)
-    return status, body, _changes(before, after)
+    return signed_out, (status, body, _changes(before, after))
 
 
-# Every kind of platform identity, and both ways it signs in for the least and
-# the most privileged; the admin and the owner stand between them.
+def _touches_the_customer(answer):
+    _status, body, (written, added) = answer
+    return bool(written or added) or MARK in json.dumps(body)
+
+
+# The rule reads no role (``tests/unit/tenant/test_staff_surface.py``), so the
+# least and the most privileged stand for them all, by both ways of signing in.
+@pytest.mark.parametrize("credential", ["session", "token"])
 @pytest.mark.parametrize(
-    ("kind", "credential"),
-    [
-        (TenantMembershipRole.STAFF.value, "session"),
-        (TenantMembershipRole.STAFF.value, "token"),
-        (TenantMembershipRole.ADMIN.value, "session"),
-        (TenantMembershipRole.OWNER.value, "token"),
-        ("superuser", "session"),
-        ("superuser", "token"),
-    ],
+    "kind", [TenantMembershipRole.STAFF.value, "superuser"]
 )
 def test_no_route_takes_a_platform_identity_for_a_customer(
-    mt_tenant, monkeypatch, kind, credential
+    mt_tenant, monkeypatch, settings, kind, credential
 ):
     monkeypatch.setattr(APIView, "check_throttles", lambda *args: None)
+    # Which routes answer whom does not turn on allauth's session list, and
+    # writing it is a fifth of the walk.
+    settings.USERSESSIONS_TRACK_ACTIVITY = False
     with schema_context(mt_tenant.schema_name):
         _seed()
     _switch_everything_on(mt_tenant)
@@ -484,10 +505,14 @@ def test_no_route_takes_a_platform_identity_for_a_customer(
     before = _snapshot()
     apart = []
     for method, url in routes:
-        first, second = (
-            _call(callers[number][0], method, url, callers[number][1], before)
-            for number in (ROW, OTHER)
-        )
+        client, headers = callers[ROW]
+        signed_out, first = _call(client, method, url, headers, before)
+        # A call that ran signed out never saw which account made it: one
+        # that also touched nothing of the customer's needs no second.
+        if signed_out and not _touches_the_customer(first):
+            continue
+        client, headers = callers[OTHER]
+        _, second = _call(client, method, url, headers, before)
         if first != second:
             apart.append((method, url, first, second))
 
@@ -518,7 +543,8 @@ def test_the_customer_reads_what_the_routes_hold(mt_tenant, monkeypatch):
         url
         for method, url in routes
         if method == "get"
-        and MARK in json.dumps(_call(client, method, url, headers, before)[1])
+        and MARK
+        in json.dumps(_call(client, method, url, headers, before)[1][1])
     }
 
     assert {

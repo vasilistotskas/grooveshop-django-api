@@ -160,9 +160,11 @@ that declares nothing takes no platform identity, so a new route starts closed.
 Inside a declared action, what means "mine" (the caller's cart, "I liked it")
 answers none for a platform identity (`tenant.membership.owns_rows_here`).
 
-`force_authenticate` skips the authenticators, so only a test with a real
-session or token sees this rule.
-`tests_mt/test_customer_routes_read_customers_rows.py` calls every API route.
+`tests/` cannot see this rule: it runs on the public schema, where the rule is
+off, and `force_authenticate` skips the authenticators. Only a real session or
+token on a store shows it. `tests_mt/test_customer_routes_read_customers_rows.py`
+calls every API route so, and pins the views and actions a platform identity
+signs in on: opening or closing one changes that list.
 
 ### Token model: subclass `knox.models.AbstractAuthToken`
 

@@ -1,10 +1,11 @@
 """A store's customer routes read only customers' own rows.
 
-A platform identity owns no rows on a store. Every API route is called by each
-kind of platform identity twice, as two accounts that differ in their number
-alone: both must get the same answer and change the same rows. Where staff read
-or change any customer's rows, the two are alike by themselves; a route that
-takes ``request.user`` for the owner of rows tells them apart.
+A platform identity owns no rows on a store. Every API route is called twice by
+a platform identity, as two accounts that differ in their number alone: both
+must get the same answer and change the same rows. Where staff read or change
+any customer's rows, the two are alike by themselves; a route that takes
+``request.user`` for the owner of rows tells them apart. The views and actions
+that sign one in are pinned (``OPEN``), so a right lost shows too.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 from knox.models import AuthToken
+from rest_framework.authentication import SessionAuthentication
 from rest_framework.views import APIView
 
 from b2b.factories import BusinessProfileFactory
@@ -40,10 +42,12 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.stock_reservation import StockReservation
+from product.enum.review import ReviewStatus
 from product.factories.favourite import ProductFavouriteFactory
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
 from product.models.alert import ProductAlert, ProductAlertKind
+from tenant.api_tokens import PlatformStaffTokenAuthentication
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
@@ -130,6 +134,123 @@ PLAIN_VIEWS = {
     "rosetta.views.translate_text",
 }
 
+#: Every view and action a platform identity signs in on: the reviewed list. A
+#: ``+`` marks a ``GET`` whose answer to a superuser holds a row of the seeded
+#: customer. A surface opened or closed, and a read staff lose, change it.
+OPEN = {
+    "AcsCancelView": "post",
+    "AcsLabelView": "get",
+    "AcsPickupListIssueView": "post",
+    "AcsPickupListManifestView": "get",
+    "AcsTrackingView": "get",
+    "AssetDetailView": "delete get patch put",
+    "AssetImportView": "post",
+    "AssetListView": "get post",
+    "AssistantView": "get",
+    "AttributeValueViewSet": "create destroy partial_update update",
+    "AttributeViewSet": "create destroy partial_update update",
+    "BlogAuthorViewSet": (
+        "create destroy list+ partial_update posts retrieve update"
+    ),
+    "BlogCategoryViewSet": (
+        "ancestors children create descendants destroy list partial_update "
+        "posts reorder retrieve siblings tree update"
+    ),
+    "BlogCommentViewSet": (
+        "destroy list+ partial_update post+ replies retrieve+ thread+ update"
+    ),
+    "BlogPostViewSet": (
+        "comments+ create destroy featured+ feed+ list+ partial_update "
+        "popular+ related_posts retrieve+ trending+ update"
+    ),
+    "BlogTagViewSet": "create destroy partial_update update",
+    "BoxNowCancelView": "post",
+    "BoxNowLabelView": "get",
+    "BrainReviewsView": "get",
+    "BrainSearchView": "get",
+    "BrandGuideHistoryDetailView": "get",
+    "BrandGuideHistoryListView": "get",
+    "BrandGuideRestoreView": "post",
+    "BrandGuideView": "get put",
+    "CartItemViewSet": "list+",
+    "CartViewSet": "list+",
+    "CatalogueView": "get",
+    "CheckpointView": "post",
+    "ContentPageViewSet": "create destroy list partial_update retrieve update",
+    "CountryViewSet": "create destroy partial_update update",
+    "DiscardView": "post",
+    "DocumentListView": "get",
+    "DocumentView": "delete get",
+    "DraftView": "put",
+    "FeaturesView": "get",
+    "LinkLabelsView": "get",
+    "LinkSearchView": "get",
+    "NotificationUserViewSet": "destroy list+ retrieve+",
+    "OrderItemViewSet": "list+ restock retrieve+",
+    "OrderViewSet": (
+        "add_tracking cancel create_checkout_session destroy invoice "
+        "invoice_download list+ partial_update payment_status retrieve+ "
+        "retrieve_by_uuid+ shipment_cancel shipment_label specimen_download "
+        "update update_status"
+    ),
+    "PayWayViewSet": "create destroy list partial_update retrieve update",
+    "PresenceView": "delete post",
+    "PreviewLinkListView": "get post",
+    "PreviewLinkView": "delete",
+    "PreviewResolveView": "post",
+    "ProductAlertViewSet": "destroy list+ retrieve+",
+    "ProductCategoryImageViewSet": (
+        "bulk_update create destroy partial_update update"
+    ),
+    "ProductCategoryViewSet": (
+        "all create destroy list partial_update retrieve update"
+    ),
+    "ProductFavouriteViewSet": (
+        "destroy list+ partial_update product+ retrieve+ update"
+    ),
+    "ProductImageViewSet": "create destroy partial_update update",
+    "ProductReviewViewSet": (
+        "destroy list+ partial_update product+ retrieve+ update"
+    ),
+    "ProductViewSet": (
+        "create destroy feed+ images list+ partial_update price_history "
+        "retrieve+ reviews+ tags update variants+"
+    ),
+    "PublishCheckView": "post",
+    "PublishVersionView": "post",
+    "PublishView": "post",
+    "RegionViewSet": "create destroy partial_update update",
+    "ReleaseListView": "get",
+    "RestoreView": "post",
+    "RollbackView": "post",
+    "ScheduleAcknowledgeView": "post",
+    "ScheduleListView": "get post",
+    "ScheduleView": "delete get patch",
+    "ShippingProviderListView": "get",
+    "SpectacularAPIView": "get",
+    "SpectacularRedocView": "get",
+    "SpectacularSwaggerView": "get",
+    "StaffResolvedMediaView": "get",
+    "StaffSessionView": "delete get+",
+    "SubscriptionTopicViewSet": (
+        "create destroy list+ partial_update retrieve+ update"
+    ),
+    "TagViewSet": "create destroy partial_update update",
+    "TaggedItemViewSet": "create destroy partial_update update",
+    "UserAccountViewSet": (
+        "addresses+ blog_post_comments+ change_username data_exports+ "
+        "delete_account favourite_products+ liked_blog_posts+ list+ "
+        "notifications+ orders+ partial_update product_reviews+ "
+        "request_data_export retrieve+ update"
+    ),
+    "VersionListView": "get",
+    "VersionView": "get",
+    "WhatsNewSummaryView": "get",
+    "get_setting_by_key": "get",
+    "list_settings": "get",
+    "search_analytics": "get",
+}
+
 BODY = {
     "amount": 1,
     "code": MARK,
@@ -209,7 +330,9 @@ def _seed():
         street=MARK,
         is_main=False,
     )
-    product = ProductFactory(id=ROW, num_images=0, num_reviews=0)
+    product = ProductFactory(
+        id=ROW, num_images=0, num_reviews=0, active=True, stock=10
+    )
     order = OrderFactory(
         id=ROW,
         uuid=ROW_UUID,
@@ -223,7 +346,10 @@ def _seed():
     )
     OrderItemFactory(id=ROW, order=order, product=product)
     ProductFavouriteFactory(id=ROW, user=customer, product=product)
-    ProductReviewFactory(id=ROW, user=customer, product=product)
+    # Waiting, like the comment below: only its author and staff see it.
+    ProductReviewFactory(
+        id=ROW, user=customer, product=product, status=ReviewStatus.NEW
+    )
     ProductAlert.objects.create(
         id=ROW, kind=ProductAlertKind.RESTOCK, product=product, user=customer
     )
@@ -246,7 +372,11 @@ def _seed():
     GiftCardPurchaseFactory(id=ROW, buyer=customer)
     BusinessProfileFactory(id=ROW, user=customer, company_name=MARK)
     post = BlogPostFactory(
-        id=ROW, num_tags=0, num_comments=0, is_published=True
+        id=ROW,
+        num_tags=0,
+        num_comments=0,
+        is_published=True,
+        featured=True,
     )
     comment = BlogCommentFactory(
         id=ROW, user=customer, post=post, approved=False
@@ -317,8 +447,9 @@ def _value(name, converter):
 
 
 def _routes():
-    """``(method, url)`` of every API route, and the plain views."""
-    calls, plain = [], set()
+    """``(method, url, "View.action", credentials)`` of every API route, and the
+    plain views. ``credentials`` are the ways of signing in the view reads."""
+    calls, plain, views = [], set(), {}
 
     def walk(patterns, prefix=""):
         for pattern in patterns:
@@ -351,8 +482,30 @@ def _routes():
                 path,
             )
             assert not set("^$()?<") & set(url), f"cannot call {path}"
+            actions = getattr(view, "actions", None) or {}
+            authenticators = getattr(view, "initkwargs", {}).get(
+                "authentication_classes", cls.authentication_classes
+            )
+            credentials = frozenset(
+                credential
+                for credential, reader in (
+                    ("session", SessionAuthentication),
+                    ("token", PlatformStaffTokenAuthentication),
+                )
+                if any(issubclass(one, reader) for one in authenticators)
+            )
+            assert views.setdefault(cls.__name__, cls) is cls, (
+                f"two views named {cls.__name__}"
+            )
             calls.extend(
-                (method, url) for method in methods if method != "head"
+                (
+                    method,
+                    url,
+                    f"{cls.__name__}.{actions.get(method, method)}",
+                    credentials,
+                )
+                for method in methods
+                if method != "head"
             )
 
     walk(get_resolver().url_patterns)
@@ -438,26 +591,29 @@ def _call(client, method, url, headers, before):
         try:
             response = getattr(client, method)(url, **arguments)
             status = response.status_code
+            body = holds = None
             if response.get("Content-Type", "").startswith("application/json"):
-                body = _steady(json.loads(response.content))
-            else:
-                body = None
+                text = response.content.decode()
+                # Every seeded row is numbered ``ROW`` or says ``MARK``.
+                holds = status == 200 and (MARK in text or str(ROW) in text)
+                body = _steady(json.loads(text))
         except DatabaseError:
-            status, body = 500, None
+            status, body, holds = 500, None, None
         connection.set_tenant(client.tenant)
         try:
             after = _snapshot()
         except DatabaseError:
             # A failed query aborted the transaction: nothing to read.
             after = before
-        # Without an answer to read it from, the call counts as signed in.
+        # No user on the request: a middleware answered before anyone signed
+        # in. No answer at all: the call counts as signed in.
         request = getattr(response, "wsgi_request", None)
-        signed_out = not getattr(
-            getattr(request, "user", None), "is_authenticated", True
+        signed_out = response is not None and not getattr(
+            getattr(request, "user", None), "is_authenticated", False
         )
     finally:
         transaction.savepoint_rollback(savepoint)
-    return signed_out, (status, body, _changes(before, after))
+    return signed_out, holds, (status, body, _changes(before, after))
 
 
 def _touches_the_customer(answer):
@@ -466,10 +622,14 @@ def _touches_the_customer(answer):
 
 
 # The rule reads no role (``tests/unit/tenant/test_staff_surface.py``), so the
-# least and the most privileged stand for them all, by both ways of signing in.
-@pytest.mark.parametrize("credential", ["session", "token"])
+# most privileged by both ways of signing in, and the least by token.
 @pytest.mark.parametrize(
-    "kind", [TenantMembershipRole.STAFF.value, "superuser"]
+    ("kind", "credential"),
+    [
+        ("superuser", "session"),
+        ("superuser", "token"),
+        (TenantMembershipRole.STAFF.value, "token"),
+    ],
 )
 def test_no_route_takes_a_platform_identity_for_a_customer(
     mt_tenant, monkeypatch, settings, kind, credential
@@ -504,23 +664,43 @@ def test_no_route_takes_a_platform_identity_for_a_customer(
     # Every call is undone, so each one starts from these rows.
     before = _snapshot()
     apart = []
-    for method, url in routes:
+    opened = {}
+    for method, url, pair, _credentials in routes:
         client, headers = callers[ROW]
-        signed_out, first = _call(client, method, url, headers, before)
+        signed_out, holds, first = _call(client, method, url, headers, before)
+        if not signed_out:
+            shows = method == "get" and bool(holds)
+            opened[pair] = opened.get(pair, False) or shows
         # A call that ran signed out never saw which account made it: one
         # that also touched nothing of the customer's needs no second.
         if signed_out and not _touches_the_customer(first):
             continue
         client, headers = callers[OTHER]
-        _, second = _call(client, method, url, headers, before)
+        _, _, second = _call(client, method, url, headers, before)
         if first != second:
             apart.append((method, url, first, second))
-
     assert not apart, [
         (method, url, first[0], second[0], first[2], second[2])
         for method, url, first, second in apart
     ]
     assert len(routes) > 250
+
+    read_by_this = {pair for _, _, pair, ways in routes if credential in ways}
+    listed = {
+        f"{view}.{action.rstrip('+')}": action.endswith("+")
+        for view, actions in OPEN.items()
+        for action in actions.split()
+    }
+    expected = {
+        pair: shows for pair, shows in listed.items() if pair in read_by_this
+    }
+    assert sorted(opened) == sorted(expected)
+    # A superuser may read everything, so a ``+`` that stops answering with the
+    # customer's row is a right staff lost.
+    if kind == "superuser":
+        assert {p for p, shows in opened.items() if shows} == {
+            p for p, shows in expected.items() if shows
+        }
 
 
 def test_the_customer_reads_what_the_routes_hold(mt_tenant, monkeypatch):
@@ -541,10 +721,10 @@ def test_the_customer_reads_what_the_routes_hold(mt_tenant, monkeypatch):
     before = _snapshot()
     read = {
         url
-        for method, url in routes
+        for method, url, _, _ in routes
         if method == "get"
         and MARK
-        in json.dumps(_call(client, method, url, headers, before)[1][1])
+        in json.dumps(_call(client, method, url, headers, before)[2][1])
     }
 
     assert {

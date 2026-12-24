@@ -60,6 +60,7 @@ from core.cart_id import (
     hash_cart_token,
 )
 from core.client_ip import client_ip_or_peer
+from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +136,9 @@ def _principal(
             raise _CredentialsRefused from exc
     if user is None or not user.is_authenticated:
         return None
-    return f"u:{user.pk}"
+    # Staff and customers are numbered apart, and so are their keys.
+    prefix = "p" if getattr(user, PLATFORM_IDENTITY_ATTR, False) else "u"
+    return f"{prefix}:{user.pk}"
 
 
 def _scope_id(request: HttpRequest, principal: str | None) -> str:

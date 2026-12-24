@@ -270,10 +270,12 @@ def outside_staff_surface(request: Any, user: Any) -> bool:
         user, PLATFORM_IDENTITY_ATTR, False
     ):
         return False
-    view = (request.parser_context or {}).get("view")
+    view = request.parser_context.get("view")
     if view is None:
         return True
-    action = getattr(view, "action", None) or request.method.lower()
+    # HEAD reads what GET reads; a view without actions is named by method.
+    method = "get" if request.method == "HEAD" else request.method.lower()
+    action = getattr(view, "action", None) or method
     if action in getattr(view, "staff_actions", ()):
         return False
     return not any(

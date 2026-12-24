@@ -309,7 +309,6 @@ class UserAccountViewSet(BaseModelViewSet):
             "retrieve",
             "update",
             "partial_update",
-            "destroy",
             "favourite_products",
             "orders",
             "product_reviews",

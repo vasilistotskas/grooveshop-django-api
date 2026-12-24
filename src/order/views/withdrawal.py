@@ -124,7 +124,6 @@ def _statements():
     ),
 )
 class OrderWithdrawalViewSet(BaseModelViewSet):
-    staff_actions = frozenset({"eligibility_for_order", "list_for_order"})
     queryset = OrderWithdrawal.objects.all()
     serializers_config = serializers_config
     # An order has a handful of statements at most: a plain array.

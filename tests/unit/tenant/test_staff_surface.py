@@ -31,6 +31,13 @@ class _Mixed(APIView):
     staff_actions = frozenset({"list"})
 
 
+class _MixedFunction(APIView):
+    """A view without actions, declared by its method."""
+
+    permission_classes = [AllowAny]
+    staff_actions = frozenset({"get"})
+
+
 def _request(view_class, action=None) -> Request:
     view = view_class()
     view.action = action
@@ -72,6 +79,25 @@ def test_a_platform_identity_signs_in_on_staff_surfaces_only(kind):
 
     assert on_the_platform == [False, False, False, False]
     assert on_the_store == [True, False, False, True]
+
+
+@pytest.mark.django_db
+def test_head_reads_what_get_reads():
+    tenant = store_tenant("staff_surfaces_head")
+    user = store_staff(tenant)
+    view = _MixedFunction()
+    request = Request(
+        RequestFactory().head("/api/v1/product"),
+        parser_context={"view": view},
+    )
+
+    previous = bind_store_tenant(tenant)
+    try:
+        outside = outside_staff_surface(request, user)
+    finally:
+        unbind_store_tenant(previous)
+
+    assert outside is False
 
 
 @pytest.mark.django_db

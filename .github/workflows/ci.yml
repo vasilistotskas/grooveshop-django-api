@@ -673,12 +673,14 @@ jobs:
     needs: [changes, tested-in-pr]
     if: needs.changes.outputs.code == 'true' && needs.tested-in-pr.outputs.tested != 'true'
     runs-on: ubuntu-latest
-    # Nearly all of the lane is the migration replays that build its
-    # schemas: public, then the stores ``webside``, ``mt_smoke`` and
-    # ``mt_smoke_b``, about 160 s each on a runner, against one minute
-    # for the 251 tests (three pull_request runs of 2026-11-10: 10 to 13
-    # minutes in pytest, 8 of them before the first test). That cost
-    # grows with every migration, and splitting the lane into jobs would
+    # Most of the lane is the migration replays that build its schemas:
+    # public, then the stores ``webside``, ``mt_smoke`` and
+    # ``mt_smoke_b``, about 160 s each on a runner. The tests take a few
+    # minutes more, much of them in the two that replay migrations again
+    # (provisioning, the staging anonymiser) and in the walk of every API
+    # route (``test_customer_routes_read_customers_rows.py``). The
+    # replays' cost grows with every migration, and splitting the lane
+    # into jobs would
     # not cut it, since each job would build the schemas again. So
     # ``tests_mt/conftest.py`` builds the three store schemas at the
     # same time, one process each. 25 leaves room for slower runners.
@@ -768,8 +770,8 @@ jobs:
         run: uv run python manage.py compilemessages --ignore=.venv
 
       - name: Run MT lane
-        # Serial (-n 0): the tests take a minute, and every xdist worker
-        # would build its own database with all four schemas again.
+        # Serial (-n 0): every xdist worker would build its own database
+        # with all four schemas again, which costs more than the tests.
         run: uv run pytest tests_mt -n 0
 
   coverage:

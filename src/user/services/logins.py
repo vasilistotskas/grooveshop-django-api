@@ -28,7 +28,6 @@ from knox.models import get_token_model
 
 from core.api.tokens import session_login
 from tenant import celery as tenant_celery
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from user import tasks
 from user.models.account import UserAccount
 
@@ -58,8 +57,7 @@ def _is_signed_in_app_session(
     request: HttpRequest | None, user: UserAccount
 ) -> bool:
     """Whether *request* comes from a storefront session signed in as *user*:
-    the only caller that holds an API token and can be handed a new one.
-    Never a staff identity, whose id can be a customer's by chance."""
+    the only caller that holds an API token and can be handed a new one."""
     if request is None:
         return False
     headless = getattr(getattr(request, "allauth", None), "headless", None)
@@ -69,7 +67,6 @@ def _is_signed_in_app_session(
     # password reset) still has its user on the request, not in itself.
     return (
         request.user.pk == user.pk
-        and not getattr(request.user, PLATFORM_IDENTITY_ATTR, False)
         and get_session_user(request.session) is not None
     )
 

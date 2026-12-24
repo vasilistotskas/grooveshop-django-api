@@ -46,6 +46,31 @@ def client_(mt_tenant, operator):
 
 
 @pytest.mark.django_db
+def test_a_hash_upgraded_on_the_way_is_stored_in_public(
+    mt_tenant, client_, operator, settings
+):
+    """Checking the old password upgrades a hash the hasher has moved on
+    from, which is a write of its own."""
+    settings.PASSWORD_HASHERS = [
+        "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+        "django.contrib.auth.hashers.MD5PasswordHasher",
+    ]
+    response = client_.post(
+        reverse("admin:password_change"),
+        {
+            "old_password": "old-passw0rd!",
+            "new_password1": NEW_PASSWORD,
+            "new_password2": "mismatch-" + NEW_PASSWORD,
+        },
+    )
+
+    assert response.status_code == 200
+    with schema_context(get_public_schema_name()):
+        operator.refresh_from_db()
+    assert operator.password.startswith("pbkdf2_")
+
+
+@pytest.mark.django_db
 def test_the_page_renders_on_a_store_host(client_):
     response = client_.get(reverse("admin:password_change"))
 

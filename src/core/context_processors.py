@@ -12,6 +12,7 @@ from core.utils.tenant_urls import (
     get_tenant_static_base_url,
 )
 from tenant.credentials import tenant_contact_email, tenant_site_name
+from tenant.membership import is_platform_superuser
 
 
 def metadata(request: HttpRequest) -> dict[str, Any]:
@@ -30,7 +31,7 @@ def metadata(request: HttpRequest) -> dict[str, Any]:
 
     def request_details() -> dict[str, Any]:
         user = getattr(request, "user", None)
-        if user is not None and user.is_authenticated and user.is_superuser:
+        if is_platform_superuser(user):
             return {
                 "headers": dict(request.headers),
                 "cookies": request.COOKIES,

@@ -33,7 +33,6 @@ from knox.models import get_token_model
 from rest_framework import status
 
 from core.middleware.channels import _authenticate_ticket_inner
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tests.utils.dispatch import assert_published_once
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
@@ -278,18 +277,13 @@ def test_an_address_of_another_account_changes_nothing(account):
 
 
 @pytest.mark.parametrize(
-    "case", ["staff", "another customer", "browser client", "signed out"]
+    "case", ["another customer", "browser client", "signed out"]
 )
 def test_a_request_of_no_app_session_of_the_customer_keeps_no_login(
     account, case, django_capture_on_commit_callbacks
 ):
     login, current = _sign_in(account), _sign_in(account)
     signed_in = {
-        "staff": SimpleNamespace(
-            pk=account.pk,
-            is_authenticated=True,
-            **{PLATFORM_IDENTITY_ATTR: True},
-        ),
         "another customer": UserAccountFactory(),
         "browser client": account,
         "signed out": AnonymousUser(),

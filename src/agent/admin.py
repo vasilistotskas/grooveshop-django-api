@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import json
+from collections.abc import Mapping
 from typing import Any
 from uuid import UUID
 
@@ -8,16 +8,13 @@ from django import urls
 from django.contrib import admin, messages
 from django.contrib.admin.options import IncorrectLookupParameters
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.serializers.json import DjangoJSONEncoder
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.db.models import Q, QuerySet
 from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
-from rest_framework.fields import ListField
-from rest_framework.relations import PrimaryKeyRelatedField
 from unfold.contrib.filters.admin import DropdownFilter, RangeDateTimeFilter
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -32,6 +29,7 @@ from agent.actions.registry import Action
 from agent.enum import ChangeState
 from agent.models import AgentChange, AgentOrderEvent
 from agent.outbox import retry_now
+from agent.proposal_page import read_proposal, refusal_text
 from tenant.staff_actors import UnknownActor, resolve_staff
 
 
@@ -203,83 +201,6 @@ class StateFilter(DropdownFilter):
 _NOTHING = "—"
 
 
-def _as_text(value: Any) -> str:
-    """A proposed or current value as the page shows it."""
-    if isinstance(value, str):
-        return value
-    return json.dumps(value, cls=DjangoJSONEncoder, sort_keys=True)
-
-
-def _proposed_text(field: Any, stored: Any, validated: Any) -> str:
-    """A related object by its name and id, a list of them by theirs; any
-    other value as the proposal stored it."""
-    if isinstance(field, PrimaryKeyRelatedField) and validated is not None:
-        return _named(validated)
-    if (
-        isinstance(field, ListField)
-        and isinstance(field.child, PrimaryKeyRelatedField)
-        and validated is not None
-    ):
-        return ", ".join(_named(item) for item in validated)
-    return _as_text(stored)
-
-
-def _named(obj: Any) -> str:
-    """A related object by its name and its id: two products can share a
-    name."""
-    return f"{obj} ({obj.pk})"
-
-
-def proposal_rows(
-    action_: Action, proposed: dict[str, Any]
-) -> list[tuple[str, str, str]]:
-    """What a proposal asks for, field by field: its label, the proposed
-    value, and the value now where the action's ``current_state`` names
-    one under the field's name.
-
-    The stored input is validated, as applying it would, to name related
-    objects; an input that no longer validates is shown as stored, with
-    no current values (approving it is refused). ``current_state`` locks
-    the rows it reads, so it is read in a transaction of its own.
-    """
-    serializer = action_.input_serializer(data=proposed)
-    valid = serializer.is_valid()
-    validated = serializer.validated_data if valid else {}
-    now: Any = {}
-    if valid and action_.current_state is not None:
-        with transaction.atomic():
-            now = action_.current_state(validated)
-    return [
-        (
-            str(field.label or name),
-            _proposed_text(field, proposed[name], validated.get(name)),
-            _as_text(now[name]) if name in now else _NOTHING,
-        )
-        for name, field in serializer.fields.items()
-        if name in proposed
-    ]
-
-
-#: What a person is told when the change broke a database constraint:
-#: never the database's own text.
-_CONFLICT = _(
-    "It conflicts with data the store already holds. Ask for it again."
-)
-
-
-def _reason(
-    error: APIException | DjangoValidationError | IntegrityError,
-) -> str:
-    """What to tell a person whose approval was refused: the API error's
-    detail, a model check's own messages, or that it broke a constraint."""
-    if isinstance(error, IntegrityError):
-        return str(_CONFLICT)
-    if isinstance(error, DjangoValidationError):
-        return " ".join(error.messages)
-    detail = error.detail
-    return str(detail) if isinstance(detail, str) else str(error.default_detail)
-
-
 #: What the page of an AI change shows, in order.
 CHANGE_FIELDS: tuple[str, ...] = (
     "action_title",
@@ -438,7 +359,7 @@ class AgentChangeAdmin(BaseModelAdmin):
     @display(description=_("Proposed input"))
     def proposed_input(self, obj: AgentChange):
         """What a waiting proposal asks for, beside what is there now
-        (``proposal_rows``). Only offered with the action's permission
+        (``proposal_page``). Only offered with the action's permission
         while it can be decided (``get_fields``), so a proposal whose
         action is gone, or past its time, shows none."""
         state, _ended = obj.effective_status
@@ -449,16 +370,20 @@ class AgentChangeAdmin(BaseModelAdmin):
             or state != ChangeState.PROPOSED
         ):
             return _NOTHING
+        proposal = read_proposal(action_, obj.input)
         return format_html(
-            "<table><thead><tr><th>{}</th><th>{}</th><th>{}</th></tr>"
+            "{}<table><thead><tr><th>{}</th><th>{}</th><th>{}</th></tr>"
             "</thead><tbody>{}</tbody></table>",
+            format_html("<p><strong>{}</strong></p>", proposal.refusal)
+            if proposal.refusal
+            else "",
             _("Field"),
             _("Proposed"),
             _("Now"),
             format_html_join(
                 "",
                 "<tr><th>{}</th><td>{}</td><td>{}</td></tr>",
-                proposal_rows(action_, obj.input),
+                proposal.rows,
             ),
         )
 
@@ -477,6 +402,13 @@ class AgentChangeAdmin(BaseModelAdmin):
         return change is not None and proposals.may_decline(
             request.user, change
         )
+
+    def _input_fields(self, object_id) -> Mapping[str, Any]:
+        """The input fields of the waiting change's action, which name the
+        values a refusal is about."""
+        change = self._waiting(object_id)
+        action_ = self._action_of(change) if change else None
+        return action_.input_serializer().fields if action_ else {}
 
     @staticmethod
     def _waiting(object_id) -> AgentChange | None:
@@ -512,6 +444,8 @@ class AgentChangeAdmin(BaseModelAdmin):
     def approve(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
+        # Read first: applying may end the proposal.
+        fields = self._input_fields(object_id)
         try:
             proposals.apply(object_id, request.user)
         # A service's own refusal, a model's check or a broken constraint:
@@ -520,7 +454,7 @@ class AgentChangeAdmin(BaseModelAdmin):
             self.message_user(
                 request,
                 _("The change was not made: %(reason)s")
-                % {"reason": _reason(error)},
+                % {"reason": refusal_text(error, fields)},
                 messages.ERROR,
             )
         else:
@@ -548,7 +482,7 @@ class AgentChangeAdmin(BaseModelAdmin):
         try:
             proposals.decline(object_id, request.user)
         except APIException as error:
-            self.message_user(request, _reason(error), messages.ERROR)
+            self.message_user(request, refusal_text(error, {}), messages.ERROR)
         else:
             self.message_user(
                 request, _("The change was declined."), messages.SUCCESS

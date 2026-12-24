@@ -1,0 +1,13 @@
+kind: new
+area: catalog
+audience: staff
+feature: staff_ai_access
+guide: /admin/getting-started/ai-apps
+requires:
+  - grooveshop-agent-gateway#309
+el:
+  title: Οι εφαρμογές AI βοηθούν με κατηγορίες, ετικέτες και κριτικές
+  body: Η εφαρμογή AI σας δημιουργεί κρυφές κατηγορίες και προτείνει αλλαγές σε κατηγορίες και ετικέτες, ή έγκριση και απόρριψη κριτικών. Ό,τι βλέπουν οι πελάτες αλλάζει μόνο όταν το εγκρίνει άτομο με τον κατάλληλο ρόλο.
+en:
+  title: AI apps can help with categories, tags and reviews
+  body: Your AI app can create hidden categories and propose changes to categories and tags, or approving and rejecting reviews. Anything shoppers see changes only when a person with the right role approves it.

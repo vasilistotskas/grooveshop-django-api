@@ -76,7 +76,8 @@ each once:
   fails for one that does not): products, in every shape and wherever one is nested (the
   list covers the safety information too, which only the product's page carries),
   product categories, a post's detail and feed, authors, a blog category's detail, a
-  content page's detail, pay ways. And the page builder's published page, index and
+  content page's detail, pay ways, and what an AI app reads or writes of a category, a
+  product or a post (`src/agent/actions/`). And the page builder's published page, index and
   previews. Search results do not: they carry a text to show an excerpt of, never to draw.
 - **One query for an answer**, whatever its rows, and none when no text in it embeds a
   video: the store's statuses are read once and kept in the serializer context.

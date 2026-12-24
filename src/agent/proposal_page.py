@@ -15,6 +15,7 @@ import re
 import unicodedata
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+from decimal import Decimal
 from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from typing import Any
@@ -28,7 +29,7 @@ from django.db import IntegrityError, transaction
 from django.utils.html import format_html, format_html_join
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import APIException
-from rest_framework.fields import ChoiceField, ListField
+from rest_framework.fields import ChoiceField, DecimalField, ListField
 from rest_framework.relations import PrimaryKeyRelatedField
 from rest_framework.serializers import Serializer
 
@@ -37,6 +38,9 @@ from builder.models import MediaAsset
 
 #: A value not compared: the action reads nothing for it.
 _NOT_READ = "—"
+
+#: The "now" of a value the change publishes.
+_NOT_SHOWN = _("Not shown to shoppers now")
 #: A text longer than this, or holding markup, is shown by its changes.
 _LONG_TEXT = 200
 #: Where a long text is cut into parts to compare: after a block, a line or
@@ -66,10 +70,13 @@ _CONFLICT = _(
 @dataclass(frozen=True)
 class Proposal:
     """A waiting proposal as its page shows it: a row per value (label,
-    proposed, now) and why approving it would be refused, when it would."""
+    proposed, now), why approving it would be refused, when it would, and
+    what else follows from it or is to be read before deciding
+    (``Action.effects``)."""
 
     rows: list[tuple[str, str, str]]
     refusal: str | None
+    effects: list[str]
 
 
 def visible(text: str) -> str:
@@ -155,10 +162,14 @@ def _ascii_address(url: str) -> str:
         host = parts.hostname
         if host is None or (host.isascii() and "%" not in host):
             return visible(read)
-        netloc = parts.netloc.lower().replace(
-            host, idna.encode(unquote(host), uts46=True).decode("ascii")
+        # Built, not replaced: ``hostname`` keeps the case of what follows
+        # a "%", so it is not found in a lowercased netloc.
+        userinfo, at, _host = parts.netloc.rpartition("@")
+        port = f":{parts.port}" if parts.port is not None else ""
+        encoded = idna.encode(unquote(host), uts46=True).decode("ascii")
+        return visible(
+            parts._replace(netloc=f"{userinfo}{at}{encoded}{port}").geturl()
         )
-        return visible(parts._replace(netloc=netloc).geturl())
     except ValueError:
         # Not an address anything can follow (a bad port or host label):
         # every character outside ASCII is printed as its code.
@@ -269,10 +280,18 @@ def _picture(url: str, caption: str) -> str:
     )
 
 
+def _amount(field: DecimalField, value: Any) -> str:
+    """An amount with its field's decimals: a proposal stores it as a JSON
+    number, which drops them."""
+    return f"{Decimal(str(value)):.{field.decimal_places}f}"
+
+
 def _plain(value: Any) -> str:
     """A value that is no text and no relation."""
     if value is None or value in ([], {}):
         return str(_("(empty)"))
+    if isinstance(value, bool):
+        return str(_("Yes") if value else _("No"))
     return visible(
         json.dumps(
             value, cls=DjangoJSONEncoder, sort_keys=True, ensure_ascii=False
@@ -285,6 +304,8 @@ def _proposed_cell(field: Any, stored: Any, validated: Any) -> str:
     by theirs; any other value as the proposal stored it."""
     if isinstance(field, ChoiceField):
         return str(field.choices.get(stored, stored))
+    if isinstance(field, DecimalField) and stored is not None:
+        return _amount(field, stored)
     relation = _relation(field)
     if relation is None or validated in (None, []):
         return _shown(stored) if isinstance(stored, str) else _plain(stored)
@@ -300,6 +321,8 @@ def _current_cell(field: Any, value: Any) -> str:
     id, named as the proposed one is; an image's is its file."""
     if isinstance(field, ChoiceField) and value is not None:
         return str(field.choices.get(value, value))
+    if isinstance(field, DecimalField) and value is not None:
+        return _amount(field, value)
     relation = _relation(field)
     ids = value if isinstance(value, list) else [value]
     if relation is not None and value not in (None, "", []):
@@ -357,6 +380,15 @@ def _rows(
             )
 
 
+def _published(value: str) -> str:
+    """A value the change puts before shoppers, whole, with every address in
+    it: nobody may have read it yet."""
+    text = _shown(value)
+    if not (urls := _addresses(value)):
+        return text
+    return _with_addresses([text], value, _("Addresses:"), urls)
+
+
 def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
     """The stored input of a waiting proposal, beside what is there now.
 
@@ -370,6 +402,7 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
     valid = serializer.is_valid()
     validated = serializer.validated_data if valid else {}
     now: Mapping[str, Any] = {}
+    published: list[tuple[str, str, str]] = []
     refusal: str | None = None
     if not valid:
         refusal = refusal_text(
@@ -379,8 +412,20 @@ def read_proposal(action_: Action, proposed: dict[str, Any]) -> Proposal:
         try:
             with transaction.atomic():
                 now = action_.current_state(validated)
+                if action_.publishes is not None:
+                    published = [
+                        (str(label), _published(str(value)), str(_NOT_SHOWN))
+                        for label, value in action_.publishes(validated)
+                    ]
         except APIException as error:
             refusal = refusal_text(error, serializer.fields)
+    effects = (
+        [visible(str(line)) for line in action_.effects(validated)]
+        if valid and action_.effects is not None
+        else []
+    )
     return Proposal(
-        list(_rows(serializer.fields, proposed, validated, now)), refusal
+        [*_rows(serializer.fields, proposed, validated, now), *published],
+        refusal,
+        effects,
     )

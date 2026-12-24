@@ -605,6 +605,8 @@ NOT_PERSONAL: dict[str, str] = {
         "blog.BlogCategoryTranslation",
         "blog.BlogPost",
         "blog.BlogPostTranslation",
+        "blog.BlogSeries",
+        "blog.BlogSeriesTranslation",
         "blog.BlogTag",
         "blog.BlogTagTranslation",
         # The videos the store's texts embed, and YouTube's public details of
@@ -673,6 +675,7 @@ NOT_PERSONAL: dict[str, str] = {
         "newsletter.HistoricalNewsletterCampaign",
         "newsletter.CampaignProduct",
         "allauth_idp_oidc.Client",
+        "redirects.Redirect",
     ),
     **_exempt(
         "operational record of an order, keyed by an opaque id: amounts, "

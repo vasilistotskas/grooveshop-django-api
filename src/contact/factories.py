@@ -2,10 +2,11 @@ import factory
 
 from contact import signals
 from contact.models import Contact, Feedback, FeedbackCategory
+from devtools.factories import ModelFactory
 
 
 @factory.django.mute_signals(signals.post_save)
-class ContactFactory(factory.django.DjangoModelFactory):
+class ContactFactory(ModelFactory[Contact]):
     name = factory.Faker("name")
     # A sequence, not Faker: the factory gets-or-creates on the email, so
     # two random addresses that collide would silently return ONE row and
@@ -43,7 +44,7 @@ class ContactFactory(factory.django.DjangoModelFactory):
 
 
 @factory.django.mute_signals(signals.post_save)
-class FeedbackFactory(factory.django.DjangoModelFactory):
+class FeedbackFactory(ModelFactory[Feedback]):
     name = factory.Faker("name")
     email = factory.Faker("email")
     rating = factory.Faker("random_int", min=1, max=5)

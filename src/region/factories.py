@@ -4,10 +4,12 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from faker import Faker
+from parler.models import TranslatedFieldsModel
 
 from country.models import Country
 from devtools.factories import (
     CustomDjangoModelFactory,
+    ModelFactory,
     SeedingResult,
     custom_seeding,
 )
@@ -32,7 +34,7 @@ def get_or_create_country():
         return country_factory_class.create()
 
 
-class RegionTranslationFactory(factory.django.DjangoModelFactory):
+class RegionTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     name = factory.LazyAttribute(
         lambda obj: f"Region Name ({obj.language_code})"
@@ -47,7 +49,7 @@ class RegionTranslationFactory(factory.django.DjangoModelFactory):
 @custom_seeding(
     description="Creates regions based on COUNTRY_REGIONS_MAPPING for existing countries",
 )
-class RegionFactory(CustomDjangoModelFactory):
+class RegionFactory(CustomDjangoModelFactory[Region]):
     auto_translations = False
 
     unique_model_fields = [

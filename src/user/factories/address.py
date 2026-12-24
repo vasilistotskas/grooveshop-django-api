@@ -6,6 +6,7 @@ from django.apps import apps
 from django.contrib.auth import get_user_model
 
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
+from devtools.factories import ModelFactory
 from user.models.address import UserAddress
 
 User = get_user_model()
@@ -61,7 +62,7 @@ def get_or_create_region():
     return region_factory_class.create()
 
 
-class UserAddressFactory(factory.django.DjangoModelFactory):
+class UserAddressFactory(ModelFactory[UserAddress]):
     user = factory.LazyFunction(get_or_create_user)
     title = factory.Faker(
         "random_element",

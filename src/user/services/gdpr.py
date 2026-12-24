@@ -912,9 +912,18 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
             Q(user=user) | Q(order_id__in=order_ids)
         ).update(email="")
     )
-    counts["promotion_codes_scrubbed"] = PromotionCode.objects.filter(
-        assigned_to=user
-    ).update(assigned_to_email="")
+    # A personal code ends with the account: the subject's own, and one bound
+    # to a verified address alone, in one write, so it is never active without
+    # its owner. Another account's code only loses the subject's address.
+    emails = _verified_emails(user)
+    counts["promotion_codes_scrubbed"] = PromotionCode.objects.of_account(
+        user, emails
+    ).update(assigned_to_email="", is_active=False, owner_deleted=True)
+    counts["promotion_codes_scrubbed"] += (
+        PromotionCode.objects.of_others_naming(user, emails).update(
+            assigned_to_email=""
+        )
+    )
 
     # Gift cards are bearer instruments: the balance and the code must
     # survive, or erasing a buyer would destroy a stranger's money. Only

@@ -73,6 +73,6 @@ After scaffolding, verify:
 - [ ] URLs use manual `path()` with `ViewSet.as_view({...})` mapping
 - [ ] FilterSet composes appropriate core mixins
 - [ ] Admin subclasses `BaseModelAdmin` / `BaseTranslatableAdmin` (`src/admin/base.py`)
-- [ ] Factory extends `CustomDjangoModelFactory` for a parler model (or `factory.django.DjangoModelFactory` with a translations post_generation)
+- [ ] Factory extends `CustomDjangoModelFactory[YourModel]` for a parler model (or `ModelFactory[YourModel]` with a translations post_generation)
 - [ ] App is in `TENANT_APPS` (store data) or `SHARED_APPS` (public schema) in `src/settings/application.py`
 - [ ] URLs are included in `src/urls/__init__.py` under `api/v1/`

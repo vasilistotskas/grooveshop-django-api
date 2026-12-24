@@ -410,6 +410,7 @@ UNFOLD = {
                 "blog.blogauthor",
                 "blog.blogcomment",
                 "blog.blogtag",
+                "blog.blogseries",
             ],
             "items": [
                 {
@@ -442,6 +443,13 @@ UNFOLD = {
                     "title": _("Tags"),
                     "link": reverse_lazy(
                         "admin:blog_blogtag_changelist", urlconf=ROOT_URLCONF
+                    ),
+                },
+                {
+                    "title": _("Blog Series"),
+                    "link": reverse_lazy(
+                        "admin:blog_blogseries_changelist",
+                        urlconf=ROOT_URLCONF,
                     ),
                 },
             ],

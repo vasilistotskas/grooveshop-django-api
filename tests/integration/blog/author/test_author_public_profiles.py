@@ -10,7 +10,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 from unfold.contrib.forms.widgets import ArrayWidget
 
-from blog.admin import BlogAuthorAdmin
+from blog.admin.author import BlogAuthorAdmin
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.post import BlogPostFactory
 from blog.models.author import PROFILE_URLS_MAX, BlogAuthor

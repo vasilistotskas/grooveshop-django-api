@@ -8,8 +8,8 @@ from faker import Faker
 
 from blog.factories.comment import BlogCommentFactory
 from blog.factories.tag import BlogTagFactory
-from blog.models.post import BlogPost
-from devtools.factories import CustomDjangoModelFactory
+from blog.models.post import BlogPost, BlogPostTranslation
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 
 fake = Faker()
 
@@ -46,7 +46,7 @@ def get_or_create_author():
         return author_factory_class.create()
 
 
-class BlogPostTranslationFactory(factory.django.DjangoModelFactory):
+class BlogPostTranslationFactory(ModelFactory[BlogPostTranslation]):
     language_code = factory.Iterator(available_languages)
     title = factory.Faker(
         "random_element",
@@ -92,7 +92,7 @@ class BlogPostTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class BlogPostFactory(CustomDjangoModelFactory):
+class BlogPostFactory(CustomDjangoModelFactory[BlogPost]):
     auto_translations = False
 
     unique_model_fields = [

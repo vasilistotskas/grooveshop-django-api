@@ -39,7 +39,7 @@ def get_or_create_attribute_value():
         return attribute_value_factory_class.create()
 
 
-class ProductAttributeFactory(CustomDjangoModelFactory):
+class ProductAttributeFactory(CustomDjangoModelFactory[ProductAttribute]):
     product = factory.LazyFunction(get_or_create_product)
     attribute_value = factory.LazyFunction(get_or_create_attribute_value)
 

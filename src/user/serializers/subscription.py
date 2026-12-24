@@ -218,6 +218,15 @@ class UserSubscriptionWriteSerializer(
         ]
 
     def validate_topic(self, value: SubscriptionTopic) -> SubscriptionTopic:
+        # A row keeps its topic: moving a confirmed one to another topic
+        # would subscribe the person without their click.
+        if self.instance is not None and value.pk != self.instance.topic_id:
+            raise serializers.ValidationError(
+                _(
+                    "A subscription keeps its topic. Subscribe to the other one."
+                ),
+                code="topic_fixed",
+            )
         try:
             topic = SubscriptionTopic.objects.get(id=value.id)
             if not topic.is_active:

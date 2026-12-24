@@ -1153,6 +1153,9 @@ msgstr "A storefront path cannot contain whitespace."
 msgid "A storefront path cannot start with a locale prefix."
 msgstr "A storefront path cannot start with a locale prefix."
 
+msgid "A subscription keeps its topic. Subscribe to the other one."
+msgstr "A subscription keeps its topic. Subscribe to the other one."
+
 msgid "A subscription topic with this slug already exists."
 msgstr "A subscription topic with this slug already exists."
 

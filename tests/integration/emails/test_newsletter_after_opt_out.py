@@ -419,6 +419,7 @@ def test_a_click_lifts_the_refusal_of_the_address_the_account_has_now(
     types, topic
 ):
     user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    _stop_all("new@example.test")
     row = UserSubscriptionFactory(user=user, topic=topic, status=Status.PENDING)
     row.arm_confirmation()
     row.save()
@@ -427,7 +428,6 @@ def test_a_click_lifts_the_refusal_of_the_address_the_account_has_now(
     )
     user.email = "new@example.test"
     user.save(update_fields=["email"])
-    _stop_all("new@example.test")
 
     confirm_subscription(read_before, row.confirmation_token, ip=None)
 

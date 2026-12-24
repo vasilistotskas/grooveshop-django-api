@@ -350,7 +350,9 @@ def unsubscribe_from_all_marketing(
     of a valid token: every marketing type is opted out, every topic
     subscription of the mailbox ends, a guest's and a pending one included,
     and an account's flag is set, together. So do the rows the token names
-    itself (``_named_by``), whatever address they write to now.
+    itself (``_named_by``), whatever address they write to now, and the
+    address the account behind them has today is opted out too: the person
+    asked the store to stop, not one spelling of where it reaches them.
     """
     with transaction.atomic():
         opt_out_of_marketing(
@@ -359,12 +361,22 @@ def unsubscribe_from_all_marketing(
             source=source,
         )
         live = UserSubscription.objects.filter(status__in=_LIVE)
-        _end(
-            [
-                *_named_by(live, claims),
-                *_of_mailbox(live, claims.address_hash),
-            ]
+        named = _named_by(live, claims)
+        owners = UserAccount.objects.filter(
+            models.Q(pk=claims.account_pk)
+            | models.Q(subscriptions__pk__in=named)
         )
+        # Sorted, so that two requests naming the same addresses wait for
+        # each other instead of deadlocking.
+        for hashed in sorted(
+            {
+                optout.address_hash(address)
+                for address in owners.values_list("email", flat=True)
+            }
+            - {claims.address_hash}
+        ):
+            optout.opt_out_hashed(hashed, EVERY_MARKETING_TYPE, source=source)
+        _end([*named, *_of_mailbox(live, claims.address_hash)])
 
 
 @dataclass(frozen=True)
@@ -560,7 +572,7 @@ def subscribe_account(
         subscription.status = Status.ACTIVE
         subscription.unsubscribed_at = None
         subscription.save()
-        _lift_topic_refusal(subscription, address)
+        _lift_topic_refusal(subscription, address, asked_at=timezone.now())
         return SubscribeResult(
             subscription, SubscribeOutcome.SUBSCRIBED, created
         )
@@ -585,9 +597,13 @@ def _refused(topic: SubscriptionTopic, address: str) -> bool:
     return bool(_refused_types(topic, address))
 
 
-def _lift_topic_refusal(subscription: UserSubscription, address: str) -> None:
-    """A consent given by *subscription* after an opt-out of *address* lifts
-    it for the types sent by topic, and for no other: the later choice wins.
+def _lift_topic_refusal(
+    subscription: UserSubscription, address: str, *, asked_at: datetime
+) -> None:
+    """A consent given by *subscription*, asked for at *asked_at*, lifts an
+    opt-out of *address* recorded before that, for the types sent by topic
+    and for no other: the later choice wins. A link sent before the refusal
+    lifts nothing.
 
     The refusal is kept per type, so lifting it would free every other topic
     the mailbox was on too: those subscriptions end here, all but the account
@@ -595,6 +611,15 @@ def _lift_topic_refusal(subscription: UserSubscription, address: str) -> None:
     """
     refused = _refused_types(subscription.topic, address)
     if not refused:
+        return
+    refusals = EmailOptOut.objects.filter(
+        address_hash=optout.address_hash(address)
+    )
+    if any(
+        row.created_at >= asked_at and optout.stops(row, email_type)
+        for row in refusals
+        for email_type in refused
+    ):
         return
     others = (
         UserSubscription.objects.filter(status=Status.ACTIVE)
@@ -640,8 +665,9 @@ def confirm_subscription(
         except UserSubscription.DoesNotExist:
             return ConfirmOutcome.INVALID
         outcome = subscription.confirm(token, ip=ip)
-        if outcome == ConfirmOutcome.CONFIRMED:
-            _lift_topic_refusal(subscription, address)
+        sent_at = subscription.confirmation_sent_at
+        if outcome == ConfirmOutcome.CONFIRMED and sent_at is not None:
+            _lift_topic_refusal(subscription, address, asked_at=sent_at)
     return outcome
 
 

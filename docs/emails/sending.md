@@ -355,7 +355,11 @@ A type with `EmailType.by_topic` is consented to through a topic subscription
   an ACTIVE row whose address refused these types as not subscribed (the form
   sends a new confirmation link, at most one in ten minutes), and the
   confirmation click (`confirm_subscription`), or a topic that needs none,
-  lifts the refusal for these types only. Every other type stays refused.
+  lifts the refusal for these types only. Every other type stays refused. A
+  link sent before the refusal confirms the subscription but lifts nothing.
+  Every path that creates a subscription goes through `subscribe_account` or
+  the newsletter form, so a topic that requires confirmation never turns ACTIVE
+  without the click, and a subscription keeps its topic.
   The refusal is kept per type, so lifting it would free every topic the
   mailbox was on: its other ACTIVE subscriptions, all but the account and
   system topics, end with it, and each is taken up again on its own.
@@ -526,7 +530,9 @@ named by `List-Unsubscribe` and flagged by `List-Unsubscribe-Post`.
   included (each row's address is hashed and compared), plus the rows the token
   names itself, whatever address they write to now: the account's (`a`) and,
   for a mail sent by topic, the mail's own (`s`). A PENDING row ends so that a
-  confirmation link already sent cannot undo the refusal.
+  confirmation link already sent cannot undo the refusal. The address the
+  account behind those rows has today is opted out too: the request was to stop
+  the store's marketing, not one address it reaches the person at.
 
 ### `EMAIL_HASH_KEY`
 

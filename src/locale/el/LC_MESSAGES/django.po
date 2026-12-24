@@ -1158,6 +1158,9 @@ msgstr "Η διαδρομή του καταστήματος δεν μπορεί 
 msgid "A storefront path cannot start with a locale prefix."
 msgstr "Η διαδρομή του καταστήματος δεν μπορεί να ξεκινά με πρόθεμα γλώσσας."
 
+msgid "A subscription keeps its topic. Subscribe to the other one."
+msgstr "Μια συνδρομή κρατά το θέμα της. Εγγραφείτε στο άλλο θέμα."
+
 msgid "A subscription topic with this slug already exists."
 msgstr "Υπάρχει ήδη θέμα εγγραφής με αυτό το slug."
 

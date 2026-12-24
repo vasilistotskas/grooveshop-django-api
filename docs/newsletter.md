@@ -109,7 +109,8 @@ lost is sent again under the same key only. When the provider takes the repeat,
 the first request never arrived, so whoever was left out of the repeat (they
 unsubscribed meanwhile) got nothing; when it says the key was used, the first
 went out, with them. After 23 hours the provider may have forgotten the key and
-the batch is `UNKNOWN`. A request refused as invalid is split into batches of
+the batch is `UNKNOWN`. A batch whose every request was refused has reached
+nobody and goes on under a new number and key. A request refused as invalid is split into batches of
 one message, so only the bad one fails.
 
 A recipient whose account changed its address is mailed at the new one, unless

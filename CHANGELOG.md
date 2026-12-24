@@ -3,6 +3,21 @@
 
 
 
+## v3.338.1 (2026-12-24)
+
+### Bug fixes
+
+* fix(auth): the account pages take only the store's own customers (#1296)
+
+The account pages (allauth's headless API and pages, the store's OIDC provider) accept only the store's own customers.
+
+- A platform staff session is served as signed out there. The admin stays signed in, and a customer signing in replaces the session.
+- The headless X-Session-Token strategy resolves customer sessions only.
+- The editor's image upload and the home page's diagnostics take a platform identity only.
+- A platform account is saved and deleted in the public schema only, and the admin's old-password check runs there.
+
+What's new: none ([`d0fba6c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0fba6cefe2e463cb1335e005507a356d9872b88))
+
 ## v3.338.0 (2026-12-24)
 
 ### Features

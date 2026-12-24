@@ -141,10 +141,6 @@ class BlogPostQuerySet(TranslatableOptimizedQuerySet):
         """Prefetch tags with translations."""
         return self.prefetch_related("tags__translations")
 
-    def with_likes(self) -> Self:
-        """Prefetch likes for efficient access."""
-        return self.prefetch_related("likes")
-
     def with_comments(self) -> Self:
         """Prefetch comments for efficient access."""
         return self.prefetch_related("comments")
@@ -186,9 +182,9 @@ class BlogPostQuerySet(TranslatableOptimizedQuerySet):
         """
         Optimized queryset for detail views.
 
-        for_list() plus the likers: only the detail serializer lists them.
+        Same as for_list() for this model.
         """
-        return self.for_list().with_likes()
+        return self.for_list()
 
 
 class BlogPostManager(TranslatableOptimizedManager):

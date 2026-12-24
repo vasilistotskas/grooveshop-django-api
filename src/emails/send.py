@@ -220,7 +220,19 @@ def deliver_to(
     suppression list. ``test_by`` (the staff member of the admin's Send
     test) marks the row as a test and prefixes the subject; a test goes
     through the same transport, so it proves the real path. ``ref`` is the
-    row's uuid (``emails.log.delivering``)."""
+    row's uuid (``emails.log.delivering``).
+
+    A ``by_topic`` mail whose recipient names no subscription is refused: its
+    unsubscribe would end nothing. A test belongs to no subscription."""
+    if (
+        email_type.by_topic
+        and test_by is None
+        and recipient.subscription is None
+    ):
+        raise ValueError(
+            f"Email type {email_type.key!r} is sent by topic: its recipient "
+            "must name the subscription it is sent for."
+        )
     rendered = render(
         email_type,
         obj,

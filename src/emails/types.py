@@ -108,6 +108,10 @@ class EmailType:
     kind: Kind
     #: Stated by every marketing type, and by no other.
     basis: MarketingBasis | None = None
+    #: Marketing whose consent is a topic subscription: its unsubscribe ends
+    #: that subscription (``Recipient.subscription``) and records no opt-out
+    #: of the type, and the topics are its switches on the account page.
+    by_topic: bool = False
     owner: Owner = Owner.STORE
     #: Legally or functionally required: never switchable, no opt-out.
     required: bool = False
@@ -158,6 +162,13 @@ class EmailType:
             )
         if self.kind is not Kind.MARKETING and self.basis is not None:
             problems.append("only marketing mail has a basis")
+        if self.by_topic and (
+            self.basis is not MarketingBasis.CONSENT
+            or self.audience is not Audience.CUSTOMER
+        ):
+            problems.append(
+                "only marketing a customer consented to is sent by topic"
+            )
         if self.unsubscribes_from and (
             self.kind is Kind.MARKETING
             or self.audience is not Audience.CUSTOMER

@@ -312,24 +312,49 @@ something a person can decline.
   [core patterns](../core-patterns.md)) under `settings.EMAIL_HASH_KEY`: the
   table holds no address. The suppressions, the email log, the store-inbox
   notices and the checkout reminder's proofs key on it too.
-- `make_token(address, type_key)` signs `{schema, h, t}` (plus `a`, the
-  account pk, when the address belongs to an account: the hash cannot be
-  turned back into an account and the address must not travel in a URL) with
-  `django.core.signing` under the salt `emails.optout`. It names the schema
-  because `SECRET_KEY` is global: a token from one store does not verify on
-  another. `read_token` / `opt_out_by_token` raise `InvalidToken` for a bad
-  signature, an expired token (365 days), another store, an unknown type or
-  a type that takes no opt-out.
-- `unsubscribe_url` builds `<api host>/api/v1/emails/unsubscribe/<token>`
-  (`UNSUBSCRIBE_PATH`); `EmailUnsubscribeView` serves it (below). It is the
+- `make_token(address, type_key, subscription=None)` signs `{schema, h, t}`
+  (plus `a`, the account pk, when the address belongs to an account: the hash
+  cannot be turned back into an account and the address must not travel in a
+  URL; plus `s` and `tp`, the subscription and its topic, for a mail sent by
+  topic) with `django.core.signing` under the salt `emails.optout`. It names
+  the schema because `SECRET_KEY` is global: a token from one store does not
+  verify on another. `read_token` raises `InvalidToken` for a bad signature,
+  an expired token (365 days), another store, an unknown type or a type that
+  takes no opt-out.
+- `unsubscribe_url(recipient, email_type)` builds
+  `<api host>/api/v1/emails/unsubscribe/<token>` (`UNSUBSCRIBE_PATH`); `EmailUnsubscribeView` serves it (below). It is the
   URL of the `List-Unsubscribe` header, for mailbox providers.
-- `confirm_url(address, email_type, *, language)` builds the storefront page
+- `confirm_url(recipient, email_type, *, language)` builds the storefront page
   a link in a mail BODY opens: `<storefront>[/<locale>]/email/unsubscribe/<token>`
   (`CONFIRM_PATH`, through `get_tenant_frontend_url`), carrying the same
   token. The page shows a button that POSTs the token to the endpoint
   (through the storefront proxy). `confirm_url_for_token` is the same URL for
   a token already in hand. A body link never points at the API URL: a link
   scanner would follow it.
+
+### Marketing sent by topic
+
+A type with `EmailType.by_topic` is consented to through a topic subscription
+(`UserSubscription`), not through a switch of its own:
+
+- Its `Recipient` names the subscription the mail is for
+  (`TopicSubscription`: the row's uuid and its topic). `send_email` refuses one
+  that does not, except a staff test, which belongs to no subscription.
+- Its unsubscribe (the header's one-click URL and the page's first button)
+  ends that topic for the mailbox: the named row, and every other row of the
+  topic that writes to the same address (a guest's and an account's get one
+  mail), also after the named row was merged into another or the account
+  changed its address. It records no `EmailOptOut`, so the other topics stay,
+  and `opt_out` refuses the type. Repeating it, or a subscription that is
+  gone, answers `200`.
+- It is no switch on the account page (`offered_types` leaves it out).
+- Subscribing again wins over an earlier "stop all". For a topic of a
+  campaign category (`SubscriptionTopic.CAMPAIGN_CATEGORIES`: marketing,
+  newsletter, promotional, product) the newsletter form and the account treat
+  an ACTIVE row whose address refused these types as not subscribed (the form
+  sends a new confirmation link, at most one in ten minutes), and the
+  confirmation click (`confirm_subscription`), or a topic that needs none,
+  lifts the refusal for these types only. Every other type stays refused.
 
 ### While the release before `except_types` still serves
 
@@ -457,8 +482,9 @@ transaction: an order that is refused or rolled back records nothing.
 named by `List-Unsubscribe` and flagged by `List-Unsubscribe-Post`.
 
 - It records `EmailOptOut` (source `one_click`) for the token's type, or for
-  every marketing type when the token carries `*`, and answers `200` with
-  no body. It is idempotent: the row is created once.
+  every marketing type when the token carries `*`; for a type sent by topic it
+  ends that topic instead (see Marketing sent by topic). It answers `200`
+  with no body and is idempotent.
 - A forged, tampered, expired or other-store token, an unknown type and a
   type that takes no opt-out all answer the same `400`
   (`code: unsubscribe_token_invalid`). The reason goes to the log only. A
@@ -481,11 +507,12 @@ named by `List-Unsubscribe` and flagged by `List-Unsubscribe-Post`.
   auth, throttle, `400 unsubscribe_token_invalid` and bodyless idempotent
   `200`; any valid token of the store will do, whatever its type. Source
   `link`. `user.services.subscription.unsubscribe_from_all_marketing` writes,
-  in one transaction: `EmailOptOut("*")` and, for an account (the token's
-  `a`), `marketing_opted_out_at` and the end of its ACTIVE topic subscriptions,
-  all through `opt_out_of_marketing`, the one writer (it takes the address
-  HASH, which is all a token holds). A guest's token (no `a`) records the
-  `EmailOptOut` row only.
+  in one transaction: `EmailOptOut("*")`; for an account (the token's `a`)
+  `marketing_opted_out_at`, both through `opt_out_of_marketing`, the one writer
+  (it takes the address HASH, which is all a token holds); and the end of every
+  ACTIVE topic subscription that writes to the mailbox, a guest's included (each
+  row's address is hashed and compared), plus the account's own, whatever
+  address it has now.
 
 ### `EMAIL_HASH_KEY`
 

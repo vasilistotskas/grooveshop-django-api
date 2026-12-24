@@ -112,7 +112,7 @@ def test_an_opt_out_token_is_refused_in_another_schema(mt_tenant, catalogue):
         token = optout.make_token("customer@example.test", MARKETING_KEY)
 
     with schema_context(PUBLIC), pytest.raises(optout.InvalidToken):
-        optout.opt_out_by_token(token, source=EmailOptOut.Source.LINK)
+        optout.read_token(token)
 
     with schema_context(PUBLIC):
         assert not EmailOptOut.objects.exists()

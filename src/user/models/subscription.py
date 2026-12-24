@@ -55,6 +55,19 @@ class SubscriptionTopic(TranslatableModel, TimeStampMixinModel, UUIDModel):
         }
     )
 
+    # The categories a store writes campaigns to: a subscription to one is a
+    # consent to marketing, so confirming it lifts an earlier refusal of the
+    # mail sent by topic (``user.services.subscription``). Never account or
+    # system, which are joined without asking.
+    CAMPAIGN_CATEGORIES = frozenset(
+        {
+            TopicCategory.MARKETING,
+            TopicCategory.NEWSLETTER,
+            TopicCategory.PROMOTIONAL,
+            TopicCategory.PRODUCT,
+        }
+    )
+
     slug = models.SlugField(
         _("Slug"),
         max_length=50,

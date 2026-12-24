@@ -152,10 +152,12 @@ def titles() -> list[str]:
 
 
 def offered_for(product, days) -> None:
-    """As if its price so far had been recorded *days* ago."""
-    ProductPriceSpell.objects.filter(product=product, valid_to=None).update(
-        valid_from=timezone.now() - timedelta(days=days)
-    )
+    """As if its price so far had begun *days* ago, and the ones before it
+    had ended then."""
+    began = timezone.now() - timedelta(days=days)
+    spells = ProductPriceSpell.objects.filter(product=product)
+    spells.filter(valid_to__gt=began).update(valid_to=began)
+    spells.filter(valid_to=None).update(valid_from=began)
 
 
 @pytest.fixture

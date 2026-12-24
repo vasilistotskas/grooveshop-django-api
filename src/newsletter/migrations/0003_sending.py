@@ -7,6 +7,9 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+    # The release that wrote 0002 serves while this runs, and it writes no
+    # status but DRAFT, so newsletter_one_campaign_sending refuses it nothing.
+    contract_of = [('newsletter', '0002_sort_order_blank')]
 
     dependencies = [
         ('newsletter', '0002_sort_order_blank'),

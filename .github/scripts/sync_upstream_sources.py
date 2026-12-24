@@ -38,6 +38,13 @@ is COPIED here:
   _placement_allowed`` are run over (``tests/unit/builder/test_placement_
   parity.py``), so a change to one rule that the other lacks fails a suite.
 
+It also answers a store's redirects, by rules ``redirects.paths`` shares:
+
+* ``redirect-cases``: ``test/fixtures/redirects/redirect-cases.json`` ->
+  ``tests/fixtures/redirects/redirect-cases.json``, how an address is read
+  and which redirect answers it in one and two languages
+  (``tests/unit/redirects/test_paths.py``).
+
 The media service (grooveshop-media-stream) owns what it will serve as a
 source image, so one thing it publishes is COPIED here:
 
@@ -149,6 +156,13 @@ SOURCES: tuple[Source, ...] = (
         STOREFRONT,
         "test/fixtures/builder/contrast-cases.json",
         "tests/fixtures/builder/contrast-cases.json",
+        "blob",
+    ),
+    Source(
+        "redirect-cases",
+        STOREFRONT,
+        "test/fixtures/redirects/redirect-cases.json",
+        "tests/fixtures/redirects/redirect-cases.json",
         "blob",
     ),
     Source(
@@ -300,7 +314,7 @@ def check(fetch: Fetch = github) -> int:
         print("\n".join(problems))
         print(
             "Run `python .github/scripts/sync_upstream_sources.py`, replay "
-            "the tests of what moved (builder, uploads) and commit the "
+            "the tests of what moved (builder, redirects, uploads) and commit the "
             "copies: a failing test then is a contract change to agree on, "
             "not to paper over."
         )

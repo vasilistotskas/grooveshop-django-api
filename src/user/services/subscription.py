@@ -287,8 +287,12 @@ _LIVE = (Status.ACTIVE, Status.PENDING)
 
 
 def _end(pks: Iterable[int]) -> None:
-    for subscription in UserSubscription.objects.select_for_update().filter(
-        pk__in=pks
+    # In pk order, so that two endings naming the same rows wait for each
+    # other instead of deadlocking.
+    for subscription in (
+        UserSubscription.objects.select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
     ):
         subscription.unsubscribe()
 
@@ -516,8 +520,14 @@ def subscribe_account(
     with transaction.atomic():
         # The account, then the address's opt-outs, then the row: a lifted
         # refusal writes the opt-outs, in the order "stop all" takes them.
-        lock_account(user.pk)
-        _locked_opt_outs(optout.address_hash(user.email))
+        # The address is the one the locked row has, not the one the request
+        # read: a change that committed since is seen.
+        address = (
+            UserAccount.objects.select_for_update(no_key=True)
+            .get(pk=user.pk)
+            .email
+        )
+        _locked_opt_outs(optout.address_hash(address))
         subscription, created = (
             UserSubscription.objects.select_for_update().get_or_create(
                 user=user,
@@ -527,7 +537,7 @@ def subscribe_account(
         )
         if not created:
             if subscription.status == Status.ACTIVE and not _refused(
-                topic, user.email
+                topic, address
             ):
                 return SubscribeResult(
                     subscription, SubscribeOutcome.ALREADY_ACTIVE, False
@@ -550,7 +560,7 @@ def subscribe_account(
         subscription.status = Status.ACTIVE
         subscription.unsubscribed_at = None
         subscription.save()
-        _lift_topic_refusal(subscription, user.email)
+        _lift_topic_refusal(subscription, address)
         return SubscribeResult(
             subscription, SubscribeOutcome.SUBSCRIBED, created
         )
@@ -606,11 +616,21 @@ def confirm_subscription(
     means for an address that had refused: the one caller of ``confirm``."""
     with transaction.atomic():
         # The account, then the address's opt-outs, then the row: the order
-        # "stop all" takes them in (``unsubscribe_from_all_marketing``).
-        UserAccount.objects.select_for_update(no_key=True).filter(
-            email__same_mailbox=subscription.recipient_email
-        ).first()
-        _locked_opt_outs(optout.address_hash(subscription.recipient_email))
+        # "stop all" takes them in (``unsubscribe_from_all_marketing``). An
+        # account's row names its account, whose address may have changed
+        # since the row was read; a guest's names its mailbox only.
+        owner = (
+            models.Q(pk=subscription.user_id)
+            if subscription.user_id
+            else models.Q(email__same_mailbox=subscription.email)
+        )
+        account = (
+            UserAccount.objects.select_for_update(no_key=True)
+            .filter(owner)
+            .first()
+        )
+        address = account.email if account else subscription.email
+        _locked_opt_outs(optout.address_hash(address))
         # The row as it is now: an unsubscribe that committed since it was
         # read, or while this waited, is not overwritten by the click.
         try:
@@ -621,7 +641,7 @@ def confirm_subscription(
             return ConfirmOutcome.INVALID
         outcome = subscription.confirm(token, ip=ip)
         if outcome == ConfirmOutcome.CONFIRMED:
-            _lift_topic_refusal(subscription, subscription.recipient_email)
+            _lift_topic_refusal(subscription, address)
     return outcome
 
 

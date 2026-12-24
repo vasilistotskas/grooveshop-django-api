@@ -399,3 +399,36 @@ def test_an_account_subscribing_waits_for_the_account(topic):
 
     assert failures == []
     assert UserSubscription.objects.filter(user=user, topic=topic).exists()
+
+
+def test_an_account_subscribing_is_judged_by_its_address_now(types):
+    topic = SubscriptionTopicFactory(category=Category.PROMOTIONAL)
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    # The request read the account before its address changed.
+    read_before = type(user).objects.get(pk=user.pk)
+    user.email = "new@example.test"
+    user.save(update_fields=["email"])
+    _stop_all("new@example.test")
+
+    subscribe_account(read_before, topic)
+
+    _assert_only_topic_mail_came_back(types, "new@example.test")
+
+
+def test_a_click_lifts_the_refusal_of_the_address_the_account_has_now(
+    types, topic
+):
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    row = UserSubscriptionFactory(user=user, topic=topic, status=Status.PENDING)
+    row.arm_confirmation()
+    row.save()
+    read_before = UserSubscription.objects.select_related("user", "topic").get(
+        pk=row.pk
+    )
+    user.email = "new@example.test"
+    user.save(update_fields=["email"])
+    _stop_all("new@example.test")
+
+    confirm_subscription(read_before, row.confirmation_token, ip=None)
+
+    _assert_only_topic_mail_came_back(types, "new@example.test")

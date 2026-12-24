@@ -513,6 +513,19 @@ class LoyaltyService:
         return total_reversed
 
     @classmethod
+    def grant_bonus(
+        cls, user, points: int, *, description: str, order=None
+    ) -> None:
+        """Give *user* a ``BONUS``: points that add no XP and do not expire."""
+        PointsTransaction.objects.create(
+            user=user,
+            points=points,
+            transaction_type=TransactionType.BONUS,
+            reference_order=order,
+            description=description,
+        )
+
+    @classmethod
     def take_back_bonus(
         cls, user, points: int, *, description: str, order=None
     ) -> int:
@@ -932,12 +945,11 @@ class LoyaltyService:
             return 0
 
         bonus_points = store_setting("LOYALTY_NEW_CUSTOMER_BONUS_POINTS")
-        PointsTransaction.objects.create(
-            user=user,
-            points=bonus_points,
-            transaction_type=TransactionType.BONUS,
-            reference_order=order,
+        cls.grant_bonus(
+            user,
+            bonus_points,
             description=descriptions.NEW_CUSTOMER,
+            order=order,
         )
 
         return bonus_points

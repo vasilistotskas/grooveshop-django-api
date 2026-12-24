@@ -14,7 +14,8 @@ redirects (`src/redirects/`); the storefront looks a 404 up in them.
 
 The rules are `src/redirects/paths.py`, and the storefront reads a request by
 the same ones. `tests/fixtures/redirects/redirect-cases.json` holds the cases
-both run.
+both run: the storefront owns the file, and
+`.github/scripts/sync_upstream_sources.py` copies and pins it.
 
 | | Old address (`from_path`) | New address (`to_path`) |
 |---|---|---|
@@ -57,6 +58,17 @@ The check covers both languages; a language with its own redirect for an
 address is not asked. Taking such a redirect away (switching it off, renaming
 or deleting it) can leave one extra step behind; a removal that would leave a
 loop is refused and names the redirect to change first.
+
+**A change of the store's languages can make a loop**, because it changes
+which addresses a redirect answers: with `/x` to `/y` and `/en/y` to `/en/x`,
+nothing loops until English is served. Saving the languages in the store's form
+says which redirects now loop (`TenantAdmin.save_model`,
+`services.looping_redirects`) and saves them all the same: the platform changes
+them on its own host, where the store's redirects cannot be edited. The other
+writers of the languages, the platform's store API and the demo store's
+command, say nothing. A loop that is already there refuses no other write, so
+each of several can be ended by itself.
+
 Every write of the admin goes through `redirects.services` under one lock per
 store, a paste is all or nothing, and a write of many rows bumps the store's
 cache generation and queues IndexNow once (`redirects_changed`).

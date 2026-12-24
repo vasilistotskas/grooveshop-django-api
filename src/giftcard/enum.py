@@ -28,3 +28,22 @@ class GiftCardPurchaseStatus(models.TextChoices):
     PAID = "PAID", _("Paid")
     FAILED = "FAILED", _("Failed")
     CANCELED = "CANCELED", _("Canceled")
+
+
+class GiftCardWithdrawalStatus(models.TextChoices):
+    """A statement waits for its refund, or is closed: refunded, or
+    rejected by staff. No "accepted": nothing comes back to the store."""
+
+    SUBMITTED = "SUBMITTED", _("Submitted")
+    REFUNDED = "REFUNDED", _("Refunded")
+    REJECTED = "REJECTED", _("Rejected")
+
+
+class GiftCardDisputeStatus(models.TextChoices):
+    """Where the dispute of a purchase's payment stands. A purchase that was
+    never disputed has none (an empty string)."""
+
+    OPEN = "OPEN", _("Open")
+    LOST = "LOST", _("Lost")
+    # An inquiry that closed without becoming a dispute counts as won.
+    WON = "WON", _("Won")

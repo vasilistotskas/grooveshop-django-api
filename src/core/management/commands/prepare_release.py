@@ -2,9 +2,8 @@
 
 The Argo CD PreSync hook of grooveshop-infrastructure prepares a release
 once per deploy, on the new image, while the release before still serves.
-It calls this command once its job template does; until then it runs the
-same commands one by one. This runs the commands of ``STEPS`` in order,
-each as ``manage.py`` would run it on its own:
+This is the one command its job runs. It runs the commands of ``STEPS`` in
+order, each as ``manage.py`` would run it on its own:
 
 - a **gate** that fails stops the run with that command's own error and
   exit status, so nothing after it happens and the deploy stops;

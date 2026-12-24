@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from unittest.mock import patch
+from uuid import uuid4
 
 import pytest
 from django.utils import timezone
@@ -13,11 +14,13 @@ from giftcard.enum import (
     GiftCardPurchaseStatus,
     GiftCardStatus,
     GiftCardTransactionKind,
+    GiftCardWithdrawalStatus,
 )
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCardTransaction
 from giftcard.services import GiftCardService
 from giftcard.tasks import send_gift_card_expiry_reminders
+from giftcard.withdrawals import GiftCardWithdrawalService
 from order.enum.status import PaymentStatus
 from order.models.viva_webhook_event import VivaWebhookEvent
 from order.webhooks.viva.gift_cards import _process_gift_card_purchase_event
@@ -36,7 +39,7 @@ class TestPurchaseReversal:
     def test_pending_purchase_is_cancelled(self, enable_gift_cards):
         purchase = GiftCardPurchaseFactory()
 
-        outcome = GiftCardService.handle_purchase_reversal(purchase)
+        outcome = GiftCardService.lose_dispute(purchase, "dp_1")
 
         purchase.refresh_from_db()
         assert outcome == "processed"
@@ -46,7 +49,7 @@ class TestPurchaseReversal:
         purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
         card = GiftCardService.complete_purchase(purchase, "txn_1")
 
-        outcome = GiftCardService.handle_purchase_reversal(purchase)
+        outcome = GiftCardService.lose_dispute(purchase, "dp_1")
 
         purchase.refresh_from_db()
         card.refresh_from_db()
@@ -67,7 +70,7 @@ class TestPurchaseReversal:
         )
 
         with patch("emails.send.send_email") as alert:
-            GiftCardService.handle_purchase_reversal(purchase)
+            GiftCardService.lose_dispute(purchase, "dp_1")
 
         card.refresh_from_db()
         purchase.refresh_from_db()
@@ -402,6 +405,37 @@ class TestVivaPurchaseWebhookBranch:
                 transaction_id=f"refund-{purchase.pk}"
             ).outcome
             == VivaWebhookEvent.OUTCOME_PROCESSED
+        )
+
+    def test_a_part_refund_of_the_rest_closes_a_withdrawal(
+        self, enable_gift_cards
+    ):
+        purchase, card = self._paid_purchase("9134567890123456")
+        GiftCardTransaction.objects.create(
+            gift_card=card,
+            kind=GiftCardTransactionKind.REDEEM,
+            amount=Decimal(-30),
+        )
+        statement = GiftCardWithdrawalService.submit(
+            purchase, key=uuid4(), full_name="Maria Buyer"
+        )
+        refund = retrieve_refund(
+            amount=10.0, order_code=int(purchase.payment_id)
+        )
+
+        with FakeVivaApi(retrieve=(200, refund)):
+            self._reversal(purchase)
+
+        statement.refresh_from_db()
+        card.refresh_from_db()
+        assert (
+            statement.status,
+            card.status,
+            card.balance.amount,
+        ) == (
+            GiftCardWithdrawalStatus.REFUNDED,
+            GiftCardStatus.DISABLED,
+            Decimal(0),
         )
 
     def _viva_refunding(self, purchase, **refunds):

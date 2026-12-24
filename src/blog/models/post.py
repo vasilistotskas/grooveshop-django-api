@@ -1,14 +1,16 @@
 from django.contrib.postgres.indexes import BTreeIndex
 from django.core.exceptions import ValidationError
-from django.db import models
-from django.db.models import Count
+from django.db import models, transaction
+from django.db.models import Count, Max, Q
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from parler.fields import TranslationsForeignKey
 from parler.models import TranslatableModel, TranslatedFieldsModel
 
+from blog.enum import BlogPostLevel
 from blog.managers.post import BlogPostManager
+from blog.models.series import BlogSeries
 from blog.validators import validate_blog_slot_marker
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.rich_text import RichTextField
@@ -82,6 +84,30 @@ class BlogPost(
         verbose_name=_("Author"),
     )
     featured = models.BooleanField(_("Featured"), default=False)
+    level = models.PositiveSmallIntegerField(
+        _("Level"), choices=BlogPostLevel.choices, null=True, blank=True
+    )
+    # The unique constraint's index leads with the series, so the foreign
+    # key needs none of its own. Deleting a series takes its posts out of
+    # it first (``blog.signals._leave_series``).
+    series = models.ForeignKey(
+        "blog.BlogSeries",
+        related_name="posts",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_index=False,
+        verbose_name=_("Series"),
+    )
+    series_position = models.PositiveIntegerField(
+        _("Order in the series"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "The lowest number is the first part. Left empty, the post goes "
+            "last. Change the order by dragging the posts on the series page."
+        ),
+    )
     view_count = models.PositiveBigIntegerField(_("View Count"), default=0)
     click_score = models.PositiveIntegerField(
         _("Click Score"),
@@ -111,6 +137,19 @@ class BlogPost(
             BTreeIndex(fields=["category"], name="blog_post_category_ix"),
             BTreeIndex(fields=["author"], name="blog_post_author_ix"),
             BTreeIndex(fields=["slug"], name="blog_post_slug_ix"),
+        ]
+        constraints = [
+            # Deferred: reordering a series swaps numbers row by row.
+            models.UniqueConstraint(
+                fields=["series", "series_position"],
+                name="blog_post_series_position_uniq",
+                deferrable=models.Deferrable.DEFERRED,
+            ),
+            models.CheckConstraint(
+                condition=Q(series__isnull=True, series_position__isnull=True)
+                | Q(series__isnull=False, series_position__isnull=False),
+                name="blog_post_series_has_position",
+            ),
         ]
 
     def __str__(self):
@@ -158,6 +197,30 @@ class BlogPost(
         if missing:
             raise ValidationError(missing)
 
+    def place_in_series(self) -> None:
+        """A post in a series has a place in it: with none given it goes
+        last. A post outside a series has none.
+
+        The series row is locked while the last place is read, so two posts
+        added at once do not take the same one."""
+        if self.series_id is None:
+            self.series_position = None
+        elif self.series_position is None:
+            with transaction.atomic():
+                BlogSeries.objects.select_for_update().filter(
+                    pk=self.series_id
+                ).first()
+                last = BlogPost.objects.filter(
+                    series_id=self.series_id
+                ).aggregate(last=Max("series_position"))["last"]
+                self.series_position = (last or 0) + 1
+
+    def clean(self) -> None:
+        super().clean()
+        # Before the constraints are checked: the form's empty place is
+        # filled here, and a cleared series clears it.
+        self.place_in_series()
+
     def save(self, *args, **kwargs):
         self.refuse_publication_without_author_or_category()
         if not self.slug:
@@ -165,7 +228,9 @@ class BlogPost(
                 instance=self,
             )
             self.slug = unique_slugify(config)
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            self.place_in_series()
+            super().save(*args, **kwargs)
 
     @property
     def storefront_path(self) -> str:

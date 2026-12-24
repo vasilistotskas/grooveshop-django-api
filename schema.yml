@@ -40047,6 +40047,13 @@ components:
         featured:
           type: boolean
           title: Προτεινόμενο
+        level:
+          readOnly: true
+          nullable: true
+          title: Επίπεδο
+          oneOf:
+          - $ref: '#/components/schemas/BlogPostLevelEnum'
+          - $ref: '#/components/schemas/NullEnum'
         viewCount:
           type: integer
           readOnly: true
@@ -40106,6 +40113,7 @@ components:
       - contentPreview
       - createdAt
       - id
+      - level
       - likesCount
       - mainImageHeight
       - mainImagePath
@@ -40325,6 +40333,13 @@ components:
         featured:
           type: boolean
           title: Προτεινόμενο
+        level:
+          readOnly: true
+          nullable: true
+          title: Επίπεδο
+          oneOf:
+          - $ref: '#/components/schemas/BlogPostLevelEnum'
+          - $ref: '#/components/schemas/NullEnum'
         viewCount:
           type: integer
           readOnly: true
@@ -40380,6 +40395,13 @@ components:
         userHasLiked:
           type: boolean
           readOnly: true
+        series:
+          allOf:
+          - $ref: '#/components/schemas/BlogPostSeries'
+          nullable: true
+          readOnly: true
+          description: Η σειρά στην οποία ανήκει το άρθρο, με τη θέση του σε αυτή
+            και το προηγούμενο και επόμενο μέρος. Null για άρθρο εκτός σειράς.
         embeddedVideos:
           type: array
           items:
@@ -40403,12 +40425,14 @@ components:
       - createdAt
       - embeddedVideos
       - id
+      - level
       - likesCount
       - mainImageHeight
       - mainImagePath
       - mainImageWidth
       - publishedAt
       - readingTime
+      - series
       - slug
       - tags
       - tagsCount
@@ -40501,6 +40525,16 @@ components:
       - translations
       - updatedAt
       - uuid
+    BlogPostLevelEnum:
+      enum:
+      - 1
+      - 2
+      - 3
+      type: integer
+      description: |-
+        * `1` - Εύκολο
+        * `2` - Μέτριο
+        * `3` - Προχωρημένο
     BlogPostLikedPostsRequestRequest:
       type: object
       properties:
@@ -40597,6 +40631,74 @@ components:
       - slug
       - subtitle
       - title
+    BlogPostSeries:
+      type: object
+      description: Where one post stands in its series, for the caller.
+      properties:
+        id:
+          type: integer
+        translations:
+          type: object
+          properties:
+            el:
+              type: object
+              properties:
+                name:
+                  type: string
+            en:
+              type: object
+              properties:
+                name:
+                  type: string
+          additionalProperties: false
+        position:
+          type: integer
+        total:
+          type: integer
+        previous:
+          allOf:
+          - $ref: '#/components/schemas/BlogPostSeriesPart'
+          nullable: true
+        next:
+          allOf:
+          - $ref: '#/components/schemas/BlogPostSeriesPart'
+          nullable: true
+      required:
+      - id
+      - next
+      - position
+      - previous
+      - total
+      - translations
+    BlogPostSeriesPart:
+      type: object
+      description: What a link to another part of a series needs.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        slug:
+          type: string
+          maxLength: 255
+          pattern: ^[-a-zA-Z0-9_]+$
+        translations:
+          type: object
+          properties:
+            el:
+              type: object
+              properties:
+                title:
+                  type: string
+            en:
+              type: object
+              properties:
+                title:
+                  type: string
+          additionalProperties: false
+      required:
+      - id
+      - slug
+      - translations
     BlogPostVideo:
       type: object
       description: |-

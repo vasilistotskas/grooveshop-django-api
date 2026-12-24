@@ -23,15 +23,10 @@ from admin.filters import (
 )
 from admin.mixins import FeatureInline
 from blog.admin.body import BlogPostBodyTinyMCE
+from blog.admin.status import PUBLISH_STATUS_VARIANT, publish_state
+from blog.enum import BlogPostLevel
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
-
-PUBLISH_STATUS_VARIANT: dict[str, str] = {
-    "draft": "warning",
-    "scheduled": "info",
-    "published": "success",
-}
-
 
 SEO_SCORE_VARIANT: dict[str, str] = {
     "poor": "danger",
@@ -114,6 +109,8 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
     )
     list_filter = (
         "featured",
+        "level",
+        ("series", RelatedDropdownFilter),
         PublishStatusFilter,
         ("published_at", RangeDateTimeFilter),
         ("created_at", RangeDateTimeFilter),
@@ -137,7 +134,7 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
     search_help_text = _(
         "Search by title, subtitle, slug, body, or author email/username."
     )
-    autocomplete_fields = ["category", "author", "tags"]
+    autocomplete_fields = ["category", "author", "tags", "series"]
     readonly_fields = [
         "id",
         "view_count",
@@ -152,6 +149,10 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         "unmark_as_featured",
         "publish_posts",
         "unpublish_posts",
+        "set_level_easy",
+        "set_level_medium",
+        "set_level_advanced",
+        "clear_level",
         "reset_view_count",
         "export_csv",
         "export_xml",
@@ -182,6 +183,9 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
                     "tags",
                     "author",
                     "featured",
+                    "level",
+                    "series",
+                    "series_position",
                     "is_published",
                     "published_at",
                 ),
@@ -254,11 +258,7 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
 
     @display(description=_("Status"), label=PUBLISH_STATUS_VARIANT)
     def publish_status_label(self, obj):
-        if not obj.is_published:
-            return "draft", _("Draft")
-        if obj.published_at and obj.published_at > timezone.now():
-            return "scheduled", _("Scheduled")
-        return "published", _("Published")
+        return publish_state(obj)
 
     @admin.display(description=_("Engagement"))
     def engagement_display(self, obj):
@@ -390,6 +390,53 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
             _("%(count)d posts were successfully unpublished.")
             % {"count": updated},
         )
+
+    def _set_level(self, request, queryset, level):
+        updated = update_each(queryset, level=level)
+        self.message_user(
+            request,
+            _("The level changed on %(count)d posts.") % {"count": updated},
+        )
+
+    @action(
+        description=_("Set level: Easy"),
+        permissions=["change"],
+        variant=ActionVariant.PRIMARY,
+        icon="signal_cellular_alt_1_bar",
+    )
+    @transaction.atomic
+    def set_level_easy(self, request, queryset):
+        self._set_level(request, queryset, BlogPostLevel.EASY)
+
+    @action(
+        description=_("Set level: Medium"),
+        permissions=["change"],
+        variant=ActionVariant.PRIMARY,
+        icon="signal_cellular_alt_2_bar",
+    )
+    @transaction.atomic
+    def set_level_medium(self, request, queryset):
+        self._set_level(request, queryset, BlogPostLevel.MEDIUM)
+
+    @action(
+        description=_("Set level: Advanced"),
+        permissions=["change"],
+        variant=ActionVariant.PRIMARY,
+        icon="signal_cellular_alt",
+    )
+    @transaction.atomic
+    def set_level_advanced(self, request, queryset):
+        self._set_level(request, queryset, BlogPostLevel.ADVANCED)
+
+    @action(
+        description=_("Remove the level"),
+        permissions=["change"],
+        variant=ActionVariant.WARNING,
+        icon="signal_cellular_off",
+    )
+    @transaction.atomic
+    def clear_level(self, request, queryset):
+        self._set_level(request, queryset, None)
 
     @action(
         description=_("Reset view count to zero"),

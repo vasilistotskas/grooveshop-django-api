@@ -1858,6 +1858,10 @@ msgstr "Adopted by a shipment"
 msgid "Adopted by shipment"
 msgstr "Adopted by shipment"
 
+msgctxt "blog post level"
+msgid "Advanced"
+msgstr "Advanced"
+
 msgid "Affordable (€20-€50)"
 msgstr "Affordable (€20-€50)"
 
@@ -2678,6 +2682,9 @@ msgstr "Blog Post Translations"
 
 msgid "Blog Posts"
 msgstr "Blog Posts"
+
+msgid "Blog Series"
+msgstr "Blog Series"
 
 msgid "Blog Tag"
 msgstr "Blog Tag"
@@ -3529,8 +3536,8 @@ msgstr "Changed only"
 msgid "Changelog"
 msgstr "Changelog"
 
-msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
-msgstr "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgid "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgstr "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
@@ -4345,8 +4352,8 @@ msgstr "Created by (staff)"
 msgid "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 msgstr "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 
-msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
-msgstr "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags, a level and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgstr "Creates a blog post as a draft: its texts per language, and optionally a category, tags, a level and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
 
 msgid "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
 msgstr "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
@@ -5198,6 +5205,10 @@ msgstr "Each store's commercial terms, and how the platform records and enforces
 
 msgid "Earn"
 msgstr "Earn"
+
+msgctxt "blog post level"
+msgid "Easy"
+msgstr "Easy"
 
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
@@ -8152,6 +8163,9 @@ msgstr "How are you finding your order?"
 msgid "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 msgstr "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 
+msgid "How hard the post is to follow: 1 easy, 2 medium, 3 advanced. Null takes the level off."
+msgstr "How hard the post is to follow: 1 easy, 2 medium, 3 advanced. Null takes the level off."
+
 msgid "How it was paid back"
 msgstr "How it was paid back"
 
@@ -9750,6 +9764,10 @@ msgstr "Media asset"
 msgid "Media assets"
 msgstr "Media assets"
 
+msgid "Medium"
+msgstr "Medium"
+
+msgctxt "blog post level"
 msgid "Medium"
 msgstr "Medium"
 
@@ -11425,6 +11443,9 @@ msgstr "Order emails can render one of the recent orders."
 msgid "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
 msgstr "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
 
+msgid "Order in the series"
+msgstr "Order in the series"
+
 msgid "Order item"
 msgstr "Order item"
 
@@ -12474,6 +12495,9 @@ msgstr "Postcode starts this region covers. A postcode that matches entries of t
 
 msgid "Posts"
 msgstr "Posts"
+
+msgid "Posts in this series"
+msgstr "Posts in this series"
 
 msgid "Preferred language for emails and UI messages."
 msgstr "Preferred language for emails and UI messages."
@@ -13765,6 +13789,9 @@ msgstr "Remove from cart"
 msgid "Remove the applied coupon code from the cart"
 msgstr "Remove the applied coupon code from the cart"
 
+msgid "Remove the level"
+msgstr "Remove the level"
+
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Remove this store's wording and go back to the default?"
 
@@ -14934,6 +14961,9 @@ msgstr "Sequential identifier in the form ``INV-{YEAR}-{NNNNNN}``. Gaps are not 
 msgid "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
 msgstr "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
 
+msgid "Series"
+msgstr "Series"
+
 msgid "Series and number of that credit invoice."
 msgstr "Series and number of that credit invoice."
 
@@ -14978,6 +15008,15 @@ msgstr "Set by the agent gateway for an order an AI agent placed over UCP, ACP o
 
 msgid "Set by the agent gateway: the id of its checkout. A checkout places one order: a repeat with the same id is answered with the order it placed, and creates nothing."
 msgstr "Set by the agent gateway: the id of its checkout. A checkout places one order: a repeat with the same id is answered with the order it placed, and creates nothing."
+
+msgid "Set level: Advanced"
+msgstr "Set level: Advanced"
+
+msgid "Set level: Easy"
+msgstr "Set level: Easy"
+
+msgid "Set level: Medium"
+msgstr "Set level: Medium"
 
 msgid "Set on a refund or a chargeback: the charge it took money from."
 msgstr "Set on a refund or a chargeback: the charge it took money from."
@@ -16988,6 +17027,10 @@ msgstr "The legal obligation the retention rests on."
 msgid "The legal page's slug."
 msgstr "The legal page's slug."
 
+#, python-format
+msgid "The level changed on %(count)d posts."
+msgstr "The level changed on %(count)d posts."
+
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "The line a goods row was taken from; empty otherwise."
 
@@ -17015,6 +17058,9 @@ msgstr "The locker's BOX NOW id, exactly."
 
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+
+msgid "The lowest number is the first part. Left empty, the post goes last. Change the order by dragging the posts on the series page."
+msgstr "The lowest number is the first part. Left empty, the post goes last. Change the order by dragging the posts on the series page."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
@@ -17533,6 +17579,9 @@ msgstr "The selected shipping provider is currently unavailable."
 
 msgid "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
 msgstr "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
+
+msgid "The series the post is part of, with its place in it and the parts before and after it. Null for a post outside a series."
+msgstr "The series the post is part of, with its place in it and the parts before and after it. Null for a post outside a series."
 
 msgid "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 msgstr "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
@@ -18772,6 +18821,9 @@ msgstr "Unnamed label"
 
 msgid "Unnamed product"
 msgstr "Unnamed product"
+
+msgid "Unnamed series"
+msgstr "Unnamed series"
 
 msgid "Unnamed tag"
 msgstr "Unnamed tag"

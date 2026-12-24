@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db.models.signals import m2m_changed, post_save, pre_delete
 from django.dispatch import receiver
 
-from blog.models import BlogAuthor, BlogCategory, BlogComment
+from blog.models import BlogAuthor, BlogCategory, BlogComment, BlogSeries
 from blog.models.post import BlogPost, BlogPostTranslation
 from blog.tasks import notify_comment_liked_task
 from core.publication import went_live
@@ -106,6 +106,21 @@ def unpublish_posts_on_category_delete(sender, instance, **kwargs):
     (``_return_to_draft``). A category deleted with its parent
     (``parent`` is ``CASCADE``) gets its own ``pre_delete``."""
     _return_to_draft(BlogPost.objects.filter(category=instance))
+
+
+@receiver(
+    pre_delete,
+    sender=BlogSeries,
+    dispatch_uid="blog.leave_series_on_series_delete",
+)
+def leave_series_on_series_delete(sender, instance, **kwargs):
+    """A deleted series' posts leave it, with their places in it: the
+    database refuses a place without a series, and ``SET_NULL`` clears the
+    foreign key alone. One update, so no post is ever between the two; the
+    series' own delete invalidates the blog cache."""
+    BlogPost.objects.filter(series=instance).update(
+        series=None, series_position=None
+    )
 
 
 @receiver(

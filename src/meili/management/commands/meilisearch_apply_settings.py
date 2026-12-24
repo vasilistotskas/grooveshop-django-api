@@ -6,7 +6,7 @@ updates its Meilisearch index settings based on its ``MeiliMeta``
 configuration.
 
 Do not delete: the grooveshop-infrastructure PreSync job runs this on EVERY
-deploy, through ``prepare_release`` (core.management.commands),
+deploy, by name or through ``prepare_release`` (core.management.commands),
 so MeiliMeta settings changes (sortable/filterable/ranking fields) never
 drift from the live indexes. A drifted sortable field once made every
 ``?sort=`` product query 500.

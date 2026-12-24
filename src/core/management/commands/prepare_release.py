@@ -1,9 +1,10 @@
 """Prepare a release before its pods roll, in one Django process.
 
-The Argo CD PreSync hook of grooveshop-infrastructure runs this once per
-deploy, on the new image, while the release before still serves. It runs
-the commands of ``STEPS`` in order, each as ``manage.py`` would run it on
-its own:
+The Argo CD PreSync hook of grooveshop-infrastructure prepares a release
+once per deploy, on the new image, while the release before still serves.
+It calls this command once its job template does; until then it runs the
+same commands one by one. This runs the commands of ``STEPS`` in order,
+each as ``manage.py`` would run it on its own:
 
 - a **gate** that fails stops the run with that command's own error and
   exit status, so nothing after it happens and the deploy stops;
@@ -92,16 +93,21 @@ class Command(BaseCommand):
             self.stdout.write(f"{label}: {step.command} ({step.purpose})")
             try:
                 management.call_command(step.command, **step.options)
-            except Exception as error:
+            except (Exception, SystemExit) as error:
+                # A step that exits would end the run, and with status 0 the
+                # deploy would go on without the steps after it.
+                if isinstance(error, SystemExit) and error.code in {None, 0}:
+                    continue
                 if step.gate:
+                    # A new line first: a step can fail with one unfinished.
                     self.stderr.write(
-                        f"{label} FAILED: {step.command}. The deploy stops."
+                        f"\n{label} FAILED: {step.command}. The deploy stops."
                     )
                     raise
                 self._report(label, step, error)
         self.stdout.write("[prepare] all steps complete")
 
-    def _report(self, label: str, step: Step, error: Exception) -> None:
+    def _report(self, label: str, step: Step, error: BaseException) -> None:
         """Say why a step that stops nothing did not finish."""
         if (
             isinstance(error, CommandError)
@@ -118,6 +124,6 @@ class Command(BaseCommand):
         else:
             self.stderr.write("".join(traceback.format_exception(error)))
         self.stderr.write(
-            f"{label} FAILED: {step.command}. The deploy CONTINUES. "
+            f"\n{label} FAILED: {step.command}. The deploy CONTINUES. "
             f"{step.advice}"
         )

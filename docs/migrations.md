@@ -139,9 +139,11 @@ rolls. Until the last old backend and Celery pod exits, the previous
 release queries the migrated schema — from the moment each schema's
 migrations commit, through the rest of the hook and the rollout.
 
-The hook runs `manage.py prepare_release`
-(`src/core/management/commands/prepare_release.py`), which starts Django once
-and runs these commands in order, each as `manage.py` would run it alone:
+`manage.py prepare_release`
+(`src/core/management/commands/prepare_release.py`) starts Django once and
+runs the hook's commands in order, each as `manage.py` would run it alone.
+The hook calls it once its job template does; until then it runs the same
+commands one by one.
 
 | Step | Command | When it fails |
 |---|---|---|
@@ -464,8 +466,3 @@ record and markers still describe the newer release, and the next deploy
 would be judged from that: once the current release serves again with the
 hooks back, they record what serves. Deploy nothing that carries a contract
 before that.
-
-The PreSync Job calls `prepare_release` itself, so a rollback to a release
-that does not ship it fails the same way, with `Unknown command`: the
-rollback commit restores the Job template that runs the steps one by one
-(`grooveshop-infrastructure/docs/deploying.md`).

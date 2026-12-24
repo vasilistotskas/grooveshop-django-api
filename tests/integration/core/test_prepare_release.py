@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 from django.conf import settings
+from django.core import management
 from django.core.management.base import CommandError
 from django.db import OperationalError, connection
 from django.utils import translation
@@ -114,6 +115,7 @@ def test_a_failed_gate_stops_the_run_with_its_exit_status(steps, failing):
     assert steps.names == NAMES[: NAMES.index(failing) + 1]
     number = NAMES.index(failing)
     assert err.splitlines() == [
+        "",
         f"[prepare] step {number}/6 FAILED: {failing}. The deploy stops.",
         "CommandError: refused",
     ]
@@ -129,6 +131,79 @@ def test_a_gate_that_crashes_keeps_its_own_error(steps):
         run()
 
     assert steps.names == NAMES[:2]
+
+
+@pytest.mark.parametrize("failing", ["migrate_schemas", BACKFILL])
+def test_the_failed_line_starts_its_own_line(monkeypatch, steps, failing):
+    out = StringIO()
+
+    def step(name: str, **options: Any) -> None:
+        if name == failing:
+            out.write("  Applying notification.0021...")
+            raise OSError("lock timeout")
+
+    monkeypatch.setattr(prepare_release.management, "call_command", step)
+    command = prepare_release.Command(stdout=out, stderr=out)
+
+    if failing == BACKFILL:
+        command.handle()
+    else:
+        with pytest.raises(OSError):
+            command.handle()
+
+    failed = [line for line in out.getvalue().splitlines() if "FAILED" in line]
+    assert [line.startswith("[prepare] step ") for line in failed] == [True]
+
+
+@pytest.mark.parametrize("failing", ["migrate_schemas", BACKFILL])
+def test_a_step_that_exits_0_has_passed(steps, failing):
+    steps.failures[failing] = SystemExit(0)
+
+    code, out, err = run()
+
+    assert (code, err) == (0, "")
+    assert steps.names == NAMES
+    assert out.splitlines()[-1] == "[prepare] all steps complete"
+
+
+def test_a_gate_that_exits_stops_the_run_with_its_status(steps):
+    steps.failures["migrate_schemas"] = SystemExit(2)
+
+    code, out, err = run()
+
+    assert code == 2
+    assert steps.names == NAMES[:2]
+    assert "step 1/6 FAILED: migrate_schemas. The deploy stops." in err
+    assert "all steps complete" not in out
+
+
+def test_a_report_step_that_exits_is_said_and_the_run_goes_on(steps):
+    steps.failures[BACKFILL] = SystemExit(1)
+
+    code, out, err = run()
+
+    assert code == 0
+    assert steps.names == NAMES
+    assert f"step 5/6 FAILED: {BACKFILL}. The deploy CONTINUES." in err
+    assert out.splitlines()[-1] == "[prepare] all steps complete"
+
+
+@pytest.mark.parametrize(
+    "step", prepare_release.STEPS, ids=lambda step: step.command
+)
+def test_each_step_s_command_takes_its_options(step, monkeypatch):
+    command = management.load_command_class(
+        management.get_commands()[step.command], step.command
+    )
+    ran: list[dict[str, Any]] = []
+    monkeypatch.setattr(
+        command, "execute", lambda *args, **options: ran.append(options)
+    )
+
+    # call_command's own parsing, which refuses an option the command lacks.
+    management.call_command(command, **step.options)
+
+    assert step.options.items() <= ran[0].items()
 
 
 def test_the_job_s_retry_runs_every_step_again(steps):
@@ -195,19 +270,22 @@ def _query(sql: str, params: list | None = None) -> Any:
 
 
 @pytest.fixture
-def pooled(transactional_db, monkeypatch):
+def pooled(transactional_db):
     """The connection with a pool, as a deploy has it (the suite runs
     without): a session then outlives ``close()`` unless the pool goes."""
     connection.close()
-    monkeypatch.setitem(connection.settings_dict, "CONN_MAX_AGE", 0)
-    monkeypatch.setitem(
-        connection.settings_dict["OPTIONS"],
-        "pool",
-        {"min_size": 1, "max_size": 2},
-    )
-    yield
-    connection.close()
-    connection.close_pool()
+    # Not the test's ``monkeypatch``: it is undone after the database is
+    # flushed, which would open the pool again with nothing to close it.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(connection.settings_dict, "CONN_MAX_AGE", 0)
+        patch.setitem(
+            connection.settings_dict["OPTIONS"],
+            "pool",
+            {"min_size": 1, "max_size": 2},
+        )
+        yield
+        connection.close()
+        connection.close_pool()
 
 
 def test_no_step_inherits_another_s_session_schema_or_language(

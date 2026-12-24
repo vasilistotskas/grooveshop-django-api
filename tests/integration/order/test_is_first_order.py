@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 from types import SimpleNamespace
-from typing import cast
 
 import pytest
 from allauth.account.models import EmailAddress
@@ -54,9 +53,8 @@ def _earlier(**kwargs) -> Order:
     by design — which made this suite pass or fail on the draw (CI
     shard 1, 2026-09-17). Pinned to a status that counts.
     """
-    order = cast(
-        Order,
-        OrderFactory(num_order_items=0, status=OrderStatus.PENDING, **kwargs),
+    order = OrderFactory(
+        num_order_items=0, status=OrderStatus.PENDING, **kwargs
     )
     _backdate(order, days=3)
     return order

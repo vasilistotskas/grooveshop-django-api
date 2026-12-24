@@ -171,6 +171,7 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
             "blog.BlogCategory",
             "blog.BlogAuthor",
             "blog.BlogTag",
+            "blog.BlogSeries",
         )
     ),
     "blog_comments": Surfaces(records=("blog.BlogComment",)),

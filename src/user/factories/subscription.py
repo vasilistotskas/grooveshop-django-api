@@ -4,12 +4,13 @@ from django.db import IntegrityError
 from factory import fuzzy
 from faker import Faker
 
+from devtools.factories import ModelFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 
 fake = Faker()
 
 
-class SubscriptionTopicFactory(factory.django.DjangoModelFactory):
+class SubscriptionTopicFactory(ModelFactory[SubscriptionTopic]):
     class Meta:
         model = SubscriptionTopic
         django_get_or_create = ("slug",)
@@ -61,7 +62,7 @@ class SubscriptionTopicFactory(factory.django.DjangoModelFactory):
                 )
 
 
-class UserSubscriptionFactory(factory.django.DjangoModelFactory):
+class UserSubscriptionFactory(ModelFactory[UserSubscription]):
     class Meta:
         model = UserSubscription
 

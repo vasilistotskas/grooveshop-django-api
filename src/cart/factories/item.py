@@ -6,6 +6,7 @@ from faker import Faker
 
 from cart.factories.cart import CartFactory
 from cart.models import CartItem
+from devtools.factories import ModelFactory
 
 fake = Faker()
 
@@ -51,7 +52,7 @@ def get_or_create_cart(is_guest=False):
         return CartFactory()
 
 
-class CartItemFactory(factory.django.DjangoModelFactory):
+class CartItemFactory(ModelFactory[CartItem]):
     cart = factory.LazyFunction(get_or_create_cart)
     product = factory.LazyFunction(get_or_create_product)
     quantity = factory.Faker("random_int", min=1, max=10)

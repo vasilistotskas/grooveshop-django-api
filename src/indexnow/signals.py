@@ -11,6 +11,8 @@ search engine, and its address must not leave the store early.
 A post dated in the future is queued when its date passes, by
 ``core.publication``'s sweep (``went_live``): nothing is saved then.
 
+A redirect's old address is queued when the redirect is saved or removed.
+
 A save writes the queue row in its own transaction, so a change that rolls
 back is never announced. ``queryset.update()`` emits no signal and is
 therefore not announced either; a bulk soft delete or restore goes row by
@@ -30,6 +32,8 @@ from core.publication import went_live
 from indexnow.service import is_enabled, queue
 from product.models.product import Product
 from product.models.translation import ProductTranslation
+from redirects.models import Redirect
+from redirects.signals import redirects_changed
 
 logger = logging.getLogger(__name__)
 
@@ -48,16 +52,16 @@ def _is_published(page: Product | BlogPost) -> bool:
     return page.active and not page.is_deleted
 
 
-def _queue(page: Product | BlogPost) -> None:
-    """Queue *page*'s path without letting a failed queue write fail the
-    save of the page: the announcement is the optional part."""
+def _queue(*paths: str) -> None:
+    """Queue *paths* without letting a failed queue write fail the save that
+    changed them: the announcement is the optional part."""
     try:
         with transaction.atomic():
-            queue([page.storefront_path])
+            queue(paths)
     except DatabaseError:
         logger.exception(
-            "IndexNow: could not queue a changed page",
-            extra={"path": page.storefront_path},
+            "IndexNow: could not queue changed pages",
+            extra={"paths": list(paths)},
         )
 
 
@@ -83,17 +87,17 @@ def _queue_saved(
     if (
         _is_published(instance) or getattr(instance, _WAS_PUBLISHED, False)
     ) and is_enabled():
-        _queue(instance)
+        _queue(instance.storefront_path)
 
 
 def _queue_deleted(sender: type, instance: Any, **kwargs) -> None:
     if _is_published(instance) and is_enabled():
-        _queue(instance)
+        _queue(instance.storefront_path)
 
 
 def _queue_saved_translation(sender: type, instance: Any, **kwargs) -> None:
     if is_enabled() and _is_published(instance.master):
-        _queue(instance.master)
+        _queue(instance.master.storefront_path)
 
 
 def _queue_went_live(sender: type, instance: Any, **kwargs) -> None:
@@ -105,6 +109,29 @@ def _queue_went_live(sender: type, instance: Any, **kwargs) -> None:
     if sender in _PAGES and is_enabled() and _is_published(instance):
         queue([instance.storefront_path])
 
+
+def _queue_redirect(sender: type, instance: Any, **kwargs) -> None:
+    """A redirect saved or removed changes what its old address answers, and
+    a search engine is told of redirected addresses too."""
+    if is_enabled():
+        _queue(instance.from_path)
+
+
+def _queue_redirects(sender: type, paths: list[str], **kwargs) -> None:
+    """A write of many redirects, which sends no ``post_save``."""
+    if is_enabled():
+        _queue(*paths)
+
+
+redirects_changed.connect(
+    _queue_redirects, dispatch_uid="indexnow.redirects_changed"
+)
+post_save.connect(
+    _queue_redirect, sender=Redirect, dispatch_uid="indexnow.redirect_saved"
+)
+post_delete.connect(
+    _queue_redirect, sender=Redirect, dispatch_uid="indexnow.redirect_deleted"
+)
 
 went_live.connect(_queue_went_live, dispatch_uid="indexnow.went_live")
 

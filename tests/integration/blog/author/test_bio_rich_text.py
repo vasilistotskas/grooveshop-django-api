@@ -13,7 +13,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
-from blog.admin import BlogAuthorAdmin
+from blog.admin.author import BlogAuthorAdmin
 from blog.factories.author import BlogAuthorFactory
 from blog.models.author import BlogAuthor
 from user.factories.account import UserAccountFactory

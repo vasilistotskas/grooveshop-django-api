@@ -9,6 +9,7 @@ import pytest
 from django.contrib.auth.models import Permission
 from django.core.exceptions import ImproperlyConfigured
 from django.utils import translation
+from parler_rest.fields import TranslatedFieldsField
 from rest_framework import serializers
 
 from agent.actions.areas import REGISTRY
@@ -25,6 +26,7 @@ from agent.staff import (
     STAFF_WRITE_SCOPES,
     WriteScope,
 )
+from blog.models.post import BlogPost
 from product.models.product import Product
 from tests.utils.agent_actions import (
     OWNER_ONLY_PERMISSION,
@@ -322,6 +324,33 @@ class TestProposedInput:
 
         assert "input field 'note' reads back as null when left out" in message
         assert "input field 'window.note' reads back as null" in message
+
+    @pytest.mark.parametrize(
+        ("field", "options"),
+        [
+            (serializers.Field, {}),
+            (serializers.FileField, {}),
+            (TranslatedFieldsField, {"shared_model": BlogPost}),
+        ],
+    )
+    def test_a_field_of_a_type_nothing_checks(self, field, options):
+        # Named as parler-rest needs it: its field finds its model's
+        # translations by the name it is bound to.
+        class Unchecked(AlertLineSerializer):
+            translations = field(required=False, **options)
+
+        refused = _refused(
+            declared(
+                tier=Tier.B,
+                input_serializer=Unchecked,
+                current_state=alert_level_now,
+            )
+        )
+
+        assert (
+            f"input field 'translations' is a {field.__name__}, which nothing here "
+            "can check"
+        ) in refused
 
     def test_text_without_a_max_length(self):
         class Unbounded(SetAlertLevelInputSerializer):

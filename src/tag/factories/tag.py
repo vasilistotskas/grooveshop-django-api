@@ -1,7 +1,9 @@
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
+from devtools.factories import ModelFactory
 from tag.models.tag import Tag
 
 available_languages = [
@@ -9,7 +11,7 @@ available_languages = [
 ]
 
 
-class TagTranslationFactory(factory.django.DjangoModelFactory):
+class TagTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     label = factory.Faker("word")
     master = factory.SubFactory("tag.factories.tag.TagFactory")
@@ -19,7 +21,7 @@ class TagTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class TagFactory(factory.django.DjangoModelFactory):
+class TagFactory(ModelFactory[Tag]):
     active = factory.Faker("boolean")
     sort_order = factory.Faker("random_int", min=1, max=100)
 

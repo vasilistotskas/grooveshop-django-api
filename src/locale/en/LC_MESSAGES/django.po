@@ -34,6 +34,14 @@ msgid "%(active)d/%(total)d active"
 msgstr "%(active)d/%(total)d active"
 
 #, python-format
+msgid "%(address)s is itself redirected, to %(final)s. Lead there instead."
+msgstr "%(address)s is itself redirected, to %(final)s. Lead there instead."
+
+#, python-format
+msgid "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+msgstr "%(address)s is redirected through more than one step. Lead to %(next)s instead."
+
+#, python-format
 msgid "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 msgstr "%(address)s was suppressed meanwhile, so no test was sent. The platform has been told."
 
@@ -168,6 +176,10 @@ msgid "%(count)d legal page(s) marked as reviewed."
 msgstr "%(count)d legal page(s) marked as reviewed."
 
 #, python-format
+msgid "%(count)d more lines are wrong."
+msgstr "%(count)d more lines are wrong."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d order was left out: it has no ad click ID."
@@ -268,6 +280,30 @@ msgstr "%(count)d promotions activated."
 #, python-format
 msgid "%(count)d promotions deactivated."
 msgstr "%(count)d promotions deactivated."
+
+#, python-format
+msgid "%(count)d redirect added."
+msgid_plural "%(count)d redirects added."
+msgstr[0] "%(count)d redirect added."
+msgstr[1] "%(count)d redirects added."
+
+#, python-format
+msgid "%(count)d redirect switched off."
+msgid_plural "%(count)d redirects switched off."
+msgstr[0] "%(count)d redirect switched off."
+msgstr[1] "%(count)d redirects switched off."
+
+#, python-format
+msgid "%(count)d redirect switched on."
+msgid_plural "%(count)d redirects switched on."
+msgstr[0] "%(count)d redirect switched on."
+msgstr[1] "%(count)d redirects switched on."
+
+#, python-format
+msgid "%(count)d redirect that led to this old address now leads to the new one."
+msgid_plural "%(count)d redirects that led to these old addresses now lead to the new ones."
+msgstr[0] "%(count)d redirect that led to this old address now leads to the new one."
+msgstr[1] "%(count)d redirects that led to these old addresses now lead to the new ones."
 
 #, python-format
 msgid "%(count)d region"
@@ -683,6 +719,22 @@ msgid "%(seen)d/%(total)d seen (%(rate).0f%%)"
 msgstr "%(seen)d/%(total)d seen (%(rate).0f%%)"
 
 #, python-format
+msgid "%(source)s already leads here and cannot follow: %(reason)s"
+msgstr "%(source)s already leads here and cannot follow: %(reason)s"
+
+#, python-format
+msgid "%(source)s is already redirected. Edit it in the list."
+msgstr "%(source)s is already redirected. Edit it in the list."
+
+#, python-format
+msgid "%(source)s would send visitors round in a loop."
+msgstr "%(source)s would send visitors round in a loop."
+
+#, python-format
+msgid "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+msgstr "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 
@@ -794,8 +846,14 @@ msgstr "'%(value)s' (%(type_given)s) value must be of type %(type_wanted)s."
 msgid "'%(value)s' is a reserved schema name and cannot be used for a tenant."
 msgstr "'%(value)s' is a reserved schema name and cannot be used for a tenant."
 
+msgid "(empty)"
+msgstr "(empty)"
+
 msgid "(no email)"
 msgstr "(no email)"
+
+msgid "(the same)"
+msgstr "(the same)"
 
 msgid "- Select an option -"
 msgstr "- Select an option -"
@@ -1019,6 +1077,12 @@ msgstr "A parcel created after the cancel is still being cancelled at BOX NOW, s
 msgid "A password was set on your account"
 msgstr "A password was set on your account"
 
+msgid "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
+msgstr "A path like /product/blue-shoes, or a full address on one of your store's domains. Capital letters and a closing slash make no difference. It answers only where your store would show 'not found'."
+
+msgid "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+msgstr "A path of your store, like /products/12/blue-shoes. Anyone can see the list of your active redirects, so do not lead one to a page that should stay private."
+
 msgid "A payment for this order was received and is being confirmed. Do not pay again."
 msgstr "A payment for this order was received and is being confirmed. Do not pay again."
 
@@ -1149,6 +1213,10 @@ msgstr "A shipping provider is required for locker / pickup-point delivery."
 
 msgid "A signed-in session is required."
 msgstr "A signed-in session is required."
+
+#, python-format
+msgid "A store can have at most %(limit)d redirects."
+msgstr "A store can have at most %(limit)d redirects."
 
 #, python-format
 msgid "A store can have at most %(limit)s open preview links."
@@ -1821,6 +1889,12 @@ msgstr "Address line 2"
 msgid "Addresses"
 msgstr "Addresses"
 
+msgid "Addresses added:"
+msgstr "Addresses added:"
+
+msgid "Addresses removed:"
+msgstr "Addresses removed:"
+
 msgid "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 msgstr "Adds the signed-in account's like to the comment. If the comment is already liked, the call succeeds and changes nothing."
 
@@ -1874,6 +1948,10 @@ msgstr "Adopted by a shipment"
 
 msgid "Adopted by shipment"
 msgstr "Adopted by shipment"
+
+msgctxt "blog post level"
+msgid "Advanced"
+msgstr "Advanced"
 
 msgid "Affordable (€20-€50)"
 msgstr "Affordable (€20-€50)"
@@ -2035,6 +2113,9 @@ msgstr "An IP address is not a store domain; use a host name."
 msgid "An account's cart is kept until you place your order, empty it or delete the account."
 msgstr "An account's cart is kept until you place your order, empty it or delete the account."
 
+msgid "An address cannot contain spaces or backslashes."
+msgstr "An address cannot contain spaces or backslashes."
+
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 
@@ -2073,6 +2154,9 @@ msgstr "An impression's id is minted when it is recorded."
 
 msgid "An item chosen is not on this order or has nothing left to withdraw from."
 msgstr "An item chosen is not on this order or has nothing left to withdraw from."
+
+msgid "An old address is matched without what follows '?' or '#'. Leave that part out."
+msgstr "An old address is matched without what follows '?' or '#'. Leave that part out."
 
 msgid "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
 msgstr "An opaque digest of what the order would be made of: the lines, the promotions and the delivery with its pickup point, not the pay way. Null until a delivery is chosen. Send it back as ``expectedCartDigest`` when creating the order: the order is created only if its cart is still this one."
@@ -2210,6 +2294,9 @@ msgstr "Asks ACS for this parcel's latest tracking checkpoints now."
 
 msgid "Asks VIES again whether this business's VAT number is valid and records the answer."
 msgstr "Asks VIES again whether this business's VAT number is valid and records the answer."
+
+msgid "Asks to change a published or scheduled blog post: texts, category, tags, level or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
+msgstr "Asks to change a published or scheduled blog post: texts, category, tags, level or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
 
 msgid "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
 msgstr "Assign a variant group to link this product with its sibling variations (e.g. other colours). Flag the relevant attributes (Colour, Memory) as variant axes under Attributes for them to render as storefront selectors."
@@ -2704,6 +2791,9 @@ msgstr "Blog Post Translations"
 
 msgid "Blog Posts"
 msgstr "Blog Posts"
+
+msgid "Blog Series"
+msgstr "Blog Series"
 
 msgid "Blog Tag"
 msgstr "Blog Tag"
@@ -3543,6 +3633,9 @@ msgstr "Change Type"
 msgid "Change a blog post draft"
 msgstr "Change a blog post draft"
 
+msgid "Change a published blog post"
+msgstr "Change a published blog post"
+
 msgid "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 msgstr "Change an order's status and add its tracking, each after you confirm it in the store admin (the customer is emailed)"
 
@@ -3576,8 +3669,8 @@ msgstr "Changed only"
 msgid "Changelog"
 msgstr "Changelog"
 
-msgid "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
-msgstr "Changes a draft blog post: texts, category, tags or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): a person edits it in the admin."
+msgid "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
+msgstr "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
@@ -4326,6 +4419,9 @@ msgstr "Courier could not be reached"
 msgid "Courier rejected a shipment"
 msgstr "Courier rejected a shipment"
 
+msgid "Cover"
+msgstr "Cover"
+
 msgid "Covers"
 msgstr "Covers"
 
@@ -4392,8 +4488,8 @@ msgstr "Created by (staff)"
 msgid "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 msgstr "Creates a BOX NOW parcel for this shipment now. A cancelled parcel is reset and a new one is created."
 
-msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
-msgstr "Creates a blog post as a draft: its texts per language, and optionally a category, tags and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgid "Creates a blog post as a draft: its texts per language, and optionally a category, tags, a level and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
+msgstr "Creates a blog post as a draft: its texts per language, and optionally a category, tags, a level and a cover image from the media library. A draft is not visible to shoppers; a person publishes it in the admin, so this can never publish. Call it once per post."
 
 msgid "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
 msgstr "Creates an ACS voucher for this shipment now. A cancelled voucher is reset and a new one is issued."
@@ -5246,6 +5342,10 @@ msgstr "Each store's commercial terms, and how the platform records and enforces
 msgid "Earn"
 msgstr "Earn"
 
+msgctxt "blog post level"
+msgid "Easy"
+msgstr "Easy"
+
 msgid "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 msgstr "Edit 'Locker External ID' directly to override the locker for stage testing (e.g. set to '4' per BoxNow's stage instructions)."
 
@@ -5460,6 +5560,9 @@ msgstr "English"
 
 msgid "Enhanced performance and faster loading times"
 msgstr "Enhanced performance and faster loading times"
+
+msgid "Enter a path starting with '/', or a full address on one of your store's own domains."
+msgstr "Enter a path starting with '/', or a full address on one of your store's own domains."
 
 msgid "Enter a phone number, using digits and + ( ) - only."
 msgstr "Enter a phone number, using digits and + ( ) - only."
@@ -8202,6 +8305,9 @@ msgstr "How are you finding your order?"
 msgid "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 msgstr "How far this cart is from free shipping, by its cheapest route: a carrier's free-shipping threshold or a free-shipping promotion, judged by the rules checkout prices shipping with. The one figure to show for free shipping; promotionNearMiss entries flagged freeShipping are routes it has already weighed. Null when the cart has no route to free shipping."
 
+msgid "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
+msgstr "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
+
 msgid "How it was paid back"
 msgstr "How it was paid back"
 
@@ -9193,6 +9299,14 @@ msgid "Limits"
 msgstr "Limits"
 
 #, python-format
+msgid "Line %(line)d has the same old address."
+msgstr "Line %(line)d has the same old address."
+
+#, python-format
+msgid "Line %(line)d: %(why)s"
+msgstr "Line %(line)d: %(why)s"
+
+#, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
 msgstr "Line %(line)d: expected 'sku;net_price', got %(text)r."
 
@@ -9854,6 +9968,10 @@ msgstr "Media assets"
 msgid "Medium"
 msgstr "Medium"
 
+msgctxt "blog post level"
+msgid "Medium"
+msgstr "Medium"
+
 msgid "Medium (100-500 chars)"
 msgstr "Medium (100-500 chars)"
 
@@ -10260,6 +10378,9 @@ msgstr "New Status"
 
 msgid "New Value"
 msgstr "New Value"
+
+msgid "New address"
+msgstr "New address"
 
 msgid "New and improved user interface"
 msgstr "New and improved user interface"
@@ -10919,6 +11040,9 @@ msgstr "Off: %(reason)s"
 msgid "Office"
 msgstr "Office"
 
+msgid "Old address"
+msgstr "Old address"
+
 msgid "On"
 msgstr "On"
 
@@ -10947,6 +11071,9 @@ msgstr "One held voucher request is being sent to ACS. The others follow once AC
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "One of the files is no longer available. Please re-attach it."
+
+msgid "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
+msgstr "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
 
 msgid "One product per line: sku;net price (VAT-exclusive). Comma also works as separator and as decimal mark. Existing rows for this group are updated in place."
 msgstr "One product per line: sku;net price (VAT-exclusive). Comma also works as separator and as decimal mark. Existing rows for this group are updated in place."
@@ -11535,6 +11662,9 @@ msgstr "Order emails can render one of the recent orders."
 msgid "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
 msgstr "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
 
+msgid "Order in the series"
+msgstr "Order in the series"
+
 msgid "Order item"
 msgstr "Order item"
 
@@ -11703,6 +11833,9 @@ msgstr "Owner"
 
 msgid "Owner Email"
 msgstr "Owner Email"
+
+msgid "Owner account deleted"
+msgstr "Owner account deleted"
 
 msgid "Owner address hash"
 msgstr "Owner address hash"
@@ -11941,6 +12074,12 @@ msgstr "Past due"
 
 msgid "Past due / no term"
 msgstr "Past due / no term"
+
+msgid "Paste many"
+msgstr "Paste many"
+
+msgid "Paste many redirects"
+msgstr "Paste many redirects"
 
 msgid "Paste one product per line as sku;net price. Rows are created or updated for THIS group only."
 msgstr "Paste one product per line as sku;net price. Rows are created or updated for THIS group only."
@@ -12238,6 +12377,12 @@ msgstr "Periods"
 
 msgid "Periods follow your store's timezone."
 msgstr "Periods follow your store's timezone."
+
+msgid "Permanent"
+msgstr "Permanent"
+
+msgid "Permanent (301) tells search engines the page moved for good. Switch off for a temporary move (302)."
+msgstr "Permanent (301) tells search engines the page moved for good. Switch off for a temporary move (302)."
 
 msgid "Permanently destroy tenant + drop schema"
 msgstr "Permanently destroy tenant + drop schema"
@@ -12584,6 +12729,9 @@ msgstr "Postcode starts this region covers. A postcode that matches entries of t
 
 msgid "Posts"
 msgstr "Posts"
+
+msgid "Posts in this series"
+msgstr "Posts in this series"
 
 msgid "Preferred language for emails and UI messages."
 msgstr "Preferred language for emails and UI messages."
@@ -13563,6 +13711,12 @@ msgstr "Redeemed points restored for order #%(order)s"
 msgid "Redemptions"
 msgstr "Redemptions"
 
+msgid "Redirect"
+msgstr "Redirect"
+
+msgid "Redirects"
+msgstr "Redirects"
+
 msgid "Reduced Rate"
 msgstr "Reduced Rate"
 
@@ -13899,6 +14053,9 @@ msgstr "Remove from cart"
 
 msgid "Remove the applied coupon code from the cart"
 msgstr "Remove the applied coupon code from the cart"
+
+msgid "Remove the level"
+msgstr "Remove the level"
 
 msgid "Remove this store's wording and go back to the default?"
 msgstr "Remove this store's wording and go back to the default?"
@@ -15075,6 +15232,9 @@ msgstr "Sequential identifier in the form ``INV-{YEAR}-{NNNNNN}``. Gaps are not 
 msgid "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
 msgstr "Sequential identifier in the form ``RET-{YEAR}-{NNNNNN}``."
 
+msgid "Series"
+msgstr "Series"
+
 msgid "Series and number of that credit invoice."
 msgstr "Series and number of that credit invoice."
 
@@ -15119,6 +15279,15 @@ msgstr "Set by the agent gateway for an order an AI agent placed over UCP, ACP o
 
 msgid "Set by the agent gateway: the id of its checkout. A checkout places one order: a repeat with the same id is answered with the order it placed, and creates nothing."
 msgstr "Set by the agent gateway: the id of its checkout. A checkout places one order: a repeat with the same id is answered with the order it placed, and creates nothing."
+
+msgid "Set level: Advanced"
+msgstr "Set level: Advanced"
+
+msgid "Set level: Easy"
+msgstr "Set level: Easy"
+
+msgid "Set level: Medium"
+msgstr "Set level: Medium"
 
 msgid "Set on a refund or a chargeback: the charge it took money from."
 msgstr "Set on a refund or a chargeback: the charge it took money from."
@@ -16481,6 +16650,9 @@ msgstr "Text shown below the category's posts, such as tips or frequently asked 
 msgid "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 msgstr "Text shown below the category's products, such as buying tips or frequently asked questions. The description stays above the products."
 
+msgid "Texts"
+msgstr "Texts"
+
 msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
 
@@ -16674,6 +16846,13 @@ msgstr "The acknowledgement the law requires of a customer's withdrawal from an 
 msgid "The address a guest agreed to be reminded at."
 msgstr "The address a guest agreed to be reminded at."
 
+msgid "The address has a '%' that is not part of a valid code."
+msgstr "The address has a '%' that is not part of a valid code."
+
+#, python-format
+msgid "The address is longer than %(limit)d characters."
+msgstr "The address is longer than %(limit)d characters."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 
@@ -16854,6 +17033,9 @@ msgstr "The customer kept the product"
 msgid "The customer paid more than the order is for: refund it"
 msgstr "The customer paid more than the order is for: refund it"
 
+msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
+msgstr "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
+
 msgid "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 msgstr "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay."
 
@@ -17019,6 +17201,9 @@ msgstr "The guest unticked the marketing box: the address and the consent are de
 msgid "The hold in the store's admin"
 msgstr "The hold in the store's admin"
 
+msgid "The home page always exists, so it cannot be redirected."
+msgstr "The home page always exists, so it cannot be redirected."
+
 msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 msgstr "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 
@@ -17031,11 +17216,11 @@ msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends
 msgid "The id of the AI app's OAuth client."
 msgstr "The id of the AI app's OAuth client."
 
-msgid "The id of the draft to change."
-msgstr "The id of the draft to change."
-
 msgid "The id of the order, as list_orders gives."
 msgstr "The id of the order, as list_orders gives."
+
+msgid "The id of the post to change."
+msgstr "The id of the post to change."
 
 msgid "The id of the post to read."
 msgstr "The id of the post to read."
@@ -17068,6 +17253,9 @@ msgstr "The ids to resolve are not valid."
 #, python-format
 msgid "The image cannot be reduced to fit the %(limit)s MB limit."
 msgstr "The image cannot be reduced to fit the %(limit)s MB limit."
+
+msgid "The image file is missing from the media library."
+msgstr "The image file is missing from the media library."
 
 #, python-format
 msgid "The image has more than %(limit)s megapixels."
@@ -17144,6 +17332,10 @@ msgstr "The legal obligation the retention rests on."
 msgid "The legal page's slug."
 msgstr "The legal page's slug."
 
+#, python-format
+msgid "The level changed on %(count)d posts."
+msgstr "The level changed on %(count)d posts."
+
 msgid "The line a goods row was taken from; empty otherwise."
 msgstr "The line a goods row was taken from; empty otherwise."
 
@@ -17166,6 +17358,9 @@ msgstr "The link expires on %(expires)s. After that you can request a new export
 msgid "The link search is not valid."
 msgstr "The link search is not valid."
 
+msgid "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
+msgstr "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
+
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 
@@ -17174,6 +17369,9 @@ msgstr "The locker's BOX NOW id, exactly."
 
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
+
+msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
+msgstr "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
@@ -17225,6 +17423,10 @@ msgstr "The most tokens (sent and received together) the AI features may spend w
 
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
+
+#, python-format
+msgid "The new address of %(source)s would be too long."
+msgstr "The new address of %(source)s would be too long."
 
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "The newest published posts with their full body, in one response, for the storefront's RSS feed."
@@ -17354,6 +17556,9 @@ msgstr "The part of discountTotal this line carries; the lines' amounts sum to i
 
 msgid "The part of the source's money that moved but that the receipt had no room to credit; set on one row of the source."
 msgstr "The part of the source's money that moved but that the receipt had no room to credit; set on one row of the source."
+
+msgid "The parts of this series or their order changed after you opened the page. Reload it and try again."
+msgstr "The parts of this series or their order changed after you opened the page. Reload it and try again."
 
 msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "The pay way's key, as on the pay-way endpoint."
@@ -17704,6 +17909,9 @@ msgstr "The selected shipping provider is currently unavailable."
 msgid "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
 msgstr "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
 
+msgid "The series the post is part of, with its place in it and the parts before and after it. Null for a post outside a series."
+msgstr "The series the post is part of, with its place in it and the parts before and after it. Null for a post outside a series."
+
 msgid "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 msgstr "The shipment whose voucher request returned this voucher after another one was saved or the check was resolved, when ACS would not delete it."
 
@@ -18009,6 +18217,9 @@ msgstr "There is no such release."
 msgid "There is no such schedule."
 msgstr "There is no such schedule."
 
+msgid "There is no such text."
+msgstr "There is no such text."
+
 msgid "There is no such version."
 msgstr "There is no such version."
 
@@ -18263,8 +18474,11 @@ msgstr "This pickup point is not available. Choose another one."
 msgid "This pickup point is not in the delivery country. Choose another one."
 msgstr "This pickup point is not in the delivery country. Choose another one."
 
-msgid "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
-msgstr "This post is published or scheduled, so it cannot be changed here. Edit it in the admin."
+msgid "This post is a draft, not a published post. A draft is changed without approval."
+msgstr "This post is a draft, not a published post. A draft is changed without approval."
+
+msgid "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
+msgstr "This post is published or scheduled, so it is not changed as a draft. Propose the change with update_published_post, or edit it in the admin."
 
 msgid "This product has no barcode or manufacturer part number"
 msgstr "This product has no barcode or manufacturer part number"
@@ -18396,6 +18610,9 @@ msgstr "This text no longer exists in the storefront, so it cannot be edited."
 
 msgid "This text no longer exists in the storefront."
 msgstr "This text no longer exists in the storefront."
+
+msgid "This text would be saved as empty."
+msgstr "This text would be saved as empty."
 
 msgid "This topic is not available for subscription."
 msgstr "This topic is not available for subscription."
@@ -18962,6 +19179,9 @@ msgstr "Unnamed label"
 
 msgid "Unnamed product"
 msgstr "Unnamed product"
+
+msgid "Unnamed series"
+msgstr "Unnamed series"
 
 msgid "Unnamed tag"
 msgstr "Unnamed tag"
@@ -20357,6 +20577,9 @@ msgstr "Write a review"
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 
+msgid "Write the old address, a space, and the new one."
+msgstr "Write the old address, a space, and the new one."
+
 msgid "Write what you checked at ACS."
 msgstr "Write what you checked at ACS."
 
@@ -21500,6 +21723,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
 #~ msgstr "A key is already saved. Leave blank to keep it, paste a new key to replace it, or tick Clear saved AI API key below."
+
+#~ msgid "A path of your store, like /products/12/blue-shoes."
+#~ msgstr "A path of your store, like /products/12/blue-shoes."
 
 #~ msgid "A publication is scheduled."
 #~ msgstr "A publication is scheduled."

@@ -3,11 +3,12 @@ from decimal import Decimal
 import factory
 from djmoney.money import Money
 
+from devtools.factories import ModelFactory
 from giftcard.enum import GiftCardSource, GiftCardTransactionKind
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardTransaction
 
 
-class GiftCardFactory(factory.django.DjangoModelFactory):
+class GiftCardFactory(ModelFactory[GiftCard]):
     code = factory.Sequence(lambda n: f"GC-TEST-{n:04d}-CARD")
     initial_value = Money(Decimal("50.00"), "EUR")
     source = GiftCardSource.ADMIN
@@ -30,7 +31,7 @@ class GiftCardFactory(factory.django.DjangoModelFactory):
         )
 
 
-class GiftCardPurchaseFactory(factory.django.DjangoModelFactory):
+class GiftCardPurchaseFactory(ModelFactory[GiftCardPurchase]):
     buyer_email = factory.Sequence(lambda n: f"buyer{n}@example.com")
     amount = Money(Decimal("50.00"), "EUR")
     recipient_email = factory.Sequence(lambda n: f"recipient{n}@example.com")

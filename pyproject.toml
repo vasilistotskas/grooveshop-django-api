@@ -1,5 +1,5 @@
 [project]
-version = "3.339.0"
+version = "3.341.0"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -69,6 +69,7 @@ dependencies = [
   "babel>=2.19.0",
   "standardwebhooks==1.4.2",
   "google-auth>=2.63.7",
+  "idna==3.22",
 ]
 
 [project.urls]
@@ -483,8 +484,7 @@ extra-paths = ["./typings"]
 [tool.ty.rules]
 # ty reads model field types from django-stubs (forward FKs and their
 # _id, nullable fields, get_*_display()), but not reverse relations,
-# Parler/MPTT methods or Celery's .delay(), and factory results reach
-# the tests as ``Unknown | None``
+# Parler/MPTT methods or Celery's .delay()
 # (https://docs.astral.sh/ty/features/third-party/django/). Switching
 # this and the next two rules back on is #1000.
 missing-attribute = "ignore"
@@ -492,7 +492,7 @@ missing-attribute = "ignore"
 # ``request.user`` as ``AbstractBaseUser | AnonymousUser`` behind an
 # authenticated permission, ``_meta.get_field()`` as ``Field |
 # ForeignObjectRel``, the meilisearch SDK's task as ``Task | TaskInfo``,
-# and factory/ORM attributes as ``Unknown | None``.
+# and ORM attributes as ``Unknown | None``.
 missing-union-attribute = "ignore"
 # Django `objects = SomeManager()` and `REQUIRED_FIELDS = [...]` are
 # the canonical Django patterns, but django-stubs declares both as
@@ -641,6 +641,7 @@ root_packages = [
     "product",
     "promotion",
     "recommendation",
+    "redirects",
     "region",
     "releases",
     "scheduler",
@@ -687,6 +688,7 @@ forbidden_modules = [
     "product",
     "promotion",
     "recommendation",
+    "redirects",
     "region",
     "releases",
     "scheduler",
@@ -747,6 +749,7 @@ source_modules = [
     "product",
     "promotion",
     "recommendation",
+    "redirects",
     "region",
     "releases",
     "scheduler",

@@ -3,6 +3,240 @@
 
 
 
+## v3.341.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(devtools): name the model in the redirect and blog series factories (#1325) ([`9d3176e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d3176ecec22c91940f9748346ef669c23c91f39))
+
+* fix(tenant): type the redirect factory
+
+The guard that every factory names the model it builds landed beside the
+redirects, so main was red. ([`9d3176e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d3176ecec22c91940f9748346ef669c23c91f39))
+
+* fix(blog): type the blog series factories ([`9d3176e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9d3176ecec22c91940f9748346ef669c23c91f39))
+
+* fix(blog): two editors of a series, a moved post's order, and the level an AI app sets ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* fix(blog): no database check on the series and order pair ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* fix(tenant): redirects follow the store's languages and keep temporary moves
+
+A store without a language gets the target without its prefix, and a language
+with its own redirect is not asked. Nothing moves onto a temporary target,
+which stays one extra step. A write of many rows is bulk and announced once,
+a renamed address under both names. A paste over the limit is refused before
+it is read. The store's API, image and static hosts are not its pages. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* fix(tenant): check a moved or removed redirect too
+
+A move is reported on the new redirect that made it, so it cannot add a
+second step or close a loop unnoticed. A removal that would leave a loop is
+refused and names the redirect to change first. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* fix(deploy): prepare_release survives a step that exits, and its tests leave no pool ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+* fix(deploy): no blank line before a reporting step's failure ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+* fix(promotion): a personal code ends with its account (#1315) ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+* fix(promotion): a personal code ends with its account
+
+A code assigned to a customer is switched off when the account is deleted, and erasure also ends one bound to a verified address of the account. ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+* fix(promotion): keep the fact that a code's owner deleted their account
+
+The code is not offered and cannot be switched on until it is assigned again. Erasure also takes the address off other accounts' codes. ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+* fix(promotion): the offers serializer judges a usage limit as the query does
+
+A code with no uses left to give is not told without the prefetch either. The What's new line names codes assigned to the account. ([`3191ca1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3191ca15aceefb28480911faee413597ff5fff35))
+
+### Chores
+
+* chore(typing): type the factories with the model they build (#1314) ([`2923f3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2923f3dd4990dd11e3b335ea9ec42a30db5cbbb0))
+
+* chore(typing): type the factories with the model they build ([`2923f3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2923f3dd4990dd11e3b335ea9ec42a30db5cbbb0))
+
+* chore(typing): hold a factory to its exact model and drop stale factory notes ([`2923f3d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2923f3dd4990dd11e3b335ea9ec42a30db5cbbb0))
+
+### Features
+
+* feat(blog): series of posts and a level on posts (#1319) ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* feat(blog): series of posts and a level on posts
+
+A series orders posts that are read one after the other. The post detail
+gives the reader's place in it and the parts before and after, counted
+over the posts the caller may see. A post may also say how hard it is,
+on its cards and its page, and an AI app can set that on a draft. ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+* feat(tenant): per-store redirects from old addresses to new ones (#1306) ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* feat(tenant): per-store redirects from old addresses to new ones
+
+A store adds, pastes and switches off redirects in its admin, and reads them
+as one public map that the storefront consults where it would answer 404.
+A target is always a path of the store; the active redirects never form a
+loop or a chain. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+* feat(indexnow): announce a redirect's old address
+
+Queued paths are decoded ones, percent-encoded when they are sent. ([`f0ec5a9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f0ec5a99ef0f731f71ac0855218ffcadec6962cf))
+
+### Performance improvements
+
+* perf(deploy): one command prepares a release, not seven starts of Django (#1313) ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+* perf(deploy): one command prepares a release, not seven starts of Django
+
+The PreSync job starts Django once for each of its seven steps. prepare_release
+runs the same commands in the same order in one process: the preflight, the
+migrations, the settings check, the static files and the serving marker stop the
+deploy; the index settings and the recommendation slots are reported and the run
+goes on. Database sessions, the active schema and the language are reset between
+steps.
+
+Refs #1308 ([`a300fb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a300fb3a89c0b3ca0d7fa8b951e411962e84fc4f))
+
+### Refactoring
+
+* refactor(blog): split the admin into one module per model ([`5258e89`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5258e89c0b415f4ccd4935ff14665ef8e95c46cc))
+
+## v3.340.0 (2026-12-24)
+
+### Bug fixes
+
+* fix(newsletter): stop-all ends guest subscriptions, and a mail sent by topic unsubscribes that topic
+
+After "stop all marketing emails" a guest's subscription stayed ACTIVE, so
+signing up again answered "already subscribed" while the opt-out still
+stopped the mail. Stop-all now ends every ACTIVE subscription of the
+mailbox, and subscribing again is confirmed by link and lifts the refusal
+for the mail sent by topic only.
+
+Adds EmailType.by_topic: the unsubscribe of such a mail ends that topic for
+the mailbox and records no opt-out of the type. ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* fix(newsletter): nothing sent before an opt-out brings the mail back
+
+"Stop all" also ends PENDING subscriptions and the rows the token names,
+whatever address they write to now. A confirmation click reads the row again
+under its lock. Lifting a refusal ends the mailbox's other topics, since the
+refusal is kept per type. The account page's opt-out flag no longer counts
+mail sent by topic. ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* fix(newsletter): judge an opt-out by the address the account has under its lock
+
+Subscribing from the account and the confirmation click read the account
+again under its lock instead of the address the request had read; endings lock
+their rows in pk order. ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* fix(newsletter): the campaign mail in dark mode, its text part and what it refuses
+
+A merchant's body and the product names stay readable in dark mode; the text
+part leaves out what the HTML hides; an emptied body is no text; a send for
+another topic's subscription is refused; the date is written out. A campaign
+body is no place for a video, so the video lookup leaves it out. ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* fix(shipping): the policy lists only the ways to pay the checkout offers
+
+payWayKeys comes from the checkout's own rule: a provider the store holds no
+credentials for is left out, a home row drops what any home carrier excludes,
+and each key appears once. A change of a payment credential purges the pay
+way and shipping caches. The delivery badges of the checkout options drop an
+uncharged provider too.
+
+Refs vasilistotskas/grooveshop-storefront-ui-node-nuxt#802 ([`473e4c2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/473e4c26c088a8dd2e41364e06f66297783793ed))
+
+* fix(country): refuse every address line the storefront refuses to split (#1317) ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(blog): count and list only comments a reader can open
+
+A reply under a comment that waits for approval was counted on the post, though no thread shows it. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(order): leave the words for a street without a number out of what the customer reads
+
+The customer's order emails and fullAddress printed them after the street. The courier's voucher and the store's email keep them. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(country): read a street named with a number from one address line
+
+A count before a genitive plural, a genitive ordinal, a year and a demotic month now belong to the name, as the storefront reads them, and more floor, door and bell words refuse the line. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(tenant): name the country of the store's address in the reader's language
+
+A country code in the seller settings was printed as written on product pages, legal pages and order confirmations. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(core): text hidden by a style or class is not visible content
+
+has_visible_content read only the hidden attribute. What a save may delete (empty headings, a slot marker's content) still reads that attribute alone, so styled text is never removed. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(blog): answer 405, not 500, to a POST on a comment route that only reads
+
+The action named post was DRF's handler for the POST method on every route of the comment viewset. Its route and operation id are unchanged. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(blog): leave hidden replies out of a comment's thread and reply count ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(order): name the seller's country on receipts and credit documents ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(country): refuse every address line the storefront refuses to split
+
+A post-office box, a kilometre, a flat or a year at the end of a line was stored as the house number. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* fix(country): split a street whose name ends in a kind of street, and read spaced box letters
+
+Ιερά Οδός 265 is a house number again. Τ. Θ., Τ. Κ., Ο. Τ. written apart and PO-Box are refused like their joined forms. ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+### Documentation
+
+* docs(tenant): say whose voice reads an article aloud ([`91f9ae3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/91f9ae378ebce4df260318056204aa788d4ef414))
+
+* docs(whats-new): customer address, store address and comment count fixes ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* docs(whats-new): name the places that show the store's country ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+### Features
+
+* feat(newsletter): the campaign model and its mail (#1309) ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* feat(newsletter): a campaign and the mail it is written as
+
+NewsletterCampaign (translated subject, preheader, body and button, one
+topic, up to twelve products) and the newsletter.campaign type: marketing by
+topic, products at the prices of now, store links tagged for order
+attribution, the legal identity and an unsubscribe in the footer. A body
+with an embedded player or an image without alternative text is refused.
+
+Nothing writes or sends a campaign yet: the admin follows. ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* feat(shipping): the shipping policy says how each delivery is paid and where it does not reach (#1320) ([`473e4c2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/473e4c26c088a8dd2e41364e06f66297783793ed))
+
+* feat(shipping): the shipping policy says how each delivery is paid and where it does not reach
+
+Each row of GET /shipping/policy lists the keys of the ways to pay its
+delivery can use. A home delivery of a base zone names the regions it does
+not reach, and a region that carries less weight, or that only another
+carrier delivers to, has a row of its own. A change of a pay way exclusion
+purges the cached policy.
+
+Refs vasilistotskas/grooveshop-storefront-ui-node-nuxt#802 ([`473e4c2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/473e4c26c088a8dd2e41364e06f66297783793ed))
+
+* feat(tenant): store preferences for the blog reading aids and listening (#1318) ([`91f9ae3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/91f9ae378ebce4df260318056204aa788d4ef414))
+
+* feat(tenant): store preferences for the blog reading aids and listening ([`91f9ae3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/91f9ae378ebce4df260318056204aa788d4ef414))
+
+### Refactoring
+
+* refactor(newsletter): the product limit is the writing form's to hold ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+### Testing
+
+* test(newsletter): record the Greek campaign mail with its translations ([`2009980`](https://github.com/vasilistotskas/grooveshop-django-api/commit/20099801974b912780d582004ac71690b27f3a54))
+
+* test(core): parenthesise a split case string ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
+* test(tenant): a platform identity's writes on staff routes succeed, and a notification delete removes the row ([`a2ea6ca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a2ea6caa7d5e6cf1a11ecb03fc14f7a33b698d83))
+
 ## v3.339.0 (2026-12-24)
 
 ### Bug fixes

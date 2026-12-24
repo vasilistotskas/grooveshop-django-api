@@ -1,0 +1,13 @@
+kind: new
+area: content
+audience: staff
+feature: staff_ai_access
+guide: /admin/getting-started/ai-apps
+requires:
+  - grooveshop-agent-gateway#309
+el:
+  title: Οι εφαρμογές AI προτείνουν αλλαγές σε δημοσιευμένα άρθρα Blog
+  body: Ζητήστε από την εφαρμογή AI σας να αλλάξει ένα δημοσιευμένο ή προγραμματισμένο άρθρο Blog. Η αλλαγή περιμένει στις Ρυθμίσεις, στις Αλλαγές AI, και εφαρμόζεται μόνο όταν την εγκρίνει άτομο με τον κατάλληλο ρόλο.
+en:
+  title: AI apps can now propose changes to published Blog posts
+  body: Ask your AI app to change a published or scheduled Blog post. The change waits under Settings, in AI Changes, and takes effect only when a person with the right role approves it.

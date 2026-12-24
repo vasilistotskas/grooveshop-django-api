@@ -16,7 +16,7 @@ from django.utils import translation
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from blog.admin import BlogCategoryAdmin
+from blog.admin.category import BlogCategoryAdmin
 from blog.factories.category import BlogCategoryFactory
 from blog.models.category import BlogCategory
 from builder.storefront import clear_catalogue_cache

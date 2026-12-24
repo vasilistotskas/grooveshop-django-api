@@ -349,6 +349,18 @@ def _resolve_prefixed_service_domain(
     return ""
 
 
+#: The first labels of the hosts that serve a store's API, images and static
+#: files, never its pages.
+SERVICE_HOST_PREFIXES: tuple[str, ...] = ("api", "assets", "static")
+
+
+def is_service_host(domain: str) -> bool:
+    """Whether *domain* names one of a store's service hosts."""
+    return any(
+        _has_prefix_boundary(domain, prefix) for prefix in SERVICE_HOST_PREFIXES
+    )
+
+
 def _has_prefix_boundary(domain: str, prefix: str) -> bool:
     """True when *domain* starts with *prefix* followed by a separator.
 

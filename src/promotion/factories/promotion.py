@@ -4,16 +4,17 @@ import factory
 from django.apps import apps
 from django.conf import settings
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.models import Promotion, PromotionCode
+from promotion.models.promotion import PromotionTranslation
 
 available_languages = [
     lang["code"] for lang in settings.PARLER_LANGUAGES[settings.SITE_ID]
 ]
 
 
-class PromotionTranslationFactory(factory.django.DjangoModelFactory):
+class PromotionTranslationFactory(ModelFactory[PromotionTranslation]):
     language_code = factory.Iterator(available_languages)
     name = factory.Sequence(lambda n: f"Promotion {n}")
     description = factory.Faker("sentence")
@@ -26,7 +27,7 @@ class PromotionTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class PromotionFactory(CustomDjangoModelFactory):
+class PromotionFactory(CustomDjangoModelFactory[Promotion]):
     auto_translations = False
     trigger = PromotionTrigger.CODE
     benefit_type = BenefitType.PERCENTAGE
@@ -55,7 +56,7 @@ class PromotionFactory(CustomDjangoModelFactory):
             translation.save()
 
 
-class PromotionCodeFactory(factory.django.DjangoModelFactory):
+class PromotionCodeFactory(ModelFactory[PromotionCode]):
     promotion = factory.SubFactory(PromotionFactory)
     code = factory.Sequence(lambda n: f"CODE{n:06d}")
     is_active = True

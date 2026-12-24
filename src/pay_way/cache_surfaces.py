@@ -28,11 +28,13 @@ SURFACES = (
         invalidated_by=(
             "pay_way.PayWay",
             "pay_way.PayWayTranslation",
+            "pay_way.PayWayShippingExclusion",
         ),
         # ``/api/v1/shipping/options`` embeds each option's eligible
         # pay-ways (id + name), which the checkout renders as badges
-        # on the delivery step. A PayWay edit makes that payload
-        # stale too, and it is cached under the ``shipping`` surface
+        # on the delivery step, and ``/api/v1/shipping/policy`` their
+        # keys. A PayWay or exclusion edit makes those payloads stale
+        # too, and they are cached under the ``shipping`` surface
         # rather than this one.
         related=("shipping",),
         icon="payments",

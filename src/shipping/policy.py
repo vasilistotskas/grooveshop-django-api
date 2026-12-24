@@ -30,7 +30,11 @@ from shipping.delivery import store_estimated_delivery
 from shipping.enum import ShippingKind
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import get_provider, is_registered
-from shipping.models import ShippingRate
+from shipping.models import (
+    ShippingProvider,
+    ShippingRate,
+    ShippingZoneRegion,
+)
 from shipping.rates import ShippingRates
 from shipping.utils import compute_total_weight_grams
 from shipping.zones import (
@@ -281,14 +285,40 @@ class ShippingPolicy:
         whose rows name its regions;
         straight from the ``ShippingRate``: no cart, weight or order
         value is involved, so the price is the rate's own, before a
-        live carrier quote or a free-shipping threshold. Powers
-        ``GET /api/v1/shipping/policy`` which the storefront turns into
-        its Organization ``hasShippingService`` markup.
+        live carrier quote or a free-shipping threshold.
+
+        A home delivery of the base zone also says where it does not
+        reach (``excluded_region_codes``: the regions of a region zone with
+        no rate of that carrier), and a region zone that carries less
+        than the base zone, or has a carrier the base zone lacks, has a
+        row of its own naming its regions. Each row lists the keys of the
+        ways to pay an order delivered by it (``pay_way_keys``).
+
+        Powers ``GET /api/v1/shipping/policy`` which the storefront turns into
+        its Organization ``hasShippingService`` markup and states before an
+        order (art. 8(3) of Directive 2011/83/EU).
         """
         countries = cls.shippable_country_codes()
         standing = standing_destinations(countries)
-        return [
-            {
+        zones = cls._region_zones(countries)
+        pay_way_keys: dict[tuple[str, ShippingKind, str], list[str]] = {}
+
+        def row(
+            country_code: str,
+            provider: ShippingProvider,
+            kind: ShippingKind,
+            rate: ShippingRate,
+            *,
+            region_codes: Iterable[str],
+            excluded_region_codes: Iterable[str] = (),
+        ) -> dict[str, Any]:
+            key = (provider.code, kind, country_code)
+            if key not in pay_way_keys:
+                pay_way_keys[key] = [
+                    pay_way.key
+                    for pay_way in ShippingRates.eligible_pay_ways(*key)
+                ]
+            return {
                 "country_code": country_code,
                 "kind": kind.value,
                 "provider_code": provider.code,
@@ -303,15 +333,112 @@ class ShippingPolicy:
                 "delivery_days_min": rate.delivery_days_min,
                 "delivery_days_max": rate.delivery_days_max,
                 "max_weight_grams": rate.max_weight_grams,
-                "region_codes": list(destination.region_codes),
+                "region_codes": list(region_codes),
+                "excluded_region_codes": list(excluded_region_codes),
+                "pay_way_keys": pay_way_keys[key],
             }
-            for country_code in countries
-            for destination in standing[country_code]
-            for provider, kind, _adapter, rate in ShippingRates.offered_rates(
-                country_code, destination.region_code
+
+        rows: list[dict[str, Any]] = []
+        for country_code in countries:
+            # The home carriers of each region zone, asked as checkout
+            # asks for one of its regions.
+            region_offers = [
+                (
+                    region_codes,
+                    {
+                        provider.pk: (provider, rate)
+                        for provider, kind, _adapter, rate in (
+                            ShippingRates.offered_rates(
+                                country_code, region_codes[0]
+                            )
+                        )
+                        if kind == ShippingKind.HOME_DELIVERY
+                    },
+                )
+                for region_codes in zones.get(country_code, ())
+            ]
+            base_home: dict[int, ShippingRate] = {}
+            base_offers_home = False
+            for destination in standing[country_code]:
+                for (
+                    provider,
+                    kind,
+                    _adapter,
+                    rate,
+                ) in ShippingRates.offered_rates(
+                    country_code, destination.region_code
+                ):
+                    if kind.value not in destination.kinds:
+                        continue
+                    excluded: list[str] = []
+                    if (
+                        not destination.region_codes
+                        and kind == ShippingKind.HOME_DELIVERY
+                    ):
+                        base_offers_home = True
+                        base_home[provider.pk] = rate
+                        excluded = sorted(
+                            code
+                            for region_codes, offers in region_offers
+                            if provider.pk not in offers
+                            for code in region_codes
+                        )
+                    rows.append(
+                        row(
+                            country_code,
+                            provider,
+                            kind,
+                            rate,
+                            region_codes=destination.region_codes,
+                            excluded_region_codes=excluded,
+                        )
+                    )
+            if not base_offers_home:
+                # The standing destinations are the region zones already.
+                continue
+            for region_codes, offers in region_offers:
+                for pk, (provider, rate) in offers.items():
+                    base = base_home.get(pk)
+                    if base is None or cls._carries_less(rate, base):
+                        rows.append(
+                            row(
+                                country_code,
+                                provider,
+                                ShippingKind.HOME_DELIVERY,
+                                rate,
+                                region_codes=region_codes,
+                            )
+                        )
+        return rows
+
+    @staticmethod
+    def _region_zones(
+        country_codes: Iterable[str],
+    ) -> dict[str, list[tuple[str, ...]]]:
+        """The regions of each region zone of ``country_codes``."""
+        zones: dict[int, tuple[str, list[str]]] = {}
+        for zone_id, country_code, region_code in (
+            ShippingZoneRegion.objects.filter(
+                zone__country_id__in=country_codes
             )
-            if kind.value in destination.kinds
-        ]
+            .order_by("zone_id", "region_id")
+            .values_list("zone_id", "zone__country_id", "region_id")
+        ):
+            zones.setdefault(zone_id, (country_code, []))[1].append(region_code)
+        by_country: dict[str, list[tuple[str, ...]]] = {}
+        for country_code, region_codes in zones.values():
+            by_country.setdefault(country_code, []).append(tuple(region_codes))
+        return by_country
+
+    @staticmethod
+    def _carries_less(rate: ShippingRate, base: ShippingRate) -> bool:
+        """Whether ``rate`` takes only lighter parcels than ``base``."""
+        if rate.max_weight_grams is None:
+            return False
+        return (
+            base.max_weight_grams is None
+            or rate.max_weight_grams < base.max_weight_grams
+        )
 
     # ------------------------------------------------------------------
     # Free-shipping advertising

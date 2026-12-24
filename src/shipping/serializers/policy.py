@@ -27,7 +27,24 @@ class ShippingPolicyEntrySerializer(serializers.Serializer):
         help_text=_(
             "The regions of the country this row applies to; empty when "
             "it applies to the whole country. A store that delivers only "
-            "to some regions of a country lists them here."
+            "to some regions of a country lists them here, and a region "
+            "with a lighter weight cap has a row of its own, which "
+            "applies there instead of the country's."
+        ),
+    )
+    excluded_region_codes = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=_(
+            "On a home delivery that applies to the whole country, the "
+            "regions of that country it does not reach. Empty on every "
+            "other row."
+        ),
+    )
+    pay_way_keys = serializers.ListField(
+        child=serializers.CharField(),
+        help_text=_(
+            "The keys of the active ways to pay that an order delivered by "
+            "this row can use, in the order of the payment method list."
         ),
     )
     kind = serializers.ChoiceField(choices=ShippingKind.choices)

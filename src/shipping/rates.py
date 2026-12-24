@@ -245,6 +245,22 @@ class ShippingRates:
                 yield provider, kind, adapter, rate
 
     @staticmethod
+    def eligible_pay_ways(
+        provider_code: str,
+        kind: ShippingKind,
+        country_code: str | None = None,
+    ) -> QuerySet[PayWay]:
+        """The active ways to pay a (provider, kind) delivery can settle,
+        in the order of the pay-way list: the rules the checkout applies
+        (``PayWayService.filter_by_carrier``)."""
+        return PayWayService.filter_by_carrier(
+            PayWay.objects.filter(active=True),
+            provider_code=provider_code,
+            shipping_kind=kind.value,
+            country_code=country_code,
+        ).order_by("sort_order", "id")
+
+    @staticmethod
     def _pay_ways_for(
         provider_code: str,
         kind: ShippingKind,
@@ -271,19 +287,15 @@ class ShippingRates:
         """
 
         try:
-            queryset = PayWayService.filter_by_carrier(
-                PayWay.objects.filter(active=True),
-                provider_code=provider_code,
-                shipping_kind=kind.value,
-                country_code=country_code,
-            )
             return [
                 {
                     "id": pay_way.pk,
                     # The KEY, not a label — see the serializer.
                     "key": pay_way.key,
                 }
-                for pay_way in queryset.order_by("sort_order", "id")
+                for pay_way in ShippingRates.eligible_pay_ways(
+                    provider_code, kind, country_code
+                )
             ]
         except Exception:
             logger.exception(

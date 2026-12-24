@@ -57146,7 +57146,20 @@ components:
             type: string
           description: Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό
             όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε
-            ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ.
+            ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ, και μια περιοχή με μικρότερο
+            όριο βάρους έχει δική της γραμμή, που ισχύει εκεί αντί για της χώρας.
+        excludedRegionCodes:
+          type: array
+          items:
+            type: string
+          description: Σε παράδοση στη διεύθυνση που ισχύει για ολόκληρη τη χώρα,
+            οι περιοχές της χώρας στις οποίες δεν φτάνει. Κενό σε κάθε άλλη γραμμή.
+        payWayKeys:
+          type: array
+          items:
+            type: string
+          description: Τα κλειδιά των ενεργών τρόπων πληρωμής που μπορεί να χρησιμοποιήσει
+            μια παραγγελία με αυτή την παράδοση, με τη σειρά της λίστας τρόπων πληρωμής.
         kind:
           $ref: '#/components/schemas/ShippingKind'
         providerCode:
@@ -57198,9 +57211,11 @@ components:
       - currency
       - deliveryDaysMax
       - deliveryDaysMin
+      - excludedRegionCodes
       - freeShippingThreshold
       - kind
       - maxWeightGrams
+      - payWayKeys
       - price
       - providerCode
       - providerName

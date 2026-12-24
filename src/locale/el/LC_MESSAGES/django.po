@@ -10874,6 +10874,9 @@ msgstr "Στις %(when)s, στη σελίδα ολοκλήρωσης αγορά
 msgid "On Sale (>0%)"
 msgstr "Σε προσφορά (>0%)"
 
+msgid "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
+msgstr "Σε παράδοση στη διεύθυνση που ισχύει για ολόκληρη τη χώρα, οι περιοχές της χώρας στις οποίες δεν φτάνει. Κενό σε κάθε άλλη γραμμή."
+
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "Στη λίστα παραλαβής %(no)s"
@@ -17007,6 +17010,9 @@ msgstr "Τα είδη της παραγγελίας του συνδεδεμέν�
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "Το κλειδί με το οποίο το κατάστημα αποδεικνύει στις μηχανές αναζήτησης ότι είναι ιδιοκτήτης του όταν τις ειδοποιεί μέσω IndexNow. Το storefront το σερβίρει στη διεύθυνση /<key>.txt όσο η ρύθμιση INDEXNOW_ENABLED του καταστήματος είναι ενεργή. Δημόσιο εκ σχεδιασμού."
 
+msgid "The keys of the active ways to pay that an order delivered by this row can use, in the order of the payment method list."
+msgstr "Τα κλειδιά των ενεργών τρόπων πληρωμής που μπορεί να χρησιμοποιήσει μια παραγγελία με αυτή την παράδοση, με τη σειρά της λίστας τρόπων πληρωμής."
+
 msgid "The kind of document is not valid."
 msgstr "Ο τύπος εγγράφου δεν είναι έγκυρος."
 
@@ -17520,8 +17526,8 @@ msgstr "Η επιστροφή δεν έγινε"
 msgid "The refund whose confirmation email this claims."
 msgstr "Η επιστροφή της οποίας το email επιβεβαίωσης δεσμεύεται εδώ."
 
-msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here."
-msgstr "Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ."
+msgid "The regions of the country this row applies to; empty when it applies to the whole country. A store that delivers only to some regions of a country lists them here, and a region with a lighter weight cap has a row of its own, which applies there instead of the country's."
+msgstr "Οι περιοχές της χώρας στις οποίες ισχύει αυτή η γραμμή· κενό όταν ισχύει για ολόκληρη τη χώρα. Ένα κατάστημα που παραδίδει μόνο σε ορισμένες περιοχές μιας χώρας τις αναφέρει εδώ, και μια περιοχή με μικρότερο όριο βάρους έχει δική της γραμμή, που ισχύει εκεί αντί για της χώρας."
 
 msgid "The release whose versions this one restores."
 msgstr "Η δημοσίευση της οποίας τις εκδόσεις επαναφέρει αυτή."

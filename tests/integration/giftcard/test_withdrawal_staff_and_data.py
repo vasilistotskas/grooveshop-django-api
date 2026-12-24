@@ -8,6 +8,7 @@ from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
+from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.core import mail
 from django.db import transaction
@@ -134,9 +135,16 @@ def test_a_blocked_card_cannot_be_enabled_again_on_its_page():
 
 
 @pytest.mark.django_db
-def test_the_buyers_statement_is_exported_and_erased():
-    buyer = UserAccountFactory()
-    statement, _card = _statement(buyer=buyer)
+@pytest.mark.parametrize("guest", [False, True], ids=["own", "guest"])
+def test_the_buyers_statement_is_exported_and_erased(guest):
+    """A guest purchase made with the account's verified address too."""
+    buyer = UserAccountFactory(email="buyer@example.com")
+    EmailAddress.objects.update_or_create(
+        user=buyer,
+        email="buyer@example.com",
+        defaults={"verified": True, "primary": True},
+    )
+    statement, _card = _statement(buyer=None if guest else buyer)
 
     [exported] = compile_user_data(buyer)["gift_card_withdrawals"]
     anonymise_and_delete_user(buyer)

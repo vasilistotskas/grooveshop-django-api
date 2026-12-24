@@ -247,32 +247,77 @@ The period is the store's own (`max(14, RETURN_WINDOW_DAYS)`, recorded on the
 purchase when it is made), counted from the payment (the card's creation),
 ending on the next working day as an order's does.
 
-**What is owed** is the value of the purchase not used, less what the provider
-has refunded: `price - used - refunded`. Used is what orders took from the
-card less what they gave back, plus any amount staff removed from it. An
-expiry is not a use. It is read from the ledger each time, never stored as a
-promise.
+### What is owed
+
+One function answers it (`owed_amount` in `src/giftcard/withdrawals.py`), for
+the lookup, the answer, the acknowledgement, the store's alert, the admin page
+and the closing test alike, from recorded facts:
+
+```text
+used     = what orders took from the card - what they gave back
+given    = max(staff removals net of staff additions,
+               refunded at the provider + paid by staff)
+owed     = max(0, value - used - given)     0 once the payment is reversed
+```
+
+A staff removal and a refund can be two records of the same money (staff take
+off the card what they refunded), so the larger counts, not their sum. An
+expiry is not a use. "Refunded at the provider" is the sum of the payment's
+refunds as the provider holds them now; "paid by staff" is what was owed when
+staff marked a statement refunded.
+
+Each row below starts from a new card of 50 and follows the events in order.
+"Back" is what the two columns "already refunded" hold together. The lookup
+offers what is owed, or answers its one 404 when nothing is owed or a
+statement stands; the acknowledgement states what was owed when the statement
+was sent, the store's alert what is owed when it is sent.
+
+| Events | Card | Back | Owed | Statement | Lookup | Emails |
+|---|---|---|---|---|---|---|
+| none | 50 | 0 | 50 | none | 50 | none |
+| spend 30 | 20 | 0 | 20 | none | 20 | none |
+| spend 50 | 0 | 0 | 0 | none | 404 | none |
+| statement | 50 | 0 | 50 | submitted | 404 | buyer 50, store 50 |
+| spend 30, statement | 20 | 0 | 20 | submitted | 404 | buyer 20, store 20 |
+| spend 30, order returned, statement | 50 | 0 | 50 | submitted | 404 | buyer 50, store 50 |
+| spend 30, statement, order returned | 50 | 0 | 50 | submitted | 404 | as at the statement |
+| provider refunds 10 | 50 | 10 | 40 | none | 40 | none |
+| provider refunds 10, statement | 50 | 10 | 40 | submitted | 404 | buyer 40, store 40 |
+| statement, provider refunds 20 | 50 | 20 | 30 | submitted | 404 | as at the statement |
+| spend 30, statement, provider refunds 20 | 0 | 20 | 0 | refunded | 404 | none more |
+| ..., order returned | 30 | 20 | 30 | submitted again | 404 | store 30 |
+| ..., order returned, provider refunds 30 more | 0 | 50 | 0 | refunded | 404 | none more |
+| spend 30, statement, staff paid by hand | 0 | 20 | 0 | refunded | 404 | none more |
+| ..., order returned | 30 | 20 | 30 | submitted again | 404 | store 30 |
+| ..., order returned, provider refunds 30 | 0 | 50 | 0 | refunded | 404 | none more |
+| spend 30, statement, provider refunds 30, order returned | 30 | 30 | 20 | submitted again | 404 | store 20 |
+| staff remove 10 | 40 | 0 | 40 | none | 40 | none |
+| staff remove 10, staff put 10 back | 50 | 0 | 50 | none | 50 | none |
+| provider refunds 10, staff remove 10 | 40 | 10 | 40 | none | 40 | none |
+| statement, staff adjust the balance | 50 | 0 | 50 | submitted | 404 | refused |
+| spend 30, statement, provider refunds 20, the refund fails | 0 | 0 | 20 | submitted again | 404 | store 20, payment alert |
+| statement, provider refunds 50, the refund fails | 0 | 0 | 50 | submitted again | 404 | store 50, payment alert |
+| spend 30, statement, provider refunds 10, the refund fails | 20 | 0 | 20 | submitted | 404 | payment alert |
+| statement, reject | 50 | 0 | 50 | rejected | 50 | none more |
+| spend 30, statement, provider refunds 5, reject | 20 | 5 | 15 | submitted | 404 | refused |
+| spend 30, statement, erasure | 20 | 0 | 20 | submitted | no buyer left | none more |
+| statement, payment reversed by a dispute | 0 | 0 | 0 | refunded | 404 | none more |
+
+### The other cases
 
 | Case | What happens |
 |---|---|
-| Unspent, in the period | Recorded. The card is blocked. The whole price is owed. |
-| Partly spent | Recorded and blocked. The rest is owed. |
-| Spent entirely | Not available: there is nothing to pay back. A card an unpaid order holds whole counts as spent until that order is canceled. |
 | Part held by an unpaid order | The held part counts as used. If the order is canceled, the value returns to the blocked card and is owed too. |
 | Expired and emptied by the sweep, never used | Still owed. |
-| Payment already refunded or reversed in full | Not available. |
-| Refunded in part before the statement | The rest of the unused value is owed; nothing left means not available. |
 | Two statements at once | The purchase row is locked: one is recorded. The same `key` answers with it, any other key gets the 404. |
 | A card spent between the statement and the refund | Cannot happen: the card is disabled under its row lock, which order creation takes before it reads the card. |
-| An order paid with the card is refunded later | The value returns to the blocked card and is owed. A statement already closed is opened again and the store is told. |
+| A recipient who paid with the card returns the goods | The value returns to the blocked card and is owed to the buyer, whose contract was withdrawn; the recipient is not told. The statement's admin page says so. |
 | Guest purchase | The purchase number and the buyer's email. |
 | Purchase made signed in | The signed-in buyer alone, by the number. The number and email of such a purchase answer the 404. |
 | Another person's number, a wrong email, an unknown number, an unpaid or failed purchase, a period that is over | One `404 withdrawal_not_available`. |
 | A platform staff account | Never the buyer. |
-| Staff re-enable the card while a statement is open | Refused: the status is read-only. |
-| Refunds reach what is owed, or the payment is reversed | The statement closes as refunded and the card is emptied. |
-| Staff mark it refunded (money paid another way) | Closed as staff's word; the card is emptied. |
-| Staff reject it | The card is as it was, its expiry moved on by the time it was blocked. Refused once money was refunded since the statement. |
+| Staff re-enable the card or adjust its balance while a statement stands | Refused. |
+| Staff reject a statement | The card is as it was, its expiry moved on by the time it was blocked. Refused once money was paid back since the statement. The note is optional once the buyer's data is erased. |
 | Gift cards switched off in the store | Still available: the right does not depend on the switch. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
 
@@ -289,8 +334,10 @@ The statement is `SUBMITTED` until it closes: `REFUNDED` or `REJECTED`. Nothing
 returns to the store, so there is no accept step. Submitting queues
 `giftcard.withdrawal_received` to the buyer (required) and
 `team.giftcard_withdrawal_received` to the store, which is sent again when a
-closed statement opens. Staff work from Gift Cards, "Gift card withdrawals"
+closed statement opens. A refund that fails also sends the payment alert
+(`ops.gift_card_reversal`). Staff work from Gift Cards, "Gift card withdrawals"
 (`src/giftcard/admin.py`, `GiftCardWithdrawalAdmin`): reject with a note, or record a refund made
 outside the provider. A refund made in the provider's dashboard reaches the
 statement through `GiftCardWithdrawalService.recheck`, which the Stripe and
-Viva refund and reversal handlers call.
+Viva refund and reversal handlers call. Value returning to the card queues the
+same recheck (`giftcard.tasks.recheck_gift_card_withdrawal`).

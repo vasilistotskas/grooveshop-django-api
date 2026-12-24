@@ -25,7 +25,7 @@ from tests.utils.store_settings import (
     set_store_setting_int,
     switch_store_settings,
 )
-from user.services.gdpr import anonymise_and_delete_user
+from user.services.gdpr import anonymise_and_delete_user, compile_user_data
 
 pytestmark = pytest.mark.django_db
 
@@ -221,9 +221,17 @@ def test_a_store_without_the_blog_pays_nothing(paying_store):
     assert _paid(user) == []
 
 
-def test_the_reward_goes_with_the_account(paying_store):
+def test_the_reward_is_exported_and_goes_with_the_account(paying_store):
     user = shopper("reader@example.com")
-    _finish(user, _quiz_post())
+    post = _quiz_post()
+    _finish(user, post)
+
+    [exported] = compile_user_data(user)["blog_quiz_rewards"]
+    assert (exported["post_id"], exported["day"], exported["points"]) == (
+        post.pk,
+        timezone.localdate().isoformat(),
+        POINTS,
+    )
 
     anonymise_and_delete_user(user)
 

@@ -28,13 +28,12 @@ class ProductService:
         """Set ``discount_percent`` on every product of *queryset*.
 
         Saved one at a time, never ``queryset.update()``. A bulk UPDATE
-        emits no ``post_save``, so simple-history writes no row,
-        ``post_create_historical_record_callback`` never runs,
-        ``product_price_lowered`` is never sent, and not one price-drop
-        alert reaches the customers who subscribed to it. ``final_price``
-        and ``discount_percent`` are also indexed Meilisearch fields, so
-        search kept the pre-discount price until an unrelated save. The cost
-        is bounded by the operator's selection.
+        skips ``Product.save``, so simple-history writes no row, the price
+        is not recorded, ``product_price_lowered`` is never sent, and not
+        one price-drop alert reaches the customers who subscribed to it.
+        ``final_price`` and ``discount_percent`` are also indexed Meilisearch
+        fields, so search kept the pre-discount price until an unrelated
+        save. The cost is bounded by the operator's selection.
 
         Rows are locked in pk order, on the product table alone: a selection
         of many products and a checkout over some of them share rows, and

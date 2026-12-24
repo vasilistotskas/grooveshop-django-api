@@ -451,6 +451,7 @@ class Product(
                 ]
             super().save(*args, **kwargs)
             service.record_spells([plan])
+            service.signal_lower_price(plan)
 
     def clean(self):
         super().clean()

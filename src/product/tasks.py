@@ -3,7 +3,8 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import connection
-from django.utils import timezone
+from django.utils import timezone, translation
+from djmoney.money import Money
 
 from core import celery_app
 from core.db.locks import held_across_calls
@@ -126,6 +127,12 @@ def notify_back_in_stock_favourites_live(product_id: int) -> dict:
     }
 
 
+def _shown(price: float, language: str) -> str:
+    """A price as the emails of *language* print it (``37,20 €``)."""
+    with translation.override(language):
+        return str(Money(Decimal(str(price)), settings.DEFAULT_CURRENCY))
+
+
 @celery_app.task(
     base=MonitoredTask,
     max_retries=3,
@@ -140,6 +147,9 @@ def send_price_drop_notifications(
 ) -> dict:
     """
     Notify users who favourited a product that its price has dropped.
+
+    The amounts are what a customer paid and pays now, as the store shows
+    them (``Product.effective_price``).
 
     Processes favourite users in batches via iterator() to avoid loading
     the full queryset into memory, and dispatches one notification per user.
@@ -162,6 +172,9 @@ def send_price_drop_notifications(
         or f"Product {product.slug or product.id}"
     )
 
+    old_en, new_en = _shown(old_price, "en"), _shown(new_price, "en")
+    old_el, new_el = _shown(old_price, "el"), _shown(new_price, "el")
+
     notified = 0
     favourites_qs = (
         ProductFavourite.objects.filter(product=product)
@@ -182,7 +195,7 @@ def send_price_drop_notifications(
                     "title": "Price Drop!",
                     "message": (
                         f"The price of {instance_name} has dropped "
-                        f"from {old_price} to {new_price}. "
+                        f"from {old_en} to {new_en}. "
                         f"Check it out now!"
                     ),
                 },
@@ -190,7 +203,7 @@ def send_price_drop_notifications(
                     "title": "Μείωση Τιμής!",
                     "message": (
                         f"Η τιμή του {instance_name} μειώθηκε από "
-                        f"{old_price} σε {new_price}. "
+                        f"{old_el} σε {new_el}. "
                         f"Δείτε το τώρα!"
                     ),
                 },
@@ -387,7 +400,8 @@ def send_product_alert_restock(product_id: int) -> dict:
     retry_jitter=True,
 )
 def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
-    """Notify PRICE_DROP subscribers whose target_price is >= new_price."""
+    """Notify PRICE_DROP subscribers whose target_price is >= new_price,
+    what a customer pays now (``Product.effective_price``)."""
     if not ALERTS_GATE.is_open():
         return {"status": "skipped", "reason": "product_alerts_disabled"}
 

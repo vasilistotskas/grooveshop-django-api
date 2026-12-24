@@ -34,8 +34,9 @@ lazy from product import tasks as product_tasks
 
 logger = logging.getLogger(__name__)
 
+#: What a customer pays for a product went down. Sent by
+#: ``product.pricing.service.signal_lower_price`` when a product is saved.
 product_price_lowered = django.dispatch.Signal()
-product_price_increased = django.dispatch.Signal()
 product_back_in_stock = django.dispatch.Signal()
 
 
@@ -50,46 +51,6 @@ def post_create_historical_record_callback(
     prev_record = getattr(history_instance, "prev_record", None)
     if prev_record is None:
         return
-
-    # Track price changes using customer-facing price (price minus
-    # discount) so a discount-only cut still fires product_price_lowered.
-    # Historical records carry ``price`` and ``discount_percent`` but not
-    # the vat FK, so we use the live product's vat rate for both sides —
-    # the same rate is applied to old and new, so only the base-price /
-    # discount delta drives the direction signal.
-    def _customer_price(price_amount, discount_pct, vat_rate):
-        """price + vat - discount, all as Decimal amounts."""
-        vat = price_amount * vat_rate / 100
-        discount = price_amount * discount_pct / 100
-        return price_amount + vat - discount
-
-    vat_rate = instance.vat_percent
-
-    old_price = _customer_price(
-        prev_record.price.amount,
-        prev_record.discount_percent,
-        vat_rate,
-    )
-    new_price = _customer_price(
-        instance.price.amount,
-        instance.discount_percent,
-        vat_rate,
-    )
-
-    if old_price > new_price:
-        product_price_lowered.send(
-            sender=Product,
-            instance=instance,
-            old_price=old_price,
-            new_price=new_price,
-        )
-    elif old_price < new_price:
-        product_price_increased.send(
-            sender=Product,
-            instance=instance,
-            old_price=old_price,
-            new_price=new_price,
-        )
 
     # Track stock changes
     old_stock = prev_record.stock

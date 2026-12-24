@@ -103,6 +103,22 @@ promotion codes are on their surfaces' `invalidated_by`, and the bulk
 moderation actions save row by row, so approving, rejecting or hiding one
 shows at once.
 
+## Messages about a lower price
+
+The favourites notification, the price-drop email and the target a price alert
+waits for use one price: `effective_price`, what a customer pays, promotions
+included. `Product.save` sends `product_price_lowered` with the price of the
+spell it closed and the one it opened
+(`src/product/pricing/service.py: signal_lower_price`), and nothing on the way
+computes a price again. A save that leaves that price as it was, or raises it,
+sends nothing.
+
+Only a product save sends it. A promotion that starts, an edit of a `Vat` rate
+and the nightly sweep record the new price through `sync_product_prices` and
+message nobody.
+
+## Records are kept
+
 Spells are legal records. `clean_old_history` only touches simple-history
 tables, and nothing deletes a spell.
 

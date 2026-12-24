@@ -30,7 +30,7 @@ _SHA = "a" * 40
 _BEFORE = "b" * 40
 _HEAD = "c" * 40
 _MERGE = "d" * 40
-_BASE = "e" * 40
+_OLDER = "e" * 40
 _TREE = "f" * 40
 _CI_TREE = "1" * 40
 _OTHER = "2" * 40
@@ -38,9 +38,10 @@ _OTHER = "2" * 40
 _STUB_GH = r"""#!/usr/bin/env bash
 [[ $1 == api ]] || exit 2
 shift
+paginate=
 while (($#)); do
   case $1 in
-    --paginate) ;;
+    --paginate) paginate=1 ;;
     --jq) filter=$2; shift ;;
     *) path=$1 ;;
   esac
@@ -53,7 +54,9 @@ case $path in
   "$repo/git/trees/$BEFORE") name=before_listing ;;
   "$repo/actions/runs?head_sha=$HEAD&event=pull_request&per_page=100")
     name=runs ;;
-  "$repo/actions/runs/123/jobs?filter=latest&per_page=100") name=jobs ;;
+  "$repo/actions/runs/123/jobs?filter=latest&per_page=100")
+    [[ $paginate ]] || { echo "the jobs read is not paginated" >&2; exit 2; }
+    name=jobs ;;
   "$repo/git/commits/$MERGE") name=merge ;;
   "$repo/git/commits/$SHA") name=pushed ;;
   *) echo "unexpected gh call: $path" >&2; exit 2 ;;
@@ -106,7 +109,7 @@ def _answers() -> dict:
         "jobs": {"jobs": jobs},
         "merge": {
             "tree": {"sha": _TREE},
-            "parents": [{"sha": _BASE}, {"sha": _HEAD}],
+            "parents": [{"sha": _BEFORE}, {"sha": _HEAD}],
         },
         "pushed": {"tree": {"sha": _TREE}},
     }
@@ -190,6 +193,10 @@ _NOT_TESTED = {
         lambda a: a.update(pulls=[]),
         "is not the merge commit of one PR",
     ),
+    "a_pr_that_only_contains_the_sha": (
+        lambda a: a["pulls"][0].update(merge_commit_sha=_OTHER),
+        "is not the merge commit of one PR",
+    ),
     "two_prs": (
         lambda a: a["pulls"].append(
             {"merge_commit_sha": _SHA, "head": {"sha": _OTHER}}
@@ -217,6 +224,17 @@ _NOT_TESTED = {
                 created_at="2026-01-03T00:00:00Z",
             ),
             _run_entry(),
+        ),
+        "is completed (failure)",
+    ),
+    "a_newer_run_failed_listed_last": (
+        _runs(
+            _run_entry(),
+            _run_entry(
+                id=124,
+                conclusion="failure",
+                created_at="2026-01-03T00:00:00Z",
+            ),
         ),
         "is completed (failure)",
     ),
@@ -263,12 +281,18 @@ _NOT_TESTED = {
         ),
         "does not name its test merge",
     ),
+    "merged_into_an_older_base": (
+        lambda a: a["merge"].update(parents=[{"sha": _OLDER}, {"sha": _HEAD}]),
+        "not the previous tip",
+    ),
     "merge_of_another_head": (
-        lambda a: a["merge"].update(parents=[{"sha": _BASE}, {"sha": _OTHER}]),
+        lambda a: a["merge"].update(
+            parents=[{"sha": _BEFORE}, {"sha": _OTHER}]
+        ),
         "is not a test merge of PR head",
     ),
     "not_a_merge": (
-        lambda a: a["merge"].update(parents=[{"sha": _BASE}]),
+        lambda a: a["merge"].update(parents=[{"sha": _BEFORE}]),
         "is not a test merge of PR head",
     ),
     "three_parents": (
@@ -343,3 +367,71 @@ def test_two_answers_that_name_nothing_are_not_equal(tmp_path, change):
     assert result.returncode != 0
     assert result.stdout == ""
     assert result.stderr.startswith("cannot read ")
+
+
+def _replay_base(
+    tmp_path: Path, *, event: str, before: str
+) -> tuple[str, dict[str, str]]:
+    """Run Migration Check's base step on a test merge checkout.
+
+    ``main`` moved after the branch was cut: the merge's first parent is
+    the newer tip. Returns what the step chose and the commits by name.
+    """
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            ["git", "-c", "user.name=t", "-c", "user.email=t@t", *args],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+
+    def commit(name: str) -> str:
+        git("commit", "-q", "--allow-empty", "-m", name)
+        return git("rev-parse", "HEAD")
+
+    git("init", "-q", "-b", "main")
+    commits = {"cut": commit("cut")}
+    git("checkout", "-q", "-b", "pr")
+    commits["head"] = commit("head")
+    git("checkout", "-q", "main")
+    commits["tip"] = commit("tip")
+    git("checkout", "-q", "--detach")
+    git("merge", "-q", "--no-ff", "-m", "test merge", "pr")
+
+    (step,) = (s for s in _JOBS["migrations"]["steps"] if s.get("id") == "base")
+    output = tmp_path / "output"
+    subprocess.run(
+        [shutil.which("bash") or "bash", "-e", "-c", step["run"]],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+        env={
+            "PATH": os.environ["PATH"],
+            "GITHUB_EVENT_NAME": event,
+            "GITHUB_OUTPUT": str(output),
+            "PUSH_BEFORE": commits.get(before, before),
+        },
+    )
+    chosen = dict(
+        line.split("=", 1) for line in output.read_text().splitlines()
+    )
+    return chosen["sha"], commits
+
+
+@pytest.mark.parametrize(
+    ("event", "before", "base"),
+    [
+        # ``before`` of a synchronize event is the branch's previous head.
+        ("pull_request", "head", "tip"),
+        ("push", "cut", "cut"),
+        ("workflow_dispatch", "", "tip"),
+    ],
+)
+def test_migration_check_replays_from_the_base_the_run_holds(
+    tmp_path, event, before, base
+):
+    chosen, commits = _replay_base(tmp_path, event=event, before=before)
+
+    assert chosen == commits[base]

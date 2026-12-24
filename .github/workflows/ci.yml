@@ -275,8 +275,9 @@ jobs:
     if: needs.changes.outputs.code == 'true' && needs.tested-in-pr.outputs.tested != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    # Replays a deploy: the database is migrated at the BASE commit (PR
-    # base, or the previous tip of main), then the head's
+    # Replays a deploy: the database is migrated at the BASE commit (on a
+    # pull request the tip of main its test merge holds, else the
+    # previous tip of main), then the head's
     # ``migration_preflight`` judges the pending migrations against it —
     # the same check the Argo CD PreSync hook runs as its step 0 — and
     # the head migrations are applied on top. Both django-tenants paths
@@ -365,14 +366,17 @@ jobs:
       - name: Resolve the deploy base
         id: base
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          base="${PR_BASE:-$PUSH_BEFORE}"
-          # workflow_dispatch has neither; a new branch's ``before`` is
-          # all zeros. Fall back to the parent commit.
-          if [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
-            base="$(git rev-parse HEAD~1)"
+          base="$PUSH_BEFORE"
+          # A pull request run checks out GitHub's test merge: its first
+          # parent is the base that was merged, which can be newer than
+          # ``pull_request.base.sha``, and tested_in_pr.sh trusts this
+          # replay only from that commit. (A pull request event has a
+          # ``before`` too, the branch's previous head.) workflow_dispatch
+          # has no ``before`` and a new branch's is all zeros: the parent.
+          if [[ $GITHUB_EVENT_NAME == pull_request ]] || [ -z "$base" ] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD^1)"
           fi
           echo "sha=$base" >> "$GITHUB_OUTPUT"
           echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"

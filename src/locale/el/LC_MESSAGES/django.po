@@ -3047,6 +3047,9 @@ msgstr "ΕΠΙΒΕΒΑΙΩΣΤΕ ΤΗΝ ΕΓΓΡΑΦΗ ΣΑΣ"
 msgid "CSV export successful."
 msgstr "Η εξαγωγή CSV ολοκληρώθηκε επιτυχώς."
 
+msgid "CUSTOMER"
+msgstr "ΠΕΛΑΤΗΣ"
+
 msgid "Cache"
 msgstr "Cache"
 
@@ -4526,6 +4529,9 @@ msgstr "ΔΙΕΥΘΥΝΣΗ ΠΑΡΑΔΟΣΗΣ"
 
 msgid "DELIVERY INFORMATION"
 msgstr "ΠΛΗΡΟΦΟΡΙΕΣ ΠΑΡΑΔΟΣΗΣ"
+
+msgid "DISPUTE"
+msgstr "ΑΜΦΙΣΒΗΤΗΣΗ"
 
 msgid "Daily movements"
 msgstr "Ημερήσιες κινήσεις"
@@ -8262,6 +8268,9 @@ msgstr "Κωδικός ISO χώρας"
 msgid "ISO country code must be between 1 and 999."
 msgstr "Ο κωδικός χώρας ISO πρέπει να είναι μεταξύ 1 και 999."
 
+msgid "ITEMS"
+msgstr "ΕΙΔΗ"
+
 msgid "Icon"
 msgstr "Εικονίδιο"
 
@@ -9986,6 +9995,9 @@ msgstr "Πρέπει να ισούται ακριβώς με τη συμβολο
 msgid "N/A"
 msgstr "N/A"
 
+msgid "NEXT STEPS"
+msgstr "ΕΠΟΜΕΝΑ ΒΗΜΑΤΑ"
+
 msgid "Name"
 msgstr "Όνομα"
 
@@ -10732,6 +10744,9 @@ msgstr "Tokens OAuth"
 
 msgid "OK"
 msgstr "OK"
+
+msgid "ORDER"
+msgstr "ΠΑΡΑΓΓΕΛΙΑ"
 
 msgid "ORDER DETAILS"
 msgstr "ΛΕΠΤΟΜΕΡΕΙΕΣ ΠΑΡΑΓΓΕΛΙΑΣ"

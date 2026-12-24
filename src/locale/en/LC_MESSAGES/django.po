@@ -3041,6 +3041,9 @@ msgstr "CONFIRM YOUR SUBSCRIPTION"
 msgid "CSV export successful."
 msgstr "CSV export successful."
 
+msgid "CUSTOMER"
+msgstr "CUSTOMER"
+
 msgid "Cache"
 msgstr "Cache"
 
@@ -4521,6 +4524,9 @@ msgstr "DELIVERY ADDRESS"
 
 msgid "DELIVERY INFORMATION"
 msgstr "DELIVERY INFORMATION"
+
+msgid "DISPUTE"
+msgstr "DISPUTE"
 
 msgid "Daily movements"
 msgstr "Daily movements"
@@ -8254,6 +8260,9 @@ msgstr "ISO Country Code"
 msgid "ISO country code must be between 1 and 999."
 msgstr "ISO country code must be between 1 and 999."
 
+msgid "ITEMS"
+msgstr "ITEMS"
+
 msgid "Icon"
 msgstr "Icon"
 
@@ -9977,6 +9986,9 @@ msgstr "Must equal the literal string \"DELETE\"."
 msgid "N/A"
 msgstr "N/A"
 
+msgid "NEXT STEPS"
+msgstr "NEXT STEPS"
+
 msgid "Name"
 msgstr "Name"
 
@@ -10725,6 +10737,9 @@ msgstr "OAuth Tokens"
 
 msgid "OK"
 msgstr "OK"
+
+msgid "ORDER"
+msgstr "ORDER"
 
 msgid "ORDER DETAILS"
 msgstr "ORDER DETAILS"

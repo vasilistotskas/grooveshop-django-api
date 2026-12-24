@@ -8,7 +8,7 @@
 
 {% blocktrans with provider=provider_name %}A {{ provider }} dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the {{ provider }} dashboard and decide whether to accept or contest it.{% endblocktrans %}
 {% endif %}
-{% trans "Dispute" %}
+{% trans "DISPUTE" %}
   {% trans "Dispute ID" %}: {{ dispute_id }}
   {% trans "Reason" %}: {% if reason %}{{ reason }}{% else %}{% trans "unknown" %}{% endif %}
 {% if chargeback %}  {% trans "Chargeback" %}: {{ chargeback.amount }}
@@ -18,7 +18,7 @@
 {% endif %}  {% trans "Order placed" %}: {{ order.created_at|date:"SHORT_DATETIME_FORMAT" }}
   {% trans "Order total" %}: {{ order.calculate_order_total_amount }}
 
-{% if not lost %}{% trans "Next steps" %}:
+{% if not lost %}{% trans "NEXT STEPS" %}
   - {% blocktrans with provider=provider_name %}Open the {{ provider }} dashboard and find the dispute:{% endblocktrans %} {{ dispute_id }}
   - {% trans "Decide whether to submit evidence (contest) or accept the dispute." %}
   - {% trans "Respond before the provider's deadline — defaults to 7 calendar days for chargebacks." %}

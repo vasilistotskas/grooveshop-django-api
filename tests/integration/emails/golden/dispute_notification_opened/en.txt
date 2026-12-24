@@ -2,7 +2,7 @@ Stripe dispute opened — Order #900001
 
 A Stripe dispute has been opened against this order. The order status has NOT been changed automatically — please review the dispute in the Stripe dashboard and decide whether to accept or contest it.
 
-Dispute
+DISPUTE
   Dispute ID: dp_0001
   Reason: unknown
   Order: #900001
@@ -10,7 +10,7 @@ Dispute
   Order placed: 03/14/2026 12:30 p.m.
   Order total: €87.90
 
-Next steps:
+NEXT STEPS
   - Open the Stripe dashboard and find the dispute: dp_0001
   - Decide whether to submit evidence (contest) or accept the dispute.
   - Respond before the provider's deadline — defaults to 7 calendar days for chargebacks.

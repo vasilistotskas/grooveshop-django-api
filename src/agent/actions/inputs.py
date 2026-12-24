@@ -122,6 +122,27 @@ class _TextsByLanguage(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+def save_texts(
+    instance: TranslatableModel,
+    translations: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Write the texts given to a saved *instance*, and no others.
+
+    Saving a whole translation row would run every column's ``pre_save``
+    again, normalising a plain text or a body the change does not name, which
+    nobody asked for or approved.
+    """
+    rows = {row.language_code: row for row in instance.translations.all()}
+    for language, texts in translations.items():
+        row = rows.get(language)
+        if row is None:
+            instance.translations.create(language_code=language, **texts)
+            continue
+        for name, text in texts.items():
+            setattr(row, name, text)
+        row.save(update_fields=list(texts))
+
+
 def texts_input(
     model: type[TranslatableModel], names: tuple[str, ...]
 ) -> type[serializers.Serializer]:

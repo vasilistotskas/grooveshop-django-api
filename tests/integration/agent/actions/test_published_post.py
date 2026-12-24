@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import io
 import json
+import time
 from datetime import timedelta
 from typing import Any
 
@@ -382,6 +383,24 @@ class StoredIsShownTests(PublishedPostTestCase):
                 proposals.apply(change.pk, self.approver)
                 self.assertEqual(self._text(column), stored)
 
+    def test_approving_leaves_the_texts_it_does_not_name_as_stored(
+        self,
+    ) -> None:
+        """A column saved before the normalisers read otherwise today: a
+        change of the title writes the title alone."""
+        stored = {
+            "seo_description": "Tea &lt;green&gt;",
+            "body": "<p>Παλιό</p><!-- kept -->",
+        }
+        rows = self.post.translations.filter(language_code="el")
+        rows.update(**stored)
+        change = self._proposal(self._retitle())
+
+        proposals.apply(change.pk, self.approver)
+
+        self.assertEqual(rows.values(*stored).get(), stored)
+        self.assertEqual(self._text(), NEW_TITLE)
+
     def test_a_text_the_save_would_empty_is_refused(self) -> None:
         for name, given in (
             ("body", "<!-- keep the article as it is -->"),
@@ -503,6 +522,31 @@ class PageShowsChangesTests(PublishedPostTestCase):
 
                 self.assertIn(f"<div>{shown}</div>", new)
 
+    def test_a_line_break_in_a_short_text_is_printed(self) -> None:
+        new, old = self._rows({"subtitle": "Σύν\nοψη\tτέλος"})[
+            "Texts / Greek / Subtitle"
+        ]
+
+        self.assertEqual((new, old), ("Σύν⏎οψη⇥τέλος", "Σύνοψη"))
+
+    def test_a_text_of_repeated_parts_is_compared_at_once(self) -> None:
+        lines = "x\n" * 16000
+        rows = self.post.translations.filter(language_code="el")
+        rows.update(body=lines)
+        change = self._proposal(
+            {
+                "post": self.post.pk,
+                "translations": {
+                    "el": {"body": lines[:16000] + "y" + lines[16001:]}
+                },
+            }
+        )
+
+        started = time.perf_counter()
+        read_proposal(REGISTRY.get(NAME), change.input)
+
+        self.assertLess(time.perf_counter() - started, 5)
+
     def test_hidden_characters_are_printed(self) -> None:
         new, _old = self._rows({"title": f"abc {chr(0x202E)}gnp.exe"})[
             "Texts / Greek / Title"
@@ -529,6 +573,30 @@ class PageShowsChangesTests(PublishedPostTestCase):
                 "This post is a draft, not a published post. A draft is "
                 "changed without approval.",
             )
+
+
+class RefusalTests(PublishedPostTestCase):
+    def test_a_nested_text_is_named_by_its_labels(self) -> None:
+        error = ValidationError(
+            {"translations": {"el": {"title": ["Too long."]}}}
+        )
+
+        with translation.override("en"):
+            message = refusal_text(error, UpdatePostInputSerializer().fields)
+
+        self.assertEqual(message, "Texts / Greek / Title: Too long.")
+
+    def test_a_stored_input_of_another_shape_still_opens(self) -> None:
+        """A deploy may change an input while a proposal of the old shape
+        waits."""
+        with translation.override("en"):
+            proposal = read_proposal(
+                REGISTRY.get(NAME),
+                {"post": self.post.pk, "translations": "old shape"},
+            )
+
+        self.assertIsNotNone(proposal.refusal)
+        self.assertEqual(proposal.rows[-1][1], "old shape")
 
 
 class CoverTests(PublishedPostTestCase):

@@ -159,7 +159,9 @@ call the builder's own staff routes.
   cover, so an edit of one of those made in the admin since answers 409
   `proposal_stale`, and an edit of anything else does not. It refuses a draft
   itself (`post_is_draft`), so nothing is proposed for one. The post stays
-  published, with its author and category.
+  published, with its author and category. Only the texts the input names are
+  written (`inputs.save_texts`): saving a whole translation row would
+  normalise its other columns again.
 - **The cover is a library image.** `cover` is the id of a `MediaAsset`
   (`builder`); its file is copied to the post's own image, so deleting the
   asset later leaves the cover. An AI app never fetches an image from a link
@@ -547,9 +549,10 @@ last named itself, with the id; the name is the app's own choice) and date.
   returns for a relation field is that relation's id and is named the same
   way. A long text or markup shows its changed parts only (`<ins>`, `<del>`),
   with the link and image addresses it adds and removes, each as a browser
-  reads it and its host in ASCII (a look-alike letter reads as punycode). Invisible and direction characters
-  are printed (`⟨U+202E⟩`), a cleared value reads "(empty)", and an image is
-  shown. Every value is escaped. An input that no longer validates, or a
+  reads it and its host in ASCII (a look-alike letter reads as punycode).
+  Invisible and direction characters are printed (`⟨U+202E⟩`, a changed line
+  break as `⏎`), a cleared value reads "(empty)", and an image is shown.
+  Every value is escaped. An input that no longer validates, or a
   target the action no longer applies to, is shown with why and with no
   current values.
 - The store-user filter takes a staff id; any other value is a bad lookup,

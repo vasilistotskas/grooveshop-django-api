@@ -40,6 +40,7 @@ from rest_framework.relations import PrimaryKeyRelatedField
 from agent.actions.inputs import (
     BoundedListField,
     has_visible_character,
+    save_texts,
     texts_input,
 )
 from agent.actions.paging import PageInputSerializer, page, paged
@@ -372,12 +373,12 @@ def _change_post(data: dict[str, Any], *, published: bool) -> BlogPost:
         post = _locked_post(data["post"])
         if post.is_published != published:
             raise PostIsDraft() if published else PostIsPublished()
-        _set_texts(post, data.get("translations", {}))
         if "category" in data:
             post.category = data["category"]
         if "cover" in data:
             _set_cover(post, data["cover"])
         post.save()
+        save_texts(post, data.get("translations", {}))
         _set_relations(post, data)
     return post
 

@@ -93,24 +93,28 @@ def refusal_text(
     if isinstance(error, DjangoValidationError):
         return " ".join(error.messages)
 
-    def messages(detail: Any, under: str) -> Iterator[str]:
+    def messages(
+        detail: Any, inside: Mapping[str, Any], under: list[str]
+    ) -> Iterator[str]:
         if isinstance(detail, Mapping):
             for name, inner in detail.items():
-                field = fields.get(name)
+                if name == "non_field_errors":
+                    yield from messages(inner, inside, under)
+                    continue
+                field = inside.get(name)
                 label = str(field.label or name) if field else str(name)
                 yield from messages(
                     inner,
-                    under
-                    if name == "non_field_errors"
-                    else f"{under}{label}: ",
+                    field.fields if isinstance(field, Serializer) else {},
+                    [*under, label],
                 )
         elif isinstance(detail, list):
             for inner in detail:
-                yield from messages(inner, under)
+                yield from messages(inner, inside, under)
         else:
-            yield f"{under}{detail}"
+            yield f"{' / '.join(under)}: {detail}" if under else str(detail)
 
-    return " ".join(messages(error.detail, ""))
+    return " ".join(messages(error.detail, fields, []))
 
 
 class _Addresses(HTMLParser):
@@ -161,8 +165,13 @@ def _ascii_address(url: str) -> str:
         return url.encode("unicode_escape").decode("ascii")
 
 
+def _marked_breaks(text: str) -> str:
+    """Line breaks and tabs printed: HTML shows them as a space."""
+    return text.replace("\r", "␍").replace("\n", "⏎").replace("\t", "⇥")
+
+
 def _shown(text: str) -> str:
-    return visible(text) if text else str(_("(empty)"))
+    return _marked_breaks(visible(text)) if text else str(_("(empty)"))
 
 
 def _lines(items: list[str]) -> str:
@@ -174,7 +183,10 @@ def _changed_parts(old: str, new: str) -> tuple[list[str], list[str]]:
     before and after it, the changed ones marked."""
     before = [part for part in _PARTS.split(old) if part]
     after = [part for part in _PARTS.split(new) if part]
-    matcher = SequenceMatcher(None, before, after, autojunk=False)
+    # ``autojunk`` stays on: a text of many repeated parts (blank lines)
+    # otherwise takes the page tens of seconds to compare. It may mark more
+    # than the least that changed, never less.
+    matcher = SequenceMatcher(None, before, after)
     removed: list[str] = []
     added: list[str] = []
     for group in matcher.get_grouped_opcodes(1):
@@ -189,8 +201,7 @@ def _changed_parts(old: str, new: str) -> tuple[list[str], list[str]]:
                 side.extend(
                     format_html("{}", visible(part))
                     if tag == "equal"
-                    # A line break that changed is printed: HTML hides it.
-                    else format_html(mark, visible(part).replace("\n", "⏎"))
+                    else format_html(mark, _marked_breaks(visible(part)))
                     for part in parts
                 )
     return removed, added
@@ -318,7 +329,7 @@ def _rows(
             continue
         label = f"{under}{field.label or name}"
         value = proposed[name]
-        if isinstance(field, Serializer):
+        if isinstance(field, Serializer) and isinstance(value, Mapping):
             yield from _rows(
                 field.fields,
                 value,

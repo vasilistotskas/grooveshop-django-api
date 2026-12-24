@@ -64,8 +64,8 @@ to confirm (`needs_asking`), as for a refused one.
 | Account subscribes, topic needs none | ACTIVE; lifts a refusal | stays; no mail | stays; lifts | ACTIVE; lifts |
 | Confirmation click | refused | ACTIVE; lifts a refusal recorded before the link was sent, never a later one | refused | refused |
 | Unsubscribe link of a topic's mail | nothing | UNSUBSCRIBED; its link is dead | UNSUBSCRIBED | UNSUBSCRIBED |
-| Unsubscribe on the account page | refused | refused | UNSUBSCRIBED | refused |
-| Account deletes the subscription (`DELETE`) | - | deleted | deleted | deleted |
+| Unsubscribe on the account page | refused | refused | UNSUBSCRIBED, with the topic's guest row of the same mailbox | refused |
+| Account deletes the subscription (`DELETE`) | - | deleted | deleted; the topic's guest row of the same mailbox: UNSUBSCRIBED | deleted |
 | Staff deactivate | - | stays | UNSUBSCRIBED | stays |
 | "Stop all" in any mail | refusal recorded | UNSUBSCRIBED; its link is dead | UNSUBSCRIBED | stays |
 | Objection recorded by staff | refusal recorded | stays; its link confirms but lifts nothing | stays; gets no marketing | stays |

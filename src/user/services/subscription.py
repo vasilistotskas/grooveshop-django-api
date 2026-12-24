@@ -345,6 +345,23 @@ def end_bounced(address_hash: str, topic_id: int) -> None:
         subscription.mark_bounced()
 
 
+@transaction.atomic
+def unsubscribe_account(user: UserAccount, topic: SubscriptionTopic) -> bool:
+    """The account ends its ACTIVE subscription to the topic, and with it
+    every other row of the topic that writes to its mailbox, as the mail's own
+    link does: a guest's row left behind would keep the newsletter coming.
+    False when the account has no such subscription."""
+    own = list(
+        UserSubscription.objects.filter(
+            user=user, topic=topic, status=Status.ACTIVE
+        ).values_list("pk", flat=True)
+    )
+    if not own:
+        return False
+    _end([*own, *_of_topic(topic.pk, optout.address_hash(user.email))])
+    return True
+
+
 def unsubscribe_by_mail(
     claims: optout.TokenClaims, *, source: EmailOptOut.Source
 ) -> None:

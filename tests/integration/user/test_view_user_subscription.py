@@ -245,6 +245,56 @@ class SubscriptionTopicViewSetTest(BaseSubscriptionAPITest):
         )
         self.assertIsNotNone(subscription.unsubscribed_at)
 
+    def test_ending_a_subscription_ends_the_guest_row_of_the_mailbox(self):
+        self.authenticate(self.user_token)
+        topic, other = self.topics[0], self.topics[1]
+        Status = UserSubscription.SubscriptionStatus
+
+        def unsubscribe(own):
+            return self.client.post(
+                reverse(
+                    "user-subscription-topic-unsubscribe", args=[topic.pk]
+                )
+            )
+
+        def bulk(own):
+            return self.client.post(
+                reverse("user-subscription-bulk-update"),
+                {"topic_ids": [topic.pk], "action": "unsubscribe"},
+                format="json",
+            )
+
+        def delete(own):
+            return self.client.delete(
+                reverse("user-subscription-detail", args=[own.pk])
+            )
+
+        for end, code in ((unsubscribe, 200), (bulk, 200), (delete, 204)):
+            with self.subTest(end.__name__):
+                UserSubscription.objects.all().delete()
+                own = UserSubscription.objects.create(
+                    user=self.user, topic=topic, status=Status.ACTIVE
+                )
+                guest, elsewhere, stranger = (
+                    UserSubscription.objects.create(
+                        email=email, topic=of, status=Status.ACTIVE
+                    )
+                    for email, of in (
+                        (self.user.email.upper(), topic),
+                        (self.user.email, other),
+                        ("stranger@example.test", topic),
+                    )
+                )
+
+                self.assertEqual(end(own).status_code, code)
+
+                for row in (guest, elsewhere, stranger):
+                    row.refresh_from_db()
+                self.assertEqual(
+                    [guest.status, elsewhere.status, stranger.status],
+                    [Status.UNSUBSCRIBED, Status.ACTIVE, Status.ACTIVE],
+                )
+
     def test_unsubscribe_not_subscribed(self):
         self.authenticate(self.user_token)
 

@@ -564,7 +564,7 @@ def custom_seeding(
             description="Seeds based on language settings",
             dependencies=["Country"]
         )
-        class MyFactory(CustomDjangoModelFactory):
+        class MyFactory(CustomDjangoModelFactory[MyModel]):
             @classmethod
             def custom_seed(cls, **kwargs):
                 ...

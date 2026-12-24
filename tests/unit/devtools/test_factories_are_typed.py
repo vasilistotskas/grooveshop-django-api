@@ -14,6 +14,7 @@ import factory
 import pytest
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
 from devtools.factories import CustomDjangoModelFactory, ModelFactory
 
@@ -62,6 +63,11 @@ def test_the_factories_are_found():
 )
 def test_a_factory_declares_the_model_it_builds(factory_class):
     declared = _declared_model(factory_class)
+    model = factory_class._meta.model
 
-    assert declared is not None
-    assert issubclass(factory_class._meta.model, declared)
+    # A model declared through ``TranslatedFields(...)`` has no class ``ty``
+    # can name: its factory names the base parler builds it from.
+    if declared is TranslatedFieldsModel:
+        assert issubclass(model, TranslatedFieldsModel)
+    else:
+        assert declared is model

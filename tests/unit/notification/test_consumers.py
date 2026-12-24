@@ -295,6 +295,14 @@ class TestForceLogoutSparesTheLoginThatMadeTheChange(SimpleTestCase):
 
         consumer.close.assert_not_called()
 
+    async def test_its_socket_stays_open_when_the_push_arrives_twice(self):
+        consumer = await _connected(login="first")
+
+        await consumer.force_logout(self._logout("first", "second"))
+        await consumer.force_logout(self._logout("first", "second"))
+
+        consumer.close.assert_not_called()
+
     async def test_its_socket_closes_when_another_login_makes_the_next(self):
         consumer = await _connected(login="first")
 

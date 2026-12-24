@@ -167,8 +167,11 @@ def end_other_logins_on_email_change(
     A changed email is equivalent to a changed identity: whoever signed in
     under the old address signs in again. The session that made the change
     has just proven the new one, so it goes on, with a new API token on its
-    answer (``user.services.logins``).
+    answer (``user.services.logins``). Choosing the address that is primary
+    already changes nothing.
     """
+    if from_email_address == to_email_address:
+        return
     ended = logins.keep_only_this_login(request, user)
     logger.info(
         "Ended the other logins after email change",

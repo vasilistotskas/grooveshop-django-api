@@ -27,8 +27,8 @@ HEARTBEAT_PONG = "pong"
 class NotificationConsumer(AsyncWebsocketConsumer):
     user: AbstractBaseUser | AnonymousUser | None = None
     # When this socket's ticket was accepted: the middleware refuses a
-    # ticket once every Knox token is revoked, so a later time means a
-    # sign-in that followed any revocation before it.
+    # ticket whose login has ended, so a socket accepted after a revocation
+    # belongs to a login that revocation did not end.
     authenticated_at: float | None = None
     # The login the socket belongs to (the digest of its API token).
     login: str | None = None
@@ -134,10 +134,11 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         One login may go on: the session that confirmed a new email address
         (``user.services.logins``). Its sockets stay open, and belong to the
         token that replaced theirs from now on, so the next change spares
-        them too.
+        them too, as does a second delivery of the same push.
         """
         user_pk = getattr(self.user, "pk", "unknown")
-        if self.login is not None and self.login == event.get("kept_login"):
+        spared = (event.get("kept_login"), event.get("renewed_login"))
+        if self.login is not None and self.login in spared:
             self.login = event["renewed_login"]
             logger.info(f"Force-logout for user {user_pk} spares this login")
             return

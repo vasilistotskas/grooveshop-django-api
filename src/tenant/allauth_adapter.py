@@ -15,7 +15,7 @@ from core import demo_account, store_settings
 from core.utils.email import fold_mailbox
 from tenant.models import TenantDomain
 from user.adapter import SocialAccountAdapter, UserAccountAdapter
-from user.services.logins import take_renewed_token
+from user.services.logins import renewed_token
 from user.signup import take_signed_up
 
 logger = logging.getLogger(__name__)
@@ -365,7 +365,7 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
         allauth adds one itself only when the request signed the customer
         in."""
         super().populate_response_meta(request, meta)
-        renewed = take_renewed_token(request)
+        renewed = renewed_token(request)
         if renewed is not None:
             meta["access_token"] = renewed
         if take_signed_up(request):

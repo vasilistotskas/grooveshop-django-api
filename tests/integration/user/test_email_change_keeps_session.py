@@ -9,6 +9,7 @@ session, API token, outstanding socket ticket, sockets and agent tokens
 from __future__ import annotations
 
 import json
+import re
 import secrets
 from datetime import timedelta
 from types import SimpleNamespace
@@ -22,7 +23,7 @@ from allauth.headless.constants import Client as HeadlessClient
 from allauth.idp.oidc.models import Client as AgentClient
 from allauth.idp.oidc.models import Token as AgentToken
 from django.contrib.auth.models import AnonymousUser
-from django.contrib.sessions.backends.cached_db import SessionStore
+from django.contrib.sessions.backends.db import SessionStore
 from django.core import mail
 from django.test import Client
 from django.urls import reverse
@@ -102,6 +103,10 @@ def _add_address(login: Login, email: str = NEW_ADDRESS) -> str:
     mail.outbox.clear()
     added = _call("post", "/account/email", {"email": email}, login.session)
     assert added.status_code == status.HTTP_200_OK
+    return _code_mailed_to(email)
+
+
+def _code_mailed_to(email: str) -> str:
     [message] = [m for m in mail.outbox if m.to == [email]]
     return next(
         part
@@ -278,7 +283,7 @@ def test_an_address_of_another_account_changes_nothing(account):
 def test_a_request_of_no_app_session_of_the_customer_keeps_no_login(
     account, case, django_capture_on_commit_callbacks
 ):
-    login = _sign_in(account)
+    login, current = _sign_in(account), _sign_in(account)
     signed_in = {
         "staff": SimpleNamespace(
             pk=account.pk,
@@ -296,43 +301,116 @@ def test_a_request_of_no_app_session_of_the_customer_keeps_no_login(
     )
     request = SimpleNamespace(
         user=signed_in,
-        session=SessionStore(),
+        session=SessionStore(session_key=current.session),
         allauth=SimpleNamespace(headless=SimpleNamespace(client=client)),
     )
-    address = EmailAddress.objects.get(user=account)
 
     with (
         patch(PUSH) as push,
         django_capture_on_commit_callbacks(execute=True),
     ):
-        email_changed.send(
-            sender=EmailAddress,
-            request=request,
-            user=account,
-            from_email_address=address,
-            to_email_address=address,
-        )
+        _tell_of_a_change(request, account)
 
     assert not AuthToken.objects.filter(user=account).exists()
     assert not AuthToken.objects.filter(user_id=signed_in.pk).exists()
     assert _session_status(login) == status.HTTP_410_GONE
-    assert push.call_args.kwargs["args"][2:] == [None, None]
+    assert push.call_args.kwargs["args"][2:] == []
+
+
+def _tell_of_a_change(request, account: UserAccount) -> None:
+    before = EmailAddress.objects.get(user=account)
+    after = EmailAddress.objects.create(
+        user=account, email=NEW_ADDRESS, verified=True
+    )
+    email_changed.send(
+        sender=EmailAddress,
+        request=request,
+        user=account,
+        from_email_address=before,
+        to_email_address=after,
+    )
 
 
 def test_a_change_with_no_request_keeps_no_login(account):
     login = _sign_in(account)
-    address = EmailAddress.objects.get(user=account)
 
-    email_changed.send(
-        sender=EmailAddress,
-        request=None,
-        user=account,
-        from_email_address=address,
-        to_email_address=address,
-    )
+    _tell_of_a_change(None, account)
 
     assert not AuthToken.objects.filter(user=account).exists()
     assert _session_status(login) == status.HTTP_410_GONE
+
+
+def test_a_sign_up_that_confirms_its_address_spares_no_login(
+    django_capture_on_commit_callbacks,
+):
+    """Its token comes from its sign-in, and its push is any other change's:
+    two values."""
+    mail.outbox.clear()
+    created = _call(
+        "post", "/auth/signup", {"email": NEW_ADDRESS, "password": PASSWORD}
+    )
+    assert created.status_code == status.HTTP_401_UNAUTHORIZED
+
+    with (
+        patch(PUSH) as push,
+        django_capture_on_commit_callbacks(execute=True),
+    ):
+        confirmed = _call(
+            "post",
+            "/auth/email/verify",
+            {"key": _code_mailed_to(NEW_ADDRESS)},
+            created.json()["meta"]["session_token"],
+        )
+
+    assert confirmed.status_code == status.HTTP_200_OK
+    account = UserAccount.objects.get(email=NEW_ADDRESS)
+    assert [len(call.kwargs["args"]) for call in push.call_args_list] == [2]
+    assert list(
+        AuthToken.objects.filter(user=account).values_list("digest", flat=True)
+    ) == [hash_token(confirmed.json()["meta"]["access_token"])]
+
+
+def test_a_password_reset_that_proves_the_address_gives_no_token(account):
+    """The signed-in session the reset is finished in ends with it."""
+    own = _sign_in(account)
+    EmailAddress.objects.filter(user=account).update(verified=False)
+    mail.outbox.clear()
+    asked = _call("post", "/auth/password/request", {"email": account.email})
+    assert asked.status_code == status.HTTP_200_OK
+    [message] = mail.outbox
+    link = re.search(r"/password/reset/key/([^\s/]+)", message.body)
+    assert link
+
+    reset = _call(
+        "post",
+        "/auth/password/reset",
+        {"key": link[1], "password": secrets.token_urlsafe(16)},
+        own.session,
+    )
+
+    assert EmailAddress.objects.get(user=account).verified
+    assert "access_token" not in reset.json()["meta"]
+    assert not AuthToken.objects.filter(user=account).exists()
+    assert _session_status(own) == status.HTTP_410_GONE
+
+
+def test_choosing_the_address_that_is_primary_already_ends_nothing(account):
+    own, other = _sign_in(account), _sign_in(account)
+    _agent_token(account)
+
+    chosen = _call(
+        "patch",
+        "/account/email",
+        {"email": account.email, "primary": True},
+        own.session,
+    )
+
+    assert chosen.status_code == status.HTTP_200_OK
+    assert "access_token" not in chosen.json().get("meta", {})
+    for login in (own, other):
+        assert _session_status(login) == status.HTTP_200_OK
+        assert _account_status(account, login.api) == status.HTTP_200_OK
+    assert AgentToken.objects.filter(user=account).count() == 1
 
 
 def test_a_session_from_before_the_note_was_kept_gets_a_token_too(account):

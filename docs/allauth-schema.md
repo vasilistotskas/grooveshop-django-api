@@ -90,13 +90,16 @@ The change ends every login of the customer but the one that made it
   customer picks another of their verified addresses. The client stores it; the
   old token answers 401 from then on. `X-Session-Token` stays the same.
 * Every other session (410), API token, WebSocket ticket and AI agent token of
-  the customer ends. The forced logout names the login that goes on
-  (`user.tasks.push_force_logout`), so its sockets stay open and the others close
-  with 4003. A session knows its own token by the digest that
+  the customer ends. A session ends in the cache at the commit too
+  (`src/core/session_store.py`, the project's `SESSION_ENGINE`). The forced
+  logout names the login that goes on (`user.tasks.push_force_logout`), so its
+  sockets stay open and the others close with 4003. A session knows its own token by the digest that
   `core.api.tokens.SessionTokenStrategy` notes in it.
 * A request with no signed-in app session of that customer (a sign-up confirming
   its address, allauth's own pages) gets no token from the change; the sign-up's
-  sign-in brings its own.
+  sign-in brings its own. A password reset finished in a signed-in session gets
+  none either: it ends that session.
+* Choosing the address that is primary already ends nothing.
 
 A password change or reset ends every login, the caller's included
 (`ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE`), and the customer signs in again.

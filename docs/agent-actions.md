@@ -155,8 +155,8 @@ call the builder's own staff routes.
   function that reads the post again under a row lock and refuses the state
   that is not theirs, so a draft published meanwhile, or a post returned to
   draft, is left as it is. Its `current_state` (`blog.published_post_now`)
-  holds what the input names: the texts given, the category, the tags and the
-  cover, so an edit of one of those made in the admin since answers 409
+  holds what the input names: the texts given, the category, the level, the
+  tags and the cover, so an edit of one of those made in the admin since answers 409
   `proposal_stale`, and an edit of anything else does not. It refuses a draft
   itself (`post_is_draft`), so nothing is proposed for one. The post stays
   published, with its author and category. Only the texts the input names are

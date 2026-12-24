@@ -502,13 +502,13 @@ class PageShowsChangesTests(PublishedPostTestCase):
         self.assertIn("https://webside.gr/a", old)
 
     def test_a_level_is_named_beside_the_one_it_replaces(self) -> None:
-        BlogPost.objects.filter(pk=self.post.pk).update(level=None)
+        BlogPost.objects.filter(pk=self.post.pk).update(level=1)
         change = self._proposal({"post": self.post.pk, "level": 2})
 
         with translation.override("en"):
             rows = read_proposal(REGISTRY.get(NAME), change.input).rows
 
-        self.assertIn(("Level", "Medium", "(empty)"), rows)
+        self.assertIn(("Level", "Medium", "Easy"), rows)
 
     def test_a_line_break_alone_is_a_shown_change(self) -> None:
         body = self.post.body.replace("</p><p>", "</p>\n<p>")

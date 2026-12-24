@@ -4,6 +4,7 @@ import factory
 from django.apps import apps
 from django.contrib.auth import get_user_model
 
+from devtools.factories import ModelFactory
 from product.models import ProductFavourite
 
 User = get_user_model()
@@ -32,7 +33,7 @@ def get_or_create_product():
         return product_factory_class.create()
 
 
-class ProductFavouriteFactory(factory.django.DjangoModelFactory):
+class ProductFavouriteFactory(ModelFactory[ProductFavourite]):
     user = factory.LazyFunction(get_or_create_user)
     product = factory.LazyFunction(get_or_create_product)
 

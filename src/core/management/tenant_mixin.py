@@ -32,13 +32,13 @@ from tenant.models import Tenant
 #: code. It stays non-zero: an operator who asked for every tenant and
 #: got none needs to know the run was vacuous.
 #:
-#: CROSS-REPO CONSUMER - the grooveshop-infrastructure prepare-helm
-#: PreSync job branches on this value
-#: (manifests/app-constructs/grooveshop/prepare-helm/templates/job.yaml)
-#: to let a fresh bring-up, a rebuilt namespace or a DR restore deploy
-#: with no tenants yet, while still surfacing real failures instead of
-#: reporting them as "no tenants". Changing the number means changing
-#: that job in the same release.
+#: ``prepare_release`` reads it, so a fresh bring-up, a rebuilt namespace or
+#: a DR restore deploys with no tenants yet while a real failure is still
+#: reported as one.
+#:
+#: CROSS-REPO CONSUMER - a grooveshop-infrastructure PreSync job that runs
+#: the steps one by one branches on the number too
+#: (grooveshop-infrastructure/manifests/app-constructs/grooveshop/prepare-helm/templates/job.yaml).
 NO_ACTIVE_TENANTS_RETURNCODE = 3
 
 

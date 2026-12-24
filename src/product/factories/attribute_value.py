@@ -3,8 +3,9 @@ import importlib
 import factory
 from django.apps import apps
 from django.conf import settings
+from parler.models import TranslatedFieldsModel
 
-from devtools.factories import CustomDjangoModelFactory
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
 from product.models.attribute_value import AttributeValue
 
 available_languages = [
@@ -26,7 +27,7 @@ def get_or_create_attribute():
         return attribute_factory_class.create()
 
 
-class AttributeValueTranslationFactory(factory.django.DjangoModelFactory):
+class AttributeValueTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     value = factory.Faker(
         "random_element",
@@ -82,7 +83,7 @@ class AttributeValueTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class AttributeValueFactory(CustomDjangoModelFactory):
+class AttributeValueFactory(CustomDjangoModelFactory[AttributeValue]):
     auto_translations = False
 
     attribute = factory.LazyFunction(get_or_create_attribute)

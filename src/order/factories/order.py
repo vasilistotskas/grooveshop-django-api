@@ -13,6 +13,7 @@ from faker import Faker
 from phonenumber_field.phonenumber import PhoneNumber
 
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
+from devtools.factories import ModelFactory
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
@@ -136,7 +137,7 @@ def generate_payment_data(status=None):
     }
 
 
-class OrderFactory(factory.django.DjangoModelFactory):
+class OrderFactory(ModelFactory[Order]):
     user = factory.LazyFunction(get_or_create_user)
     country = factory.LazyFunction(get_or_create_country)
     region = factory.LazyFunction(get_or_create_region)

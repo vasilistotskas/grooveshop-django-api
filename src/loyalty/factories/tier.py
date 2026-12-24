@@ -4,15 +4,15 @@ import factory
 from django.apps import apps
 from django.conf import settings
 
-from devtools.factories import CustomDjangoModelFactory
-from loyalty.models.tier import LoyaltyTier
+from devtools.factories import CustomDjangoModelFactory, ModelFactory
+from loyalty.models.tier import LoyaltyTier, LoyaltyTierTranslation
 
 available_languages = [
     lang["code"] for lang in settings.PARLER_LANGUAGES[settings.SITE_ID]
 ]
 
 
-class LoyaltyTierTranslationFactory(factory.django.DjangoModelFactory):
+class LoyaltyTierTranslationFactory(ModelFactory[LoyaltyTierTranslation]):
     language_code = factory.Iterator(available_languages)
     name = factory.Faker(
         "random_element",
@@ -26,7 +26,7 @@ class LoyaltyTierTranslationFactory(factory.django.DjangoModelFactory):
         django_get_or_create = ("language_code", "master")
 
 
-class LoyaltyTierFactory(CustomDjangoModelFactory):
+class LoyaltyTierFactory(CustomDjangoModelFactory[LoyaltyTier]):
     auto_translations = False
     required_level = factory.Sequence(lambda n: n + 1)
     points_multiplier = Decimal("1.0")

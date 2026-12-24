@@ -1,9 +1,10 @@
 import factory
 
+from devtools.factories import ModelFactory
 from texts.models import TextOverride, TextSurface
 
 
-class TextOverrideFactory(factory.django.DjangoModelFactory):
+class TextOverrideFactory(ModelFactory[TextOverride]):
     surface = TextSurface.STOREFRONT
     namespace = "components/Chrome/Footer"
     key = factory.Sequence(lambda n: f"label_{n}")

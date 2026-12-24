@@ -4,9 +4,11 @@ import factory
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from parler.models import TranslatedFieldsModel
 
 from blog import signals
 from blog.models.comment import BlogComment
+from devtools.factories import ModelFactory
 
 User = get_user_model()
 
@@ -34,7 +36,7 @@ def get_or_create_post():
         return comment_factory_class.create()
 
 
-class BlogCommentTranslationFactory(factory.django.DjangoModelFactory):
+class BlogCommentTranslationFactory(ModelFactory[TranslatedFieldsModel]):
     language_code = factory.Iterator(available_languages)
     content = factory.Faker(
         "random_element",
@@ -74,7 +76,7 @@ class BlogCommentTranslationFactory(factory.django.DjangoModelFactory):
 
 
 @factory.django.mute_signals(signals.m2m_changed)
-class BlogCommentFactory(factory.django.DjangoModelFactory):
+class BlogCommentFactory(ModelFactory[BlogComment]):
     approved = factory.Faker("pybool", truth_probability=75)
     user = factory.LazyFunction(get_or_create_user)
     post = factory.LazyFunction(get_or_create_post)

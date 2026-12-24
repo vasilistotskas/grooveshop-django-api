@@ -155,7 +155,7 @@ staging sets it `False`. See `docs/staging-anonymise.md`.
 
 ### Factory / Test Data Pattern
 
-Factories of translatable models extend `CustomDjangoModelFactory` from `src/devtools/factories.py`; the rest use plain `factory.django.DjangoModelFactory`. Key features:
+Every model factory names the model it builds as a type argument, so `ty` reads `ProductFactory()` as a `Product`: `CustomDjangoModelFactory[Product]` or, where none of its features are needed, `ModelFactory[Product]`, both from `src/devtools/factories.py`. A translation model declared through `TranslatedFields(...)` has no class `ty` can see: its factory names `TranslatedFieldsModel`. `tests/unit/devtools/test_factories_are_typed.py` fails for a factory that skips this. Key features of `CustomDjangoModelFactory`:
 - `auto_translations` flag for parler models
 - `unique_model_fields` list for collision-free field generation
 - `@factory.post_generation` for related objects (images, reviews, translations, cart items)

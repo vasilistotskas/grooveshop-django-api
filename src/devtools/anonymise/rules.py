@@ -30,8 +30,6 @@ from django.db.models import Q
 
 from core.utils.json_paths import JsonPath
 from devtools.anonymise import credentials
-from shipping_acs.models import AcsShipment
-from shipping_boxnow.models import BoxNowShipment
 
 
 class Kind(StrEnum):
@@ -95,11 +93,14 @@ class F:
     ``drop`` names paths removed from a ``JSON`` document before the rest
     of it is rewritten: a value no fake can stand for, because neither its
     key nor its shape says whose it is (``core.utils.json_paths``).
+    ``drop_personal`` removes the paths the model itself names in
+    ``PERSONAL_METADATA``, the ones GDPR erasure clears.
     """
 
     kind: Kind
     own: bool = False
     drop: tuple[JsonPath, ...] = ()
+    drop_personal: bool = False
 
 
 @dataclass(frozen=True)
@@ -338,7 +339,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "shipping_acs.AcsShipment": Scrub(
         order_fk="order",
         fields={
-            "metadata": F(Kind.JSON, drop=AcsShipment.PERSONAL_METADATA),
+            "metadata": F(Kind.JSON, drop_personal=True),
             "cod_received_outside_acs_note": Kind.TEXT,
         },
     ),
@@ -380,9 +381,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "shipping_acs.AcsVoucherHold": _scrub_all(reason=Kind.TEXT),
     "shipping_boxnow.BoxNowShipment": Scrub(
         order_fk="order",
-        fields={
-            "metadata": F(Kind.JSON, drop=BoxNowShipment.PERSONAL_METADATA)
-        },
+        fields={"metadata": F(Kind.JSON, drop_personal=True)},
     ),
     "shipping_boxnow.HistoricalBoxNowShipment": Scrub(
         order_fk="order", fields={"history_change_reason": Kind.TEXT}

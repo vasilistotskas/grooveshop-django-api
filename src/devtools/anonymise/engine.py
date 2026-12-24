@@ -38,7 +38,7 @@ from django.db.models import Model, ProtectedError, Q
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 
-from core.utils.json_paths import drop_paths
+from core.utils.json_paths import JsonPath, drop_paths
 from devtools.anonymise import credentials, fakes, redaction, rules, scan
 from devtools.anonymise.guard import require_staging
 from devtools.anonymise.rules import F, Kind
@@ -441,6 +441,16 @@ def _kept_column_values(schema: str, public: str) -> set[str]:
     return found
 
 
+def _dropped_paths(model: type[Model], spec: Kind | F) -> tuple[JsonPath, ...]:
+    """The paths a ``JSON`` field loses before the rest is rewritten."""
+    if not isinstance(spec, F):
+        return ()
+    if spec.drop_personal:
+        # A model without the attribute fails the run: never skipped.
+        return (*spec.drop, *vars(model)["PERSONAL_METADATA"])
+    return spec.drop
+
+
 def _fit(model: type[Model], name: str, text: str) -> str:
     """``text`` cut to its column: a fake can be longer than the original."""
     return text[: model._meta.get_field(name).max_length]
@@ -484,9 +494,9 @@ def _scrub_rows(
                 new_values[name] = _fit(model, name, text)
             else:
                 document = values[name]
-                if isinstance(spec, F) and spec.drop:
+                if dropped := _dropped_paths(model, spec):
                     document = copy.deepcopy(document)
-                    drop_paths(document, spec.drop)
+                    drop_paths(document, dropped)
                 new_values[name] = redaction.redact_json(
                     document, linked, originals, known
                 )

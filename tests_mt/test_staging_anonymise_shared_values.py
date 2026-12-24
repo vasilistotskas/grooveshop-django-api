@@ -39,6 +39,8 @@ from shipping_acs.models import (
     AcsShipment,
     AcsTrackingEvent,
 )
+from shipping_boxnow.factories import BoxNowShipmentFactory
+from shipping_boxnow.models import BoxNowShipment
 from tenant.models import Tenant
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
@@ -286,6 +288,32 @@ def test_a_name_the_carrier_wrote_is_replaced(mt_tenant):
         assert calls[1].response["_truncated"] is True
         payout.refresh_from_db()
         assert payout.raw_payload["POD"] == "7200000010"
+
+
+def test_a_shipments_metadata_loses_what_erasure_clears(mt_tenant):
+    """The customer's note to the courier, typed text no key or shape marks."""
+    note = "third bell from the top"
+    with tenant_context(mt_tenant):
+        order = OrderFactory(user=None, num_order_items=0)
+        acs = AcsShipmentFactory(
+            order=order,
+            metadata={
+                "cancel_reason": note,
+                "create_request": {"Delivery_Notes": note, "Weight": 1},
+            },
+        )
+        boxnow = BoxNowShipmentFactory(
+            order=order,
+            metadata={"create_request": {"description": note, "items": 1}},
+        )
+
+    call_command("staging_anonymise")
+
+    with tenant_context(mt_tenant):
+        acs = AcsShipment.objects.get(pk=acs.pk)
+        boxnow = BoxNowShipment.objects.get(pk=boxnow.pk)
+        assert acs.metadata == {"create_request": {"Weight": 1}}
+        assert boxnow.metadata == {"create_request": {"items": 1}}
 
 
 def test_a_customer_named_like_a_generated_person_fails_nothing(mt_tenant):

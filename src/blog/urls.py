@@ -65,6 +65,11 @@ urlpatterns = [
         name="blog-post-update_view_count",
     ),
     path(
+        "blog/post/<int:pk>/quiz/complete",
+        BlogPostViewSet.as_view({"post": "complete_quiz"}),
+        name="blog-post-quiz-complete",
+    ),
+    path(
         "blog/post/<int:pk>/comments",
         BlogPostViewSet.as_view({"get": "comments"}),
         name="blog-post-comments",

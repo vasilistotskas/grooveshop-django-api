@@ -53,6 +53,7 @@ from page_config.legal_texts import (
     PRIVACY_EMAIL_LOG,
     PRIVACY_EMAIL_LOG_PURPOSE,
     PRIVACY_ORDER_ATTRIBUTION,
+    PRIVACY_QUIZ_REWARDS,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
 )
@@ -66,6 +67,11 @@ SAVED_IN_THE_EDITOR = json.loads(
         Path(__file__).parents[2] / "fixtures" / "legal-additions-tinymce.json"
     ).read_text(encoding="utf-8")
 )
+#: That page once revision 14's section stands in it too, by language.
+WITH_EVERY_ADDITION: dict[str, str] = {
+    language: SAVED_IN_THE_EDITOR["source"][language] + section
+    for language, section in PRIVACY_QUIZ_REWARDS.items()
+}
 #: The platform's privacy policy at revision 5, by language.
 BEFORE_THE_ADDITIONS: dict[str, str] = importlib.import_module(
     "page_config.migrations.0043_privacy_backups_retention"
@@ -182,7 +188,7 @@ class TestBackupsRetention:
 
         html = str(model_admin.legal_update_text(page))
 
-        assert html.count("<p>") == 6
+        assert html.count("<p>") == 12
         assert all(
             text[language] in html
             for text in (
@@ -193,6 +199,7 @@ class TestBackupsRetention:
                 PRIVACY_EMAIL_LOG,
                 PRIVACY_EMAIL_LOG_PURPOSE,
                 PRIVACY_ORDER_ATTRIBUTION,
+                PRIVACY_QUIZ_REWARDS,
             )
             for language in ("el", "en")
         )
@@ -205,6 +212,7 @@ class TestCheckoutReminders:
     def test_stands_right_after_the_purposes(self, language):
         assert (
             f"</ul></section>\n{PRIVACY_CHECKOUT_REMINDERS[language]}\n"
+            f"{PRIVACY_QUIZ_REWARDS[language]}\n"
             '<section id="required-data">'
         ) in PRIVACY[language]
 
@@ -408,7 +416,7 @@ class TestAdminShowsEachParagraphOnce:
     def test_a_page_after_the_rewrite_sees_the_additions_alone(self, revision):
         html = self._shown(revision)
 
-        assert (html.count("<p>"), html.count("<section")) == (6, 0)
+        assert (html.count("<p>"), html.count("<section")) == (12, 2)
         assert all(
             PRIVACY_BACKUPS_RETENTION[language] in html
             for language in ("el", "en")
@@ -442,11 +450,11 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 13, "privacy": 11, "cookies": 4, "faq": None}
+        } == {"terms": 13, "privacy": 14, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 and what revisions 5 to 11 changed included, so
+        section of revision 1 and what revisions 5 to 14 changed included, so
         it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
             3
@@ -466,7 +474,7 @@ class TestPendingLegalUpdates:
     ):
         assert [
             u.revision for u in pending_legal_updates("privacy", revision)
-        ] == [5, 6, 7, 8, 9, 10, 11]
+        ] == [5, 6, 7, 8, 9, 10, 11, 14]
 
     def test_an_update_the_rewrite_does_not_hold_is_still_pending(
         self, monkeypatch
@@ -514,6 +522,7 @@ class TestPendingLegalUpdates:
             (9, PRIVACY_EMAIL_LOG, False),
             (10, PRIVACY_EMAIL_LOG_PURPOSE, False),
             (11, PRIVACY_ORDER_ATTRIBUTION, False),
+            (14, PRIVACY_QUIZ_REWARDS, False),
         ]
 
     def test_a_current_page_has_none(self):
@@ -635,6 +644,7 @@ class TestSeedAndReview(TestCase):
             PRIVACY_EMAIL_LOG,
             PRIVACY_EMAIL_LOG_PURPOSE,
             PRIVACY_ORDER_ATTRIBUTION,
+            PRIVACY_QUIZ_REWARDS,
         )
         assert [
             (text["el"] in later, text["en"] in later) for text in updates
@@ -645,11 +655,12 @@ class TestSeedAndReview(TestCase):
             (False, True),
             (False, True),
             (False, True),
+            (False, True),
         ]
         assert (
             later.count("Greek: your page already has this text."),
             later.count("English: your page already has this text."),
-        ) == (6, 1)
+        ) == (7, 1)
         assert (
             rewrite.count("Greek: your page already has this text."),
             "Εισαγωγή" in rewrite,
@@ -712,15 +723,14 @@ class TestSeedAndReview(TestCase):
             with self.subTest(way=way):
                 ContentPage.objects.filter(slug="privacy").delete()
                 page = _privacy(
-                    SAVED_IN_THE_EDITOR["source"]["el"] + (old and old["el"]),
+                    WITH_EVERY_ADDITION["el"] + (old and old["el"]),
                     revision=5,
                 )
                 ContentPageTranslation.objects.create(
                     master=page,
                     language_code="en",
                     title="T",
-                    body=SAVED_IN_THE_EDITOR["source"]["en"]
-                    + (old and old["en"]),
+                    body=WITH_EVERY_ADDITION["en"] + (old and old["en"]),
                 )
 
                 assert self._offered(page) == {
@@ -756,7 +766,7 @@ class TestSeedAndReview(TestCase):
                     ContentPage.objects.filter(slug="privacy").delete()
                     note = re.sub(r"</?(div|li|p)[^>]*>", "", box[language])
                     page = _privacy(
-                        f"{SAVED_IN_THE_EDITOR['source']['el']}<p>{note}</p>",
+                        f"{WITH_EVERY_ADDITION['el']}<p>{note}</p>",
                         revision=5,
                     )
 
@@ -785,14 +795,14 @@ class TestSeedAndReview(TestCase):
                     revision
                     for revision, language in self._offered(page)
                     if language == "el"
-                } == {7, 8, 10, 11}
+                } == {7, 8, 10, 11, 14}
 
     def test_what_the_page_hides_is_offered_again(self):
         """Shoppers read neither the words nor the boxes there, an old
         passage included."""
-        added = SAVED_IN_THE_EDITOR["source"]["el"]
+        added = WITH_EVERY_ADDITION["el"]
         for body, offered in (
-            (f"<p>Δική μας.</p><div hidden>{added}</div>", set(range(6, 12))),
+            (f"<p>Δική μας.</p><div hidden>{added}</div>", {*range(6, 12), 14}),
             (f"{added}<div hidden>{BEFORE_THE_ADDITIONS['el']}</div>", set()),
         ):
             with self.subTest(offered=offered):
@@ -843,7 +853,7 @@ class TestSeedAndReview(TestCase):
 
     def test_the_help_names_the_languages_that_lack_the_text(self):
         """The rollout updated the Greek text and left the English one."""
-        page = _privacy(SAVED_IN_THE_EDITOR["source"]["el"], revision=5)
+        page = _privacy(WITH_EVERY_ADDITION["el"], revision=5)
         assert "Still without" not in self._help(page)
         english = ContentPageTranslation.objects.create(
             master=page, language_code="en", title="T", body="<p>Ours.</p>"
@@ -859,7 +869,7 @@ class TestSeedAndReview(TestCase):
         )
 
         page.legal_text_revision = 5
-        english.body = SAVED_IN_THE_EDITOR["source"]["en"]
+        english.body = WITH_EVERY_ADDITION["en"]
         english.save()
         page = ContentPage.objects.get(pk=page.pk)
         assert self._help(page) == (
@@ -869,7 +879,7 @@ class TestSeedAndReview(TestCase):
         )
 
     def test_the_help_names_a_served_language_with_no_text(self):
-        page = _privacy(SAVED_IN_THE_EDITOR["source"]["el"], revision=5)
+        page = _privacy(WITH_EVERY_ADDITION["el"], revision=5)
 
         with mock.patch.object(
             page_admin, "served_locales", return_value=frozenset({"el", "en"})
@@ -927,7 +937,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 11, "cookies": 4, "faq": None}
+        ) == {"privacy": 14, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

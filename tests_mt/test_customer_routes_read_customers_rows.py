@@ -33,6 +33,7 @@ from rest_framework.views import APIView
 from b2b.factories import BusinessProfileFactory
 from blog.factories.comment import BlogCommentFactory
 from blog.factories.post import BlogPostFactory
+from blog.models.quiz import BlogQuizCompletion, BlogQuizQuestion
 from cart.factories import CartFactory, CartItemFactory
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from loyalty.factories.transaction import PointsTransactionFactory
@@ -76,6 +77,7 @@ SEEDED = {
     "b2b.BusinessProfile",
     "blog.BlogComment",
     "blog.BlogPost",
+    "blog.BlogQuizCompletion",
     "cart.Cart",
     "giftcard.GiftCard",
     "giftcard.GiftCardPurchase",
@@ -382,6 +384,10 @@ def _seed():
     )
     comment = BlogCommentFactory(
         id=ROW, user=customer, post=post, approved=False
+    )
+    BlogQuizQuestion.objects.create(id=ROW, post=post, correct_option=1)
+    BlogQuizCompletion.objects.create(
+        id=ROW, user=customer, post=post, day=order.created_at, points=ROW
     )
     post.likes.add(customer)
     comment.likes.add(customer)

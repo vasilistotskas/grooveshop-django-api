@@ -141,13 +141,16 @@ ops alert `ops.review_pending` is under Operational alerts below):
 | `product.alert_confirmation` | a guest's pending `ProductAlert` (its confirmation link) | customer, transactional (it answers the request just made); `FeatureGate("product_alerts")` |
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
 
-Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on all):
+Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the first
+three; a withdrawal is answered whether or not the store still sells cards):
 
 | Key | About | Requirement |
 |---|---|---|
 | `giftcard.delivery` | the `GiftCard`, to its recipient | required |
 | `giftcard.purchase_receipt` | the `GiftCardPurchase`, to the buyer | required |
 | `giftcard.expiry_reminder` | the `GiftCard`, to its recipient | switchable |
+| `giftcard.withdrawal_received` | the `GiftCardWithdrawal`, to the buyer: the acknowledgement of their statement | required |
+| `team.giftcard_withdrawal_received` | a `GiftCardWithdrawalAlert` (the statement, what is owed, whether the store was told before) | store staff |
 
 Declared in `src/b2b/emails.py` (`FeatureGate("wholesale")` on all):
 

@@ -41,13 +41,15 @@ class GiftCardWithdrawalAlert:
 @dataclass(frozen=True, slots=True)
 class GiftCardReversal:
     """A gift card purchase whose payment went wrong. *unrecovered* is the
-    value of the card already spent when the provider reversed the payment;
-    *failed* what a failed refund did not pay back. With neither, the payment
-    is only disputed, and nothing is voided yet."""
+    value already spent from the card, or paid back by staff, when the provider
+    reversed the payment; *failed* what a failed refund did not pay back,
+    *voided* when the card was voided before that refund failed. With neither
+    amount, the payment is only disputed, and nothing is voided yet."""
 
     purchase: GiftCardPurchase
     unrecovered: Decimal | None = None
     failed: Decimal | None = None
+    voided: bool = False
 
     @property
     def disputed(self) -> bool:
@@ -204,6 +206,7 @@ def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
         "failed": (
             None if alert.failed is None else Money(alert.failed, currency)
         ),
+        "voided": alert.voided,
     }
 
 

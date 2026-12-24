@@ -121,13 +121,15 @@ def handle_stripe_refund_made(sender, **kwargs):
                 "Refund %s has no payment_intent: skipping", refund_id
             )
             return
+        # A gift card purchase's too: one that needed the buyer's action is
+        # not counted yet when ``charge.refunded`` is read.
+        if _record_gift_card_refunds(payment_intent_id):
+            return
         refunded = money_from_minor_units(
             int(refund["amount"]), refund["currency"]
         )
 
         with transaction.atomic():
-            if _gift_card_purchase_for_intent(payment_intent_id) is not None:
-                return
             order = _locked_order_for_stripe_intent(payment_intent_id)
             if order is None:
                 logger.warning(

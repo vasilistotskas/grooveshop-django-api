@@ -19,6 +19,7 @@ from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
 from giftcard.enum import (
+    GiftCardPurchaseStatus,
     GiftCardTransactionKind,
     GiftCardWithdrawalStatus,
 )
@@ -33,6 +34,7 @@ from order.factories.order import OrderFactory
 from order.webhooks.stripe.refunds import (
     handle_stripe_charge_refunded,
     handle_stripe_refund_failed,
+    handle_stripe_refund_made,
 )
 from tests.utils.staff import (
     bind_store_tenant,
@@ -455,6 +457,72 @@ TABLE = {
         404,
         AT_50,
     ),
+    "removed, refunded in the rest": (
+        [("staff_adjusts", -10), "withdraw", ("provider_refunds", 40)],
+        0,
+        40,
+        0,
+        R,
+        404,
+        [("buyer", 40), ("store", 40)],
+    ),
+    "removed, paid by hand": (
+        [("staff_adjusts", -10), "withdraw", "staff_paid"],
+        0,
+        40,
+        0,
+        R,
+        404,
+        [("buyer", 40), ("store", 40)],
+    ),
+    "removed, spent, paid by hand, returned": (
+        [
+            ("staff_adjusts", -10),
+            ("spend", 20),
+            "withdraw",
+            "staff_paid",
+            "order_returned",
+        ],
+        20,
+        20,
+        20,
+        S,
+        404,
+        [*AT_20, ("store", 20)],
+    ),
+    "removed, refunded, statement, adjust, refunded": (
+        [
+            ("staff_adjusts", -10),
+            ("provider_refunds", 10),
+            "withdraw",
+            "admin_adjust_is_refused",
+            ("provider_refunds", 40),
+        ],
+        0,
+        50,
+        0,
+        R,
+        404,
+        [("buyer", 40), ("store", 40)],
+    ),
+    "refunded in full, the refund fails, reject": (
+        ["withdraw", ("provider_refunds", 50), "refund_fails", "reject"],
+        50,
+        0,
+        50,
+        X,
+        50,
+        [*AT_50, ("store", 50), ("payment alert", None)],
+    ),
+    "closed, the refund fails, reject": (
+        [*CLOSED, "refund_fails", "reject"],
+        20,
+        0,
+        20,
+        X,
+        20,
+        [*AT_20, ("store", 20), ("payment alert", None)],
+    ),
 }
 
 
@@ -503,3 +571,77 @@ def test_erasing_the_buyer_keeps_what_is_owed(
             "lookup": 404,
         }
         assert story.statement().full_name != "Maria Buyer"
+
+
+def test_a_refund_that_needed_the_buyer_closes_the_statement_when_made(
+    django_capture_on_commit_callbacks,
+):
+    """``requires_action`` at ``charge.refunded``, ``succeeded`` later."""
+    with FakeStripeRefunds() as stripe:
+        story = _Story(stripe)
+        with django_capture_on_commit_callbacks(execute=True):
+            story.withdraw()
+            refund = stripe.refunded(INTENT, 5000, status="requires_action")
+            handle_stripe_charge_refunded(
+                sender=None,
+                event=story._event(
+                    "charge.refunded",
+                    {"id": "ch_1", "payment_intent": INTENT},
+                ),
+            )
+            assert story.statement().status == S
+
+            refund.status = "succeeded"
+            handle_stripe_refund_made(
+                sender=None,
+                event=story._event(
+                    "refund.updated",
+                    {
+                        "id": refund.id,
+                        "payment_intent": INTENT,
+                        "amount": refund.amount,
+                        "currency": "eur",
+                    },
+                ),
+            )
+
+        assert story.statement().status == R
+
+
+@pytest.mark.parametrize(
+    ("spent", "paid"), [(0, 50), (30, 20)], ids=["unused", "partly spent"]
+)
+def test_what_staff_paid_is_lost_when_the_payment_is_reversed(
+    spent, paid, django_capture_on_commit_callbacks
+):
+    with FakeStripeRefunds() as stripe:
+        story = _Story(stripe)
+        with django_capture_on_commit_callbacks(execute=True):
+            if spent:
+                story.spend(spent)
+            story.withdraw()
+            story.staff_paid()
+            story.dispute_lost()
+
+        purchase = story.purchase_row()
+        assert (purchase.refunded_by_staff, purchase.unrecovered_amount) == (
+            Decimal(paid),
+            Decimal(50),
+        )
+
+
+def test_a_failed_full_refund_with_no_statement_says_the_card_is_gone(
+    django_capture_on_commit_callbacks,
+):
+    with FakeStripeRefunds() as stripe:
+        story = _Story(stripe)
+        with django_capture_on_commit_callbacks(execute=True):
+            story.provider_refunds(50)
+            story.refund_fails()
+
+        assert story.purchase_row().status == GiftCardPurchaseStatus.CANCELED
+        [alert] = [m for m in mail.outbox if "failed" in m.subject]
+        assert (
+            "The card was voided when the purchase was refunded in full"
+            in alert.body
+        )

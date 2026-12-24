@@ -78,17 +78,27 @@ class Facts:
     #: The provider's refunds of the payment, and what staff paid another way.
     refunded: Decimal
     paid_by_staff: Decimal
+    #: What had been paid back when the standing statement was sent, or
+    #: ``None`` when none stands.
+    paid_before_statement: Decimal | None
 
 
 def owed_amount(facts: Facts) -> Decimal:
     """What of a withdrawn purchase is still to be paid to the buyer.
 
     The value less what orders used and less what has been given back. A
-    staff removal and a refund can record the same money (staff take off the
-    card what they refunded), so the larger of the two counts, not their sum
-    (``docs/order/withdrawal.md`` §7.6)."""
+    staff removal and a refund made before the statement can record the same
+    money (staff take off the card what they refunded), so the larger of the
+    two counts, not their sum. Money paid back after the statement is paid for
+    it, and counts beside the removal (``docs/order/withdrawal.md`` §7.6)."""
     used = facts.spent - facts.returned
-    given = max(facts.removed, facts.refunded + facts.paid_by_staff)
+    paid = facts.refunded + facts.paid_by_staff
+    before = (
+        paid
+        if facts.paid_before_statement is None
+        else min(facts.paid_before_statement, paid)
+    )
+    given = max(facts.removed, before) + (paid - before)
     return max(ZERO, facts.value - used - given)
 
 
@@ -163,6 +173,11 @@ class GiftCardWithdrawalService:
             removed=max(ZERO, -(totals["adjusted"] or ZERO)),
             refunded=purchase.refunded_amount,
             paid_by_staff=purchase.refunded_by_staff,
+            paid_before_statement=purchase.withdrawals.exclude(
+                status=GiftCardWithdrawalStatus.REJECTED
+            )
+            .values_list("refunded_before", flat=True)
+            .first(),
         )
 
     @classmethod
@@ -276,9 +291,10 @@ class GiftCardWithdrawalService:
     @classmethod
     @transaction.atomic
     def reject(cls, withdrawal: GiftCardWithdrawal, note: str) -> None:
-        """Reject the statement: the card is as it was, its expiry moved on
-        by the time it was blocked. Refused once money was refunded since the
-        statement, which a rejection would leave on the card too."""
+        """Reject the statement: the card is as it was, what a closing had
+        taken off it written back and its expiry moved on by the time it was
+        blocked. Refused once money was refunded since the statement, which a
+        rejection would leave on the card too."""
         purchase, cards = cls._lock(withdrawal.purchase_id)
         locked = cls._submitted(withdrawal)
         if locked.personal_data_erased_at is not None and note:
@@ -300,6 +316,7 @@ class GiftCardWithdrawalService:
             )
         now = timezone.now()
         for card in cards:
+            cls._write_back(locked, card)
             fields = []
             if locked.card_was_active:
                 card.status = GiftCardStatus.ACTIVE
@@ -438,6 +455,22 @@ class GiftCardWithdrawalService:
         statement.status = GiftCardWithdrawalStatus.REFUNDED
         statement.refunded_by = refunded_by
         statement.save(update_fields=["status", "refunded_by", "updated_at"])
+
+    @staticmethod
+    def _write_back(statement: GiftCardWithdrawal, card: GiftCard) -> None:
+        """Return to *card* what closing *statement* took off it: after a
+        refund that failed, the statement is open again and the card empty."""
+        taken = card.transactions.filter(withdrawal=statement).aggregate(
+            total=Sum("amount")
+        )["total"]
+        if taken is not None and taken < 0:
+            GiftCardTransaction.objects.create(
+                gift_card=card,
+                kind=GiftCardTransactionKind.ADJUST,
+                amount=-taken,
+                withdrawal=statement,
+                description=f"Withdrawal {statement.pk} rejected",
+            )
 
     @staticmethod
     def _deliver_if_due(card: GiftCard, now: datetime) -> None:

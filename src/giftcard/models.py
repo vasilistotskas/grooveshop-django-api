@@ -110,8 +110,9 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         default="",
         db_default="",
     )
-    # Value of the card(s) already spent when the payment was reversed:
-    # money the merchant lost that no void can recover. Staff reconcile it.
+    # Value already spent from the card(s), or paid to the buyer by staff,
+    # when the payment was reversed: money the merchant lost that no void can
+    # recover. Staff reconcile it.
     unrecovered_amount = models.DecimalField(
         _("Unrecovered Amount"),
         max_digits=11,

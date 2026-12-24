@@ -7200,8 +7200,8 @@ msgstr "Για δήλωση που δεν ισχύει, για παράδειγ�
 msgid "For a statement that does not count. The card can be used again."
 msgstr "Για δήλωση που δεν ισχύει. Η κάρτα μπορεί να χρησιμοποιηθεί ξανά."
 
-msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. A refund in the provider's dashboard closes the statement by itself."
-msgstr "Για χρήματα που επιστράφηκαν εκτός του παρόχου πληρωμών. Δεν πληρώνει τίποτα και μηδενίζει την κάρτα. Μια επιστροφή χρημάτων από τον πίνακα του παρόχου κλείνει τη δήλωση από μόνη της."
+msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice."
+msgstr "Για χρήματα που επιστράφηκαν εκτός του παρόχου πληρωμών. Δεν πληρώνει τίποτα και μηδενίζει την κάρτα. Μην το χρησιμοποιείτε για επιστροφή από τον πίνακα του παρόχου: εκείνη κλείνει τη δήλωση από μόνη της, και αν την καταγράψετε και εδώ μετράει διπλά."
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "Για ειδοποιήσεις price_drop: ενεργοποιείται όταν η τιμή του προϊόντος πέσει στο ή κάτω από αυτή την τιμή. Αγνοείται για ειδοποιήσεις επαναδιαθεσιμότητας."
@@ -16776,6 +16776,9 @@ msgstr "Τα προσωπικά δεδομένα του αγοραστή δια�
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθεί για πληρωμή. Το υπόλοιπό της διατηρείται."
 
+msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card: pay them back."
+msgstr "Η κάρτα ακυρώθηκε όταν επιστράφηκε όλο το ποσό της αγοράς, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα: επιστρέψτε του τα χρήματα."
+
 msgid "The carrier rejected the cancellation."
 msgstr "Ο μεταφορέας απέρριψε την ακύρωση."
 
@@ -17434,8 +17437,8 @@ msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is bein
 msgstr "Η πληρωμή για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) αμφισβητείται. Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
 
 #, python-format
-msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(unrecovered)s of the card had already been spent and cannot be recovered automatically."
-msgstr "Η πληρωμή για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) ανατράπηκε από τον πάροχο. Το αχρησιμοποίητο υπόλοιπο ακυρώθηκε, αλλά %(unrecovered)s της κάρτας είχαν ήδη ξοδευτεί και δεν μπορούν να ανακτηθούν αυτόματα."
+msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(unrecovered)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
+msgstr "Η πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) ανατράπηκε από τον πάροχο. Το αχρησιμοποίητο υπόλοιπο ακυρώθηκε, αλλά %(unrecovered)s είχαν ήδη ξοδευτεί από την κάρτα ή επιστραφεί στον αγοραστή και δεν μπορούν να ανακτηθούν αυτόματα."
 
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "Η μέθοδος πληρωμής είναι δωρεάν όταν τα προϊόντα, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, φτάσουν αυτό το ποσό. Τα δωρεάν μεταφορικά κρίνονται με την ίδια αξία."

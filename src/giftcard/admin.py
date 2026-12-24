@@ -663,8 +663,9 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
             title=_("Mark as refunded"),
             description=_(
                 "For money paid back outside your payment provider. Pays "
-                "nothing, and empties the card. A refund in the provider's "
-                "dashboard closes the statement by itself."
+                "nothing, and empties the card. Do not use it for a refund "
+                "made in your provider's dashboard: that one closes the "
+                "statement by itself, and recording it here counts it twice."
             ),
         ),
     )

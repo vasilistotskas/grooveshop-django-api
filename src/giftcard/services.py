@@ -560,6 +560,8 @@ class GiftCardService:
             )
             if balance + emptied < initial:
                 unrecovered += initial - balance - emptied
+        # What staff paid the buyer another way is lost too.
+        unrecovered += purchase.refunded_by_staff
         purchase.unrecovered_amount = unrecovered
         purchase.save(update_fields=["status", "unrecovered_amount"])
         # A withdrawal statement waiting for this money is answered by it.
@@ -612,7 +614,13 @@ class GiftCardService:
         try:
             send.send_email(
                 "ops.gift_card_reversal",
-                GiftCardReversal(purchase, failed=failed),
+                GiftCardReversal(
+                    purchase,
+                    failed=failed,
+                    # A full refund with no withdrawal statement had voided
+                    # the card: the buyer has neither.
+                    voided=purchase.status == GiftCardPurchaseStatus.CANCELED,
+                ),
             )
         except Exception:
             logger.exception(
@@ -623,7 +631,7 @@ class GiftCardService:
     def _alert_unrecovered(cls, purchase, unrecovered: Decimal) -> None:
         logger.error(
             "Payment for gift card purchase %s was REVERSED but %s of %s was "
-            "already spent — manual ops intervention required",
+            "already spent or paid back — manual ops intervention required",
             purchase.uuid,
             unrecovered,
             purchase.amount,

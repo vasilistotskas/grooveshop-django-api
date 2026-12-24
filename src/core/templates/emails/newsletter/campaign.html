@@ -7,6 +7,14 @@
 <style>
     .campaign-body img { max-width: 100% !important; height: auto !important; }
     .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
+
+    /* The base layout colours paragraphs, lists and h1-h3 in dark mode; the
+       rest of a merchant's body and the product names need it too. */
+    @media (prefers-color-scheme: dark) {
+        .campaign-body { color: #d1d5db; }
+        .campaign-body h4, .campaign-body h5, .campaign-body h6 { color: #f9fafb; }
+        .campaign-body a, a.campaign-product { color: #93c5fd; }
+    }
 </style>
 {% endblock %}
 
@@ -20,7 +28,7 @@
         {% for product in products %}
         <tr>
             <td style="width: 66px; vertical-align: middle;">{% if product.image_url %}{% include "emails/base/_product_photo.html" with image_url=product.image_url only %}{% endif %}</td>
-            <td style="vertical-align: middle;"><a href="{{ product.url }}">{{ product.name }}</a></td>
+            <td style="vertical-align: middle;"><a href="{{ product.url }}" class="campaign-product">{{ product.name }}</a></td>
             <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
                 {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}</span><br>{% endif %}
                 <strong>{{ product.price }}</strong>
@@ -29,7 +37,7 @@
         {% endfor %}
     </tbody>
 </table>
-<p class="text-muted" style="font-size: 12px;">{% blocktrans with date=prices_on|date:"SHORT_DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}</p>
+<p class="text-muted" style="font-size: 12px;">{% blocktrans with date=prices_on|date:"DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}</p>
 {% endif %}
 
 {% if button_url and button_label %}

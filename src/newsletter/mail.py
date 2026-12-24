@@ -17,7 +17,7 @@ from django.utils.text import slugify
 from djmoney.money import Money
 
 from core.utils.html_text import text_with_links
-from core.utils.sanitize import rewrite_urls
+from core.utils.sanitize import has_visible_content, rewrite_urls
 from core.utils.tenant_urls import (
     get_tenant_base_url,
     get_tenant_frontend_url,
@@ -35,13 +35,15 @@ class CampaignTextMissing(ValueError):
 
 
 def has_text(campaign: NewsletterCampaign, language: str) -> bool:
-    """Whether the campaign can be written in *language*."""
+    """Whether the campaign can be written in *language*: a subject, and a
+    body that shows something (an emptied editor saves ``<p></p>``)."""
     if not campaign.has_translation(language):
         return False
-    return all(
+    subject, body = (
         campaign.safe_translation_getter(field, language_code=language)
         for field in ("subject", "body")
     )
+    return bool(subject and subject.strip()) and has_visible_content(body)
 
 
 def utm_campaign(campaign: NewsletterCampaign) -> str:
@@ -95,8 +97,8 @@ class _StoreLinks:
 
 
 def _products(campaign: NewsletterCampaign) -> list[Product]:
-    """The products the email shows, in the campaign's order: the ones a
-    shopper can still buy. A sample carries its own."""
+    """The products the email shows, in the campaign's order: the active,
+    not deleted ones, in stock or not. A sample carries its own."""
     if campaign._state.adding:
         return vars(campaign)["sample_products"]
     ids = list(

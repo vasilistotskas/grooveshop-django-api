@@ -2,18 +2,18 @@
 
 Δείτε τι νέο υπάρχει. Blog (https://shop.example/blog/12/news?utm_source=newsletter&utm_medium=email&utm_campaign=41-spring-offers) Elsewhere (https://elsewhere.example/a?b=1)
 
-Ακουστικά 700001 - 24,80 € (ήταν 30,00 €)
+Ακουστικά 700001 - 24,80 € (was 30,00 €)
 https://shop.example/products/700001/earbuds-700001?utm_source=newsletter&utm_medium=email&utm_campaign=41-spring-offers
 
 Ακουστικά 700002 - 24,80 €
 https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&utm_medium=email&utm_campaign=41-spring-offers
 
-Τιμές στις 14/03/2026.
+Prices on 14/03/2026.
 
 Shop: https://shop.example/offers?utm_source=newsletter&utm_medium=email&utm_campaign=41-spring-offers
 
 ================================================================================
-Λαμβάνετε αυτό το email επειδή εγγραφήκατε στο θέμα Εβδομαδιαία νέα στο Acme Gadgets.
+You receive this email because you subscribed to Εβδομαδιαία νέα at Acme Gadgets.
 Acme Gadgets ΙΚΕ
 Ermou 1
 10563 Athens

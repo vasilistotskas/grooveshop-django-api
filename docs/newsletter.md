@@ -32,11 +32,11 @@ answers none.
 
 `newsletter.mail.campaign_context` reads it when it is rendered:
 
-- **Text** in the recipient's language. A campaign with no subject or body in
-  it raises `CampaignTextMissing`: another language's text is never put in its
+- **Text** in the recipient's language. A campaign with no subject, or no body
+  that shows something, in it raises `CampaignTextMissing`: another language's text is never put in its
   place. Which language a recipient gets is the sender's choice.
-- **Products**, in the campaign's order: those a shopper can still buy
-  (active, not deleted), with the thumbnail every email uses
+- **Products**, in the campaign's order: the active ones that are not deleted,
+  in stock or not, with the thumbnail every email uses
   (`product.email_photos`), the price of now (`effective_price`) and the date
   it was read. The old price is `prior_price`, shown only when a reduction may
   be announced ([`product-pricing.md`](product-pricing.md)).

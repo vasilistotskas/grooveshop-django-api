@@ -336,6 +336,14 @@
 <style>
     .campaign-body img { max-width: 100% !important; height: auto !important; }
     .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
+
+    /* The base layout colours paragraphs, lists and h1-h3 in dark mode; the
+       rest of a merchant's body and the product names need it too. */
+    @media (prefers-color-scheme: dark) {
+        .campaign-body { color: #d1d5db; }
+        .campaign-body h4, .campaign-body h5, .campaign-body h6 { color: #f9fafb; }
+        .campaign-body a, a.campaign-product { color: #93c5fd; }
+    }
 </style>
 
 </head>
@@ -362,7 +370,7 @@
         
         <tr>
             <td style="width: 66px; vertical-align: middle;"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/products/earbuds-700001.jpg/128/128/contain/center/%23FFFFFF/0/85.jpeg" alt="" width="64" height="64" style="display: block; width: 64px; height: 64px; object-fit: contain; border-radius: 6px; background-color: #ffffff; border: 1px solid #e5e7eb;"></td>
-            <td style="vertical-align: middle;"><a href="https://shop.example/products/700001/earbuds-700001?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers">Ακουστικά 700001</a></td>
+            <td style="vertical-align: middle;"><a href="https://shop.example/products/700001/earbuds-700001?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers" class="campaign-product">Ακουστικά 700001</a></td>
             <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
                 <span style="text-decoration: line-through;">30,00 €</span><br>
                 <strong>24,80 €</strong>
@@ -371,7 +379,7 @@
         
         <tr>
             <td style="width: 66px; vertical-align: middle;"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/products/earbuds-700002.jpg/128/128/contain/center/%23FFFFFF/0/85.jpeg" alt="" width="64" height="64" style="display: block; width: 64px; height: 64px; object-fit: contain; border-radius: 6px; background-color: #ffffff; border: 1px solid #e5e7eb;"></td>
-            <td style="vertical-align: middle;"><a href="https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers">Ακουστικά 700002</a></td>
+            <td style="vertical-align: middle;"><a href="https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers" class="campaign-product">Ακουστικά 700002</a></td>
             <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
                 
                 <strong>24,80 €</strong>
@@ -380,7 +388,7 @@
         
     </tbody>
 </table>
-<p class="text-muted" style="font-size: 12px;">Τιμές στις 14/03/2026.</p>
+<p class="text-muted" style="font-size: 12px;">Prices on 14/03/2026.</p>
 
 
 
@@ -394,7 +402,7 @@
             <!-- Footer -->
             <div class="email-footer">
                 
-<p class="text-muted" style="font-size: 12px;">Λαμβάνετε αυτό το email επειδή εγγραφήκατε στο θέμα Εβδομαδιαία νέα στο Acme Gadgets.</p>
+<p class="text-muted" style="font-size: 12px;">You receive this email because you subscribed to Εβδομαδιαία νέα at Acme Gadgets.</p>
 <p class="text-muted" style="font-size: 12px;">Acme Gadgets ΙΚΕ<br>Ermou 1<br>10563 Athens</p>
 
 <p><a href="mailto:owner@store.test">owner@store.test</a></p>

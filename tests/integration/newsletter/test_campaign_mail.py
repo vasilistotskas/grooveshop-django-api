@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from django.core import mail
 from django.core.exceptions import ValidationError
+from django.db.models import ProtectedError
 from django.urls import reverse
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
@@ -23,10 +24,15 @@ from newsletter.mail import CampaignTextMissing
 from newsletter.models import NewsletterCampaign
 from tenant.auth_backends import TenantRolePermissionBackend
 from tenant.enum import TenantMembershipRole
+from tenant.models import TenantDomain
 from tests.integration.newsletter.conftest import campaign_of, shown_product
 from tests.utils.golden import assert_golden, snapshot
 from tests.utils.staff import store_staff
-from user.factories.subscription import UserSubscriptionFactory
+from tests.utils.store_settings import switch_store_settings
+from user.factories.subscription import (
+    SubscriptionTopicFactory,
+    UserSubscriptionFactory,
+)
 from user.models.subscription import UserSubscription
 
 pytestmark = pytest.mark.django_db
@@ -233,3 +239,84 @@ def test_the_sample_is_a_whole_mail_in_every_language():
         assert rendered.subject
         assert "/email/unsubscribe/" in rendered.html
     assert not NewsletterCampaign.objects.exists()
+
+
+def test_a_campaign_is_never_sent_for_another_topics_subscription(topic):
+    campaign = campaign_of(topic)
+    other = UserSubscriptionFactory(
+        user=None, email=READER, topic=SubscriptionTopicFactory()
+    )
+
+    with pytest.raises(ValueError, match="is for topic"):
+        send_email(CAMPAIGN.key, campaign, recipient=_recipient(other))
+
+    assert mail.outbox == []
+
+
+@pytest.mark.parametrize("body", ["<p></p>", "<p>&nbsp;</p>", "  "])
+def test_an_emptied_body_is_no_text(topic, body):
+    campaign = campaign_of(topic, languages=("en",))
+    campaign.set_current_language("en")
+    campaign.body = body
+    campaign.save()
+
+    with pytest.raises(CampaignTextMissing):
+        _render(campaign)
+
+
+def test_the_text_part_leaves_out_what_the_html_hides(topic):
+    campaign = campaign_of(topic, languages=("en",))
+    campaign.set_current_language("en")
+    campaign.body = (
+        '<p>Shown</p><p hidden>Hidden <a href="/x">link</a></p>'
+        "<details><summary>Question</summary>Answer</details>"
+        "<section>One</section><section>Two</section>"
+    )
+    campaign.save()
+
+    text = _render(campaign).text
+
+    assert "Hidden" not in text
+    assert "Shown\n\nQuestion\n\nAnswer\n\nOne\n\nTwo" in text
+
+
+def test_a_store_without_the_newsletter_sends_no_campaign(topic):
+    campaign = campaign_of(topic)
+    subscription = _subscription(campaign)
+    switch_store_settings(NEWSLETTER_ENABLED=False)
+
+    [delivery] = send_email(
+        CAMPAIGN.key, campaign, recipient=_recipient(subscription)
+    )
+
+    assert delivery.status is Status.SKIPPED_FEATURE_OFF
+    assert mail.outbox == []
+
+
+def test_a_link_to_another_domain_of_the_store_is_tagged(store, topic):
+    TenantDomain.objects.create(domain="shop.example", tenant=store)
+    TenantDomain.objects.create(
+        domain="www.acme.example", tenant=store, is_primary=False
+    )
+    campaign = campaign_of(topic, button_url="https://www.acme.example/sale")
+
+    links = _links(_render(campaign).html)
+
+    [button] = [
+        link for link in links if urlsplit(link).netloc == "www.acme.example"
+    ]
+    assert parse_qs(urlsplit(button).query)["utm_source"] == ["newsletter"]
+
+
+def test_a_prior_price_that_announces_nothing_shows_no_old_price(topic):
+    campaign = campaign_of(topic)
+    shown_product(campaign, 700_001, reduced_from="10.00")
+
+    assert "line-through" not in _render(campaign).html
+
+
+def test_a_topic_with_a_campaign_cannot_be_deleted(topic):
+    campaign_of(topic)
+
+    with pytest.raises(ProtectedError):
+        topic.delete()

@@ -43,6 +43,17 @@ SAMPLE_TEXTS = {
 
 
 def _campaign(campaign: NewsletterCampaign, env: RenderEnv) -> dict[str, Any]:
+    subscription = env.recipient.subscription
+    if (
+        subscription is not None
+        and campaign.topic_id is not None  # a sample belongs to no topic
+        and subscription.topic_id != campaign.topic_id
+    ):
+        # The footer would name one topic and the unsubscribe end another.
+        raise ValueError(
+            f"Campaign {campaign.pk} is for topic {campaign.topic_id}, not "
+            f"for topic {subscription.topic_id}."
+        )
     return {
         **campaign_context(campaign, env),
         "unsubscribe_url": optout.confirm_url(

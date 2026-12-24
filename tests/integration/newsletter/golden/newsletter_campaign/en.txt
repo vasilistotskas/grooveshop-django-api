@@ -8,7 +8,7 @@ https://shop.example/en/products/700001/earbuds-700001?utm_source=newsletter&utm
 Earbuds 700002 - €24.80
 https://shop.example/en/products/700002/earbuds-700002?utm_source=newsletter&utm_medium=email&utm_campaign=41-spring-offers
 
-Prices on 03/14/2026.
+Prices on March 14, 2026.
 
 Shop: https://shop.example/offers?utm_source=newsletter&utm_medium=email&utm_campaign=41-spring-offers
 

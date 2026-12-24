@@ -5,7 +5,7 @@
 {% for product in products %}{{ product.name }} - {{ product.price }}{% if product.old_price %} ({% trans "was" %} {{ product.old_price }}){% endif %}
 {{ product.url }}
 
-{% endfor %}{% blocktrans with date=prices_on|date:"SHORT_DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}
+{% endfor %}{% blocktrans with date=prices_on|date:"DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}
 {% endif %}{% if button_url and button_label %}
 {{ button_label }}: {{ button_url }}
 {% endif %}

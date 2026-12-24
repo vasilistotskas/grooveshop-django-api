@@ -9,8 +9,9 @@ every write path (the admin, DRF, a shell, a command), in this order:
 1. **Refuse lost content and invalid slot markers.** `RichTextField.pre_save`
    runs `self.run_validators(value)`. `validate_rich_text` calls
    `core.utils.sanitize.lost_content`, which names any element, link address,
-   media address, or `data-builder-slot` marker holding visible content
-   (`has_visible_content`) the policy would drop; the save raises instead of
+   media address, or `data-builder-slot` marker holding content (text or
+   media outside a `hidden` element, however it is styled) the policy would
+   drop; the save raises instead of
    silently stripping it (a non-empty marker raises `slot_marker_content`;
    other lost markup raises `unsupported_markup`, plus `unsupported_embed`
    for unsupported video embeds). `BlogPostTranslation.body` alone also

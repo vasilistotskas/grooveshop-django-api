@@ -39,6 +39,14 @@ class TestDropEmptyHeadings(unittest.TestCase):
 
         self.assertEqual(drop_empty_headings(html), html)
 
+    def test_keeps_a_heading_a_style_or_class_hides(self):
+        for html in (
+            '<h2><span class="sr-only">Τίτλος</span></h2>',
+            '<h2><span style="display:none">Τίτλος</span></h2>',
+        ):
+            with self.subTest(html=html):
+                self.assertEqual(drop_empty_headings(html), html)
+
     def test_reads_each_heading_on_its_own(self):
         html = "<h2></h2><h3>Τίτλος</h3><h4> </h4>"
 
@@ -380,6 +388,46 @@ class TestHasVisibleContent(unittest.TestCase):
             has_visible_content('<div hidden><p>a</p></div><img src="a.png">')
         )
 
+    def test_what_a_style_or_class_hides_shows_nothing(self):
+        for html in (
+            '<p style="display:none">a</p>',
+            '<p style="display: none;">a</p>',
+            '<p style="DISPLAY : NONE !important">a</p>',
+            '<p style="color:red; visibility:hidden">a</p>',
+            '<p style="visibility:collapse">a</p>',
+            '<p style="content-visibility:hidden">a</p>',
+            '<p style="opacity:0">a</p>',
+            '<p style="opacity:.0">a</p>',
+            '<p style="opacity:0%">a</p>',
+            '<p style="display:/* x */none">a</p>',
+            '<div class="note hidden"><img src="a.png"></div>',
+            '<p class="invisible">a</p>',
+            '<p class="opacity-0">a</p>',
+            '<p class="sr-only">a</p>',
+            '<p class="collapse">a</p>',
+            '<img style="display:none" src="a.png">',
+            '<iframe style="display:none" '
+            'src="https://www.youtube.com/embed/x"></iframe>',
+            '<div style="display:none"><p>a</p></div><p>&nbsp;</p>',
+            "<iframe>a</iframe>",
+        ):
+            with self.subTest(html=html):
+                self.assertFalse(has_visible_content(html))
+
+    def test_a_style_or_class_that_hides_nothing_shows_something(self):
+        for html in (
+            '<p style="display:block">a</p>',
+            '<p style="opacity:0.5">a</p>',
+            '<p style="visibility:visible">a</p>',
+            "<p style=\"background-image:url('a;display:none')\">a</p>",
+            '<p style="/* display:none */">a</p>',
+            '<p class="hiddenish">a</p>',
+            '<p class="md:hidden">a</p>',
+            '<p style="display:none">a</p><p>b</p>',
+        ):
+            with self.subTest(html=html):
+                self.assertTrue(has_visible_content(html))
+
     def test_media_without_a_source_shows_nothing(self):
         for html in (
             "<img>",
@@ -486,6 +534,8 @@ class TestBuilderSlotMarker(unittest.TestCase):
             "text<h2>Heading</h2>",
             "<div>nested</div>",
             '<img src="https://x.test/a.png">',
+            '<p class="sr-only">hello</p>',
+            '<p style="display:none">hello</p>',
         ):
             with self.subTest(inner=inner):
                 html = (

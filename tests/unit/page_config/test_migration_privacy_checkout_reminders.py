@@ -25,9 +25,7 @@ from django_tenants.utils import get_public_schema_name
 
 from core.utils.sanitize import sanitize_html
 from page_config.content_pages import pending_legal_reviews
-from page_config.legal_documents import current_legal_revision
 from page_config.legal_texts import (
-    PRIVACY,
     PRIVACY_CHECKOUT_REMINDERS,
     PRIVACY_COMPLAINTS,
     PRIVACY_CUSTOMER_MESSAGES,
@@ -152,15 +150,9 @@ def _stamp(revision: int | None) -> None:
     )
 
 
-class TestMigrationCopiesMatchTheLiveText(TestCase):
-    """New stores are seeded from ``legal_texts``; migrated stores get the
-    migration's copies. Both must be the same text at the same revision."""
-
-    def test_the_new_text_is_the_live_document_at_its_revision(self):
-        assert (
-            migration_module.REVISION,
-            migration_module.CURRENT,
-        ) == (current_legal_revision("privacy"), PRIVACY)
+class TestMigrationCopies(TestCase):
+    """The migration's copies are its own: 0048 brings its text forward
+    (``test_migration_privacy_quiz_rewards``)."""
 
     def test_the_new_text_is_the_previous_one_with_the_six_changes(self):
         for language in LANGUAGES:
@@ -361,6 +353,7 @@ class TestPrivacyCheckoutReminders(TestCase):
                 ("privacy", 9),
                 ("privacy", 10),
                 ("privacy", 11),
+                ("privacy", 14),
             ]
 
     def test_a_store_without_the_page_is_left_as_it_is(self):

@@ -125,6 +125,7 @@ class FakeGitHub:
         data_cases: bytes = b"[]\n",
         upgrade_cases: bytes = b"[]\n",
         contrast_cases: bytes = b"{}\n",
+        redirect_cases: bytes = b"{}\n",
         limits: bytes = b'{"maxFileBytes": {}}\n',
     ) -> None:
         self.directories = {
@@ -136,6 +137,7 @@ class FakeGitHub:
         self.data_cases = data_cases
         self.upgrade_cases = upgrade_cases
         self.contrast_cases = contrast_cases
+        self.redirect_cases = redirect_cases
         self.limits = limits
         # Every tree this repository has: sha -> entries.
         self.trees: dict[str, list[dict]] = {}
@@ -204,13 +206,28 @@ class FakeGitHub:
                 },
             ]
         )
+        # test/fixtures/redirects/redirect-cases.json
+        redirects = self._tree(
+            [
+                {
+                    "path": "redirect-cases.json",
+                    "type": "blob",
+                    "sha": self._blob(self.redirect_cases),
+                }
+            ]
+        )
         assert all(
-            s.upstream.startswith("test/fixtures/builder/")
+            s.upstream.startswith(
+                ("test/fixtures/builder/", "test/fixtures/redirects/")
+            )
             for s in by_name.values()
             if s.repository == sync.STOREFRONT
         )
         fixtures = self._tree(
-            [{"path": "builder", "type": "tree", "sha": builder}]
+            [
+                {"path": "builder", "type": "tree", "sha": builder},
+                {"path": "redirects", "type": "tree", "sha": redirects},
+            ]
         )
         test = self._tree(
             [{"path": "fixtures", "type": "tree", "sha": fixtures}]
@@ -366,6 +383,10 @@ class TestChecking:
             (
                 {"seeds": {"a.json": b"{}\n"}, "contrast_cases": b'{"a": 1}\n'},
                 "contrast-cases",
+            ),
+            (
+                {"seeds": {"a.json": b"{}\n"}, "redirect_cases": b'{"a": 1}\n'},
+                "redirect-cases",
             ),
         ],
     )

@@ -75,6 +75,8 @@ REST_FRAMEWORK = {
         # One-click unsubscribe POSTs arrive from a mailbox provider's
         # shared address pool, so the budget is per address, not per mail.
         "email_unsubscribe": None if DEBUG else "120/minute",
+        # Finishing a post's quiz, per account.
+        "blog_quiz": None if DEBUG else "10/minute",
         "payment": None if DEBUG else "10/minute",
         "payment_anon": None if DEBUG else "5/minute",
         "cart_mutation": None if DEBUG else "60/minute",
@@ -249,6 +251,7 @@ SPECTACULAR_SETTINGS = {
         "BuilderVersionKindEnum": "builder.models.VersionKind",
         # A bare ``LevelEnum`` would name one of many levels.
         "BlogPostLevelEnum": "blog.enum.BlogPostLevel",
+        "BlogQuizReasonEnum": "blog.enum.BlogQuizReason",
         "BuilderDocumentInvalidCodeEnum": "builder.serializers.INVALID_DOCUMENT_CODE_CHOICES",
         "BuilderRevisionConflictCodeEnum": "builder.serializers.REVISION_CONFLICT_CODE_CHOICES",
         "BuilderMediaInUseCodeEnum": "builder.serializers.MEDIA_IN_USE_CODE_CHOICES",

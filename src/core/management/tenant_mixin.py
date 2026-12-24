@@ -35,10 +35,6 @@ from tenant.models import Tenant
 #: ``prepare_release`` reads it, so a fresh bring-up, a rebuilt namespace or
 #: a DR restore deploys with no tenants yet while a real failure is still
 #: reported as one.
-#:
-#: CROSS-REPO CONSUMER - a grooveshop-infrastructure PreSync job that runs
-#: the steps one by one branches on the number too
-#: (grooveshop-infrastructure/manifests/app-constructs/grooveshop/prepare-helm/templates/job.yaml).
 NO_ACTIVE_TENANTS_RETURNCODE = 3
 
 

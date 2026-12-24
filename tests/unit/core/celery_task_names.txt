@@ -58,8 +58,11 @@ giftcard.tasks.credit_refund_to_gift_cards
 giftcard.tasks.deliver_gift_card_email
 giftcard.tasks.deliver_scheduled_gift_cards
 giftcard.tasks.expire_gift_cards
+giftcard.tasks.recheck_gift_card_withdrawal
 giftcard.tasks.send_gift_card_expiry_reminders
 giftcard.tasks.send_gift_card_purchase_receipt
+giftcard.tasks.send_gift_card_withdrawal_alert_email
+giftcard.tasks.send_gift_card_withdrawal_received_email
 giftcard.tasks.sync_gift_card_pause
 google_ads_dm.tasks.dispatch_purchase_event
 google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs

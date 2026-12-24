@@ -8,18 +8,20 @@ both). These are the shapes several actions take.
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from typing import Any
 
 from django.conf import settings
 from django.core.validators import MaxLengthValidator
-from django.db.models import Field
+from django.db.models import Field, Model, QuerySet
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from parler.models import TranslatableModel
 from parler_rest.fields import TranslatedFieldsField
 from rest_framework import serializers
 from rest_framework.fields import empty
+from rest_framework.relations import PrimaryKeyRelatedField
 
 from core.fields.plain_text import PlainTextField, normalize_plain_text
 from core.fields.rich_text import RichTextField, stored_rich_text
@@ -122,6 +124,58 @@ class _TextsByLanguage(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+def locked[M: Model](queryset: QuerySet[M], chosen: M, name: str) -> M:
+    """*chosen*, the object the input field *name* named, read again from
+    *queryset* under a row lock: it may have changed or gone since the
+    input was checked. A gone one answers as an unknown id does."""
+    found = queryset.select_for_update().filter(pk=chosen.pk).first()
+    if found is None:
+        raise serializers.ValidationError(
+            {
+                name: [
+                    PrimaryKeyRelatedField.default_error_messages[
+                        "does_not_exist"
+                    ].format(pk_value=chosen.pk)
+                ]
+            },
+            code="does_not_exist",
+        )
+    return found
+
+
+def missing_text(
+    translations: Mapping[str, Mapping[str, Any]],
+    name: str,
+    message: StrOrPromise,
+    *,
+    has: Iterable[str] = (),
+) -> dict[str, dict[str, list[StrOrPromise]]] | None:
+    """The first language of *translations* left without the text *name*
+    an object needs, as a field error, or ``None``.
+
+    Given blank is refused, and a language the object does not have yet
+    (any, for a new one) needs it.
+    """
+    for language, texts in translations.items():
+        if (name in texts or language not in has) and not has_visible_character(
+            str(texts.get(name, ""))
+        ):
+            return {language: {name: [message]}}
+    return None
+
+
+def set_texts(
+    instance: TranslatableModel,
+    translations: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Set each language's texts on a new *instance*; its ``save`` writes
+    them. A saved one takes ``save_texts``."""
+    for language, texts in translations.items():
+        instance.set_current_language(language)
+        for name, text in texts.items():
+            setattr(instance, name, text)
+
+
 def save_texts(
     instance: TranslatableModel,
     translations: Mapping[str, Mapping[str, Any]],
@@ -141,6 +195,37 @@ def save_texts(
         for name, text in texts.items():
             setattr(row, name, text)
         row.save(update_fields=list(texts))
+
+
+def texts_now(
+    instance: TranslatableModel,
+    translations: Mapping[str, Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """What setting *translations* would overwrite: the same languages and
+    texts as they are stored, ``None`` for a language *instance* lacks."""
+    rows = {row.language_code: row for row in instance.translations.all()}
+    return {
+        language: {
+            name: getattr(rows.get(language), name, None) for name in texts
+        }
+        for language, texts in translations.items()
+    }
+
+
+def texts_to_publish(
+    instance: TranslatableModel, names: tuple[str, ...]
+) -> list[tuple[str, str]]:
+    """The texts *names* that *instance* holds, for ``Action.publishes``: a
+    label ("Greek / Name") and the text, language by language."""
+    rows = {row.language_code: row for row in instance.translations.all()}
+    model = type(instance)._parler_meta.root_model
+    return [
+        (f"{language} / {model._meta.get_field(name).verbose_name}", text)
+        for code, language in settings.LANGUAGES
+        if code in rows
+        for name in names
+        if (text := getattr(rows[code], name))
+    ]
 
 
 def texts_input(

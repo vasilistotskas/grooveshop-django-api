@@ -17,6 +17,7 @@ from blog.models.post import BlogPost
 from blog.models.tag import BlogTag
 from blog.serializers.author import BlogAuthorDetailSerializer
 from blog.serializers.category import BlogPostCategorySerializer
+from blog.serializers.quiz import BlogQuizQuestionSerializer
 from blog.serializers.series import BlogPostSeriesSerializer
 from blog.serializers.tag import BlogTagDetailSerializer
 from blog.serializers.video import BlogPostVideoSerializer
@@ -216,6 +217,12 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
             "parts before and after it. Null for a post outside a series."
         )
     )
+    quiz = serializers.SerializerMethodField(
+        help_text=_(
+            "The questions of the post's quiz, in their order. Empty for a "
+            "post without one."
+        )
+    )
     videos = serializers.SerializerMethodField(
         help_text=_(
             "The YouTube videos the body embeds, in the order they stand in "
@@ -229,6 +236,7 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
             *BlogPostSerializer.Meta.fields,
             "user_has_liked",
             "series",
+            "quiz",
             "embedded_videos",
             "videos",
         )
@@ -275,6 +283,14 @@ class BlogPostDetailSerializer(EmbeddedVideosMixin, BlogPostSerializer):
         if place is None:
             return None
         return BlogPostSeriesSerializer(place, context=self.context).data
+
+    @extend_schema_field(BlogQuizQuestionSerializer(many=True))
+    def get_quiz(self, obj: BlogPost):
+        return BlogQuizQuestionSerializer(
+            obj.quiz_questions.prefetch_related("translations"),
+            many=True,
+            context=self.context,
+        ).data
 
     @extend_schema_field(BlogPostVideoSerializer(many=True))
     def get_videos(self, obj: BlogPost):

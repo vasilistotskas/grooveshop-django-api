@@ -32,6 +32,12 @@ def add(source: str, target: str, **kwargs) -> Redirect:
     return row
 
 
+def serve(tenant, locales: list[str]) -> None:
+    """Change the languages *tenant* serves, on the bound row too."""
+    tenant.available_locales = locales
+    tenant.save(update_fields=["available_locales"])
+
+
 def test_a_redirect_from_an_address_others_lead_to_moves_them(tenant):
     add("/a", "/b")
     add("/off", "/b", is_active=False)
@@ -220,6 +226,42 @@ class TestARemovalThatLeavesALoop:
         services.delete_redirects(pks)
 
         assert stored() == {}
+
+
+class TestAChangeOfLanguages:
+    """Each pair is fine in Greek alone and loops once English is served."""
+
+    @pytest.fixture
+    def two_pairs(self, tenant):
+        serve(tenant, ["el"])
+        for old, new in (("/x", "/y"), ("/p", "/q")):
+            add(old, new, permanent=False)
+            add(f"/en{new}", f"/en{old}")
+
+    def test_the_loops_it_makes_are_named(self, tenant, two_pairs):
+        assert services.looping_redirects() == []
+
+        serve(tenant, ["el", "en"])
+
+        assert services.looping_redirects() == ["/en/q", "/en/y", "/p", "/x"]
+
+    def test_one_that_is_switched_off_is_not_named(self, tenant, two_pairs):
+        Redirect.objects.filter(from_path="/x").update(is_active=False)
+
+        serve(tenant, ["el", "en"])
+
+        assert services.looping_redirects() == ["/en/q", "/p"]
+
+    def test_each_loop_can_be_ended_by_itself(self, tenant, two_pairs):
+        serve(tenant, ["el", "en"])
+        first = Redirect.objects.get(from_path="/x")
+        second = Redirect.objects.get(from_path="/p")
+
+        assert services.switch_redirects([first.pk], on=False) == (1, 0)
+        assert services.looping_redirects() == ["/en/q", "/p"]
+        services.delete_redirects([second.pk])
+
+        assert services.looping_redirects() == []
 
 
 def test_switching_changes_nothing_else_of_a_row(tenant):

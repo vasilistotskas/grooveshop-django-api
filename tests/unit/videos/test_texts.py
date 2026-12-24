@@ -187,12 +187,19 @@ def _rich_texts_served(serializer: type) -> set[str]:
     return set(columns) & set(served)
 
 
+#: Served only inside an answer whose own list covers its text: a product's
+#: ``embeddedVideos`` reads every rich text of the row, the safety
+#: information too.
+LISTED_BY_THE_ANSWER_AROUND_IT = {"ProductSafetySerializer"}
+
+
 def test_every_answer_that_carries_a_rich_text_lists_its_videos():
     # The root URL conf imports every view, and with it every serializer.
     assert urls.urlpatterns
+    # Plain serializers too: an AI app's answers are ones.
     carrying = {
         serializer
-        for serializer in _subclasses(serializers.ModelSerializer)
+        for serializer in _subclasses(serializers.Serializer)
         if not serializer.__name__.endswith("WriteSerializer")
         and _rich_texts_served(serializer)
     }
@@ -201,9 +208,15 @@ def test_every_answer_that_carries_a_rich_text_lists_its_videos():
         serializer.__name__
         for serializer in carrying
         if not issubclass(serializer, EmbeddedVideosMixin)
-        or "embedded_videos" not in serializer.Meta.fields
-    } == set()
-    assert {serializer.Meta.model._meta.label for serializer in carrying} == {
+        or (
+            issubclass(serializer, serializers.ModelSerializer)
+            and "embedded_videos" not in serializer.Meta.fields
+        )
+    } == LISTED_BY_THE_ANSWER_AROUND_IT
+    assert {
+        serializer._declared_fields["translations"].shared_model._meta.label
+        for serializer in carrying
+    } == {
         "blog.BlogAuthor",
         "blog.BlogCategory",
         "blog.BlogPost",

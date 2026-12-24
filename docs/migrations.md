@@ -141,9 +141,8 @@ migrations commit, through the rest of the hook and the rollout.
 
 `manage.py prepare_release`
 (`src/core/management/commands/prepare_release.py`) starts Django once and
-runs the hook's commands in order, each as `manage.py` would run it alone.
-The hook calls it once its job template does; until then it runs the same
-commands one by one.
+runs these commands in order, each as `manage.py` would run it alone. It is
+the one command the hook's job runs.
 
 | Step | Command | When it fails |
 |---|---|---|

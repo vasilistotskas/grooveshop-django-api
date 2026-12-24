@@ -69,6 +69,7 @@ STORED = [
         "New customer bonus reversed for order #12",
         "Ανάκληση του μπόνους νέου πελάτη για την παραγγελία #12",
     ),
+    ("Quiz reward", "Πόντοι για κουίζ"),
     ("Referral reward", "Επιβράβευση σύστασης"),
     ("Referral reward taken back", "Ανάκληση της επιβράβευσης σύστασης"),
     (

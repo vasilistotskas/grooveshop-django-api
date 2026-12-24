@@ -10,7 +10,8 @@ Django-only change. An action either writes or, if it only finds data, reads
 Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
 `run.py`, `proposals.py`, `views.py`, `serializers.py`, `inputs.py`,
 `paging.py`, `names.py`, and the area modules: `blog.py`, `blog_reads.py`,
-`catalog_reads.py`, `order_reads.py`, `promotion_reads.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
+`catalog_reads.py`, `catalog_taxonomy.py`, `order_reads.py`,
+`promotion_reads.py`, `reviews.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
 its admin in `src/agent/admin.py` (the page of a proposal
 in `src/agent/proposal_page.py`), `role_has_permission` in
 `src/agent/staff.py` and `StaffAgentWriteThrottle` in
@@ -37,6 +38,8 @@ this page.
 | `idempotent_hint` | MCP `ToolAnnotations.idempotentHint`: `True` when calling it again with the same arguments has no further effect on the store (setting a value), `False` when each call adds (creating a draft). Required. The `AgentChange` record each run leaves is the audit trail, not an effect of the action. |
 | `read_only` | `True` for a **read**: it finds data and changes nothing. A read needs a read scope (`admin:<area>:read`) and a `view_*` permission of that scope's own app, is always tier A (so it is never proposed), is not destructive and is idempotent, has no `audit_fields`, writes no `AgentChange`, and returns plain data for its `output_serializer` instead of a model. It is run at `POST .../actions/<name>/read`. Default `False`. |
 | `audit_fields` | The input fields recorded on the change: id fields only. |
+| `effects` | `effects(validated_data) -> Iterable[str]`, for tier B or C: what else follows from the change, or what the person must read to decide (a review's words). Shown as sentences under the values on the proposal's page; read there only, no part of the digest. Refused for A and reads. |
+| `publishes` | `publishes(validated_data) -> Iterable[(label, value)]`, for tier B or C: required when it shows shoppers something hidden until now. Everything of it an AI app may have written without approval. The proposal's page shows it in full, addresses included, and it is part of the digest. `inputs.texts_to_publish` gives a row's texts. Refused for A and reads. |
 | `current_state` | `current_state(validated_data) -> Mapping`: what a tier B or C action would overwrite, as JSON (a price, a status), nothing when it only adds. It takes no user: it is read for the proposer, for whoever opens the proposal in the admin and for the approver, and answers the same for each. It may refuse (an `APIException`) a target the action no longer applies to, which then is neither proposed nor applied. Required for B and C, refused for A. A value under an input field's name, at any depth of a nested input, is shown beside the proposed one in the admin. See "Proposals". |
 | `features` | The store features (`tenant.features.STORE_FEATURES`) it needs; empty by default. While one is off, the action is missing from the catalogue and a call answers the feature's own 404. |
 
@@ -229,6 +232,21 @@ and answers `{count, results}`.
 A registry read takes a permission of its scope's own app only, so tags and
 VAT rates are read under `product.view_product`. A name never repeats one of
 the gateway's own tools, which would leave the action out.
+
+### Product categories, tags and reviews (`catalog_taxonomy.py`, `reviews.py`)
+
+| Action | Tier | Permission, feature | What it does |
+|---|---|---|---|
+| `create_category` | A | `product.add_productcategory`, `catalogue` | A **hidden** category, optionally under `parentCategory`; a name in every language given. |
+| `update_category_texts` | B | `product.change_productcategory`, `catalogue` | Name, description, footer text, SEO texts, only those named (`inputs.save_texts`). |
+| `set_category_active` | B | `product.change_productcategory`, `catalogue` | Shows or hides it. Hiding takes its subcategories off the storefront too (`CategoryQuerySet.active_branch`), but its products stay on sale: they have their own switch. The page counts both. Showing it publishes its texts (`publishes`). |
+| `create_tag` | B | `tag.add_tag`, `catalogue` | A tag is live once it exists. |
+| `rename_tag` | B | `tag.change_tag`, `catalogue` | Its labels; a language left out keeps its label. |
+| `moderate_review` | B | `product.change_productreview`, `product_reviews` | `approve` or `reject`, through `ProductReviewQuerySet.moderate` as the admin's buttons. The page shows the rating and the customer's words; a rating or comment changed since answers 409 `proposal_stale`. |
+
+The catalogue actions are under `admin:catalog:write`, the review one under
+`admin:reviews:write`. Moving a category in the tree and deleting anything
+stay in the admin.
 
 ## Scopes are fixed at consent
 

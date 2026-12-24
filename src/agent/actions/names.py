@@ -1,5 +1,5 @@
-"""A row's name in every language, as a list read answers it: the shape
-the writes take, ``{"el": {"name": ...}, "en": {...}}``.
+"""A row's name in every language, as a read or a write answers it: the
+shape the writes take, ``{"el": {"name": ...}, "en": {...}}``.
 """
 
 from __future__ import annotations

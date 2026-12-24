@@ -1,6 +1,6 @@
 from django.urls import path
 
-from giftcard.views import GiftCardViewSet
+from giftcard.views import GiftCardViewSet, GiftCardWithdrawalViewSet
 
 app_name = "giftcard"
 
@@ -29,5 +29,15 @@ urlpatterns = [
         "giftcard/purchase-status",
         GiftCardViewSet.as_view({"get": "purchase_status"}),
         name="giftcard-purchase-status",
+    ),
+    path(
+        "giftcard/withdrawal/lookup",
+        GiftCardWithdrawalViewSet.as_view({"post": "lookup"}),
+        name="giftcard-withdrawal-lookup",
+    ),
+    path(
+        "giftcard/withdrawal",
+        GiftCardWithdrawalViewSet.as_view({"post": "create"}),
+        name="giftcard-withdrawal",
     ),
 ]

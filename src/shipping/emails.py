@@ -13,6 +13,7 @@ from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
+from django_stubs_ext import StrOrPromise
 
 from emails.declare import staff_email
 from emails.types import RenderEnv
@@ -27,10 +28,11 @@ class ShipmentRejected:
 
     order_id: int
     carrier: str
-    #: The carrier's own message.
-    error: str
+    #: The carrier's own message, or our account of what happened. Ours is a
+    #: lazy translation, so each reader gets it in their language.
+    error: StrOrPromise
     #: The carrier's next step, the one admin action that re-dispatches it.
-    remedy: str
+    remedy: StrOrPromise
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,8 +51,8 @@ def _shipment_rejected(
         "site": tenant_site_name(),
         "order_id": alert.order_id,
         "carrier": alert.carrier,
-        "error": alert.error,
-        "remedy": alert.remedy,
+        "error": str(alert.error),
+        "remedy": str(alert.remedy),
     }
 
 
@@ -80,9 +82,9 @@ staff_email(
         order_id=1234,
         carrier="ACS",
         error="Invalid destination station for the postcode 99999",
-        remedy=(
-            "Fix the address on the order, then press “Issue ACS voucher "
-            "now” on the order's ACS shipment."
+        remedy=_(
+            "Fix the address on the order, then press “Issue ACS "
+            "voucher now” on the order's ACS shipment."
         ),
     ),
 )

@@ -9,6 +9,8 @@ from django.conf import settings
 from django.core import cache as django_cache
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 
 from order.models.history import OrderHistory
 from order.models.order import Order
@@ -62,12 +64,16 @@ class BoxNowUncertainCreation:
         shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="BoxNow",
-            error=(
-                f"BoxNow refused the store's credentials (HTTP "
-                f"{exc.status_code}) while {waiting} parcel creation(s) of "
-                "uncertain outcome waited to be settled"
+            error=format_lazy(
+                _(
+                    "BoxNow refused the store's credentials (HTTP {status}) "
+                    "while {waiting} parcel creation(s) of uncertain outcome "
+                    "waited to be settled"
+                ),
+                status=exc.status_code,
+                waiting=waiting,
             ),
-            remedy=(
+            remedy=_(
                 "Check the store's BoxNow credentials (client id and "
                 "secret). The waiting shipments are settled automatically "
                 "once BoxNow accepts them."
@@ -277,11 +283,15 @@ class BoxNowUncertainCreation:
             shipping_alerts.alert_admins_shipment_creation_failed(
                 order_id=order.id,
                 carrier="BoxNow",
-                error=(
-                    "the parcel creation had an uncertain outcome, and BoxNow "
-                    f"refused the lookup of the order's parcels: {exc.message}"
+                error=format_lazy(
+                    _(
+                        "The parcel creation had an uncertain outcome, and "
+                        "BoxNow refused the lookup of the order's parcels: "
+                        "{error}"
+                    ),
+                    error=exc.message,
                 ),
-                remedy=(
+                remedy=_(
                     "Check the order's parcels with BoxNow, and press "
                     "“Create BoxNow parcel now” on the order's BoxNow "
                     "shipment only if BoxNow holds none for it."
@@ -335,12 +345,12 @@ class BoxNowUncertainCreation:
                     shipping_alerts.alert_admins_shipment_creation_failed(
                         order_id=order.id,
                         carrier="BoxNow",
-                        error=(
-                            "the parcel creation had an uncertain outcome "
+                        error=_(
+                            "The parcel creation had an uncertain outcome "
                             "and BoxNow lists no parcel for the order after "
                             "the settle time, so none was created"
                         ),
-                        remedy=(
+                        remedy=_(
                             "Press “Create BoxNow parcel now” on the order's "
                             "BoxNow shipment."
                         ),
@@ -353,13 +363,16 @@ class BoxNowUncertainCreation:
                 shipping_alerts.alert_admins_shipment_creation_failed(
                     order_id=order.id,
                     carrier="BoxNow",
-                    error=(
-                        "the parcel creation had an uncertain outcome, and "
-                        f"BoxNow lists parcels for the order ({listed}) that "
-                        "are not one new parcel created for this shipment's "
-                        "terms, so none was taken over"
+                    error=format_lazy(
+                        _(
+                            "The parcel creation had an uncertain outcome, "
+                            "and BoxNow lists parcels for the order "
+                            "({parcels}) that are not one new parcel created "
+                            "for this shipment's terms, so none was taken over"
+                        ),
+                        parcels=listed,
                     ),
-                    remedy=(
+                    remedy=_(
                         "Check the order's parcels with BoxNow, and press "
                         "“Create BoxNow parcel now” on the order's BoxNow "
                         "shipment only if BoxNow holds none for it."

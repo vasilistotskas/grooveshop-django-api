@@ -197,6 +197,7 @@ class TestTheSweepSettlesUncertainCreations:
         order.refresh_from_db()
         assert order.tracking_number == "9219709201"
 
+    @pytest.mark.assert_english
     def test_a_live_order_with_nothing_listed_is_settled_and_staff_told(
         self, http
     ):
@@ -496,6 +497,7 @@ class TestNoAnswerKeepsTheUncertainty:
         shipment.refresh_from_db()
         assert shipment.metadata["creation_uncertain_at"] == stamp
 
+    @pytest.mark.assert_english
     def test_revoked_credentials_keep_every_stamp_and_alert_once(self, http):
         first = _settled(_paid_order())
         second = _settled(_canceled_order())

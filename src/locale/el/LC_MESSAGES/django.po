@@ -1356,6 +1356,10 @@ msgstr "Κωδικός πρόσβασης εταιρείας ACS. Χωρίς ε�
 msgid "ACS courier API key. No platform fallback — empty disables ACS."
 msgstr "Κλειδί API της μεταφορικής ACS. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί την ACS."
 
+#, python-brace-format
+msgid "ACS credentials missing for this store: {error}"
+msgstr "Λείπουν τα διαπιστευτήρια ACS του καταστήματος: {error}"
+
 msgid "ACS customer code"
 msgstr "Κωδικός πελάτη ACS"
 
@@ -1737,6 +1741,12 @@ msgstr "Προσθήκη και επεξεργασία προϊόντων, κα�
 
 msgid "Add synonyms, products or content for these."
 msgstr "Προσθέστε συνώνυμα, προϊόντα ή περιεχόμενο για αυτές."
+
+msgid "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
+msgstr "Προσθέστε τα διαπιστευτήρια ACS του καταστήματος και πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας."
+
+msgid "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
+msgstr "Προσθέστε τα διαπιστευτήρια BoxNow του καταστήματος και πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας."
 
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Προσθέστε τον αριθμό μετά το όνομα της οδού, για παράδειγμα Ερμού 12, ή συμπληρώστε τον στο πεδίο του αριθμού οδού."
@@ -2791,6 +2801,10 @@ msgstr "Αναγνωριστικό Αποθήκης BoxNow"
 msgid "BoxNow Webhook Secret"
 msgstr "Webhook Secret BoxNow"
 
+#, python-brace-format
+msgid "BoxNow credentials missing for this store: {error}"
+msgstr "Λείπουν τα διαπιστευτήρια BoxNow του καταστήματος: {error}"
+
 msgid "BoxNow delivery-request ID returned from POST /api/v1/delivery-requests"
 msgstr "ID αιτήματος παράδοσης BoxNow που επιστρέφεται από το POST /api/v1/delivery-requests"
 
@@ -2815,6 +2829,10 @@ msgstr "Λεξιλόγιο κατάστασης δέματος BoxNow (data.parc
 
 msgid "BoxNow partner identifier (digits only). Used by the storefront BoxNow widget. No platform fallback — empty disables BoxNow."
 msgstr "Αναγνωριστικό συνεργάτη BoxNow (μόνο ψηφία). Χρησιμοποιείται από το widget BoxNow του storefront. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το BoxNow."
+
+#, python-brace-format
+msgid "BoxNow refused the store's credentials (HTTP {status}) while {waiting} parcel creation(s) of uncertain outcome waited to be settled"
+msgstr "Το BoxNow απέρριψε τα διαπιστευτήρια του καταστήματος (HTTP {status}) ενώ {waiting} δημιουργίες δεμάτων με αβέβαιο αποτέλεσμα περίμεναν να διευθετηθούν"
 
 #, python-format
 msgid "BoxNow shipment %(parcel)s (order %(order)s)"
@@ -3598,6 +3616,12 @@ msgstr "Ελέγξτε το voucher ACS μιας παραγγελίας"
 msgid "Check the health status of database, Redis, and Celery"
 msgstr "Έλεγχος κατάστασης υγείας βάσης δεδομένων, Redis και Celery"
 
+msgid "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
+msgstr "Ελέγξτε με το BoxNow τα δέματα της παραγγελίας και πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας μόνο αν το BoxNow δεν έχει κανένα για αυτήν."
+
+msgid "Check the store's BoxNow credentials (client id and secret). The waiting shipments are settled automatically once BoxNow accepts them."
+msgstr "Ελέγξτε τα διαπιστευτήρια BoxNow του καταστήματος (client id και secret). Οι αποστολές που περιμένουν διευθετούνται αυτόματα μόλις τα δεχτεί το BoxNow."
+
 msgid "Check the system logs and make sure the backup system is working properly."
 msgstr "Ελέγξτε τα αρχεία καταγραφής του συστήματος και βεβαιωθείτε ότι το σύστημα αντιγράφων ασφαλείας λειτουργεί σωστά."
 
@@ -3609,6 +3633,9 @@ msgstr "Επιλέξτε το για να εφαρμοστεί η έκπτωση
 
 msgid "Check which comments from a list are liked by the current user."
 msgstr "Έλεγχος ποια σχόλια από μια λίστα έχει επισημάνει ο τρέχων χρήστης."
+
+msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
+msgstr "Ελέγξτε με το BOX NOW για το δέμα, ακυρώστε το εκεί και μετά πατήστε «Άρση του κλειδώματος της παράδοσης της παραγγελίας» στην αποστολή BoxNow και «Δημιουργία δέματος BoxNow τώρα»."
 
 msgid "Check your email"
 msgstr "Ελέγξτε το email σας"
@@ -7058,8 +7085,14 @@ msgstr "Πέντε"
 msgid "Fix in settings"
 msgstr "Διόρθωση στις ρυθμίσεις"
 
+msgid "Fix the address on the order, then press “Issue ACS voucher now” on the order's ACS shipment."
+msgstr "Διορθώστε τη διεύθυνση στην παραγγελία και πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας."
+
 msgid "Fix the cause in the storefront editor and schedule the publish again, or publish it now."
 msgstr "Διόρθωσε την αιτία στο Page Builder και προγραμμάτισε ξανά τη δημοσίευση, ή δημοσίευσέ την τώρα."
+
+msgid "Fix the locker on the BoxNow shipment or the contact details on the order, then press “Create BoxNow parcel now” on that shipment."
+msgstr "Διορθώστε τη θυρίδα στην αποστολή BoxNow ή τα στοιχεία επικοινωνίας στην παραγγελία και πατήστε «Δημιουργία δέματος BoxNow τώρα» σε αυτή την αποστολή."
 
 msgid "Fixed"
 msgstr "Διορθώθηκε"
@@ -12463,6 +12496,9 @@ msgstr "Προπληρωμένο"
 msgid "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
 msgstr "Υπάρχει όταν στις τιμές γραμμών αυτού του καλαθιού εφαρμόζεται τιμολόγηση ομάδας χονδρικής· null για καλάθια λιανικής. Επιτρέπει στο storefront να εμφανίσει badge χονδρικής και να κρύψει το πεδίο κουπονιού (οι προσφορές δεν συνδυάζονται με τιμές B2B, εκτός αν το ενεργοποιήσει ο έμπορος)."
 
+msgid "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
+msgstr "Πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας."
+
 msgid "Preview"
 msgstr "Προεπισκόπηση"
 
@@ -16509,6 +16545,9 @@ msgstr "Η ροή του allauth: ``reauthenticate`` (ο κωδικός πρόσ
 msgid "The amount due in minor units (cents): 1999 for 19.99."
 msgstr "Το οφειλόμενο ποσό σε υποδιαιρέσεις του νομίσματος (λεπτά): 1999 για 19,99."
 
+msgid "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
+msgstr "Η απάντηση δεν ήρθε από την ίδια την ACS, επομένως η ACS δεν απέρριψε τίποτα για την παραγγελία. Πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας για να ξανασταλεί το αίτημα."
+
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "Ο κωδικός της τράπεζας για τη μεταφορά. Μία μεταφορά δεν μπορεί να πληρώσει δύο παραγγελίες."
 
@@ -17109,6 +17148,17 @@ msgstr "Οι σελίδες, το θέμα και οι ενότητες που �
 
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "Η τιμή paid_until στην οποία αναφέρεται το στάδιο ειδοποίησης. Ασυμφωνία με το τρέχον paid_until σημαίνει ότι το στάδιο είναι παρωχημένο και μηδενίζεται στην επόμενη εκτέλεση χρέωσης."
+
+msgid "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
+msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow δεν εμφανίζει δέμα για την παραγγελία μετά τον χρόνο διευθέτησης, άρα δεν δημιουργήθηκε κανένα"
+
+#, python-brace-format
+msgid "The parcel creation had an uncertain outcome, and BoxNow lists parcels for the order ({parcels}) that are not one new parcel created for this shipment's terms, so none was taken over"
+msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow εμφανίζει δέματα για την παραγγελία ({parcels}) που δεν είναι ένα νέο δέμα με τους όρους αυτής της αποστολής, άρα δεν υιοθετήθηκε κανένα"
+
+#, python-brace-format
+msgid "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
+msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow απέρριψε την αναζήτηση των δεμάτων της παραγγελίας: {error}"
 
 #, python-format
 msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
@@ -21153,6 +21203,10 @@ msgstr "έντυπο-υπαναχώρησης-%(order_id)s.pdf"
 
 msgid "without voucher"
 msgstr "χωρίς voucher"
+
+#, python-brace-format
+msgid "{carrier} shipment creation failed: {error}. {remedy}"
+msgstr "{carrier}: η δημιουργία αποστολής απέτυχε: {error}. {remedy}"
 
 msgid "{column: value} of the row as it was before the run."
 msgstr "{στήλη: τιμή} της γραμμής όπως ήταν πριν από την εκτέλεση."

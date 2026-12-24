@@ -41,6 +41,21 @@ ENGLISH_GREEK = ("VAT number (ΑΦΜ)", "Α' Αθηνών")
 GREEK = re.compile(r"[Ά-ώἀ-ῼ]")
 
 
+#: A filter that prints a word of its own, written in the template.
+WORDS_IN_A_FILTER = re.compile(
+    r"\|\s*(?:default|default_if_none|yesno)\s*:\s*([\"'])(.*?)\1"
+)
+
+
+def words_in_filters(source: str) -> list[str]:
+    codes = {code for code, _label in settings.LANGUAGES}
+    return [
+        value
+        for _quote, value in WORDS_IN_A_FILTER.findall(source)
+        if value not in codes and re.search(r"[^\W\d_]{2,}", value)
+    ]
+
+
 def literal_text(source: str) -> list[str]:
     for pattern in NOT_TEXT:
         source = re.sub(pattern, " ", source, flags=re.DOTALL)
@@ -59,7 +74,35 @@ def literal_text(source: str) -> list[str]:
     ids=lambda path: str(path.relative_to(TEMPLATES)),
 )
 def test_a_template_has_no_words_outside_translation_tags(template):
-    assert literal_text(template.read_text(encoding="utf-8")) == []
+    source = template.read_text(encoding="utf-8")
+
+    assert literal_text(source) == []
+    assert words_in_filters(source) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '{{ reason|default:"unknown" }}',
+        "{{ reason | default_if_none : 'none yet' }}",
+        '{{ active|yesno:"yes,no" }}',
+    ],
+)
+def test_a_word_in_a_filter_is_found(source):
+    assert words_in_filters(source) != []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '{{ reason|default:"—" }}',
+        "{{ INFO_EMAIL|default:'' }}",
+        "{{ LANGUAGE_CODE|default:'el' }}",
+        "{{ name|default:user.username }}",
+    ],
+)
+def test_a_filter_without_words_passes(source):
+    assert words_in_filters(source) == []
 
 
 @pytest.mark.parametrize(

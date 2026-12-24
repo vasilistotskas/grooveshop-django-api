@@ -9,6 +9,8 @@ from celery import shared_task
 from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
+from django.utils.text import format_lazy
+from django.utils.translation import gettext_lazy as _
 
 from order.models.order import Order
 from shipping import alerts as shipping_alerts
@@ -117,8 +119,11 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
         shipping_alerts.alert_admins_shipment_creation_failed(
             order_id=order_id,
             carrier="ACS",
-            error=f"ACS credentials missing for this tenant: {exc}",
-            remedy=(
+            error=format_lazy(
+                _("ACS credentials missing for this store: {error}"),
+                error=exc,
+            ),
+            remedy=_(
                 "Add the store's ACS credentials, then press “Issue ACS "
                 "voucher now” on the order's ACS shipment."
             ),
@@ -200,7 +205,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="ACS",
             error=str(exc),
-            remedy=(
+            remedy=_(
                 "The answer did not come from ACS itself, so ACS refused "
                 "nothing about the order. Press “Issue ACS voucher now” on "
                 "the order's ACS shipment to send the request again."
@@ -231,7 +236,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="ACS",
             error=str(exc),
-            remedy=(
+            remedy=_(
                 "Fix the address on the order, then press “Issue ACS "
                 "voucher now” on the order's ACS shipment."
             ),

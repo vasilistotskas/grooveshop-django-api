@@ -281,11 +281,35 @@ def _of_mailbox(
     ]
 
 
+#: The rows an unsubscribe still has something to end: a PENDING one would
+#: become a subscription again by the click of a link already sent.
+_LIVE = (Status.ACTIVE, Status.PENDING)
+
+
 def _end(pks: Iterable[int]) -> None:
-    for subscription in UserSubscription.objects.select_for_update().filter(
-        pk__in=pks
+    # In pk order, so that two endings naming the same rows wait for each
+    # other instead of deadlocking.
+    for subscription in (
+        UserSubscription.objects.select_for_update()
+        .filter(pk__in=pks)
+        .order_by("pk")
     ):
         subscription.unsubscribe()
+
+
+def _named_by(
+    subscriptions: models.QuerySet[UserSubscription],
+    claims: optout.TokenClaims,
+) -> list[int]:
+    """The pks of *subscriptions* that the token itself points at, whatever
+    address they write to now: the row its mail went out for, and the rows of
+    the account its address belonged to."""
+    named = models.Q(pk__in=[])
+    if claims.subscription is not None:
+        named |= models.Q(uuid=claims.subscription.uuid)
+    if claims.account_pk is not None:
+        named |= models.Q(user_id=claims.account_pk)
+    return list(subscriptions.filter(named).values_list("pk", flat=True))
 
 
 def unsubscribe_by_mail(
@@ -308,13 +332,12 @@ def unsubscribe_by_mail(
         topic_id=claims.subscription.topic_id
     ).exclude(status=Status.UNSUBSCRIBED)
     with transaction.atomic():
-        # The mail's own row, whatever address it has now, and every other
-        # row that writes to the same mailbox: a guest's and an account's
-        # get one mail, so one click ends both.
-        own = rows.filter(uuid=claims.subscription.uuid)
+        # The mail's own rows, and every other row of the topic that writes
+        # to the same mailbox: a guest's and an account's get one mail, so
+        # one click ends both.
         _end(
             [
-                *own.values_list("pk", flat=True),
+                *_named_by(rows, claims),
                 *_of_mailbox(rows, claims.address_hash),
             ]
         )
@@ -324,10 +347,10 @@ def unsubscribe_from_all_marketing(
     claims: optout.TokenClaims, *, source: EmailOptOut.Source
 ) -> None:
     """What "stop all marketing emails from the store" means for the holder
-    of a valid token: every marketing type is opted out, every active topic
-    subscription of the mailbox ends, a guest's included, and an account's
-    flag is set, together. An account named by the token also loses the
-    subscriptions of an address it has changed to since.
+    of a valid token: every marketing type is opted out, every topic
+    subscription of the mailbox ends, a guest's and a pending one included,
+    and an account's flag is set, together. So do the rows the token names
+    itself (``_named_by``), whatever address they write to now.
     """
     with transaction.atomic():
         opt_out_of_marketing(
@@ -335,12 +358,13 @@ def unsubscribe_from_all_marketing(
             account_pk=claims.account_pk,
             source=source,
         )
-        active = UserSubscription.objects.filter(status=Status.ACTIVE)
-        ended = _of_mailbox(active, claims.address_hash)
-        if claims.account_pk is not None:
-            own = active.filter(user_id=claims.account_pk)
-            ended += own.values_list("pk", flat=True)
-        _end(ended)
+        live = UserSubscription.objects.filter(status__in=_LIVE)
+        _end(
+            [
+                *_named_by(live, claims),
+                *_of_mailbox(live, claims.address_hash),
+            ]
+        )
 
 
 @dataclass(frozen=True)
@@ -395,11 +419,14 @@ def _decline_marketing_type(hashed: str, email_type: EmailType) -> None:
 
 
 def _any_type_declined(hashed: str) -> bool:
+    """Whether a type the account page switches is declined. A type sent by
+    topic is none of them: its consent is each subscription's."""
     rows = list(EmailOptOut.objects.filter(address_hash=hashed))
     return any(
         optout.stops(row, email_type)
         for row in rows
         for email_type in registry.all_types()
+        if not email_type.by_topic
     )
 
 
@@ -491,8 +518,16 @@ def subscribe_account(
     choice, taken up again like a new one.
     """
     with transaction.atomic():
-        # The account first: a lifted refusal writes the address's opt-outs.
-        lock_account(user.pk)
+        # The account, then the address's opt-outs, then the row: a lifted
+        # refusal writes the opt-outs, in the order "stop all" takes them.
+        # The address is the one the locked row has, not the one the request
+        # read: a change that committed since is seen.
+        address = (
+            UserAccount.objects.select_for_update(no_key=True)
+            .get(pk=user.pk)
+            .email
+        )
+        _locked_opt_outs(optout.address_hash(address))
         subscription, created = (
             UserSubscription.objects.select_for_update().get_or_create(
                 user=user,
@@ -502,7 +537,7 @@ def subscribe_account(
         )
         if not created:
             if subscription.status == Status.ACTIVE and not _refused(
-                topic, user.email
+                topic, address
             ):
                 return SubscribeResult(
                     subscription, SubscribeOutcome.ALREADY_ACTIVE, False
@@ -525,7 +560,7 @@ def subscribe_account(
         subscription.status = Status.ACTIVE
         subscription.unsubscribed_at = None
         subscription.save()
-        _lift_topic_refusal(topic, user.email)
+        _lift_topic_refusal(subscription, address)
         return SubscribeResult(
             subscription, SubscribeOutcome.SUBSCRIBED, created
         )
@@ -550,13 +585,28 @@ def _refused(topic: SubscriptionTopic, address: str) -> bool:
     return bool(_refused_types(topic, address))
 
 
-def _lift_topic_refusal(topic: SubscriptionTopic, address: str) -> None:
-    """A consent to *topic* given after an opt-out of *address* lifts it for
-    the types sent by topic, and for no other: the later choice wins."""
-    if refused := _refused_types(topic, address):
-        set_address_preferences(
-            address, choices={each.key: True for each in refused}
+def _lift_topic_refusal(subscription: UserSubscription, address: str) -> None:
+    """A consent given by *subscription* after an opt-out of *address* lifts
+    it for the types sent by topic, and for no other: the later choice wins.
+
+    The refusal is kept per type, so lifting it would free every other topic
+    the mailbox was on too: those subscriptions end here, all but the account
+    and system ones, and each is taken up again on its own.
+    """
+    refused = _refused_types(subscription.topic, address)
+    if not refused:
+        return
+    others = (
+        UserSubscription.objects.filter(status=Status.ACTIVE)
+        .exclude(pk=subscription.pk)
+        .exclude(
+            topic__category__in=SubscriptionTopic.AUTO_SUBSCRIBE_CATEGORIES
         )
+    )
+    _end(_of_mailbox(others, optout.address_hash(address)))
+    set_address_preferences(
+        address, choices={each.key: True for each in refused}
+    )
 
 
 def confirm_subscription(
@@ -564,15 +614,34 @@ def confirm_subscription(
 ) -> ConfirmOutcome:
     """The double opt-in click (``UserSubscription.confirm``) and what it
     means for an address that had refused: the one caller of ``confirm``."""
-    address = subscription.recipient_email
     with transaction.atomic():
-        # The account first: a lifted refusal writes the address's opt-outs.
-        UserAccount.objects.select_for_update(no_key=True).filter(
-            email__same_mailbox=address
-        ).first()
+        # The account, then the address's opt-outs, then the row: the order
+        # "stop all" takes them in (``unsubscribe_from_all_marketing``). An
+        # account's row names its account, whose address may have changed
+        # since the row was read; a guest's names its mailbox only.
+        owner = (
+            models.Q(pk=subscription.user_id)
+            if subscription.user_id
+            else models.Q(email__same_mailbox=subscription.email)
+        )
+        account = (
+            UserAccount.objects.select_for_update(no_key=True)
+            .filter(owner)
+            .first()
+        )
+        address = account.email if account else subscription.email
+        _locked_opt_outs(optout.address_hash(address))
+        # The row as it is now: an unsubscribe that committed since it was
+        # read, or while this waited, is not overwritten by the click.
+        try:
+            subscription.refresh_from_db(
+                from_queryset=UserSubscription.objects.select_for_update()
+            )
+        except UserSubscription.DoesNotExist:
+            return ConfirmOutcome.INVALID
         outcome = subscription.confirm(token, ip=ip)
         if outcome == ConfirmOutcome.CONFIRMED:
-            _lift_topic_refusal(subscription.topic, address)
+            _lift_topic_refusal(subscription, address)
     return outcome
 
 

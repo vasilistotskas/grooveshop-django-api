@@ -142,8 +142,8 @@ class EmailUnsubscribeAllView(APIView):
         description=_(
             "Called by the storefront confirmation page. The token names "
             "any email type of the store; every marketing type is opted "
-            "out and the active subscriptions of the address end. "
-            "Idempotent: repeating it changes nothing."
+            "out and the address's subscriptions end, pending ones "
+            "included. Idempotent: repeating it changes nothing."
         ),
         tags=["Emails"],
         request=None,

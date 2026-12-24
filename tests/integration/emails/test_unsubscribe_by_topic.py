@@ -208,7 +208,7 @@ def test_only_consented_customer_marketing_is_sent_by_topic(fields):
 
 
 @pytest.mark.parametrize("name", ["topic", "offer"])
-def test_stop_all_ends_every_active_subscription_of_the_mailbox(types, name):
+def test_stop_all_ends_every_subscription_of_the_mailbox(types, name):
     news = _guest(SubscriptionTopicFactory())
     account = _account(SubscriptionTopicFactory())
     other = _guest(news.topic, email="someone-else@example.test")
@@ -223,7 +223,7 @@ def test_stop_all_ends_every_active_subscription_of_the_mailbox(types, name):
         Status.UNSUBSCRIBED,
         Status.UNSUBSCRIBED,
         Status.ACTIVE,
-        Status.PENDING,
+        Status.UNSUBSCRIBED,
     ]
     assert EmailOptOut.objects.get().type_key == EVERY_MARKETING_TYPE
 
@@ -234,5 +234,47 @@ def test_stop_all_finds_the_rows_of_an_account_made_after_the_mail(types):
     assert optout.read_token(token).account_pk is None
 
     _post(token, "email-unsubscribe-all")
+
+    assert _statuses(account) == [Status.UNSUBSCRIBED]
+
+
+def test_stop_all_ends_the_mails_own_row_after_it_changed_address(types):
+    guest = _guest(SubscriptionTopicFactory())
+    token = _token(guest)
+    user = UserAccountFactory(email=ADDRESS, num_addresses=0)
+    claim_guest_subscriptions(user, ADDRESS)
+    user.email = "new@example.test"
+    user.save(update_fields=["email"])
+    assert optout.read_token(token).account_pk is None
+
+    _post(token, "email-unsubscribe-all")
+
+    assert _statuses(guest) == [Status.UNSUBSCRIBED]
+
+
+def test_stop_all_ends_the_accounts_rows_after_it_changed_address(types):
+    account = _account(SubscriptionTopicFactory())
+    token = optout.make_token(ADDRESS, OFFER)
+    account.user.email = "new@example.test"
+    account.user.save(update_fields=["email"])
+
+    _post(token, "email-unsubscribe-all")
+
+    assert _statuses(account) == [Status.UNSUBSCRIBED]
+
+
+def test_a_topic_link_ends_the_accounts_row_after_merge_and_new_address(
+    types,
+):
+    topic = SubscriptionTopicFactory()
+    account = _account(topic)
+    guest = _guest(topic)
+    # The mail went to the guest row, of an address an account already had.
+    token = _token(guest)
+    claim_guest_subscriptions(account.user, ADDRESS)
+    account.user.email = "new@example.test"
+    account.user.save(update_fields=["email"])
+
+    _post(token)
 
     assert _statuses(account) == [Status.UNSUBSCRIBED]

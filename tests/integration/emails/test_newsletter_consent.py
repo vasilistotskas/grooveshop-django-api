@@ -30,11 +30,11 @@ from user.models.subscription import (
 )
 from user.services.subscription import (
     NewsletterFormOutcome,
-    claim_guest_subscriptions,
     confirm_subscription,
     subscribe_email_to_newsletter,
     unsubscribe_from_all_marketing,
 )
+from user.services.subscription_claim import claim_guest_subscriptions
 
 pytestmark = pytest.mark.django_db
 

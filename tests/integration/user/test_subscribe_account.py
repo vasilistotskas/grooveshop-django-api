@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 from django.core import mail
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -96,6 +97,12 @@ class TestHelper:
             topic=confirm_topic,
             status=state,
             confirmation_token="kept",
+            # An ACTIVE row of a click topic without its click is asked again.
+            confirmed_at=(
+                timezone.now()
+                if state == UserSubscription.SubscriptionStatus.ACTIVE
+                else None
+            ),
         )
 
         result = subscribe_account(user, confirm_topic)

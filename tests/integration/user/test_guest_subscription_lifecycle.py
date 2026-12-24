@@ -19,9 +19,9 @@ from user.factories.account import UserAccountFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
 from user.services.subscription import (
-    claim_guest_subscriptions,
     subscribe_email_to_newsletter,
 )
+from user.services.subscription_claim import claim_guest_subscriptions
 from user.tasks import (
     purge_unconfirmed_guest_subscriptions,
     send_subscription_confirmation_email_task,

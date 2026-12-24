@@ -30,6 +30,8 @@ from django.db.models import Q
 
 from core.utils.json_paths import JsonPath
 from devtools.anonymise import credentials
+from shipping_acs.models import AcsShipment
+from shipping_boxnow.models import BoxNowShipment
 
 
 class Kind(StrEnum):
@@ -77,6 +79,9 @@ class Kind(StrEnum):
     # A bearer code (gift card, personal coupon): valid on production,
     # replaced by its staging twin.
     CODE = "code"
+    # A reference that can carry a bearer value (``offline_<order uuid>``):
+    # that value becomes its twin, everything else is kept as it is.
+    REFERENCE = "reference"
 
 
 @dataclass(frozen=True)
@@ -202,6 +207,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "first_name": Kind.FIRST_NAME,
             "last_name": Kind.LAST_NAME,
             "phone": Kind.PHONE,
+            # The customer's own label for the address ("Mum's house").
+            "title": Kind.FREE_TEXT,
             "notes": Kind.FREE_TEXT,
             "address_line_2": Kind.BLANK,
             **_ADDRESS,
@@ -258,6 +265,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "metadata": F(Kind.JSON, drop=_VISITOR_IDS),
             "private_metadata": Kind.JSON,
             "uuid": Kind.UUID,
+            "payment_id": Kind.REFERENCE,
             **_ADDRESS,
         },
     ),
@@ -289,7 +297,11 @@ REGISTRY: dict[str, Scrub | Delete] = {
         },
     ),
     "order.PaymentTransaction": Scrub(
-        order_fk="order", fields={"description": Kind.TEXT}
+        order_fk="order",
+        fields={
+            "description": Kind.TEXT,
+            "provider_reference": Kind.REFERENCE,
+        },
     ),
     # The staff-typed reason of a refund: the same text as the ledger row's
     # description, and it can name the person who sent the goods back.
@@ -326,7 +338,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "shipping_acs.AcsShipment": Scrub(
         order_fk="order",
         fields={
-            "metadata": Kind.JSON,
+            "metadata": F(Kind.JSON, drop=AcsShipment.PERSONAL_METADATA),
             "cod_received_outside_acs_note": Kind.TEXT,
         },
     ),
@@ -337,12 +349,19 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "history_change_reason": Kind.TEXT,
         },
     ),
+    # The courier's note names who took the parcel, anyone at the door.
     "shipping_acs.AcsTrackingEvent": _scrub_all(
-        notes=Kind.TEXT, raw_payload=Kind.JSON
+        notes=Kind.FREE_TEXT, raw_payload=Kind.JSON
     ),
     "shipping_acs.AcsCodPayout": _scrub_all(
         pod=Kind.FULL_NAME,
+        # Usually the store, but ACS also reports parcels a person sent.
+        parcel_sender=F(Kind.FULL_NAME, own=True),
         parcel_receiver=Kind.FULL_NAME,
+        # ACS echoes the voucher's references: the second is the order's
+        # bearer UUID.
+        customer_ref_no_1=Kind.REFERENCE,
+        customer_ref_no_2=Kind.REFERENCE,
         raw_payload=Kind.JSON,
         reconciliation_note=Kind.TEXT,
     ),
@@ -360,7 +379,10 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # wording, or an unclassified error that may quote the request.
     "shipping_acs.AcsVoucherHold": _scrub_all(reason=Kind.TEXT),
     "shipping_boxnow.BoxNowShipment": Scrub(
-        order_fk="order", fields={"metadata": Kind.JSON}
+        order_fk="order",
+        fields={
+            "metadata": F(Kind.JSON, drop=BoxNowShipment.PERSONAL_METADATA)
+        },
     ),
     "shipping_boxnow.HistoricalBoxNowShipment": Scrub(
         order_fk="order", fields={"history_change_reason": Kind.TEXT}
@@ -445,8 +467,19 @@ REGISTRY: dict[str, Scrub | Delete] = {
         fields={"owner_email": Kind.EMAIL},
         clear=lambda: _credentials("tenant.HistoricalTenant"),
     ),
-    "socialaccount.SocialApp": _scrub_all(
-        client_id=Kind.BLANK, secret=Kind.BLANK, key=Kind.BLANK
+    # The operator who purged a cache: kept with their account, and faked
+    # once that account is no longer an operator's.
+    "core.CachePurgeLog": Scrub(
+        user_fk="actor", fields={"actor_email": Kind.EMAIL}
+    ),
+    "socialaccount.SocialApp": Scrub(
+        fields={
+            "client_id": Kind.BLANK,
+            "secret": Kind.BLANK,
+            "key": Kind.BLANK,
+        },
+        # Some providers keep a private key here (Apple's certificate).
+        clear=lambda: {"settings": {}},
     ),
     "djstripe.Account": _scrub_all(stripe_data=Kind.JSON, metadata=Kind.JSON),
     # A proposal waiting for a person keeps what the AI app asked for, in
@@ -716,7 +749,6 @@ NOT_PERSONAL: dict[str, str] = {
         "tenant.PlatformStaffToken",
         "tenant.TenantArchive",
         "tenant.TenantDomain",
-        "core.CachePurgeLog",
     ),
     **_exempt(
         "a staff decision about a lost dispute: a yes/no, a timestamp and "
@@ -728,11 +760,9 @@ NOT_PERSONAL: dict[str, str] = {
 
 #: Individual fields that look personal (an e-mail or phone column, an IP,
 #: a name-shaped attribute) and are deliberately kept, with the reason.
+#: What they hold is no leak wherever else it stands: a store's owner can be
+#: a customer with the store's own mailbox, and that address is on every page.
 NOT_PERSONAL_FIELDS: dict[str, str] = {
-    "core.CachePurgeLog.actor_email": (
-        "the platform operator who purged a cache; staging keeps operator "
-        "identities"
-    ),
     "extra_settings.Setting.value_email": (
         "store configuration: the published business mailbox, not a customer"
     ),
@@ -765,10 +795,154 @@ NOT_PERSONAL_FIELDS: dict[str, str] = {
     "shipping_boxnow.BoxNowParcelEvent.postal_code": (
         "the locker or depot where the parcel event happened, not the recipient"
     ),
-    "shipping_acs.AcsCodPayout.parcel_sender": (
-        "the sender on a COD payout row is the store, not a customer"
+}
+
+#: Text columns of a model that holds personal data, kept because they hold
+#: none themselves. Every one must be here or in its ``Scrub``: a payout's
+#: "customer reference" sounds like nothing personal and carries the bearer
+#: UUID of the order.
+KEPT_COLUMNS: dict[str, str] = {
+    **_exempt(
+        "the catalogue's own name, code or language, not the buyer's",
+        "order.OrderItem.product_name",
+        "order.OrderItem.sku",
+        "order.Order.billing_country",
+        "user.UserSubscription.language",
+    ),
+    **_exempt(
+        "the consent wording the store showed, the same for every visitor",
+        "user.UserSubscription.consent_text",
+    ),
+    **_exempt(
+        "a fiscal document's number, type, mark, amounts or the store's own "
+        "identity as its seller",
+        "order.Invoice.currency",
+        "order.Invoice.invoice_number",
+        "order.Invoice.mydata_authentication_code",
+        "order.Invoice.mydata_error_code",
+        "order.Invoice.mydata_invoice_type",
+        "order.Invoice.mydata_qr_url",
+        "order.Invoice.mydata_series",
+        "order.Invoice.mydata_uid",
+        "order.Invoice.seller_snapshot",
+        "order.Invoice.vat_breakdown",
+        "order.Order.timologio_credit_number",
+        "order.Order.timologio_invoice_number",
+        "order.RetailCredit.credit_number",
+        "order.RetailCredit.currency",
+        "order.RetailCredit.mydata_authentication_code",
+        "order.RetailCredit.mydata_error_code",
+        "order.RetailCredit.mydata_invoice_type",
+        "order.RetailCredit.mydata_qr_url",
+        "order.RetailCredit.mydata_series",
+        "order.RetailCredit.mydata_uid",
+        "order.RetailCredit.vat_breakdown",
+        "order.ReturnReceipt.movement_close_code",
+        "order.ReturnReceipt.mydata_authentication_code",
+        "order.ReturnReceipt.mydata_error_code",
+        "order.ReturnReceipt.mydata_invoice_type",
+        "order.ReturnReceipt.mydata_qr_url",
+        "order.ReturnReceipt.mydata_series",
+        "order.ReturnReceipt.mydata_uid",
+        "order.ReturnReceipt.return_number",
+    ),
+    **_exempt(
+        "the payment provider's name or its own id of a payment",
+        "djstripe.Account.id",
+        "giftcard.GiftCardPurchase.dispute_id",
+        "giftcard.GiftCardPurchase.payment_id",
+        "giftcard.GiftCardPurchase.provider_code",
+        "giftcard.GiftCardPurchase.provider_transaction_id",
+        "order.Order.payment_method",
+        "order.PaymentTransaction.provider",
+    ),
+    **_exempt(
+        "the carrier's name, or its number, code or status of a parcel",
+        "order.Order.shipping_carrier",
+        "order.Order.tracking_number",
+        "shipping_acs.AcsApiCall.alias",
+        "shipping_acs.AcsApiCall.reference_no",
+        "shipping_acs.AcsApiCall.voucher_no",
+        "shipping_acs.AcsCodPayout.customer_code",
+        "shipping_acs.AcsCodPayout.row_fingerprint",
+        "shipping_acs.AcsCodPayout.voucher_no",
+        "shipping_acs.AcsTrackingEvent.checkpoint_action",
+        "shipping_acs.AcsTrackingEvent.checkpoint_location",
+        "shipping_acs.AcsTrackingEvent.event_fingerprint",
+        "shipping_acs.AcsUnrecognisedVoucher.voucher_no",
+        "shipping_acs.AcsVoucherHold.trial_request",
+        "shipping_boxnow.BoxNowParcelEvent.data_fingerprint",
+        "shipping_boxnow.BoxNowParcelEvent.display_name",
+        "shipping_boxnow.BoxNowParcelEvent.parcel_state",
+        "shipping_boxnow.BoxNowParcelEvent.webhook_message_id",
+        *(
+            f"shipping_acs.{model}.{column}"
+            for model in ("AcsShipment", "HistoricalAcsShipment")
+            for column in (
+                "delivery_flag",
+                "delivery_products",
+                "raw_shipment_status",
+                "returned_flag",
+                "station_branch_destination",
+                "station_destination_external_id",
+                "voucher_no",
+            )
+        ),
+        *(
+            f"shipping_boxnow.{model}.{column}"
+            for model in ("BoxNowShipment", "HistoricalBoxNowShipment")
+            for column in (
+                "delivery_request_id",
+                "label_url",
+                "locker_external_id",
+                "parcel_id",
+            )
+        ),
+    ),
+    **_exempt(
+        "what an uploaded file is and how its virus scan ended, not its name",
+        "contact.ContactAttachment.checksum",
+        "contact.ContactAttachment.content_type",
+        "contact.ContactAttachment.scan_detail",
+    ),
+    **_exempt(
+        "which AI app asked for a change and to which record, by id",
+        "agent.AgentChange.action",
+        "agent.AgentChange.agent_client",
+        "agent.AgentChange.agent_client_id",
+        "agent.AgentChange.input_ids",
+        "agent.AgentChange.target_id",
+        "agent.AgentChange.target_type",
+    ),
+    **_exempt(
+        "which sign-in provider an OAuth app is for",
+        "socialaccount.SocialApp.name",
+        "socialaccount.SocialApp.provider",
+        "socialaccount.SocialApp.provider_id",
+    ),
+    **_exempt(
+        "which caches a purge touched and what it removed",
+        "core.CachePurgeLog.detail",
+        "core.CachePurgeLog.schema_name",
+        "core.CachePurgeLog.surfaces",
     ),
 }
+
+#: Store settings that say who the store is: its legal name, which for a sole
+#: trader is a person's, and its published mailboxes and phones. They stay
+#: (``extra_settings.Setting`` is configuration), the storefront and the legal
+#: texts print them, and so they are no leak where the owner is a customer too.
+STORE_IDENTITY_SETTINGS: tuple[str, ...] = (
+    "CONTACT_EMAIL",
+    "DATA_PROTECTION_OFFICER_CONTACT",
+    "DEMO_ACCOUNT_B2B_EMAIL",
+    "DEMO_ACCOUNT_EMAIL",
+    "INVOICE_SELLER_DISTINCTIVE_TITLE",
+    "INVOICE_SELLER_EMAIL",
+    "INVOICE_SELLER_NAME",
+    "INVOICE_SELLER_PHONE",
+    "STORE_OFFICES",
+)
 
 
 def resolve(model) -> Scrub | Delete | str | None:

@@ -131,7 +131,10 @@ def token(key: str) -> str:
 
 
 def email_for(text: str) -> str:
-    """A stable fake address for an address found inside free text."""
+    """A stable fake address for an address found inside free text; a fake
+    one maps to itself, which keeps a second run a no-op."""
+    if text.lower().endswith(f"@{EMAIL_DOMAIN}"):
+        return text
     return f"redacted.{_digest(text.lower())}@{EMAIL_DOMAIN}"
 
 

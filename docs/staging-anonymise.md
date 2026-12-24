@@ -41,7 +41,8 @@ backup, so no alert depends on it.
 
 The whole run is one transaction over the public schema and every tenant
 schema (discovered from the `Tenant` table; a schema with no tenant row fails
-the run). It uses `QuerySet.update`, `bulk_update` and `delete` only, never
+the run). It first reads every schema, before any row changes, and remembers
+every original it will replace and every value it will keep; then it rewrites. It uses `QuerySet.update`, `bulk_update` and `delete` only, never
 `save()`, so no signal fires: nothing is indexed, mailed, queued or
 cache-invalidated by the rewrite, and `updated_at` keeps its value.
 
@@ -50,6 +51,15 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   IP addresses, user agents, free text a customer typed, and the personal keys
   inside carrier and audit JSON. Passwords become unusable. Avatars and birth
   dates are cleared.
+- **Text and JSON columns** (`Kind.TEXT`, `Kind.JSON`) also lose every original
+  the run replaces anywhere, not only their own row's: another customer's name
+  in a courier's answer, a cart's UUID in the stock log. They are searched with
+  the scan's own reading (`scan.Canaries`), so the scan cannot find one there.
+  ACS names the parties of a parcel without the word "name" (`recipient`,
+  `Parcel_Receiver`, `Parcel_Sender`); those keys are faked as names. The parts
+  of a shipment's metadata that GDPR erasure clears
+  (`AcsShipment.PERSONAL_METADATA`, `BoxNowShipment.PERSONAL_METADATA`) are
+  removed.
 - **Removed from order metadata**, not faked: the Google Ads click context,
   the GA4 client context, and Meta's `fbp` and `fbc`
   (`rules._VISITOR_IDS`). Nothing about such an id says whose it is, so
@@ -69,8 +79,12 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   the guest order, guest cart and gift-card purchase UUIDs become version 5
   UUIDs (production's are random version 4). A twin is a pure function of its
   original, so `cart_uuid` in order metadata and recommendation events still
-  matches its cart, and a second run changes nothing. Public promotion codes
-  are marketing and stay. The residual scan also searches for the originals.
+  matches its cart, and a second run changes nothing. A column that can carry
+  one inside a reference (`offline_<order uuid>` in `Order.payment_id`, the
+  references ACS echoes on a payout) is a `Kind.REFERENCE`: the UUID becomes its
+  twin and the rest stays. Public promotion codes are marketing and stay. The
+  residual scan also searches for the originals, a UUID inside a longer token
+  included.
 - **Production credentials are cleared**, not scrubbed: staging's
   field-encryption keys open production's ciphertext, so a restored `Tenant`
   row would hand anyone with staging admin, a shell or a dump the live Stripe,
@@ -121,7 +135,8 @@ dependency and is absent from the deployed image).
 - **Platform staff.** In the public schema, `user_useraccount` is the platform
   table: accounts with `is_staff`, `is_superuser` or a tenant membership are
   left untouched, passwords included. Any other public account is residue and
-  is scrubbed.
+  is scrubbed. The cache purge log keeps an operator's address on the same
+  terms: a purge by an account that is no longer an operator's gets a fake one.
 - **The shared demo logins.** A store with `DEMO_ACCOUNT_ENABLED` keeps the two
   accounts named by `DEMO_ACCOUNT_EMAIL` and `DEMO_ACCOUNT_B2B_EMAIL`, with
   their rows, so the sign-in strip on the demo storefront still works.
@@ -135,7 +150,10 @@ Three layers, each failing differently.
 2. **Guard tests** (`tests/unit/devtools/test_anonymise_covers_every_model.py`)
    fail CI when a model has no decision, when a field that looks personal (an
    e-mail, phone or IP field, or a name-shaped column) is neither scrubbed nor
-   named in `NOT_PERSONAL_FIELDS`, and when GDPR erasure
+   named in `NOT_PERSONAL_FIELDS`, when any other text or JSON column of a
+   scrubbed model is neither scrubbed nor named in `KEPT_COLUMNS` (the tenant
+   row aside), when a setting that names the store is missing from
+   `STORE_IDENTITY_SETTINGS`, and when GDPR erasure
    (`user.services.gdpr.anonymise_and_delete_user`) handles a model this table
    calls not personal. It reuses the erasure test's own detector, so the two
    cannot drift.
@@ -147,6 +165,16 @@ Three layers, each failing differently.
    it back) if one survived. It reports `schema.table.column` and a count,
    never the value. It cannot search for addresses or VAT numbers (too common a
    string to fail a refresh over); the rules still replace them.
+
+**What staging keeps on purpose is no leak.** A store's owner can be its
+customer with the store's own mailbox, and an operator can shop at a store with
+their own phone. The customer's row is faked, and the same value stays on the
+tenant row, in the settings, on the pages and in the legal texts. So the scan
+does not search for a value that is kept: what the columns in
+`NOT_PERSONAL_FIELDS` hold, what the settings in `STORE_IDENTITY_SETTINGS` hold
+(the legal name, published mailboxes and phones, the demo logins), and the rows
+of kept accounts. Nor for a value that is also one of the run's fakes: they are
+common Greek names. Any other original in a page or a setting still fails the run.
 
 The scan is the guarantee; the rules and guard tests are what keep it from
 failing in practice.
@@ -164,6 +192,12 @@ until you decide:
 
 A new e-mail, phone or IP field fails the field test the same way. A field
 that really is not personal goes in `NOT_PERSONAL_FIELDS` with the reason.
+Naming a field there also tells the scan that its values may stand anywhere, so
+it is only for values that are not a customer's.
+
+Any other new text or JSON column on a scrubbed model needs a `Kind`
+(`REFERENCE` when it can carry an order, cart or gift-card id) or a line in
+`KEPT_COLUMNS` with the reason.
 
 ## Tests
 
@@ -176,10 +210,14 @@ that really is not personal goes in `NOT_PERSONAL_FIELDS` with the reason.
   independently of the command's own scanner), staff and demo logins kept,
   amounts and links real, an unruled leak fails and rolls back, production is
   refused, an orphan schema is refused, a second run changes nothing.
+- `tests_mt/test_staging_anonymise_shared_values.py` — one value in several
+  places: an owner or an operator who is also a customer, a bearer UUID copied
+  into other tables, names under the carrier's own keys, a customer named like
+  a fake.
 
 ```bash
 DB_NAME=gs_staging_scrub uv run pytest tests/unit/devtools -n0
-DB_NAME=gs_staging_scrub uv run pytest tests_mt/test_staging_anonymise.py -n0
+DB_NAME=gs_staging_scrub uv run pytest tests_mt/test_staging_anonymise*.py -n0
 ```
 
 ## Not covered

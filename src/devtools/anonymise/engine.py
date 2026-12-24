@@ -3,8 +3,12 @@
 ``anonymise_database()`` runs over the public schema and every tenant
 schema inside ONE transaction:
 
-1. build the set of identities that must keep working (platform staff,
-   each store's shared demo logins);
+1. read every schema once, before anything changes: the identities that
+   must keep working (platform staff, each store's shared demo logins),
+   every original the run will replace, and every value staging keeps on
+   purpose (``rules.NOT_PERSONAL_FIELDS``,
+   ``rules.STORE_IDENTITY_SETTINGS``, the rows of kept accounts), which is
+   therefore no leak wherever it stands;
 2. apply every ``Scrub`` and ``Delete`` of ``rules.REGISTRY`` to the
    schemas its model lives in;
 3. read the whole database back for any original value that survived
@@ -28,6 +32,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
+from django.apps import apps
 from django.db import connection, transaction
 from django.db.models import Model, ProtectedError, Q
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -98,8 +103,8 @@ class _Context:
     """Per-run state shared by every schema."""
 
     canaries: scan.Canaries = field(default_factory=scan.Canaries)
-    emitted: set[str] = field(default_factory=set)
-    allowed: set[str] = field(default_factory=set)
+    # Values that may stand in the result: the fakes, and what is kept.
+    present: set[str] = field(default_factory=set)
     report: Report = field(default_factory=Report)
 
 
@@ -282,7 +287,12 @@ def _fake(
     raise AssertionError(f"unhandled kind {kind}")
 
 
-_SIMPLE_KINDS = frozenset(Kind) - {Kind.TEXT, Kind.JSON}
+#: Kinds that rewrite what a value contains; every other one replaces it.
+_REWRITTEN_KINDS = frozenset({Kind.TEXT, Kind.JSON, Kind.REFERENCE})
+
+
+def _kind(spec: Kind | F) -> Kind:
+    return spec.kind if isinstance(spec, F) else spec
 
 
 def _known(
@@ -293,7 +303,7 @@ def _known(
     """``(original, fake)`` for the row's own identity fields."""
     pairs: list[tuple[str, str]] = []
     for name, spec in rule.fields.items():
-        kind = spec.kind if isinstance(spec, F) else spec
+        kind = _kind(spec)
         if kind in (Kind.EMAIL, Kind.PHONE, Kind.FULL_NAME) and _present(
             values[name]
         ):
@@ -307,7 +317,7 @@ def _collect(
     """Remember the originals the scan must not find afterwards."""
     first = last = ""
     for name, spec in rule.fields.items():
-        kind = spec.kind if isinstance(spec, F) else spec
+        kind = _kind(spec)
         original = values[name]
         if not _present(original):
             continue
@@ -330,11 +340,110 @@ def _collect(
         canaries.add_name(first, last)
 
 
-def _emit(emitted: set[str], new_values: dict[str, Any], rule) -> None:
+def _identity_strings(rule: rules.Scrub, values: dict[str, Any]) -> set[str]:
+    """The row's whole-value fields as text, its two name columns joined."""
+    by_kind: dict[Kind, str] = {}
+    found: set[str] = set()
     for name, spec in rule.fields.items():
-        kind = spec.kind if isinstance(spec, F) else spec
-        if kind in _SIMPLE_KINDS and _present(new_values[name]):
-            emitted.add(str(new_values[name]))
+        kind = _kind(spec)
+        if kind not in _REWRITTEN_KINDS and _present(values[name]):
+            by_kind[kind] = str(values[name])
+            found.add(by_kind[kind])
+    if Kind.FIRST_NAME in by_kind and Kind.LAST_NAME in by_kind:
+        found.add(f"{by_kind[Kind.FIRST_NAME]} {by_kind[Kind.LAST_NAME]}")
+    return found
+
+
+def _fake_strings(subject: Subject) -> set[str]:
+    """Every fake a JSON key or a text of ``subject``'s row can be given."""
+    person, place = subject.person, subject.place
+    return {
+        person.full_name,
+        person.email,
+        person.phone,
+        place.company,
+        f"{place.street} {place.street_number}",
+        place.city,
+    }
+
+
+def _rows(model: type[Model], rule: rules.Scrub) -> Iterator[dict[str, Any]]:
+    attnames = [
+        f"{fk}_id" for fk in (rule.user_fk, rule.order_fk) if fk is not None
+    ]
+    queryset = model._base_manager.order_by("pk")
+    if rule.where is not None:
+        queryset = queryset.filter(rule.where)
+    return queryset.values("pk", *attnames, *rule.fields).iterator(
+        chunk_size=_BATCH
+    )
+
+
+def _replaced(
+    rule: rules.Scrub,
+    row: dict[str, Any],
+    label: str,
+    schema: _Schema,
+    subjects: tuple[Subject, Subject],
+) -> dict[str, Any]:
+    """The row's fields with every whole-value one faked."""
+    linked, own = subjects
+    row_key = f"{label}:{row['pk']}"
+    new_values = {name: row[name] for name in rule.fields}
+    for name, spec in rule.fields.items():
+        kind = _kind(spec)
+        if kind in _REWRITTEN_KINDS or not _present(row[name]):
+            continue
+        subject = own if isinstance(spec, F) and spec.own else linked
+        if kind is Kind.ALT_EMAIL and not _is_primary_email(
+            row, row[name], schema
+        ):
+            subject = own
+        new_values[name] = _fake(kind, row[name], row_key, subject, name)
+    return new_values
+
+
+def _learn_rows(
+    model: type[Model],
+    rule: rules.Scrub,
+    schema: _Schema,
+    context: _Context,
+) -> None:
+    """Remember what the rewrite of ``model`` will replace, emit and keep."""
+    label = model._meta.label
+    for row in _rows(model, rule):
+        linked, own = _subject(rule, row, label, schema)
+        values = {name: row[name] for name in rule.fields}
+        if linked is None:
+            context.present |= _identity_strings(rule, values)
+            continue
+        new_values = _replaced(rule, row, label, schema, (linked, own))
+        context.present |= _fake_strings(linked)
+        context.present |= _identity_strings(rule, new_values)
+        if new_values != values:
+            _collect(context.canaries, rule, values)
+
+
+def _kept_column_values(schema: str, public: str) -> set[str]:
+    """What the columns declared kept hold in the CURRENT schema."""
+    found: set[str] = set()
+    for label in rules.NOT_PERSONAL_FIELDS:
+        model_label, column = label.rsplit(".", 1)
+        model = apps.get_model(model_label)
+        if _in_schema(model, schema, public):
+            values = model._base_manager.values_list(column, flat=True)
+            found.update(str(v) for v in values.distinct() if _present(v))
+    if _in_schema(Setting, schema, public):
+        settings = Setting._base_manager.filter(
+            name__in=rules.STORE_IDENTITY_SETTINGS
+        )
+        found.update(str(s.value) for s in settings if _present(s.value))
+    return found
+
+
+def _fit(model: type[Model], name: str, text: str) -> str:
+    """``text`` cut to its column: a fake can be longer than the original."""
+    return text[: model._meta.get_field(name).max_length]
 
 
 def _scrub_rows(
@@ -344,10 +453,8 @@ def _scrub_rows(
     context: _Context,
 ) -> int:
     label = model._meta.label
-    attnames = [
-        f"{fk}_id" for fk in (rule.user_fk, rule.order_fk) if fk is not None
-    ]
     names = list(rule.fields)
+    originals = context.canaries
     changed = 0
     batch: list[Model] = []
 
@@ -356,50 +463,35 @@ def _scrub_rows(
             model._base_manager.bulk_update(batch, names, batch_size=_BATCH)
             batch.clear()
 
-    queryset = model._base_manager.order_by("pk")
-    if rule.where is not None:
-        queryset = queryset.filter(rule.where)
-    rows = queryset.values("pk", *attnames, *names)
-    for row in rows.iterator(chunk_size=_BATCH):
+    for row in _rows(model, rule):
         linked, own = _subject(rule, row, label, schema)
         if linked is None:
             continue
-        row_key = f"{label}:{row['pk']}"
         values = {name: row[name] for name in names}
-        new_values = dict(values)
-        for name, spec in rule.fields.items():
-            kind, owned = (
-                (spec.kind, spec.own) if isinstance(spec, F) else (spec, False)
-            )
-            if kind in (Kind.TEXT, Kind.JSON) or not _present(values[name]):
-                continue
-            subject = own if owned else linked
-            if kind is Kind.ALT_EMAIL and not _is_primary_email(
-                row, values[name], schema
-            ):
-                subject = own
-            new_values[name] = _fake(kind, values[name], row_key, subject, name)
+        new_values = _replaced(rule, row, label, schema, (linked, own))
         known = _known(values, new_values, rule)
         for name, spec in rule.fields.items():
-            kind = spec.kind if isinstance(spec, F) else spec
-            if kind not in (Kind.TEXT, Kind.JSON) or not _present(values[name]):
+            kind = _kind(spec)
+            if kind not in _REWRITTEN_KINDS or not _present(values[name]):
                 continue
             if kind is Kind.TEXT:
-                new_values[name] = redaction.redact_text(
-                    str(values[name]), linked, known
+                text = redaction.redact_text(
+                    str(values[name]), linked, originals, known
                 )
+                new_values[name] = _fit(model, name, text)
+            elif kind is Kind.REFERENCE:
+                text = redaction.redact_bearers(str(values[name]), originals)
+                new_values[name] = _fit(model, name, text)
             else:
                 document = values[name]
                 if isinstance(spec, F) and spec.drop:
                     document = copy.deepcopy(document)
                     drop_paths(document, spec.drop)
                 new_values[name] = redaction.redact_json(
-                    document, linked, known
+                    document, linked, originals, known
                 )
         if new_values == values:
             continue
-        _collect(context.canaries, rule, values)
-        _emit(context.emitted, new_values, rule)
         batch.append(model(pk=row["pk"], **new_values))
         changed += 1
         if len(batch) >= _BATCH:
@@ -531,12 +623,16 @@ def _assert_no_unknown_schema(known: list[str]) -> None:
         )
 
 
-def _kept_values(schema: _Schema, context: _Context) -> None:
-    """Values that must never count as leaks: kept accounts' addresses."""
-    emails = UserAccount._base_manager.filter(pk__in=schema.kept).values_list(
-        "email", flat=True
-    )
-    context.allowed.update(e for e in emails if e)
+def _learn_schema(name: str, public: str, context: _Context) -> _Schema:
+    """Read the CURRENT schema before any row of any schema is rewritten."""
+    schema = _read_schema(name, public)
+    context.report.kept_users[name] = len(schema.kept)
+    context.present |= _kept_column_values(name, public)
+    for model in rules.concrete_models():
+        rule = rules.resolve(model)
+        if isinstance(rule, rules.Scrub) and _in_schema(model, name, public):
+            _learn_rows(model, rule, schema, context)
+    return schema
 
 
 def anonymise_database() -> Report:
@@ -548,11 +644,14 @@ def anonymise_database() -> Report:
     tenants = _tenant_schemas()
     with transaction.atomic():
         _assert_no_unknown_schema([public, *tenants])
+        schemas: list[_Schema] = []
         for name in (public, *tenants):
             with schema_context(name):
-                schema = _read_schema(name, public)
-                context.report.kept_users[name] = len(schema.kept)
-                _kept_values(schema, context)
+                schemas.append(_learn_schema(name, public, context))
+        context.canaries.discard(context.present)
+        for schema in schemas:
+            name = schema.name
+            with schema_context(name):
                 wipe: list[type[Model]] = []
                 for model in rules.concrete_models():
                     rule = rules.resolve(model)
@@ -580,7 +679,6 @@ def anonymise_database() -> Report:
                     ],
                     name,
                 )
-        context.canaries.discard(context.emitted | context.allowed)
         leaks: Counter[str] = Counter()
         if context.canaries:
             for name in (public, *tenants):

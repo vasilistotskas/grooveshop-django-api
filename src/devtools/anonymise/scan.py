@@ -11,6 +11,10 @@ away.
 The scan reports ``schema.table.column`` and a count, never the value:
 the log of a run that found a leak must not become the leak.
 
+Rewriting a ``TEXT``, ``JSON`` or ``REFERENCE`` column reads it through the
+same ``Canaries`` (``redaction.py``), so what this scan would find in one is
+already replaced; a hit is a column no rule names.
+
 What it can and cannot see: tokens with a shape (an address, a number, an
 IP, a "First Last" pair). Addresses and VAT numbers are replaced by the
 rules but not searched for — a street name or nine digits is too common
@@ -23,6 +27,7 @@ import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 from itertools import pairwise
 
 import phonenumbers
@@ -33,7 +38,8 @@ from core.utils.redaction import phone_spans
 from devtools.anonymise.redaction import EMAIL_RE
 
 _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
-_WORD_RE = re.compile(r"\w+")
+# A word with its accents, composed or written as combining marks.
+_WORD_RE = re.compile(r"[\w\u0300-\u036f]+")
 _SCANNED_TYPES = (
     "character varying",
     "text",
@@ -44,6 +50,11 @@ _SCANNED_TYPES = (
     "uuid",
 )
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{5,}")
+#: A UUID, also one glued to a prefix (``offline_<uuid>``).
+UUID_RE = re.compile(
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    re.IGNORECASE,
+)
 # A shorter national number is too common a string to fail a refresh over.
 _MIN_PHONE_DIGITS = 8
 _MIN_NAME_LENGTH = 7
@@ -55,6 +66,9 @@ def normalise(text: str) -> str:
     """Case, accent and final-sigma insensitive form of ``text``."""
     folded = unicodedata.normalize("NFKD", text.casefold())
     return "".join(c for c in folded if unicodedata.category(c) != "Mn")
+
+
+_normalise_word = lru_cache(maxsize=1 << 16)(normalise)
 
 
 def national_numbers(text: str) -> set[str]:
@@ -120,19 +134,74 @@ class Canaries:
         """Drop canaries that are legitimately present afterwards.
 
         Used for the fakes themselves (a real "Γιώργος Παπαδόπουλος" and a
-        generated one are the same string) and for kept identities.
+        generated one are the same string) and for what staging keeps. Each
+        value is read as the scan reads a column, so an address, a number
+        or a name inside a longer value ("ΑΦΟΙ Παππά, info@…") counts too.
         """
-        folded = {normalise(v) for v in values}
-        self.emails -= {v.casefold() for v in values}
-        self.ips -= values
-        self.tokens -= {v.casefold() for v in values}
-        self.names -= folded | {" ".join(reversed(v.split())) for v in folded}
         for value in values:
+            self.emails -= {m.casefold() for m in EMAIL_RE.findall(value)}
+            self.ips -= set(_IPV4_RE.findall(value))
+            self.tokens.discard(value.strip().casefold())
+            for start, end in phone_spans(value):
+                self.phones -= national_numbers(value[start:end])
             self.phones -= national_numbers(value)
+            words = [_normalise_word(w) for w in _WORD_RE.findall(value)]
+            for first, second in pairwise(words):
+                self.names -= {f"{first} {second}", f"{second} {first}"}
 
     def is_phone(self, candidate: str, _first_group: str) -> bool:
         """Whether a window of digit groups is one of the phones replaced."""
         return bool(national_numbers(candidate) & self.phones)
+
+    def token_spans(self, text: str) -> list[tuple[int, int]]:
+        """Where a replaced bearer value stands in ``text``: a whole token,
+        or a UUID inside a longer one."""
+        if not self.tokens:
+            return []
+        spans: list[tuple[int, int]] = []
+        for match in _TOKEN_RE.finditer(text):
+            if match.group().casefold() in self.tokens:
+                spans.append(match.span())
+                continue
+            spans.extend(
+                inner.span()
+                for inner in UUID_RE.finditer(text, *match.span())
+                if inner.group().casefold() in self.tokens
+            )
+        return spans
+
+    def ip_spans(self, text: str) -> list[tuple[int, int]]:
+        """Where a replaced IP address stands in ``text``."""
+        if not self.ips:
+            return []
+        return [
+            match.span()
+            for match in _IPV4_RE.finditer(text)
+            if match.group() in self.ips
+        ]
+
+    def replaced_phone_spans(self, text: str) -> list[tuple[int, int]]:
+        """Where a replaced phone number stands in ``text``."""
+        return phone_spans(text, self.is_phone) if self.phones else []
+
+    def name_spans(self, text: str) -> list[tuple[int, int]]:
+        """Where a replaced name stands in ``text``, a longer name (three
+        words, two overlapping pairs) as one span."""
+        if not self.names:
+            return []
+        spans: list[tuple[int, int]] = []
+        for first, second in pairwise(_WORD_RE.finditer(text)):
+            pair = (
+                f"{_normalise_word(first.group())} "
+                f"{_normalise_word(second.group())}"
+            )
+            if pair not in self.names:
+                continue
+            if spans and spans[-1][1] > first.start():
+                spans[-1] = (spans[-1][0], second.end())
+            else:
+                spans.append((first.start(), second.end()))
+        return spans
 
     def __bool__(self) -> bool:
         return bool(
@@ -145,20 +214,14 @@ def _hits(text: str, canaries: Canaries) -> Counter[str]:
     for match in EMAIL_RE.findall(text):
         if match.casefold() in canaries.emails:
             found["email"] += 1
-    for match in _IPV4_RE.findall(text):
-        if match in canaries.ips:
-            found["ip"] += 1
-    if canaries.phones and (spans := phone_spans(text, canaries.is_phone)):
-        found["phone"] += len(spans)
-    if canaries.tokens:
-        for match in _TOKEN_RE.findall(text):
-            if match.casefold() in canaries.tokens:
-                found["token"] += 1
-    if canaries.names:
-        words = _WORD_RE.findall(normalise(text))
-        for first, second in pairwise(words):
-            if f"{first} {second}" in canaries.names:
-                found["name"] += 1
+    for kind, spans in (
+        ("ip", canaries.ip_spans(text)),
+        ("phone", canaries.replaced_phone_spans(text)),
+        ("token", canaries.token_spans(text)),
+        ("name", canaries.name_spans(text)),
+    ):
+        if spans:
+            found[kind] += len(spans)
     return found
 
 

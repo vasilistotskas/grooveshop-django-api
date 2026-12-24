@@ -280,8 +280,43 @@ class TestModerationOn:
         assert deleted.status_code == status.HTTP_204_NO_CONTENT
         assert not BlogComment.objects.filter(pk=pk).exists()
 
-    @pytest.mark.parametrize("method", ["get", "patch", "delete"])
-    def test_nobody_else_reaches_a_waiting_comment(self, owner, post, method):
+    def test_a_waiting_comment_with_others_replies_is_not_deleted_by_its_author(
+        self, api, staff_api, owner, post
+    ):
+        parent = _comment(owner, post, approved=False)
+        other = UserAccountFactory(num_addresses=0)
+        reply = _comment(other, post, approved=True, parent=parent)
+        url = reverse("blog-comment-detail", args=[parent.pk])
+
+        refused = api.delete(url)
+
+        assert refused.status_code == status.HTTP_403_FORBIDDEN
+        assert refused.data["code"] == "comment_has_replies"
+        assert BlogComment.objects.filter(pk=reply.pk).exists()
+        assert staff_api.delete(url).status_code == status.HTTP_204_NO_CONTENT
+
+    def test_a_waiting_comment_with_only_the_authors_replies_is_deleted(
+        self, api, owner, post
+    ):
+        parent = _comment(owner, post, approved=False)
+        reply = _comment(owner, post, approved=True, parent=parent)
+
+        response = api.delete(reverse("blog-comment-detail", args=[parent.pk]))
+
+        assert response.status_code == status.HTTP_204_NO_CONTENT
+        assert not BlogComment.objects.filter(pk=reply.pk).exists()
+
+    @pytest.mark.parametrize(
+        ("method", "for_a_visitor"),
+        [
+            ("get", status.HTTP_404_NOT_FOUND),
+            ("patch", status.HTTP_401_UNAUTHORIZED),
+            ("delete", status.HTTP_401_UNAUTHORIZED),
+        ],
+    )
+    def test_nobody_else_reaches_a_waiting_comment(
+        self, owner, post, method, for_a_visitor
+    ):
         comment = _comment(owner, post, approved=False)
         # A comment whose author is gone is nobody's, a visitor's included.
         orphan = _comment(None, post, approved=False)
@@ -296,10 +331,7 @@ class TestModerationOn:
         )
 
         assert as_another.status_code == status.HTTP_404_NOT_FOUND
-        assert as_a_visitor.status_code in (
-            status.HTTP_401_UNAUTHORIZED,
-            status.HTTP_404_NOT_FOUND,
-        )
+        assert as_a_visitor.status_code == for_a_visitor
 
     def test_an_update_that_changes_nothing_changes_nothing(
         self, api, owner, post

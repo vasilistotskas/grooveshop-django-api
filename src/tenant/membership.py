@@ -243,6 +243,20 @@ def is_platform_superuser(user: Any) -> bool:
     return is_platform_identity(user)
 
 
+def lacks_store_access(user: Any) -> bool:
+    """True for a platform identity on a store where it holds no staff role.
+
+    Its id comes from the public schema, so it can equal a customer's, and
+    every ownership check compares ids: such a sign-in must count as none
+    there, or it reads that customer's rows as its own.
+    """
+    return (
+        get_current_tenant() is not None
+        and getattr(user, PLATFORM_IDENTITY_ATTR, False)
+        and not is_store_staff(user)
+    )
+
+
 def is_store_staff(user: Any) -> bool:
     """True when *user* may act as STAFF of the tenant on this connection.
 

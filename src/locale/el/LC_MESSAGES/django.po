@@ -11564,6 +11564,9 @@ msgstr "Λοιπά έξοδα"
 msgid "Other pages or menus link to this page."
 msgstr "Άλλες σελίδες ή μενού έχουν σύνδεσμο προς αυτή τη σελίδα."
 
+msgid "Others have replied to this comment, so it cannot be deleted while it waits for approval."
+msgstr "Άλλοι έχουν απαντήσει σε αυτό το σχόλιο, οπότε δεν μπορεί να διαγραφεί όσο περιμένει έγκριση."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Δικό μας αχρησιμοποίητο voucher που η ACS δεν διέγραψε"
 

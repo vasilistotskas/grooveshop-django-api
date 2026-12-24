@@ -64,6 +64,13 @@ against public. The staff token flow stamps it, so the API has a sound notion
 of "store staff": a platform superuser, or a stamped platform identity with a
 staff-capable membership in the current tenant (`tenant.membership.is_store_staff`).
 
+A stamped identity with no such role in the store it is on is no sign-in there
+at all (`tenant.membership.lacks_store_access`): its id is a public-schema one,
+so an ownership check would take it for the customer with the same number. The
+API's session authentication (`StoreSessionAuthentication`) treats its session
+as none and the staff token is refused; a former member's session stays good for
+the stores whose staff they still are.
+
 ## The store team admin
 
 Staff identities live in the public schema and are shared by every store,

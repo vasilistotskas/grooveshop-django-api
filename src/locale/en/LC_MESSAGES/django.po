@@ -11555,6 +11555,9 @@ msgstr "Other expenses"
 msgid "Other pages or menus link to this page."
 msgstr "Other pages or menus link to this page."
 
+msgid "Others have replied to this comment, so it cannot be deleted while it waits for approval."
+msgstr "Others have replied to this comment, so it cannot be deleted while it waits for approval."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Our own unused voucher that ACS would not delete"
 

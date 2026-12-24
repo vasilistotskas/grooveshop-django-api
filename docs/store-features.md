@@ -307,7 +307,9 @@ write path for a shopper.
 A waiting comment is served to store staff only, and to its author in their own
 lists (`GET /blog/comment/my_comments`, `GET /user/account/{id}/blog_post_comments`),
 at its own address (`GET`, `PATCH` and `DELETE /blog/comment/{id}`, so they can
-read, edit or delete it) and their data export. Every other read and count
+read, edit or delete it; not delete it while it waits and others have replied
+to it, `403 comment_has_replies`, since a delete takes the replies with it) and
+their data export. Every other read and count
 leaves it out, a reply's `parentComment` included (`null`). The create and
 update answers carry `approved`, which tells a client which message to show.
 

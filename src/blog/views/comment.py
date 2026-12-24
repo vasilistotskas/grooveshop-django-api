@@ -6,6 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_view
 from rest_framework import permissions, status
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
@@ -219,6 +220,25 @@ class BlogCommentViewSet(BlogLikeViewSet):
             # comment).
             base.append(IsAuthenticated())
         return base
+
+    def perform_destroy(self, instance):
+        # Deleting a comment takes its replies with it (``parent`` is
+        # CASCADE). While it waits, its author may not delete other
+        # people's replies that way; store staff may.
+        user = self.request.user
+        if (
+            not instance.approved
+            and not is_store_staff(user)
+            and instance.get_descendants().exclude(user=user).exists()
+        ):
+            raise PermissionDenied(
+                _(
+                    "Others have replied to this comment, so it cannot be "
+                    "deleted while it waits for approval."
+                ),
+                code="comment_has_replies",
+            )
+        super().perform_destroy(instance)
 
     def _visible_relatives(self, queryset):
         """Narrow a tree queryset the way ``get_queryset`` narrows the root.

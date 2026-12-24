@@ -39,7 +39,11 @@ from drf_spectacular.authentication import SessionScheme
 from rest_framework.authentication import SessionAuthentication
 
 from tenant.features import feature_on
-from tenant.membership import get_current_tenant, is_platform_identity
+from tenant.membership import (
+    get_current_tenant,
+    is_platform_identity,
+    lacks_store_access,
+)
 
 FEATURE = "customer_accounts"
 
@@ -63,8 +67,11 @@ def refuses_customer(user: Any) -> bool:
 
 
 class StoreSessionAuthentication(SessionAuthentication):
-    """DRF's session authentication, minus a customer's session on a store
-    with accounts off.
+    """DRF's session authentication, minus the sessions that are no sign-in
+    on the store: a customer's while its accounts are off, and a platform
+    identity's where it holds no staff role
+    (``membership.lacks_store_access``: a removed team member keeps the
+    session, and its public-schema id can equal a customer's).
 
     Checked before DRF's CSRF enforcement: a session that is no sign-in
     has no request to protect, and the request goes on as a guest's.
@@ -72,7 +79,9 @@ class StoreSessionAuthentication(SessionAuthentication):
 
     def authenticate(self, request):
         user = getattr(request._request, "user", None)
-        if getattr(user, "is_authenticated", False) and refuses_customer(user):
+        if getattr(user, "is_authenticated", False) and (
+            refuses_customer(user) or lacks_store_access(user)
+        ):
             return None
         return super().authenticate(request)
 

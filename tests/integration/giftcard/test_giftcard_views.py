@@ -20,6 +20,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
@@ -364,7 +365,7 @@ class TestPurchaseStripe:
                 format="json",
                 HTTP_X_LANGUAGE="en",
             )
-            assert response.status_code == 200, response.data
+            assert response.status_code == status.HTTP_200_OK, response.data
             purchase = GiftCardPurchase.objects.get()
             mail.outbox.clear()
             GiftCardService.complete_purchase(purchase, payment_id="pi_gc_en")

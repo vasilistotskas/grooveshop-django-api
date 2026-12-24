@@ -17345,8 +17345,8 @@ msgid "The dispute closed against you and the money was taken back. Nothing was 
 msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και τα χρήματα αφαιρέθηκαν. Δεν είχε μείνει ποσό στην πληρωμή για να καταγραφεί ως chargeback, άρα το καθολικό πληρωμών δεν άλλαξε. Η κατάσταση της παραγγελίας και της πληρωμής ΔΕΝ άλλαξαν."
 
 #, python-format
-msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
-msgstr "Η αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) έκλεισε χωρίς να σας αφαιρεθούν τα χρήματα. Μια προηγούμενη επιστροφή %(sum)s απέτυχε και η κάρτα είχε ακυρωθεί, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
+msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way, unless you have already paid them."
+msgstr "Η αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) έκλεισε χωρίς να σας αφαιρεθούν τα χρήματα. Μια προηγούμενη επιστροφή %(sum)s απέτυχε και η κάρτα είχε ακυρωθεί, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο, εκτός αν τον έχετε ήδη πληρώσει."
 
 msgid "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
 msgstr "Η αμφισβήτηση αυτής της πληρωμής χάθηκε, οπότε η τράπεζα του αγοραστή έχει ήδη πάρει πίσω τα χρήματα. Μην πληρώσετε ξανά αυτή την επιστροφή, εκτός αν η αμφισβήτηση αφορούσε μικρότερο ποσό από ολόκληρη την πληρωμή."

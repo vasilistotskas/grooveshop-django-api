@@ -20,12 +20,7 @@ from emails.send import Status, send_email
 from emails.types import RenderEnv
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import CampaignTextMissing
-from newsletter.models import (
-    MAX_PRODUCTS,
-    CampaignProduct,
-    NewsletterCampaign,
-)
-from product.factories.product import ProductFactory
+from newsletter.models import NewsletterCampaign
 from tenant.auth_backends import TenantRolePermissionBackend
 from tenant.enum import TenantMembershipRole
 from tests.integration.newsletter.conftest import campaign_of, shown_product
@@ -207,23 +202,6 @@ def test_a_body_a_mail_program_cannot_show_is_refused_on_save(
 
     [error] = refused.value.error_dict["body"]
     assert error.code == code
-
-
-def test_a_campaign_shows_at_most_the_set_number_of_products(topic):
-    campaign = campaign_of(topic)
-    products = ProductFactory.create_batch(
-        MAX_PRODUCTS + 1, num_images=0, num_reviews=0
-    )
-    for product in products[:MAX_PRODUCTS]:
-        CampaignProduct.objects.create(campaign=campaign, product=product)
-
-    with pytest.raises(ValidationError) as refused:
-        CampaignProduct(
-            campaign=campaign, product=products[MAX_PRODUCTS]
-        ).full_clean()
-
-    [error] = refused.value.error_dict["__all__"]
-    assert error.code == "campaign_products_max"
 
 
 @pytest.mark.parametrize(

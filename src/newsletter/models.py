@@ -3,7 +3,6 @@ language, with the products it shows. ``newsletter.mail`` renders it."""
 
 from __future__ import annotations
 
-from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -23,7 +22,8 @@ from tenant.staff_actors import (
 )
 from user.models.subscription import SubscriptionTopic
 
-#: The products one campaign can show.
+#: The products one campaign can show (the admin's limit: counted over the
+#: whole submitted list, so one can be swapped for another in one save).
 MAX_PRODUCTS = 12
 
 
@@ -138,13 +138,3 @@ class CampaignProduct(SortableModel):
 
     def get_ordering_queryset(self) -> models.QuerySet[CampaignProduct]:
         return CampaignProduct.objects.filter(campaign_id=self.campaign_id)
-
-    def clean(self) -> None:
-        super().clean()
-        others = self.get_ordering_queryset().exclude(pk=self.pk)
-        if self.campaign_id and others.count() >= MAX_PRODUCTS:
-            raise ValidationError(
-                _("A campaign shows at most %(count)d products."),
-                code="campaign_products_max",
-                params={"count": MAX_PRODUCTS},
-            )

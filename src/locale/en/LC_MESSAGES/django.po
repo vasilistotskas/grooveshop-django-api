@@ -873,10 +873,6 @@ msgstr "A breakdown shows sales before returns, biggest first. For a product or 
 msgid "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 msgstr "A breakdown shows the goods only, before returns, biggest first. The profit and the margin are those of the sales that have a cost price. Payment fees and expenses belong to the store, not to a product or an order. The export lists every group, period by period."
 
-#, python-format
-msgid "A campaign shows at most %(count)d products."
-msgstr "A campaign shows at most %(count)d products."
-
 msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
 msgstr "A campaign your team wrote, sent to the confirmed subscribers of its topic."
 

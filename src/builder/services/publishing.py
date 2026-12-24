@@ -335,6 +335,14 @@ def publish_version(
     when it renders, so it is not checked against the catalogue again; its
     references are, as for any publish."""
     require_permission(user, PUBLISH_PERMISSION)
+    # A version never changes: what it names, and so whether the catalogue
+    # is needed, is known before the lock.
+    stored_refs = (
+        BuilderVersion.objects.filter(document__key=key, number=number)
+        .values_list("refs", flat=True)
+        .first()
+    )
+    catalogue = references.catalogue_for(stored_refs or {})
     with transaction.atomic():
         lock_release_sequence()
         document = locked(key)
@@ -355,7 +363,7 @@ def publish_version(
                     )
                 ]
             )
-        problems = validation.check_references(version.refs)
+        problems = validation.check_references(version.refs, catalogue)
         if problems:
             raise DocumentInvalid(
                 [replace(issue, document=key) for issue in problems]

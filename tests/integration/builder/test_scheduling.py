@@ -36,7 +36,7 @@ from emails.registry import registry
 from product.factories.product import ProductFactory
 from tenant.models import Tenant
 from tests.integration.builder.conftest import api_as
-from tests.utils.builder import document, hero, reviewed_now
+from tests.utils.builder import document, hero, reviewed_now, section
 from tests.utils.sql_locks import document_lock_statements, in_key_order
 
 pytestmark = pytest.mark.django_db
@@ -63,6 +63,50 @@ def due(schedule: BuilderScheduledPublish) -> None:
     BuilderScheduledPublish.objects.filter(pk=schedule.pk).update(
         scheduled_for=timezone.now() - timedelta(minutes=1)
     )
+
+
+ABOUT = "page:about"
+
+
+def save_about(admin, text, revision=0):
+    return drafts.save_draft(
+        admin,
+        key=ABOUT,
+        draft=document(("b", section("banner@1", {"text": text}))),
+        i18n={},
+        expected_revision=revision,
+    )
+
+
+def schedule_due(admin, minutes_ago, *keys) -> BuilderScheduledPublish:
+    """A schedule of the drafts of *keys* whose time passed *minutes_ago*."""
+    schedule = scheduling.schedule_publish(
+        admin, keys=list(keys), reviewed=reviewed_now(*keys), when=soon()
+    )
+    BuilderScheduledPublish.objects.filter(pk=schedule.pk).update(
+        scheduled_for=timezone.now() - timedelta(minutes=minutes_ago)
+    )
+    return schedule
+
+
+def statuses(*schedules) -> list[str]:
+    for schedule in schedules:
+        schedule.refresh_from_db()
+    return [schedule.status for schedule in schedules]
+
+
+def live_settings(key: str) -> dict:
+    version = BuilderVersion.objects.get(pk=releases.published_versions()[key])
+    (node,) = version.data["sections"].values()
+    return node["settings"]
+
+
+def live_title(key: str) -> str:
+    return live_settings(key)["title"]
+
+
+def live_text(key: str) -> str:
+    return live_settings(key)["text"]
 
 
 def issue_codes(error: DocumentInvalid) -> set[str]:
@@ -207,7 +251,7 @@ class TestExecuting:
         due(schedule)
         before = Tenant.objects.get(pk=tenant.pk).cache_generation
 
-        number = scheduling.execute(schedule.pk)
+        number = scheduling.execute(schedule.pk, None)
 
         schedule.refresh_from_db()
         release = BuilderRelease.objects.get()
@@ -232,7 +276,7 @@ class TestExecuting:
         due(schedule)
 
         with CaptureQueriesContext(connection) as queries:
-            scheduling.execute(schedule.pk)
+            scheduling.execute(schedule.pk, None)
 
         locks = document_lock_statements(queries.captured_queries)
         assert locks
@@ -248,7 +292,7 @@ class TestExecuting:
         save(admin, "Edited after", revision=1)
         due(schedule)
 
-        scheduling.execute(schedule.pk)
+        scheduling.execute(schedule.pk, None)
 
         live = BuilderVersion.objects.get(
             pk=releases.published_versions()[HOME]
@@ -266,7 +310,7 @@ class TestExecuting:
             admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
         )
 
-        assert scheduling.execute(schedule.pk) is None
+        assert scheduling.execute(schedule.pk, None) is None
         assert scheduling.run_due() == {"due": 0, "published": 0}
         assert not BuilderRelease.objects.exists()
 
@@ -282,7 +326,7 @@ class TestExecuting:
 
         assert first == {"due": 1, "published": 1}
         assert second == {"due": 0, "published": 0}
-        assert scheduling.execute(schedule.pk) is None
+        assert scheduling.execute(schedule.pk, None) is None
         assert BuilderRelease.objects.count() == 1
 
     def test_the_sweep_is_a_task_per_store(self, admin):
@@ -320,33 +364,82 @@ class TestExecuting:
         )
         assert live.data["sections"]["a"]["settings"]["title"] == "Two"
 
-    def test_one_that_needs_the_catalogue_waits_while_it_is_down(
+    def test_one_that_needs_the_catalogue_holds_the_later_ones_of_its_pages(
         self, admin, catalogue
     ):
-        """A link to a page is checked against the catalogue: without it the
-        schedule stays pending, and the one after it still goes out."""
+        """A link to a page is checked against the catalogue. While it is down
+        the schedule waits, and a later one of the same document waits with
+        it: released first, it would be replaced by the older one afterwards.
+        Another document's schedule still goes out."""
         link = {"ref": {"kind": "page", "id": "home"}}
         save(admin, "Linked", link=link)
-        linked = scheduling.schedule_publish(
-            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
-        )
-        save(admin, "Plain", revision=1)
-        plain = scheduling.schedule_publish(
-            admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon(hours=2)
-        )
-        due(linked)
-        BuilderScheduledPublish.objects.filter(pk=plain.pk).update(
-            scheduled_for=timezone.now() - timedelta(seconds=1)
-        )
+        linked = schedule_due(admin, 3, HOME)
+        save(admin, "Newer", revision=1)
+        newer = schedule_due(admin, 2, HOME)
+        save_about(admin, "About")
+        about = schedule_due(admin, 1, ABOUT)
         clear_catalogue_cache()
         catalogue.failure = requests.ConnectionError("down")
 
-        assert scheduling.run_due() == {"due": 2, "published": 1}
+        assert scheduling.run_due() == {"due": 3, "published": 1}
 
-        linked.refresh_from_db()
-        assert linked.status == ScheduleStatus.PENDING
+        assert statuses(linked, newer, about) == [
+            ScheduleStatus.PENDING,
+            ScheduleStatus.PENDING,
+            ScheduleStatus.PUBLISHED,
+        ]
+        assert HOME not in releases.published_versions()
+
         catalogue.failure = None
-        assert scheduling.run_due() == {"due": 1, "published": 1}
+        assert scheduling.run_due() == {"due": 2, "published": 2}
+        assert live_title(HOME) == "Newer"
+
+    def test_one_that_shares_a_document_with_a_held_one_waits_too(
+        self, admin, catalogue
+    ):
+        link = {"ref": {"kind": "page", "id": "home"}}
+        save(admin, "Linked", link=link)
+        linked = schedule_due(admin, 3, HOME)
+        save(admin, "Second", revision=1)
+        save_about(admin, "First about")
+        both = schedule_due(admin, 2, HOME, ABOUT)
+        save_about(admin, "Last about", revision=1)
+        about = schedule_due(admin, 1, ABOUT)
+        clear_catalogue_cache()
+        catalogue.failure = requests.ConnectionError("down")
+
+        assert scheduling.run_due() == {"due": 3, "published": 0}
+
+        assert statuses(linked, both, about) == [ScheduleStatus.PENDING] * 3
+
+        catalogue.failure = None
+        assert scheduling.run_due() == {"due": 3, "published": 3}
+        assert live_title(HOME) == "Second"
+        assert live_text(ABOUT) == "Last about"
+
+    def test_the_catalogue_is_read_once_a_sweep_and_before_any_lock(
+        self, admin, catalogue, settings
+    ):
+        link = {"ref": {"kind": "page", "id": "home"}}
+        save(admin, "Linked", link=link)
+        schedule_due(admin, 2, HOME)
+        save(admin, "Linked again", revision=1, link=link)
+        schedule_due(admin, 1, HOME)
+        # Every read of the catalogue asks the storefront.
+        settings.BUILDER_CATALOGUE_REVALIDATE_SECONDS = 0
+        catalogue.calls.clear()
+        asked_before_lock: list[int] = []
+        real_lock = scheduling.lock_release_sequence
+
+        def lock():
+            asked_before_lock.append(len(catalogue.calls))
+            real_lock()
+
+        with mock.patch("builder.scheduling.lock_release_sequence", lock):
+            assert scheduling.run_due() == {"due": 2, "published": 2}
+
+        assert asked_before_lock == [1, 1]
+        assert len(catalogue.calls) == 1
 
     def test_a_reference_deleted_meanwhile_fails_it_whole_and_says_why(
         self, admin
@@ -359,7 +452,7 @@ class TestExecuting:
         product.delete()
         due(schedule)
 
-        assert scheduling.execute(schedule.pk) is None
+        assert scheduling.execute(schedule.pk, None) is None
 
         schedule.refresh_from_db()
         assert schedule.status == ScheduleStatus.FAILED
@@ -386,7 +479,7 @@ class TestExecuting:
         )
         due(schedule)
 
-        scheduling.execute(schedule.pk)
+        scheduling.execute(schedule.pk, None)
 
         schedule.refresh_from_db()
         assert [f["code"] for f in schedule.failure] == ["document_gone"]
@@ -399,7 +492,7 @@ class TestExecuting:
         publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
         due(schedule)
 
-        scheduling.execute(schedule.pk)
+        scheduling.execute(schedule.pk, None)
 
         schedule.refresh_from_db()
         assert schedule.status == ScheduleStatus.FAILED
@@ -443,7 +536,7 @@ class TestCancelAndMove:
             admin, keys=[HOME], reviewed=reviewed_now(HOME), when=soon()
         )
         due(schedule)
-        scheduling.execute(schedule.pk)
+        scheduling.execute(schedule.pk, None)
 
         with pytest.raises(scheduling.NotPending):
             scheduling.cancel(admin, pk=schedule.pk)
@@ -582,7 +675,7 @@ def test_two_sweeps_at_once_make_one_release(admin):
 
     def sweep() -> int | None:
         try:
-            return scheduling.execute(schedule.pk)
+            return scheduling.execute(schedule.pk, None)
         finally:
             connection.close()
 

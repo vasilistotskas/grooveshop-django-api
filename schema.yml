@@ -10274,7 +10274,8 @@ paths:
       description: 'Release one stored version of ONE document: the previous release
         with only that key repointed. The draft is left as it is. Its references must
         still exist (`reference_not_found` with the `document`); `nothing_to_publish`
-        when it is already the published version.'
+        when it is already the published version. A version that names a page answers
+        503 `storefront_unavailable` while the storefront does not answer.'
       parameters:
       - in: path
         name: key
@@ -10330,6 +10331,12 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
         '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '503':
           content:
             application/json:
               schema:

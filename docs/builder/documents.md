@@ -292,10 +292,12 @@ A `page` reference cannot name a page type the store's catalogue lists under
 would show it, and the storefront would send the visitor to the blog list
 instead. `references._pages` is that one rule: the link search never offers it,
 `link-labels` marks a stored link to it `active: false` with no label, and a
-publish, a schedule or a restored version holding one is
+publish, a schedule or the release of a stored version holding one is
 `reference_not_found`. A rollback to an older release is not checked, as for
-any reference. So all of these need the catalogue: without it they answer
-`503 storefront_unavailable`. A draft may point at something
+any reference, and restoring a version into the draft checks nothing. So the
+search, the labels and these checks need the catalogue: without it they
+answer `503 storefront_unavailable` (a due schedule waits instead,
+[publishing](publishing.md), "Scheduled publishing"). A draft may point at something
 that no longer exists; **publish refuses it** (`reference_not_found`) with
 the pointer. After a publish a target can still go away; the storefront
 renders the block empty. `references.used_by(kind, target)` answers where a

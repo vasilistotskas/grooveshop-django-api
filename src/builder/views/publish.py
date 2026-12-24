@@ -50,13 +50,15 @@ class PublishVersionView(StaffView):
             **DOCUMENT_INVALID_ERRORS,
             **NOT_FOUND,
             **AGENT_REFUSED,
+            **STORE_UNAVAILABLE,
         },
         description=(
             "Release one stored version of ONE document: the previous "
             "release with only that key repointed. The draft is left as "
             "it is. Its references must still exist (`reference_not_found` "
             "with the `document`); `nothing_to_publish` when it is already "
-            "the published version."
+            "the published version. A version that names a page answers 503 "
+            "`storefront_unavailable` while the storefront does not answer."
         ),
     )
     def post(self, request: Request, key: str, number: int) -> Response:

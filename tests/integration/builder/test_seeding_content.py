@@ -24,7 +24,7 @@ from tests.utils.sql_locks import (
 from tests.utils.staff import bind_store_tenant
 
 HOME = "template:home"
-ABOUT = "page:about"
+ABOUT = "page:our-story"
 NOTE = "Demo content"
 
 
@@ -200,7 +200,7 @@ class TestSeedWithContent:
     ):
         release = seeding.seed_with_content(
             [
-                _seed(HOME, document(("a", hero(pageSlug="about")))),
+                _seed(HOME, document(("a", hero(pageSlug="our-story")))),
                 _about(),
             ],
             note=NOTE,

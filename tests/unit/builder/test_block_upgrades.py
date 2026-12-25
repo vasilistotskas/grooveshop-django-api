@@ -171,19 +171,12 @@ def _steps_a_case_runs() -> set[tuple[str, int]]:
     return ran
 
 
-#: Steps written before the storefront that serves their version is on its
-#: ``main``, so before the pinned cases reach them; each has its cases beside
-#: it until then (``test_hero_carousel_slides.py``). The next pin that brings
-#: the version fails the test below until its line here goes.
-AHEAD_OF_THE_PIN = {("hero_carousel", 3)}
-
-
 def test_every_upgrade_here_has_a_case():
     steps = {
         (name, version) for name, held in UPGRADES.items() for version in held
     }
 
-    assert steps - _steps_a_case_runs() == AHEAD_OF_THE_PIN
+    assert steps <= _steps_a_case_runs()
 
 
 @pytest.mark.parametrize("design", DESIGNS)

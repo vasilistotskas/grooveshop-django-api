@@ -473,8 +473,9 @@ def _artworks_into_slides(node: dict[str, Any], node_id: str) -> dict[str, Any]:
     the desk's ``artworks``, a phone's own at the same positions in
     ``mobileArtworks``, and one ``link`` for them all. In version 4 each is a
     slide of its picture alone, whose primary button holds the link and no
-    label. Slides that show won over the lists, so with any of them the lists
-    go without a slide. The storefront's ``upgradeArtworksIntoSlides``."""
+    label. Where a slide shows, the lists go without one: the shared section
+    drew the slides alone. (webside's own, until storefront #837, drew the
+    lists alone.) The storefront's ``upgradeArtworksIntoSlides``."""
     kept = dict(node["settings"])
     desk, phone = (
         value if isinstance(value, list) else []

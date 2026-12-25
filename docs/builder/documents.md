@@ -292,14 +292,32 @@ switched off does not count against a document here,
 but one the platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has
 proved itself: `--dry-run` first, which names each page that would gain its
-anchor (`template:contact gained contact_form@1`). After the run an older
-storefront still draws these pages, but Django refuses to save one
-(`unknown_block_type`). So going back means two steps, in this order: the older
-storefront, then `builder_rewrite_backups --restore <run>`. The run's backup
-does not cover a page staff saved with its anchor since the newer storefront
-went live, whether or not the run was made: under the older one its save and
-publish answer `unknown_block_type` until a version from before the anchor is
-restored. It rewrites a `BuilderVersion` in place
+anchor (`template:contact gained contact_form@1`) and counts the nodes of each
+older version.
+
+**Going back to the older storefront after a run** takes two steps, and what the
+run wrote decides their order:
+
+- **A run that raised a block's version: `builder_rewrite_backups --restore <run>`
+  first, then the older storefront.** The older one leaves the raised sections
+  out of the published pages. The newer one upgrades what was put back as it
+  reads it.
+- **A run that gave pages their anchor: the older storefront first, then the
+  restore.** The older one still draws these pages, but Django refuses to save
+  one (`unknown_block_type`). The command refuses to restore while the
+  storefront that serves needs the anchor.
+
+A run that did both has no good order, so make the run each storefront release
+needs before the next one goes live.
+
+The backup holds what the run replaced, and nothing staff saved since. A draft
+saved after the run stops the whole restore, unless `--leave-changed-rows`
+leaves it as it is. A page saved with its anchor or the raised version before
+the run is not in the backup. Under the older storefront the save and publish
+of either answer `unknown_block_type` (an anchor) or `unknown_block_version` (a
+raised block) until a version from before is restored.
+
+The command rewrites a `BuilderVersion` in place
 (`src/builder/document_rewrite.py`, [the way back](media.md#a-rewrite-in-place-and-the-way-back)
 ): a version keeps its number and what it renders. A draft moves to a
 new revision and stays published if it was, so a store is not told it has

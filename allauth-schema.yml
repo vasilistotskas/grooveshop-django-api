@@ -4386,6 +4386,32 @@ components:
           type: integer
           enum:
           - 429
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              code:
+                type: string
+                example: invalid
+                description: 'An error code.
+
+                  '
+              param:
+                type: string
+                example: email
+                description: 'The name of the input parameter that was incorrect.
+
+                  '
+              message:
+                type: string
+                example: Enter a valid email address.
+                description: 'A human readable error message.
+
+                  '
+            required:
+            - code
+            - message
         meta:
           $ref: '#/components/schemas/BaseAuthenticationMeta'
       required:
@@ -4806,22 +4832,11 @@ components:
             required:
             - status
     TooManyRequests:
-      description: 'Too many requests.
-
-        '
+      description: Too many requests.
       content:
         application/json:
           schema:
-            type: object
-            properties:
-              status:
-                type: integer
-                enum:
-                - 429
-              meta:
-                $ref: '#/components/schemas/BaseAuthenticationMeta'
-            required:
-            - status
+            $ref: '#/components/schemas/RateLimitResponse'
     TOTPAuthenticator:
       description: 'Information on the TOTP authenticator.
 

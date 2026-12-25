@@ -31,6 +31,7 @@ from allauth.account.internal.flows.reauthenticate_by_code import (
     REAUTHENTICATION_CODE_SESSION_KEY,
 )
 from allauth.account.internal.stagekit import LOGIN_SESSION_KEY
+from allauth.account.stages import LoginStageController
 from allauth.account.views import (
     ConfirmEmailVerificationCodeView as ConfirmEmailVerificationCodePage,
 )
@@ -44,8 +45,10 @@ from allauth.headless.account.views import (
     ResendReauthenticationCodeView,
 )
 from django.contrib.sessions.backends.base import SessionBase
-from django.http import HttpRequest, HttpResponseBase
+from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.views import View
+
+from user.code_attempts import SIGN_IN, CodeAttempts, used_up_response
 
 #: The stage a sign-in waits in for each of the codes. A reauthentication has
 #: none: its customer is signed in.
@@ -109,8 +112,16 @@ class NewCodeNewTimeMixin(View):
         return response
 
 
+def sign_in_attempts(email: str) -> CodeAttempts:
+    return CodeAttempts(SIGN_IN, email)
+
+
 class StoreResendLoginCodeView(NewCodeNewTimeMixin, ResendLoginCodeView):
-    pass
+    def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        stage = LoginStageController.enter(request, LoginStageKey.LOGIN_BY_CODE)
+        if stage and sign_in_attempts(stage.state["email"]).used_up():
+            return used_up_response(request)
+        return super().post(request, *args, **kwargs)
 
 
 class StoreResendEmailVerificationCodeView(

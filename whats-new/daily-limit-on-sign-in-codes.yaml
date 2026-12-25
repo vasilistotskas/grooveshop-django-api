@@ -1,0 +1,10 @@
+kind: improved
+area: customers
+audience: staff
+feature: null
+el:
+  title: Ημερήσιο όριο στους κωδικούς σύνδεσης
+  body: Όταν για ένα email γραφτούν πολλοί λάθος κωδικοί σύνδεσης μέσα σε μία ημέρα, η σύνδεση με κωδικό σταματά για αυτό το email ως την επόμενη. Ο πελάτης συνδέεται με τον κωδικό πρόσβασής του ή με άλλον τρόπο.
+en:
+  title: A daily limit on sign-in codes
+  body: When many wrong sign-in codes are entered for one email in a day, signing in by code stops for that email until the next day. The customer signs in with their password or another way.

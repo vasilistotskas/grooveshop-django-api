@@ -120,6 +120,24 @@ other. The number of resends, of corrected addresses and of wrong attempts stays
 allauth's, per process: a new code does not reset them. A resend answers the same
 for an address with an account and for one without.
 
+## A daily limit on code attempts
+
+An address takes `CODE_ATTEMPTS_PER_DAY` wrong codes in a day
+(`src/user/code_attempts.py`), across codes, sessions and callers, beside allauth's
+attempts per code. A right code is not counted, and each purpose has its own count.
+Today it covers the sign-in code. Past the limit:
+
+* `POST .../auth/code/confirm`, `.../auth/code/request` and `.../auth/code/resend`
+  answer 429 with the error `code_attempts_used_up`, for an address with an account
+  and one without, and no code is mailed. allauth's pages say the same in words.
+* The day ends 24 hours after its first wrong code. The customer signs in with a
+  password, a passkey or a provider meanwhile, and a password reset works.
+* One `WARNING` a day per address says so in the log, with a hash of the address.
+
+`RateLimitResponse` declares the optional `errors` for it; the per-IP limits of
+`src/core/middleware/allauth_ratelimit.py` answer with the same shape and the code
+`too_many_requests`.
+
 ## The phone number route
 
 No store uses phone numbers, and allauth has no setting that leaves out

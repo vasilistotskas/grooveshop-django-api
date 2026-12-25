@@ -21187,6 +21187,9 @@ msgstr "Πολλοί το σημείωσαν ως ανεπιθύμητο"
 msgid "Too many requests. Try again in a while."
 msgstr "Πάρα πολλά αιτήματα. Δοκιμάστε ξανά σε λίγο."
 
+msgid "Too many wrong codes were entered for this address today. Sign in another way, or try again tomorrow."
+msgstr "Για αυτή τη διεύθυνση γράφτηκαν πολλοί λάθος κωδικοί σήμερα. Συνδεθείτε με άλλον τρόπο ή δοκιμάστε ξανά αύριο."
+
 msgid "Too many wrong codes. Try again in a few minutes."
 msgstr "Πάρα πολλοί λανθασμένοι κωδικοί. Δοκιμάστε ξανά σε λίγα λεπτά."
 

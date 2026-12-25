@@ -47,6 +47,7 @@ from product.catalogue.files import (
     xlsx_text,
 )
 from product.catalogue.groups import TITLES
+from product.catalogue.pictures import KEYS as PICTURES
 from product.catalogue.reading import PROBLEM
 from product.catalogue.relations import GROUP
 from product.enum.catalogue import (
@@ -154,7 +155,7 @@ def write_before(this: CatalogueImport, to: IO[bytes]) -> None:
     _write(
         this.rows.all().written(),
         to,
-        lambda row: row.wrote,
+        lambda row: [key for key in row.wrote if key not in PICTURES],
         value=0,
     )
 

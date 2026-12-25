@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from celery.exceptions import SoftTimeLimitExceeded
 from django import db
+from django.utils import timezone
 from psycopg.errors import LockNotAvailable
 
 from core.retry import TRANSIENT_ERRORS
@@ -29,6 +30,18 @@ def goes_on(this: CatalogueImport) -> bool:
         .filter(pk=this.job_id, status=CatalogueJobStatus.APPLYING)
         .exists()
     )
+
+
+def touch(this: CatalogueImport) -> bool:
+    """Say that the import moved, if it still goes on; returns whether."""
+    moved = bool(
+        CatalogueJob.objects.filter(
+            pk=this.job_id, status=CatalogueJobStatus.APPLYING
+        ).update(updated_at=timezone.now())
+    )
+    if moved:
+        CatalogueImport.objects.filter(pk=this.pk).update(resumed=0)
+    return moved
 
 
 def limit_waits() -> None:

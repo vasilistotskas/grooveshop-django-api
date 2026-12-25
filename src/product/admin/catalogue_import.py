@@ -4,6 +4,7 @@ the buttons that let it. Mixed into ``CatalogueJobAdmin``."""
 from __future__ import annotations
 
 import tempfile
+from collections import defaultdict
 from collections.abc import Iterator
 from decimal import Decimal
 from itertools import takewhile
@@ -42,12 +43,14 @@ from product.enum.catalogue import (
     CatalogueJobKind,
     CatalogueJobStatus,
     CatalogueNameKind,
+    CataloguePictureState,
     CatalogueRowAction,
     CatalogueRowState,
 )
 from product.models.catalogue_import import (
     CatalogueImport,
     CatalogueImportName,
+    CatalogueImportPicture,
     CatalogueImportRow,
 )
 from product.models.catalogue_job import IMPORT_PERMISSION, CatalogueJob
@@ -84,6 +87,14 @@ SHOWN = {
     "left": (
         Q(state__in=(CatalogueRowState.PARTLY, CatalogueRowState.FAILED)),
         _("Not applied in full"),
+    ),
+    "pictures": (
+        Q(
+            pk__in=CatalogueImportPicture.objects.filter(
+                state=CataloguePictureState.FAILED
+            ).values("row_id")
+        ),
+        _("Pictures that failed"),
     ),
     "all": (Q(), _("All rows")),
 }
@@ -152,6 +163,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                 ("apply", require_POST(self.apply_view)),
                 ("stop", require_POST(self.stop_view)),
                 ("undo", require_POST(self.undo_view)),
+                ("pictures", require_POST(self.pictures_view)),
                 ("report", self.report_view),
                 ("before", self.before_view),
                 ("not_applied", self.not_applied_view),
@@ -182,6 +194,17 @@ class CatalogueImportPage(admin.ModelAdmin):
         self._import_or_404(request, pk)
         try:
             imports.stop(pk)
+        except imports.NotNow as refused:
+            messages.error(request, refused.why)
+        return self._page(pk)
+
+    def pictures_view(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Fetch the pictures that are left once more."""
+        self._import_or_404(request, pk)
+        try:
+            with transaction.atomic():
+                imports.go_on_with_pictures(pk)
+                tenant_celery.dispatch_on_commit(apply_catalogue_import, [pk])
         except imports.NotNow as refused:
             messages.error(request, refused.why)
         return self._page(pk)
@@ -314,6 +337,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                 "has_failed": this.failed > 0
                 or (this.is_undo and this.names.all().failed().exists()),
                 "can_be_undone": this.can_be_undone,
+                "pictures": self._pictures(this),
                 "undos": CatalogueImport.objects.filter(undoes=this)
                 .select_related("job")
                 .order_by("-pk"),
@@ -332,6 +356,23 @@ class CatalogueImportPage(admin.ModelAdmin):
         if this.job.status != CatalogueJobStatus.APPLYING or not this.to_apply:
             return 0
         return round(100 * this.job.done / this.to_apply)
+
+    @staticmethod
+    def _pictures(this: CatalogueImport) -> dict[str, Any]:
+        """How far the pictures are, once the rows are applied."""
+        left = this.pictures.all().waiting().count()
+        done = this.pictures_total - left
+        return {
+            "left": left,
+            "done": done,
+            "percent": round(100 * done / this.pictures_total)
+            if this.pictures_total
+            else 0,
+            "are_next": this.job.status == CatalogueJobStatus.APPLYING
+            and left > 0
+            and not this.rows.all().waiting().exists(),
+            "can_go_on": this.can_go_on_with_pictures,
+        }
 
     @staticmethod
     def _names(this: CatalogueImport) -> QuerySet[CatalogueImportName]:
@@ -399,6 +440,14 @@ class CatalogueImportPage(admin.ModelAdmin):
             (_("Applied"), this.applied, "success"),
             (_("Changed meanwhile"), this.partly, "warning"),
             (_("Failed"), this.failed, "danger"),
+            *(
+                [
+                    (_("Pictures added"), this.pictures_added, "success"),
+                    (_("Pictures that failed"), this.pictures_failed, "danger"),
+                ]
+                if this.pictures_total
+                else []
+            ),
         ]
 
     @staticmethod
@@ -412,6 +461,9 @@ class CatalogueImportPage(admin.ModelAdmin):
             "new": this.to_create,
             "changes": this.to_update,
             "removed": this.to_delete,
+            "pictures": this.pictures_failed
+            if this.applied_at is not None
+            else 0,
         }
         return {
             name: (SHOWN[name][1], count)
@@ -443,6 +495,11 @@ class CatalogueImportPage(admin.ModelAdmin):
         """What the page shows of *rows*; *is_over* once there is nothing to
         decide on any more."""
         rows = list(rows)
+        failed = defaultdict(list)
+        for picture in CatalogueImportPicture.objects.filter(
+            row__in=rows, state=CataloguePictureState.FAILED
+        ):
+            failed[picture.row_id].append(picture)
         products = {
             product.pk: product
             for product in Product.objects.filter(
@@ -481,6 +538,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                     }
                     for key, change in self._with_gross(row)
                 ],
+                "pictures": failed[row.pk] if is_over else [],
                 "problems": [
                     {
                         "column": self._heading(problem["column"]),

@@ -16,7 +16,7 @@ from decimal import ROUND_DOWN, ROUND_HALF_UP, Context, Decimal
 from typing import Any, NamedTuple
 
 from django.core.exceptions import ValidationError
-from django.db.models import F, Func, Q, Value
+from django.db.models import F, Func, Prefetch, Q, Value
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -35,6 +35,8 @@ from product.catalogue.changes import (
 from product.catalogue.checked import CLEAR, Checked
 from product.catalogue.columns import COLUMNS, price_with_vat
 from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
+from product.catalogue.pictures import IMAGES, Pictures
+from product.catalogue.pictures import KEYS as PICTURES
 from product.catalogue.reading import FORMULA_WITHOUT_RESULT
 from product.catalogue.related import (
     COLUMNS_OF_OTHERS,
@@ -49,6 +51,8 @@ from product.catalogue.relations import (
     TAGS,
 )
 from product.enum.catalogue import CatalogueNameKind
+from product.managers.image import ORDERED_IMAGES
+from product.models.image import ProductImage
 from product.models.product import Product
 from product.pricing import service as pricing
 from vat.models import Vat
@@ -63,6 +67,7 @@ READ = frozenset(
     {
         *FIELDS_OF_NEW,
         *COLUMNS_OF_OTHERS,
+        *PICTURES,
         GROSS,
         EXPORTED,
     }
@@ -139,8 +144,10 @@ class Checker:
         may_create: frozenset[CatalogueNameKind],
         publish_new: bool,
         from_another_store: bool,
+        pictures: Pictures,
     ) -> None:
         self._keys = keys
+        self.pictures = pictures
         self._rates = rates
         self._publish_new = publish_new
         self._language = store_language()
@@ -271,13 +278,20 @@ class Checker:
                 self.named[product.pk].append(row.number)
         return found
 
-    def _prefetch(self) -> Iterable[str]:
+    def _prefetch(self) -> Iterable[str | Prefetch]:
         if TAGS in self._keys:
             yield "tags"
         if ATTRIBUTES in self._keys:
             yield "product_attributes"
         if any(key in self._keys for key in HIGHLIGHTS):
             yield "highlights__translations"
+        if IMAGES in self._keys:
+            yield Prefetch(
+                "images",
+                ProductImage.objects.order_by(*ORDERED_IMAGES).prefetch_related(
+                    "translations"
+                ),
+            )
 
     def _named(
         self,
@@ -771,6 +785,7 @@ class Checker:
         self, row: Checked, product: Product | None, values: dict[str, Any]
     ) -> None:
         """Put on *row* what each column changes."""
+        self.pictures.read(row, product, values)
         related = {key: values.pop(key) for key in RELATED if key in values}
         self.related.highlights(row, product, values)
         group = {

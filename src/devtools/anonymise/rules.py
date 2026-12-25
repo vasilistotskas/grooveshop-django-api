@@ -560,6 +560,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "product.CatalogueImport": Delete(),
     "product.CatalogueImportRow": Delete(),
     "product.CatalogueImportName": Delete(),
+    "product.CatalogueImportPicture": Delete(),
     # A photo's file name can hold its person's name.
     "user.PhotoRemoval": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),

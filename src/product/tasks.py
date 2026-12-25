@@ -742,11 +742,11 @@ def check_catalogue_import(job_id: int) -> dict:
             catalogue_imports.check,
             goes_on_after=(catalogue_imports.NotItsTurn,),
         )
-    except catalogue_imports.NotItsTurn:
+    except catalogue_imports.NotItsTurn as later:
         dispatch_on_commit(
             check_catalogue_import,
             [job_id],
-            countdown=catalogue_imports.TURN_AGAIN_AFTER.total_seconds(),
+            countdown=later.again_after.total_seconds(),
         )
         checked = False
     return {"job_id": job_id, "checked": checked}
@@ -760,15 +760,26 @@ def check_catalogue_import(job_id: int) -> dict:
     retry_jitter=True,
 )
 def apply_catalogue_import(job_id: int) -> dict:
-    """Apply the next rows of an import a person approved, then queue the
-    rest."""
-    more = _import_step(
-        job_id,
-        catalogue_imports.apply_chunk,
-        # What was written stays, and ``resume_catalogue_imports`` queues the
-        # rest. A check would start over and take as long again.
-        goes_on_after=(SoftTimeLimitExceeded,),
-    )
+    """Apply the next rows of an import a person approved, or store its next
+    pictures, then queue the rest."""
+    try:
+        more = _import_step(
+            job_id,
+            catalogue_imports.apply_chunk,
+            # What was written stays, and ``resume_catalogue_imports`` queues
+            # the rest. A check would start over and take as long again.
+            goes_on_after=(
+                SoftTimeLimitExceeded,
+                catalogue_imports.NotItsTurn,
+            ),
+        )
+    except catalogue_imports.NotItsTurn as later:
+        dispatch_on_commit(
+            apply_catalogue_import,
+            [job_id],
+            countdown=later.again_after.total_seconds(),
+        )
+        return {"job_id": job_id, "more": True}
     if more:
         dispatch_on_commit(apply_catalogue_import, [job_id])
     return {"job_id": job_id, "more": more}

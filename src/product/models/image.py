@@ -14,6 +14,9 @@ from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.managers.image import ProductImageManager
 
+#: The formats a product image may be (contract names).
+PRODUCT_IMAGE_FORMATS = ("jpeg", "png", "webp", "avif", "svg")
+
 
 class ProductImage(
     ImageSizeModelMixin,

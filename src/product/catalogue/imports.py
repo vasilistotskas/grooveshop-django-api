@@ -45,6 +45,7 @@ from core.memory import at_most_more
 from meili.batching import collect_reindex
 from product.catalogue import (
     checking,
+    fetching,
     given_back,
     locks,
     making,
@@ -61,12 +62,15 @@ from product.catalogue.changes import (
 from product.catalogue.checked import Checked, Problem
 from product.catalogue.notices import (
     notices_of,
+    notices_of_pictures,
     other_store,
     refuse_useless,
 )
+from product.catalogue.pictures import KEYS as PICTURES
+from product.catalogue.pictures import Pictures
 from product.catalogue.reading import FileRefused
 from product.catalogue.relations import Known
-from product.catalogue.settling import settle
+from product.catalogue.settling import count_checked, settle
 from product.catalogue.undoing_names import take_names
 from product.enum.catalogue import (
     CatalogueJobError,
@@ -74,6 +78,7 @@ from product.enum.catalogue import (
     CatalogueJobStatus,
     CatalogueNameKind,
     CatalogueNameState,
+    CataloguePictureState,
     CatalogueRowAction,
     CatalogueRowState,
 )
@@ -82,6 +87,7 @@ from product.models.attribute_value import AttributeValue
 from product.models.brand import Brand
 from product.models.catalogue_import import (
     CatalogueImport,
+    CatalogueImportPicture,
     CatalogueImportRow,
     catalogue_report_name,
 )
@@ -134,7 +140,11 @@ NOTHING_TO_UNDO = _("This import can no longer be undone.")
 
 
 class NotItsTurn(Exception):
-    """Another file is being checked: ask again in ``TURN_AGAIN_AFTER``."""
+    """Another store has the turn, or gets it now: go on after a while."""
+
+    def __init__(self, again_after: timedelta) -> None:
+        super().__init__(again_after)
+        self.again_after = again_after
 
 
 BUSY = _(
@@ -154,11 +164,15 @@ def request_import(
     publish_new: bool,
     create_names: bool,
     create_structure: bool,
+    replace_pictures: bool,
+    refetch_pictures: bool,
 ) -> CatalogueJob:
     """A new import of *upload* for the staff member *user*, whose check the
     caller queues. *create_names* allows new brands, tags and attribute
     values, *create_structure* new categories and attributes, and
-    *publish_new* shows what is new in the store at once. Raises
+    *publish_new* shows what is new in the store at once. *replace_pictures*
+    puts the pictures of a row in the place of those its product has, and
+    *refetch_pictures* fetches also those it has already. Raises
     ``FileRefused`` and ``NotNow``."""
     upload.seek(0)
     file_format = reading.file_format(upload.read(8))
@@ -183,6 +197,8 @@ def request_import(
                 publish_new=publish_new,
                 create_names=create_names,
                 create_structure=create_structure,
+                replace_pictures=replace_pictures,
+                refetch_pictures=refetch_pictures,
             )
             job.file.save(upload.name or "catalogue", upload)
     except IntegrityError as error:
@@ -256,7 +272,7 @@ def check(job_id: int) -> bool:
                     return _check(job_id)
             except LockTaken:
                 if _wait(job_id):
-                    raise NotItsTurn from None
+                    raise NotItsTurn(TURN_AGAIN_AFTER) from None
                 return False
     except LockWaitRanOut:
         return False
@@ -385,6 +401,10 @@ def _read(this: CatalogueImport) -> None:
                 may_create=_may_create(this),
                 publish_new=this.publish_new,
                 from_another_store=other_store(table) is not None,
+                pictures=Pictures(
+                    replace=this.replace_pictures,
+                    refetch=this.refetch_pictures,
+                ),
             )
             total = 0
             for lines in _chunks(table.rows):
@@ -393,10 +413,20 @@ def _read(this: CatalogueImport) -> None:
                 _touch(job.pk, CatalogueJobStatus.RUNNING, done=total)
         if not total:
             raise FileRefused(_("The file has no products."))
+        most = settings.CATALOGUE_IMPORT_MAX_PICTURES
+        if checker.pictures.wanted > most:
+            raise FileRefused(
+                _(
+                    "The file has more than %(limit)d new pictures. Import it "
+                    "in parts."
+                )
+                % {"limit": most}
+            )
         settle(this, checker)
+        notices += notices_of_pictures(this)
         this.notices = notices
         this.rows_total = total
-        _count_checked(this)
+        count_checked(this)
         if this.with_errors:
             _touch(job.pk, CatalogueJobStatus.RUNNING)
             report = Path(folder) / "report.xlsx"
@@ -423,7 +453,7 @@ def _plan_undo(this: CatalogueImport) -> None:
     for total in undoing.plan(this):
         this.rows_total = total
         _touch(this.job_id, CatalogueJobStatus.RUNNING, done=total)
-    _count_checked(this)
+    count_checked(this)
     _to_review(this)
 
 
@@ -437,7 +467,7 @@ def _may_create(this: CatalogueImport) -> frozenset[CatalogueNameKind]:
 
 
 def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
-    CatalogueImportRow.objects.bulk_create(
+    rows = CatalogueImportRow.objects.bulk_create(
         CatalogueImportRow(
             catalogue_import=this,
             number=row.number,
@@ -451,26 +481,28 @@ def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
             sets_stock=row.sets_stock,
             with_vat=row.with_vat,
             by_number=row.by_number or None,
+            pictures_wait=bool(row.pictures),
         )
         for row in checked
     )
-
-
-def _count_checked(this: CatalogueImport) -> None:
-    warned = ~Q(problems=[]) & ~Q(action=CatalogueRowAction.ERROR)
-    counts = this.rows.aggregate(
-        to_create=Count("pk", filter=Q(action=CatalogueRowAction.CREATE)),
-        to_update=Count("pk", filter=Q(action=CatalogueRowAction.UPDATE)),
-        to_delete=Count("pk", filter=Q(action=CatalogueRowAction.DELETE)),
-        unchanged=Count("pk", filter=Q(action=CatalogueRowAction.UNCHANGED)),
-        with_errors=Count("pk", filter=Q(action=CatalogueRowAction.ERROR)),
-        with_warnings=Count("pk", filter=warned),
-        may_alert=Count(
-            "pk", filter=Q(action=CatalogueRowAction.UPDATE, may_alert=True)
-        ),
+    CatalogueImportPicture.objects.bulk_create(
+        CatalogueImportPicture(
+            catalogue_import=this,
+            row=row,
+            place=place,
+            address=picture.address,
+            alts=picture.alts,
+            image_id=picture.image_id,
+            why=picture.why,
+            state=CataloguePictureState.FAILED
+            if picture.why
+            else CataloguePictureState.WAITING
+            if picture.image_id is None
+            else CataloguePictureState.THERE,
+        )
+        for row, each in zip(rows, checked, strict=True)
+        for place, picture in enumerate(each.pictures, start=1)
     )
-    for name, count in counts.items():
-        setattr(this, name, count)
 
 
 # -- apply ----------------------------------------------------------------
@@ -537,11 +569,17 @@ def apply_chunk(job_id: int) -> bool:
     copy of the task at a time: what the job counts as done is queued for the
     search, and another copy cannot tell what this one still holds. Ends an
     import that needs more memory than one may take: it reads every name the
-    store has."""
+    store has.
+
+    Then the pictures. Raises ``NotItsTurn`` after each chunk of them, or when
+    another store has the turn: the task comes back."""
     try:
         with held_across_calls(
             f"catalogue-apply:{db.connection.schema_name}:{job_id}"
         ):
+            this = _with_pictures_next(job_id)
+            if this is not None:
+                return _pictures_chunk(this)
             try:
                 with at_most_more(settings.CATALOGUE_IMPORT_MAX_MEMORY_BYTES):
                     return _apply_chunk(job_id)
@@ -550,6 +588,45 @@ def apply_chunk(job_id: int) -> bool:
                 return False
     except LockWaitRanOut:
         return False
+
+
+def _with_pictures_next(job_id: int) -> CatalogueImport | None:
+    """The import, once only its pictures are left to do."""
+    this = (
+        CatalogueImport.objects.select_related("job")
+        .filter(job=job_id, job__status=CatalogueJobStatus.APPLYING)
+        .first()
+    )
+    if (
+        this is None
+        or this.is_undo
+        or this.names.all().waiting().exists()
+        or this.rows.all().waiting().exists()
+        or not fetching.pending(this)
+    ):
+        return None
+    return this
+
+
+def _pictures_chunk(this: CatalogueImport) -> bool:
+    if _index_what_was_cut(this):
+        _count_applied(this)
+        _touch(this.job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
+    try:
+        with (
+            held_if_free(fetching.TURN),
+            translation.override(this.job.language),
+        ):
+            if not fetching.go_on(this):
+                return False
+    except LockTaken:
+        locks.touch(this)
+        raise NotItsTurn(fetching.TURN_AGAIN_AFTER) from None
+    if fetching.pending(this):
+        locks.touch(this)
+        raise NotItsTurn(fetching.PAUSE)
+    _finish(this, CatalogueJobStatus.DONE)
+    return False
 
 
 def _apply_chunk(job_id: int) -> bool:
@@ -582,6 +659,10 @@ def _apply_chunk(job_id: int) -> bool:
     if this.rows.all().waiting().exists() or (
         this.is_undo and this.names.all().waiting().exists()
     ):
+        return _touch(job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
+    with translation.override(this.job.language):
+        fetching.leave_those_of_failed_rows(this)
+    if not this.is_undo and fetching.pending(this):
         return _touch(job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
     _finish(this, CatalogueJobStatus.DONE)
     return False
@@ -675,9 +756,15 @@ def _write_row(
     """Make the product or the changes of a row of a file, and return what
     became of it."""
     reason = undoing.import_reason(this.job_id)
+    # The pictures follow once every row is applied (``fetching``).
+    changes = {
+        key: change
+        for key, change in row.changes.items()
+        if key not in PICTURES
+    }
     if row.product_id is None:
         row.product_id = create_product(
-            {key: after for key, (_none, after) in row.changes.items()},
+            {key: after for key, (_none, after) in changes.items()},
             staff_id=this.applied_by_id,
             reason=reason,
             known=known,
@@ -685,7 +772,7 @@ def _write_row(
         return CatalogueRowState.APPLIED
     row.wrote, row.left, row.wrote_by_number = save_changes(
         row.product_id,
-        row.changes,
+        changes,
         beside=row.beside,
         staff_id=this.applied_by_id,
         reason=reason,
@@ -749,6 +836,7 @@ def _count_applied(this: CatalogueImport) -> None:
     for name, count in counts.items():
         setattr(this, name, count)
     this.save(update_fields=list(counts))
+    fetching.count(this)
 
 
 @transaction.atomic
@@ -760,6 +848,28 @@ def _finish(this: CatalogueImport, status: CatalogueJobStatus) -> bool:
     CatalogueJob.objects.filter(pk=this.job_id).update(done=this.gone_over)
     CatalogueImport.objects.filter(pk=this.pk).update(is_busy=False)
     return True
+
+
+@transaction.atomic
+def go_on_with_pictures(job_id: int) -> None:
+    """Let the pictures that failed, or that a stop left, be fetched; the
+    caller queues the first chunk. Raises ``NotNow``."""
+    this = CatalogueImport.objects.select_for_update().get(job=job_id)
+    if not this.can_go_on_with_pictures:
+        raise NotNow(_("There are no pictures to try again."))
+    try:
+        with transaction.atomic():
+            CatalogueImport.objects.filter(pk=this.pk).update(
+                is_busy=True, resumed=0
+            )
+    except IntegrityError as error:
+        raise NotNow(BUSY) from error
+    fetching.try_again(this)
+    CatalogueJob.objects.filter(pk=job_id).update(
+        status=CatalogueJobStatus.APPLYING,
+        error_code="",
+        updated_at=timezone.now(),
+    )
 
 
 def stop(job_id: int) -> None:

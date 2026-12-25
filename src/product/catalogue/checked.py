@@ -12,6 +12,7 @@ from django_stubs_ext import StrOrPromise
 
 from product.catalogue.cells import Stored
 from product.enum.catalogue import CatalogueRowAction
+lazy from product.catalogue.pictures import Picture
 
 #: What empties a field: an empty cell changes nothing.
 CLEAR = "#CLEAR"
@@ -51,6 +52,8 @@ class Checked:
     #: another name when the value is put back.
     by_number: dict[str, Stored] = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
+    #: The pictures it names, when they change something.
+    pictures: list[Picture] = field(default_factory=list)
     #: Whether the change can send a price-drop or back-in-stock alert.
     alerts: bool = False
     #: Whether it sets a stock without saying what it was at the export, so the

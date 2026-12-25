@@ -81,3 +81,12 @@ class CatalogueNameState(models.TextChoices):
     LEFT = "LEFT", _("Left as it was")
     # An undo's alone.
     REMOVED = "REMOVED", _("Removed")
+
+
+class CataloguePictureState(models.TextChoices):
+    """What became of a picture that a row names."""
+
+    WAITING = "WAITING", _("Waiting")
+    ADDED = "ADDED", _("Added")
+    THERE = "THERE", _("There already")
+    FAILED = "FAILED", _("Failed")

@@ -208,6 +208,12 @@ def _request(
     raise last_error
 
 
+def check_url(url: str) -> None:
+    """Refuse a URL that :func:`safe_fetch` would refuse for what is written
+    in it, without a lookup. Raises :class:`UnsafeUrlError`."""
+    _validate_url(url)
+
+
 def _validate_url(url: str) -> tuple[SplitResult, str]:
     """The parsed URL and its host name as ASCII (IDNA).
 

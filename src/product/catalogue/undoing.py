@@ -54,6 +54,8 @@ from product.catalogue.changes import (
 )
 from product.catalogue.checked import Problem
 from product.catalogue.columns import price_with_vat
+from product.catalogue.pictures import IMAGES
+from product.catalogue.pictures import KEYS as PICTURES
 from product.catalogue.relations import (
     ATTRIBUTES,
     TAGS,
@@ -64,6 +66,12 @@ from product.catalogue.undoing_names import (
     plan_names,
     source_of,
     texts_of,
+)
+from product.catalogue.undoing_pictures import (
+    PicturesBack,
+    added_by,
+    pictures_from_before,
+    put_pictures_back,
 )
 from product.catalogue.uses import in_use, used
 from product.enum.catalogue import (
@@ -84,6 +92,7 @@ from vat.models import Vat
 CHUNK = 500
 
 ACTIVE = "active"
+_OF_A_PICTURE = "product.productimage.product"
 #: Columns that no two products share.
 _UNIQUE = ("slug", "external_reference")
 #: The rule between them is ``Product.clean``'s.
@@ -128,6 +137,8 @@ class Back:
     values: dict[str, Any] = field(default_factory=dict)
     #: Why a column stays as it is.
     stays: dict[str, StrOrPromise] = field(default_factory=dict)
+    #: What happens to its pictures.
+    pictures: PicturesBack | None = None
     #: What there is to know of a column that does go back.
     told: dict[str, StrOrPromise] = field(default_factory=dict)
 
@@ -151,7 +162,15 @@ def values_from_before(
     are not turned off. *only* limits it to the columns a person was shown."""
     back = Back()
     specs = {**FIELDS, **known.relations}
-    keys = [key for key in source.wrote if only is None or key in only]
+    keys = [
+        key
+        for key in source.wrote
+        if key not in PICTURES and (only is None or key in only)
+    ]
+    if not PICTURES.isdisjoint(source.wrote) and (
+        only is None or IMAGES in only
+    ):
+        back.pictures = pictures_from_before(product, source)
     inverted: dict[str, tuple[Stored, Stored]] = {}
     for key in keys:
         if key == STOCK:
@@ -285,11 +304,13 @@ def _was_set_since(logs: Any) -> bool:
 # -- a product the import made ----------------------------------------------
 
 
-def why_not_removed(ids: Collection[int], job_id: int) -> dict[int, str]:
-    """Those of the products *ids*, made by the import *job_id*, that are not
+def why_not_removed(
+    ids: Collection[int], source: CatalogueImport
+) -> dict[int, str]:
+    """Those of the products *ids*, made by the import *source*, that are not
     to be removed, and why. A save by anyone else leaves a history row, and a
     stock that moved a log row."""
-    own = import_reason(job_id)
+    own = import_reason(source.job_id)
     edited = [
         *get_history_model_for_model(Product)
         .objects.filter(id__in=ids)
@@ -301,7 +322,14 @@ def why_not_removed(ids: Collection[int], job_id: int) -> dict[int, str]:
     ]
     return dict.fromkeys(
         edited, gettext("Someone changed it after the import.")
-    ) | {pk: in_use(what) for pk, what in used(Product, ids).items()}
+    ) | {
+        pk: in_use(what)
+        for pk, what in used(
+            Product,
+            ids,
+            but={_OF_A_PICTURE: Q(pk__in=added_by(source.pk))},
+        ).items()
+    }
 
 
 # -- the rows ----------------------------------------------------------------
@@ -361,7 +389,7 @@ def _planned(
         if row.action == CatalogueRowAction.CREATE
         and (product := products.get(row.product_id))
     ]
-    why = why_not_removed(made, source.job_id)
+    why = why_not_removed(made, source)
     turned_on = [
         row.product_id
         for row in chunk
@@ -417,6 +445,8 @@ def _plan_values(
             spec.stored(now_of(spec, product, value)),
             spec.stored(value),
         )
+    if back.pictures:
+        row.changes[IMAGES] = back.pictures.change()
     for key, text in (back.stays | back.told).items():
         _tell(row, key, text)
     if not row.changes:
@@ -467,7 +497,7 @@ def take_back(
     product = locked(row.product_id)
     with untold():
         if old.action == CatalogueRowAction.CREATE:
-            return _take_away(this, row, product, source.job_id, pages)
+            return _take_away(this, row, product, source, pages)
         if not row.changes.keys().isdisjoint((TAGS, ATTRIBUTES)):
             known.shared.follow([product])
         back = values_from_before(
@@ -483,6 +513,9 @@ def take_back(
         for key, text in back.stays.items():
             _tell(row, key, text)
         _save(this, product, back.values, known)
+        if back.pictures:
+            put_pictures_back(product, back.pictures)
+            row.wrote.append(IMAGES)
     return CatalogueRowState.PARTLY if row.left else CatalogueRowState.APPLIED
 
 
@@ -512,7 +545,7 @@ def _take_away(
     this: CatalogueImport,
     row: CatalogueImportRow,
     product: Product,
-    job_id: int,
+    source: CatalogueImport,
     pages: DocumentUses,
 ) -> CatalogueRowState:
     """Remove a product the import made, or hide it when that is what the row
@@ -524,10 +557,10 @@ def _take_away(
         _tell(row, "", ON_A_PAGE % {"pages": shown[product.pk]})
         return CatalogueRowState.PARTLY
     removes = row.action == CatalogueRowAction.DELETE
-    why = why_not_removed([product.pk], job_id).get(product.pk)
+    why = why_not_removed([product.pk], source).get(product.pk)
     if removes and not why:
         product.changed_by_id = this.applied_by_id
-        product._change_reason = reason_of(job_id)
+        product._change_reason = reason_of(source.job_id)
         # Not the soft delete, which keeps its code from the next import.
         models.Model.delete(product)
         return CatalogueRowState.APPLIED

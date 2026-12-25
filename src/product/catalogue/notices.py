@@ -2,21 +2,27 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import timedelta
 from typing import Any
+from urllib.parse import urlsplit
 
 from django import db
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
+from core.utils.rich_text_images import media_name
 from product.catalogue import checking, reading
 from product.catalogue.files import STORE_ID, STORE_NAME
 from product.catalogue.reading import FileRefused, Table
+from product.enum.catalogue import CataloguePictureState, CatalogueRowAction
 from product.models.catalogue_import import CatalogueImport
 
 #: The same file applied since is worth a word.
 SAME_FILE_WITHIN = timedelta(days=7)
+#: How many of the sites that pictures come from a page names.
+SITES_SHOWN = 10
 
 
 def other_store(table: Table) -> str | None:
@@ -103,3 +109,25 @@ def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
             )
         )
     return found
+
+
+def notices_of_pictures(this: CatalogueImport) -> list[dict[str, Any]]:
+    """Count the pictures to store, and say from where they are fetched."""
+    addresses = this.pictures.filter(
+        state=CataloguePictureState.WAITING, image_id=None
+    ).exclude(row__action=CatalogueRowAction.ERROR)
+    sites = Counter(
+        urlsplit(address).hostname
+        for address in addresses.values_list("address", flat=True).iterator()
+        if media_name(address) is None
+    )
+    this.pictures_total = addresses.count()
+    if not sites:
+        return []
+    shown = ", ".join(
+        f"{site} ({count})" for site, count in sites.most_common(SITES_SHOWN)
+    )
+    text = gettext("Pictures are fetched from: %(sites)s.") % {
+        "sites": f"{shown}, …" if len(sites) > SITES_SHOWN else shown
+    }
+    return [{"text": text, "serious": False}]

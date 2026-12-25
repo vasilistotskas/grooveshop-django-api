@@ -12,6 +12,8 @@
 <p>{% blocktrans %}The payment for gift card purchase {{ purchase_uuid }} ({{ amount }}) is being disputed.{% endblocktrans %}</p>
 {% if is_due %}<p>{% blocktrans %}The buyer still waits for a refund of {{ sum }}. Do not pay it now: their bank may return the same money. Answer the dispute in your payment provider's dashboard. If you win it, you get another email with what to pay.{% endblocktrans %}</p>{% elif not voided %}<p>{% trans "The card is on hold: it cannot be used to pay while the dispute is open. If you win, it works again. If you lose, it is voided." %}</p>{% endif %}
 {% if is_used and not voided %}<p>{% blocktrans %}{{ used }} was already spent from the card. If you lose the dispute, that money is lost.{% endblocktrans %}</p>{% endif %}
+{% elif reason == 'won_after_loss' %}
+<p>{% blocktrans %}You recorded the dispute of the payment for gift card purchase {{ purchase_uuid }} ({{ amount }}) as lost, but your payment provider reports that it closed in your favour, so the money is yours. The card stays voided: refund the buyer what was left on it, or issue them a new card.{% endblocktrans %}</p>
 {% elif reason == 'dispute_won' %}
 <p>{% blocktrans %}The dispute of the payment for gift card purchase {{ purchase_uuid }} ({{ amount }}) closed without taking the money from you. An earlier refund of {{ sum }} failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way, unless you have already paid them.{% endblocktrans %}</p>
 {% else %}

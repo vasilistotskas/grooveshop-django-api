@@ -69,6 +69,8 @@ class GiftCardReversalReason(StrEnum):
     DISPUTED = auto()
     #: A dispute was won; the amount is what the buyer is still to be paid.
     DISPUTE_WON = auto()
+    #: The provider won a dispute that staff had recorded as lost.
+    WON_AFTER_LOSS = auto()
     #: A refund of the amount failed.
     REFUND_FAILED = auto()
 
@@ -100,6 +102,8 @@ def _refused(log: EmailLog, reported: Status) -> None:
             delivery.record_refusal(log.uuid, delivery.Refusal.REFUSED)
         case Status.PROVIDER_SUPPRESSED:
             delivery.record_refusal(log.uuid, delivery.Refusal.SUPPRESSED)
+        case Status.FAILED:
+            delivery.record_failure(log.uuid)
 
 
 def _not_delivered(
@@ -110,7 +114,7 @@ def _not_delivered(
     return {
         "site": tenant_site_name(),
         "card": card,
-        "suppressed": alert.refusal is delivery.Refusal.SUPPRESSED,
+        "refusal": alert.refusal.value,
         "admin_url": get_tenant_api_base_url()
         + urls.reverse("admin:giftcard_giftcard_change", args=[card.pk]),
     }
@@ -271,6 +275,8 @@ def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
             headline = gettext("Gift card payment disputed")
         case GiftCardReversalReason.DISPUTE_WON:
             headline = gettext("Gift card dispute closed: pay the buyer")
+        case GiftCardReversalReason.WON_AFTER_LOSS:
+            headline = gettext("Gift card dispute won after all")
         case GiftCardReversalReason.LOST:
             headline = gettext(
                 "Gift card spent before its payment was reversed"

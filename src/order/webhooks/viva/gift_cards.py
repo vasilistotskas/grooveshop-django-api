@@ -1,14 +1,17 @@
 """Viva events for a gift card purchase, and a dispute raised on one."""
 
 import logging
+from datetime import datetime
 from decimal import Decimal
 
 from django.db import transaction
 from django.http import JsonResponse
 
+from giftcard import disputes
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCardPurchase
 from giftcard.services import GiftCardService
+from order.enum.dispute import DisputeReading
 from order.enum.status import (
     PaymentStatus,
 )
@@ -16,11 +19,9 @@ from order.models.viva_webhook_event import VivaWebhookEvent
 from order.payments import viva_settlement
 from order.payments.provider import provider_amount
 from order.payments.viva_status_ids import (
-    VIVA_DISPUTE_LOST_STATUS_ID,
-    VIVA_DISPUTE_OPEN_STATUS_IDS,
-    VIVA_DISPUTE_WON_STATUS_ID,
     VIVA_REFUND_CLAIMED_TRANSACTION_TYPE_IDS,
     VIVA_REFUND_TRANSACTION_TYPE_IDS,
+    dispute_reading,
 )
 from order.webhooks.viva.verification import (
     _verify_viva_reversal,
@@ -194,7 +195,7 @@ def _process_gift_card_purchase_event(
                     # A refund claim is the cardholder's bank taking the
                     # money back: the whole purchase, however much it
                     # names.
-                    outcome = GiftCardService.lose_dispute(
+                    outcome = disputes.lose_dispute(
                         purchase, purchase.provider_transaction_id
                     )
                 else:
@@ -323,26 +324,34 @@ def _viva_gift_card_purchase_for(order_code, sale_id: str):
     )
 
 
-def _follow_gift_card_dispute(purchase, raw_status: str, sale_id: str) -> str:
-    """What a dispute state of a gift-card purchase's sale does to the card.
+def _follow_gift_card_dispute(
+    purchase, raw_status: str, *, read_at: datetime
+) -> str:
+    """What the state of a gift-card purchase's sale does to its card. *read_at*
+    is the moment before Viva was asked, so that an answer older than what is
+    recorded changes nothing.
 
-    Opened: nothing is voided yet (the money is still the merchant's to
-    defend), staff are told. Lost: the payment is gone, so the card is
-    voided and what was spent is recorded. Won: what staff were told not to
-    pay meanwhile is asked for again. Any other status: nothing. Returns the ``VivaWebhookEvent`` outcome.
+    Opened: the card is put on hold, staff are told. Lost: the payment is gone,
+    so the card is voided and what was spent is recorded. Won: the card can pay
+    again. A sale that reads as finished or refunded while we hold it as
+    disputed is no longer disputed, so that counts as won. Anything else:
+    nothing. Returns the ``VivaWebhookEvent`` outcome.
     """
-
-    if raw_status in VIVA_DISPUTE_OPEN_STATUS_IDS:
-        told = GiftCardService.open_dispute(purchase, sale_id, read_now=True)
-        return (
-            VivaWebhookEvent.OUTCOME_PROCESSED
-            if told
-            else VivaWebhookEvent.OUTCOME_SKIPPED
-        )
-    if raw_status == VIVA_DISPUTE_LOST_STATUS_ID:
-        return GiftCardService.lose_dispute(purchase, sale_id)
-    if raw_status == VIVA_DISPUTE_WON_STATUS_ID and GiftCardService.win_dispute(
-        purchase, sale_id
-    ):
-        return VivaWebhookEvent.OUTCOME_PROCESSED
-    return VivaWebhookEvent.OUTCOME_SKIPPED
+    # Viva numbers no dispute: the sale names it, as we recorded it (an event
+    # can write the id in another letter case).
+    sale_id = purchase.provider_transaction_id
+    changed = False
+    match dispute_reading(raw_status):
+        case DisputeReading.OPEN:
+            changed = disputes.open_dispute(purchase, sale_id, read_at=read_at)
+        case DisputeReading.LOST:
+            return disputes.lose_dispute(purchase, sale_id)
+        case DisputeReading.WON:
+            changed = disputes.win_dispute(purchase, sale_id, read_at=read_at)
+        case DisputeReading.NONE if disputes.stands_open(purchase, sale_id):
+            changed = disputes.win_dispute(purchase, sale_id, read_at=read_at)
+    return (
+        VivaWebhookEvent.OUTCOME_PROCESSED
+        if changed
+        else VivaWebhookEvent.OUTCOME_SKIPPED
+    )

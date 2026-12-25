@@ -4,9 +4,9 @@
 
 - {% trans "Recipient Email" %}: {{ card.recipient_email }}
 - {% trans "Value" %}: {{ card.initial_value }}
-- {% trans "Reason" %}: {% if suppressed %}{% trans "The address is blocked: an earlier email to it was refused." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}
+- {% trans "Reason" %}: {% if refusal == 'suppressed' %}{% trans "The address is blocked: an earlier email to it was refused." %}{% elif refusal == 'rejected' %}{% trans "The email provider did not accept the email." %}{% elif refusal == 'failed' %}{% trans "The email provider could not send the email." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}
 
-{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if suppressed %} {% trans "If the address is right, it has to be unblocked first: contact support." %}{% endif %}
+{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if refusal != 'refused' %} {% trans "If the address is right, contact support." %}{% endif %}
 
 {% trans "Open it in the admin" %}: {{ admin_url }}
 

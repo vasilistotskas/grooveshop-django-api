@@ -26,6 +26,7 @@ from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from core.cache_backend import STRICT_CACHE_UNAVAILABLE_CODE
 from country.factories import CountryFactory
+from giftcard import disputes
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.services import GiftCardService
 from order.checkout.validation import CheckoutValidation
@@ -131,7 +132,7 @@ class TestOrderCreateErrorCodes(APITestCase):
         )
         purchase = GiftCardPurchaseFactory()
         card = GiftCardService.complete_purchase(purchase)
-        GiftCardService.open_dispute(purchase, "dp_1")
+        disputes.open_dispute(purchase, "dp_1")
 
         response = self._post(self._cart(stock=10), gift_card_codes=[card.code])
 

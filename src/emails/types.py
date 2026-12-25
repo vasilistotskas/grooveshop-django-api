@@ -138,8 +138,8 @@ class EmailType:
     #: type. Its one-click unsubscribe is then that type's.
     unsubscribes_from: str = ""
     #: Called with the log row and its new status (``BOUNCED``, a permanent
-    #: bounce, ``PROVIDER_SUPPRESSED``, an address on the provider's list, or
-    #: ``COMPLAINED``) when the provider reports one about a mail
+    #: bounce, ``PROVIDER_SUPPRESSED``, an address on the provider's list,
+    #: ``FAILED``, a mail it took and could not send, or ``COMPLAINED``) when the provider reports one about a mail
     #: of this type, in the event's transaction: what it means for the
     #: domain's own rows (a campaign's subscription ends).
     on_refusal: Callable[[EmailLog, Status], None] | None = None

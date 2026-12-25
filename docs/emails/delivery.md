@@ -268,11 +268,11 @@ There is no fallback between the two secrets, and a host with none answers
 | `email.suppressed` | `provider_suppressed` | `EmailSuppression` (provider, scope all) |
 | `suppression.removed` | (no row: the event is about an address) | the endpoint team's holds of that address made before it are deleted (see Store inboxes on the suppression list) |
 
-   A permanent bounce, a provider-suppressed address and a complaint are also
-   handed to the mail's type (`EmailType.on_refusal`), in the same transaction:
+   A permanent bounce, a provider-suppressed address, a failed mail and a
+   complaint are also handed to the mail's type (`EmailType.on_refusal`), in the same transaction:
    a campaign ends the subscription it was sent for on a bounce or a complaint
-   (`newsletter.outcomes`), and a gift card is not delivered after all on a
-   bounce or a suppressed address (`giftcard.delivery`).
+   (`newsletter.outcomes`), and a gift card is not delivered after all on any of
+   the first three (`giftcard.delivery`).
 
    The status only moves forward (`events.RANK`: sent, delayed, delivered,
    failed, bounced or suppressed, complained), because events arrive out of

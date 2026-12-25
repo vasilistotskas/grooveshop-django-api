@@ -440,9 +440,9 @@ class GiftCardService:
         return card
 
     @classmethod
-    def _reverse_purchase(cls, purchase) -> str:
+    def reverse_purchase(cls, purchase) -> str:
         """The provider took a purchase's payment back: refunds that reach
-        the purchase amount, or a dispute lost (:meth:`lose_dispute`).
+        the purchase amount, or a dispute lost (``giftcard.disputes``).
 
         Returns ``"processed"`` / ``"skipped"`` (the webhook's
         ``VivaWebhookEvent`` outcome vocabulary). A pending purchase is
@@ -510,7 +510,7 @@ class GiftCardService:
         """The provider's refunds of a purchase's payment now add up to
         *refunded*, of which *since* were made after its standing withdrawal
         statement was sent. The purchase row must be locked by the caller.
-        Returns the webhook's outcome, as :meth:`_reverse_purchase`.
+        Returns the webhook's outcome, as :meth:`reverse_purchase`.
 
         Reaching the price reverses the purchase; less than the price leaves
         the card the value the buyer still owns, and answers a withdrawal
@@ -528,7 +528,7 @@ class GiftCardService:
             statement.save(update_fields=["refunded_since", "updated_at"])
         if refunded >= purchase.amount.amount:
             purchase.save(update_fields=fields)
-            return cls._reverse_purchase(purchase)
+            return cls.reverse_purchase(purchase)
         if (
             statement is not None
             and purchase.status == GiftCardPurchaseStatus.CANCELED
@@ -566,7 +566,7 @@ class GiftCardService:
             failed,
             purchase.uuid,
         )
-        cls._send_reversal_alert(
+        cls.send_reversal_alert(
             purchase, GiftCardReversalReason.REFUND_FAILED, failed
         )
 
@@ -579,12 +579,12 @@ class GiftCardService:
             purchase.unrecovered_amount,
             purchase.amount,
         )
-        cls._send_reversal_alert(
+        cls.send_reversal_alert(
             purchase, GiftCardReversalReason.LOST, purchase.unrecovered_amount
         )
 
     @staticmethod
-    def _send_reversal_alert(
+    def send_reversal_alert(
         purchase, reason: GiftCardReversalReason, amount: Decimal
     ) -> None:
         try:
@@ -603,108 +603,6 @@ class GiftCardService:
                 reason,
                 purchase.uuid,
             )
-
-    # ── disputes ───────────────────────────────────────────────────
-    # Each is called with the purchase row locked.
-
-    @classmethod
-    def open_dispute(
-        cls, purchase, dispute_id: str, *, read_now: bool = False
-    ) -> bool:
-        """The payment of a purchase is in dispute: record it, which puts its
-        cards on hold (``GiftCard.is_on_hold``), and tell staff, once per
-        dispute. Nothing is voided yet: until the dispute is lost the money is
-        still the merchant's to defend.
-
-        The cards are locked after the hold is written, as order creation
-        locks them before it reads it: an order being placed with one is
-        waited for and counted as spent, and the next one finds the hold.
-
-        Returns whether staff were told: ``False`` for a dispute already
-        announced or closed (a redelivered or late event). *read_now*: the
-        provider was asked how the payment stands now, so a dispute it
-        reports open after a win is a new round of it.
-        """
-        reopened = (
-            read_now and purchase.dispute_status == GiftCardDisputeStatus.WON
-        )
-        if purchase.dispute_id == dispute_id and not reopened:
-            return False
-        purchase.dispute_id = dispute_id
-        if purchase.dispute_status not in {
-            GiftCardDisputeStatus.LOST,
-            GiftCardDisputeStatus.OPEN,
-        }:
-            purchase.dispute_status = GiftCardDisputeStatus.OPEN
-            purchase.disputed_at = timezone.now()
-        purchase.save(
-            update_fields=["dispute_id", "dispute_status", "disputed_at"]
-        )
-        GiftCardWithdrawalService.lock_cards(purchase)
-
-        logger.error(
-            "Payment for gift card purchase %s is DISPUTED", purchase.uuid
-        )
-        cls._send_reversal_alert(
-            purchase,
-            GiftCardReversalReason.DISPUTED,
-            GiftCardWithdrawalService.awaited(purchase),
-        )
-        return True
-
-    @classmethod
-    def lose_dispute(cls, purchase, dispute_id: str) -> str:
-        """A dispute of the payment was lost, or the buyer's bank claimed it
-        back: the payment is reversed for good. Returns the outcome of
-        :meth:`_reverse_purchase`."""
-        purchase.dispute_id = dispute_id
-        purchase.dispute_status = GiftCardDisputeStatus.LOST
-        purchase.save(update_fields=["dispute_id", "dispute_status"])
-        return cls._reverse_purchase(purchase)
-
-    @classmethod
-    def win_dispute(cls, purchase, dispute_id: str) -> bool:
-        """A dispute closed without taking the payment: its cards can pay
-        again, and what staff were told not to pay while it was open is asked
-        for again. Returns whether it was the dispute that stood open."""
-        if purchase.dispute_status == GiftCardDisputeStatus.LOST or (
-            purchase.dispute_id not in {"", dispute_id}
-        ):
-            return False
-        was_open = purchase.dispute_status == GiftCardDisputeStatus.OPEN
-        purchase.dispute_id = dispute_id
-        purchase.dispute_status = GiftCardDisputeStatus.WON
-        purchase.save(update_fields=["dispute_id", "dispute_status"])
-        if not was_open:
-            return False
-        cls._give_back_held_time(purchase)
-        awaited = GiftCardWithdrawalService.awaited(purchase)
-        if awaited > 0:
-            statement = GiftCardWithdrawalService.standing(purchase)
-            if statement is not None:
-                GiftCardWithdrawalService.ask_again(statement)
-            else:
-                cls._send_reversal_alert(
-                    purchase, GiftCardReversalReason.DISPUTE_WON, awaited
-                )
-        return True
-
-    @staticmethod
-    def _give_back_held_time(purchase: GiftCardPurchase) -> None:
-        """Move the expiry of the purchase's cards on by the time they were
-        on hold, when nobody could spend them. Not of one that had expired
-        before, nor for a dispute with no recorded start (opened by a release
-        that held nothing)."""
-        if purchase.disputed_at is None:
-            return
-        held = timezone.now() - purchase.disputed_at
-        for card in GiftCardWithdrawalService.lock_cards(purchase):
-            if (
-                card.expires_at is not None
-                and card.expires_at > purchase.disputed_at
-            ):
-                card.expires_at += held
-                card.save(update_fields=["expires_at"])
 
     # ── refunds ────────────────────────────────────────────────────
 
@@ -893,7 +791,7 @@ class GiftCardService:
 
         Nothing expires while gift cards are off, and the time they were
         off does not count (``sync_pause``). Nor does a card on hold: a win
-        moves its expiry on (:meth:`win_dispute`), a loss voids it.
+        moves its expiry on (``giftcard.disputes``), a loss voids it.
         """
         cls.sync_pause()
         if not cls.is_enabled():

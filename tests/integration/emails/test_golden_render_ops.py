@@ -34,10 +34,10 @@ from builder.models import BuilderScheduledPublish
 from builder.services import drafts
 from builder.storefront import clear_catalogue_cache
 from emails.send import send_email
+from giftcard import disputes
 from giftcard.emails import GiftCardReversal, GiftCardReversalReason
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
-from giftcard.services import GiftCardService
 from order.emails.ops import Overcharged, RefundFailed
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
@@ -343,7 +343,7 @@ class TestGiftCardAlerts:
     def test_disputed(self, language, purchase):
         mail.outbox.clear()
 
-        assert GiftCardService.open_dispute(purchase, "dp_1")
+        assert disputes.open_dispute(purchase, "dp_1")
 
         assert_sent("ops_gift_card_disputed", language)
 

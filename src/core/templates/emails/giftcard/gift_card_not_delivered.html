@@ -10,10 +10,10 @@
 <div class="email-card">
     <p><strong>{% trans "Recipient Email" %}:</strong> {{ card.recipient_email }}</p>
     <p><strong>{% trans "Value" %}:</strong> {{ card.initial_value }}</p>
-    <p><strong>{% trans "Reason" %}:</strong> {% if suppressed %}{% trans "The address is blocked: an earlier email to it was refused." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}</p>
+    <p><strong>{% trans "Reason" %}:</strong> {% if refusal == 'suppressed' %}{% trans "The address is blocked: an earlier email to it was refused." %}{% elif refusal == 'rejected' %}{% trans "The email provider did not accept the email." %}{% elif refusal == 'failed' %}{% trans "The email provider could not send the email." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}</p>
 </div>
 
-<p>{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if suppressed %} {% trans "If the address is right, it has to be unblocked first: contact support." %}{% endif %}</p>
+<p>{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if refusal != 'refused' %} {% trans "If the address is right, contact support." %}{% endif %}</p>
 
 <div class="text-center mt-3 mb-3">
     <a href="{{ admin_url }}" class="email-button">{% trans "Open it in the admin" %}</a>

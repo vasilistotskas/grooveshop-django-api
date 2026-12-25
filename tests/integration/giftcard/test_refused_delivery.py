@@ -26,7 +26,7 @@ from giftcard.tasks import (
     deliver_scheduled_gift_cards,
 )
 from tests.utils.admin_forms import submit_change_page
-from tests.utils.emails import fails_for
+from tests.utils.emails import fails_for, resend_answered
 from tests.utils.gift_card_story import STORE
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -228,6 +228,49 @@ def test_an_event_that_is_no_refusal_changes_nothing(kind, data):
     assert card.delivered_at is not None
 
 
+def test_a_mail_the_provider_could_not_send_goes_out_with_the_next_sweep():
+    """Its quota for one: no refusal of the address, however often."""
+    card = _paid()
+
+    for day in range(1, 5):
+        _sweep()
+        assert _sent_to(FRIEND) == day
+        _report("email.failed", failed={"reason": "reached_daily_quota"})
+        assert (_refusals(card), card.delivered_at) == (0, None)
+    _sweep(2)
+
+    assert _sent_to(FRIEND) == 5
+    assert card.delivered_at is None
+    card.refresh_from_db()
+    assert card.delivered_at is not None
+    assert _alerts() == []
+
+
+def test_staff_are_told_of_their_own_card_the_provider_could_not_send():
+    """No sweep sends it again."""
+    card = GiftCardFactory(recipient_email=FRIEND, source=GiftCardSource.ADMIN)
+    _resend(card)
+
+    _report("email.failed", failed={"reason": "reached_daily_quota"})
+
+    [alert] = _alerts()
+    assert "The email provider could not send the email." in alert.body
+    assert _refusals(card) == 0
+
+
+def test_a_mail_the_provider_does_not_accept_is_counted_and_told():
+    card = _paid()
+
+    with fails_for(FRIEND, resend_answered(422), times=ALWAYS):
+        _sweep(5)
+
+    assert _attempts() == 3
+    [alert] = _alerts()
+    assert "The email provider did not accept the email." in alert.body
+    assert "contact support" in alert.body
+    assert _refusals(card) == 3
+
+
 def test_a_bounce_that_beats_the_sends_own_answer_is_kept():
     card = _paid()
 
@@ -333,8 +376,10 @@ def test_a_card_staff_sent_themselves_is_told_at_the_first_refusal():
         _refused(450),
         smtplib.SMTPDataError(554, b"rejected"),
         ConnectionRefusedError(),
+        resend_answered(403),
+        resend_answered(500),
     ],
-    ids=["try later", "the message refused", "server down"],
+    ids=["try later", "the message refused", "server down", "key", "outage"],
 )
 def test_what_is_not_the_addresss_fault_is_not_counted(error):
     card = _paid()

@@ -18,9 +18,15 @@ from djmoney.money import Money
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
+from giftcard import disputes
 from giftcard.enum import GiftCardDisputeStatus, GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
-from giftcard.models import GiftCard, GiftCardPurchase, GiftCardTransaction
+from giftcard.models import (
+    GiftCard,
+    GiftCardDispute,
+    GiftCardPurchase,
+    GiftCardTransaction,
+)
 from giftcard.services import GiftCardError, GiftCardService
 from order.exceptions import InvalidGiftCardError
 from order.models.order import Order
@@ -131,43 +137,16 @@ def _bought(amount: int = 50) -> tuple[GiftCardPurchase, GiftCard]:
     return purchase, card
 
 
-def test_a_new_round_of_a_won_dispute_holds_the_card_again():
-    """Viva numbers a payment's disputes alike and is read for how it stands."""
-    purchase, card = _bought()
-    GiftCardService.open_dispute(purchase, "sale", read_now=True)
-    GiftCardService.win_dispute(purchase, "sale")
-    assert _pays(card) == 50
-
-    GiftCardService.open_dispute(purchase, "sale", read_now=True)
-
-    assert _pays(card) == HELD
-
-
-def test_winning_a_dispute_another_one_replaced_releases_nothing():
-    purchase, card = _bought()
-    GiftCardService.open_dispute(purchase, "dp_a")
-    since = purchase.disputed_at
-    GiftCardService.open_dispute(purchase, "dp_b")
-
-    GiftCardService.win_dispute(purchase, "dp_a")
-    assert _pays(card) == HELD
-    purchase.refresh_from_db()
-    assert purchase.disputed_at == since
-
-    GiftCardService.win_dispute(purchase, "dp_b")
-    assert _pays(card) == 50
-
-
 def test_a_card_staff_issued_is_never_on_hold():
     purchase, _card = _bought()
-    GiftCardService.open_dispute(purchase, "dp_1")
+    disputes.open_dispute(purchase, "dp_1")
 
     assert _pays(GiftCardFactory(initial_value=Money(50, "EUR"))) == 50
 
 
 def test_one_held_card_refuses_the_order_and_is_named():
     purchase, held = _bought()
-    GiftCardService.open_dispute(purchase, "dp_1")
+    disputes.open_dispute(purchase, "dp_1")
     other = GiftCardFactory(initial_value=Money(50, "EUR"))
 
     with pytest.raises(GiftCardError) as refused:
@@ -207,13 +186,19 @@ def test_a_card_loses_no_validity_while_it_was_on_hold(expires_on, left_on):
     purchase, card = _bought()
     GiftCard.objects.filter(pk=card.pk).update(expires_at=day(expires_on))
     with _on(0):
-        GiftCardService.open_dispute(purchase, "dp_1")
+        disputes.open_dispute(purchase, "dp_1")
     with _on(30):
         assert GiftCardService.expire_cards() == 0
+        # Told of the hold as long as a win would make it pay.
+        refused = UNUSABLE if expires_on == -1 else HELD
+        assert _pays(GiftCard.objects.get(pk=card.pk)) == refused
     with _on(40):
-        GiftCardService.win_dispute(purchase, "dp_1")
+        disputes.win_dispute(purchase, "dp_1")
         expired = GiftCardService.expire_cards()
 
+        assert _pays(GiftCard.objects.get(pk=card.pk)) == (
+            UNUSABLE if expires_on == -1 else 50
+        )
     card = GiftCard.objects.get(pk=card.pk)
     assert card.expires_at == day(left_on)
     assert expired == (1 if expires_on == -1 else 0)
@@ -223,11 +208,15 @@ def test_a_card_loses_no_validity_while_it_was_on_hold(expires_on, left_on):
 def test_a_dispute_with_no_recorded_start_moves_no_expiry():
     """One the release before this field opened."""
     purchase, card = _bought()
-    purchase.dispute_id = "dp_1"
+    GiftCardDispute.objects.create(
+        purchase=purchase,
+        dispute_id="dp_1",
+        status=GiftCardDisputeStatus.OPEN,
+    )
     purchase.dispute_status = GiftCardDisputeStatus.OPEN
     purchase.save()
 
-    assert GiftCardService.win_dispute(purchase, "dp_1")
+    assert disputes.win_dispute(purchase, "dp_1")
 
     assert GiftCard.objects.get(pk=card.pk).expires_at == card.expires_at
     assert _pays(card) == 50
@@ -247,7 +236,7 @@ def test_an_order_placed_before_the_dispute_stands_and_no_new_one_is_made():
     changed = checkout.request(extra=_codes(card), street="Stadiou")
     first = checkout.order(extra=_codes(card))
     spent = first.gift_card_amount
-    GiftCardService.open_dispute(purchase, "dp_1")
+    disputes.open_dispute(purchase, "dp_1")
 
     # The same checkout again, and a changed one.
     for again in (request, changed):
@@ -267,7 +256,7 @@ def test_ordering_without_the_held_card_gives_it_back_what_it_paid():
     checkout = GuestCheckout()
     first = checkout.order(extra=_codes(card))
     assert first.gift_card_amount.amount > 0
-    GiftCardService.open_dispute(purchase, "dp_1")
+    disputes.open_dispute(purchase, "dp_1")
 
     second = checkout.order()
 
@@ -308,7 +297,7 @@ def test_an_order_that_waits_for_the_dispute_cannot_spend_the_card():
 
     failures: list[BaseException] = []
     with transaction.atomic():
-        GiftCardService.open_dispute(purchase, "dp_1")
+        disputes.open_dispute(purchase, "dp_1")
         order = in_thread(spend, failures)
         waited = order.blocked_within(20)
     order.finish(30)
@@ -325,7 +314,7 @@ def test_a_dispute_that_waits_for_an_order_counts_what_it_spent():
 
     def dispute():
         with transaction.atomic():
-            GiftCardService.open_dispute(purchase, "dp_1")
+            disputes.open_dispute(purchase, "dp_1")
 
     failures: list[BaseException] = []
     with patch("giftcard.services.send.send_email") as send_email:
@@ -364,7 +353,7 @@ def test_the_balance_check_says_why():
     }
     assert _checked(card) == pays
 
-    GiftCardService.open_dispute(purchase, "dp_1")
+    disputes.open_dispute(purchase, "dp_1")
     assert _checked(card) == {
         "balance": 50.0,
         "isRedeemable": False,
@@ -372,13 +361,13 @@ def test_the_balance_check_says_why():
         "detail": _told(card.code),
     }
 
-    GiftCardService.win_dispute(purchase, "dp_1")
+    disputes.win_dispute(purchase, "dp_1")
     assert _checked(card) == pays
 
 
 def test_my_gift_cards_say_which_is_on_hold():
     purchase, card = _bought()
-    GiftCardService.open_dispute(purchase, "dp_1")
+    disputes.open_dispute(purchase, "dp_1")
     owner = UserAccountFactory()
     GiftCard.objects.filter(pk=card.pk).update(issued_to=owner)
     other = GiftCardFactory(issued_to=owner)

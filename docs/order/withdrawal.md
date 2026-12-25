@@ -297,8 +297,10 @@ staff removed and what expired was never spent, so neither is lost.
 
 ### A dispute
 
-The purchase records its dispute (`dispute_id`) and where it stands
-(`dispute_status`: open, lost, won). A refund can fail because the payment is
+Each dispute of the payment has a row (`GiftCardDispute`: its id at the
+provider, open, lost or won, when, and who closed it). The purchase's
+`dispute_status` sums them up: lost once one is, else open while one is, else
+won. `src/giftcard/disputes.py` writes both and nothing else does. A refund can fail because the payment is
 disputed (Stripe's `charge_for_pending_refund_disputed`), and paying the buyer
 again would then pay twice, so:
 
@@ -311,8 +313,8 @@ again would then pay twice, so:
 - **Lost:** the buyer has the money from their bank. The payment is reversed
   for good: a refund that fails later brings nothing back, and its alert says
   not to pay it again.
-- **Won,** or closed without a loss: the cards can pay again, and what is still
-  owed is asked for again.
+- **Won,** or closed without a loss: once no other dispute of the payment is
+  open, the cards can pay again, and what is still owed is asked for again.
 
 **On hold** (`GiftCard.is_on_hold`: the purchase's `dispute_status` is open, no
 flag of its own) means that nothing new is taken from the card, because what is
@@ -320,8 +322,10 @@ spent from it is the store's loss if the dispute is lost:
 
 - The quote and order creation refuse its code with `gift_card_on_hold` and a
   sentence that says why (`GiftCardService.refusal`). The whole request is
-  refused, as for any card that cannot pay. A blocked, expired or empty card is
-  `gift_card_not_redeemable`, disputed or not: a win would not make it pay.
+  refused, as for any card that cannot pay. A blocked or empty card, and one
+  that had expired before the hold, is `gift_card_not_redeemable`, disputed or
+  not: a win would not make it pay. One whose date passes during the hold is
+  still on hold (`GiftCard.is_expired` judges it as of the hold's start).
 - `POST /api/v1/giftcard/check` answers `isRedeemable: false` with the balance,
   that `reason` and the sentence as `detail` (both only when the card cannot
   pay). "My gift cards" says `onHold`. The card's admin page and list say so
@@ -334,13 +338,44 @@ spent from it is the store's loss if the dispute is lost:
 - An order already placed with the card stands, its payment link too. The same
   checkout sent again is refused while it names the card. Value that comes back
   from an order is on hold with the rest.
-- The card does not expire meanwhile (`expire_cards` leaves it), and a win moves
-  its expiry on by the time since `GiftCardPurchase.disputed_at`. Not when it
-  had expired before the dispute, nor for a dispute opened by a release that
-  did not record the time. A stretch in which gift cards were switched off too,
+- The card does not expire meanwhile (`expire_cards` leaves it), and the end of
+  the hold moves its expiry on by the time since `GiftCardPurchase.disputed_at`,
+  its start: two disputes that overlap are one hold. Not when it had expired
+  before, nor for a hold that a release before `giftcard 0016` began, which did
+  not record the time. A stretch in which gift cards were switched off too,
   or a withdrawal statement stood that was then rejected, counts for both, in
   the card's favour.
 - A card staff issued has no payment, so it is never on hold.
+
+**What ends a hold**
+
+- The provider's report: Stripe's `charge.dispute.closed`, or a Viva event after
+  which the sale reads `MW` or `ML`. A Viva sale that reads finished or refunded
+  (`F`, `R`) while we hold it as disputed is not disputed any more, so that
+  counts as won; a suspected dispute (`MS`) or any other status changes
+  nothing. Viva's answer is judged by when it was asked: one older than the
+  dispute it would close, or than the closing it would undo, changes nothing.
+- Staff, when that report never comes: "Close the dispute" on the purchase's
+  admin page, for whoever may refund an order (`order.change_order`) and only
+  while a dispute is open. It names one dispute, asks for the outcome and a
+  reason, and has the same effects as the report. It asks the provider first
+  and shows the answer:
+
+| The provider says | Staff record a win | Staff record a loss |
+|---|---|---|
+| open | recorded | recorded |
+| lost | refused | recorded |
+| closed without a loss | recorded | refused |
+| no dispute | recorded | refused |
+| could not be read | recorded | recorded |
+
+  The dispute keeps who, why and what the provider said; the admin history of
+  the purchase and of its cards says it too, without the reason, which can name
+  the buyer and is cleared with their data. What the provider reports later
+  still counts: a loss voids the card. A win of a dispute staff recorded as lost
+  leaves the card voided, and the store is told once to settle it with the
+  buyer. A Viva sale that still reads as disputed does not bring back a hold
+  that staff ended while it read so; it does after any other answer.
 
 | Events, from a new card of 50 | Card | It pays | Lost |
 |---|---|---|---|
@@ -355,6 +390,16 @@ spent from it is the store's loss if the dispute is lost:
 | dispute opened, statement | 50 | nothing: blocked | 0 |
 | dispute opened, statement, reject | 50 | nothing: on hold | 0 |
 | dispute opened, dispute won, the late notice of its opening | 50 | 50 | 0 |
+| dispute A opened, B opened, B won | 50 | nothing: on hold | 0 |
+| ..., A won | 50 | 50 | 0 |
+| dispute A opened, B opened, B lost, A won | 0 | nothing: voided | 0 |
+| dispute A opened, A won, B opened, the late notice of A's opening, B won | 50 | 50 | 0 |
+| dispute opened, no report, staff record a win | 50 | 50 | 0 |
+| spend 30, dispute opened, no report, staff record a loss | 0 | nothing: voided | 30 |
+| ..., the provider reports a win | 0 | nothing: voided | 30 |
+| dispute opened (Viva), the sale reads finished or refunded | 50 | 50 | 0 |
+| dispute opened, the card's date passes | 50 | nothing: on hold | 0 |
+| ..., dispute won | 50 | 50, its date moved on by the hold | 0 |
 
 Each row below starts from a new card of 50 and follows the events in order.
 "Back" is what the two columns "already refunded" hold together. The lookup
@@ -448,10 +493,32 @@ failed", "dispute", "loss" and "pay" are the payment alert
 | A full refund fails and no statement stands | The purchase stays cancelled and its card voided; the store's alert says the buyer must be paid. |
 | Staff pay the buyer by hand after such a failure, and a dispute is then won | Nothing records that payment, because only a statement can be marked refunded, so the store's alert asks for the money again "unless you have already paid them". |
 | A refund made before the statement succeeds after it (Stripe's `requires_action`) | It counts as made before the statement. The statement closes if nothing is owed any more. |
-| Two disputes of one payment | The latest one announced is followed. A loss of either is final; a win of the other changes nothing. |
+| Two disputes of one payment | Each is followed on its own. The card pays again when none is open; a loss of either is final, and a win of the other then changes nothing. |
 | A dispute's notices arrive out of order | A dispute that has closed is not opened again by its late first notice (Stripe). Viva numbers a payment's disputes alike and is read for how the payment stands now, so there a new round after a win opens again. |
 | Gift cards switched off in the store | Still available: the right does not depend on the switch. `GET /settings/public` answers `withdrawalTakesGiftCards`, true while cards are on or the store has a paid gift card purchase, so the storefront keeps asking. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
+
+**Once, after the rollout that applies `giftcard 0017`.** That migration gives
+each recorded dispute its row. A pod of the release before it can still open one
+between the migration and its own exit, which leaves the purchase open with no
+row: the provider's report still closes it, but staff have none to close. List
+them in `manage.py shell` once the old pods are gone; it reads only:
+
+```python
+from django_tenants.utils import schema_context
+from giftcard.models import GiftCardPurchase
+from tenant.models import Tenant
+
+for store in Tenant.objects.stores():
+    with schema_context(store.schema_name):
+        for purchase in GiftCardPurchase.objects.filter(
+            dispute_status="OPEN"
+        ).exclude(disputes__status="OPEN"):
+            print(store.schema_name, purchase.pk, purchase.provider_code)
+```
+
+Look each one up at the payment provider and create its `GiftCardDispute`
+(`dispute_id`, `status="OPEN"`).
 
 **Once, after the rollout that applies `giftcard 0014`.** That migration marks
 the purchases a dispute had cancelled as lost. A pod of the release before it

@@ -2,6 +2,7 @@ import logging
 import smtplib
 from datetime import timedelta
 
+import requests
 from django.db import connection
 from django.utils import timezone
 
@@ -12,6 +13,7 @@ from core.retry import (
     MAIL_TRANSIENT_ERRORS,
     TRANSIENT_ERRORS,
     is_recipient_refused,
+    is_unprocessable,
 )
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
@@ -79,6 +81,11 @@ def _deliver(gift_card_id: int) -> dict:
             raise
         delivery.record_refusal(ref, delivery.Refusal.REFUSED)
         return {"status": "skipped", "reason": "refused"}
+    except requests.HTTPError as error:
+        if not is_unprocessable(error):
+            raise
+        delivery.record_refusal(ref, delivery.Refusal.REJECTED)
+        return {"status": "skipped", "reason": "rejected"}
     if not was_sent(deliveries):
         status = deliveries[0].status
         if status is Status.SKIPPED_SUPPRESSED:
@@ -286,11 +293,11 @@ def credit_refund_to_gift_cards(self, order_id: int) -> dict:
 def send_gift_card_not_delivered_email(
     self, gift_card_id: int, refusal: str
 ) -> bool:
-    """Tell the store's staff that a card's address refuses its email.
-    Nothing to tell once they corrected it or sent the card again."""
+    """Tell the store's staff that a card's email does not arrive. Nothing to
+    tell once they corrected the address or sent the card again."""
     card = (
         GiftCard.objects.select_related("purchase")
-        .filter(pk=gift_card_id, delivery_refusals__gt=0)
+        .filter(pk=gift_card_id, delivery_refused_at__isnull=False)
         .exclude(recipient_email="")
         .first()
     )

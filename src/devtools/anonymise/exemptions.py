@@ -331,7 +331,7 @@ KEPT_COLUMNS: dict[str, str] = {
     **_exempt(
         "the payment provider's name or its own id of a payment",
         "djstripe.Account.id",
-        "giftcard.GiftCardPurchase.dispute_id",
+        "giftcard.GiftCardDispute.dispute_id",
         "giftcard.GiftCardPurchase.payment_id",
         "giftcard.GiftCardPurchase.provider_code",
         "giftcard.GiftCardPurchase.provider_transaction_id",

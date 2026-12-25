@@ -65,17 +65,25 @@ def _complain(recipient) -> None:
     _reported(recipient, "email.complained")
 
 
-def test_an_address_on_the_providers_list_ends_no_subscription(topic, sender):
-    """Its hold keeps mail from it; nobody complained and nothing bounced."""
+@pytest.mark.parametrize(
+    ("kind", "data"),
+    [
+        (
+            "email.suppressed",
+            {"suppressed": {"type": "OnAccountSuppressionList"}},
+        ),
+        ("email.failed", {"failed": {"reason": "reached_daily_quota"}}),
+    ],
+)
+def test_a_report_that_is_no_bounce_ends_no_subscription(
+    topic, sender, kind, data
+):
+    """Nobody complained and nothing bounced."""
     subscription = subscriber(topic, ADA)
     campaign = started(topic, sender)
     [recipient] = _sent(campaign)
 
-    _reported(
-        recipient,
-        "email.suppressed",
-        suppressed={"type": "OnAccountSuppressionList"},
-    )
+    _reported(recipient, kind, **data)
 
     recipient.refresh_from_db()
     subscription.refresh_from_db()

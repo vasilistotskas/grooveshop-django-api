@@ -41,6 +41,8 @@ class ProductHighlight(TranslatableModel, TimeStampMixinModel, SortableModel):
     )
 
     objects: ProductHighlightManager = ProductHighlightManager()
+    #: The text in the current language, a translated field.
+    text: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Product Highlight")

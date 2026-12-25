@@ -13,7 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from openpyxl import load_workbook
 
 from product.catalogue import imports
@@ -222,7 +222,7 @@ class TestThePreview:
         assert queries(2) == queries(7)
 
     def test_a_refused_file_says_why(self, as_admin, owner):
-        this = uploaded(owner, csv_file(["sku", "brand"], ["mug", "Acme"]))
+        this = uploaded(owner, csv_file(["sku", "images"], ["mug", "a.jpg"]))
 
         assert "The file has no column that can be imported yet." in text(
             as_admin.get(page(this))
@@ -240,8 +240,16 @@ class TestThePreview:
                 "heading": "Price without VAT",
                 "before": "10.00",
                 "after": "24.00",
+                "is_new": False,
+                "stock_today": None,
             },
-            {"heading": "Price with VAT", "before": "12.40", "after": "29.76"},
+            {
+                "heading": "Price with VAT",
+                "before": "12.40",
+                "after": "29.76",
+                "is_new": False,
+                "stock_today": None,
+            },
         ]
 
     def test_it_says_that_no_button_takes_it_back(self, as_admin, owner, mug):
@@ -252,6 +260,126 @@ class TestThePreview:
         before_apply = shown.split(page(this, "apply"))[0]
         assert "No button takes an import back." in before_apply
         assert "An earlier price that was shown crossed out" in before_apply
+
+
+class TestAStockWithoutTheOneAtTheExport:
+    """The number of an old export goes over every sale since."""
+
+    WARNING = (
+        "The stock of 2 products will be set to the number in the file, "
+        "whatever was sold since the file was made. With the column "
+        "stock_exported, as in an exported file, a stock you leave as it was "
+        "keeps those sales. One you change is still set to your number."
+    )
+
+    @pytest.fixture
+    def three(self, mug) -> Product:
+        for sku in ("cup", "jug"):
+            ProductFactory(sku=sku, stock=8, num_images=0)
+        return mug
+
+    def file(self, owner, *lines) -> CatalogueImport:
+        return uploaded(
+            owner, csv_file(["sku", "stock", "stock_exported"], *lines)
+        )
+
+    def test_it_is_said_before_apply_with_the_stock_of_today(
+        self, as_admin, owner, three
+    ):
+        this = self.file(
+            owner, ["mug", 20, ""], ["cup", 20, ""], ["jug", 20, 8]
+        )
+        # Sold after the check.
+        Product.objects.filter(pk=three.pk).update(stock=7)
+
+        shown = text(as_admin.get(page(this)))
+
+        before_apply = shown.split(page(this, "apply"))[0]
+        assert self.WARNING in before_apply
+        red = '<div class="text-red-700 dark:text-red-400">Stock today: '
+        assert shown.count("Stock today:") == 3
+        assert shown.count(f"{red}7</div>") == 1
+        assert shown.count(f"{red}8</div>") == 1
+        assert shown.count("<div>Stock today: 8</div>") == 1
+        assert this.with_errors == 0
+
+    def test_one_product(self, as_admin, owner, three):
+        shown = text(as_admin.get(page(self.file(owner, ["mug", 20, ""]))))
+
+        assert "The stock of 1 product will be set to the number" in shown
+
+    def test_in_greek(self, owner, three):
+        this = self.file(owner, ["mug", 20, ""], ["cup", 20, ""])
+
+        with translation.override("el"):
+            shown = text(client_of(owner).get(page(this)))
+
+        assert (
+            "Το απόθεμα 2 προϊόντων θα γίνει ο αριθμός του αρχείου, ό,τι κι "
+            "αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο. Με τη στήλη "
+            "stock_exported, όπως σε ένα αρχείο εξαγωγής, όποιο απόθεμα "
+            "αφήσετε όπως ήταν κρατά αυτές τις πωλήσεις. Όποιο αλλάξετε "
+            "γίνεται και πάλι ο αριθμός που γράψατε."
+        ) in shown
+        assert "Απόθεμα σήμερα: 8" in shown
+
+    def test_a_file_that_says_it_shows_the_stock_of_today_alone(
+        self, as_admin, owner, three
+    ):
+        this = self.file(owner, ["mug", 20, 8], ["cup", 8, 8])
+
+        shown = text(as_admin.get(page(this)))
+
+        assert "whatever was sold" not in shown
+        # Not of the one the file leaves as it was.
+        assert shown.count("Stock today:") == 1
+
+    @pytest.mark.parametrize(
+        ("column", "cells"),
+        [
+            ("price", ("abc", "abc", 9)),
+            # Known only once the whole file was read.
+            ("external_reference", ("R-1", "R-1", "R-2")),
+        ],
+    )
+    def test_not_for_a_row_with_an_error(
+        self, as_admin, owner, three, column, cells
+    ):
+        this = uploaded(
+            owner,
+            csv_file(
+                ["sku", "stock", column],
+                ["mug", 20, cells[0]],
+                ["cup", 20, cells[1]],
+                # One to apply, or the page offers no Apply.
+                ["jug", "", cells[2]],
+            ),
+        )
+
+        shown = text(as_admin.get(page(this)))
+
+        assert (this.with_errors, this.to_update) == (2, 1)
+        assert page(this, "apply") in shown
+        assert "whatever was sold" not in shown
+        assert "Stock today:" not in shown
+
+    def test_not_once_it_was_applied(self, as_admin, owner, three):
+        this = apply_all(self.file(owner, ["mug", 20, ""]), owner)
+
+        shown = text(as_admin.get(page(this)))
+
+        assert "whatever was sold" not in shown
+        assert "Stock today:" not in shown
+        three.refresh_from_db()
+        assert three.stock == 20
+
+    def test_the_upload_page_says_they_go_together(self, as_admin):
+        assert (
+            "Keep the columns stock and stock_exported together, or leave out "
+            "both. A stock you leave as it was keeps the sales since the "
+            "export. One you change is set to your number, whatever was sold "
+            "since."
+        ) in text(as_admin.get(upload_page()))
 
 
 class TestWhatIsOfferedOnceApplied:
@@ -324,7 +452,7 @@ class TestWhatIsOfferedOnceApplied:
         imports.stop(this.job_id)
 
         assert self.names(as_admin, this) == {"report", "not_applied"}
-        assert "1 product was not changed, or not in full." in text(
+        assert "1 product was not created or changed, or not in full." in text(
             as_admin.get(page(this))
         )
 
@@ -382,7 +510,14 @@ class TestTheButtons:
         sheet = load_workbook(content)["Products"]
         assert [list(row) for row in sheet.iter_rows(values_only=True)] == [
             ["problem", "sku", "mpn"],
-            ["sku: No product has this SKU.", "nope", "M"],
+            [
+                (
+                    "sku: No product has this code. To create one, fill in "
+                    "its name_el, price, vat too."
+                ),
+                "nope",
+                "M",
+            ],
         ]
 
     def test_the_corrected_report_can_be_uploaded(self, owner, this):

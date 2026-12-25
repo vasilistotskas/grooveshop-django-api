@@ -481,6 +481,8 @@ class TestTheCatalogue:
             },
             {"templatesAnchorFirst": ["home"]},
             {"templatesAnchorFirst": "contact"},
+            {"templateAccepts": {"contcat": ["columns"]}},
+            {"templateAccepts": None},
             *(
                 {
                     "blocks": [
@@ -501,6 +503,8 @@ class TestTheCatalogue:
             "two on a page",
             "first on a page without one",
             "a list that is none",
+            "sections listed for a page it does not have",
+            "no list of sections",
             "a feature switches it off",
             "a block inside another",
             "not placed on its page",

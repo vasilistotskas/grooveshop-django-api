@@ -215,8 +215,10 @@ The catalogue says which:
   the message above them whatever the stored order, so no order is refused.
 
 A catalogue that contradicts this (two anchors on one page, a default without
-it, a page without an anchor in `templatesAnchorFirst`) is refused when it is
-read. The keys are optional. Without `anchorOf` no page has an anchor and
+it, a page without an anchor in `templatesAnchorFirst`, a page in
+`templateAccepts` that is not in `templates`) is refused when it is read.
+`templateAccepts` is required, `{}` when no page is listed; the other keys are
+optional. Without `anchorOf` no page has an anchor and
 nothing below applies. Without `templatesAnchorFirst` (a storefront from before
 it) no anchor is added to a page that has
 sections: a guess would move them to the other side of it. A restore or a
@@ -329,8 +331,9 @@ would therefore be refused at publish, and a release written before a block took
 dependency rows for them. `manage.py persist_block_upgrades --tenant <schema>`
 (or `--all-tenants`; `--dry-run` does it all and rolls it back) writes the
 upgrades into every stored draft and version, each validated against the
-store's catalogue, then rebuilds the current release's reference index. One
-document that does not pass stops its store with nothing written; a feature
+store's catalogue, then rebuilds the current release's reference index; a run
+that rewrote a version does so in a new release of the same versions, which
+serves the upgraded pages at once. One document that does not pass stops its store with nothing written; a feature
 switched off does not count against a document here,
 but one the platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has

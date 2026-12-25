@@ -25,6 +25,7 @@ a string to fail a refresh over.
 
 from __future__ import annotations
 
+import copy
 import re
 import unicodedata
 from collections import Counter
@@ -37,7 +38,7 @@ import phonenumbers
 from django.conf import settings
 from django.db import connection
 
-from core.utils.redaction import phone_spans
+from core.utils.redaction import phone_spans, with_plain_spaces
 from devtools.anonymise.redaction import EMAIL_RE
 
 _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
@@ -53,6 +54,9 @@ _SCANNED_TYPES = (
     "uuid",
     "ARRAY",
 )
+_JSON_TYPES = frozenset({"json", "jsonb"})
+#: A backslash with what it escapes, so an escaped backslash is read whole.
+_JSON_ESCAPE_RE = re.compile(r"\\(.)")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{5,}")
 #: A UUID, also one glued to a prefix (``offline_<uuid>``) or written
 #: without its dashes.
@@ -82,6 +86,7 @@ def national_numbers(text: str) -> set[str]:
     """The national numbers ``text`` can be read as, parsed in each served
     region, so ``+30 69…`` and ``69…`` are one number and so are
     ``+357 99 123456``, ``99123456`` and ``35799123456``."""
+    text = with_plain_spaces(text)
     found: set[str] = set()
     for region in settings.PHONENUMBER_SERVED_REGIONS:
         try:
@@ -161,13 +166,7 @@ class Canaries:
         One missed that way is still searched for, so it can only refuse a
         run, never hide a leak.
         """
-        rest = Canaries(
-            emails=set(self.emails),
-            phones=set(self.phones),
-            ips=set(self.ips),
-            names=set(self.names),
-            tokens=set(self.tokens),
-        )
+        rest = copy.deepcopy(self)
         endings = {phone[-_MIN_PHONE_DIGITS:] for phone in self.phones}
         for value in values:
             rest.emails -= {m.casefold() for m in EMAIL_RE.findall(value)}
@@ -281,6 +280,19 @@ def _columns(schema: str) -> dict[str, list[tuple[str, str]]]:
     return columns
 
 
+def _readable(value: str, data_type: str) -> str:
+    """A column's text as a person reads it.
+
+    JSON writes a line break or a tab as a backslash and a letter, and that
+    letter would join the word after it: ``\\nmaria@…`` is no address of maria.
+    """
+    if data_type not in _JSON_TYPES:
+        return value
+    return _JSON_ESCAPE_RE.sub(
+        lambda match: " " if match[1] in "bfnrt" else match[0], value
+    )
+
+
 def scan_schema(schema: str, canaries: Canaries) -> Counter[str]:
     """Search every scanned column of ``schema``; ``{where: hits}``."""
     results: Counter[str] = Counter()
@@ -292,10 +304,13 @@ def scan_schema(schema: str, canaries: Canaries) -> Counter[str]:
             cursor.execute(sql)
             while rows := cursor.fetchmany(_CHUNK):
                 for row in rows:
-                    for (column, _), value in zip(columns, row, strict=True):
+                    for (column, data_type), value in zip(
+                        columns, row, strict=True
+                    ):
                         if not value:
                             continue
-                        for kind, count in _hits(value, canaries).items():
+                        text = _readable(value, data_type)
+                        for kind, count in _hits(text, canaries).items():
                             results[f"{schema}.{table}.{column} ({kind})"] += (
                                 count
                             )

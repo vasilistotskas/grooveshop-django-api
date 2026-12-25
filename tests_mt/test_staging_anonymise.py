@@ -31,6 +31,7 @@ from django_tenants.utils import (
 from extra_settings.models import Setting
 from knox.models import AuthToken
 
+from builder.models import BuilderDocument
 from cart.factories.cart import CartFactory
 from cart.models import Cart
 from contact.models import Contact, Feedback
@@ -326,6 +327,27 @@ def test_a_value_no_rule_covers_fails_the_run_and_rolls_it_back(
 
     with tenant_context(tenant):
         assert UserAccount.objects.filter(email=leaked).exists()
+
+
+def test_a_leak_after_a_line_break_in_a_json_column_fails_the_run(
+    seeded, staging
+):
+    tenant, _ = seeded
+    leaked = _canaries("a")
+    with tenant_context(tenant):
+        BuilderDocument.objects.create(
+            key="anonymise-lines",
+            draft={
+                "text": f"call\n{PHONE_TAIL[:3]}\n{PHONE_TAIL[3:]}"
+                f"\n{leaked['email']}\n{leaked['name']}"
+            },
+        )
+
+    with pytest.raises(CommandError) as refused:
+        call_command("staging_anonymise")
+
+    for kind in ("email", "name", "phone"):
+        assert f"builderdocument.draft ({kind}) x1" in str(refused.value)
 
 
 def test_the_run_outlasts_the_sessions_time_limits(

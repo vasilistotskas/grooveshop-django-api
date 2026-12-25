@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import phonenumbers
@@ -347,6 +348,56 @@ def test_only_a_value_that_can_hold_a_replaced_phone_is_parsed(monkeypatch):
 
     assert set(parsed) == {"99-12.34 56", "tel. 99-12.34 56"}
     assert rest.phones == {"6912345678"}
+
+
+def test_a_kept_phone_the_digit_check_cannot_read_is_still_searched_for():
+    """Written in Arabic digits: it may refuse a run, never hide a leak."""
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+
+    rest = canaries.without({"٦٩١٢٣٤٥٦٧٨"})
+
+    assert rest.phones == {"6912345678"}
+
+
+def test_a_kept_phone_split_by_a_line_break_is_not_searched_for():
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+
+    assert not canaries.without({"tel\n691\n2345678"})
+
+
+@pytest.mark.parametrize("line_break", ["\n", "\r\n", "\t"])
+@pytest.mark.parametrize("data_type", ["text", "jsonb"])
+def test_the_scan_reads_across_and_after_a_line_break(
+    line_break: str, data_type: str
+):
+    canaries = scan.Canaries()
+    canaries.add_phone("+30 691 234 5678")
+    canaries.add_email("maria@real.example")
+    canaries.add_name("Μαρία", "Παπαδοπούλου")
+    text = line_break.join(
+        (
+            "call",
+            "691",
+            "2345678",
+            "maria@real.example",
+            "Μαρία",
+            "Παπαδοπούλου",
+        )
+    )
+    if data_type == "jsonb":
+        text = json.dumps({"note": text}, ensure_ascii=False)
+
+    assert scan._hits(scan._readable(text, data_type), canaries) == {
+        "phone": 1,
+        "email": 1,
+        "name": 1,
+    }
+
+
+def test_an_escaped_backslash_in_json_is_no_line_break():
+    assert scan._readable(r'"C:\\new\nline"', "jsonb") == r'"C:\\new line"'
 
 
 def test_a_three_word_name_is_found_by_its_adjacent_pair():

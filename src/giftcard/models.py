@@ -32,6 +32,7 @@ from giftcard.enum import (
     GiftCardTransactionKind,
     GiftCardWithdrawalStatus,
 )
+from giftcard.managers import GiftCardManager
 from order.enum.withdrawal import OrderWithdrawalRefundedBy
 from tenant.staff_actors import StaffActor
 
@@ -276,6 +277,8 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
         on_delete=models.SET_NULL,
         verbose_name=_("Purchase"),
     )
+
+    objects: GiftCardManager = GiftCardManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card")

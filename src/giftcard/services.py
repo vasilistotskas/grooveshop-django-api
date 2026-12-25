@@ -497,7 +497,7 @@ class GiftCardService:
 
         purchase_id = purchase.pk
         dispatch_on_commit(tasks.send_gift_card_purchase_receipt, [purchase_id])
-        if not purchase.deliver_at or purchase.deliver_at <= timezone.now():
+        if GiftCard.objects.due_for_delivery().filter(pk=card.pk).exists():
             dispatch_on_commit(tasks.deliver_gift_card_email, [card.id])
         return card
 

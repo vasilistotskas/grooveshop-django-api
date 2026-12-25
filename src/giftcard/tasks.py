@@ -83,7 +83,10 @@ def _deliver(gift_card_id: int) -> dict:
     retry_jitter=True,
 )
 def deliver_scheduled_gift_cards(self) -> dict:
-    """Daily sweep: send cards whose ``deliver_at`` has arrived.
+    """Daily sweep: send every card its recipient should have by now
+    (``GiftCardQuerySet.due_for_delivery``): the delivery date arrived, or
+    an earlier attempt sent nothing (gift cards were off, the mail failed,
+    its task was lost).
 
     Paused while gift cards are off: the recipient could not redeem the
     card, so it goes out on the first sweep after they are back on.
@@ -92,13 +95,8 @@ def deliver_scheduled_gift_cards(self) -> dict:
     if not GiftCardService.is_enabled():
         return {"status": "skipped", "reason": "gift cards off"}
 
-    due = GiftCard.objects.filter(
-        delivered_at__isnull=True,
-        deliver_at__isnull=False,
-        deliver_at__lte=timezone.now(),
-    ).exclude(recipient_email="")
     sent = 0
-    for card in due:
+    for card in GiftCard.objects.due_for_delivery():
         # .delay(), never .apply(): the eager path does NOT carry the
         # ``_schema_name`` header that ``TenantTask`` stamps, so the
         # delivery would run against the public schema — where the

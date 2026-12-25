@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: staff
+feature: gift_cards
+el:
+  title: Κάθε πληρωμένη δωροκάρτα φτάνει στον παραλήπτη της
+  body: Αν μια δωροκάρτα πληρώθηκε ενώ οι δωροκάρτες ήταν κλειστές, ή αν απέτυχε η αποστολή του email της, δεν στελνόταν ποτέ ξανά. Τώρα το κατάστημα ξαναδοκιμάζει κάθε πρωί, όσο οι δωροκάρτες είναι ανοιχτές, μέχρι να σταλεί.
+en:
+  title: Every paid gift card reaches its recipient
+  body: A gift card paid for while gift cards were off, or whose email failed to send, was never sent again. The store now tries again every morning, while gift cards are on, until it is sent.

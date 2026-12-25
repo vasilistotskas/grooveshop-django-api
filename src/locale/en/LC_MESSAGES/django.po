@@ -184,6 +184,10 @@ msgid "%(count)d more were sold than there were before the import, so the stock 
 msgstr "%(count)d more were sold than there were before the import, so the stock becomes 0."
 
 #, python-format
+msgid "%(count)d new pictures have no text (image_alt). It is what a screen reader reads."
+msgstr "%(count)d new pictures have no text (image_alt). It is what a screen reader reads."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d order was left out: it has no ad click ID."
@@ -472,6 +476,12 @@ msgstr[0] "%(counter)s payout row for the COD payment date %(date)s could not be
 msgstr[1] "%(counter)s payout rows for the COD payment date %(date)s could not be tied to an order:"
 
 #, python-format
+msgid "%(counter)s picture is fetched after the products."
+msgid_plural "%(counter)s pictures are fetched after the products."
+msgstr[0] "%(counter)s picture is fetched after the products."
+msgstr[1] "%(counter)s pictures are fetched after the products."
+
+#, python-format
 msgid "%(counter)s product drops in price or is back in stock: customers who asked to hear of it get an email."
 msgid_plural "%(counter)s products drop in price or are back in stock: customers who asked to hear of it get an email."
 msgstr[0] "%(counter)s product drops in price or is back in stock: customers who asked to hear of it get an email."
@@ -547,6 +557,10 @@ msgstr "%(document)s (not published)"
 #, python-format
 msgid "%(document)s (scheduled)"
 msgstr "%(document)s (scheduled)"
+
+#, python-format
+msgid "%(done)s of %(total)s pictures"
+msgstr "%(done)s of %(total)s pictures"
 
 #, python-format
 msgid "%(done)s of %(total)s products"
@@ -2062,6 +2076,9 @@ msgstr "Add tracking information to an existing order"
 msgid "Add tracking information to an order"
 msgstr "Add tracking information to an order"
 
+msgid "Added"
+msgstr "Added"
+
 msgid "Additional Data"
 msgstr "Additional Data"
 
@@ -2302,6 +2319,9 @@ msgstr "Alt Text"
 
 msgid "Alt text"
 msgstr "Alt text"
+
+msgid "Alt text from before"
+msgstr "Alt text from before"
 
 msgid "Alt text is an object of language to text."
 msgstr "Alt text is an object of language to text."
@@ -2670,6 +2690,10 @@ msgstr "At locker"
 #, python-format
 msgid "At most %(count)s files."
 msgstr "At most %(count)s files."
+
+#, python-format
+msgid "At most %(limit)d new pictures fit in a row."
+msgstr "At most %(limit)d new pictures fit in a row."
 
 #, python-format
 msgid "At most %(limit)s blocks fit here."
@@ -4077,8 +4101,8 @@ msgstr "Change in quantity (positive for increment, negative for decrement)"
 msgid "Change my password"
 msgstr "Change my password"
 
-msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations and tags. First you see what the file would do. Nothing changes until you apply it."
-msgstr "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations and tags. First you see what the file would do. Nothing changes until you apply it."
+msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
+msgstr "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
 
 msgid "Change the username for a specific user."
 msgstr "Change the username for a specific user."
@@ -6654,6 +6678,9 @@ msgstr "Feeds the learning loop. Leave impression_id out of an impression: the r
 
 msgid "Fees"
 msgstr "Fees"
+
+msgid "Fetch the pictures again"
+msgstr "Fetch the pictures again"
 
 msgid "Fetched at"
 msgstr "Fetched at"
@@ -9798,6 +9825,9 @@ msgstr "Its payment is not recorded as received: %(status)s."
 msgid "Its payment is received."
 msgstr "Its payment is received."
 
+msgid "Its row could not be applied."
+msgstr "Its row could not be applied."
+
 msgid "Its subscribers receive the campaign."
 msgstr "Its subscribers receive the campaign."
 
@@ -11746,10 +11776,6 @@ msgstr "Not for a withdrawal statement"
 msgid "Not found."
 msgstr "Not found."
 
-#, python-format
-msgid "Not imported yet: %(columns)s."
-msgstr "Not imported yet: %(columns)s."
-
 msgid "Not in Use"
 msgstr "Not in Use"
 
@@ -12048,6 +12074,9 @@ msgstr "One held voucher request is being sent to ACS. The others follow once AC
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "One of the files is no longer available. Please re-attach it."
+
+msgid "One of the pictures has no address."
+msgstr "One of the pictures has no address."
 
 msgid "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
 msgstr "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
@@ -12833,6 +12862,9 @@ msgstr "Otherwise a row that names one your store does not have is an error."
 msgid "Otherwise new products and categories stay hidden until you show them."
 msgstr "Otherwise new products and categories stay hidden until you show them."
 
+msgid "Otherwise the pictures of the file are added to those a product has. The old ones go only after all the new ones of the product are stored."
+msgstr "Otherwise the pictures of the file are added to those a product has. The old ones go only after all the new ones of the product are stored."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Our own unused voucher that ACS would not delete"
 
@@ -13545,6 +13577,42 @@ msgstr "Pickup-point logo"
 
 msgid "PickupList_No returned by ACS_Issue_Pickup_List."
 msgstr "PickupList_No returned by ACS_Issue_Pickup_List."
+
+#, python-format
+msgid "Picture %(place)d: %(why)s"
+msgstr "Picture %(place)d: %(why)s"
+
+#, python-format
+msgid "Picture %(place)s"
+msgstr "Picture %(place)s"
+
+msgid "Picture of a catalogue import"
+msgstr "Picture of a catalogue import"
+
+msgid "Pictures"
+msgstr "Pictures"
+
+msgid "Pictures added"
+msgstr "Pictures added"
+
+#, python-format
+msgid "Pictures are fetched from: %(sites)s."
+msgstr "Pictures are fetched from: %(sites)s."
+
+msgid "Pictures are named by their web addresses in the column images, with | between them. The first is the main one."
+msgstr "Pictures are named by their web addresses in the column images, with | between them. The first is the main one."
+
+msgid "Pictures from before"
+msgstr "Pictures from before"
+
+msgid "Pictures of a catalogue import"
+msgstr "Pictures of a catalogue import"
+
+msgid "Pictures that failed"
+msgstr "Pictures that failed"
+
+msgid "Pictures to do"
+msgstr "Pictures to do"
 
 msgid "Pinterest URL"
 msgstr "Pinterest URL"
@@ -15296,6 +15364,9 @@ msgstr "Reorder categories"
 msgid "Reorder the items from a past order"
 msgstr "Reorder the items from a past order"
 
+msgid "Replace the pictures of a product"
+msgstr "Replace the pictures of a product"
+
 msgid "Replace with a portal voucher"
 msgstr "Replace with a portal voucher"
 
@@ -16927,6 +16998,9 @@ msgstr "Size"
 msgid "Size (bytes)"
 msgstr "Size (bytes)"
 
+msgid "Size of the pictures (bytes)"
+msgstr "Size of the pictures (bytes)"
+
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Skip products that already carry a product-level markdown (discount percent > 0)"
 
@@ -17047,6 +17121,9 @@ msgstr "Some of the store's pages show YouTube videos, through YouTube API Servi
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 
+msgid "Some pictures did not come. The reason is beside each product."
+msgstr "Some pictures did not come. The reason is beside each product."
+
 msgid "Some rows have errors. Correct them, or choose to skip them."
 msgstr "Some rows have errors. Correct them, or choose to skip them."
 
@@ -17096,6 +17173,9 @@ msgstr "Something went wrong and the undo ended. What it changed before stays. F
 
 msgid "Something went wrong while the file was written."
 msgstr "Something went wrong while the file was written."
+
+msgid "Something went wrong with this picture."
+msgstr "Something went wrong with this picture."
 
 msgid "Something went wrong with this product."
 msgstr "Something went wrong with this product."
@@ -18293,6 +18373,13 @@ msgstr "The acknowledgement the law requires of a customer's withdrawal from an 
 msgid "The address a guest agreed to be reminded at."
 msgstr "The address a guest agreed to be reminded at."
 
+#, python-format
+msgid "The address answered %(status)d."
+msgstr "The address answered %(status)d."
+
+msgid "The address did not answer. Try again later."
+msgstr "The address did not answer. Try again later."
+
 msgid "The address has a '%' that is not part of a valid code."
 msgstr "The address has a '%' that is not part of a valid code."
 
@@ -18303,8 +18390,14 @@ msgstr "The address is blocked: an earlier email to it was refused."
 msgid "The address is longer than %(limit)d characters."
 msgstr "The address is longer than %(limit)d characters."
 
+msgid "The address leads from one to another without an end."
+msgstr "The address leads from one to another without an end."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
+
+msgid "The address took too long to answer."
+msgstr "The address took too long to answer."
 
 msgid "The addresses of the pictures, with | between them, main first."
 msgstr "The addresses of the pictures, with | between them, main first."
@@ -18767,6 +18860,10 @@ msgid "The file has more than %(limit)d columns."
 msgstr "The file has more than %(limit)d columns."
 
 #, python-format
+msgid "The file has more than %(limit)d new pictures. Import it in parts."
+msgstr "The file has more than %(limit)d new pictures. Import it in parts."
+
+#, python-format
 msgid "The file has more than %(limit)d products. Upload it in parts."
 msgstr "The file has more than %(limit)d products. Upload it in parts."
 
@@ -18792,6 +18889,10 @@ msgstr "The file is being read: %(done)s rows so far. No product changes."
 
 msgid "The file is empty."
 msgstr "The file is empty."
+
+#, python-format
+msgid "The file is larger than %(limit)d MB."
+msgstr "The file is larger than %(limit)d MB."
 
 #, python-format
 msgid "The file is larger than %(limit)s MB."
@@ -19242,6 +19343,9 @@ msgstr "The object to tag does not exist."
 msgid "The official European Union notice of the legal guarantee is attached to this email."
 msgstr "The official European Union notice of the legal guarantee is attached to this email."
 
+msgid "The old pictures of a product go once all its new ones are stored."
+msgstr "The old pictures of a product go once all its new ones are stored."
+
 #, python-format
 msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
 msgstr "The online feature asks for purchase number %(number)s and the email address of this receipt."
@@ -19440,6 +19544,13 @@ msgstr "The person refused marketing email where the store took this address: at
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "The pickup point cannot be checked right now. Try again in a moment."
 
+msgid "The picture is too large to be worked on."
+msgstr "The picture is too large to be worked on."
+
+#, python-format
+msgid "The pictures of one import are together at most %(limit)d MB."
+msgstr "The pictures of one import are together at most %(limit)d MB."
+
 msgid "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
 msgstr "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
 
@@ -19549,6 +19660,9 @@ msgstr "The product was deleted after the check."
 msgid "The product was deleted after the import."
 msgstr "The product was deleted after the import."
 
+msgid "The product was deleted."
+msgstr "The product was deleted."
+
 msgid "The product was returned or not delivered"
 msgstr "The product was returned or not delivered"
 
@@ -19598,6 +19712,9 @@ msgstr "The products after promotions, plus shipping and the pay-way fee."
 
 msgid "The products and quantities in your cart, when you were last at the checkout and which reminder was last sent to you. If you shop without an account, also your email address, the language of the page and the proof of your consent: the sentence you agreed to, the date and time, your IP address and the identification of your browser (user agent)."
 msgstr "The products and quantities in your cart, when you were last at the checkout and which reminder was last sent to you. If you shop without an account, also your email address, the language of the page and the proof of your consent: the sentence you agreed to, the date and time, your IP address and the identification of your browser (user agent)."
+
+msgid "The products are done, and now their pictures come. You can leave this page. One store fetches pictures at a time, so it can wait for its turn."
+msgstr "The products are done, and now their pictures come. You can leave this page. One store fetches pictures at a time, so it can wait for its turn."
 
 #, python-format
 msgid "The products of \"%(name)s\" are in different groups now: %(groups)s. Write the number of the one they should share in each of these rows."
@@ -19784,6 +19901,9 @@ msgstr "The row has no SKU and no external reference."
 
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "The run is recorded as a failure. Fix the component, then check the next scheduled run."
+
+msgid "The same address is there twice."
+msgstr "The same address is there twice."
 
 #, python-format
 msgid "The same file was applied already, as %(import)s."
@@ -20213,6 +20333,12 @@ msgstr "There already"
 msgid "There are more ids than a list may name."
 msgstr "There are more ids than a list may name."
 
+msgid "There are more texts than pictures. Keep the column images beside this one."
+msgstr "There are more texts than pictures. Keep the column images beside this one."
+
+msgid "There are no pictures to try again."
+msgstr "There are no pictures to try again."
+
 msgid "There are no products to export."
 msgstr "There are no products to export."
 
@@ -20227,6 +20353,9 @@ msgstr "There is no automated platform billing rail yet. Merchants pay the platf
 
 msgid "There is no pending refund of this order to retry."
 msgstr "There is no pending refund of this order to retry."
+
+msgid "There is no picture at this address."
+msgstr "There is no picture at this address."
 
 msgid "There is no saved subject and body in this language."
 msgstr "There is no saved subject and body in this language."
@@ -20327,6 +20456,9 @@ msgstr "This Week"
 
 msgid "This action is temporarily unavailable. Try again shortly."
 msgstr "This action is temporarily unavailable. Try again shortly."
+
+msgid "This address cannot be opened."
+msgstr "This address cannot be opened."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "This address has unsubscribed from these emails, so the alert could not be delivered."
@@ -20484,6 +20616,9 @@ msgstr "This is longer than an Excel cell can hold. Change it on the product's p
 
 msgid "This is not a number."
 msgstr "This is not a number."
+
+msgid "This is not a web address."
+msgstr "This is not a web address."
 
 msgid "This is not an Excel (XLSX) or a CSV file."
 msgstr "This is not an Excel (XLSX) or a CSV file."
@@ -21133,6 +21268,9 @@ msgstr "Trial"
 msgid "Trials"
 msgstr "Trials"
 
+msgid "Tries"
+msgstr "Tries"
+
 msgid "Trigger"
 msgstr "Trigger"
 
@@ -21174,6 +21312,9 @@ msgstr "True when the pay way has a fee and the cart reached its free-above thre
 
 msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
 msgstr "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
+
+msgid "Try the missing pictures again"
+msgstr "Try the missing pictures again"
 
 msgid "Try using a different email address."
 msgstr "Try using a different email address."
@@ -22539,6 +22680,9 @@ msgstr "When ACS was last asked about this shipment."
 msgid "When YouTube last answered about the video."
 msgstr "When YouTube last answered about the video."
 
+msgid "When a picture was changed at its address. Otherwise one that a product has from the same address is not fetched."
+msgstr "When a picture was changed at its address. Otherwise one that a product has from the same address is not fetched."
+
 msgid "When a text was last read that embeds the video."
 msgstr "When a text was last read that embeds the video."
 
@@ -22853,6 +22997,9 @@ msgstr "Why it could not be released: [{path, code, message}]"
 
 msgid "Why it did not start"
 msgstr "Why it did not start"
+
+msgid "Why it failed"
+msgstr "Why it failed"
 
 msgid "Why it is paused"
 msgstr "Why it is paused"
@@ -24972,6 +25119,10 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr "No product has this external reference."
 
 #, python-format
+#~ msgid "Not imported yet: %(columns)s."
+#~ msgstr "Not imported yet: %(columns)s."
+
+#, python-format
 #~ msgid "Nothing has changed yet. The file would change %(counter)s product."
 #~ msgid_plural "Nothing has changed yet. The file would change %(counter)s products."
 #~ msgstr[0] "Nothing has changed yet. The file would change %(counter)s product."
@@ -25227,9 +25378,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Search Bar"
 #~ msgstr "Search Bar"
-
-#~ msgid "Search failed. Please try again later."
-#~ msgstr "Search failed. Please try again later."
 
 #~ msgid "Search multiple content types simultaneously using Meilisearch multi_search API with federation mode. Results are weighted and merged with products having weight 1.0 and blog posts having weight 0.7."
 #~ msgstr "Search multiple content types simultaneously using Meilisearch multi_search API with federation mode. Results are weighted and merged with products having weight 1.0 and blog posts having weight 0.7."

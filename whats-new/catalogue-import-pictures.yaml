@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: admin
+feature: null
+el:
+  title: Εικόνες προϊόντων από ένα αρχείο
+  body: Η «Εισαγωγή από αρχείο» φέρνει και τις εικόνες των προϊόντων από τις διευθύνσεις που γράφει το αρχείο. Μπαίνουν μαζί με όσες έχει το προϊόν ή στη θέση τους. Αν κάποια δεν έρθει, βλέπετε γιατί και τη δοκιμάζετε ξανά.
+en:
+  title: Product pictures from a file
+  body: '"Import from file" now also brings the pictures of your products, from the web addresses in the file. They join the pictures a product has, or replace them. If one does not come, you see why and can try it again.'

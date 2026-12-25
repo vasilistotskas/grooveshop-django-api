@@ -107,9 +107,7 @@ def test_our_own_file_changes_nothing(owner, file_format):
         ("UNCHANGED", [])
     ] * 3
     assert (this.to_update, this.unchanged) == (0, 3)
-    [notice] = this.notices
-    assert notice["text"].startswith("Not imported yet: images, image_alt_el")
-    assert notice["serious"] is False
+    assert this.notices == []
 
 
 def test_a_formula_kept_a_text_is_no_change_in_another_kind_of_file(owner, mug):
@@ -717,11 +715,10 @@ class TestNotices:
     def test_columns_nobody_knows(self, owner, mug):
         this = uploaded(
             owner,
-            csv_file(["sku", "price", "Κωδ.", "images"], ["mug", 5, 1, 2]),
+            csv_file(["sku", "price", "Κωδ."], ["mug", 5, 1]),
         )
 
         assert self.texts(this) == [
-            ("Not imported yet: images.", False),
             ('Columns that are not known: "κωδ.".', False),
         ]
 

@@ -70,6 +70,7 @@ image that is already stored can still be edited around it.
 | Every model field that is an `ImageAndSvgField` (admin forms, blog, categories, products, avatars, shipping logos, pay way icons, loyalty tiers, country flags) | `core.forms.image.ImageAndSvgField.to_python` (the cleaned file is the shrunk one) |
 | Those same fields through a DRF `ModelSerializer` | `CoreConfig.ready` maps the model field to `core.api.image_field.ServableImageField` |
 | Product images through the API | `ServableImageField(formats=PRODUCT_IMAGE_FORMATS)`: a product shows a still, no GIF or TIFF |
+| The pictures of a product import (`src/product/catalogue/fetching.py`) | `prepare_servable_image(formats=PRODUCT_IMAGE_FORMATS, allow_svg=False)` on what was downloaded; the download is cut off at the largest cap |
 | TinyMCE image upload (`core.views.upload_image`) | `ImageUploadForm` uses `ImageAndSvgField` |
 | The page builder's media library (`src/builder/media_services.py`) | `validate_servable_image(allow_svg=False)` and the import is cut off at the largest cap |
 

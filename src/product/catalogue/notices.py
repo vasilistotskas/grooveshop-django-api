@@ -92,14 +92,6 @@ def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
                 )
             )
         )
-    later = [key for key in present if key in reading.KEYS - checking.READ]
-    if later:
-        found.append(
-            notice(
-                gettext("Not imported yet: %(columns)s.")
-                % {"columns": ", ".join(later)}
-            )
-        )
     unknown = [key for key in present if key not in reading.KEYS]
     if unknown:
         found.append(

@@ -235,7 +235,8 @@ The catalogue. Models under `src/product/models/`: `Product`,
 `Attribute`, `AttributeValue`, `ProductAttribute`, `ProductVariantGroup`,
 `ProductReview`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
 `ProductHighlight`, `ProductPriceSpell`, `CatalogueJob`,
-`CatalogueImport`, `CatalogueImportRow` and `CatalogueImportName`. Views under
+`CatalogueImport`, `CatalogueImportRow`, `CatalogueImportName` and
+`CatalogueImportPicture`. Views under
 `src/product/views/`, one module per model; the admin is the package
 `src/product/admin/`, one module per model admin (the report page of a
 product's stock movements is `stock_history.py`). Pricing is a package
@@ -246,7 +247,7 @@ writes the admin's actions call (the bulk discount, the duplicate as draft);
 `Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 `src/product/catalogue/` writes the catalogue to a file, and creates and
-changes products from one, and takes such an import back.
+changes products from one, their pictures included, and takes such an import back.
 Read `docs/product-pricing.md`, `docs/api/products.md` and
 `docs/catalogue-files.md`.
 

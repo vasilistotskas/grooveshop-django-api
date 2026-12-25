@@ -7,8 +7,12 @@ cluster network or at `localhost` (SSRF). `core.net.safe_fetch.safe_fetch(url,
 max_bytes=...)` is the one way to download such a URL. Its callers are
 the social-avatar task (`src/user/tasks.py`, URL from `src/user/signals.py`, the bytes
 then through `prepare_servable_image`, so a file that is not a servable raster
-is dropped and GPS is stripped) and the BoxNow locker catalogue fetch
-(`src/shipping_boxnow/catalogue.py`).
+is dropped and GPS is stripped), the BoxNow locker catalogue fetch
+(`src/shipping_boxnow/catalogue.py`) and the pictures of a product import
+(`src/product/catalogue/fetching.py`, [`catalogue-files.md`](catalogue-files.md)).
+`check_url(url)` is the part that needs no network (scheme, port, credentials, a host at
+all): the import's preview asks it, so that an address that can never be opened is an error
+before anything is applied.
 
 ## The rules
 

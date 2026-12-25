@@ -36,10 +36,8 @@ from product.catalogue.checked import CLEAR, Checked
 from product.catalogue.columns import COLUMNS, price_with_vat
 from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
 from product.catalogue.pictures import IMAGES, Pictures
-from product.catalogue.pictures import KEYS as PICTURES
 from product.catalogue.reading import FORMULA_WITHOUT_RESULT
 from product.catalogue.related import (
-    COLUMNS_OF_OTHERS,
     TITLES,
     Related,
 )
@@ -62,18 +60,8 @@ CODES = (SKU, REFERENCE)
 PRICE, GROSS, EXPORTED = "price", "price_gross", "stock_exported"
 COST, ACTIVE = "cost_price", "active"
 KINDS = {column.key: column.kind for column in COLUMNS}
-#: The columns of a file that say something here.
-READ = frozenset(
-    {
-        *FIELDS_OF_NEW,
-        *COLUMNS_OF_OTHERS,
-        *PICTURES,
-        GROSS,
-        EXPORTED,
-    }
-)
 #: Those whose change alone makes an import worth the file.
-CHANGING = READ - {SKU, EXPORTED}
+CHANGING = KINDS.keys() - {SKU, EXPORTED}
 
 _CENT = Decimal("0.01")
 #: What the price columns of the database hold; no size or weight is more.
@@ -216,7 +204,7 @@ class Checker:
         whose cell is empty or refused is not there."""
         values: dict[str, Any] = {}
         for key, cell in zip(self._keys, line, strict=False):
-            if key not in READ:
+            if key not in KINDS:
                 continue
             if isinstance(cell, str) and cell.strip().upper() == CLEAR:
                 values[key] = CLEAR

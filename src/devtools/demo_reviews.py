@@ -39,6 +39,7 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 from djmoney.money import Money
 
+from core.utils.translations import parler_options
 from country.models import Country
 from devtools.demo_catalogue import (
     PRODUCTS,
@@ -759,7 +760,7 @@ def seed_reviews() -> dict[str, int]:
             _bump(report, "orders_created", len(fixtures))
 
     # -- the reviews ---------------------------------------------------
-    translation_model = ProductReview._parler_meta.root_model
+    translation_model = parler_options(ProductReview).root_model
     existing_reviews = {
         (review.product_id, review.user_id): review
         for review in ProductReview.objects.filter(

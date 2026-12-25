@@ -314,6 +314,6 @@ class CachePurgeForm(forms.Form):
 
     def __init__(self, *args, surfaces, **kwargs) -> None:
         super().__init__(*args, **kwargs)
-        self.fields["surfaces"].choices = [
-            (surface.code, surface.label) for surface in surfaces
-        ]
+        field = self.fields["surfaces"]
+        assert isinstance(field, forms.MultipleChoiceField)
+        field.choices = [(surface.code, surface.label) for surface in surfaces]

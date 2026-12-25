@@ -273,7 +273,7 @@ def _read_store_media(path: str) -> bytes:
         raise MediaInvalid(
             _("That is not an uploaded image."), code="invalid_import_url"
         )
-    storage = MediaAsset._meta.get_field("file").storage
+    storage = MediaAsset.file.field.storage
     if not storage.exists(name):
         raise MediaInvalid(
             _("There is no such image."), code="import_not_found"

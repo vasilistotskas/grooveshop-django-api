@@ -42,6 +42,7 @@ from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.utils.i18n import available_language_codes
 from core.utils.image_paths import image_to_media_path
+from core.utils.translations import translation_rows
 
 TAGS = ["Builder media"]
 IDS_PARAM = "ids"
@@ -59,7 +60,7 @@ STAFF_PERMISSIONS = [AgentBuilderAccess, StoreStaffModelPermissions]
 
 
 def _held_alt(asset: MediaAsset) -> dict[str, str]:
-    return {t.language_code: t.alt for t in asset.translations.all()}
+    return {t.language_code: t.alt for t in translation_rows(asset).all()}
 
 
 class AssetSerializer(serializers.ModelSerializer):

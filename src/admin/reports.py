@@ -121,6 +121,7 @@ class FilterForm(forms.Form):
 
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean()
+        assert cleaned is not None  # Form.clean returns its cleaned_data
         start, end = cleaned.get("start"), cleaned.get("end")
         if start and end:
             if end < start:
@@ -223,7 +224,11 @@ def group_labels(group_by: GroupBy, keys: set[GroupKey]) -> dict[GroupKey, str]:
                 for key in keys
             }
         case GroupBy.VAT_RATE:
-            return {key: f"{key.normalize():f}%" for key in keys}
+            rates: dict[GroupKey, str] = {}
+            for key in keys:
+                assert isinstance(key, Decimal)
+                rates[key] = f"{key.normalize():f}%"
+            return rates
         case GroupBy.PRODUCT | GroupBy.CATEGORY:
             model = Product if group_by == GroupBy.PRODUCT else ProductCategory
             names = {

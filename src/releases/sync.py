@@ -18,6 +18,7 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.utils import timezone
 from jsonschema import Draft202012Validator
 
+from core.utils.translations import parler_options
 from releases.enum import Environment, Service
 from releases.environment import expected_sync_environment
 from releases.models import Release, WhatsNewEntry
@@ -182,7 +183,7 @@ def sync_releases_payload(payload: Any) -> None:
     entries = _validate_entries(payload, services)
 
     now = timezone.now()
-    translation_model = WhatsNewEntry._parler_meta.root_model
+    translation_model = parler_options(WhatsNewEntry).root_model
     languages = [code for code, _label in settings.LANGUAGES]
 
     with transaction.atomic():

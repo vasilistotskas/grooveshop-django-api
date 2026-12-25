@@ -128,6 +128,7 @@ class CodeOwnedScheduler(Scheduler):
             result = super().apply_async(entry, producer, advance, **kwargs)
         except SchedulingError:
             # ``tick`` already moved this entry on to its next slot.
+            assert isinstance(entry, RetryingEntry)
             entry.retry_at = time.monotonic() + PUBLISH_RETRY_SECONDS
             self.schedule[entry.name] = entry
             self._heap_is_stale = True

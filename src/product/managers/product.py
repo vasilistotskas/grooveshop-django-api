@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from functools import reduce
 from operator import or_
-from typing import Self, cast
+from typing import Self
 
 from django.db.models import (
     Case,
@@ -432,18 +432,21 @@ class ProductManager(TranslatableOptimizedManager):
 
     queryset_class = ProductQuerySet
 
+    def get_queryset(self) -> ProductQuerySet:
+        return ProductQuerySet(self.model, using=self._db)
+
     def for_list(self) -> ProductQuerySet:
         """Return optimized queryset for list views."""
-        return cast(ProductQuerySet, self.get_queryset().for_list())
+        return self.get_queryset().for_list()
 
     def for_full_list(self) -> ProductQuerySet:
         """Return optimized queryset for lists of full product rows."""
-        return cast(ProductQuerySet, self.get_queryset().for_full_list())
+        return self.get_queryset().for_full_list()
 
     def for_feed(self) -> ProductQuerySet:
         """Return optimized queryset for the catalogue feed."""
-        return cast(ProductQuerySet, self.get_queryset().for_feed())
+        return self.get_queryset().for_feed()
 
     def for_detail(self) -> ProductQuerySet:
         """Return optimized queryset for detail views."""
-        return cast(ProductQuerySet, self.get_queryset().for_detail())
+        return self.get_queryset().for_detail()

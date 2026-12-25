@@ -13,6 +13,7 @@ from pathlib import Path
 from stat import S_ISREG
 
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.utils import timezone
 
 from contact.models import Contact, ContactAttachment, Feedback
@@ -244,7 +245,8 @@ def _remove_files_without_a_row() -> None:
     folder that cannot be read raises; one that is not there holds nothing to
     remove.
     """
-    storage = ContactAttachment._meta.get_field("file").storage
+    storage = ContactAttachment.file.field.storage
+    assert isinstance(storage, FileSystemStorage)
     location = Path(storage.location)
     written_before = (timezone.now() - UPLOAD_GRACE).timestamp()
     files = set()

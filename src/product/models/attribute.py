@@ -2,11 +2,13 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
 from product.enum.attribute import SchemaProperty
 from product.managers.attribute import AttributeManager
+lazy from product.models.attribute_value import AttributeValue
 
 
 class Attribute(
@@ -49,6 +51,7 @@ class Attribute(
     )
 
     objects: AttributeManager = AttributeManager()
+    values: RelatedManager[AttributeValue]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Attribute")

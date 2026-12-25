@@ -12,7 +12,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Field, Q
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -190,6 +190,12 @@ def _listed(names: list[str], total: int) -> str:
     return listed
 
 
+def _field(name: str) -> Field:
+    field = Promotion._meta.get_field(name)
+    assert isinstance(field, Field)
+    return field
+
+
 def _value(promotion: Promotion, name: str) -> StrOrPromise:
     """The value of one of the promotion's own fields, as a person reads it;
     empty when it sets nothing."""
@@ -202,7 +208,7 @@ def _value(promotion: Promotion, name: str) -> StrOrPromise:
         return _("Yes")
     if isinstance(value, datetime):
         return str(timezone.localtime(value, timezone.get_default_timezone()))
-    if Promotion._meta.get_field(name).choices:
+    if _field(name).choices:
         return getattr(promotion, f"get_{name}_display")()
     return str(value)
 
@@ -219,14 +225,14 @@ def promotion_to_publish(
         *texts_to_publish(promotion, PROMOTION_TEXTS)
     ]
     for name in (*_VALUES, *_AMOUNTS):
-        label = Promotion._meta.get_field(name).verbose_name
+        label = _field(name).verbose_name
         values.append((label, _value(promotion, name)))
     for name in _RELATIONS:
         related = getattr(promotion, name)
         rows = related.order_by("pk").prefetch_related("translations")
         values.append(
             (
-                Promotion._meta.get_field(name).verbose_name,
+                _field(name).verbose_name,
                 _listed(
                     [f"{row} ({row.pk})" for row in rows[:MAX_PROMOTION_ITEMS]],
                     related.count(),

@@ -351,6 +351,7 @@ class ProfitView(UnfoldSiteViewMixin, TemplateView):
     template_name = "admin/profit.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        assert self.admin_site is not None  # ``as_view(admin_site=...)``
         context = super().get_context_data(**kwargs)
         form = filter_form(self.request, max_rows=MAX_PAGE_ROWS)
         index = reverse(f"{self.admin_site.name}:profit")

@@ -114,6 +114,7 @@ class PlanBillingView(UnfoldSiteViewMixin, TemplateView):
     template_name = "admin/platform_billing.html"
 
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
+        assert self.admin_site is not None  # ``as_view(admin_site=...)``
         context = super().get_context_data(**kwargs)
 
         today = timezone.localdate()

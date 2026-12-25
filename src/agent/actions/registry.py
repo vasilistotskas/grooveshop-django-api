@@ -83,13 +83,6 @@ ID_FIELDS: tuple[type[serializers.Field], ...] = (
     serializers.UUIDField,
 )
 
-#: Input fields that take a value of any size unless given a
-#: ``max_length``: text, and a list of values or of nested inputs.
-SIZED_FIELDS: tuple[type[serializers.Field], ...] = (
-    serializers.CharField,
-    serializers.ListField,
-    serializers.ListSerializer,
-)
 
 #: Input fields that take a mapping of any size, which nothing bounds.
 UNBOUNDED_FIELDS: tuple[type[serializers.Field], ...] = (
@@ -356,7 +349,17 @@ def _proposed_input_problems(fields: Mapping[str, Any]) -> Iterator[str]:
                 "any number of ids: declare a ListField of its relation with "
                 "a max_length"
             )
-        if isinstance(field, SIZED_FIELDS) and field.max_length is None:
+        # Text, and a list of values or of nested inputs: any size unless
+        # given a ``max_length``.
+        if (
+            isinstance(
+                field,
+                serializers.CharField
+                | serializers.ListField
+                | serializers.ListSerializer,
+            )
+            and field.max_length is None
+        ):
             yield f"input field {path!r} has no max_length"
         if isinstance(field, UNBOUNDED_FIELDS):
             yield f"input field {path!r} takes a mapping of any size"

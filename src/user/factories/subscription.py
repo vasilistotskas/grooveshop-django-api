@@ -4,6 +4,7 @@ from django.db import IntegrityError
 from factory import fuzzy
 from faker import Faker
 
+from core.utils.translations import parler_options
 from devtools.factories import ModelFactory
 from user.models.subscription import SubscriptionTopic, UserSubscription
 
@@ -28,7 +29,7 @@ class SubscriptionTopicFactory(ModelFactory[SubscriptionTopic]):
     requires_confirmation = False
 
     @factory.post_generation
-    def set_translations(obj, create, extracted, **kwargs):
+    def set_translations(obj: SubscriptionTopic, create, extracted, **kwargs):
         if kwargs.get("set_translations") is False or extracted is False:
             return
 
@@ -42,7 +43,7 @@ class SubscriptionTopicFactory(ModelFactory[SubscriptionTopic]):
         name_text = fake.catch_phrase()
         description_text = fake.text(max_nb_chars=200)
 
-        translation_model = obj._parler_meta.root_model
+        translation_model = parler_options(obj).root_model
         for lang_code in available_languages:
             try:
                 translation_model.objects.update_or_create(

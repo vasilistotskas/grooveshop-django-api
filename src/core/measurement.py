@@ -9,6 +9,7 @@ default that migrations name by path.
 """
 
 from enum import StrEnum
+from typing import ClassVar
 
 from measurement.base import BidimensionalMeasure, MeasureBase
 
@@ -19,6 +20,9 @@ class WeightUnits(StrEnum):
     OZ = "oz"
     KG = "kg"
     TONNE = "tonne"
+
+    #: The model field's choices, set below the class.
+    CHOICES: ClassVar[list[tuple[str, str]]]
 
 
 WeightUnits.CHOICES = [
@@ -35,6 +39,8 @@ class DistanceUnits(StrEnum):
     MM = "mm"
     M = "m"
     INCH = "inch"
+
+    CHOICES: ClassVar[list[tuple[str, str]]]
 
 
 DistanceUnits.CHOICES = [

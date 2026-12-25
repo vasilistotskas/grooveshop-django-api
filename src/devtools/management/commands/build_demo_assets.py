@@ -149,7 +149,7 @@ def _crop(raw: bytes, width: int, height: int) -> Image.Image:
         image = image.crop((0, top, image.width, top + new_height))
     if image.width <= width:
         return image
-    return image.resize((width, height), Image.LANCZOS)
+    return image.resize((width, height), Image.Resampling.LANCZOS)
 
 
 class Command(BaseCommand):

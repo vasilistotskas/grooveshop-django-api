@@ -25,6 +25,7 @@ from rest_framework.relations import PrimaryKeyRelatedField
 
 from core.fields.plain_text import PlainTextField, normalize_plain_text
 from core.fields.rich_text import RichTextField, stored_rich_text
+from core.utils.translations import parler_options, translation_rows
 
 
 class BoundedListField(serializers.ListField):
@@ -112,7 +113,9 @@ class _TextsByLanguage(serializers.Serializer):
                     % {"codes": ", ".join(sorted(self.fields))}
                 ]
             elif isinstance(texts, Mapping):
-                known = self.fields[code].fields
+                language = self.fields[code]
+                assert isinstance(language, serializers.Serializer)
+                known = language.fields
                 if not texts:
                     problems[code] = [empty_message]
                 elif unknown := [name for name in texts if name not in known]:
@@ -197,11 +200,11 @@ def save_texts(
     again, normalising a plain text or a body the change does not name, which
     nobody asked for or approved.
     """
-    rows = {row.language_code: row for row in instance.translations.all()}
+    rows = {row.language_code: row for row in translation_rows(instance).all()}
     for language, texts in translations.items():
         row = rows.get(language)
         if row is None:
-            instance.translations.create(language_code=language, **texts)
+            translation_rows(instance).create(language_code=language, **texts)
             continue
         for name, text in texts.items():
             setattr(row, name, text)
@@ -214,7 +217,7 @@ def texts_now(
 ) -> dict[str, dict[str, Any]]:
     """What setting *translations* would overwrite: the same languages and
     texts as they are stored, ``None`` for a language *instance* lacks."""
-    rows = {row.language_code: row for row in instance.translations.all()}
+    rows = {row.language_code: row for row in translation_rows(instance).all()}
     return {
         language: {
             name: getattr(rows.get(language), name, None) for name in texts
@@ -228,8 +231,8 @@ def texts_to_publish(
 ) -> list[tuple[str, str]]:
     """The texts *names* that *instance* holds, for ``Action.publishes``: a
     label ("Greek / Name") and the text, language by language."""
-    rows = {row.language_code: row for row in instance.translations.all()}
-    model = type(instance)._parler_meta.root_model
+    rows = {row.language_code: row for row in translation_rows(instance).all()}
+    model = parler_options(instance).root_model
     return [
         (f"{language} / {model._meta.get_field(name).verbose_name}", text)
         for code, language in settings.LANGUAGES
@@ -250,7 +253,7 @@ def texts_input(
     ``STAFF_AGENT_TEXT_MAX_LENGTH`` where the column has none (rich text).
     The column's validators hold as they do in the admin.
     """
-    translation = model._parler_meta.root_model
+    translation = parler_options(model).root_model
     fields: dict[str, serializers.Field] = {}
     for name in names:
         column = translation._meta.get_field(name)

@@ -193,7 +193,9 @@ class PublishingChannel(pyamqp.Channel):
             _hold.asking.release()
 
     def _publish_through_block(self, *args: Any, **kwargs: Any) -> Any:
-        written = self.connection.bytes_sent
+        connection = self.connection
+        assert connection is not None  # a channel that publishes is open
+        written = connection.bytes_sent
         try:
             return super().basic_publish_confirm(*args, **kwargs)
         except Blocked:
@@ -202,7 +204,7 @@ class PublishingChannel(pyamqp.Channel):
             # ``connection.blocked`` after a publish it holds back, so this
             # only guards a block that arrives before any write; then
             # nothing was sent and kombu's retry is safe.
-            if self.connection.bytes_sent == written:
+            if connection.bytes_sent == written:
                 raise
         # Written, and held back by the broker until its alarm clears: wait
         # for the confirm on this connection, which the broker unblocks.

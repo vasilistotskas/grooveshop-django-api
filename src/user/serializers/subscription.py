@@ -1,3 +1,4 @@
+from django.db import models
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from parler_rest.serializers import TranslatableModelSerializer
@@ -102,7 +103,9 @@ class SubscriptionTopicWriteSerializer(
                 return attrs[name]
             if self.instance is not None:
                 return getattr(self.instance, name)
-            return SubscriptionTopic._meta.get_field(name).get_default()
+            field = SubscriptionTopic._meta.get_field(name)
+            assert isinstance(field, models.Field)
+            return field.get_default()
 
         if self.instance is not None and (
             errors := self.instance.unsafe_changes(
@@ -274,6 +277,18 @@ class UserSubscriptionWriteSerializer(
                         )
 
         return value
+
+
+class ConfirmUserSubscriptionSerializer(serializers.Serializer):
+    # Without a token the confirm refuses, as for a wrong one. Requiring it
+    # here would break a client whose document has no body for this route.
+    token = serializers.CharField(
+        required=False,
+        default="",
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text=_("The token of the confirmation email's link."),
+    )
 
 
 class BulkSubscriptionSerializer(serializers.Serializer):

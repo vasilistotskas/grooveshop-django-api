@@ -27,6 +27,7 @@ from django_tenants.utils import get_public_schema_urlconf
 
 from core.utils.tenant_urls import get_tenant_api_base_url
 from emails.declare import operator_alert, platform_email
+from emails.inboxes import labels
 from emails.models import EmailSuppression
 from emails.recipients import Recipient
 from emails.resend import DASHBOARD_SUPPRESSIONS_URL
@@ -360,10 +361,7 @@ def _store_inbox_suppressed(
         "site": tenant_site_name(),
         "store": _store_name(tenant),
         "address": notice.address_masked,
-        "settings": ", ".join(
-            str(Tenant._meta.get_field(field).verbose_name)
-            for field in notice.fields
-        ),
+        "settings": ", ".join(str(label) for label in labels(notice.fields)),
         "reason": EmailSuppression.Reason(notice.reason).label,
         "teams": ", ".join(str(_team_label(team)) for team in notice.teams),
         "since": date_format(timezone.localtime(notice.since)),

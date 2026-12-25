@@ -127,13 +127,15 @@ class EmailPageForm(forms.Form):
         if platform:
             # The platform's emails are all required and ungated: none is
             # "off", and nothing is switched.
-            self.fields["status"].choices = [
+            status = self.fields["status"]
+            assert isinstance(status, forms.ChoiceField)
+            status.choices = [
                 ("", _("All emails")),
                 (switches.Condition.FAILING, _("Failing")),
             ]
 
 
-class HashedAddressSearch:
+class HashedAddressSearch(admin.ModelAdmin):
     """Search by an exact address, hashed here and matched on the hash. Any
     other text searches the plain ``search_fields``."""
 
@@ -518,6 +520,7 @@ class EmailSwitchAdmin(BaseModelAdmin):
                 ),
             )
         else:
+            assert request.user.is_authenticated
             messages.success(
                 request,
                 gettext("A test of “%(title)s” was sent to %(address)s.")

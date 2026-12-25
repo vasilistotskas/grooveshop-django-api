@@ -78,6 +78,10 @@ class Notification(TranslatableModel, TimeStampMixinModel, UUIDModel):
     dispatch_key = models.UUIDField(
         _("Dispatch key"), null=True, blank=True, editable=False
     )
+    #: The texts in the current language, translated fields.
+    title: str
+    message: str
+
     translations = TranslatedFields(
         title=models.CharField(_("Title"), max_length=250),
         message=models.TextField(_("Message")),

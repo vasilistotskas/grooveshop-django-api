@@ -45,6 +45,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
 from unfold.dataclasses import SearchResult
 from unfold.settings import get_config
+from unfold.sites import UnfoldAdminSite
 
 #: Records listed per model; one more is read to know there are more.
 RECORDS_PER_MODEL = 5
@@ -233,7 +234,7 @@ def record_results(
     return results
 
 
-class CommandSearchMixin:
+class CommandSearchMixin(UnfoldAdminSite):
     """Answer the ⌘K palette as the module docstring describes.
 
     Renders Unfold's own results template, so the palette's markup and

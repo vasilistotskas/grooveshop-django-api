@@ -6,7 +6,7 @@ from __future__ import annotations
 from urllib.parse import urlsplit
 
 from django import forms, urls
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.options import IncorrectLookupParameters
 from django.db import transaction
@@ -58,7 +58,7 @@ class ExportCatalogueForm(BaseDialogForm):
             del self.fields["with_cost_price"]
 
 
-class CatalogueExportMixin:
+class CatalogueExportMixin(admin.ModelAdmin):
     """The product admin's exports."""
 
     def _start_export(

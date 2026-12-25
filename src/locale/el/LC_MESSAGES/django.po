@@ -18677,6 +18677,9 @@ msgstr "Ο μεταφορέας απέρριψε την ακύρωση."
 msgid "The carrier will be in touch shortly"
 msgstr "Ο μεταφορέας θα επικοινωνήσει σύντομα"
 
+msgid "The cart already has an equal or better offer, or wholesale prices that codes do not apply to"
+msgstr "Το καλάθι έχει ήδη ίση ή καλύτερη προσφορά, ή τιμές χονδρικής στις οποίες δεν ισχύουν κωδικοί"
+
 msgid "The cart cannot be checked out."
 msgstr "Το καλάθι δεν μπορεί να ολοκληρωθεί σε παραγγελία."
 
@@ -18762,9 +18765,6 @@ msgstr "Η φθηνότερη αποστολή που θα χρέωνε η ολ�
 
 msgid "The closed gate's label, for a skipped feature."
 msgstr "Η ετικέτα της κλειστής πύλης, για παραλειφθείσα λειτουργία."
-
-msgid "The code cannot be combined with the applied promotions"
-msgstr "Ο κωδικός δεν μπορεί να συνδυαστεί με τις εφαρμοσμένες προσφορές"
 
 msgid "The code does not exist"
 msgstr "Ο κωδικός δεν υπάρχει"
@@ -26416,6 +26416,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
 #~ msgstr "Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
+
+#~ msgid "The code cannot be combined with the applied promotions"
+#~ msgstr "Ο κωδικός δεν μπορεί να συνδυαστεί με τις εφαρμοσμένες προσφορές"
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "Ο πάροχος email δεν επιβεβαίωσε ότι αφαίρεσε τη διεύθυνση από τη λίστα αποκλεισμών του, οπότε παραμένει αποκλεισμένη και εδώ. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με την υποστήριξη αν συνεχίζει να αποτυγχάνει."

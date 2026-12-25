@@ -77,7 +77,35 @@
     ]
   },
   {
+    "slug": "products-category",
+    "servedOn": [
+      "default",
+      "webside"
+    ]
+  },
+  {
     "slug": "blog",
+    "servedOn": [
+      "default",
+      "webside"
+    ]
+  },
+  {
+    "slug": "blog-category",
+    "servedOn": [
+      "default",
+      "webside"
+    ]
+  },
+  {
+    "slug": "blog-categories",
+    "servedOn": [
+      "default",
+      "webside"
+    ]
+  },
+  {
+    "slug": "blog-author",
     "servedOn": [
       "default",
       "webside"
@@ -141,7 +169,10 @@
   },
   {
     "slug": "search",
-    "servedOn": []
+    "servedOn": [
+      "default",
+      "webside"
+    ]
   },
   {
     "slug": "what-is-microlearning",

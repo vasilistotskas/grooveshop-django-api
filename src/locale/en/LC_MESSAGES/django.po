@@ -18673,6 +18673,9 @@ msgstr "The carrier rejected the cancellation."
 msgid "The carrier will be in touch shortly"
 msgstr "The carrier will be in touch shortly"
 
+msgid "The cart already has an equal or better offer, or wholesale prices that codes do not apply to"
+msgstr "The cart already has an equal or better offer, or wholesale prices that codes do not apply to"
+
 msgid "The cart cannot be checked out."
 msgstr "The cart cannot be checked out."
 
@@ -18758,9 +18761,6 @@ msgstr "The cheapest delivery checkout would charge this cart, after its free-sh
 
 msgid "The closed gate's label, for a skipped feature."
 msgstr "The closed gate's label, for a skipped feature."
-
-msgid "The code cannot be combined with the applied promotions"
-msgstr "The code cannot be combined with the applied promotions"
 
 msgid "The code does not exist"
 msgstr "The code does not exist"
@@ -25742,6 +25742,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
 #~ msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
+
+#~ msgid "The code cannot be combined with the applied promotions"
+#~ msgstr "The code cannot be combined with the applied promotions"
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."

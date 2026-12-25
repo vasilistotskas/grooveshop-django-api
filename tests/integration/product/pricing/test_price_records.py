@@ -521,7 +521,10 @@ class TestPromotions:
                 "get_quantity": 1,
             },
             {"trigger": PromotionTrigger.CODE},
-            {"target_scope": TargetScope.ORDER},
+            {
+                "target_scope": TargetScope.ORDER,
+                "benefit_type": BenefitType.FIXED_AMOUNT,
+            },
         ],
     )
     def test_a_conditional_promotion_is_not_a_price_reduction(

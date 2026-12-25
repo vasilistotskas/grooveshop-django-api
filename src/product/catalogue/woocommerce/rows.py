@@ -515,6 +515,14 @@ def _columns(
     return {key: read for key, (is_there, read) in found.items() if is_there}
 
 
+def _called(row: Record) -> Iterator[str]:
+    """What tells a row that is no product here, the best first."""
+    yield row["sku"]
+    yield f"woo:{row['id']}" if row["id"] else ""
+    yield values.name(row["name"])
+    yield row["type"]
+
+
 def _heading(key: str) -> str:
     return f'"{key[:1].upper()}{key[1:]}"'
 
@@ -566,7 +574,7 @@ def adapted(
                     line.number,
                     (),
                     told=[Problem("", str(why), blocks=False)],
-                    left_out=row["sku"] or f"woo:{row['id']}",
+                    left_out=next(filter(None, _called(row))),
                 )
             elif row.kind != VARIABLE:
                 read = _Row(row, gathered, answers, now)

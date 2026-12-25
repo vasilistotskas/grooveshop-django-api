@@ -473,6 +473,22 @@ class TestWhatIsNoProductHere:
         apply_all(this, owner)
         assert [each.sku for each in Product.objects.all()] == ["ok"]
 
+    @pytest.mark.parametrize(
+        ("cells", "code"),
+        [
+            ({"SKU": "S"}, "S"),
+            ({}, "woo:100"),
+            ({"ID": ""}, "P0"),
+            ({"ID": "", "Name": ""}, "grouped"),
+        ],
+    )
+    def test_what_it_is_called(self, owner, cells, code):
+        this = answered(
+            owner, of_woocommerce({"Type": "grouped"} | cells, {"SKU": "ok"})
+        )
+
+        assert rows_of(this)[0].code == code
+
 
 def _day(days: int) -> str:
     return f"{timezone.localtime() + timedelta(days=days):%Y-%m-%d %H:%M:%S}"

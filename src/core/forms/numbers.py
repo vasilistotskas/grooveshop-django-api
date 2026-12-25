@@ -7,7 +7,7 @@ every whole, decimal and money column of the admin; a form that declares its
 own decimal field uses :class:`TypedDecimalField`.
 
 One text is never refused as unclear: the one the box itself showed. A weight
-of 1.234 kg is shown as ``1.234``, and saving the page untouched keeps it.
+of 1.234 g is shown as ``1.234``, and saving the page untouched keeps it.
 
 The decimals' boxes are text boxes. A browser empties a number box whose text
 it cannot read by its own language, and the server then sees no value at all.

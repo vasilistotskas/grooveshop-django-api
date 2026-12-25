@@ -26,7 +26,7 @@ typed              read as         why
 ``1e3`` ``NaN``    refused         ``Decimal`` reads them, people do not
 =================  ==============  ====================================
 
-A box can itself show an unclear number (a weight of 1.234 kg), and saving it
+A box can itself show an unclear number (a weight of 1.234 g), and saving it
 untouched must not be refused. So a form field accepts the very text its box
 showed and asks about any other (``core.forms.numbers``): how many decimals
 the column keeps says nothing, since the store settings keep a limit of 500

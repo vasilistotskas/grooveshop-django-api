@@ -70,6 +70,40 @@ newest products.
 nothing else. It is applied when somebody presses Send, before a batch is built
 and again right before its request.
 
+**A part of the topic** (`NewsletterCampaign.part`; `src/newsletter/part.py` is its
+schema, `audience.audience_of` who meets it). Conditions a store picks on the
+campaign's page (`src/newsletter/forms.py`), joined with "and", always among the
+readers above and never beyond them. `{}` is the whole topic.
+
+| Key | Who meets it |
+|---|---|
+| `language` | reads this language: the subscription's own, else the account's, else the store's |
+| `bought` | has, or has never, bought |
+| `last_from`, `last_before` | the last purchase was on this day or later, or before this day, in the store's time |
+| `category` | bought from this category or one below it, by the category each product is in now; a line refunded in full does not count |
+
+- *A purchase* is `OrderQuerySet.purchased`: paid or handed over, and neither
+  canceled nor given back. A wholesale order is one too.
+- *Whose it is* goes by mailbox (`core.utils.email.AsciiLower`): the address written
+  on the order, or its account's. A guest who opened an account later is one
+  customer, and so is one who wrote another address on an order.
+- *An address on two rows* is one reader, by the account's row, whose language counts.
+- *Every write* is checked against the schema (`NewsletterCampaign.save`): no other
+  key, no free query. "Never bought" beside a last purchase or a category is refused.
+- *When.* The page and the Send page count each condition alone and all together, and
+  Send or a schedule's start reads them again. After that the list is fixed: whoever
+  buys while the campaign goes out still gets it.
+- *What blocks a send* (`newsletter.readiness`): a condition nobody meets, conditions
+  nobody meets together, and a category that was deleted. A deleted one stays on the
+  campaign, named as such, until somebody changes it: dropping it unseen would send
+  the campaign to more people.
+- *Privacy.* The basis is the store's legitimate interest (GDPR recital 47), since the
+  consent to a newsletter was not asked for this, with the right to object of article
+  21(2); an unsubscribe ends it. The privacy policy says so and names every condition
+  (`page_config.legal_texts.PRIVACY_NEWSLETTER_CHOICE`, revision 15): a new key needs
+  a new revision. A category that reveals somebody's health (medicines) would need
+  explicit consent (article 9), and the field says not to choose one.
+
 **The list** (`CampaignRecipient`) is written once, at Send: one row per mailbox
 (unique on campaign and address hash; the account's row where a guest's names
 the same mailbox), with the language the subscriber reads, or the store's main
@@ -81,7 +115,7 @@ event finds it.
 
 | From | To | By |
 |---|---|---|
-| `DRAFT` | `SENDING` | Send: refused when the campaign changed since it was confirmed, something is missing, the store cannot send, another campaign is being sent, or the topic has no readers |
+| `DRAFT` | `SENDING` | Send: refused when the campaign changed since it was confirmed, something is missing (a condition nobody meets included), the store cannot send, another campaign is being sent, or the topic has no readers |
 | `DRAFT` | `SCHEDULED` | Schedule: refused as Send is, but for another campaign being sent, and for a time less than 5 minutes ahead |
 | `SCHEDULED` | `DRAFT` | Back to draft, or a start that failed (`NotStartedReason`) |
 | `SCHEDULED` | `SENDING` | its time (`start_scheduled`) |

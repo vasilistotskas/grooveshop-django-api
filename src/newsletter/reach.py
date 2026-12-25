@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from core.utils.i18n import store_language
 from newsletter import daily
-from newsletter.audience import readers, subscriber_languages
+from newsletter.audience import Audience, audience_of
 from newsletter.mail import has_text
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 
@@ -23,12 +23,12 @@ class LanguageReach:
     count: int
 
 
-def reach(campaign: NewsletterCampaign) -> list[LanguageReach]:
-    """How many will get the campaign in each language, if it is sent now:
+def reach(campaign: NewsletterCampaign, found: Audience) -> list[LanguageReach]:
+    """How many of *found* get the campaign in each language:
     who reads one it has no text in gets the store's main one."""
     default = store_language()
     counts: Counter[str] = Counter()
-    for language, count in subscriber_languages(campaign.topic).items():
+    for language, count in found.languages().items():
         counts[language if has_text(campaign, language) else default] += count
     names = dict(settings.LANGUAGES)
     return [
@@ -69,7 +69,7 @@ def ahead_of(campaign: NewsletterCampaign) -> list[Ahead]:
             found.insert(0, Ahead(str(other), None, daily.days_for(left, now)))
         else:
             starts = other.scheduled_for or now
-            left = len(readers(other.topic))
+            left = len(audience_of(other).readers)
             found.append(
                 Ahead(str(other), starts, daily.days_for(left, starts))
             )

@@ -40,7 +40,9 @@ from admin.responses import hx_redirect
 from core.utils.i18n import active_language_code
 from emails import testsend
 from newsletter import daily, sending
+from newsletter.audience import audience_of, describe
 from newsletter.emails import CAMPAIGN, NOT_STARTED_ADVICE
+from newsletter.forms import PART_FIELDS, CampaignForm
 from newsletter.mail import CampaignTextMissing
 from newsletter.models import (
     MAX_PRODUCTS,
@@ -48,6 +50,7 @@ from newsletter.models import (
     NewsletterCampaign,
     NotStartedReason,
 )
+from newsletter.part import Part
 from newsletter.preview import preview_campaign
 from newsletter.reach import ahead_of, reach
 from newsletter.readiness import Readiness, readiness
@@ -57,6 +60,9 @@ logger = logging.getLogger(__name__)
 
 Status = NewsletterCampaign.Status
 
+
+#: The page's part about whom of the topic it is for.
+PART_SECTION = _("Who gets it")
 
 #: Who may send: ADMIN and OWNER, by the role rules.
 SEND = "newsletter.send_campaign"
@@ -156,6 +162,7 @@ class CampaignProductInline(TabularInline):
 
 @admin.register(NewsletterCampaign)
 class NewsletterCampaignAdmin(BaseTranslatableAdmin):
+    form = CampaignForm
     list_display = [
         "name_display",
         "topic",
@@ -172,6 +179,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     autocomplete_fields = ["topic"]
     readonly_fields = [
         "status",
+        "part_display",
         "scheduled_for",
         "pause_reason",
         "started_at",
@@ -181,6 +189,18 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     inlines = [CampaignProductInline]
     fieldsets = (
         (None, {"fields": ("name", "topic", "status")}),
+        (
+            PART_SECTION,
+            {
+                "fields": tuple(PART_FIELDS.values()),
+                "description": _(
+                    "With nothing chosen, all subscribers of the topic get "
+                    "it. Each choice leaves out whoever does not meet it, so "
+                    "a reader has to meet them all. Nobody outside the topic "
+                    "gets it."
+                ),
+            },
+        ),
         (
             _("Sending"),
             {
@@ -254,8 +274,22 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     def sent_by_display(self, obj: NewsletterCampaign) -> str:
         return str(obj.sent_by or "-")
 
+    @display(description=PART_SECTION)
+    def part_display(self, obj: NewsletterCampaign) -> str:
+        """The conditions in words, where they cannot be changed."""
+        words = describe(Part.read(obj.part)).values()
+        return "; ".join(words) or gettext("All subscribers of the topic")
+
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
+        if obj is not None and not self.has_change_permission(request, obj):
+            # The form's own fields show nothing on a page that is only read.
+            fieldsets = [
+                (title, {"fields": ("part_display",)})
+                if title == PART_SECTION
+                else (title, options)
+                for title, options in fieldsets
+            ]
         if obj is None or obj.status == Status.DRAFT:
             # Nothing to say about a campaign nobody has sent.
             return [each for each in fieldsets if each[0] != _("Sending")]
@@ -302,18 +336,20 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 )
         # A save redirects here again, so only the page shown is checked.
         campaign = self.get_object(request, object_id) if object_id else None
+        waits = {}
+        if campaign and campaign.status in (Status.DRAFT, Status.SCHEDULED):
+            audience = audience_of(campaign)
+            waits = {
+                "readiness": readiness(campaign, audience),
+                "audience": audience,
+            }
         return super().changeform_view(
             request,
             object_id,
             form_url,
             {
                 **(extra_context or {}),
-                "readiness": (
-                    readiness(campaign)
-                    if campaign
-                    and campaign.status in (Status.DRAFT, Status.SCHEDULED)
-                    else None
-                ),
+                **waits,
                 **self._state(request, campaign),
             },
         )
@@ -561,8 +597,9 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         campaign: NewsletterCampaign,
         form: ScheduleForm,
     ) -> HttpResponse:
-        languages = reach(campaign)
-        total = sum(each.count for each in languages)
+        audience = audience_of(campaign)
+        total = len(audience.readers)
+        lacks = readiness(campaign, audience)
         return TemplateResponse(
             request,
             "admin/newsletter/send.html",
@@ -572,10 +609,11 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 "opts": self.opts,
                 "campaign": campaign,
                 "readiness": Readiness(
-                    blockers=sending.refusals(campaign),
-                    warnings=readiness(campaign).warnings,
+                    blockers=sending.refusals(campaign, lacks.blockers),
+                    warnings=lacks.warnings,
                 ),
-                "languages": languages,
+                "chosen_from": audience,
+                "languages": reach(campaign, audience),
                 "total": total,
                 "days": daily.days_for(total, timezone.now()),
                 "limit": daily.limit(),
@@ -664,7 +702,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 **self.admin_site.each_context(request),
                 "title": str(campaign),
                 "opts": self.opts,
-                "readiness": readiness(campaign),
+                "readiness": readiness(campaign, audience_of(campaign)),
                 "form": form,
                 "preview": preview,
                 "format": chosen["format"],

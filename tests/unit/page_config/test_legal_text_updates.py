@@ -52,6 +52,7 @@ from page_config.legal_texts import (
     PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_EMAIL_LOG,
     PRIVACY_EMAIL_LOG_PURPOSE,
+    PRIVACY_NEWSLETTER_CHOICE,
     PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_QUIZ_REWARDS,
     PRIVACY_SERVER_LOGS_SECTION,
@@ -67,9 +68,11 @@ SAVED_IN_THE_EDITOR = json.loads(
         Path(__file__).parents[2] / "fixtures" / "legal-additions-tinymce.json"
     ).read_text(encoding="utf-8")
 )
-#: That page once revision 14's section stands in it too, by language.
+#: That page once what revisions 14 and 15 add stands in it too, by language.
 WITH_EVERY_ADDITION: dict[str, str] = {
-    language: SAVED_IN_THE_EDITOR["source"][language] + section
+    language: SAVED_IN_THE_EDITOR["source"][language]
+    + section
+    + PRIVACY_NEWSLETTER_CHOICE[language]
     for language, section in PRIVACY_QUIZ_REWARDS.items()
 }
 #: The platform's privacy policy at revision 5, by language.
@@ -200,6 +203,7 @@ class TestBackupsRetention:
                 PRIVACY_EMAIL_LOG_PURPOSE,
                 PRIVACY_ORDER_ATTRIBUTION,
                 PRIVACY_QUIZ_REWARDS,
+                PRIVACY_NEWSLETTER_CHOICE,
             )
             for language in ("el", "en")
         )
@@ -450,11 +454,11 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 13, "privacy": 14, "cookies": 4, "faq": None}
+        } == {"terms": 13, "privacy": 15, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 and what revisions 5 to 14 changed included, so
+        section of revision 1 and what revisions 5 to 15 changed included, so
         it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
             3
@@ -474,7 +478,7 @@ class TestPendingLegalUpdates:
     ):
         assert [
             u.revision for u in pending_legal_updates("privacy", revision)
-        ] == [5, 6, 7, 8, 9, 10, 11, 14]
+        ] == [5, 6, 7, 8, 9, 10, 11, 14, 15]
 
     def test_an_update_the_rewrite_does_not_hold_is_still_pending(
         self, monkeypatch
@@ -523,6 +527,7 @@ class TestPendingLegalUpdates:
             (10, PRIVACY_EMAIL_LOG_PURPOSE, False),
             (11, PRIVACY_ORDER_ATTRIBUTION, False),
             (14, PRIVACY_QUIZ_REWARDS, False),
+            (15, PRIVACY_NEWSLETTER_CHOICE, False),
         ]
 
     def test_a_current_page_has_none(self):
@@ -645,6 +650,7 @@ class TestSeedAndReview(TestCase):
             PRIVACY_EMAIL_LOG_PURPOSE,
             PRIVACY_ORDER_ATTRIBUTION,
             PRIVACY_QUIZ_REWARDS,
+            PRIVACY_NEWSLETTER_CHOICE,
         )
         assert [
             (text["el"] in later, text["en"] in later) for text in updates
@@ -656,11 +662,12 @@ class TestSeedAndReview(TestCase):
             (False, True),
             (False, True),
             (False, True),
+            (False, True),
         ]
         assert (
             later.count("Greek: your page already has this text."),
             later.count("English: your page already has this text."),
-        ) == (7, 1)
+        ) == (8, 1)
         assert (
             rewrite.count("Greek: your page already has this text."),
             "Εισαγωγή" in rewrite,
@@ -795,14 +802,17 @@ class TestSeedAndReview(TestCase):
                     revision
                     for revision, language in self._offered(page)
                     if language == "el"
-                } == {7, 8, 10, 11, 14}
+                } == {7, 8, 10, 11, 14, 15}
 
     def test_what_the_page_hides_is_offered_again(self):
         """Shoppers read neither the words nor the boxes there, an old
         passage included."""
         added = WITH_EVERY_ADDITION["el"]
         for body, offered in (
-            (f"<p>Δική μας.</p><div hidden>{added}</div>", {*range(6, 12), 14}),
+            (
+                f"<p>Δική μας.</p><div hidden>{added}</div>",
+                {*range(6, 12), 14, 15},
+            ),
             (f"{added}<div hidden>{BEFORE_THE_ADDITIONS['el']}</div>", set()),
         ):
             with self.subTest(offered=offered):
@@ -937,7 +947,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 14, "cookies": 4, "faq": None}
+        ) == {"privacy": 15, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

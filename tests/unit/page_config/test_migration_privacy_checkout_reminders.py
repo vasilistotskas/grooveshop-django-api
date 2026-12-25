@@ -354,6 +354,7 @@ class TestPrivacyCheckoutReminders(TestCase):
                 ("privacy", 10),
                 ("privacy", 11),
                 ("privacy", 14),
+                ("privacy", 15),
             ]
 
     def test_a_store_without_the_page_is_left_as_it_is(self):

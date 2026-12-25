@@ -15,7 +15,7 @@ from emails.recipients import Recipient
 from emails.render import render
 from emails.sender import own_sender
 from emails.types import RenderEnv
-from newsletter.audience import subscriber_languages
+from newsletter.audience import Audience
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign
@@ -46,13 +46,14 @@ def _missing_main_text(campaign: NewsletterCampaign) -> list[str]:
     ]
 
 
-def _missing_translations(campaign: NewsletterCampaign) -> list[str]:
+def _missing_translations(
+    campaign: NewsletterCampaign, audience: Audience
+) -> list[str]:
     """The languages subscribers read that the campaign is not written in:
     they get the store's main one."""
-    readers = subscriber_languages(campaign.topic)
     default = store_language()
     problems = []
-    for language, count in sorted(readers.items()):
+    for language, count in sorted(audience.languages().items()):
         if language != default and not has_text(campaign, language):
             problems.append(
                 ngettext(
@@ -111,6 +112,31 @@ def _too_long(campaign: NewsletterCampaign) -> list[str]:
     return problems
 
 
+def _nobody_meets(audience: Audience) -> list[str]:
+    """What is wrong with the conditions the campaign's readers are chosen
+    by."""
+    if audience.lacks_category:
+        return [
+            gettext(
+                "The campaign is for whoever bought from a category that was "
+                "deleted. Choose another category, or none."
+            )
+        ]
+    if not audience.topic_count or not audience.conditions:
+        return []
+    problems = [
+        gettext("Nobody on the topic meets this condition: %(condition)s.")
+        % {"condition": condition.words}
+        for condition in audience.conditions
+        if not condition.count
+    ]
+    if not problems and not audience.readers:
+        problems.append(
+            gettext("Nobody on the topic meets all the conditions together.")
+        )
+    return problems
+
+
 def _product_warnings(campaign: NewsletterCampaign) -> list[str]:
     """The chosen products a reader would not get, or could not buy."""
     warnings = []
@@ -143,8 +169,9 @@ class Readiness:
     warnings: list[str]
 
 
-def readiness(campaign: NewsletterCampaign) -> Readiness:
-    """What the campaign lacks, in the language of the person reading."""
+def readiness(campaign: NewsletterCampaign, audience: Audience) -> Readiness:
+    """What the campaign, which would go to *audience*, lacks, in the language
+    of the person reading."""
     found = _missing_main_text(campaign)
     identity = legal_identity.merchant_legal_identity()
     if missing := legal_identity.missing_disclosure_fields(identity):
@@ -168,6 +195,7 @@ def readiness(campaign: NewsletterCampaign) -> Readiness:
             )
         )
     return Readiness(
-        blockers=found + _too_long(campaign),
-        warnings=_missing_translations(campaign) + _product_warnings(campaign),
+        blockers=found + _nobody_meets(audience) + _too_long(campaign),
+        warnings=_missing_translations(campaign, audience)
+        + _product_warnings(campaign),
     )

@@ -13,7 +13,7 @@ from emails.models import (
     EmailSuppression,
 )
 from newsletter import audience
-from tests.integration.newsletter.conftest import subscriber
+from tests.integration.newsletter.conftest import campaign_of, subscriber
 from user.factories import UserAccountFactory
 from user.models import UserSubscription
 
@@ -111,4 +111,5 @@ def test_the_language_is_the_subscriptions_then_the_stores(topic):
     subscriber(topic, "ada@example.test", language="en")
     subscriber(topic, "bob@example.test", language="")
 
-    assert audience.subscriber_languages(topic) == {"en": 1, "el": 1}
+    found = audience.audience_of(campaign_of(topic))
+    assert found.languages() == {"en": 1, "el": 1}

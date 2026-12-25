@@ -21,15 +21,60 @@ with conditions is sent or due.
 `NewsletterCampaign` (`src/newsletter/models.py`): `name` (staff only),
 `topic` (`PROTECT`; an active topic of a campaign category,
 `SubscriptionTopic.CAMPAIGN_CATEGORIES`, never account or system, which are
-joined without asking), `status`, `button_url`, `created_by`, `sent_by`, with
-history. Translated: `subject`, `preheader`, `body` (rich text) and
-`button_label`. `CampaignProduct` names up to `MAX_PRODUCTS` products, in
-order.
+joined without asking), `status`, `content`, `created_by`, `sent_by`, with
+history. Translated: `subject` and `preheader`.
 
-The body obeys the rich-text policy ([`rich-text.md`](rich-text.md)) and two
-rules of its own (`src/newsletter/validators.py`), checked on every save: no
-embedded video or sound (no mail program plays one), and every image has
-alternative text.
+## The message: blocks
+
+`NewsletterCampaign.content` is `{"blocks": [...]}`, in the order of the mail
+(`src/newsletter/blocks.py`):
+
+```json
+{"id": "k3f9", "type": "heading@1", "settings": {}, "texts": {"el": {"text": "..."}, "en": {"text": "..."}}}
+```
+
+| Type | `settings`, the same in every language | `texts`, for each language |
+|---|---|---|
+| `heading` | | `text` |
+| `text` | | `body`, rich text |
+| `picture` | `image`, `width`, `height`, `url` | `alt` |
+| `button` | `url` | `label` |
+| `products` | `products` (up to `MAX_PRODUCTS`), `per_row` (1 or 2) | |
+| `coupon` | `promotion` | |
+| `line` | | |
+
+- **Every write is checked** (`NewsletterCampaign.save`, `clean_content`): an unknown
+  type, version or key is refused, and the problem names its block. A missing text or
+  choice is not: a draft may be half written.
+- **The products of the blocks** are also a relation, `shown_products`, written from them on
+  every save. It is what makes a product count as in use, as when a catalogue import is
+  undone ([`catalogue-files.md`](catalogue-files.md)); the document says which products and
+  in what order.
+- **A text** obeys the rich-text policy ([`rich-text.md`](rich-text.md)), is stored as a
+  `RichTextField` stores it, and has two rules of its own
+  (`src/newsletter/validators.py`): no embedded video or sound (no mail program plays
+  one), and every image has alternative text.
+- **A picture** is a file in the store's media storage, measured when it is saved. SVG is
+  refused: many mail programs do not show it.
+- **A type that changes shape** gets a new version and a data migration. A new type needs
+  its entry in `TYPES`, a reader in `newsletter.mail`, an HTML and a text template in
+  `src/core/templates/emails/newsletter/blocks/`, and a form in `src/newsletter/editor.py`.
+- These are not the page builder's blocks: the storefront owns those, and draws them as Vue
+  components.
+
+**Until the next release** the old columns (`body`, `button_label`, `button_url`) and the
+`CampaignProduct` table stay in the database, out of Django's state
+(`newsletter/0010` to `0012`), for the pods still serving. An edit such a pod saves after
+the migration is lost.
+
+**While the release with the blocks rolls out, and after a rollback past it, send
+nothing and delete no draft.** An older pod reads the old columns: it sends a campaign as it
+was before its last edits, and pauses one made only of blocks. It cannot delete a draft that
+shows products: it does not know their relation, the database refuses, and nothing is lost.
+Before either, pause what is being sent and
+put scheduled campaigns back to draft; go on when every pod knows the blocks. A campaign
+that had left the draft when the migration ran, with no words for its button in one of its
+languages, keeps the button as a link in its text, or that language could not be mailed.
 
 STAFF write drafts; `newsletter.send_campaign` reaches ADMIN and OWNER only, by
 the role rules (`tenant.auth_backends`: STAFF get no custom permission).
@@ -43,17 +88,26 @@ answers none.
 
 `newsletter.mail.campaign_context` reads it when it is rendered:
 
-- **Text** in the recipient's language. A campaign with no subject, or no body
-  that shows something, in it raises `CampaignTextMissing`: another language's text is never put in its
-  place. Which language a recipient gets is the sender's choice.
-- **Products**, in the campaign's order: the active ones that are not deleted,
-  in stock or not, with the thumbnail every email uses
+- **Texts** in the recipient's language. A campaign is written in a language when it has a
+  subject there and every text of every block; else it raises `CampaignTextMissing`.
+  Another language's text is never put in its place, and no mail goes out half written.
+  Which language a recipient gets is the sender's choice.
+- **Products**, in the block's order: the active ones that are not deleted,
+  in stock or not, with the photo every email uses
   (`product.email_photos`), the price of now (`effective_price`) and the date
-  it was read. The old price is `prior_price`, shown only when a reduction may
-  be announced ([`product-pricing.md`](product-pricing.md)).
+  it was read. A price that changes between the draft and the send is the new one, and a
+  campaign sent over several days shows each day's. The old price is `prior_price`, shown
+  only when a reduction may be announced ([`product-pricing.md`](product-pricing.md)).
+- **A coupon** (`src/newsletter/coupons.py`): the offer's name, its code, its last day, its
+  conditions in one line (least amount, least products, first order only) and a link to the
+  offers page, where all its terms are. With the store's offers switched off there is none.
+  Only one any shopper may be told of (`Promotion.objects.with_public_code`, the rule of the
+  offers page). It never shows a price: what the code takes off is the basket's to say, and a
+  code open to everybody is a price reduction under article 6a of Directive 98/6/EC.
+- **Pictures** through the media service as JPEG, at twice the shown width.
 - **Links.** A relative link or image of the body becomes absolute on the
-  store's domain. A link to one of the store's own hosts (body, products,
-  button) gets `utm_source=newsletter&utm_medium=email&utm_campaign=<id>-<slug
+  store's domain. A link to one of the store's own hosts (texts, pictures, products,
+  buttons) gets `utm_source=newsletter&utm_medium=email&utm_campaign=<id>-<slug
   of the name>`, which order attribution records
   ([`docs/order/creation-records.md`](order/creation-records.md) §3.4). The link is the same for every
   recipient; nothing personal is in it, and no open or click is tracked ("What it
@@ -63,7 +117,22 @@ answers none.
   **Unsubscribe**, which opens the storefront's confirm page (Law 3471/2006
   art. 11(4)). The headers carry the one-click unsubscribe (RFC 8058).
 
-The text part is built from the body with each link's address kept
+**A batch reads once** (`newsletter.mail.one_batch`). What a campaign holds is read once for
+each language of the batch: its readers' mails differ only in the unsubscribe link. A price
+that changes while a batch is built shows from the next one. A coupon that stopped by then
+stops the batch, and the campaign is paused before anybody is mailed.
+
+**One renderer.** `emails.render` draws the preview, the test and the mail. There is no
+archive page; one would call it with no recipient, and would show the prices of the day it
+is opened.
+
+**How a block is drawn.** Tables, with sizes and spacing inline, for Outlook on Windows
+(Word's engine) and programs that drop the `<style>` block. Text colours are in the
+`<style>` block of `campaign.html`, so that the dark rules can change them, and come from the
+store's theme. A button is a table cell with its own colour, since Word ignores a link's
+padding. Two products in a row stay two on a phone.
+
+The text part has a template for each block, and keeps the address of each link of a text
 (`core.utils.html_text.text_with_links`).
 
 The preview on the Emails page renders a made-up campaign showing the store's
@@ -105,7 +174,7 @@ readers above and never beyond them. `{}` is the whole topic.
 - *When.* The page and the Send page count each condition alone and all together, and
   Send or a schedule's start reads them again. After that the list is fixed: whoever
   buys while the campaign goes out still gets it.
-- *What blocks a send* (`newsletter.readiness`): a condition nobody meets, conditions
+- *What of it blocks a send* (`newsletter.readiness`): a condition nobody meets, conditions
   nobody meets together, and a category that was deleted. A deleted one stays on the
   campaign, named as such, until somebody changes it: dropping it unseen would send
   the campaign to more people.
@@ -137,7 +206,7 @@ event finds it.
 | `DRAFT` | `SCHEDULED` | Schedule: refused as Send is, but for another campaign being sent, and for a time less than 5 minutes ahead |
 | `SCHEDULED` | `DRAFT` | Back to draft, or a start that failed (`NotStartedReason`) |
 | `SCHEDULED` | `SENDING` | its time (`start_scheduled`) |
-| `SENDING` | `PAUSED` | Pause, or a `PauseReason` |
+| `SENDING` | `PAUSED` | Pause, or a `PauseReason` (a coupon that stopped, among them) |
 | `PAUSED` | `SENDING` | Continue, only: nothing that paused a campaign starts it again by itself |
 | `SENDING`, `PAUSED` | `CANCELLED` | Cancel |
 | `SENDING` | `SENT` | the last recipient is settled |
@@ -295,14 +364,22 @@ included, and send themselves a test.
   **Newsletter campaign** filter), are shown to whoever may see orders.
 - The list shows the date, sent, delivered and orders of each; a topic's page its last
   campaign.
-- **The page** lists what is missing (`newsletter.readiness`): no subject and
-  body in the store's main language, or (a warning: those readers get the main
-  language) in another that subscribers read, incomplete legal details, no sending domain of the store's own, a product
+- **The page** lists what is missing (`newsletter.readiness`): a text in the store's main
+  language, or (a warning: those readers get the main language) in another that
+  subscribers read, a block with nothing chosen, a coupon that is off, used up, or does not
+  last until the last day of sending, incomplete legal details, no sending domain of the store's own, a product
   that is not for sale or is sold out, and a message over 102 KB (Gmail cuts it
   there).
 - **Preview and test** (`newsletter.preview`) renders the SAVED campaign in
   each language, as HTML or text. **Send test** goes to the signed-in person's
   own address only, is marked as a test in the email log and counts towards the
   hourly allowance of test sends.
-- A campaign takes at most `MAX_PRODUCTS` products, counted over the whole
-  submitted list, so one can be swapped for another in one save.
+- **The blocks** (`src/newsletter/editor.py`, `src/static/admin/js/newsletter_blocks.js`):
+  one card for each, with that type's own fields in the language of the page's tab. The page
+  posts them in the order they stand; what is written in the other languages is kept. Up,
+  Down and Remove are buttons, and dragging does the same. The preview beside them draws what
+  the page holds, saved or not (`draft_preview_view`). A page opened before somebody
+  else's save is refused (`content-seen`, the campaign's `updated_at`): its blocks would
+  take the place of theirs. A picture whose file is gone blocks the send, not a copy.
+- **Start from** (`src/newsletter/starts.py`) on a new campaign: news, new products or an
+  offer, with the short texts written and the rest left to fill in.

@@ -1,0 +1,6 @@
+{# Word, which draws mails in Outlook on Windows, ignores a link's padding: the cell carries it there (mso-padding-alt) and the colour. #}
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 16px auto;">
+    <tr>
+        <td align="center" bgcolor="{{ THEME.primary }}" style="background-color: {{ THEME.primary }}; border-radius: 8px; mso-padding-alt: 14px 28px;"><a href="{{ block.url }}" style="display: inline-block; padding: 14px 28px; color: {{ THEME.on_primary }}; font-size: 16px; font-weight: 600; text-decoration: none;">{{ block.label }}</a></td>
+    </tr>
+</table>

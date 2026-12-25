@@ -8,8 +8,6 @@ import pytest
 from django.contrib import admin
 from django.test import RequestFactory
 
-from newsletter.admin import CampaignProductInline
-from newsletter.models import NewsletterCampaign
 from product.admin.product_inlines import (
     ProductHighlightInline,
     ProductRelationInline,
@@ -17,7 +15,6 @@ from product.admin.product_inlines import (
 from product.factories.product import ProductFactory
 from product.models import Product
 from user.factories.account import UserAccountFactory
-from user.factories.subscription import SubscriptionTopicFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -26,16 +23,9 @@ def _product():
     return ProductFactory(num_images=0, num_reviews=0)
 
 
-def _campaign():
-    return NewsletterCampaign.objects.create(
-        name="c", topic=SubscriptionTopicFactory(category="NEWSLETTER")
-    )
-
-
 @pytest.mark.parametrize(
     ("inline_class", "parent", "row"),
     [
-        (CampaignProductInline, _campaign, lambda: {"product": _product().pk}),
         (
             ProductRelationInline,
             _product,
@@ -43,14 +33,13 @@ def _campaign():
         ),
         (ProductHighlightInline, _product, lambda: {"text": "Light"}),
     ],
-    ids=["campaign-product", "product-relation", "product-highlight"],
+    ids=["product-relation", "product-highlight"],
 )
 def test_a_new_row_saves_with_its_position_empty(inline_class, parent, row):
     obj = parent()
     request = RequestFactory().post("/")
     request.user = UserAccountFactory(admin=True)
-    parent_model = Product if isinstance(obj, Product) else NewsletterCampaign
-    inline = inline_class(parent_model, admin.site)
+    inline = inline_class(Product, admin.site)
     formset_class = inline.get_formset(request, obj)
     prefix = formset_class.get_default_prefix()
     data = {

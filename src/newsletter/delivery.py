@@ -39,6 +39,7 @@ from emails.transport import Message
 from newsletter import batches, daily, outcomes, sending
 from newsletter.batches import Batch
 from newsletter.emails import CAMPAIGN
+from newsletter.mail import CouponGone, one_batch
 from newsletter.models import (
     CampaignRecipient,
     NewsletterCampaign,
@@ -199,13 +200,16 @@ def _run(campaign: NewsletterCampaign, now: datetime) -> str:
     built: dict[int, tuple[Recipient, Message]] = {}
     batch.consult()
     try:
-        _build(batch, built)
-        # Building a hundred mails takes a while: the consents are read once
-        # more, and only who still wants it is in the request.
-        batch.consult()
-        _build(batch, built)
+        with one_batch():
+            _build(batch, built)
+            # Building a hundred mails takes a while: the consents are read
+            # once more, and only who still wants it is in the request.
+            batch.consult()
+            _build(batch, built)
     except TRANSIENT_ERRORS:
         raise
+    except CouponGone:
+        return _stop(campaign, PauseReason.COUPON)
     except Exception:
         logger.exception(
             "Campaign %s cannot be built",

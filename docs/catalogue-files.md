@@ -164,7 +164,9 @@ of the import's own columns:
 
 - **the values from before** (`write_before`): only what the import changed, with
   `#CLEAR` for what was empty and the stock it set as `stock_exported`, so a sale
-  since then is warned of. The products, the names and the group titles it made stay. A file cannot put back a name that was empty, a text longer
+  since then is warned of. Categories, brands, tags
+  and attributes go by their numbers in it, as one can have another name by then. The
+  products, the names and the group titles the import made stay. A file cannot put back a name that was empty, a text longer
   than an Excel cell holds, or a value an import takes for something a spreadsheet did
   (a code `123` that became `00123`, a name `#N/A`): the `problem` column names each.
   The earlier price beside a discount may not come back either, as a wrong price that
@@ -264,9 +266,12 @@ read as cp1253, which is what any other old encoding would be read as too.
 - **A name that several rows have is an error that gives their numbers**; the
   number in place of the name (`#12`) picks one. So is a number the store does not
   have, and any number in a file that another store exported (from its `_meta`),
-  except in `variant_group`, where it then only ties rows.
+  except in `variant_group`, where it then only ties rows. A CSV has no `_meta`, so
+  the page shows a group's title beside its number.
 - A name that differs from one of the store only in accents or letter case is never
-  matched: it is a new name, shown with the one it is close to.
+  matched: it is a new name, shown with the one it is close to. So is a path with a
+  part in another language than the rest. An accent typed apart from its letter
+  is the same name (`cells.tidy`). A new name is written in the store's language.
 - **What may be created** is chosen at the upload: brands, tags and attribute values
   (on), categories and attributes (off). What may not is an error of its row. The
   page lists each new name once with the number of rows that use it; a row with an
@@ -303,7 +308,14 @@ otherwise, its stock through `set_stock`. A row that fails leaves no product.
 
 `making.make_names` looks again for each name before it makes it, holding its
 `CatalogueImportName` locked: one that staff made after the check is used, one that is
-ambiguous by now is left, and the rows that need it fail and say why.
+ambiguous by now is left, and the rows that need it fail and say why. The names of the
+store are read once for 200 names, so the database is asked for each once more before it
+is made.
+
+One file creates at most `CATALOGUE_IMPORT_MAX_NEW_NAMES` (10,000) brands, tags,
+categories, attributes and values, else it is refused: every later import and export
+reads all the names of the store. Apply has the memory ceiling of the check, and an
+import that meets it ends and says so.
 
 ## Who
 

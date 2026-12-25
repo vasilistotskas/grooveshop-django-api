@@ -62,11 +62,13 @@ named here, and when a path named here does not exist.
 - **`src/asgi/warm_up.py`** warms each Gunicorn worker up before it accepts
   connections (`gunicorn.conf.py`, `post_worker_init`): it loads the URL
   configurations and reads a few public pages of the oldest active store to
-  itself, for 30 seconds at most. Without it a worker loads them on its first
-  request, which is a visitor's: the startup probe is one request and
-  reaches one worker of the pod. A failed warm-up is a WARNING of the logger
-  `asgi.warm_up`, and the worker starts. Its reads carry the correlation id
-  `warm-up` in the access log.
+  itself, only of features the store has on, for 30 seconds at most. Without
+  it a worker loads them on its first request, which is a visitor's: the
+  startup probe is one request and reaches one worker of the pod. The worker
+  starts in every case. A warm-up that raises or runs out of time is a WARNING
+  of the logger `asgi.warm_up`; a read answered with a 500 is an ERROR of
+  `django.request`, as a visitor's is, and the last line counts the reads not
+  answered 200. Its reads carry the correlation id `warm-up` in the access log.
 
 ## Shared apps (the `public` schema)
 

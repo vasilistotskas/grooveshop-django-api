@@ -304,7 +304,12 @@ def test_the_list_goes_with_the_email_log_and_its_numbers_stay(topic, sender):
     assert purge_expired_campaign_recipients() == {"deleted": 2}
 
     old.refresh_from_db()
-    assert old.totals == {"SKIPPED:OPTED_OUT": 1, "SENT": 1}
+    assert old.totals == {
+        "SKIPPED:OPTED_OUT": 1,
+        "SENT": 1,
+        "DELIVERED": 0,
+        "UNSUBSCRIBED": 0,
+    }
     assert old.recipients.count() == 0
     assert (recent.recipients.count(), going.recipients.count()) == (2, 2)
 
@@ -332,6 +337,8 @@ def test_the_data_export_lists_the_campaigns(topic, sender):
             "language": "el",
             "status": "SENT",
             "sent_at": recipient.attempted_at.isoformat(),
+            "delivered_at": None,
+            "unsubscribed_at": None,
         }
     ]
 

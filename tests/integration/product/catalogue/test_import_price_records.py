@@ -220,6 +220,85 @@ def test_the_preview_of_a_discount_that_joins_an_offer(
     )
 
 
+@pytest.fixture
+def reduced(cup) -> Product:
+    """At 20% off since its record began: sold at 9.92,
+    with no price before it."""
+    cup.discount_percent = Decimal(20)
+    cup.save()
+    since = timezone.now() - timedelta(days=100)
+    ProductPriceSpell.objects.filter(product=cup, valid_to=None).delete()
+    ProductPriceSpell.objects.filter(product=cup).update(
+        price=Decimal("9.92"), valid_to=None
+    )
+    Product.objects.filter(pk=cup.pk).update(
+        prior_price=None, reduction_started_at=since
+    )
+    cup.refresh_from_db()
+    return cup
+
+
+@pytest.mark.parametrize("moves_to", ["Άλλα", "Νέα", "#CLEAR"])
+def test_a_category_alone_that_ends_an_offer(owner, reduced, offers, moves_to):
+    """Sold at 4.96 in the offer, the 9.92 of its own discount is no
+    reduction."""
+    category("Άλλα")
+    Product.objects.filter(pk=reduced.pk).update(
+        category=offers, effective_price=Decimal("4.96")
+    )
+    ProductPriceSpell.objects.update(price=Decimal("4.96"))
+
+    this = preview(owner, create_structure=True, category=moves_to)
+
+    [found] = rows_of(this)
+    assert list(found.changes) == ["category"]
+    assert problems(found) == NO_EARLIER_PRICE
+    apply_all(this, owner)
+    reduced.refresh_from_db()
+    assert (reduced.effective_price, reduced.prior_price) == (
+        Decimal("9.92"),
+        None,
+    )
+
+
+@pytest.mark.parametrize("moves_to", ["Προσφορές", "Προσφορές > Νέα"])
+def test_a_category_alone_that_begins_an_offer(
+    owner, reduced, offers, moves_to
+):
+    """Sold at 9.92 for 100 days, 4.96 is a reduction of it."""
+    this = preview(owner, create_structure=True, category=moves_to)
+
+    [found] = rows_of(this)
+    assert list(found.changes) == ["category"]
+    assert problems(found) == []
+    apply_all(this, owner)
+    reduced.refresh_from_db()
+    assert (reduced.effective_price, reduced.prior_price) == (
+        Decimal("4.96"),
+        Decimal("9.92"),
+    )
+
+
+def test_a_category_that_changes_no_price_keeps_the_earlier_one(
+    owner, cup, offers
+):
+    category("Άλλα")
+    cup.discount_percent = Decimal(20)
+    cup.save()
+    assert cup.prior_price == Decimal("12.40")
+
+    this = preview(owner, category="Άλλα")
+
+    [found] = rows_of(this)
+    assert problems(found) == []
+    apply_all(this, owner)
+    cup.refresh_from_db()
+    assert (cup.effective_price, cup.prior_price) == (
+        Decimal("9.92"),
+        Decimal("12.40"),
+    )
+
+
 def test_a_return_in_another_category_has_one_price(owner, cup, offers):
     """The offer of the category it leaves is not a price it was on sale at."""
     category("Άλλα")

@@ -324,7 +324,8 @@ and a new category are one entry of the price records, however many of them a ro
 Anything else that changes a product by these columns uses it too.
 
 The preview warns of a discount no earlier price can stand beside yet, on a row that
-changes the price or shows the product again. One that is hidden is judged as if it
+changes the price or shows the product again. A new category changes it too, as in a
+save (`pricing.touches_price`): a promotion can cover it. One that is hidden is judged as if it
 were shown now: a price it had while hidden never counts. Each is judged with the
 promotions of the category its row moves it to; for a category the import is to make,
 those of the nearest one above it.

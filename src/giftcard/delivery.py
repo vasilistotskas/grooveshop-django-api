@@ -13,7 +13,8 @@ staff are told. A corrected address or the admin's resend starts the count
 again. Gift cards that are off and a mail server that is down are not the
 address's fault and are not counted. Nor is a mail the provider took and then
 could not send (:func:`record_failure`, its quota for one): the card counts as
-not delivered and the next sweep tries again.
+not delivered and the sweep goes on trying. Staff are told once here too, when
+that failed as many times in a row.
 """
 
 from __future__ import annotations
@@ -44,8 +45,7 @@ class Refusal(StrEnum):
     #: The provider did not accept the request. Its answer does not say
     #: whether over the address.
     REJECTED = auto()
-    #: The provider took it and could not send it: no refusal, told only of a
-    #: card no sweep sends.
+    #: The provider took it and could not send it: no refusal.
     FAILED = auto()
 
 
@@ -83,19 +83,19 @@ def mark_delivered(ref: uuid.UUID) -> bool:
 def record_refusal(ref: uuid.UUID, refusal: Refusal) -> None:
     """The address refused the attempt *ref*. Staff are told when nothing will
     try again by itself."""
-    _end(ref, refusal, refusals=1)
+    _end(ref, refusal)
 
 
 def record_failure(ref: uuid.UUID) -> None:
     """The provider took the attempt *ref* and could not send it."""
-    _end(ref, Refusal.FAILED, refusals=0)
+    _end(ref, Refusal.FAILED)
 
 
 def forget(card: GiftCard) -> None:
     """The recipient's address was corrected on *card*, not saved here: what
     the old one refused says nothing of it. An undelivered card starts afresh;
     a delivered one keeps its attempt, whose bounce can still come."""
-    card.delivery_refusals = 0
+    card.delivery_refusals = card.delivery_failures = 0
     if card.delivered_at is None:
         card.delivery_ref = card.delivery_refused_at = None
 
@@ -105,13 +105,14 @@ def start_again(card: GiftCard) -> None:
     GiftCard.objects.filter(pk=card.pk).update(
         delivered_at=None,
         delivery_refusals=0,
+        delivery_failures=0,
         delivery_ref=None,
         delivery_refused_at=None,
     )
 
 
 @transaction.atomic
-def _end(ref: uuid.UUID, refusal: Refusal, *, refusals: int) -> None:
+def _end(ref: uuid.UUID, refusal: Refusal) -> None:
     """The attempt *ref* did not deliver its card. Once per attempt: one that
     a newer attempt has replaced, and a mail that is no card's (a test),
     change nothing."""
@@ -124,29 +125,36 @@ def _end(ref: uuid.UUID, refusal: Refusal, *, refusals: int) -> None:
         return
     card.delivered_at = None
     card.delivery_refused_at = timezone.now()
-    card.delivery_refusals += refusals
+    # An attempt the provider accepted can still fail, so neither count starts
+    # again before the card is with its recipient.
+    count = (
+        "delivery_failures"
+        if refusal is Refusal.FAILED
+        else "delivery_refusals"
+    )
+    times = getattr(card, count) + 1
+    setattr(card, count, times)
     card.save(
         update_fields=[
             "delivered_at",
             "delivery_refused_at",
-            "delivery_refusals",
+            count,
         ]
     )
     logger.warning(
-        "Gift card %s was not delivered: %s (%s refusals of %s)",
+        "Gift card %s was not delivered: %s (%s of %s)",
         card.pk,
         refusal,
-        card.delivery_refusals,
+        times,
         MAX_DELIVERY_REFUSALS,
     )
-    given_up = refusals and card.delivery_refusals == MAX_DELIVERY_REFUSALS
-    if given_up or not _is_swept(card):
+    if times == MAX_DELIVERY_REFUSALS or not is_swept(card):
         tenant_celery.dispatch_on_commit(
             tasks.send_gift_card_not_delivered_email, [card.pk, refusal.value]
         )
 
 
-def _is_swept(card: GiftCard) -> bool:
+def is_swept(card: GiftCard) -> bool:
     """Whether the daily sweep sends *card* at all: one staff issued without
     a delivery date is theirs to send."""
     return card.source == GiftCardSource.PURCHASE or card.deliver_at is not None

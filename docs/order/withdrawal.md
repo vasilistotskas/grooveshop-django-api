@@ -374,7 +374,10 @@ spent from it is the store's loss if the dispute is lost:
   still counts: a loss voids the card. A win of a dispute staff recorded as lost
   leaves the card voided, and the store is told once to settle it with the
   buyer. A Viva sale that still reads as disputed does not bring back a hold
-  that staff ended while it read so; it does after any other answer.
+  that staff ended while it read so. Once it has read won, finished or refunded
+  since, disputed again is a new round and does. A loss the provider reports over
+  a win staff recorded replaces their entry on the dispute; the admin history
+  keeps it.
 
 | Events, from a new card of 50 | Card | It pays | Lost |
 |---|---|---|---|
@@ -500,8 +503,10 @@ failed", "dispute", "loss" and "pay" are the payment alert
 **Once, after the rollout that applies `giftcard 0017`.** That migration gives
 each recorded dispute its row. A pod of the release before it can still open one
 between the migration and its own exit, which leaves the purchase open with no
-row: the provider's report still closes it, but staff have none to close. List
-them in `manage.py shell` once the old pods are gone; it reads only:
+row: the provider's report still closes it, but staff have none to close. It can
+also close one, which leaves the row open: the card then stays on hold after the
+next dispute is won. List both in `manage.py shell` once the old pods are gone;
+it reads only:
 
 ```python
 from django_tenants.utils import schema_context
@@ -510,14 +515,24 @@ from tenant.models import Tenant
 
 for store in Tenant.objects.stores():
     with schema_context(store.schema_name):
-        for purchase in GiftCardPurchase.objects.filter(
-            dispute_status="OPEN"
-        ).exclude(disputes__status="OPEN"):
-            print(store.schema_name, purchase.pk, purchase.provider_code)
+        purchases = GiftCardPurchase.objects.order_by("pk")
+        for purchase in purchases.filter(dispute_status="OPEN").exclude(
+            disputes__status="OPEN"
+        ):
+            print("no row", store.schema_name, purchase.pk)
+        for purchase in (
+            purchases.filter(disputes__status="OPEN")
+            .exclude(dispute_status="OPEN")
+            .distinct()
+        ):
+            print("row left open", store.schema_name, purchase.pk)
 ```
 
-Look each one up at the payment provider and create its `GiftCardDispute`
-(`dispute_id`, `status="OPEN"`).
+Look each one up at the payment provider. "no row": create its `GiftCardDispute`
+(`dispute_id`, for Viva the purchase's `provider_transaction_id`;
+`status="OPEN"`). "row left open": staff close it with "Close the dispute",
+unless the provider shows it open, which is right for a purchase that lost
+another dispute.
 
 **Once, after the rollout that applies `giftcard 0014`.** That migration marks
 the purchases a dispute had cancelled as lost. A pod of the release before it

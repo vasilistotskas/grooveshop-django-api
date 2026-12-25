@@ -229,21 +229,28 @@ def test_an_event_that_is_no_refusal_changes_nothing(kind, data):
 
 
 def test_a_mail_the_provider_could_not_send_goes_out_with_the_next_sweep():
-    """Its quota for one: no refusal of the address, however often."""
+    """Its quota for one: no refusal of the address, however often. Staff are
+    told once, at the third."""
     card = _paid()
 
+    told = []
     for day in range(1, 5):
         _sweep()
         assert _sent_to(FRIEND) == day
         _report("email.failed", failed={"reason": "reached_daily_quota"})
         assert (_refusals(card), card.delivered_at) == (0, None)
+        told.append(len(_alerts()))
+    assert (told, card.delivery_failures) == ([0, 0, 1, 1], 4)
     _sweep(2)
 
     assert _sent_to(FRIEND) == 5
     assert card.delivered_at is None
     card.refresh_from_db()
     assert card.delivered_at is not None
-    assert _alerts() == []
+    [alert] = _alerts()
+    assert "The email provider could not send the email." in alert.body
+    assert "The store tries again every morning." in alert.body
+    assert "The store does not try again by itself." not in alert.body
 
 
 def test_staff_are_told_of_their_own_card_the_provider_could_not_send():
@@ -255,7 +262,21 @@ def test_staff_are_told_of_their_own_card_the_provider_could_not_send():
 
     [alert] = _alerts()
     assert "The email provider could not send the email." in alert.body
+    assert "The store does not try again by itself." in alert.body
     assert _refusals(card) == 0
+
+
+def test_the_resend_starts_the_count_of_failures_again():
+    card = _paid()
+    for _day in range(2):
+        _sweep()
+        _report("email.failed", failed={"reason": "reached_daily_quota"})
+
+    _resend(card)
+    _report("email.failed", failed={"reason": "reached_daily_quota"})
+
+    card.refresh_from_db()
+    assert (card.delivery_failures, _alerts()) == (1, [])
 
 
 def test_a_mail_the_provider_does_not_accept_is_counted_and_told():

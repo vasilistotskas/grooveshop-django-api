@@ -13,7 +13,7 @@
     <p><strong>{% trans "Reason" %}:</strong> {% if refusal == 'suppressed' %}{% trans "The address is blocked: an earlier email to it was refused." %}{% elif refusal == 'rejected' %}{% trans "The email provider did not accept the email." %}{% elif refusal == 'failed' %}{% trans "The email provider could not send the email." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}</p>
 </div>
 
-<p>{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if refusal != 'refused' %} {% trans "If the address is right, contact support." %}{% endif %}</p>
+<p>{% if tried_again %}{% trans "The store tries again every morning. If this goes on, contact support." %}{% else %}{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if refusal != 'refused' %} {% trans "If the address is right, contact support." %}{% endif %}{% endif %}</p>
 
 <div class="text-center mt-3 mb-3">
     <a href="{{ admin_url }}" class="email-button">{% trans "Open it in the admin" %}</a>

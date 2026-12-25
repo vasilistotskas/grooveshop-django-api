@@ -115,6 +115,8 @@ def _not_delivered(
         "site": tenant_site_name(),
         "card": card,
         "refusal": alert.refusal.value,
+        "tried_again": alert.refusal is delivery.Refusal.FAILED
+        and delivery.is_swept(card),
         "admin_url": get_tenant_api_base_url()
         + urls.reverse("admin:giftcard_giftcard_change", args=[card.pk]),
     }

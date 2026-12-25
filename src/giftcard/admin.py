@@ -220,6 +220,7 @@ class GiftCardAdmin(BaseModelAdmin):
         "hold",
         "delivered_at",
         "delivery_refusals",
+        "delivery_failures",
         "created_at",
         "updated_at",
     )
@@ -256,6 +257,7 @@ class GiftCardAdmin(BaseModelAdmin):
                     "deliver_at",
                     "delivered_at",
                     "delivery_refusals",
+                    "delivery_failures",
                 ),
             },
         ),

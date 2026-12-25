@@ -180,8 +180,9 @@ without a delivery date, which no sweep sends, it goes out at the first. A
 corrected recipient address (the next sweep sends the card) or the admin's
 "Resend delivery email" (sent at once) starts the count again. A mail the
 provider took and then could not send (`email.failed`, its quota for one) is no
-refusal: `delivered_at` is cleared, nothing is counted, and the next sweep sends
-the card again; of a card no sweep sends, staff are told. Not counted either:
+refusal: `delivered_at` is cleared and the daily sweep goes on sending the card.
+It is counted apart (`GiftCard.delivery_failures`), and staff are told once,
+after three in a row, or at the first of a card no sweep sends. Not counted:
 gift cards switched off, a mail server that is down or says "try
 later", and a refusal that is not about the recipient (the message, our
 credentials). The provider's report finds the card by

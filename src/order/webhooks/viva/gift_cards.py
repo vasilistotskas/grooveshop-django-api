@@ -348,7 +348,7 @@ def _follow_gift_card_dispute(
             return disputes.lose_dispute(purchase, sale_id)
         case DisputeReading.WON:
             changed = disputes.win_dispute(purchase, sale_id, read_at=read_at)
-        case DisputeReading.NONE if disputes.stands_open(purchase, sale_id):
+        case DisputeReading.NONE if disputes.is_known_unlost(purchase, sale_id):
             changed = disputes.win_dispute(purchase, sale_id, read_at=read_at)
     return (
         VivaWebhookEvent.OUTCOME_PROCESSED

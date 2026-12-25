@@ -306,6 +306,16 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
             "correct the address or resend it."
         ),
     )
+    delivery_failures = models.SmallIntegerField(
+        _("Delivery attempts the email provider failed"),
+        default=0,
+        db_default=0,
+        editable=False,
+        help_text=_(
+            "How many times in a row the email provider took the card's "
+            "email and could not send it. It is tried again every day."
+        ),
+    )
     expiry_reminder_sent_at = models.DateTimeField(
         _("Expiry Reminder Sent At"),
         null=True,
@@ -709,7 +719,9 @@ class GiftCardDispute(TimeStampMixinModel):
         blank=True,
         default="",
         db_default="",
-        help_text=_("What the provider answered when staff closed it."),
+        help_text=_(
+            "What the provider last said of it, once staff had closed it."
+        ),
     )
 
     class Meta(TypedModelMeta):

@@ -11,9 +11,11 @@ from unittest.mock import patch
 
 import pytest
 import stripe
+from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages import get_messages
 from django.core import mail
+from django.db import connection
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
@@ -480,16 +482,84 @@ def test_viva_reads_the_sale_as_disputed_after_staff_released_it(said, pays):
     assert _pays(card) == pays
 
 
-def test_a_loss_the_provider_reports_after_staff_released_it_voids_the_card():
+@pytest.mark.parametrize("since", ["F", "R", "MW"])
+def test_a_round_after_viva_agreed_with_staff_holds_the_card_again(since):
+    """Staff released it while Viva read it open; Viva then agreed, so open
+    again is news, and staff are told."""
+    purchase, card = _bought("viva_wallet")
+    _viva_reads("M")
+    sale = retrieve_transaction(orderCode=int(CODE), statusId="M", amount=50.0)
+    with FakeVivaApi(retrieve=(200, sale)):
+        assert _close(purchase, purchase.disputes.get(), "WON") == [CLOSED]
+    _viva_reads(since)
+    assert _pays(card) == 50
+    mail.outbox.clear()
+
+    _viva_reads("M")
+
+    assert (_pays(card), len(mail.outbox)) == (HELD, 1)
+
+
+def test_an_answer_older_than_staffs_closing_is_no_agreement():
+    purchase, card = _bought("viva_wallet")
+    _viva_reads("M")
+    dispute = purchase.disputes.get()
+
+    def staff_close(_purchase):
+        disputes.close_by_staff(
+            dispute,
+            outcome=disputes.Status.WON,
+            reason="x",
+            provider_said=DisputeReading.OPEN,
+            user=UserAccountFactory(admin=True),
+        )
+
+    _viva_reads("F", meanwhile=staff_close)
+    _viva_reads("M")
+
+    assert _pays(card) == 50
+
+
+def test_a_loss_the_provider_reports_replaces_the_win_staff_recorded():
+    """The card is voided, and the row no longer names staff for it: a win
+    after that is not told as their mistake."""
     purchase, card = _bought()
     disputes.open_dispute(purchase, "dp_1")
-    with _says(None):
+    with _says(OPEN):
         _close(purchase, purchase.disputes.get(), "WON")
-
     purchase.refresh_from_db()
+
     disputes.lose_dispute(purchase, "dp_1")
 
-    assert _pays(card) == VOID
+    dispute = purchase.disputes.get()
+    assert (
+        _pays(card),
+        dispute.status,
+        dispute.closed_by_id,
+        dispute.close_reason,
+        dispute.provider_said,
+    ) == (VOID, "LOST", None, "", "")
+    mail.outbox.clear()
+    disputes.win_dispute(purchase, "dp_1")
+    assert mail.outbox == []
+
+
+def test_a_loss_the_provider_confirms_keeps_who_recorded_it():
+    purchase, _card = _bought()
+    disputes.open_dispute(purchase, "dp_1")
+    with _says(None):
+        _close(purchase, purchase.disputes.get(), "LOST", "Bank letter")
+    closed_by = purchase.disputes.get().closed_by_id
+    purchase.refresh_from_db()
+
+    disputes.lose_dispute(purchase, "dp_1")
+
+    dispute = purchase.disputes.get()
+    assert closed_by is not None
+    assert (dispute.closed_by_id, dispute.close_reason) == (
+        closed_by,
+        "Bank letter",
+    )
 
 
 def test_a_win_the_provider_reports_after_staff_recorded_a_loss_is_told_once():
@@ -524,6 +594,36 @@ def test_the_action_is_for_whoever_may_refund_an_order(may):
 
     assert page.has_close_dispute_permission(request, purchase.pk) is may
     assert page.has_close_dispute_permission(request) is False
+
+
+# ── the query of the runbook ───────────────────────────────────────
+
+
+def test_the_rollout_query_lists_what_an_old_pod_left(capsys):
+    """Run as ``docs/order/withdrawal.md`` §7.6 has it, on this store."""
+    document = (settings.BASE_DIR / "docs/order/withdrawal.md").read_text()
+    query = document.split("applies `giftcard 0017`")[1]
+    query = query.split("```python\n")[1].split("```")[0]
+    no_row, left_open, right, lost_one = (_bought()[0] for _ in range(4))
+    GiftCardPurchase.objects.filter(pk=no_row.pk).update(dispute_status="OPEN")
+    for purchase in (left_open, right, lost_one):
+        disputes.open_dispute(purchase, "dp_1")
+    GiftCardPurchase.objects.filter(pk=left_open.pk).update(
+        dispute_status="WON"
+    )
+    disputes.open_dispute(lost_one, "dp_2")
+    disputes.lose_dispute(lost_one, "dp_1")
+
+    store = connection.schema_name
+    with patch("tenant.models.Tenant.objects") as tenants:
+        tenants.stores.return_value = [SimpleNamespace(schema_name=store)]
+        exec(query, {})  # noqa: S102
+
+    assert capsys.readouterr().out.splitlines() == [
+        f"no row {store} {no_row.pk}",
+        f"row left open {store} {left_open.pk}",
+        f"row left open {store} {lost_one.pk}",
+    ]
 
 
 # ── what the providers are asked ───────────────────────────────────

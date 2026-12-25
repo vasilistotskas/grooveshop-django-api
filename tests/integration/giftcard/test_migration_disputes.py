@@ -25,6 +25,12 @@ def test_a_recorded_dispute_gets_its_row():
             for name, fields in {
                 "open": {"dispute_id": "dp_1", "dispute_status": "OPEN"},
                 "lost by 0014": {"dispute_status": "LOST"},
+                "viva, in another letter case": {
+                    "provider_code": "viva_wallet",
+                    "provider_transaction_id": "sale-ab",
+                    "dispute_id": "SALE-AB",
+                    "dispute_status": "OPEN",
+                },
                 "never disputed": {},
                 "no standing known": {"dispute_id": "dp_2"},
             }.items()
@@ -41,6 +47,7 @@ def test_a_recorded_dispute_gets_its_row():
         } == {
             "open": [("dp_1", "OPEN", None)],
             "lost by 0014": [("pi_x", "LOST", None)],
+            "viva, in another letter case": [("sale-ab", "OPEN", None)],
             "never disputed": [],
             "no standing known": [],
         }

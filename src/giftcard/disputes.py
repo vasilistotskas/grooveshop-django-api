@@ -103,6 +103,10 @@ def lose_dispute(purchase: GiftCardPurchase, dispute_id: str) -> str:
     dispute = _known(purchase, dispute_id) or GiftCardDispute(
         purchase=purchase, dispute_id=dispute_id
     )
+    if dispute.status == Status.WON:
+        # The provider's word, not that of whoever recorded the win.
+        dispute.closed_by_id = None
+        dispute.close_reason = dispute.provider_said = ""
     _close(dispute, Status.LOST)
     _summarise(purchase)
     return GiftCardService.reverse_purchase(purchase)
@@ -128,7 +132,10 @@ def win_dispute(
     elif dispute.status == Status.LOST:
         _tell_staff_were_wrong(purchase, dispute)
         return False
-    elif dispute.status == Status.WON or (
+    elif dispute.status == Status.WON:
+        _note_agreement(dispute, read_at)
+        return False
+    elif (
         read_at is not None
         and dispute.opened_at is not None
         and dispute.opened_at >= read_at
@@ -140,9 +147,24 @@ def win_dispute(
     return was_open
 
 
-def stands_open(purchase: GiftCardPurchase, dispute_id: str) -> bool:
+def _note_agreement(dispute: GiftCardDispute, read_at: datetime | None) -> None:
+    """The provider no longer shows open a dispute that staff closed while it
+    did: one it shows open from now on is a new round
+    (:func:`_is_new_round`)."""
+    if dispute.provider_said != DisputeReading.OPEN or (
+        read_at is not None
+        and dispute.closed_at is not None
+        and dispute.closed_at >= read_at
+    ):
+        return
+    dispute.provider_said = DisputeReading.WON
+    dispute.save(update_fields=["provider_said", "updated_at"])
+
+
+def is_known_unlost(purchase: GiftCardPurchase, dispute_id: str) -> bool:
+    """Whether the dispute is recorded, open or closed without a loss."""
     return purchase.disputes.filter(
-        dispute_id=dispute_id, status=Status.OPEN
+        dispute_id=dispute_id, status__in=(Status.OPEN, Status.WON)
     ).exists()
 
 

@@ -24,6 +24,11 @@ class Migration(migrations.Migration):
         ),
         migrations.AddField(
             model_name='giftcard',
+            name='delivery_failures',
+            field=models.SmallIntegerField(db_default=0, default=0, editable=False, help_text="How many times in a row the email provider took the card's email and could not send it. It is tried again every day.", verbose_name='Delivery attempts the email provider failed'),
+        ),
+        migrations.AddField(
+            model_name='giftcard',
             name='delivery_refused_at',
             field=models.DateTimeField(blank=True, editable=False, null=True, verbose_name='Last attempt failed at'),
         ),
@@ -44,7 +49,7 @@ class Migration(migrations.Migration):
                 ('closed_at', models.DateTimeField(blank=True, null=True, verbose_name='Closed')),
                 ('closed_by_id', models.BigIntegerField(blank=True, help_text='Staff member who recorded how it ended; empty when the provider reported it. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor.', null=True, verbose_name='Closed by')),
                 ('close_reason', models.CharField(blank=True, db_default='', default='', max_length=255, verbose_name='Reason')),
-                ('provider_said', models.CharField(blank=True, choices=[('OPEN', 'Open'), ('LOST', 'Lost'), ('WON', 'Closed without a loss'), ('NONE', 'No dispute'), ('UNREADABLE', 'Could not be read')], db_default='', default='', help_text='What the provider answered when staff closed it.', max_length=10, verbose_name="Provider's own state")),
+                ('provider_said', models.CharField(blank=True, choices=[('OPEN', 'Open'), ('LOST', 'Lost'), ('WON', 'Closed without a loss'), ('NONE', 'No dispute'), ('UNREADABLE', 'Could not be read')], db_default='', default='', help_text='What the provider last said of it, once staff had closed it.', max_length=10, verbose_name="Provider's own state")),
                 ('purchase', models.ForeignKey(on_delete=django.db.models.deletion.PROTECT, related_name='disputes', to='giftcard.giftcardpurchase', verbose_name='Purchase')),
             ],
             options={

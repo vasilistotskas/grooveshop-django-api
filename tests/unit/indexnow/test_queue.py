@@ -25,7 +25,13 @@ pytestmark = pytest.mark.django_db
 
 
 def queued() -> set[str]:
-    return set(PendingUrl.objects.values_list("path", flat=True))
+    """The waiting pages, less the category each factory row brings along
+    (``test_categories.py``)."""
+    return {
+        path
+        for path in PendingUrl.objects.values_list("path", flat=True)
+        if "/category/" not in path
+    }
 
 
 def drain() -> None:
@@ -77,7 +83,7 @@ class TestProduct:
         product.save()
         product.save()
 
-        assert PendingUrl.objects.count() == 1
+        assert queued() == {product.storefront_path}
 
     def test_unpublishing_a_product_queues_it(self, indexnow_on):
         product = ProductFactory(active=True)
@@ -87,6 +93,44 @@ class TestProduct:
         product.save()
 
         assert queued() == {product.storefront_path}
+
+    def test_a_renamed_product_is_queued_under_both_addresses(
+        self, indexnow_on
+    ):
+        product = ProductFactory(active=True)
+        old = product.storefront_path
+        drain()
+
+        product.slug = "a-new-name"
+        product.save()
+
+        assert queued() == {old, f"/products/{product.id}/a-new-name"}
+
+    def test_a_product_renamed_as_it_is_hidden_leaves_its_old_address(
+        self, indexnow_on
+    ):
+        product = ProductFactory(active=True)
+        old = product.storefront_path
+        drain()
+
+        product.slug = "never-public"
+        product.active = False
+        product.save()
+
+        assert queued() == {old}
+
+    def test_nothing_is_queued_while_the_catalogue_is_off(self, store):
+        with patch(
+            "extra_settings.models.Setting.get",
+            side_effect=setting_reader(
+                INDEXNOW_ENABLED=True, CATALOGUE_ENABLED=False
+            ),
+        ):
+            product = ProductFactory(active=True)
+            product.save()
+            product.delete()
+
+        assert set(PendingUrl.objects.all()) == set()
 
     def test_deleting_a_product_queues_it(self, indexnow_on):
         product = ProductFactory(active=True)

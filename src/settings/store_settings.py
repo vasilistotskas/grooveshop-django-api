@@ -387,9 +387,10 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": False,
         "description": (
             "Tell search engines (Bing, Yandex, Naver and the others that "
-            "support IndexNow) when a published product or blog post is "
-            "created, changed or unpublished, instead of waiting for them "
-            "to crawl it. Off by default. The changes of the last half "
+            "support IndexNow) when a public page (a product, a blog post, "
+            "a category or a page of the page builder) is created, changed "
+            "or removed, instead of waiting for them to crawl it. "
+            "Off by default. The changes of the last half "
             "hour go out in one notification. The store's IndexNow key "
             "file is served by the storefront once this is on."
         ),

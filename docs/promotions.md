@@ -20,9 +20,10 @@ What a promotion does to the price a product page shows is in
 3. **A percentage is worked out for one unit and rounded to the cent** (half up).
    A line costs its quantity times the price on the page, to the cent.
 4. **An amount given once** is a fixed amount, or a promotion whose ceiling
-   (`max_discount_amount`) the cart reaches. It is given in full where it can be:
-   first what each line it holds gave up for it, then by the value it covers of
-   each. A line stays out of it when the shopper pays less that way.
+   (`max_discount_amount`) the cart reaches. The lines it holds get first what each
+   gave up for it, then the rest by the value it covers of each. Combining amounts
+   that share lines are placed so that together they give all they can, whichever
+   applies first. A line stays out of an amount when the shopper pays less that way.
 5. **An amount off the whole order never stands beside another order-wide discount**
    one of the two does not combine with. The lines it covers are its own, but for
    those a promotion on products or categories, or a buy-X-get-Y, holds.
@@ -95,6 +96,7 @@ table).
 | `amount-over-order-wide` | 10% off the order alone; 8.00 off the order alone | A, B | A 4.00, B 4.00 | 8.00 |
 | `amount-under-order-wide` | 10% off the order alone; 2.00 off the order alone | A, B | A 1.24, B 1.24 | 2.48 |
 | `combining-amount-under-order-wide` | 10% off the order alone; 8.00 off the order with others | A, B | A 4.00, B 4.00 | 8.00 |
+| `combining-amounts` | 10.00 off A and B with others; 10.00 off A with others | A, B | A 12.40, B 7.60 | 20.00 |
 | `combining-amount-and-product` | 5.00 off the order with others; 50% off B alone | A, B | A 5.00, B 6.20 | 11.20 |
 | `amount-on-products` | 6.00 off A and B alone; 20% off A alone | A, B | A 2.48, B 6.00 | 8.48 |
 | `ceiling` | 50% off the order alone, at most 5.00; 20% off A alone | A, B | A 2.48, B 5.00 | 7.48 |
@@ -107,6 +109,7 @@ table).
 | `code-beside-a-product` | the code 25% off the order alone; 50% off B alone | A, B | A 3.10, B 6.20 | 9.30 |
 | `code-refused` | the same | B | B 6.20 | 6.20 |
 | `code-worth-less` | the code 1.00 off the order alone; 20% off the order alone | A, B | A 2.48, B 2.48 | 4.96 |
+| `code-that-saves-nothing` | the code 10% off A with others; 100% off A with others | A | A 12.40 | 12.40 |
 | `code-that-would-cost-more` | 8.00 off the order alone; 50% off A alone; the code 55% off the order alone | A, B | A 6.20, B 8.00 | 14.20 |
 | `condition-not-met` | 50% off B from 5 pieces, alone; 10% off the order alone | A, B | A 1.24, B 1.24 | 2.48 |
 | `condition-met` | the same | A, 5 of B | A 1.24, B 31.00 | 32.24 |

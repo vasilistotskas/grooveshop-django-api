@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 import pytest
 from django.db import connection
@@ -24,6 +25,7 @@ from order.factories.order import OrderFactory
 from product.factories import ProductFactory
 from promotion.coupon_picker import CouponPickerService
 from promotion.coupons import CouponError, CouponService
+from promotion.engine import stacking
 from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import (
     BenefitType,
@@ -235,7 +237,7 @@ class TestVerdictMatchesApply:
     def test_a_non_stackable_code_beaten_by_automatics_is_refused(
         self, make_cart, enable_promotions
     ):
-        """``resolve_stacking`` rejects the losing code, and
+        """``settle`` rejects the losing code, and
         ``CouponService.apply`` raises on ANY rejection the evaluation
         produces — COMBINATION_DISALLOWED included. Found on a live
         cart: the picker offered an enabled button for a code the very
@@ -678,3 +680,29 @@ class TestQueryBudget:
             f"{len(eight_codes)} queries with six more coupons — it is "
             f"evaluating per code instead of collecting once"
         )
+
+    def test_the_cart_without_a_code_is_worked_out_once(
+        self, make_cart, enable_promotions
+    ):
+        cart, _products = make_cart([(100, 1)])
+        _automatic(
+            benefit_type=BenefitType.PERCENTAGE, benefit_value=Decimal(5)
+        )
+        for number in range(3):
+            _coded(
+                f"CODE{number}",
+                benefit_type=BenefitType.PERCENTAGE,
+                benefit_value=Decimal(10 + number),
+            )
+
+        with patch.object(
+            stacking, "settle_lines", wraps=stacking.settle_lines
+        ) as worked_out:
+            options = CouponPickerService.available(cart)
+
+        assert [option.amount.amount for option in options] == [
+            Decimal("7.00"),
+            Decimal("6.00"),
+            Decimal("5.00"),
+        ]
+        assert worked_out.call_count == 1 + 3

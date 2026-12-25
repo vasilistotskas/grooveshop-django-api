@@ -29,23 +29,33 @@ def settle(
     only when the cart costs less with it: one that holds no line, or that
     the cart is no cheaper with, is refused in ``result``.
     """
-    ordered = sorted(earned, key=_rank)
-    applied = _applied(ordered, cart_items, currency)
-    codes = [entry for entry in ordered if entry.code is not None]
-    if codes:
-        without = _applied(
-            [entry for entry in ordered if entry.code is None],
-            cart_items,
-            currency,
-        )
-        if _total(applied) <= _total(without):
-            applied = without
-        used = {entry.code.pk for entry in applied if entry.code is not None}
-        result.rejected.extend(
-            (entry.code.code, str(CouponRejectionReason.COMBINATION_DISALLOWED))
-            for entry in codes
-            if entry.code is not None and entry.code.pk not in used
-        )
+    without = _applied(
+        [entry for entry in earned if entry.code is None], cart_items, currency
+    )
+    if all(entry.code is None for entry in earned):
+        return without
+    return settle_codes(earned, without, cart_items, currency, result)
+
+
+def settle_codes(
+    earned: Sequence[EarnedPromotion],
+    without: list[AppliedPromotion],
+    cart_items,
+    currency: str,
+    result: CartDiscountResult,
+) -> list[AppliedPromotion]:
+    """``settle`` for a cart with codes whose promotions *without* any of
+    them are settled already: the coupon picker weighs every code against
+    the one cart."""
+    applied = _applied(earned, cart_items, currency)
+    if _total(applied) <= _total(without):
+        applied = without
+    used = {entry.code.pk for entry in applied if entry.code is not None}
+    result.rejected.extend(
+        (entry.code.code, str(CouponRejectionReason.COMBINATION_DISALLOWED))
+        for entry in sorted(earned, key=_rank)
+        if entry.code is not None and entry.code.pk not in used
+    )
     return applied
 
 
@@ -69,12 +79,13 @@ def _total(applied: Sequence[AppliedPromotion]) -> Decimal:
 def _applied(
     earned: Sequence[EarnedPromotion], cart_items, currency: str
 ) -> list[AppliedPromotion]:
+    ordered = sorted(earned, key=_rank)
     shares = settle_lines(
         {item.pk: Decimal(item.total_price.amount) for item in cart_items},
-        [entry.claim for entry in earned],
+        [entry.claim for entry in ordered],
     )
     applied = []
-    for entry, taken in zip(earned, shares, strict=True):
+    for entry, taken in zip(ordered, shares, strict=True):
         lines = {pk: amount for pk, amount in taken.items() if amount > 0}
         if lines:
             applied.append(

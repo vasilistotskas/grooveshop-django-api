@@ -232,6 +232,13 @@ def _(shop):
     shop.holds(A=1, B=1)
 
 
+@case("combining-amounts")
+def _(shop):
+    shop.amount(10, "AB", stackable=True)
+    shop.amount(10, "A", stackable=True)
+    shop.holds(A=1, B=1)
+
+
 @case("combining-amount-and-product")
 def _(shop):
     shop.amount(5, stackable=True)
@@ -316,6 +323,14 @@ def _(shop):
     shop.code(shop.amount(1))
     shop.percent(20)
     shop.holds(A=1, B=1)
+    shop.refused = [str(CouponRejectionReason.COMBINATION_DISALLOWED)]
+
+
+@case("code-that-saves-nothing")
+def _(shop):
+    shop.code(shop.percent(10, "A", stackable=True))
+    shop.percent(100, "A", stackable=True)
+    shop.holds(A=1)
     shop.refused = [str(CouponRejectionReason.COMBINATION_DISALLOWED)]
 
 

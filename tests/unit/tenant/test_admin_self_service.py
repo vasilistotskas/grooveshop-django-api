@@ -16,11 +16,14 @@ import pytest
 from django.contrib.admin import site as admin_site
 from django.db import connection
 from django.test import RequestFactory
+from django.utils import translation
 
+from google_ads_dm import client as google_ads_dm_client
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
 from tenant.models.tenant_rules import GOOGLE_ADS_LABEL_FIELDS
+from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
@@ -100,8 +103,6 @@ class TestTenantAdminScoping:
     def test_every_social_link_is_theirs_to_edit(
         self, tenant, bind_tenant_and_schema
     ):
-        """The Branding tab lists them all; one read-only link is a field
-        a merchant sees and cannot change."""
         user = _store_operator(tenant)
         bind_tenant_and_schema(tenant)
         readonly = set(self._admin().get_readonly_fields(_request(user)))
@@ -113,48 +114,85 @@ class TestTenantAdminScoping:
         assert "socials_linkedin" in socials
         assert socials.isdisjoint(readonly)
 
-    def test_a_store_role_sees_whether_a_platform_secret_is_set_not_it(
-        self, tenant, bind_tenant_and_schema
+    def _profile(self, user, tenant):
+        """The profile's tabs, as ``(title, fields)``."""
+        with translation.override("en"):
+            return [
+                (str(title), options["fields"])
+                for title, options in self._admin().get_fieldsets(
+                    _request(user), tenant
+                )
+            ]
+
+    @pytest.mark.parametrize(
+        "role", [TenantMembershipRole.OWNER, TenantMembershipRole.ADMIN]
+    )
+    def test_the_profile_opens_on_identity_and_contact(
+        self, tenant, bind_tenant_and_schema, role
     ):
+        user = _store_operator(tenant, role)
+        bind_tenant_and_schema(tenant)
+
+        profile = self._profile(user, tenant)
+
+        assert [title for title, _fields in profile] == [
+            "Identity and contact",
+            "Marketing",
+            "Email & Security",
+            "Payments",
+            "Shipping",
+            "Invoicing & myDATA",
+            "AI",
+        ]
+        assert profile[0][1][:4] == [
+            "store_name",
+            "store_description",
+            "store_description_i18n",
+            "contact_email",
+        ]
+
+    def test_a_store_is_shown_only_what_it_may_change(
+        self, tenant, bind_tenant_and_schema, monkeypatch
+    ):
+        """Every field it may change, none of the platform's (its schema, its
+        UUID, "protected", a platform secret), and the two rows computed for
+        it."""
+        monkeypatch.setattr(
+            google_ads_dm_client,
+            "service_account_email",
+            lambda: "ads@platform.example",
+        )
         user = _store_operator(tenant)
         bind_tenant_and_schema(tenant)
-        request = _request(user)
-        listed = [
-            field
-            for _name, options in self._admin().get_fieldsets(request, tenant)
-            for field in options["fields"]
-        ]
-        readonly = set(self._admin().get_readonly_fields(request, tenant))
-        for secret in (
-            "acp_bearer_token",
-            "cloudflare_api_token",
-            "resend_api_key",
-            "resend_webhook_secret",
-        ):
-            assert secret not in listed
-            assert f"{secret}_is_set" in listed
-            assert f"{secret}_is_set" in readonly
 
-    def test_the_platform_operator_keeps_the_real_secret_fields(
+        shown = [
+            f for _title, fields in self._profile(user, tenant) for f in fields
+        ]
+
+        assert sorted(shown) == sorted(
+            {
+                *TENANT_SELF_EDITABLE_FIELDS,
+                "display_ai_month_tokens",
+                "display_google_ads_service_account",
+            }
+        )
+
+    def test_the_platform_operator_keeps_every_field(
         self, tenant, bind_tenant_and_schema
     ):
         bind_tenant_and_schema(tenant)
-        request = _request(_superuser())
-        listed = [
-            field
-            for _name, options in self._admin().get_fieldsets(request, tenant)
-            for field in options["fields"]
-        ]
-        assert "acp_bearer_token" in listed
-        assert "acp_bearer_token_is_set" not in listed
 
-    def test_the_set_column_reports_state_and_not_the_value(self, tenant):
-        tenant.acp_bearer_token = "an-acp-token-value"
-        tenant.cloudflare_api_token = ""
+        profile = self._profile(_superuser(), tenant)
 
-        admin_ = self._admin()
-        assert admin_.acp_bearer_token_is_set(tenant) is True
-        assert admin_.cloudflare_api_token_is_set(tenant) is False
+        assert profile[0][0] == "Store"
+        shown = {field for _title, fields in profile for field in fields}
+        assert {
+            "schema_name",
+            "uuid",
+            "is_protected",
+            "acp_bearer_token",
+            "cloudflare_api_token",
+        } <= shown
 
     def test_the_active_flag_is_read_only_for_platform_operators_too(
         self, tenant, bind_tenant_and_schema

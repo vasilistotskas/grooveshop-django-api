@@ -529,6 +529,7 @@ include = [
     "src/asgi/**",
     "src/b2b/**",
     "src/blog/**",
+    "src/builder/**",
     "src/cart/**",
     "src/contact/**",
     "src/country/**",

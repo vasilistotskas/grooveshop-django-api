@@ -21,7 +21,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from parler.models import TranslatedFieldsModel
@@ -54,6 +54,11 @@ Status = NewsletterCampaign.Status
 
 #: Who may send: ADMIN and OWNER, by the role rules.
 SEND = "newsletter.send_campaign"
+
+
+#: The page's part about the sending; the state of the same name reads "is
+#: being sent" in Greek.
+SENDING_SECTION = pgettext_lazy("part of a campaign's page", "Sending")
 
 
 def _is_draft(
@@ -163,7 +168,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     fieldsets = (
         (None, {"fields": ("name", "topic", "status")}),
         (
-            _("Sending"),
+            SENDING_SECTION,
             {
                 "fields": (
                     "pause_reason",
@@ -200,7 +205,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         fieldsets = super().get_fieldsets(request, obj)
         if obj is None or obj.status == Status.DRAFT:
             # Nothing to say about a campaign nobody has sent.
-            return [each for each in fieldsets if each[0] != _("Sending")]
+            return [each for each in fieldsets if each[0] != SENDING_SECTION]
         return fieldsets
 
     def has_change_permission(self, request, obj=None) -> bool:

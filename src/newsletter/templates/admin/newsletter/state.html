@@ -21,5 +21,10 @@
         <ul class="list-disc pl-5 text-sm">
             {% for label, count in progress.lines %}<li>{{ label }}: {{ count }}</li>{% endfor %}
         </ul>
+        {% if progress.waits_until %}
+            <p class="mt-2 text-sm">{% blocktrans trimmed with when=progress.waits_until|date:"SHORT_DATETIME_FORMAT" %}
+                The store has sent all the newsletter emails it may send today. This campaign goes on after {{ when }}.
+            {% endblocktrans %}</p>
+        {% endif %}
     {% endcomponent %}
 {% endif %}

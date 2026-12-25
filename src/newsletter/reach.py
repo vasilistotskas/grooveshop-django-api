@@ -5,12 +5,15 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.conf import settings
 from django.db.models import Count
+from django.utils import timezone
 from django_stubs_ext import StrOrPromise
 
 from core.utils.i18n import store_language
+from newsletter import daily
 from newsletter.audience import subscriber_languages
 from newsletter.mail import has_text
 from newsletter.models import CampaignRecipient, NewsletterCampaign
@@ -41,6 +44,8 @@ class Progress:
     #: How many recipients are in each state, by its name.
     lines: list[tuple[StrOrPromise, int]]
     total: int
+    #: When it goes on, if today's mails are used up.
+    waits_until: datetime | None
 
 
 def progress(campaign: NewsletterCampaign) -> Progress | None:
@@ -62,4 +67,5 @@ def progress(campaign: NewsletterCampaign) -> Progress | None:
             if status in counts
         ],
         total=sum(counts.values()),
+        waits_until=daily.waits_until(campaign, timezone.now()),
     )

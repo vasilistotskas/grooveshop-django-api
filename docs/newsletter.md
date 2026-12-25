@@ -142,7 +142,8 @@ suspended stores too, where a run only pauses the campaign.
 `NEWSLETTER_DAILY_LIMIT`, default 50, `0` for none). Resend's free plan sends 100
 emails a day, order mail included. The count of a day starts at the earlier of
 the store's midnight and UTC's, which is Resend's, so neither day passes the
-limit. The rest goes on after the next 10:00 of the store. A mail counts on the day
+limit. The rest goes on after the next 10:00 of the store, and the campaign's page
+says so with the time (`daily.waits_until`). A mail counts on the day
 of the last request it was in (`attempted_at`). A batch whose answer
 was lost on an earlier day would count again today, so its repeat waits for a day with
 room for all of it, or ends `UNKNOWN` after its 23 hours.

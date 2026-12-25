@@ -16151,6 +16151,10 @@ msgstr "Όνομα αποστολέα"
 msgid "Sending"
 msgstr "Στέλνεται"
 
+msgctxt "part of a campaign's page"
+msgid "Sending"
+msgstr "Αποστολή"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Στέλνει ένα δοκιμαστικό email σε κάθε διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματός σας και δεν είναι αποκλεισμένη, από τον ίδιο δρόμο με τις ειδοποιήσεις σας. Αν ο διακομιστής email απορρίψει μια διεύθυνση, αυτή αποκλείεται και η πλατφόρμα ενημερώνεται. Μετρά ως ένα από τα δοκιμαστικά email σας της ώρας."
 
@@ -19676,6 +19680,10 @@ msgstr "Το κατάστημα δεν έχει δικό του domain αποσ�
 
 msgid "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
 msgstr "Το κατάστημα δεν έχει ακόμη δικό του domain αποστολής. Μπορείτε να γράψετε και να δοκιμάσετε την καμπάνια· για να τη στείλετε, ζητήστε μας να ρυθμίσουμε το domain σας."
+
+#, python-format
+msgid "The store has sent all the newsletter emails it may send today. This campaign goes on after %(when)s."
+msgstr "Το κατάστημα έστειλε σήμερα όσα email newsletter επιτρέπεται. Η καμπάνια συνεχίζει μετά τις %(when)s."
 
 msgid "The store in the platform admin"
 msgstr "Το κατάστημα στο admin της πλατφόρμας"

@@ -7,9 +7,12 @@ import pytest
 from django.core import mail
 from django.test import Client
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
+from django.utils.timezone import localtime
 
 from emails.models import EmailLog
+from newsletter import daily
 from newsletter.models import (
     MAX_PRODUCTS,
     CampaignProduct,
@@ -447,6 +450,43 @@ class TestSend:
             self._press(client, name, campaign)
             campaign.refresh_from_db()
             assert campaign.status == status
+
+    def test_the_page_says_when_a_waiting_campaign_goes_on(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        campaign = started(topic, sender)
+        waits = "This campaign goes on after"
+
+        def page(**fields):
+            NewsletterCampaign.objects.filter(pk=campaign.pk).update(**fields)
+            return client.get(url("change", campaign.pk))
+
+        assert waits not in page().content.decode()
+        tomorrow = daily.goes_on_at(timezone.now())
+        waiting = page(next_batch_at=tomorrow)
+        assert waiting.context["progress"].waits_until == tomorrow
+        assert (
+            f"{waits} {date_format(localtime(tomorrow), 'SHORT_DATETIME_FORMAT')}"
+            in waiting.content.decode()
+        )
+        # One that is paused waits for a person.
+        assert waits not in page(status="PAUSED").content.decode()
+
+    def test_a_greek_page_is_greek_throughout(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        draft, sent = campaign_of(topic), started(topic, sender)
+
+        with translation.override("el"):
+            send = client.get(url("send", draft.pk))
+            page = client.get(url("change", sent.pk))
+            titles = [str(each.name) for each in page.context["adminform"]]
+
+        # Though the checks above it built the English mail last.
+        assert "του θέματος Εβδομαδιαία νέα" in send.content.decode()
+        assert ("Αποστολή" in titles, "Στέλνεται" in titles) == (True, False)
 
     def test_a_sent_campaign_is_read_only_and_can_be_duplicated(
         self, owner, topic, readers, sender

@@ -16142,6 +16142,10 @@ msgstr "Sender Name"
 msgid "Sending"
 msgstr "Sending"
 
+msgctxt "part of a campaign's page"
+msgid "Sending"
+msgstr "Sending"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 
@@ -19672,6 +19676,10 @@ msgstr "The store has no sending domain of its own"
 
 msgid "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
 msgstr "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
+
+#, python-format
+msgid "The store has sent all the newsletter emails it may send today. This campaign goes on after %(when)s."
+msgstr "The store has sent all the newsletter emails it may send today. This campaign goes on after %(when)s."
 
 msgid "The store in the platform admin"
 msgstr "The store in the platform admin"

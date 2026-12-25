@@ -16,6 +16,9 @@ here (``urls``), ahead of allauth's own, with :class:`NewCodeNewTimeMixin`
 (``user.login_code`` holds the sign-in code's page). What bounds a process is
 still allauth's: the resends and changes it allows and the wrong attempts,
 which a new code does not reset.
+
+The code of a sign-up is not in the session; ``user.kept_signup`` gives it a new
+one's time itself.
 """
 
 from __future__ import annotations
@@ -32,20 +35,21 @@ from allauth.account.internal.flows.reauthenticate_by_code import (
 )
 from allauth.account.internal.stagekit import LOGIN_SESSION_KEY
 from allauth.account.views import (
-    ConfirmEmailVerificationCodeView as ConfirmEmailVerificationCodePage,
-)
-from allauth.account.views import (
     ConfirmReauthenticationCodeView as ConfirmReauthenticationCodePage,
 )
 from allauth.headless.account.views import (
-    ManageEmailView,
-    ResendEmailVerificationCodeView,
     ResendLoginCodeView,
     ResendReauthenticationCodeView,
 )
 from django.contrib.sessions.backends.base import SessionBase
 from django.http import HttpRequest, HttpResponseBase
 from django.views import View
+
+from user.signup_views import (
+    SignupAddressView,
+    SignupCodePage,
+    SignupResendView,
+)
 
 #: The stage a sign-in waits in for each of the codes. A reauthentication has
 #: none: its customer is signed in.
@@ -114,7 +118,7 @@ class StoreResendLoginCodeView(NewCodeNewTimeMixin, ResendLoginCodeView):
 
 
 class StoreResendEmailVerificationCodeView(
-    NewCodeNewTimeMixin, ResendEmailVerificationCodeView
+    NewCodeNewTimeMixin, SignupResendView
 ):
     pass
 
@@ -125,12 +129,12 @@ class StoreResendReauthenticationCodeView(
     pass
 
 
-class StoreManageEmailView(NewCodeNewTimeMixin, ManageEmailView):
+class StoreManageEmailView(NewCodeNewTimeMixin, SignupAddressView):
     """A corrected address (POST) and a code asked for again (PUT)."""
 
 
 class StoreConfirmEmailVerificationCodePage(
-    NewCodeNewTimeMixin, ConfirmEmailVerificationCodePage
+    NewCodeNewTimeMixin, SignupCodePage
 ):
     pass
 

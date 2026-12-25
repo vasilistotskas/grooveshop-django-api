@@ -47,8 +47,7 @@ Everything else the real endpoints disagree on is a correction in
 allauth source it was read from: `Flow.id` lists every flow and `Flow.providers`
 the provider ids of a provider flow, `meta.is_authenticated` is nullable (null
 for an expired session), `meta.signed_up` is ours (`true` once, on the first
-signed-in answer of the session that created the account, never on the sign-up
-answer itself, which enumeration protection must keep identical for a taken address;
+signed-in answer of the session that created the account;
 from `TenantHeadlessAdapter.populate_response_meta` and the `user_signed_up` receiver
 in `src/user/signals.py`, through `src/user/signup.py`; the storefront tells a GA4
 `sign_up` from a `login` by it), the passkey signup answers creation options, not
@@ -107,6 +106,42 @@ A password change or reset ends every login, the caller's included
 An address another account holds answers the add as a free one does. Its code
 goes to that mailbox, and only entering it says `email_taken`.
 
+## A sign-up is kept until its code is entered
+
+A sign-up answers 401 with the flow `verify_email` pending, and its account is made
+when the code mailed to the address is entered (`POST .../auth/email/verify`, or
+allauth's page `/accounts/confirm-email/`): with a password, a passkey or a
+provider alike. An address of a sign-up is therefore always a proven one. A
+provider that vouches for the address needs no code, and signs in at once.
+
+* **Where it is kept** (`src/user/kept_signup.py`): an entry in Redis under a random
+  name, with the address, the code, the password as its hash, and what the sign-up
+  was read for (the refusal of marketing mail, the language, the referral code, the
+  page to go back to, and with their consent the headers of the Meta event). The
+  session holds the name, and allauth's pending sign-in with no customer in it.
+* **How long:** as long as its code, five minutes from the last mail
+  (`ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT`). Then every call answers 409 and
+  nothing of the sign-up is left. With Redis unreachable a sign-up answers 503.
+* **The mail:** an address that has an account gets the mail that says so
+  (`account_already_exists`) and no code; any other gets the code.
+* **Meanwhile there is no account:** a sign-in, a password reset or a sign-in code
+  for the address finds none. A second sign-up with it, in another browser, gets a
+  code of its own; the first code entered makes the account, and the other answers
+  `email_taken`.
+* **The code entered** makes the account, and allauth goes on from there as it does
+  for one that exists: it proves the address, signs in, or asks for the passkey.
+  The receivers of `user_signed_up` run then, on a request that carries what the
+  sign-up's own request did. `meta.signed_up` comes with that answer.
+
+`POST .../account/email` meanwhile, and "Use a different email address" on the page,
+correct the address, and work like that signed-in change: any address is taken and
+answered with that address, not yet verified. At most
+`ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_CHANGE` corrections, then 409.
+
+The views are in `src/user/signup_views.py`, mounted ahead of allauth's. An account
+that exists with an address nobody proved (one from before, or made by staff) goes
+on by allauth's own path: it signs in, is sent a code, and can correct its address.
+
 ## A code sent again
 
 A sign-in, verification or reauthentication code lives five minutes
@@ -117,8 +152,7 @@ from the first, so its views that replace a code are mounted from
 `src/user/code_resend.py`, ahead of allauth's own. They also start the time of
 the sign-in that waits for that code again (allauth's `LOGIN_TIMEOUT`), and of no
 other. The number of resends, of corrected addresses and of wrong attempts stays
-allauth's, per process: a new code does not reset them. A resend answers the same
-for an address with an account and for one without.
+allauth's, per process: a new code does not reset them.
 
 ## The phone number route
 

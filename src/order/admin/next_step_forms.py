@@ -44,7 +44,9 @@ class NextStepForm(BaseDialogForm):
     shown = forms.CharField(widget=forms.HiddenInput)
 
     def __init__(self, request, object_id=None, *args, **kwargs):
-        super().__init__(request, object_id, *args, **kwargs)
+        # Ids of its own: the order's page behind the dialog has a field of
+        # the same name, and a label would lead to that one.
+        super().__init__(request, object_id, *args, auto_id="step_%s", **kwargs)
         self.order = get_object_or_404(
             Order.objects.select_related("pay_way"), pk=object_id
         )

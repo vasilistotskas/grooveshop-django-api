@@ -411,7 +411,8 @@ class OrderDisplaysMixin(OrderAdminHelpers):
             "%(count)s items, qty %(qty)s",
             obj.item_count,
         ) % {"count": obj.item_count, "qty": obj.total_items_quantity or 0}
-        return [self._total(obj), items]
+        # Kept on one line: the column is as narrow as the amount.
+        return [self._total(obj), items.replace(" ", "\N{NO-BREAK SPACE}")]
 
     @display(description=_("Shipment"), label=SHIPMENT_STATE_VARIANT)
     def shipment_state(self, obj):

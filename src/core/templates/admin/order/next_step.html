@@ -6,9 +6,10 @@ What a step of the order sets off, above the fields of its dialog
 {% endcomment %}
 
 {% if not offered %}
-    {% blocktrans trimmed asvar notice with status=order.get_status_display %}
-        This does not fit the order as it is now: “{{ status }}”. Someone may
-        have changed it while you had its page open.
+    {% blocktrans trimmed asvar notice with status=order.get_status_display payment=order.get_payment_status_display %}
+        This does not fit the order as it is now: “{{ status }}”, its
+        payment “{{ payment }}”. Someone may have changed it while you had its
+        page open.
     {% endblocktrans %}
     {% include "unfold/helpers/messages/warning.html" with message=notice class="mb-0" %}
 {% else %}

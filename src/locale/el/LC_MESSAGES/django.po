@@ -21160,8 +21160,8 @@ msgid "This document has no such block."
 msgstr "Αυτό το έγγραφο δεν έχει τέτοιο μπλοκ."
 
 #, python-format
-msgid "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
-msgstr "Αυτό δεν ταιριάζει στην παραγγελία όπως είναι τώρα: «%(status)s». Ίσως την άλλαξε κάποιος όσο είχατε ανοιχτή τη σελίδα της."
+msgid "This does not fit the order as it is now: “%(status)s”, its payment “%(payment)s”. Someone may have changed it while you had its page open."
+msgstr "Αυτό δεν ταιριάζει στην παραγγελία όπως είναι τώρα: «%(status)s», πληρωμή «%(payment)s». Ίσως την άλλαξε κάποιος όσο είχατε ανοιχτή τη σελίδα της."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "Αυτό διαγράφει οριστικά το schema της PostgreSQL και κάθε εγγραφή μέσα σε αυτό. Η ενέργεια δεν μπορεί να αναιρεθεί."

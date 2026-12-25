@@ -21156,8 +21156,8 @@ msgid "This document has no such block."
 msgstr "This document has no such block."
 
 #, python-format
-msgid "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
-msgstr "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
+msgid "This does not fit the order as it is now: “%(status)s”, its payment “%(payment)s”. Someone may have changed it while you had its page open."
+msgstr "This does not fit the order as it is now: “%(status)s”, its payment “%(payment)s”. Someone may have changed it while you had its page open."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "This drops the Postgres schema and every row inside it — for good. It cannot be undone."

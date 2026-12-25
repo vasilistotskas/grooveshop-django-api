@@ -10,17 +10,21 @@ The rule (Omnibus, as transposed in Greece and Cyprus, strictest of both):
 * a reduction is announced against the lowest price of the 30 days BEFORE
   it started, fixed at its start (never rolling);
 * the announced percentage is computed from that prior price;
-* a price counts only while the product was on sale: nobody was offered
-  the others. The 30 days are then 30 days ON SALE, counted back over any
-  time off sale, and the reference is the lowest price of all of them,
-  from the start of the first of those days: a price that ended that
-  morning counts, whatever the hour the reduction starts at;
+* a price counts only while the product was on sale, which is while
+  shoppers could buy it: its page was open and it had stock
+  (``Product.is_offered``). Nobody was offered the others. The 30 days are
+  then 30 days ON SALE, counted back over any time off sale, and the
+  reference is the lowest price of all of them, from the start of the first
+  of those days: a price that ended that morning counts, whatever the hour
+  the reduction starts at;
 * a product on sale for less than 30 days in all, or at no moment of the
   30 days before the reduction, announces nothing;
 * a reduction starts when shoppers can buy at it, never off sale;
 * a further drop inside an uninterrupted reduction keeps the original
   reference, but only within 60 days of the reduction's start;
-* a reduction survives less than 30 days off sale at an unchanged price;
+* a reduction survives less than 30 days off sale at an unchanged price.
+  Meanwhile it is announced only beside the price it was offered at: the
+  page of a sold-out product is open, and may show another one;
 * any price increase, a lower price after time off sale, or the reduction
   stopping, ends the episode, and the next reduction is new with a new
   reference.
@@ -46,7 +50,7 @@ ONE_HUNDRED = Decimal(100)
 @dataclass(frozen=True, slots=True)
 class PriceSpell:
     """A period the consumer gross unit price was constant, and the
-    product on sale or not all through it.
+    product on sale (open and in stock) or not all through it.
 
     ``valid_to`` is ``None`` for the current spell.
     """
@@ -62,7 +66,8 @@ class ReductionEpisode:
     """A reduction in force, frozen at its start.
 
     ``prior_price`` is ``None`` when the reduction exists but nothing may
-    be announced (it was not on sale long enough before the reduction).
+    be announced: the product was not on sale long enough before it, or is
+    off sale now at another price than the reduction's.
     """
 
     started_at: datetime
@@ -112,7 +117,7 @@ def evaluate_reduction(
         and (is_reduction or not on_sale)
         and _chain_holds(episode, spells, now)
     ):
-        return episode
+        return _as_announced(episode, spells, is_reduction=is_reduction)
     return _anchor(spells, now) if is_reduction and on_sale else None
 
 
@@ -150,6 +155,31 @@ def _chain_holds(
                 return False
         seen, off_sale_since = spell, None
     return True
+
+
+def _as_announced(
+    episode: ReductionEpisode,
+    spells: Sequence[PriceSpell],
+    *,
+    is_reduction: bool,
+) -> ReductionEpisode:
+    """The episode in force, with the reference that may stand beside the
+    price of now. Off sale at another price than shoppers were offered it is
+    withheld, and back at that one it is what it was: the record before the
+    start does not change."""
+    current = spells[-1]
+    if not current.on_sale:
+        offered = next(
+            (spell.price for spell in reversed(spells) if spell.on_sale), None
+        )
+        if not is_reduction or current.price != offered:
+            return ReductionEpisode(episode.started_at, prior_price=None)
+    if episode.prior_price is not None:
+        return episode
+    before = _offered_before(spells, episode.started_at)
+    return ReductionEpisode(
+        episode.started_at, prior_price=min(before) if before else None
+    )
 
 
 def _anchor(

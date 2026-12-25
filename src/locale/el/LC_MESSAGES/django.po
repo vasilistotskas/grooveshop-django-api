@@ -23079,8 +23079,8 @@ msgstr "Αν η εφαρμογή αυτού του κωδικού στο καλ�
 msgid "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 msgstr "Αν η εφαρμογή αυτού του κωδικού θα μηδένιζε το κόστος αποστολής. False όταν μια αυτόματη προσφορά το μηδενίζει ήδη — ο κωδικός δεν προσθέτει τίποτα σε αυτή την περίπτωση."
 
-msgid "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
-msgstr "Αν οι πελάτες μπορούσαν να ανοίξουν το προϊόν σε αυτή την τιμή. Τιμή που είχε όσο ήταν εκτός πώλησης δεν αναφέρεται ποτέ ως προγενέστερη."
+msgid "Whether shoppers could buy the product at this price: it was shown and in stock. A price it had while it was not is never named as an earlier price."
+msgstr "Αν οι πελάτες μπορούσαν να αγοράσουν το προϊόν σε αυτή την τιμή: ήταν ορατό και υπήρχε απόθεμα. Τιμή που είχε όσο δεν μπορούσαν δεν αναφέρεται ποτέ ως προηγούμενη τιμή."
 
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email"

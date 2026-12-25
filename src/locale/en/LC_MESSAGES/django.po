@@ -23075,8 +23075,8 @@ msgstr "Whether applying this code to the cart as it stands would succeed. False
 msgid "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 msgstr "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 
-msgid "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
-msgstr "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
+msgid "Whether shoppers could buy the product at this price: it was shown and in stock. A price it had while it was not is never named as an earlier price."
+msgstr "Whether shoppers could buy the product at this price: it was shown and in stock. A price it had while it was not is never named as an earlier price."
 
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Whether subscription to this topic requires email confirmation"

@@ -379,7 +379,9 @@ class TestReductionOverTimeOffSale:
 
     @pytest.mark.parametrize("price", ["85", "100", "300", "40"])
     @pytest.mark.parametrize("is_reduction", [True, False])
-    def test_what_happens_off_sale_changes_nothing(self, price, is_reduction):
+    def test_a_price_it_has_off_sale_is_not_announced_and_changes_nothing(
+        self, price, is_reduction
+    ):
         off = [
             *self.before,
             spell("80", -50, -5),
@@ -388,11 +390,13 @@ class TestReductionOverTimeOffSale:
         ]
         back = [*off[:-1], hidden(price, -3, 0), spell("80", 0)]
 
-        assert (
-            evaluate(off, episode=self.episode, is_reduction=is_reduction)
-            == self.episode
+        withheld = evaluate(
+            off, episode=self.episode, is_reduction=is_reduction
         )
-        assert evaluate(back, episode=self.episode) == self.episode
+
+        # The page of a sold-out product is open and shows that price.
+        assert withheld == ReductionEpisode(self.episode.started_at, None)
+        assert evaluate(back, episode=withheld) == self.episode
 
     @pytest.mark.parametrize("days_off", [30, 45])
     def test_30_days_off_sale_end_it(self, days_off):

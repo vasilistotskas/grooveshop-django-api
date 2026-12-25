@@ -13,14 +13,13 @@ import os
 import signal
 import time
 from collections.abc import Iterator
-from pathlib import Path
 from unittest import mock
 
 import pytest
-from django.conf import settings as django_settings
-from gunicorn.app.base import Application
 
+from asgi import warm_up
 from core.db import pool_watch
+from tests.utils.gunicorn_config import ConfigOnly
 
 BOUND = 0.01
 ENDS_WORKER = [mock.call(os.getpid(), signal.SIGTERM)]
@@ -106,22 +105,13 @@ def test_a_failed_log_still_signals_the_worker(kill):
     assert kill.call_args_list == ENDS_WORKER
 
 
-class ConfigOnly(Application):
-    """Gunicorn's own loading of a config file, without a server."""
-
-    def load_config(self):
-        self.load_config_from_file(
-            str(Path(django_settings.BASE_DIR) / "gunicorn.conf.py")
-        )
-
-    def load(self):
-        raise AssertionError("no app is loaded here")
-
-
 def test_gunicorn_switches_the_watch_on_in_each_worker(kill):
     watch = pool_watch.PoolWatch()
     connection = mock.Mock()
-    with mock.patch.object(pool_watch, "watch", watch):
+    with (
+        mock.patch.object(pool_watch, "watch", watch),
+        mock.patch.object(warm_up, "warm_up"),
+    ):
         ConfigOnly().cfg.post_worker_init(mock.Mock())
         watch.handed_out(POOL, connection)
         time.sleep(BOUND * 2)

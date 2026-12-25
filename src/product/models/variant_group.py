@@ -44,6 +44,8 @@ class ProductVariantGroup(TranslatableModel, TimeStampMixinModel, UUIDModel):
             ),
         )
     )
+    #: The name in the current language, a translated field.
+    name: str | None
 
     class Meta(TypedModelMeta):
         verbose_name = _("Product Variant Group")

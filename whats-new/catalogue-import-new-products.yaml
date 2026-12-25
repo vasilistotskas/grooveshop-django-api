@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: admin
+feature: null
+el:
+  title: Δημιουργήστε νέα προϊόντα από ένα αρχείο
+  body: Η «Εισαγωγή από αρχείο» δημιουργεί και τα προϊόντα που δεν έχετε, με κατηγορία, μάρκα, χαρακτηριστικά, παραλλαγές και ετικέτες. Πρώτα βλέπετε κάθε νέο όνομα, ώστε ένα λάθος να μη γίνει κατηγορία. Τα νέα προϊόντα μένουν κρυφά, εκτός αν επιλέξετε να εμφανιστούν.
+en:
+  title: Create new products from a file
+  body: '"Import from file" now also creates the products you do not have, with their category, brand, attributes, variations and tags. You first see every new name, so a typing error does not become a category. New products stay hidden unless you choose to show them.'

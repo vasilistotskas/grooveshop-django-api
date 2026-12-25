@@ -24,17 +24,19 @@ from django_tenants.utils import (
 from product.catalogue import imports
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
-from product.models import CatalogueJob, Product
+from product.models import CatalogueJob, Product, ProductCategory
 from product.tasks import (
     apply_catalogue_import,
     check_catalogue_import,
     cleanup_catalogue_files,
     export_catalogue,
 )
+from tag.models.tag import Tag
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from user.models import UserAccount
+from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
 
@@ -48,6 +50,8 @@ def two_stores(mt_tenant, mt_tenant_b, settings, tmp_path):
         with tenant_context(tenant):
             CatalogueJob.objects.all().delete()
             Product.objects.filter(sku__startswith="mt-export").delete()
+            ProductCategory.objects.filter(slug__startswith="mt-").delete()
+            Tag.objects.filter(translations__label="MT νέο").delete()
 
 
 @pytest.fixture
@@ -139,6 +143,9 @@ def test_two_stores_import_the_same_codes(two_stores, staff):
                 ContentFile(f"sku;mpn\nmt-export-same;M{number}\n".encode()),
                 may_set_cost=False,
                 language="en",
+                publish_new=False,
+                create_names=False,
+                create_structure=False,
             )
         started.append((tenant, job))
     for task in (check_catalogue_import, apply_catalogue_import):
@@ -159,3 +166,62 @@ def test_two_stores_import_the_same_codes(two_stores, staff):
             assert job.status == CatalogueJobStatus.DONE
             found.append(Product.objects.get(sku="mt-export-same").mpn)
     assert found == ["M1", "M2"]
+
+
+def test_two_stores_make_their_own_names(two_stores, staff):
+    """The same new product in two stores: each gets its own category and
+    tag, and the tag hangs on the product in either (the id of a content type
+    is another in each store)."""
+    content = (
+        "sku;name_el;price;vat;category;tags\n"
+        "mt-export-new;Νέο;10;24;MT Νέα;MT νέο\n"
+    ).encode()
+    found = []
+    for number, tenant in enumerate(two_stores):
+        with tenant_context(tenant):
+            Vat.objects.get_or_create(value=24)
+            # So that the ids of the two stores part.
+            for spare in range(number):
+                ProductCategory.objects.create(slug=f"mt-spare-{spare}")
+            imports.request_import(
+                staff,
+                ContentFile(content),
+                may_set_cost=False,
+                language="en",
+                publish_new=False,
+                create_names=True,
+                create_structure=True,
+            )
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            job = CatalogueJob.objects.latest("pk")
+        # The names are made by the first run of Apply and the rows by the next.
+        for task in (
+            check_catalogue_import,
+            apply_catalogue_import,
+            apply_catalogue_import,
+        ):
+            task.apply(
+                args=[job.pk], headers={"_schema_name": tenant.schema_name}
+            ).get()
+            if task is check_catalogue_import:
+                with tenant_context(tenant):
+                    imports.start_applying(
+                        job.pk, staff, skip_errors=False, may_set_cost=False
+                    )
+        with tenant_context(tenant):
+            job.refresh_from_db()
+            assert job.status == CatalogueJobStatus.DONE
+            product = Product.objects.get(sku="mt-export-new")
+            [item] = product.tags.all()
+            found.append(
+                (
+                    product.category.translations.get().name,
+                    item.tag.translations.get().label,
+                    item.content_type.model,
+                    ProductCategory.objects.filter(
+                        translations__name="MT Νέα"
+                    ).count(),
+                )
+            )
+    assert found == [("MT Νέα", "MT νέο", "product", 1)] * 2

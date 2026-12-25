@@ -19,11 +19,18 @@ from django.utils.translation import gettext_lazy as _
 
 from core.utils.links import first_link
 from core.utils.redaction import first_contact_detail
+from emails import optout
+from emails.registry import registry
 from product.enum.review import ReviewStatus
 from product.models.review import ProductReview
 from product.models.review_answer import ANSWER_MAX_LENGTH, ReviewAnswer
 from tenant import celery as tenant_celery
+from user.services import subscription
 lazy from product import tasks as product_tasks
+lazy from user.models.account import UserAccount
+
+#: The email that tells a customer of the answer (``product.emails``).
+ANSWERED_EMAIL = "product.review_answered"
 
 ANSWER_EMPTY = "answer_empty"
 ANSWER_TOO_LONG = "answer_too_long"
@@ -141,3 +148,27 @@ def remove_answer(user: Any, review_id: Any) -> bool:
     answer._history_user = user
     answer.delete()
     return True
+
+
+def renew_consent(account: UserAccount, review: ProductReview) -> None:
+    """*account* just asked, on *review*, to be told of the store's answer:
+    a later choice than an opt-out that stops that email, so it lifts it, for
+    this email type alone.
+
+    The opt-out is kept per type, so lifting it would free the emails of the
+    other reviews they had asked about before they stopped them. Those wishes
+    end here, as the topics of a lifted newsletter refusal do
+    (``user.services.subscription``), and each can be made again on its own.
+
+    The caller holds the account's row (``lock_account``), taken before the
+    review's (``ProductReviewViewSet.get_object_for_update``): the order the
+    erasure takes them in.
+    """
+    if not optout.is_opted_out(account.email, registry.get(ANSWERED_EMAIL)):
+        return
+    ProductReview.objects.filter(
+        user=account, notify_on_answer=True, answer_notified_at__isnull=True
+    ).exclude(pk=review.pk).update(notify_on_answer=False)
+    subscription.set_marketing_preferences(
+        account.pk, choices={ANSWERED_EMAIL: True}
+    )

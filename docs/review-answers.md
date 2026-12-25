@@ -73,6 +73,20 @@ The email is a marketing type with basis `consent`, because only those can be de
 customer can also stop it in their email preferences or with its unsubscribe link, and the
 store can switch it off. The in-app notification follows only the choice on the review.
 
+Of a stop and a wish, the later one wins:
+
+- **Turning `notifyOnAnswer` on lifts an earlier opt-out** of this email, for this type
+  alone (`review_answers.renew_consent`, through `set_marketing_preferences`, the one writer
+  that lifts for an account). A "stop all" stays for every other type. Only the change from off
+  to on counts: a client sends the choice with every edit, and one that was on already says
+  nothing new. A review that was told of already lifts nothing.
+- **The customer's other reviews lose their wish then**, those not told of yet: they asked
+  before they stopped the emails, and the lifted opt-out would free those too. Each can be
+  asked for again.
+- **An opt-out after the wish** stops the email and leaves the notification.
+- A suppressed address (a bounce, a spam complaint) stays suppressed
+  ([`delivery.md`](emails/delivery.md)).
+
 The notification carries no `notificationType`: the storefront parses that list as closed,
 so a new value would fail its whole list of notifications until a storefront that knows it is
 live (`api-contract/README.md`). Its link opens the account's reviews, or the product's where
@@ -90,8 +104,8 @@ After rolling forward again, run each erasure that failed meanwhile once more. T
 was already signed out and told their account is being deleted, so nobody will ask again:
 
 1. In the platform admin's Task Results, filter by the task `delete_user_account` and the
-   status `FAILURE`. Each row shows the store and the account's id (the task's one argument).
-   Rows are kept for `CELERY_RESULT_EXPIRES`.
+   status `FAILURE`. The list shows the store of each; open the row for the account's id (the
+   task's one argument). Rows are kept for `CELERY_RESULT_EXPIRES`.
 2. In that store's schema (`manage.py tenant_command shell --schema=<store>`), run
    `user.tasks.delete_user_account_task.delay(<id>)`. An account that is already gone answers
    `already_deleted`.

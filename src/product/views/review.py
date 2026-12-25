@@ -28,6 +28,8 @@ from product.serializers.review import (
     ProductReviewWriteSerializer,
 )
 from tenant.features import feature_gates
+from tenant.membership import is_store_staff
+from user.services.subscription import lock_account
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -120,6 +122,15 @@ class ProductReviewViewSet(BaseModelViewSet):
             *(gate() for gate in feature_gates("product_reviews")),
             *super().get_permissions(),
         ]
+
+    def get_object_for_update(self):
+        """The customer's account is locked before their review: turning the
+        notice of an answer on writes the account's email choices, and the
+        erasure takes the account first and its reviews after."""
+        user = self.request.user
+        if user.is_authenticated and not is_store_staff(user):
+            lock_account(user.pk)
+        return super().get_object_for_update()
 
     def perform_create(self, serializer):
         product = serializer.validated_data["product"]

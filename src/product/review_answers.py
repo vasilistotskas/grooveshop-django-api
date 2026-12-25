@@ -18,7 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from core.utils.links import first_link
-from core.utils.redaction import contains_contact_details
+from core.utils.redaction import first_contact_detail
 from product.enum.review import ReviewStatus
 from product.models.review import ProductReview
 from product.models.review_answer import ANSWER_MAX_LENGTH, ReviewAnswer
@@ -53,13 +53,15 @@ def clean_answer(text: str) -> str:
             code=ANSWER_TOO_LONG,
             params={"limit": ANSWER_MAX_LENGTH, "size": len(text)},
         )
-    if contains_contact_details(text):
+    if detail := first_contact_detail(text):
         raise ValidationError(
             _(
-                "The answer has an email address or a phone number. Everybody "
-                "reads it on the product page, so take it out."
+                "The answer has an email address, or a number that can be a "
+                'phone: "%(detail)s". Everybody reads it on the product page, '
+                "so take it out."
             ),
             code=ANSWER_HAS_CONTACT_DETAILS,
+            params={"detail": detail},
         )
     if link := first_link(text):
         raise ValidationError(

@@ -18197,8 +18197,9 @@ msgstr "Η απάντηση δεν ήρθε από την ίδια την ACS, �
 msgid "The answer has a link: \"%(link)s\". Take it out, or put a space after the full stop if it is none."
 msgstr "Η απάντηση έχει σύνδεσμο: «%(link)s». Αφαιρέστε τον ή, αν δεν είναι σύνδεσμος, βάλτε κενό μετά την τελεία."
 
-msgid "The answer has an email address or a phone number. Everybody reads it on the product page, so take it out."
-msgstr "Η απάντηση έχει διεύθυνση email ή αριθμό τηλεφώνου. Τη διαβάζουν όλοι στη σελίδα του προϊόντος, οπότε αφαιρέστε τα."
+#, python-format
+msgid "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
+msgstr "Η απάντηση έχει διεύθυνση email ή αριθμό που μπορεί να είναι τηλέφωνο: «%(detail)s». Τη διαβάζουν όλοι στη σελίδα του προϊόντος, οπότε αφαιρέστε το."
 
 msgid "The answer was removed."
 msgstr "Η απάντηση αφαιρέθηκε."
@@ -18670,6 +18671,9 @@ msgstr "Το αρχείο είναι πολύ μεγάλο για να διαβ�
 
 msgid "The file of this import was deleted."
 msgstr "Το αρχείο αυτής της εισαγωγής διαγράφηκε."
+
+msgid "The file waits for its turn: one file is checked at a time. You can leave this page, the check starts by itself. No product changes."
+msgstr "Το αρχείο περιμένει τη σειρά του: ελέγχεται ένα αρχείο κάθε φορά. Μπορείτε να φύγετε από αυτή τη σελίδα, ο έλεγχος ξεκινά μόνος του. Κανένα προϊόν δεν αλλάζει."
 
 msgid "The file was not applied within 7 days, so it was deleted. Upload it again."
 msgstr "Το αρχείο δεν εφαρμόστηκε μέσα σε 7 ημέρες, οπότε διαγράφηκε. Ανεβάστε το ξανά."

@@ -3,6 +3,23 @@
 
 
 
+## v3.353.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(asgi): warm each server worker up before it takes requests (#1382)
+
+Django imports the URL configuration, and with it every view and
+serializer, on a process's first request. A pod runs two workers on one
+socket and the startup probe is one request, so the second worker loaded
+it on a visitor's request: 2 to 5 seconds in production, more while the
+pods of a rollout share the CPU.
+
+Each gunicorn worker now loads the URL configurations and answers a few
+public reads of one store to itself in post_worker_init, before it
+accepts connections, for 30 seconds at most. A warm-up that fails or
+runs out of time is logged and the worker starts. ([`4a87344`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4a873440b9e9b4fe4b595fe0c9c493208245f6e3))
+
 ## v3.353.0 (2026-12-25)
 
 ### Bug fixes

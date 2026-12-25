@@ -1,0 +1,10 @@
+kind: improved
+area: settings
+audience: admin
+feature: null
+el:
+  title: Οι μηχανές αναζήτησης μαθαίνουν και για κατηγορίες και σελίδες
+  body: Αν έχετε ανοιχτή την ειδοποίηση IndexNow, το Bing και οι άλλες μηχανές που συμμετέχουν μαθαίνουν πια και για τις κατηγορίες προϊόντων και blog και για τις σελίδες του Page Builder, σε κάθε δημοσίευση, αλλαγή, μετονομασία ή αφαίρεση.
+en:
+  title: Search engines now hear about categories and pages too
+  body: If your store has the IndexNow notification on, Bing and the other engines that take part now also hear about product and blog categories and Page Builder pages when you publish, change, rename or remove them.

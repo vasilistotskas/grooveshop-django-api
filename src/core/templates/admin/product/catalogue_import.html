@@ -15,7 +15,9 @@ for itself again.
 
     {% component "unfold/components/card.html" with title=job.get_status_display %}
         <div role="status">
-            {% if job.status == "PENDING" or job.status == "RUNNING" %}
+            {% if job.status == "PENDING" %}
+                {% component "unfold/components/text.html" %}{% trans "The file waits for its turn: one file is checked at a time. You can leave this page, the check starts by itself. No product changes." %}{% endcomponent %}
+            {% elif job.status == "RUNNING" %}
                 {% component "unfold/components/text.html" %}{% blocktrans with done=job.done trimmed %}The file is being read: {{ done }} rows so far. No product changes.{% endblocktrans %}{% endcomponent %}
             {% elif job.status == "APPLYING" %}
                 {% blocktrans asvar progress_title with done=job.done total=this.to_apply trimmed %}{{ done }} of {{ total }} products{% endblocktrans %}

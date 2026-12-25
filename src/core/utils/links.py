@@ -7,14 +7,15 @@ import unicodedata
 
 #: A link without a scheme: ``www.``, ``mailto:`` or ``tel:`` at the start of
 #: a word, or a host typed bare (``example.gr``, ``κατάστημα.ελ``): two or
-#: more letters right after a dot, with no space. The host is ASCII, or ends
-#: in one of the Greek top-level domains, so a Greek sentence typed without a
-#: space after its full stop («Ευχαριστούμε.Το») is none. An English one is
-#: taken for a link: the refusal quotes it, and a space settles it.
+#: more letters right after a dot, with no space. An ASCII host may end in any
+#: such letters, so an English sentence typed without a space after its full
+#: stop is taken for a link: the refusal quotes it, and a space settles it. A
+#: host with Greek letters (``μαγαζί.gr``) ends in a domain Greek stores use, so
+#: a Greek sentence typed that way («Ευχαριστούμε.Το») is none.
 _BARE_LINK = re.compile(
     r"(?<!\w)(?:www\.|mailto:|tel:)\S+"
     r"|(?<![a-z0-9-])[a-z0-9-]++\.[a-z]{2,}(?![\w-])"
-    r"|(?<![\w-])[\w-]++\.(?:ελ|ευ)(?![\w-])",
+    r"|(?<![\w-])[\w-]++\.(?:ελ|ευ|gr|com|eu|net|org)(?![\w-])",
     re.IGNORECASE,
 )
 

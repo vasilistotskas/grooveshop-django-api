@@ -739,9 +739,9 @@ def _review_answered_texts(product: Product) -> dict[str, dict[str, str]]:
             ),
         },
         "el": {
-            "title": "Το κατάστημα απάντησε στην κριτική σου",
+            "title": "Το κατάστημα απάντησε στην κριτική σας",
             "message": (
-                f"Δες την απάντηση στην κριτική σου για το προϊόν "
+                f"Δείτε την απάντηση στην κριτική σας για το προϊόν "
                 f"{product_name_in(product, 'el')}."
             ),
         },
@@ -812,12 +812,22 @@ def _import_step(
     retry_jitter=True,
 )
 def check_catalogue_import(job_id: int) -> dict:
-    """Read an uploaded file and write what each row would change. No product
-    is touched."""
-    return {
-        "job_id": job_id,
-        "checked": _import_step(job_id, catalogue_imports.check),
-    }
+    """Read an uploaded file and write what each row would change, or come
+    back later while another file is read. No product is touched."""
+    try:
+        checked = _import_step(
+            job_id,
+            catalogue_imports.check,
+            goes_on_after=(catalogue_imports.NotItsTurn,),
+        )
+    except catalogue_imports.NotItsTurn:
+        dispatch_on_commit(
+            check_catalogue_import,
+            [job_id],
+            countdown=catalogue_imports.TURN_AGAIN_AFTER.total_seconds(),
+        )
+        checked = False
+    return {"job_id": job_id, "checked": checked}
 
 
 @celery_app.task(

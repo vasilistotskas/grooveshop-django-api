@@ -17,11 +17,13 @@ app's confirmed proposal is to call the same ones.
 - The text is plain, at most `ANSWER_MAX_LENGTH` (1000) characters, line breaks kept.
   `clean_answer` refuses, each with its own code: nothing that shows (`answer_empty`),
   a longer one (`answer_too_long`), an email address or a phone number
-  (`answer_has_contact_details`, the check erasure uses) and a link
-  (`answer_has_link`, `core.utils.links.first_link`: a scheme, `www.`, or a bare host
-  such as `example.gr`). An English sentence typed without a space after its full stop
-  reads as a host; the refusal quotes it. No check finds a name or an order's details:
-  the form tells staff to leave them out.
+  (`answer_has_contact_details`, `core.utils.redaction.first_contact_detail`, the
+  patterns erasure uses) and a link (`answer_has_link`, `core.utils.links.first_link`:
+  a scheme, `www.`, or a bare host such as `example.gr` or `μαγαζί.gr`). Both refusals
+  quote what they found, because both can be wrong: an eight-digit order number can
+  read as a Cypriot phone, an English sentence typed without a space after its full stop
+  as a host. No check finds a name or an order's details: the form tells staff to leave
+  them out.
 - The answer has one language, the one it was written in (`language`), so a page in
   another language can mark it.
 - The same text again writes nothing. A changed text sets `edited_at`.
@@ -75,3 +77,23 @@ The notification carries no `notificationType`: the storefront parses that list 
 so a new value would fail its whole list of notifications until a storefront that knows it is
 live (`api-contract/README.md`). Its link opens the account's reviews, or the product's where
 the store has `ACCOUNT_REVIEWS_ENABLED` off.
+
+## Rolling back below the release that added answers
+
+A Django release without this feature knows nothing of the answers' table, so the database
+refuses its delete of an answered review, and of the account that wrote one: the transaction
+fails at its commit and changes nothing. The same holds for an old pod while the release
+rolls out. That is on purpose: a delete by the database itself would leave the answer's
+history, which can name the customer.
+
+After rolling forward again, run each erasure that failed meanwhile once more. The customer
+was already signed out and told their account is being deleted, so nobody will ask again:
+
+1. In the platform admin's Task Results, filter by the task `delete_user_account` and the
+   status `FAILURE`. Each row shows the store and the account's id (the task's one argument).
+   Rows are kept for `CELERY_RESULT_EXPIRES`.
+2. In that store's schema (`manage.py tenant_command shell --schema=<store>`), run
+   `user.tasks.delete_user_account_task.delay(<id>)`. An account that is already gone answers
+   `already_deleted`.
+
+A review that a customer or staff could not delete is simply deleted again.

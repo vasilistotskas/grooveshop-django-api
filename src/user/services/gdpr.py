@@ -730,7 +730,6 @@ def _delete_export_files(user) -> int:
     return removed
 
 
-@transaction.atomic
 def _export_answer(answer: ReviewAnswer | None) -> dict[str, Any] | None:
     if answer is None:
         return None
@@ -742,6 +741,7 @@ def _export_answer(answer: ReviewAnswer | None) -> dict[str, Any] | None:
     }
 
 
+@transaction.atomic
 def anonymise_and_delete_user(user) -> dict[str, int]:
     """Right-to-erasure. Anonymises orders, then deletes the user row.
 

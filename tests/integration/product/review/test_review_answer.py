@@ -147,7 +147,14 @@ class TestTheText:
                 "Κάλεσε στο 210 1234567",
                 review_answers.ANSWER_HAS_CONTACT_DETAILS,
             ),
+            # An order number that reads as a Cypriot phone: the message
+            # quotes it, so staff see which number to take out.
+            (
+                "Η παραγγελία 22345678 εστάλη",
+                review_answers.ANSWER_HAS_CONTACT_DETAILS,
+            ),
             ("See https://example.com/x", review_answers.ANSWER_HAS_LINK),
+            ("Δες το κατάστημα.gr", review_answers.ANSWER_HAS_LINK),
             ("Δες το example.gr", review_answers.ANSWER_HAS_LINK),
         ],
     )
@@ -412,7 +419,7 @@ class TestTellingTheCustomer:
             row.language_code: row.title
             for row in told.notification.translations.all()
         } == {
-            "el": "Το κατάστημα απάντησε στην κριτική σου",
+            "el": "Το κατάστημα απάντησε στην κριτική σας",
             "en": "The store answered your review",
         }
         assert ProductReview.objects.get().answer_notified_at is not None
@@ -569,8 +576,9 @@ class TestTheAdmin:
         assert "HX-Redirect" not in response
         [refusal] = response.context["form"].errors["text"]
         assert refusal == (
-            "The answer has an email address or a phone number. Everybody "
-            "reads it on the product page, so take it out."
+            "The answer has an email address, or a number that can be a "
+            'phone: "2101234567". Everybody reads it on the product page, '
+            "so take it out."
         )
         assert not ReviewAnswer.objects.exists()
 

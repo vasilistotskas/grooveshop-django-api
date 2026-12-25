@@ -22,6 +22,9 @@ from core.utils.links import first_link
         ("EXAMPLE.GR", "EXAMPLE.GR"),
         ("(example.com)", "example.com"),
         ("στο κατάστημα.ελ θα το βρεις", "κατάστημα.ελ"),
+        ("στο κατάστημα.gr θα το βρεις", "κατάστημα.gr"),
+        ("Δες το ΜΑΓΑΖΊ.COM.", "ΜΑΓΑΖΊ.COM"),
+        ("shop.μαγαζί.eu/νέα", "μαγαζί.eu"),
         # Full-width letters and dot read the same to a shopper.
         ("ｅｘａｍｐｌｅ．ｇｒ", "example.gr"),
         # A space settles it, and the refusal quotes what to look at.

@@ -1,0 +1,13 @@
+kind: new
+area: marketing
+audience: staff
+feature: promotions
+guide: /admin/getting-started/ai-apps
+requires:
+  - grooveshop-agent-gateway#309
+el:
+  title: Οι εφαρμογές AI ετοιμάζουν προσφορές
+  body: Η εφαρμογή AI σας ετοιμάζει προσφορές απενεργοποιημένες και προτείνει την ενεργοποίησή τους, που εγκρίνει άτομο με τον κατάλληλο ρόλο. Στο διαχειριστικό, μια προσφορά χωρίς τα προϊόντα, το δώρο ή τον κωδικό της δεν ενεργοποιείται πια.
+en:
+  title: AI apps can prepare promotions
+  body: Your AI app can prepare promotions that are off and propose switching them on, which a person with the right role approves. In the admin, a promotion missing its products, gift or code can no longer be switched on.

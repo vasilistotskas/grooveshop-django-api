@@ -56,22 +56,44 @@ from promotion.enum import (
 )
 from promotion.models import Promotion
 
-_PRODUCT_SCOPES = (TargetScope.PRODUCTS, TargetScope.CATEGORIES)
+#: What makes a promotion an offer on products, live or not.
+_ON_PRODUCTS = Q(
+    trigger=PromotionTrigger.AUTOMATIC,
+    target_scope__in=(TargetScope.PRODUCTS, TargetScope.CATEGORIES),
+)
+
+#: A percentage off the whole order with no ceiling: every unit of every
+#: product costs that much less, whatever else the order holds.
+_OFF_EVERY_UNIT = Q(
+    Q(max_discount_amount__isnull=True) | Q(max_discount_amount=0),
+    trigger=PromotionTrigger.AUTOMATIC,
+    target_scope=TargetScope.ORDER,
+    benefit_type=BenefitType.PERCENTAGE,
+)
+
+#: What makes it lower a product's price in itself, live or not
+#: (``price_reducing_promotions``).
+REDUCES_PRICE = (
+    _ON_PRODUCTS
+    & Q(benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT))
+    | _OFF_EVERY_UNIT
+) & Q(
+    min_quantity__isnull=True,
+    min_subtotal__isnull=True,
+    first_order_only=False,
+    usage_limit_per_customer__isnull=True,
+)
 
 
-def _live_automatic_promotions():
-    return (
-        Promotion.objects.live()
-        .publicly_listable()
-        .filter(trigger=PromotionTrigger.AUTOMATIC)
-    )
+def _advertised():
+    return Promotion.objects.live().publicly_listable()
 
 
 def live_offer_promotions():
     """Promotions that can make a product count as on offer right now."""
     return (
-        _live_automatic_promotions()
-        .filter(target_scope__in=_PRODUCT_SCOPES)
+        _advertised()
+        .filter(_ON_PRODUCTS)
         .exclude(benefit_type=BenefitType.FREE_SHIPPING)
     )
 
@@ -90,22 +112,7 @@ def price_reducing_promotions():
     given once however many products the order holds, so no product's price
     may promise it.
     """
-    no_ceiling = Q(max_discount_amount__isnull=True) | Q(max_discount_amount=0)
-    return _live_automatic_promotions().filter(
-        Q(
-            target_scope__in=_PRODUCT_SCOPES,
-            benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
-        )
-        | Q(
-            no_ceiling,
-            target_scope=TargetScope.ORDER,
-            benefit_type=BenefitType.PERCENTAGE,
-        ),
-        min_quantity__isnull=True,
-        min_subtotal__isnull=True,
-        first_order_only=False,
-        usage_limit_per_customer__isnull=True,
-    )
+    return _advertised().filter(REDUCES_PRICE)
 
 
 def load_price_reducing_promotions() -> list[Promotion]:

@@ -51,6 +51,16 @@ _GROUP_RE = re.compile(r"[(+]*\d+")
 _MAX_GROUPS = 6
 
 
+#: One character for one, so a span found in the result is one in the text.
+_WHITESPACE_RE = re.compile(r"\s")
+
+
+def with_plain_spaces(text: str) -> str:
+    """``text`` with each line break or tab as a space: libphonenumber reads
+    no number across one (``694`` at the end of a line, the rest below)."""
+    return _WHITESPACE_RE.sub(" ", text)
+
+
 def _is_phone(candidate: str, first_group: str) -> bool:
     """Whether ``candidate`` is one valid phone number of a served region.
 
@@ -117,6 +127,7 @@ def phone_spans(
     (``22…`` to ``26…``, ``77…``, ``8x…``, ``9x…``): such a reference is
     replaced too, the price of finding a local Cypriot number at all.
     """
+    text = with_plain_spaces(text)
     masked = _DATE_RE.sub(lambda match: "\0" * len(match.group()), text)
     spans: list[tuple[int, int]] = []
     for run in _RUN_RE.finditer(masked):

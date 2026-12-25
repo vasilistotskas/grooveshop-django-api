@@ -29,6 +29,8 @@ from devtools.anonymise import scan as devtools_scan
         "22123456",
         "+357 99 123456",
         "00357 22 123456",
+        "694\n1234567",
+        "694\r\n123\t4567",
     ],
 )
 def test_phone_spans_find_greek_numbers_in_any_written_form(number: str):

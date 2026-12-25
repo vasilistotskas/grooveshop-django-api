@@ -68,7 +68,7 @@ def _deliver(gift_card_id: int) -> dict:
 
     card.delivered_at = timezone.now()
     card.save(update_fields=["delivered_at"])
-    logger.info("Delivered gift card %s", card.code)
+    logger.info("Delivered gift card %s", card.pk)
     return {"status": "success", "gift_card_id": card.id}
 
 
@@ -160,6 +160,11 @@ def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
 def send_gift_card_expiry_reminders(self) -> dict:
     """Daily sweep: warn recipients whose card expires soon.
 
+    Only of a card they were sent: the reminder carries its code, so it
+    would hand over one that waits for its delivery date, or one staff
+    issued and chose not to send. A card due and unsent is the delivery
+    sweep's, and is reminded of once it is sent.
+
     Window is merchant-tunable (``GIFT_CARD_EXPIRY_REMINDER_DAYS``,
     0 disables); each card is reminded exactly once via
     ``expiry_reminder_sent_at``. Paused while gift cards are off, when
@@ -177,6 +182,7 @@ def send_gift_card_expiry_reminders(self) -> dict:
     due = (
         GiftCard.objects.mailable()
         .filter(
+            delivered_at__isnull=False,
             expires_at__lte=window_end,
             expiry_reminder_sent_at__isnull=True,
         )

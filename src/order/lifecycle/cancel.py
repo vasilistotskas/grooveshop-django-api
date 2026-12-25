@@ -263,9 +263,9 @@ class OrderCancellation:
 
         if not order.can_be_canceled:
             error_message = _(
-                "Order in status {status} cannot be canceled. "
-                "Only orders in PENDING or PROCESSING status can be canceled."
-            ).format(status=order.status)
+                "An order that is “{status}” cannot be canceled, only one "
+                "that has not been sent."
+            ).format(status=order.get_status_display())
             logger.warning(
                 "Cannot cancel order %s: %s", order.id, error_message
             )

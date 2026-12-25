@@ -165,7 +165,7 @@ class StatusTests(OrderActionTestCase):
             (
                 PaymentStatus.REFUNDED,
                 cash,
-                "Its payment is not recorded as received: Refunded.",
+                "Its payment went back to the customer.",
             ),
         ):
             for current, name, body in (
@@ -461,6 +461,32 @@ class TrackingTests(OrderActionTestCase):
         AcsShipmentFactory(order=order, voucher_no="9000000001")
 
         self._refused("add_tracking", self._body(order), "order_has_voucher")
+
+    def test_a_canceled_vouchers_number_is_refused_and_never_promised(
+        self,
+    ) -> None:
+        order = self._order(
+            OrderStatus.PROCESSING,
+            tracking_number="9000000001",
+            shipping_carrier="acs",
+        )
+        AcsShipmentFactory(
+            order=order, voucher_no="9000000001", shipment_state="canceled"
+        )
+
+        self._refused(
+            "add_tracking",
+            {**self._body(order), "trackingNumber": "9000000001"},
+            "canceled_voucher_number",
+        )
+        self.assertEqual(self._status(order), OrderStatus.PROCESSING)
+        self.assertEqual(
+            self._effects(
+                "set_order_status", {"order": order.pk, "status": "SHIPPED"}
+            )[1],
+            "The customer is not emailed that it shipped until a tracking "
+            "number is added.",
+        )
 
     def test_a_number_added_since_is_not_overwritten(self) -> None:
         order = self._order(OrderStatus.SHIPPED)

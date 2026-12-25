@@ -51,6 +51,7 @@ from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
 from order.checkout.google_ads_context import order_click_id
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.lifecycle.next_steps import dispute_note, why_not_sent
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
@@ -511,7 +512,7 @@ class OrderAdmin(
         # ``with_total_amounts()`` annotates ``items_total`` which
         # ``Order.total_price_items`` reads from ``self.__dict__``
         # to short-circuit a per-row Sum aggregation. Without this
-        # annotation, every row in ``order_summary`` fired one
+        # annotation, every row in ``total`` fired one
         # ``SUM(price*qty)`` query + one ``price_currency`` query
         # — 106 queries for 53 orders on the changelist.
         return (
@@ -543,6 +544,11 @@ class OrderAdmin(
         if obj is not None:
             context["order_summary"] = self._summary(request, obj)
             context["customer_not_told"] = shipped_email_waits(obj)
+            context["order_warnings"] = [
+                why
+                for why in (why_not_sent(obj), *dispute_note(obj))
+                if why is not None
+            ]
             context["next_steps"] = self._steps_on_the_page(
                 context["actions_detail"]
             )

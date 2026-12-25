@@ -230,7 +230,9 @@ product in the worker's language. Do not prefetch `items` in the task.
 
 **The "your order has shipped" email is honest about timing.** It only
 goes out once the order is *genuinely in transit* — `status == SHIPPED`
-**and** a tracking number is present — never at voucher-mint. The
+**and** a courier and a tracking number are present, the number not
+of a canceled voucher (`order.tasks.email.has_tracking_to_send`: a cancel leaves
+its number on the order) — never at voucher-mint. The
 courier voucher mints during checkout (COD) or payment-success (online),
 which sets the tracking number while the order is still PROCESSING; the
 parcel only becomes SHIPPED later, when the carrier reports it moving

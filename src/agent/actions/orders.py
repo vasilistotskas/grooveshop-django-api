@@ -23,14 +23,19 @@ from agent.staff import SCOPE_STAFF_ORDERS_WRITE
 from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
     FORWARD_STATUSES,
+    dispute_note,
     next_statuses,
     payment_note,
     shipping_email,
     step_effects,
 )
 from order.lifecycle.service import OrderLifecycleService
-from order.lifecycle.tracking import add_tracking_info
+from order.lifecycle.tracking import (
+    CANCELED_VOUCHER_NUMBER,
+    add_tracking_info,
+)
 from order.models.order import Order
+from order.tasks.email import has_tracking_to_send
 from shipping.services import ShippingService
 
 #: The statuses tracking may land on: an order still waiting for its payment
@@ -40,6 +45,7 @@ TRACKING_STATUSES = (OrderStatus.PROCESSING, OrderStatus.SHIPPED)
 INVALID_TRANSITION = "invalid_status_transition"
 ORDER_NOT_READY = "order_not_ready_for_tracking"
 ORDER_HAS_VOUCHER = "order_has_voucher"
+CANCELED_NUMBER = "canceled_voucher_number"
 
 
 class StatusNotAllowed(APIException):
@@ -73,6 +79,12 @@ class OrderHasVoucher(APIException):
         "This order has a courier voucher from this store, so its tracking "
         "number is already there."
     )
+
+
+class CanceledVoucherNumber(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_code = CANCELED_NUMBER
+    default_detail = CANCELED_VOUCHER_NUMBER
 
 
 def _order_field() -> serializers.Field:
@@ -141,10 +153,12 @@ def tracking_now(data: dict[str, Any]) -> dict[str, Any]:
         raise OrderNotReady()
     allowed = next_statuses(order)
     if order.status == OrderStatus.PROCESSING and not allowed:
-        # Its payment went back in full: tracking would ship it.
+        # It is not to be sent, and tracking would ship it.
         raise StatusNotAllowed(order.status, allowed)
     if ShippingService.has_live_voucher(order):
         raise OrderHasVoucher()
+    if ShippingService.is_canceled_number(order, data["tracking_number"]):
+        raise CanceledVoucherNumber()
     return {
         "status": order.status,
         "payment_status": order.payment_status,
@@ -166,10 +180,9 @@ def status_effects(data: dict[str, Any]) -> list[StrOrPromise]:
     order = data["order"]
     return [
         payment_note(order),
+        *dispute_note(order),
         *step_effects(
-            order,
-            data["status"],
-            tracked=bool(order.tracking_number and order.shipping_carrier),
+            order, data["status"], tracked=has_tracking_to_send(order)
         ),
     ]
 
@@ -177,10 +190,15 @@ def status_effects(data: dict[str, Any]) -> list[StrOrPromise]:
 def tracking_effects(data: dict[str, Any]) -> list[StrOrPromise]:
     order = data["order"]
     if order.status != OrderStatus.PROCESSING:
-        return [payment_note(order), shipping_email(order, tracked=True)]
+        return [
+            payment_note(order),
+            *dispute_note(order),
+            shipping_email(order, tracked=True),
+        ]
     email, *others = step_effects(order, OrderStatus.SHIPPED, tracked=True)
     return [
         payment_note(order),
+        *dispute_note(order),
         email,
         _("The order moves to shipped."),
         *others,

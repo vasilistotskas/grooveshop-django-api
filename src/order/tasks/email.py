@@ -40,6 +40,7 @@ from order.payments.payment_review import (
     amount_from_task_argument,
 )
 from recommendation.order_email import record_impression
+from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
 
@@ -695,14 +696,23 @@ def send_order_status_update_email(
 SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG = "shipping_notification_email_sent"
 
 
+def has_tracking_to_send(order: Order) -> bool:
+    """Whether *order* holds what the shipping email shows: a courier and a
+    tracking number that is not of a canceled voucher. A cancel leaves its
+    number on the order, and no parcel travels under it."""
+    return bool(
+        order.tracking_number and order.shipping_carrier
+    ) and not ShippingService.is_canceled_number(order, order.tracking_number)
+
+
 def shipped_email_waits(order: Order) -> bool:
-    """Whether *order* left the store and its customer has not been told: the
-    email shows the tracking number and the courier, so
-    :func:`send_shipping_notification_email` waits for both."""
+    """Whether *order* left the store and its customer has not been told:
+    :func:`send_shipping_notification_email` waits for its tracking
+    (:func:`has_tracking_to_send`)."""
     return (
         order.status == OrderStatus.SHIPPED
-        and not (order.tracking_number and order.shipping_carrier)
         and SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG not in (order.metadata or {})
+        and not has_tracking_to_send(order)
     )
 
 
@@ -787,9 +797,10 @@ def send_shipping_notification_email(self, order_id: int) -> bool:
             )
             return True
 
-        if not order.tracking_number or not order.shipping_carrier:
+        if not has_tracking_to_send(order):
             logger.warning(
-                "Order #%s reached SHIPPED without tracking info — deferring "
+                "Order #%s reached SHIPPED without a tracking number to send "
+                "(none, or a canceled voucher's) — deferring "
                 "shipped email until tracking lands",
                 order_id,
                 extra={"order_id": order_id},

@@ -32,7 +32,11 @@ from typing import Any, ClassVar
 
 from pay_way.enum.settlement import PaySettlement
 from shipping.enum import ShippingKind
-from shipping.interfaces import ShippingCarrierInterface, register_provider
+from shipping.interfaces import (
+    ShippingCarrierInterface,
+    Voucher,
+    register_provider,
+)
 lazy from order.models.order import Order
 
 
@@ -82,8 +86,8 @@ class FlatRateCarrier(ShippingCarrierInterface):
     def holds_the_parcel(self, shipment: Any) -> bool:
         return False
 
-    def has_live_voucher(self, shipment: Any) -> bool:
-        return False
+    def voucher(self, shipment: Any) -> Voucher | None:
+        return None
 
     def serialize_shipment(
         self, shipment: Any, *, context: Mapping[str, Any]

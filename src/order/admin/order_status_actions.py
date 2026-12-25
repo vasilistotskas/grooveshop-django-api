@@ -5,6 +5,7 @@ import logging
 from django import urls
 from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
@@ -23,6 +24,7 @@ from order.exceptions import (
     RefundOutstandingError,
 )
 from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.next_steps import why_not_sent
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
@@ -169,7 +171,23 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
 
         for order in orders:
             try:
-                OrderLifecycleService.update_order_status(order, target_status)
+                with transaction.atomic():
+                    # The order as it is now, not as the list read it.
+                    refusal = why_not_sent(
+                        Order.objects.select_for_update().get(pk=order.pk)
+                    )
+                    if refusal is None:
+                        OrderLifecycleService.update_order_status(
+                            order, target_status
+                        )
+                if refusal is not None:
+                    self.message_user(
+                        request,
+                        _("Order %(order_id)s skipped: %(reason)s")
+                        % {"order_id": order.id, "reason": refusal},
+                        level="warning",
+                    )
+                    continue
                 self.message_user(
                     request,
                     success_message % {"order_id": order.id},
@@ -180,8 +198,9 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
                         _(
                             "The customer of order %(order_id)s has not been "
                             "told yet: the email leaves when the order has a "
-                            "tracking number and a courier. Fill them in on "
-                            "its page, under “Shipping & Tracking”."
+                            "courier and a tracking number that is not of a "
+                            "canceled voucher. Fill them in on its page, "
+                            "under “Shipping & Tracking”."
                         )
                         % {"order_id": order.id},
                         level="warning",

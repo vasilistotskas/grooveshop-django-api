@@ -999,6 +999,10 @@ msgid "%(value)s%% is not a myDATA-recognised VAT rate. Allowed rates: %(allowed
 msgstr "Το %(value)s%% δεν είναι συντελεστής ΦΠΑ αναγνωρισμένος από το myDATA. Επιτρεπόμενοι συντελεστές: %(allowed)s."
 
 #, python-format
+msgid "%(voucher_carrier)s was asked for the voucher and has not answered yet. Its number is added to the order when it does."
+msgstr "Ζητήθηκε voucher από %(voucher_carrier)s και δεν έχει έρθει ακόμη απάντηση. Ο αριθμός του μπαίνει στην παραγγελία μόλις έρθει."
+
+#, python-format
 msgid "%(why)s It was hidden instead."
 msgstr "%(why)s Αντί να αφαιρεθεί, κρύφτηκε."
 
@@ -1194,6 +1198,9 @@ msgstr "Μια ημερήσια εργασία χρέωσης διατρέχει
 
 msgid "A discounted product needs a price above zero."
 msgstr "Ένα προϊόν με έκπτωση χρειάζεται τιμή μεγαλύτερη από το μηδέν."
+
+msgid "A dispute is open on its payment: the customer's bank may take the money back."
+msgstr "Υπάρχει ανοιχτή αμφισβήτηση για την πληρωμή της: η τράπεζα του πελάτη μπορεί να πάρει πίσω τα χρήματα."
 
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "Υπάρχει ανοιχτή αμφισβήτηση για αυτή την πληρωμή και ο πάροχος πληρωμών δεν δέχεται επιστροφή μέχρι να κριθεί. Κάντε την επιστροφή αφού κλείσει."
@@ -2521,6 +2528,10 @@ msgstr "Μια παραγγελία ακυρώνεται μέσω της ενέ�
 
 msgid "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 msgstr "Μια παραγγελία από αυτό το καλάθι περιμένει ήδη την πληρωμή της. Πληρώστε την ή ακυρώστε την πριν κάνετε άλλη."
+
+#, python-brace-format
+msgid "An order that is “{status}” cannot be canceled, only one that has not been sent."
+msgstr "Παραγγελία σε κατάσταση «{status}» δεν ακυρώνεται, μόνο όποια δεν έχει σταλεί."
 
 msgid "An undo cannot be undone."
 msgstr "Μια αναίρεση δεν αναιρείται."
@@ -9987,6 +9998,10 @@ msgstr "Είναι υπηρεσία, και το κατάστημά σας στ�
 msgid "It is in use: %(what)s."
 msgstr "Χρησιμοποιείται: %(what)s."
 
+#, python-format
+msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
+msgstr "Δεν είναι γνωστό αν εκδόθηκε voucher από %(voucher_carrier)s για αυτή την παραγγελία, γι' αυτό δεν γράφεται αριθμός εδώ. Τακτοποιήστε το πρώτα στη σελίδα της αποστολής."
+
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "Δεν στέλνεται στην ώρα της και μπορείτε να την αλλάξετε ξανά."
 
@@ -10080,6 +10095,12 @@ msgstr "Η πληρωμή της δεν έχει καταγραφεί ως ει�
 
 msgid "Its payment is received."
 msgstr "Η πληρωμή της έχει ληφθεί."
+
+msgid "Its payment was received, and part of it went back to the customer."
+msgstr "Η πληρωμή της έχει ληφθεί και ένα μέρος της επιστράφηκε στον πελάτη."
+
+msgid "Its payment went back to the customer."
+msgstr "Η πληρωμή της επιστράφηκε στον πελάτη."
 
 msgid "Its row could not be applied."
 msgstr "Η γραμμή της δεν μπόρεσε να εφαρμοστεί."
@@ -12636,6 +12657,9 @@ msgstr "Άνοιγμα των παραγγελιών"
 msgid "Open the products"
 msgstr "Άνοιγμα των προϊόντων"
 
+msgid "Open the shipment"
+msgstr "Άνοιγμα της αποστολής"
+
 msgid "Open the shipment timeline"
 msgstr "Άνοιγμα χρονολογίου της αποστολής"
 
@@ -13093,10 +13117,6 @@ msgstr "Email παραγγελίας"
 
 msgid "Order emails can render one of the recent orders."
 msgstr "Τα email παραγγελίας μπορούν να εμφανίσουν μία από τις πρόσφατες παραγγελίες."
-
-#, python-brace-format
-msgid "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
-msgstr "Παραγγελία σε κατάσταση {status} δεν μπορεί να ακυρωθεί. Μόνο παραγγελίες σε κατάσταση PENDING ή PROCESSING μπορούν να ακυρωθούν."
 
 msgid "Order in the series"
 msgstr "Θέση στη σειρά"
@@ -19150,9 +19170,6 @@ msgstr "Το κουπόνι που έδωσε την εγγραφή· null γι�
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "Δεν είναι δυνατή η επικοινωνία με τον courier αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
 
-msgid "The courier is issuing the voucher. Its number is added to the order by itself."
-msgstr "Η εταιρεία courier εκδίδει το voucher. Ο αριθμός του μπαίνει μόνος του στην παραγγελία."
-
 msgid "The courier's name"
 msgstr "Όνομα εταιρείας courier"
 
@@ -19174,8 +19191,8 @@ msgstr "Ο πελάτης λαμβάνει μήνυμα γι' αυτό στον 
 msgid "The customer has already checked out and is waiting. You can also cancel the order and contact the customer."
 msgstr "Ο πελάτης έχει ήδη ολοκληρώσει την παραγγελία και περιμένει. Μπορείτε επίσης να ακυρώσετε την παραγγελία και να επικοινωνήσετε μαζί του."
 
-msgid "The customer has not been told that this order was shipped: the email leaves when it has a tracking number and a courier. Fill both in under “Shipping & Tracking”."
-msgstr "Ο πελάτης δεν έχει ενημερωθεί ότι η παραγγελία έφυγε: το email στέλνεται όταν συμπληρωθούν αριθμός παρακολούθησης και εταιρεία μεταφοράς. Συμπληρώστε τα στην καρτέλα «Αποστολή & Παρακολούθηση»."
+msgid "The customer has not been told that this order was shipped: the email leaves when it has a courier and a tracking number that is not of a canceled voucher. Fill both in under “Shipping & Tracking”."
+msgstr "Ο πελάτης δεν έχει ενημερωθεί ότι η παραγγελία έφυγε: το email στέλνεται όταν συμπληρωθούν εταιρεία courier και αριθμός παρακολούθησης που δεν είναι ακυρωμένου voucher. Συμπληρώστε τα στην καρτέλα «Αποστολή & Παρακολούθηση»."
 
 msgid "The customer is emailed the tracking number, unless your store turned that email off."
 msgstr "Ο πελάτης λαμβάνει email με τον αριθμό παρακολούθησης, εκτός αν το κατάστημά σας έχει κλείσει αυτό το email."
@@ -19196,8 +19213,8 @@ msgid "The customer kept the product"
 msgstr "Ο πελάτης κράτησε το προϊόν"
 
 #, python-format
-msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a tracking number and a courier. Fill them in on its page, under “Shipping & Tracking”."
-msgstr "Ο πελάτης της παραγγελίας %(order_id)s δεν έχει ενημερωθεί ακόμη: το email στέλνεται όταν η παραγγελία έχει αριθμό παρακολούθησης και εταιρεία μεταφοράς. Συμπληρώστε τα στη σελίδα της, στην καρτέλα «Αποστολή & Παρακολούθηση»."
+msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
+msgstr "Ο πελάτης της παραγγελίας %(order_id)s δεν έχει ενημερωθεί ακόμη: το email στέλνεται όταν η παραγγελία έχει εταιρεία courier και αριθμό παρακολούθησης που δεν είναι ακυρωμένου voucher. Συμπληρώστε τα στη σελίδα της, στην καρτέλα «Αποστολή & Παρακολούθηση»."
 
 msgid "The customer paid more than the order is for: refund it"
 msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: επιστρέψτε τα"
@@ -19914,6 +19931,10 @@ msgstr "Η παραγγελία έχει voucher courier, οπότε η παρά
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "Η παραγγελία έχει δήλωση υπαναχώρησης που μπορεί να αφορά αυτό. Επιλέξτε τη όταν αυτά τα τεμάχια είναι εκείνα που ζήτησε, ώστε να μη μετρηθούν δύο φορές· αλλιώς επιλέξτε ότι δεν αφορά δήλωση."
 
+#, python-format
+msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
+msgstr "Η παραγγελία έχει στο μεταξύ αυτόν τον αριθμό: %(carrier)s, %(number)s."
+
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "Η γραμμή παραγγελίας της οποίας τα επιστρεφόμενα τεμάχια επανέφερε αυτή η επαναφορά αποθέματος (κενό σε κάθε άλλη κίνηση αποθέματος). Η αναφορά κέρδους επιστρέφει το κόστος μιας γραμμής με βάση αυτό."
 
@@ -19983,8 +20004,8 @@ msgid "The paid_until value the notice stage refers to. A mismatch with the curr
 msgstr "Η τιμή paid_until στην οποία αναφέρεται το στάδιο ειδοποίησης. Ασυμφωνία με το τρέχον paid_until σημαίνει ότι το στάδιο είναι παρωχημένο και μηδενίζεται στην επόμενη εκτέλεση χρέωσης."
 
 #, python-format
-msgid "The parcel already has its voucher: %(carrier)s, %(number)s."
-msgstr "Το δέμα έχει ήδη voucher: %(carrier)s, %(number)s."
+msgid "The parcel already has its voucher: %(voucher_carrier)s, %(number)s."
+msgstr "Το δέμα έχει ήδη voucher: %(voucher_carrier)s, %(number)s."
 
 msgid "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
 msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow δεν εμφανίζει δέμα για την παραγγελία μετά τον χρόνο διευθέτησης, άρα δεν δημιουργήθηκε κανένα"
@@ -20880,6 +20901,10 @@ msgstr "Η έκδοση των όρων χρήσης του καταστήματ
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "Ο επισκέπτης επέλεξε το πλαίσιο συγκατάθεσης. Πρέπει να είναι true."
 
+#, python-format
+msgid "The voucher %(canceled_number)s on this order was canceled. Write the number of the parcel you send now."
+msgstr "Το voucher %(canceled_number)s αυτής της παραγγελίας ακυρώθηκε. Γράψτε τον αριθμό του δέματος που στέλνετε τώρα."
+
 msgid "The voucher check was closed."
 msgstr "Ο έλεγχος voucher έκλεισε."
 
@@ -21160,8 +21185,8 @@ msgid "This document has no such block."
 msgstr "Αυτό το έγγραφο δεν έχει τέτοιο μπλοκ."
 
 #, python-format
-msgid "This does not fit the order as it is now: “%(status)s”, its payment “%(payment)s”. Someone may have changed it while you had its page open."
-msgstr "Αυτό δεν ταιριάζει στην παραγγελία όπως είναι τώρα: «%(status)s», πληρωμή «%(payment)s». Ίσως την άλλαξε κάποιος όσο είχατε ανοιχτή τη σελίδα της."
+msgid "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
+msgstr "Αυτό δεν ταιριάζει στην παραγγελία όπως είναι τώρα: «%(status)s». Ίσως την άλλαξε κάποιος όσο είχατε ανοιχτή τη σελίδα της."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "Αυτό διαγράφει οριστικά το schema της PostgreSQL και κάθε εγγραφή μέσα σε αυτό. Η ενέργεια δεν μπορεί να αναιρεθεί."
@@ -21282,6 +21307,9 @@ msgstr "Αυτή είναι η εξωτερική αναφορά άλλου πρ
 msgid "This is the new draft."
 msgstr "Αυτό είναι το νέο πρόχειρο."
 
+msgid "This is the number of a voucher that was canceled. Give the number of the parcel that is sent."
+msgstr "Αυτός είναι ο αριθμός ενός voucher που ακυρώθηκε. Δώστε τον αριθμό του δέματος που στέλνεται."
+
 msgid "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 msgstr "Τόσο κοστίζει τώρα το προϊόν με ΦΠΑ, ενώ αυτή η στήλη είναι χωρίς ΦΠΑ. Η τιμή με ΦΠΑ μπαίνει στην price_gross."
 
@@ -21369,6 +21397,13 @@ msgstr "Αυτή η παραγγελία δεν δέχεται πλέον πλη
 
 msgid "This order is not configured for online payments."
 msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμένη για online πληρωμές."
+
+#| msgid_plural "%(count)d orders were left out: their online payment has not been completed."
+msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
+msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της ακυρώθηκε και δεν εισπράχθηκε τίποτα."
+
+msgid "This order is not to be sent: its online payment went back to the customer in full."
+msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της επιστράφηκε ολόκληρη στον πελάτη."
 
 msgid "This order is not waiting for a payment."
 msgstr "Αυτή η παραγγελία δεν περιμένει πληρωμή."

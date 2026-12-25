@@ -10,11 +10,13 @@ refused permission, because the dialog's request would show nothing of a
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, render
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from unfold.dataclasses import ActionDialog, UnfoldAction
@@ -32,7 +34,7 @@ from order.admin.next_step_forms import (
 )
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.status import OrderStatus
-from order.lifecycle.next_steps import staff_steps
+from order.lifecycle.next_steps import staff_steps, why_not_sent
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.tracking import add_tracking_info, advance_to_shipped
 from order.models.order import Order
@@ -46,9 +48,45 @@ STEP_ACTIONS: dict[OrderStatus, str] = {
 }
 
 
+def step_action(step: OrderStatus):
+    """Over ``@action``: an order that does not take *step* gets why, with no
+    button to press, in place of the dialog."""
+
+    def decorate(view: Callable[..., HttpResponse]):
+        @functools.wraps(view)
+        def opened(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+            if request.method != "GET" or not self.has_change_permission(
+                request
+            ):
+                return view(self, request, *args, **kwargs)
+            order = get_object_or_404(
+                Order.objects.select_related("pay_way"), pk=kwargs["object_id"]
+            )
+            if step in staff_steps(order):
+                return view(self, request, *args, **kwargs)
+            return render(
+                request,
+                "admin/order/step_does_not_fit.html",
+                {
+                    "why": why_not_sent(order)
+                    or _(
+                        "This does not fit the order as it is now: “%(status)s”. "
+                        "Someone may have changed it while you had its page open."
+                    )
+                    % {"status": order.get_status_display()},
+                    "order_url": self._order_change_url(order.pk),
+                },
+            )
+
+        return opened
+
+    return decorate
+
+
 class OrderNextStepMixin(OrderAdminHelpers):
     """The buttons that move an order on from its own page."""
 
+    @step_action(OrderStatus.PROCESSING)
     @action(
         description=_("Start processing"),
         icon="play_arrow",
@@ -71,6 +109,7 @@ class OrderNextStepMixin(OrderAdminHelpers):
             _("Order %(order_id)s marked as processing"),
         )
 
+    @step_action(OrderStatus.SHIPPED)
     @action(
         description=_("Ship"),
         icon="local_shipping",
@@ -94,6 +133,7 @@ class OrderNextStepMixin(OrderAdminHelpers):
             request, form, ship, _("Order %(order_id)s marked as shipped")
         )
 
+    @step_action(OrderStatus.DELIVERED)
     @action(
         description=_("Delivered"),
         icon="check_circle",
@@ -116,6 +156,7 @@ class OrderNextStepMixin(OrderAdminHelpers):
             _("Order %(order_id)s marked as delivered"),
         )
 
+    @step_action(OrderStatus.COMPLETED)
     @action(
         description=_("Completed"),
         icon="task_alt",

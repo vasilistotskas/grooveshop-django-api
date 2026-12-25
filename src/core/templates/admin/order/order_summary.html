@@ -1,10 +1,14 @@
 {% load i18n unfold %}
 
+{% for warning in order_warnings %}
+    {% include "unfold/helpers/messages/warning.html" with message=warning %}
+{% endfor %}
+
 {% if customer_not_told %}
     {% blocktrans trimmed asvar notice %}
         The customer has not been told that this order was shipped: the email
-        leaves when it has a tracking number and a courier. Fill both in under
-        “Shipping & Tracking”.
+        leaves when it has a courier and a tracking number that is not of a
+        canceled voucher. Fill both in under “Shipping & Tracking”.
     {% endblocktrans %}
     {% include "unfold/helpers/messages/warning.html" with message=notice %}
 {% endif %}

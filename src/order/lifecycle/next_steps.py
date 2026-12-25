@@ -17,6 +17,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
+from order.payments.payment_ledger import PaymentLedger
 from order.tasks.email import SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG
 
 FORWARD_STATUSES: tuple[OrderStatus, ...] = (
@@ -28,19 +29,35 @@ FORWARD_STATUSES: tuple[OrderStatus, ...] = (
 
 
 def next_statuses(order: Order) -> list[OrderStatus]:
-    """The statuses forward *order* may move to now. Nothing more is
-    prepared or sent for one that ships nothing (``Order.ships_nothing``: its
-    payment went back in full), while a parcel that already left still
-    arrives."""
+    """The statuses forward *order* may move to now: none for one that is
+    not to be sent (:func:`why_not_sent`), while a parcel that already left
+    still arrives."""
+    if why_not_sent(order) is not None:
+        return []
     return [
         status
         for status in FORWARD_STATUSES
         if status in ALLOWED_TRANSITIONS[OrderStatus(order.status)]
-        and not (
-            status in (OrderStatus.PROCESSING, OrderStatus.SHIPPED)
-            and order.ships_nothing
-        )
     ]
+
+
+def why_not_sent(order: Order) -> StrOrPromise | None:
+    """Why an order that has not left is neither prepared nor sent
+    (``Order.ships_nothing``), or ``None`` when it is."""
+    if (
+        order.status not in (OrderStatus.PENDING, OrderStatus.PROCESSING)
+        or not order.ships_nothing
+    ):
+        return None
+    if order.payment_status == PaymentStatus.REFUNDED:
+        return _(
+            "This order is not to be sent: its online payment went back to "
+            "the customer in full."
+        )
+    return _(
+        "This order is not to be sent: its online payment was canceled and "
+        "nothing was collected."
+    )
 
 
 def staff_steps(order: Order) -> list[OrderStatus]:
@@ -62,6 +79,13 @@ def payment_note(order: Order) -> StrOrPromise:
     moves as a paid one does."""
     if payment_received(order):
         return _("Its payment is received.")
+    if order.payment_status == PaymentStatus.PARTIALLY_REFUNDED:
+        return _(
+            "Its payment was received, and part of it went back to the "
+            "customer."
+        )
+    if order.payment_status == PaymentStatus.REFUNDED:
+        return _("Its payment went back to the customer.")
     if (
         order.payment_status == PaymentStatus.PENDING
         and order.pay_way is not None
@@ -71,6 +95,19 @@ def payment_note(order: Order) -> StrOrPromise:
     return _("Its payment is not recorded as received: %(status)s.") % {
         "status": order.get_payment_status_display()
     }
+
+
+def dispute_note(order: Order) -> list[StrOrPromise]:
+    """A dispute open on the order's payment: a warning, not a refusal. Goods
+    sent meanwhile may not be paid for, and proof of sending can win it."""
+    if not PaymentLedger.dispute_open(order, order.metadata):
+        return []
+    return [
+        _(
+            "A dispute is open on its payment: the customer's bank may take "
+            "the money back."
+        )
+    ]
 
 
 def account_message(order: Order) -> list[StrOrPromise]:

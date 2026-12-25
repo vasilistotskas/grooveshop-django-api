@@ -4,6 +4,7 @@ dialogs and what an answer does, through the real pages of the store admin."""
 from __future__ import annotations
 
 import re
+from datetime import timedelta
 from html import unescape
 from unittest.mock import patch
 
@@ -13,18 +14,30 @@ from django.contrib.messages import get_messages
 from django.core import mail
 from django.test import Client
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 
+from order.admin.next_step_forms import ShipOrderForm
 from order.admin.order import OrderAdmin
 from order.couriers import linked_couriers, tracking_url
 from order.enum.status import OrderStatus, PaymentStatus
+from order.exceptions import (
+    CanceledVoucherNumberError,
+    OrderNotCancelableError,
+)
 from order.factories.order import OrderFactory
+from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.tracking import add_tracking_info
 from order.models.order import Order
-from order.tasks.email import SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG
+from order.tasks.email import (
+    SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
+    has_tracking_to_send,
+    shipped_email_waits,
+)
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory
+from shipping_boxnow.factories import BoxNowShipmentFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.mydata import mydata_enabled
 from user.factories import UserAccountFactory
@@ -95,6 +108,15 @@ def _dialog(client, order, step):
     return page, {name: form[name].value() or "" for name in form.fields} | {
         "_form_submitted": "on"
     }
+
+
+def _left_open(order):
+    """What a "Ship" dialog opened on *order* as it is now posts back."""
+    return {"_form_submitted": "on", "shown": ShipOrderForm.state_of(order)}
+
+
+def _read(page):
+    return " ".join(unescape(page.content.decode()).split())
 
 
 def _answer(client, order, step, data):
@@ -194,7 +216,7 @@ def test_an_order_paid_back_in_full_is_not_shipped(client, status, steps):
     assert _steps_shown(client, order) == steps
 
     if not steps:
-        _, data = _dialog(client, order, "ship_order")
+        data = _left_open(order)
         labels = {
             OrderStatus.PENDING: "Pending",
             OrderStatus.PROCESSING: "Processing",
@@ -397,32 +419,256 @@ def test_every_courier_offered_has_a_tracking_link():
         assert link is not None and "N-1" in link, name
 
 
-def test_a_vouchers_number_is_the_carriers(client):
-    _acs()
+def _boxnow():
+    return ShippingProvider.objects.get_or_create(
+        code="boxnow", defaults={"name": "BOX NOW"}
+    )[0]
+
+
+@pytest.mark.parametrize(
+    ("carrier", "said"),
+    [
+        ("acs", "The parcel already has its voucher: ACS Courier, 9000000001."),
+        ("boxnow", "The parcel already has its voucher: BOX NOW, 9000000001."),
+    ],
+)
+def test_a_vouchers_number_is_the_shipments_own(client, carrier, said):
+    """Also over a number staff typed on the order before the voucher."""
+    _acs(), _boxnow()
+    ShippingProvider.objects.filter(code="boxnow").update(name="BOX NOW")
+    ShippingProvider.objects.filter(code="acs").update(name="ACS Courier")
     order = _order(
         OrderStatus.PROCESSING,
-        tracking_number="9000000001",
-        shipping_carrier="acs",
+        tracking_number="TYPED-1",
+        shipping_carrier="ELTA",
     )
-    AcsShipmentFactory(order=order, voucher_no="9000000001")
+    if carrier == "acs":
+        AcsShipmentFactory(
+            order=order, voucher_no="9000000001", shipment_state="new"
+        )
+    else:
+        BoxNowShipmentFactory(
+            order=order, parcel_id="9000000001", parcel_state="new"
+        )
 
     page, data = _dialog(client, order, "ship_order")
 
     assert set(data) == {"_form_submitted", "shown"}
-    assert (
-        "The parcel already has its voucher: ACS Courier, 9000000001."
-        in " ".join(unescape(page.content.decode()).split())
-    )
+    assert said in _read(page)
+    assert "ELTA, TYPED-1" not in _read(page)
 
     _answer(
         client,
         order,
         "ship_order",
-        {**data, "courier": "ELTA", "tracking_number": "TYPED"},
+        {**data, "courier": "ELTA", "tracking_number": "POSTED"},
     )
 
-    assert _stored(order) == (OrderStatus.SHIPPED, "9000000001", "acs")
+    assert _stored(order) == (OrderStatus.SHIPPED, "9000000001", carrier)
     assert len(_emails_with("9000000001")) == 1
+
+
+def _acs_request(order, **shipment):
+    _acs()
+    ShippingProvider.objects.filter(code="acs").update(name="ACS Courier")
+    return AcsShipmentFactory(order=order, voucher_no=None, **shipment)
+
+
+def _boxnow_request(order, **metadata):
+    _boxnow()
+    ShippingProvider.objects.filter(code="boxnow").update(name="BOX NOW")
+    return BoxNowShipmentFactory(
+        order=order,
+        parcel_id=None,
+        delivery_request_id=None,
+        parcel_state="pending_creation",
+        metadata=metadata,
+    )
+
+
+NOT_ANSWERED = (
+    "{} was asked for the voucher and has not answered yet. Its number is "
+    "added to the order when it does."
+)
+NOT_KNOWN = (
+    "It is not known whether {} issued a voucher for this order, so no number "
+    "can be written here. Settle it first on the shipment's page."
+)
+
+
+@pytest.mark.parametrize("request_is", ["out", "lost", "abandoned"])
+@pytest.mark.parametrize("carrier", ["ACS Courier", "BOX NOW"])
+def test_a_lost_voucher_is_not_said_to_be_on_its_way(
+    client, carrier, request_is
+):
+    """Out: the courier has not answered yet. Lost: staff have to settle it.
+    Abandoned: the worker that asked stopped, long past its time."""
+    order = _order(OrderStatus.PROCESSING)
+    known = request_is == "out"
+    now = timezone.now()
+    asked_at = now - timedelta(hours=0 if known else 1)
+    claim = {"mint_started_at": asked_at.isoformat()}
+    if carrier == "ACS Courier":
+        shipment = _acs_request(
+            order,
+            **(
+                {"voucher_request_unknown_at": now}
+                if request_is == "lost"
+                else {"metadata": claim}
+            ),
+        )
+    else:
+        shipment = _boxnow_request(
+            order,
+            **(
+                {"staff_check_at": now.isoformat()}
+                if request_is == "lost"
+                else claim
+            ),
+        )
+    waits, lost = NOT_ANSWERED.format(carrier), NOT_KNOWN.format(carrier)
+
+    page, data = _dialog(client, order, "ship_order")
+
+    assert (waits in _read(page), lost in _read(page)) == (known, not known)
+    opts = shipment._meta
+    link = reverse(
+        f"admin:{opts.app_label}_{opts.model_name}_change", args=[shipment.pk]
+    )
+    assert (f'href="{link}"' in page.content.decode()) is not known
+    assert page.context["form"].effects() == [
+        (
+            "The customer is not emailed that it shipped until a tracking number "
+            "is added."
+        )
+    ]
+    assert set(data) == {"_form_submitted", "shown"}
+    mail.outbox.clear()
+
+    _answer(client, order, "ship_order", data)
+
+    assert _stored(order) == (OrderStatus.SHIPPED, "", "")
+    assert mail.outbox == []
+
+
+def test_a_typed_number_is_named_beside_a_lost_voucher(client):
+    order = _order(
+        OrderStatus.PROCESSING,
+        tracking_number="TYPED-1",
+        shipping_carrier="ELTA",
+    )
+    _acs_request(order, voucher_request_unknown_at=timezone.now())
+
+    page = client.get(_url(order, "ship_order"))
+
+    assert "The order has this number meanwhile: ELTA, TYPED-1." in _read(page)
+    assert "already has its voucher" not in _read(page)
+    assert page.context["form"].effects() == [EMAILED]
+
+
+def _with_canceled_voucher(carrier, status=OrderStatus.PROCESSING):
+    """An order still holding the number of its canceled voucher."""
+    order = _order(
+        status, tracking_number="9000000001", shipping_carrier=carrier
+    )
+    if carrier == "acs":
+        _acs()
+        AcsShipmentFactory(
+            order=order, voucher_no="9000000001", shipment_state="canceled"
+        )
+    else:
+        _boxnow()
+        BoxNowShipmentFactory(
+            order=order, parcel_id="9000000001", parcel_state="canceled"
+        )
+    return order
+
+
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_canceled_vouchers_number_is_neither_offered_nor_sent(
+    client, carrier
+):
+    order = _with_canceled_voucher(carrier)
+
+    page, data = _dialog(client, order, "ship_order")
+
+    assert (data["courier"], data["tracking_number"]) == ("", "")
+    assert (
+        "The voucher 9000000001 on this order was canceled. Write the number "
+        "of the parcel you send now."
+    ) in _read(page)
+    mail.outbox.clear()
+
+    refused = client.post(
+        _url(order, "ship_order"),
+        {**data, "courier": carrier, "tracking_number": "9000000001"},
+    )
+    assert refused.context["form"].errors == {
+        "tracking_number": [
+            (
+                "This is the number of a voucher that was canceled. Give the "
+                "number of the parcel that is sent."
+            )
+        ]
+    }
+
+    _answer(client, order, "ship_order", data)
+    assert _stored(order) == (OrderStatus.SHIPPED, "", "")
+    assert mail.outbox == []
+
+
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_the_lists_menu_does_not_send_a_canceled_vouchers_number(
+    client, carrier
+):
+    order = _with_canceled_voucher(carrier)
+    mail.outbox.clear()
+
+    client.post(
+        reverse("admin:order_order_changelist"),
+        {
+            "action": "mark_as_shipped",
+            "_selected_action": [order.pk],
+            "index": "0",
+        },
+    )
+
+    assert _stored(order)[0] == OrderStatus.SHIPPED
+    assert mail.outbox == []
+    order = Order.objects.get(pk=order.pk)
+    assert shipped_email_waits(order)
+    assert _page(client, order).context["customer_not_told"] is True
+
+    order.add_tracking_info("NEW-2", "ELTA")
+    assert len(_emails_with("NEW-2")) == 1
+
+
+def test_a_number_the_shipment_no_longer_holds_stays_canceled():
+    """Reset for a new voucher, the shipment keeps the old number only in its
+    metadata; a voucher that is live again is not a canceled one."""
+    order = _order(
+        OrderStatus.PROCESSING,
+        tracking_number="9000000001",
+        shipping_carrier="acs",
+    )
+    shipment = _acs_request(
+        order, metadata={"previous_vouchers": ["9000000001"]}
+    )
+    assert not has_tracking_to_send(order)
+
+    shipment.voucher_no = "9000000001"
+    shipment.shipment_state = "new"
+    shipment.save()
+    assert has_tracking_to_send(Order.objects.get(pk=order.pk))
+
+
+def test_tracking_refuses_the_number_of_a_canceled_voucher():
+    order = _with_canceled_voucher("acs")
+
+    with pytest.raises(CanceledVoucherNumberError):
+        add_tracking_info(order, "9000000001", "acs")
+
+    assert _stored(order)[0] == OrderStatus.PROCESSING
 
 
 def test_a_voucher_issued_meanwhile_keeps_its_number(client):
@@ -462,17 +708,60 @@ def test_a_second_answer_changes_nothing_and_writes_to_nobody(client):
 def test_a_page_left_open_says_that_the_order_moved(client):
     order = _order(OrderStatus.SHIPPED)
 
-    page, data = _dialog(client, order, "ship_order")
+    page = client.get(_url(order, "ship_order"))
 
-    assert set(data) == {"_form_submitted", "shown"}
-    assert (
-        "This does not fit the order as it is now: “Shipped”, its payment "
-        "“Pending”."
-    ) in " ".join(unescape(page.content.decode()).split())
-    assert _answer(client, order, "ship_order", data) == _left_alone(
-        order, "Shipped", "Pending"
-    )
+    assert "This does not fit the order as it is now: “Shipped”." in _read(page)
+    assert "<form" not in page.content.decode()
+    assert "submit" not in page.content.decode()
+    assert _answer(
+        client, order, "ship_order", _left_open(order)
+    ) == _left_alone(order, "Shipped", "Pending")
     assert _stored(order)[0] == OrderStatus.SHIPPED
+
+
+@pytest.mark.parametrize(
+    ("payment", "why"),
+    [
+        (
+            PaymentStatus.REFUNDED,
+            (
+                "This order is not to be sent: its online payment went back to "
+                "the customer in full."
+            ),
+        ),
+        (
+            PaymentStatus.CANCELED,
+            (
+                "This order is not to be sent: its online payment was canceled "
+                "and nothing was collected."
+            ),
+        ),
+    ],
+)
+def test_the_page_says_why_an_order_is_not_sent(client, payment, why):
+    order = _order(
+        OrderStatus.PROCESSING,
+        payment,
+        pay_way=PayWayFactory.create_online_payment("viva_wallet"),
+    )
+
+    assert _page(client, order).context["order_warnings"] == [why]
+    dialog = client.get(_url(order, "ship_order"))
+    assert why in _read(dialog)
+    assert "Someone may have changed it" not in _read(dialog)
+
+    listed = client.post(
+        reverse("admin:order_order_changelist"),
+        {
+            "action": "mark_as_shipped",
+            "_selected_action": [order.pk],
+            "index": "0",
+        },
+    )
+    assert [str(m) for m in get_messages(listed.wsgi_request)] == [
+        f"Order {order.pk} skipped: {why}"
+    ]
+    assert _stored(order)[0] == OrderStatus.PROCESSING
 
 
 def test_an_order_that_is_not_there_is_not_found(client):
@@ -485,7 +774,19 @@ def test_an_order_that_is_not_there_is_not_found(client):
 
 @pytest.mark.parametrize(
     ("payment", "said"),
-    [(PaymentStatus.PENDING, CASH), (PaymentStatus.COMPLETED, None)],
+    [
+        (PaymentStatus.PENDING, [CASH]),
+        (PaymentStatus.COMPLETED, []),
+        (
+            PaymentStatus.PARTIALLY_REFUNDED,
+            [
+                (
+                    "Its payment was received, and part of it went back to the "
+                    "customer."
+                )
+            ],
+        ),
+    ],
 )
 def test_ship_says_what_follows(client, payment, said):
     order = _order(OrderStatus.PROCESSING, payment, document_type="RECEIPT")
@@ -494,8 +795,45 @@ def test_ship_says_what_follows(client, payment, said):
         form = client.get(_url(order, "ship_order")).context["form"]
         context = form.get_before_template_context(None)
 
-    assert context["payment"] == said
+    assert context["warnings"] == said
     assert context["effects"] == [EMAILED, RECEIPT]
+
+
+DISPUTE = (
+    "A dispute is open on its payment: the customer's bank may take the money "
+    "back."
+)
+
+
+def test_an_open_dispute_warns_and_refuses_nothing(client):
+    disputed = {
+        "disputed": True,
+        "dispute_id": "dp_1",
+        "dispute_status": "needs_response",
+    }
+    order = _order(
+        OrderStatus.PROCESSING, PaymentStatus.COMPLETED, metadata=disputed
+    )
+
+    assert _page(client, order).context["order_warnings"] == [DISPUTE]
+    assert _steps_shown(client, order) == [("ship_order", "primary")]
+    page, data = _dialog(client, order, "ship_order")
+    assert DISPUTE in _read(page)
+
+    _answer(client, order, "ship_order", data)
+    assert _stored(order)[0] == OrderStatus.SHIPPED
+
+
+def test_a_cancel_overtaken_by_the_parcel_is_refused_in_plain_words():
+    order = _order(OrderStatus.SHIPPED)
+
+    with pytest.raises(OrderNotCancelableError) as refused:
+        OrderCancellation.cancel_order(order)
+
+    assert refused.value.reason == (
+        "An order that is “Shipped” cannot be canceled, only one that has not "
+        "been sent."
+    )
 
 
 def test_ship_does_not_promise_an_email_that_already_left(client):

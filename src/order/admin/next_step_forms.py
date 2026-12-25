@@ -7,8 +7,11 @@ import json
 from typing import Any, ClassVar
 
 from django import forms
+from django.contrib.admin.templatetags.admin_urls import admin_urlname
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from unfold.forms import BaseDialogForm
@@ -19,12 +22,15 @@ from order.admin.bulk_question import as_shown
 from order.couriers import linked_couriers
 from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
+    dispute_note,
     payment_note,
     payment_received,
     staff_steps,
     step_effects,
 )
+from order.lifecycle.tracking import CANCELED_VOUCHER_NUMBER
 from order.models.order import Order
+from order.tasks.email import has_tracking_to_send
 from shipping.services import ShippingService
 
 #: The choice for a courier the storefront has no tracking page of.
@@ -67,8 +73,10 @@ class NextStepForm(BaseDialogForm):
         order = self.order
         return {
             "order": order,
-            "offered": self.offered,
-            "payment": None if payment_received(order) else payment_note(order),
+            "warnings": [
+                *([] if payment_received(order) else [payment_note(order)]),
+                *dispute_note(order),
+            ],
             "effects": self.effects(),
         }
 
@@ -124,8 +132,8 @@ class ShipOrderForm(NextStepForm):
 
     def __init__(self, request, object_id=None, *args, **kwargs):
         super().__init__(request, object_id, *args, **kwargs)
-        self.has_voucher = ShippingService.has_live_voucher(self.order)
-        if self.has_voucher or not self.offered:
+        self.live = ShippingService.live_voucher(self.order)
+        if self.live is not None or not self.offered:
             for name in ("courier", "courier_name", "tracking_number"):
                 del self.fields[name]
         else:
@@ -140,6 +148,8 @@ class ShipOrderForm(NextStepForm):
             *couriers,
             (ANOTHER_COURIER, _("Another courier")),
         ]
+        if self._holds_a_canceled_number():
+            return
         recorded = self.order.shipping_carrier
         known = {name.lower(): name for name, _label in couriers}
         if recorded.lower() in known:
@@ -149,36 +159,67 @@ class ShipOrderForm(NextStepForm):
             self.fields["courier_name"].initial = recorded
         self.fields["tracking_number"].initial = self.order.tracking_number
 
+    def _holds_a_canceled_number(self) -> bool:
+        return ShippingService.is_canceled_number(
+            self.order, self.order.tracking_number
+        )
+
     @staticmethod
     def state_of(order: Order) -> str:
+        live = ShippingService.live_voucher(order)
         return json.dumps(
             [
                 as_shown(order),
-                ShippingService.has_live_voucher(order),
+                live
+                and [
+                    live.carrier,
+                    live.voucher.state.value,
+                    live.voucher.number,
+                ],
                 order.shipping_carrier,
                 order.tracking_number,
             ]
         )
 
     def effects(self) -> list[StrOrPromise]:
-        if self.has_voucher:
-            order = self.order
-            return step_effects(
-                order,
-                self.step,
-                tracked=bool(order.tracking_number and order.shipping_carrier),
-            )
-        return step_effects(self.order, self.step, tracked=True)
+        return step_effects(
+            self.order,
+            self.step,
+            tracked=self.live is None
+            or bool(self.live.voucher.number)
+            or has_tracking_to_send(self.order),
+        )
 
     def get_before_template_context(
         self, request, object_id=None
     ) -> dict[str, Any]:
-        recorded = self.order.shipping_carrier
-        return {
+        order = self.order
+        names = dict(linked_couriers())
+        context = {
             **super().get_before_template_context(request, object_id),
-            "has_voucher": self.has_voucher,
-            "carrier": dict(linked_couriers()).get(recorded, recorded),
+            "carrier": names.get(
+                order.shipping_carrier, order.shipping_carrier
+            ),
+            "canceled_number": order.tracking_number
+            if self._holds_a_canceled_number()
+            else None,
         }
+        if self.live is not None:
+            context |= {
+                "voucher": self.live.voucher,
+                "voucher_state": self.live.voucher.state.value,
+                "voucher_carrier": names.get(
+                    self.live.carrier, self.live.carrier
+                ),
+                "shipment_url": reverse(
+                    admin_urlname(
+                        self.live.shipment._meta, SafeString("change")
+                    ),
+                    args=[self.live.shipment.pk],
+                ),
+                "typed_number": has_tracking_to_send(order),
+            }
+        return context
 
     def clean(self):
         cleaned = super().clean()
@@ -196,6 +237,13 @@ class ShipOrderForm(NextStepForm):
                 )
                 return cleaned
         number = self.cleaned_data.get("tracking_number", "")
+        if ShippingService.is_canceled_number(self.order, number):
+            self.add_error(
+                "tracking_number",
+                ValidationError(
+                    CANCELED_VOUCHER_NUMBER, code="canceled_voucher_number"
+                ),
+            )
         if self.errors or bool(courier) == bool(number):
             return cleaned
         if number:
@@ -220,10 +268,12 @@ class ShipOrderForm(NextStepForm):
         return cleaned
 
     def tracking(self) -> tuple[str, str] | None:
-        """The number and the courier given (both empty for none), or
-        ``None`` for an order whose carrier gives them."""
-        if self.has_voucher:
-            return None
+        """The number and the courier to put on the order (both empty for
+        none), or ``None`` to leave it as it is: its carrier still has to give
+        them. An issued voucher's are the shipment's own, as the dialog said."""
+        if self.live is not None:
+            number = self.live.voucher.number
+            return (number, self.live.carrier) if number else None
         courier = self.cleaned_data["courier"]
         if courier == ANOTHER_COURIER:
             courier = self.cleaned_data["courier_name"]

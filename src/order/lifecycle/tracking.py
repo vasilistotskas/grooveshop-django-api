@@ -3,7 +3,9 @@
 ``add_tracking_info`` records it and advances the order to SHIPPED
 (``advance_to_shipped``, which also ships an order that has no number). It
 reads the order under its row lock and decides from that row: a caller's
-copy can be stale (a carrier sync may have shipped the order since).
+copy can be stale (a carrier sync may have shipped the order since). The
+number of a canceled voucher of the order is refused
+(``CanceledVoucherNumberError``).
 """
 
 from __future__ import annotations
@@ -11,13 +13,24 @@ from __future__ import annotations
 import logging
 
 from django.db import transaction
+from django.utils.translation import gettext_lazy as _
 
 from order.enum.status import OrderStatus
-from order.exceptions import InvalidStatusTransitionError
+from order.exceptions import (
+    CanceledVoucherNumberError,
+    InvalidStatusTransitionError,
+)
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
+from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
+
+#: What whoever typed the number of a canceled voucher is told.
+CANCELED_VOUCHER_NUMBER = _(
+    "This is the number of a voucher that was canceled. Give the number of the "
+    "parcel that is sent."
+)
 
 
 @transaction.atomic
@@ -29,6 +42,8 @@ def add_tracking_info(
     auto_update_status: bool = True,
 ) -> Order:
     order = Order.objects.select_for_update().get(pk=order.pk)
+    if ShippingService.is_canceled_number(order, tracking_number):
+        raise CanceledVoucherNumberError(tracking_number)
     order.add_tracking_info(tracking_number, shipping_carrier)
 
     if auto_update_status:

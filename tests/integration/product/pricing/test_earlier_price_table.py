@@ -1,6 +1,6 @@
 """The earlier-price table of ``docs/product-pricing.md``: what every surface
-says a product costs, and the earlier price it may name, when a promotion
-covers the whole order or the product was off sale for a while.
+says a product costs, and the earlier price it may name, when the product was
+off sale for a while.
 
 One test per row, named as the row; the rows are read from the page, so
 neither can gain a case, or an amount, the other lacks.
@@ -19,7 +19,6 @@ import pytest
 from django.conf import settings
 from django.core.cache import cache
 from django.urls import reverse
-from djmoney.money import Money
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
@@ -30,12 +29,6 @@ from product.models.favourite import ProductFavourite
 from product.models.product import Product
 from product.models.translation import ProductTranslation
 from product.tasks import reevaluate_price_episodes
-from promotion import offer_sync
-from promotion.engine.evaluation import PromotionEngine
-from promotion.enum import BenefitType, PromotionTrigger, TargetScope
-from promotion.factories.promotion import PromotionFactory
-from promotion.models import Promotion
-from promotion.tasks import reindex_offer_products_task
 from search.serializers import ProductTranslationSerializer
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
@@ -90,17 +83,6 @@ class Shop:
     def back(self, **changes: Any) -> None:
         self.save(active=True, **changes)
 
-    def order_wide(self, **fields: Any) -> Promotion:
-        return PromotionFactory(
-            **{
-                "trigger": PromotionTrigger.AUTOMATIC,
-                "target_scope": TargetScope.ORDER,
-                "benefit_type": BenefitType.PERCENTAGE,
-                "benefit_value": Decimal(10),
-                **fields,
-            }
-        )
-
     def told(self) -> str:
         """The last message about the price, or "nothing"."""
         note = Notification.objects.order_by("pk").last()
@@ -127,69 +109,6 @@ def case(
         return steps
 
     return add
-
-
-@case("order-wide", "11.16", "12.40", "10", "nothing")
-def _(shop):
-    shop.order_wide()
-
-
-@case("order-wide-ended-then-markdown", "11.78", "none", "none", "now 11.78")
-def _(shop):
-    promotion = shop.order_wide()
-    shop.days(3)
-    promotion.is_active = False
-    promotion.save()
-    shop.days(1)
-    shop.save(discount_percent=Decimal(5))
-
-
-@case(
-    "order-wide-long-ended-then-markdown",
-    "11.78",
-    "12.40",
-    "5",
-    "from 12.40 to 11.78",
-)
-def _(shop):
-    promotion = shop.order_wide()
-    shop.days(3)
-    promotion.is_active = False
-    promotion.save()
-    shop.days(31)
-    shop.save(discount_percent=Decimal(5))
-
-
-@case("order-wide-fixed-amount", "12.40", "none", "none", "nothing")
-def _(shop):
-    shop.order_wide(
-        benefit_type=BenefitType.FIXED_AMOUNT, benefit_value=Decimal(5)
-    )
-
-
-@case("order-wide-with-a-ceiling", "12.40", "none", "none", "nothing")
-def _(shop):
-    shop.order_wide(max_discount_amount=Money(Decimal(3), "EUR"))
-
-
-@case("order-wide-with-a-condition", "12.40", "none", "none", "nothing")
-def _(shop):
-    shop.order_wide(min_subtotal=Decimal(1))
-    shop.order_wide(min_quantity=1)
-    shop.order_wide(first_order_only=True)
-    shop.order_wide(usage_limit_per_customer=1)
-    shop.order_wide(trigger=PromotionTrigger.CODE)
-
-
-@case("order-wide-without-this-product", "12.40", "none", "none", "nothing")
-def _(shop):
-    shop.order_wide().excluded_categories.set([shop.category])
-
-
-@case("order-wide-then-cut", "8.93", "12.40", "27", "from 12.40 to 8.93")
-def _(shop):
-    shop.order_wide()
-    shop.save(price=Decimal("8.00"))
 
 
 @case("off-sale-raised", "9.92", "none", "none", "now 9.92")
@@ -402,102 +321,6 @@ def test_the_table_and_the_cases_are_the_same():
         name: tuple(said) for name, (_steps, *said) in CASES.items()
     }
     assert len(rows) == len(CASES)
-
-
-def test_a_cart_of_one_pays_the_price_shown(shop):
-    shop.order_wide()
-    product = shop.product
-
-    taken_off = PromotionEngine.evaluate_single_unit(
-        product, product.final_price, user=None, email="", replaceable=None
-    ).discount_total.amount
-
-    assert product.final_price.amount - taken_off == product.effective_price
-    assert product.effective_price == Decimal("11.16")
-
-
-def test_an_order_wide_promotion_does_not_put_products_on_offer(shop):
-    shop.order_wide()
-
-    assert shop.product.offer_kind is None
-
-
-class TestEveryProductIsRepriced:
-    """No product is named by a promotion on the whole order."""
-
-    def _prices(self) -> set[Decimal | None]:
-        return set(Product.objects.values_list("effective_price", flat=True))
-
-    @pytest.fixture
-    def two(self, shop):
-        other = Product.objects.get(pk=shop.pk)
-        other.pk = other.id = None
-        other.uuid = "0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f"
-        other.sku = other.slug = ""
-        other.save()
-        return shop
-
-    @pytest.mark.parametrize(
-        "end",
-        [
-            lambda promotion: promotion.delete(),
-            lambda promotion: _set(promotion, is_active=False),
-            lambda promotion: _set(
-                promotion, target_scope=TargetScope.PRODUCTS
-            ),
-            lambda promotion: _set(promotion, min_subtotal=Decimal(50)),
-        ],
-        ids=["deleted", "switched-off", "moved-to-products", "conditional"],
-    )
-    def test_as_it_starts_and_ends(self, two, end):
-        promotion = two.order_wide()
-        assert self._prices() == {Decimal("11.16")}
-
-        # The suite runs a commit hook at once, before a deletion is made:
-        # hold the task it queues until after.
-        with patch.object(reindex_offer_products_task, "apply_async"):
-            end(promotion)
-        reindex_offer_products_task()
-
-        assert self._prices() == {Decimal("12.40")}
-
-    def test_as_its_window_opens_and_closes(self, two):
-        two.order_wide(
-            starts_at=two.now + timedelta(minutes=2),
-            ends_at=two.now + timedelta(minutes=8),
-        )
-        offer_sync.refresh_window_changes()
-        assert self._prices() == {Decimal("12.40")}
-
-        two.now += timedelta(minutes=5)
-        offer_sync.refresh_window_changes()
-        assert self._prices() == {Decimal("11.16")}
-
-        two.now += timedelta(minutes=5)
-        offer_sync.refresh_window_changes()
-        assert self._prices() == {Decimal("12.40")}
-
-    def test_only_the_moved_ones_are_reindexed(self, two, monkeypatch):
-        """A batch at a time, each reindexed once it is recorded."""
-        monkeypatch.setattr(offer_sync, "BATCH_SIZE", 1)
-        ids = list(Product.objects.order_by("pk").values_list("pk", flat=True))
-        with patch("product.signals.reindex_products_by_pk") as reindex:
-            reindex.return_value = 0
-            promotion = two.order_wide()
-            moved = [call.args[0] for call in reindex.call_args_list]
-            reindex.reset_mock()
-            promotion.priority += 1
-            promotion.save()
-            again = [call.args[0] for call in reindex.call_args_list]
-
-        assert [ids_ for ids_ in moved if ids_] == [{ids[0]}, {ids[1]}]
-        assert [ids_ for ids_ in again if ids_] == []
-
-
-def _set(promotion: Promotion, **changes: Any) -> None:
-    for name, value in changes.items():
-        setattr(promotion, name, value)
-    promotion.save()
 
 
 def test_the_public_history_leaves_out_the_time_off_sale(shop):

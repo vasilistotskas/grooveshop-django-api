@@ -42,6 +42,7 @@ from product.models.alert import ProductAlert, ProductAlertKind
 from product.models.favourite import ProductFavourite
 from product.models.product import Product
 from product.models.review import ProductReview
+from product.pricing.service import sync_product_prices
 from promotion import offer_sync
 from tenant import features as tenant_features
 from tenant.celery import (
@@ -610,9 +611,12 @@ def reevaluate_price_episodes() -> dict[str, int]:
     release that predates the records. A product already in line costs
     one comparison and writes nothing.
     """
-    changed = offer_sync.refresh_catalogue()
-    logger.info("Price episode sweep: %s products changed", changed)
-    return {"products": changed}
+    changed = sync_product_prices(
+        Product._base_manager.values_list("pk", flat=True)
+    )
+    product_signals.reindex_products_by_pk(changed)
+    logger.info("Price episode sweep: %s products changed", len(changed))
+    return {"products": len(changed)}
 
 
 @celery_app.task(

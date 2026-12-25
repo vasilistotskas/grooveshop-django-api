@@ -55,16 +55,9 @@ unit. Those three columns are derived: `HistoricalRecords` excludes them, and
 nothing outside `src/product/pricing/service.py` writes them.
 
 A promotion counts as a price reduction only when it needs nothing from the
-basket: automatic, a percentage or fixed amount off products or categories, or
-a percentage off the whole order without a ceiling, with no minimum quantity
-or subtotal, no first-order restriction and no per-customer limit
-(`promotion.offers.price_reducing_promotions`). "10% off everything" is a
-general announcement, and the earlier price is then due beside the price of
-each product (Commission notice, section 2.2). A fixed amount off the order,
-or a percentage of it with a ceiling, is given once however many products the
-order holds, so no product's price promises it; the cart alone does.
-An order-wide promotion does not put every product "on offer": the filter and
-the badge (`offer_kind`) stay with the promotions on products or categories.
+basket: automatic, scoped to products or categories, a percentage or fixed
+amount, with no minimum quantity or subtotal, no first-order restriction and
+no per-customer limit (`promotion.offers.price_reducing_promotions`).
 Conditional promotions, buy-X-get-Y, gifts, free shipping and code promotions
 are deals on a basket, not a price a product is offered at, and record
 nothing. The amount is computed by the cart's own rules over a one-line cart
@@ -104,20 +97,11 @@ newsletter card and an email name the same earlier price, or none. Each case
 is a test (`tests/integration/product/pricing/test_earlier_price_table.py`,
 which reads the amounts from this table). VAT is 24%; the product costs 10.00
 before VAT, **12.40** to the customer, and was on sale for 60 days before the
-case; "made off sale" means it spent them off sale. "Order-wide" is an
-automatic promotion of 10% off the whole order. The last column is the
+case; "made off sale" means it spent them off sale. The last column is the
 favourites notification the case ends with; a promotion sends none.
 
 | Case | What happens | Price now | Earlier price | Percent | Customers are told |
 |---|---|---|---|---|---|
-| `order-wide` | order-wide starts | 11.16 | 12.40 | 10 | nothing |
-| `order-wide-ended-then-markdown` | order-wide ends; the next day a 5% markdown | 11.78 | none | none | now 11.78 |
-| `order-wide-long-ended-then-markdown` | order-wide ends; 31 days later a 5% markdown | 11.78 | 12.40 | 5 | from 12.40 to 11.78 |
-| `order-wide-fixed-amount` | 5.00 off the order | 12.40 | none | none | nothing |
-| `order-wide-with-a-ceiling` | order-wide, at most 3.00 | 12.40 | none | none | nothing |
-| `order-wide-with-a-condition` | order-wide with a minimum amount or quantity, for a first order, limited per customer, or with a code | 12.40 | none | none | nothing |
-| `order-wide-without-this-product` | order-wide leaves the product's category out | 12.40 | none | none | nothing |
-| `order-wide-then-cut` | order-wide runs, price to 8.00 | 8.93 | 12.40 | 27 | from 12.40 to 8.93 |
 | `off-sale-raised` | off sale, price to 20.00 (24.80); 40 days later back with a 60% markdown | 9.92 | none | none | now 9.92 |
 | `off-sale-raised-briefly` | the same with 10 days off sale | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
 | `off-sale-lower-price-before` | 11.16 for 40 days, 12.40 for 25, off sale for 10; back with a 20% markdown | 9.92 | 11.16 | 11 | from 11.16 to 9.92 |
@@ -143,8 +127,7 @@ price.
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
 | An unconditional automatic promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
-| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | the same two tasks re-record **every** product, a batch at a time, and reindex the ones whose price moved | `src/promotion/offer_sync.py: refresh_catalogue` |
-| The nightly reconciliation | the same pass over every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
+| The nightly reconciliation | recomputes every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
 
 A price field must never be changed with `queryset.update()`: it skips all of
 the above (nothing in the code base does). The nightly sweep exists for what no

@@ -12,8 +12,7 @@ coalescing queue:
   ``starts_at`` / ``ends_at`` passed since the last run.
 
 Producers only record *what may have changed*: promotion ids, or product
-ids when the old scope must be captured before it disappears (for a
-promotion on the whole order, a mark on the whole catalogue). One task
+ids when the old scope must be captured before it disappears. One task
 runs ``REINDEX_DELAY_SECONDS`` after the first mark and drains
 everything, so an admin save that fires a dozen signals refreshes once:
 the price records first, then the index documents built from them.
@@ -41,10 +40,9 @@ from django_tenants.utils import schema_context
 from core.cache.invalidation import mark_surface_stale
 from core.sweeps import advance_sweep, sweep_start
 from product import signals as product_signals
-from product.models.product import Product
-from product.pricing.service import BATCH_SIZE, sync_product_prices
+from product.pricing.service import sync_product_prices
 from promotion.models import Promotion
-from promotion.offers import any_order_wide, scope_product_ids
+from promotion.offers import scope_product_ids
 from tenant.celery import dispatch_on_commit
 lazy from promotion.tasks import reindex_offer_products_task
 
@@ -62,11 +60,7 @@ WINDOW_SWEEP_NAME = "promotion-offer-window"
 
 _PENDING_PROMOTIONS_KEY = "promotion-offer:pending-promotions"
 _PENDING_PRODUCTS_KEY = "promotion-offer:pending-products"
-_PENDING_CATALOGUE_KEY = "promotion-offer:pending-catalogue"
 _SCHEDULED_KEY = "promotion-offer:scheduled"
-
-#: The one member of the catalogue mark's set.
-_WHOLE_CATALOGUE = "all"
 
 _SCHEDULED_TIMEOUT = REINDEX_DELAY_SECONDS * 6
 
@@ -75,26 +69,23 @@ def queue_refresh(
     *,
     promotion_ids: Iterable[int] = (),
     product_ids: Iterable[int] = (),
-    whole_catalogue: bool = False,
 ) -> None:
-    """Mark promotions, products or every product's price for a refresh once
-    this transaction commits."""
-    marks = {
-        _PENDING_PROMOTIONS_KEY: [str(pk) for pk in promotion_ids],
-        _PENDING_PRODUCTS_KEY: [str(pk) for pk in product_ids],
-        _PENDING_CATALOGUE_KEY: [_WHOLE_CATALOGUE] if whole_catalogue else [],
-    }
-    if not any(marks.values()):
+    """Mark promotions / products for a refresh once this transaction commits."""
+    promotions = [str(pk) for pk in promotion_ids]
+    products = [str(pk) for pk in product_ids]
+    if not promotions and not products:
         return
     schema_name = getattr(connection, "schema_name", "public")
-    transaction.on_commit(lambda: _enqueue(schema_name, marks))
+    transaction.on_commit(lambda: _enqueue(schema_name, promotions, products))
 
 
-def _enqueue(schema_name: str, marks: dict[str, list[str]]) -> None:
+def _enqueue(
+    schema_name: str, promotions: list[str], products: list[str]
+) -> None:
     # ``promotion.tasks`` imports this module, so its import is lazy.
     try:
         with schema_context(schema_name):
-            _add_marks(marks)
+            _add_marks(promotions, products)
             # One task per window: the flag is cleared when it starts.
             if cache.add(_SCHEDULED_KEY, True, timeout=_SCHEDULED_TIMEOUT):
                 dispatch_on_commit(
@@ -113,12 +104,19 @@ def _enqueue(schema_name: str, marks: dict[str, list[str]]) -> None:
         )
 
 
-def _add_marks(marks: dict[str, list[str]]) -> None:
-    for key, members in marks.items():
-        if members:
-            cache.add_to_set(
-                key, members, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
-            )
+def _add_marks(promotions: list[str], products: list[str]) -> None:
+    if promotions:
+        cache.add_to_set(
+            _PENDING_PROMOTIONS_KEY,
+            promotions,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+        )
+    if products:
+        cache.add_to_set(
+            _PENDING_PRODUCTS_KEY,
+            products,
+            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
+        )
 
 
 @dataclass(frozen=True)
@@ -129,13 +127,6 @@ class ClaimedMarks:
 
     promotions: frozenset[str]
     products: frozenset[str]
-    catalogue: frozenset[str]
-
-    def whole_catalogue(self) -> bool:
-        """Whether any mark can have moved the price of every product."""
-        return bool(self.catalogue) or any_order_wide(
-            int(pk) for pk in self.promotions
-        )
 
     def product_ids(self) -> set[int]:
         """Product ids to reindex for every mark claimed."""
@@ -156,10 +147,6 @@ def claim_pending() -> ClaimedMarks:
             _PENDING_PRODUCTS_KEY,
             timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
         ),
-        catalogue=cache.claim_set(
-            _PENDING_CATALOGUE_KEY,
-            timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS,
-        ),
     )
 
 
@@ -167,7 +154,6 @@ def settle_marks(claimed: ClaimedMarks) -> None:
     """The claimed marks are reindexed: drop them."""
     cache.settle_claim(_PENDING_PROMOTIONS_KEY, claimed.promotions)
     cache.settle_claim(_PENDING_PRODUCTS_KEY, claimed.products)
-    cache.settle_claim(_PENDING_CATALOGUE_KEY, claimed.catalogue)
 
 
 def refresh_products(product_ids: Iterable[int]) -> int:
@@ -181,25 +167,6 @@ def refresh_products(product_ids: Iterable[int]) -> int:
     ids = set(product_ids)
     sync_product_prices(ids)
     return product_signals.reindex_products_by_pk(ids)
-
-
-def refresh_catalogue() -> int:
-    """Re-record every product's consumer price, and reindex the ones whose
-    price moved. Returns how many did.
-
-    A batch at a time, each reindexed as soon as it is recorded, so a run
-    that stops half-way leaves no recorded price out of the index. A product
-    already in line costs one comparison and writes nothing.
-    """
-    product_ids = list(
-        Product._base_manager.order_by("pk").values_list("pk", flat=True)
-    )
-    moved = 0
-    for start in range(0, len(product_ids), BATCH_SIZE):
-        changed = sync_product_prices(product_ids[start : start + BATCH_SIZE])
-        product_signals.reindex_products_by_pk(changed)
-        moved += len(changed)
-    return moved
 
 
 def refresh_window_changes(now: datetime | None = None) -> set[int]:
@@ -223,8 +190,6 @@ def refresh_window_changes(now: datetime | None = None) -> set[int]:
     )
     product_ids = scope_product_ids(crossed)
     refresh_products(product_ids)
-    if any_order_wide(crossed):
-        refresh_catalogue()
     if crossed:
         # No save means no signal, so the cached offers listing would
         # keep advertising a promotion that ended, or hide one that began.

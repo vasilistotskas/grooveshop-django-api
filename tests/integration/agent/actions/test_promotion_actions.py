@@ -404,14 +404,7 @@ class SwitchTests(PromotionActionTestCase):
         on_products = {"target_scope": TargetScope.PRODUCTS}
         for fields, says in (
             (on_products, True),
-            ({"target_scope": TargetScope.ORDER}, True),
-            (
-                {
-                    "target_scope": TargetScope.ORDER,
-                    "benefit_type": BenefitType.FIXED_AMOUNT,
-                },
-                False,
-            ),
+            ({"target_scope": TargetScope.ORDER}, False),
             ({**on_products, "min_quantity": 2}, False),
             ({"benefit_type": BenefitType.FREE_SHIPPING}, False),
         ):

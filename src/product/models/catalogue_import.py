@@ -8,6 +8,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
 from product.enum.catalogue import (
+    CatalogueJobStatus,
     CatalogueNameKind,
     CatalogueNameState,
     CatalogueRowAction,
@@ -31,8 +32,17 @@ def catalogue_report_name(
     return f"catalogue/{catalogue_import.job.uuid}-report.xlsx"
 
 
+class CatalogueImportQuerySet(models.QuerySet):
+    def took_all_back(self) -> Self:
+        """The undos that finished and have nothing left to try again: no
+        product or name of theirs failed, being held by someone."""
+        return self.filter(
+            job__status=CatalogueJobStatus.DONE, failed=0
+        ).exclude(names__in=CatalogueImportName.objects.all().failed())
+
+
 class CatalogueImport(models.Model):
-    """What an import has beside its ``CatalogueJob``.
+    """What an import, or the undo of one, has beside its ``CatalogueJob``.
 
     ``product.catalogue.imports`` is its only writer.
     """
@@ -42,6 +52,17 @@ class CatalogueImport(models.Model):
         on_delete=models.CASCADE,
         related_name="catalogue_import",
         verbose_name=_("Catalogue file"),
+    )
+    # The import that this one takes back, whose rows its own come from. It
+    # has no file then (``product.catalogue.undoing``).
+    undoes: models.ForeignKey[
+        CatalogueImport | None, CatalogueImport | None
+    ] = models.ForeignKey(
+        "self",
+        on_delete=models.CASCADE,
+        null=True,
+        related_name="undos",
+        verbose_name=_("Undoes"),
     )
     # While the file is checked or applied, and no longer: one at a time in
     # a store, whoever asks.
@@ -72,6 +93,9 @@ class CatalogueImport(models.Model):
         _("New products"), default=0, db_default=0
     )
     to_update = models.PositiveIntegerField(_("To change"), default=0)
+    to_delete = models.PositiveIntegerField(
+        _("To remove"), default=0, db_default=0
+    )
     unchanged = models.PositiveIntegerField(_("Without a change"), default=0)
     with_errors = models.PositiveIntegerField(_("With errors"), default=0)
     with_warnings = models.PositiveIntegerField(_("With warnings"), default=0)
@@ -82,6 +106,7 @@ class CatalogueImport(models.Model):
     )
     created = models.PositiveIntegerField(_("Created"), default=0, db_default=0)
     applied = models.PositiveIntegerField(_("Applied"), default=0)
+    deleted = models.PositiveIntegerField(_("Removed"), default=0, db_default=0)
     partly = models.PositiveIntegerField(_("Changed meanwhile"), default=0)
     failed = models.PositiveIntegerField(_("Failed"), default=0)
     report = models.FileField(
@@ -103,6 +128,7 @@ class CatalogueImport(models.Model):
     applied_by = StaffActor()
     applied_at = models.DateTimeField(_("Applied at"), null=True, blank=True)
 
+    objects = CatalogueImportQuerySet.as_manager()
     #: The default manager of ``CatalogueImportRow``, narrowed to its rows.
     rows: models.Manager[CatalogueImportRow, CatalogueImportRowQuerySet]
     #: The same of ``CatalogueImportName``.
@@ -139,18 +165,48 @@ class CatalogueImport(models.Model):
         )
 
     @property
+    def is_undo(self) -> bool:
+        return self.undoes_id is not None
+
+    @property
+    def can_be_undone(self) -> bool:
+        """Whether there is something to take back, and its rows still say
+        what: once, and never an undo."""
+        return (
+            not self.is_undo
+            and self.can_give_back
+            and not CatalogueImport.objects.filter(undoes=self)
+            .took_all_back()
+            .exists()
+            and (
+                self.rows.all().undoable().exists()
+                or self.names.all().made().exists()
+            )
+        )
+
+    @property
     def gone_over(self) -> int:
         """The rows Apply has dealt with, however it went."""
-        return self.created + self.applied + self.partly + self.failed
+        return (
+            self.created
+            + self.applied
+            + self.deleted
+            + self.partly
+            + self.failed
+        )
 
     @property
     def to_apply(self) -> int:
         """The rows Apply has to deal with."""
-        return self.to_create + self.to_update
+        return self.to_create + self.to_update + self.to_delete
 
 
 #: The rows that Apply has something to do for.
-_APPLIED_BY = (CatalogueRowAction.CREATE, CatalogueRowAction.UPDATE)
+_APPLIED_BY = (
+    CatalogueRowAction.CREATE,
+    CatalogueRowAction.UPDATE,
+    CatalogueRowAction.DELETE,
+)
 
 
 class CatalogueImportRowQuerySet(models.QuerySet):
@@ -176,6 +232,13 @@ class CatalogueImportRowQuerySet(models.QuerySet):
             self.filter(action=CatalogueRowAction.UPDATE)
             .exclude(wrote=[])
             .order_by("number")
+        )
+
+    def undoable(self) -> Self:
+        """The rows that made a product or changed something of one."""
+        return self.filter(
+            Q(action=CatalogueRowAction.CREATE, product_id__isnull=False)
+            | (Q(action=CatalogueRowAction.UPDATE) & ~Q(wrote=[]))
         )
 
     def not_written(self) -> Self:
@@ -229,6 +292,11 @@ class CatalogueImportRow(models.Model):
     # The columns of ``changes`` that Apply wrote. One that someone had set
     # to the same value is neither here nor in ``left``.
     wrote = models.JSONField(_("Written"), default=list)
+    # {column: after}, of those Apply wrote that name other rows, by their
+    # numbers.
+    wrote_by_number = models.JSONField(
+        _("Written, by number"), default=dict, db_default={}
+    )
     # The columns of ``changes`` that Apply left as they were.
     left = models.JSONField(_("Left as they were"), default=list)
     # [{"column", "text", "blocks"}], in the language of who uploaded it.
@@ -258,9 +326,21 @@ class CatalogueImportRow(models.Model):
 
 
 class CatalogueImportNameQuerySet(models.QuerySet):
+    def failed(self) -> Self:
+        """The names of an undo that something else held: what stays for good
+        says why."""
+        return self.filter(state=CatalogueNameState.LEFT, stays="")
+
     def waiting(self) -> Self:
         """The names still to be made, each after what it needs."""
         return self.filter(state=CatalogueNameState.WAITING).order_by("pk")
+
+    def made(self) -> Self:
+        """The names the import made and the groups it gave a title."""
+        return self.filter(
+            state__in=(CatalogueNameState.CREATED, CatalogueNameState.CHANGED),
+            made_id__isnull=False,
+        )
 
 
 class CatalogueImportName(models.Model):
@@ -294,6 +374,13 @@ class CatalogueImportName(models.Model):
     )
     # Not a relation, as ``CatalogueImportRow.product_id``.
     made_id = models.BigIntegerField(_("Number"), null=True)
+    # What the row it made was like then, by column: an undo removes one that
+    # is still so. ``None`` when it made none.
+    made_as = models.JSONField(_("As it was made"), null=True)
+    # Of an undo: why the name is not removed.
+    stays = models.TextField(
+        _("Why it stays"), blank=True, default="", db_default=""
+    )
 
     objects = CatalogueImportNameQuerySet.as_manager()
 

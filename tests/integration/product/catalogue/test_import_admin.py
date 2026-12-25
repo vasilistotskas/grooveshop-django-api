@@ -18,7 +18,7 @@ from openpyxl import load_workbook
 
 from product.catalogue import imports
 from product.factories.product import ProductFactory
-from product.models import CatalogueImport, CatalogueJob, Product
+from product.models import Brand, CatalogueImport, CatalogueJob, Product
 from product.tasks import apply_catalogue_import, check_catalogue_import
 from tenant.enum import TenantMembershipRole
 from tests.integration.product.catalogue.test_admin import (
@@ -29,6 +29,8 @@ from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
     requested,
+    undo_of,
+    undone,
     uploaded,
 )
 from tests.utils.staff import store_staff
@@ -253,13 +255,13 @@ class TestThePreview:
             },
         ]
 
-    def test_it_says_that_no_button_takes_it_back(self, as_admin, owner, mug):
+    def test_it_says_how_long_it_can_be_undone(self, as_admin, owner, mug):
         this = uploaded(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
 
         shown = text(as_admin.get(page(this)))
 
         before_apply = shown.split(page(this, "apply"))[0]
-        assert "No button takes an import back." in before_apply
+        assert "For 7 days you can undo the import" in before_apply
         assert "An earlier price that was shown crossed out" in before_apply
 
 
@@ -628,3 +630,138 @@ def test_a_file_that_is_not_read_yet_waits_for_its_turn(as_owner, owner, mug):
     assert "The file waits for its turn: one file is checked at a" in content
     assert "The file is being read" not in content
     assert 'hx-trigger="every 3s"' in content
+
+
+class TestUndo:
+    @pytest.fixture
+    def applied(self, owner, mug) -> CatalogueImport:
+        return apply_all(
+            uploaded(owner, csv_file(["sku", "price"], ["mug", 5])), owner
+        )
+
+    def test_the_button_works_out_the_undo_and_shows_it(
+        self, as_admin, applied, queued, django_capture_on_commit_callbacks
+    ):
+        assert (
+            "See what an undo would change"
+            in as_admin.get(page(applied)).content.decode()
+        )
+
+        with django_capture_on_commit_callbacks(execute=True):
+            response = as_admin.post(page(applied, "undo"))
+
+        undo = CatalogueImport.objects.get(undoes=applied)
+        assert response["Location"] == page(undo)
+        assert queued["check"].call_args.kwargs["args"] == [undo.job_id]
+        content = as_admin.get(page(undo)).content.decode()
+        assert "What the undo would change is being worked out" in content
+        assert "What was here" not in content
+
+    def test_nothing_changes_before_who_sees_it_agrees(
+        self, as_admin, owner, mug, applied
+    ):
+        undo = undo_of(applied, owner)
+
+        content = as_admin.get(page(undo)).content.decode()
+
+        assert "The undo would change 1 product." in content
+        assert "<del>5.00</del>" in content
+        assert "Prices go back from now on." in content
+        assert "Customers get no message" in content
+        assert page(undo, "apply") in content
+        assert page(applied) in content
+        mug.refresh_from_db()
+        assert mug.price.amount == 5
+        as_admin.post(page(undo, "apply"))
+        undo.job.refresh_from_db()
+        assert undo.job.status == "APPLYING"
+
+    def test_one_that_is_done_is_offered_no_more(
+        self, as_admin, owner, applied
+    ):
+        undo = undone(applied, owner)
+
+        content = as_admin.get(page(applied)).content.decode()
+        assert "See what an undo would change" not in content
+        assert page(undo) in content
+        assert (
+            "1 product was changed."
+            in as_admin.get(page(undo)).content.decode()
+        )
+        assert as_admin.get(page(undo, "before")).status_code == 404
+        response = as_admin.post(page(applied, "undo"), follow=True)
+        assert messages_of(response) == ["This import can no longer be undone."]
+
+    def test_staff_who_cannot_import_cannot_undo(
+        self, as_staff, owner, applied
+    ):
+        assert as_staff.post(page(applied, "undo")).status_code == 403
+        assert as_staff.get(page(undo_of(applied, owner))).status_code == 403
+
+    def test_a_get_undoes_nothing(self, as_admin, applied):
+        assert as_admin.get(page(applied, "undo")).status_code == 405
+        assert CatalogueImport.objects.count() == 1
+
+    def test_cost_prices_are_an_owners(self, as_admin, as_owner, owner, mug):
+        this = apply_all(
+            uploaded(
+                owner,
+                csv_file(["sku", "cost_price"], ["mug", "3.21"]),
+                may_set_cost=True,
+            ),
+            owner,
+        )
+        undo = undo_of(this, owner)
+
+        content = as_admin.get(page(undo)).content.decode()
+        assert "3.21" not in content
+        assert "so only an owner can undo it" in content
+        assert page(undo, "apply") not in content
+        as_admin.post(page(undo, "apply"))
+        undo.job.refresh_from_db()
+        assert undo.job.status == "REVIEW"
+
+        content = as_owner.get(page(undo)).content.decode()
+        assert "3.21" in content
+        assert page(undo, "apply") in content
+
+    def test_the_names_that_go_and_those_that_stay(self, as_admin, owner, mug):
+        this = apply_all(
+            uploaded(
+                owner,
+                csv_file(["sku", "brand", "tags"], ["mug", "Acme", "Sale"]),
+            ),
+            owner,
+        )
+        ProductFactory(brand=Brand.objects.get(name="Acme"), num_tags=0)
+
+        content = " ".join(
+            as_admin.get(page(undo_of(this, owner))).content.decode().split()
+        )
+
+        assert "Stays. It is in use: Products." in content
+        assert content.count("Is removed") == 1
+
+    def test_a_name_that_failed_can_be_tried_again(self, as_admin, owner, mug):
+        this = apply_all(
+            uploaded(owner, csv_file(["sku", "brand"], ["mug", "Acme"])),
+            owner,
+        )
+        with mock.patch.object(Brand, "delete", side_effect=ValueError):
+            undo = undone(this, owner)
+        assert undo.failed == 0
+
+        content = " ".join(as_admin.get(page(undo)).content.decode().split())
+
+        assert "For those that failed, start a new undo" in content
+        assert "Left as it was" not in content
+        assert this.can_be_undone
+
+    def test_the_list_shows_it(self, as_admin, owner, applied):
+        undo = undone(applied, owner)
+
+        content = as_admin.get(
+            reverse("admin:product_cataloguejob_changelist")
+        ).content.decode()
+
+        assert f"Undo of an import #{undo.job_id}" in content

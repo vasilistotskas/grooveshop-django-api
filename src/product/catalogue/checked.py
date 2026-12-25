@@ -25,6 +25,14 @@ class Problem:
     #: Whether the row cannot be imported.
     blocks: bool
 
+    def as_json(self) -> dict[str, Any]:
+        """As ``CatalogueImportRow.problems`` keeps it."""
+        return {
+            "column": self.column,
+            "text": self.text,
+            "blocks": self.blocks,
+        }
+
 
 @dataclass
 class Checked:

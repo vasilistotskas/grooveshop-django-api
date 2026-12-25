@@ -16,6 +16,8 @@ tags. Pictures are not imported yet (django#1252).
 | `src/product/catalogue/reading.py` | an uploaded file as rows of cells, or why it is refused |
 | `src/product/catalogue/checking.py` | what a row would do and what is wrong with it (`checked.py` is the row once checked) |
 | `src/product/catalogue/related.py` | the same for the columns that name other rows of the store |
+| `src/product/catalogue/notices.py` | what there is to say of an uploaded file as a whole |
+| `src/product/catalogue/settling.py` | what only the whole file shows: a code twice, the names to create |
 | `src/product/catalogue/groups.py` | the variant groups, which only all the rows together show |
 | `src/product/catalogue/relations.py` | reading and writing those columns on a product |
 | `src/product/catalogue/changes.py` | the one writer of a new product and of a product's changes |
@@ -23,9 +25,12 @@ tags. Pictures are not imported yet (django#1252).
 | `src/product/catalogue/locks.py` | what each name and each row does first: whether the import goes on, and how long to wait |
 | `src/product/catalogue/imports.py` | the life of an import |
 | `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
+| `src/product/catalogue/undoing.py` | the undo of an import: what a row gives back, removes or leaves |
+| `src/product/catalogue/undoing_names.py` | the names and the titles of groups that an undo takes back |
+| `src/product/catalogue/uses.py` | what in the store uses a row, from every relation that points at it |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
-| `src/product/admin/catalogue_import.py` | the import's page: the preview, Apply, Stop, the downloads |
+| `src/product/admin/catalogue_import.py` | the page of an import and of its undo: the preview, Apply, Stop, Undo, the downloads |
 
 ## The columns
 
@@ -165,10 +170,10 @@ import: upload the file again once the rollout has ended.
 
 ### What it gives back
 
-No button takes an import back, and importing the original export does not do it: a
-`stock` that equals its `stock_exported` and an empty cell change nothing. The rows
-hold what each value was, so once an import has ended its page offers, as XLSX files
-of the import's own columns:
+Importing the original export does not take an import back: a `stock` that equals its
+`stock_exported` and an empty cell change nothing. "Undo" does (below). The rows hold
+what each value was, so once an import has ended its page also offers, as XLSX files of
+the import's own columns, for who wants back only some of it:
 
 - **the values from before** (`write_before`): only what the import wrote (`wrote` on
   the row: a value someone had set to the same meanwhile is not in it), with
@@ -191,6 +196,65 @@ The check itself writes **the rows with errors** (`write_errors`), as they were
 uploaded. None of the three has a row that was applied and needs nothing: importing
 that again would set its stock over the sales since. A cell whose value the
 spreadsheet lost (a date, a formula without a result) is empty in it.
+
+### Undo
+
+"See what an undo would change", on the page of an import that ended, makes a job of
+kind UNDO: a `CatalogueImport` whose `undoes` is the import and whose rows come from the
+import's rows instead of a file (`undoing.plan`). Everything else is the import's: one at
+a time in a store, the preview before anything changes, Apply and Stop, one transaction
+for each row and each name, the resume after a worker that died, the 7 days. It reads no
+file, so it takes no turn with the checks.
+
+It can be asked for while the import's own rows are there, also when the import was
+stopped or failed half way, and once: not after an undo that finished, and an undo has
+none. After one that was stopped, or that finished with rows or names that failed
+(something else held them), a new one does what is left. While an undo is at work
+the purge leaves the rows of its import.
+
+The preview and Apply ask the same functions, Apply with the row locked, so what someone
+did in between counts; and Apply touches only the columns that the preview showed.
+
+| What the import did | What the undo does |
+|---|---|
+| changed a column | gives the value back while the product still has what the import wrote; else leaves it and says so. The price, its discount and its VAT stand or fall together, and so do the highlights of every language |
+| changed the stock | takes away what the import added (`quantity_delta` of its stock log row), so sales since stay counted; never below 0. A stock that someone set since (a stock log row with a reason code: an edit by hand, another import, an AI app) stays, unless what set it was an import that was itself undone |
+| gave a name in a language the product did not have | deletes the translation, unless other texts are in it by now |
+| made a product | removes it for good when nothing points at it and nobody saved it or moved its stock since; else hides it. One that a page shows stays as it is |
+| made a brand, tag, category, attribute, value or group | removes it, after the rows, when nothing uses it any more and nobody edited it; else leaves it and says why |
+| gave a group of the store a new title | gives the old one back while it still has the new one |
+
+- **Removed, not soft-deleted.** A soft-deleted product keeps its code, so the corrected
+  file would be refused for its own products. Its history keeps a last row.
+- **Rows are known by their numbers.** An import keeps the number of what it gave a product
+  (`wrote_by_number`) and what a name it made was like (`made_as`), so a brand renamed
+  since is still the brand it gave, and a category moved since is one that someone changed.
+  An import applied before the release that keeps them has neither: what it cannot tell,
+  its undo leaves as it is and lists.
+- **"Uses" is every relation that points at the row** (`uses.used`), but for its own
+  parts, which `uses._OWN` lists. A model that gets a foreign key to a product later is a
+  use until someone lists it there, so the undo hides rather than removes.
+- **What the pages show is no relation**, so `builder.uses.DocumentUses` is asked too, for
+  products and categories: the current release (`BuilderReference`), what is scheduled,
+  and the drafts, which are read by the storefront's catalogue. A block the catalogue does
+  not explain counts as naming every number in it. Hidden or removed, a product leaves its
+  page with an empty block that cannot be published again, so it stays and the row names
+  the pages; so does one that the import turned on and the undo would turn off. Apply asks
+  while it holds the documents (`builder.uses.hold_documents`): nothing is saved or
+  published between the answer and the removal. While the storefront does not answer, the preview is refused and Apply waits
+  for the next try. Drafts are asked about only when the store has any.
+- **Nobody hears of it.** Rows are saved under `product.news.untold`: a price or a stock
+  that goes back sends no price-drop or back-in-stock message.
+- **Prices go through `Product.save`** as from now on. The days of the import's price stay
+  in the price records, and the 30-day price counts them
+  ([`product-pricing.md`](product-pricing.md)).
+- The history says "undo of catalogue import #N" and the stock log has the reason
+  `catalogue_undo`.
+- An import with cost prices is undone by a holder of `product.manage_cost_price`.
+
+While the first release with it rolls out, a worker of the release before can take an
+undo. It does not know one: it leaves the preview to the next resume, or applies only a part.
+Ask for an undo once the rollout has ended.
 
 ### The file
 
@@ -226,7 +290,9 @@ The limit is one process's, and a pod runs four beside each other, so **one file
 checked at a time, whichever store's it is**: `_check` runs while its session holds the
 advisory lock `imports.CHECK_TURN`, whose name has no store in it. The lock ends with the
 session, so a worker that dies leaves it free, and the task's soft time limit is the
-longest a check can hold it. Who waits is served in no order: the first to ask once it is
+longest a check can hold it: it ends the check for good, also in the middle of a
+statement (`core.db.locks` then ends the session). Who waits is served in no order: the
+first to ask once it is
 free. A waiting import counts as moving, so `resume_catalogue_imports` never gives up on
 it. Apply does not take a turn: it reads no file, and only a store with very many names
 comes near the ceiling. A queue with a worker of its own would hold its memory all day,

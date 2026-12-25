@@ -26,7 +26,12 @@ from django_tenants.utils import (
 from product.catalogue import imports
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
-from product.models import CatalogueJob, Product, ProductCategory
+from product.models import (
+    CatalogueImport,
+    CatalogueJob,
+    Product,
+    ProductCategory,
+)
 from product.tasks import (
     apply_catalogue_import,
     check_catalogue_import,
@@ -284,3 +289,54 @@ def test_two_stores_make_their_own_names(two_stores, staff):
                 )
             )
     assert found == [("MT Νέα", "MT νέο", "product", 1)] * 2
+
+
+def test_an_undo_is_of_its_own_store(two_stores, staff):
+    """The same import in two stores, and the undo of the first: the ids of
+    their jobs, rows and stock logs are the same."""
+    content = b"sku;stock\nmt-export-undo;20\n"
+    jobs = []
+    for tenant in two_stores:
+        headers = {"_schema_name": tenant.schema_name}
+        with tenant_context(tenant):
+            ProductFactory(sku="mt-export-undo", stock=8)
+            job = imports.request_import(
+                staff,
+                ContentFile(content),
+                may_set_cost=False,
+                language="en",
+                publish_new=False,
+                create_names=False,
+                create_structure=False,
+            )
+        check_catalogue_import.apply(args=[job.pk], headers=headers).get()
+        with tenant_context(tenant):
+            imports.start_applying(
+                job.pk, staff, skip_errors=False, may_set_cost=False
+            )
+        apply_catalogue_import.apply(args=[job.pk], headers=headers).get()
+        jobs.append(job)
+    first, second = two_stores
+    headers = {"_schema_name": first.schema_name}
+
+    with tenant_context(first):
+        undo = imports.request_undo(jobs[0].pk, staff, language="en")
+    check_catalogue_import.apply(args=[undo.pk], headers=headers).get()
+    with tenant_context(first):
+        imports.start_applying(
+            undo.pk, staff, skip_errors=False, may_set_cost=False
+        )
+    apply_catalogue_import.apply(args=[undo.pk], headers=headers).get()
+
+    found = []
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            found.append(
+                (
+                    Product.objects.get(sku="mt-export-undo").stock,
+                    CatalogueJob.objects.filter(kind="UNDO").count(),
+                )
+            )
+    assert found == [(8, 1), (20, 0)]
+    with tenant_context(second):
+        assert CatalogueImport.objects.get(job=jobs[1]).can_be_undone

@@ -39,6 +39,8 @@ type OnMissing = Callable[[CatalogueNameKind, str, str, str], None]
 
 CATEGORY, BRAND, TAGS = "category", "brand", "tags"
 ATTRIBUTES, GROUP = "attributes", "variant_group"
+#: Those that name other rows, the groups aside.
+RELATED = (CATEGORY, BRAND, TAGS, ATTRIBUTES)
 HIGHLIGHTS = tuple(f"highlights_{code}" for code, _name in settings.LANGUAGES)
 
 NUMBER_ALONE = _(

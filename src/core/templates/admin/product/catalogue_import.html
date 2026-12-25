@@ -53,16 +53,7 @@ for itself again.
         <div role="alert" class="px-4 py-3 rounded-default text-sm {% if notice.serious %}bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400{% else %}bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400{% endif %}">{{ notice.text }}</div>
     {% endfor %}
 
-    {% if this.rows_total %}
-        <div class="gap-4 grid grid-cols-2 lg:grid-cols-4">
-            {% for label, count, tone in counts %}
-                {% component "unfold/components/card.html" with size="md" %}
-                    {% component "unfold/components/text.html" %}{{ label }}{% endcomponent %}
-                    <div class="font-semibold mt-1 text-important text-lg">{{ count }}</div>
-                {% endcomponent %}
-            {% endfor %}
-        </div>
-    {% endif %}
+    {% include "admin/product/catalogue_counts.html" %}
 
     {% if named %}
         {% if this.applied_at %}{% trans "Beside the products" as names_title %}{% else %}{% trans "What the import would also create or rename" as names_title %}{% endif %}
@@ -129,9 +120,9 @@ for itself again.
                 {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
             {% elif may_apply %}
                 {% if this.to_create or named %}
-                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand." %}{% endcomponent %}
+                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead, and one that a page of your store shows stays as it is." %}{% endcomponent %}
                 {% endif %}
-                {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history." %}{% endcomponent %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% trans "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history." %}{% endcomponent %}
                 <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">
                     {% csrf_token %}
                     {% if this.with_errors %}
@@ -149,6 +140,24 @@ for itself again.
             {% csrf_token %}
             {% component "unfold/components/button.html" with submit=1 variant="danger" %}{% trans "Stop" %}{% endcomponent %}
         </form>
+    {% endif %}
+
+    {% if can_be_undone or undos %}
+        {% trans "Undo this import" as undo_title %}
+        {% component "unfold/components/card.html" with title=undo_title %}
+            <div class="flex flex-col gap-4 items-start">
+                {% for undo in undos %}
+                    <a href="{% url 'admin:product_cataloguejob_change' undo.job_id %}" class="text-primary-600 dark:text-primary-500">{{ undo }}: {{ undo.job.get_status_display }}</a>
+                {% endfor %}
+                {% if can_be_undone %}
+                    {% component "unfold/components/text.html" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}You can undo this import until {{ until }}. First you see what would change, and nothing changes before you agree.{% endblocktrans %}{% endcomponent %}
+                    <form method="post" action="{% url 'admin:product_cataloguejob_undo' job.pk %}">
+                        {% csrf_token %}
+                        {% component "unfold/components/button.html" with submit=1 variant="default" %}{% trans "See what an undo would change" %}{% endcomponent %}
+                    </form>
+                {% endif %}
+            </div>
+        {% endcomponent %}
     {% endif %}
 
     {% if not needs_owner %}
@@ -174,7 +183,7 @@ for itself again.
                         <div>
                             {% url "admin:product_cataloguejob_before" job.pk as before_url %}
                             {% component "unfold/components/button.html" with href=before_url icon="download" variant="default" %}{% trans "Download the values from before" %}{% endcomponent %}
-                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}Import this file to put back what this import changed. You can download it until {{ until }}. First you see every change, as with any file.{% endblocktrans %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}What this import changed, as it was before. Import the file to put back only some of it. You can download it until {{ until }}.{% endblocktrans %}{% endcomponent %}
                         </div>
                     {% endif %}
                 </div>
@@ -182,58 +191,6 @@ for itself again.
         {% endif %}
     {% endif %}
 
-    {% if rows %}
-        {% component "unfold/components/card.html" %}
-            <nav class="flex flex-wrap gap-2 mb-4" aria-label="{% trans 'Rows' %}">
-                {% for name, tab in tabs.items %}
-                    <a href="?show={{ name }}" {% if name == shown %}aria-current="page"{% endif %} class="font-medium px-3 py-1 rounded-default text-sm {% if name == shown %}bg-primary-600 text-white{% else %}bg-base-100 dark:bg-base-800{% endif %}">{{ tab.0 }} ({{ tab.1 }})</a>
-                {% endfor %}
-            </nav>
-            <div class="overflow-x-auto">
-                <table class="text-left text-sm w-full">
-                    <thead>
-                        <tr class="border-b border-base-200 dark:border-base-800">
-                            <th scope="col" class="px-3 py-2">{% trans "Row" %}</th>
-                            <th scope="col" class="px-3 py-2">{% trans "Product" %}</th>
-                            <th scope="col" class="px-3 py-2">{% trans "Changes" %}</th>
-                            <th scope="col" class="px-3 py-2">{% trans "Problems" %}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for item in rows %}
-                            <tr class="align-top border-b border-base-200 dark:border-base-800">
-                                <td class="px-3 py-2">{{ item.row.number }}</td>
-                                <td class="px-3 py-2">
-                                    <div class="font-medium">{{ item.row.code }}</div>
-                                    {% if item.url %}<a href="{{ item.url }}" class="text-primary-600 dark:text-primary-500">{{ item.name|default:item.row.product_id }}</a>{% endif %}
-                                    {% if this.applied_at and item.row.action != "ERROR" and item.row.action != "UNCHANGED" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
-                                </td>
-                                <td class="px-3 py-2">
-                                    {% for change in item.changes %}
-                                        <div class="break-words"><span class="font-medium">{{ change.heading }}:</span>
-                                            {% if change.hidden %}{{ change.hidden }}{% else %}{% if not change.is_new %}<del>{{ change.before }}</del> → {% endif %}<ins class="no-underline font-semibold">{{ change.after }}</ins>{% endif %}
-                                            {% if change.stock_today is not None %}<div{% if item.row.sets_stock %} class="text-red-700 dark:text-red-400"{% endif %}>{% blocktrans with now=change.stock_today trimmed %}Stock today: {{ now }}{% endblocktrans %}</div>{% endif %}
-                                        </div>
-                                    {% endfor %}
-                                </td>
-                                <td class="px-3 py-2">
-                                    {% for problem in item.problems %}
-                                        <div class="{% if problem.blocks %}text-red-700 dark:text-red-400{% else %}text-orange-700 dark:text-orange-400{% endif %}">{% if problem.column %}<span class="font-medium">{{ problem.column }}:</span> {% endif %}{{ problem.text }}</div>
-                                    {% endfor %}
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            </div>
-            {% if page.paginator.num_pages > 1 %}
-                <nav class="flex gap-4 items-center mt-4 text-sm" aria-label="{% trans 'Pages' %}">
-                    {% if page.has_previous %}<a href="?show={{ shown }}&amp;page={{ page.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
-                    <span>{% blocktrans with number=page.number total=page.paginator.num_pages trimmed %}Page {{ number }} of {{ total }}{% endblocktrans %}</span>
-                    {% if page.has_next %}<a href="?show={{ shown }}&amp;page={{ page.next_page_number }}">{% trans "Next" %}</a>{% endif %}
-                </nav>
-            {% endif %}
-        {% endcomponent %}
-    {% endif %}
+    {% include "admin/product/catalogue_rows.html" %}
 </div>
 {% endblock %}

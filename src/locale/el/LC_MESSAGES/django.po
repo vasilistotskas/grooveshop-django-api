@@ -185,6 +185,10 @@ msgid "%(count)d more lines are wrong."
 msgstr "Άλλες %(count)d γραμμές είναι λανθασμένες."
 
 #, python-format
+msgid "%(count)d more were sold than there were before the import, so the stock becomes 0."
+msgstr "Πουλήθηκαν %(count)d περισσότερα από όσα υπήρχαν πριν από την εισαγωγή, οπότε το απόθεμα γίνεται 0."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
@@ -503,6 +507,12 @@ msgstr[0] "%(counter)s προϊόν δεν δημιουργήθηκε ή δεν 
 msgstr[1] "%(counter)s προϊόντα δεν δημιουργήθηκαν ή δεν άλλαξαν, ή όχι πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
 
 #, python-format
+msgid "%(counter)s product was removed."
+msgid_plural "%(counter)s products were removed."
+msgstr[0] "Αφαιρέθηκε %(counter)s προϊόν."
+msgstr[1] "Αφαιρέθηκαν %(counter)s προϊόντα."
+
+#, python-format
 msgid "%(counter)s product. You can download the file until %(until)s."
 msgid_plural "%(counter)s products. You can download the file until %(until)s."
 msgstr[0] "%(counter)s προϊόν. Μπορείτε να κατεβάσετε το αρχείο έως %(until)s."
@@ -534,6 +544,14 @@ msgstr "%(days)sημ"
 #, python-format
 msgid "%(dispute)s, your payment provider says: %(state)s"
 msgstr "%(dispute)s, ο πάροχος πληρωμών λέει: %(state)s"
+
+#, python-format
+msgid "%(document)s (not published)"
+msgstr "%(document)s (μη δημοσιευμένο)"
+
+#, python-format
+msgid "%(document)s (scheduled)"
+msgstr "%(document)s (προγραμματισμένο)"
 
 #, python-format
 msgid "%(done)s of %(total)s products"
@@ -945,6 +963,10 @@ msgstr "ΦΠΑ %(value)s%%"
 #, python-format
 msgid "%(value)s%% is not a myDATA-recognised VAT rate. Allowed rates: %(allowed)s."
 msgstr "Το %(value)s%% δεν είναι συντελεστής ΦΠΑ αναγνωρισμένος από το myDATA. Επιτρεπόμενοι συντελεστές: %(allowed)s."
+
+#, python-format
+msgid "%(why)s It was hidden instead."
+msgstr "%(why)s Αντί να αφαιρεθεί, κρύφτηκε."
 
 #, python-format
 msgid "%(xp)d XP"
@@ -1484,6 +1506,9 @@ msgstr "Ένας έγκυρος ταχυδρομικός κώδικας που �
 
 msgid "A valid ΑΦΜ is required when requesting an invoice (document_type=INVOICE)."
 msgstr "Απαιτείται έγκυρο ΑΦΜ κατά το αίτημα έκδοσης τιμολογίου (document_type=INVOICE)."
+
+msgid "A value goes back only if nobody changed it since the import. What stays as it is has a warning below."
+msgstr "Μια τιμή επιστρέφει μόνο αν δεν την άλλαξε κανείς μετά την εισαγωγή. Ό,τι μένει όπως είναι έχει προειδοποίηση παρακάτω."
 
 #, python-format
 msgid "A verified %(carrier)s webhook could not be applied."
@@ -2402,6 +2427,12 @@ msgstr "Μια παραγγελία ακυρώνεται μέσω της ενέ�
 msgid "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 msgstr "Μια παραγγελία από αυτό το καλάθι περιμένει ήδη την πληρωμή της. Πληρώστε την ή ακυρώστε την πριν κάνετε άλλη."
 
+msgid "An undo cannot be undone."
+msgstr "Μια αναίρεση δεν αναιρείται."
+
+msgid "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead, and one that a page of your store shows stays as it is."
+msgstr "Η αναίρεση δίνει πίσω στις ομάδες παραλλαγών τους τίτλους τους και αφαιρεί όσα δημιουργεί η εισαγωγή, εφόσον δεν τα χρησιμοποιεί τίποτα και δεν τα άλλαξε κανείς στο μεταξύ. Ένα προϊόν που έχει παραγγελθεί κρύβεται αντί να αφαιρεθεί, και ένα που το δείχνει σελίδα του καταστήματός σας μένει όπως είναι."
+
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"
 msgstr "Παρουσιάστηκε μη αναμενόμενο σφάλμα κατά την εξαγωγή XML: %s"
@@ -2431,6 +2462,9 @@ msgstr "Μια άλλη εισαγωγή ελέγχεται ή εφαρμόζε�
 #, python-format
 msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 msgstr "Ένα άλλο προϊόν έχει τον κωδικό %(code)s. Αν ένα υπολογιστικό φύλλο αφαίρεσε τα μηδενικά του, η γραμμή αφορά εκείνο."
+
+msgid "Another product has the value from before now."
+msgstr "Την προηγούμενη τιμή την έχει τώρα άλλο προϊόν."
 
 msgid "Another product has this SKU, reference or address now."
 msgstr "Ένα άλλο προϊόν έχει πλέον αυτό το SKU, την αναφορά ή τη διεύθυνση."
@@ -2571,6 +2605,9 @@ msgstr "Έφτασε κατεστραμμένο ή ελαττωματικό"
 
 msgid "As a browser shows it, in px."
 msgstr "Όπως το εμφανίζει ο φυλλομετρητής, σε px."
+
+msgid "As it was made"
+msgstr "Όπως δημιουργήθηκε"
 
 msgid "Ask for a new link"
 msgstr "Ζητήστε νέο σύνδεσμο"
@@ -5210,6 +5247,9 @@ msgstr "Παραγγελίες πελάτη"
 # Greek translations added by fill_admin_greek_translations.py
 msgid "Customers"
 msgstr "Πελάτες"
+
+msgid "Customers get no message about prices or stock that go back."
+msgstr "Οι πελάτες δεν λαμβάνουν μήνυμα για τιμές ή απόθεμα που επιστρέφουν."
 
 msgid "Customers' names, emails, orders and messages it reads are sent to the app's provider. Approve only an app your store has agreed to use."
 msgstr "Τα ονόματα, τα email, οι παραγγελίες και τα μηνύματα πελατών που διαβάζει στέλνονται στον πάροχο της εφαρμογής. Εγκρίνετε μόνο εφαρμογή που το κατάστημά σας έχει αποφασίσει να χρησιμοποιεί."
@@ -7912,6 +7952,9 @@ msgstr "Υποσέλιδο"
 msgid "Footer text"
 msgstr "Κείμενο υποσέλιδου"
 
+msgid "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
+msgstr "Για 7 ημέρες μπορείτε να αναιρέσετε την εισαγωγή από αυτή τη σελίδα: ό,τι δεν άλλαξε κανείς στο μεταξύ επιστρέφει και οι πωλήσεις μένουν υπολογισμένες. Μια προηγούμενη τιμή που φαινόταν διαγραμμένη δίπλα σε μια έκπτωση μπορεί να μην επιστρέψει μαζί: προκύπτει από το ιστορικό τιμών."
+
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "Για σύνδεσμο που ανοίγει το καλάθι ενός επισκέπτη: της υπενθύμισης αγοράς ή αυτόν που δίνει ο βοηθός αγορών. Στείλτε το καλάθι του συνδέσμου στο σώμα και το καλάθι του πελάτη, όταν έχει, στο X-Cart-Id όπως πάντα. Ο πελάτης που έχει προϊόντα κρατά το δικό του καλάθι: τα προϊόντα του συνδέσμου προστίθενται σε αυτό, όπως στη σύνδεση, και το καλάθι του συνδέσμου παύει να υπάρχει. Ένα προϊόν που έχουν και τα δύο καλάθια αθροίζεται και, όσο υπάρχει απόθεμα, φτάνει το πολύ το απόθεμα και τα τεμάχια των απλήρωτων παραγγελιών του πελάτη από αυτό το καλάθι· ένα που έχει μόνο το καλάθι του συνδέσμου μεταφέρεται ως έχει. Το κουπόνι του συνδέσμου μεταφέρεται όταν το καλάθι του πελάτη δεν έχει κάποιο που μπορεί να χρησιμοποιηθεί, και μόνο αν μπορεί αυτό. Ο επισκέπτης χωρίς προϊόντα συνεχίζει με το καλάθι του συνδέσμου. Ένας σύνδεσμος που το καλάθι του δεν υπάρχει πια (έγινε παραγγελία ή έχει ήδη προστεθεί) δεν προσθέτει τίποτα και επιστρέφει το καλάθι του πελάτη όσο έχει προϊόντα, αλλιώς 404 (``cart_not_found``)."
 
@@ -7947,6 +7990,9 @@ msgstr "Για την ηλεκτρονική λειτουργία, συνδεθ�
 
 msgid "For the store's staff only; never shown to the customer."
 msgstr "Μόνο για το προσωπικό του καταστήματος· δεν εμφανίζεται ποτέ στον πελάτη."
+
+msgid "For those that failed, start a new undo from the page of the import."
+msgstr "Για όσα απέτυχαν, ξεκινήστε νέα αναίρεση από τη σελίδα της εισαγωγής."
 
 msgid "For withdrawal statement"
 msgstr "Για δήλωση υπαναχώρησης"
@@ -9342,10 +9388,6 @@ msgstr "Εισαγωγή τιμών"
 msgid "Import products from a file"
 msgstr "Εισαγωγή προϊόντων από αρχείο"
 
-#, python-format
-msgid "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
-msgstr "Κάντε εισαγωγή αυτού του αρχείου για να επανέλθει ό,τι άλλαξε αυτή η εισαγωγή. Μπορείτε να το κατεβάσετε έως %(until)s. Πρώτα βλέπετε κάθε αλλαγή, όπως με κάθε αρχείο."
-
 #, python-brace-format
 msgid "Imported: {created} created, {updated} updated."
 msgstr "Εισαγωγή: {created} δημιουργήθηκαν, {updated} ενημερώθηκαν."
@@ -9641,6 +9683,9 @@ msgstr "Είναι Άξονας Παραλλαγής"
 msgid "Is active"
 msgstr "Ενεργό"
 
+msgid "Is removed"
+msgstr "Αφαιρείται"
+
 msgid "Issue"
 msgstr "Έκδοση"
 
@@ -9725,6 +9770,10 @@ msgstr[1] "Θα σταλεί σε %(days)s ημέρες: το κατάστημα
 msgid "It goes to whoever is subscribed when it starts, with the prices of that moment."
 msgstr "Πηγαίνει σε όσους είναι συνδρομητές όταν ξεκινά, με τις τιμές εκείνης της στιγμής."
 
+#, python-format
+msgid "It is in use: %(what)s."
+msgstr "Χρησιμοποιείται: %(what)s."
+
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "Δεν στέλνεται στην ώρα της και μπορείτε να την αλλάξετε ξανά."
 
@@ -9753,6 +9802,12 @@ msgstr "Αγοράστηκε με την αγορά δωροκάρτας αρι�
 #, python-format
 msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
 msgstr "Ήταν να σταλεί στις %(when)s και δεν την έλαβε κανείς. Λόγος: %(reason)s."
+
+#, python-format
+msgid "It would remove %(counter)s product."
+msgid_plural "It would remove %(counter)s products."
+msgstr[0] "Θα αφαιρούσε %(counter)s προϊόν."
+msgstr[1] "Θα αφαιρούσε %(counter)s προϊόντα."
 
 # Greek translations added by fill_admin_greek_translations.py
 #, python-format
@@ -11439,9 +11494,6 @@ msgstr "Χωρίς συντάκτη"
 msgid "No business profile yet."
 msgstr "Δεν υπάρχει εταιρικό προφίλ ακόμη."
 
-msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history."
-msgstr "Κανένα κουμπί δεν αναιρεί μια εισαγωγή. Για 7 ημέρες μετά, αυτή η σελίδα σας δίνει τις προηγούμενες τιμές σε ένα αρχείο, που μπορείτε να εισαγάγετε για να επανέλθουν. Μια προηγούμενη τιμή που φαινόταν διαγραμμένη δίπλα σε έκπτωση μπορεί να μην επανέλθει μαζί τους: προκύπτει από το ιστορικό τιμών."
-
 msgid "No carrier shipment found for this order."
 msgstr "Δεν βρέθηκε αποστολή μεταφορέα για αυτή την παραγγελία."
 
@@ -12924,6 +12976,10 @@ msgstr "Αριθμός σελίδας (στρατηγική σελιδοποίη
 msgid "Pages"
 msgstr "Σελίδες"
 
+#, python-format
+msgid "Pages of your store show it, so it stays as it is: %(pages)s. Take it off them first, then hide or delete it."
+msgstr "Το δείχνουν σελίδες του καταστήματός σας, οπότε μένει όπως είναι: %(pages)s. Αφαιρέστε το πρώτα από αυτές και μετά κρύψτε το ή διαγράψτε το."
+
 msgid "Pages showing changed records"
 msgstr "Σελίδες που εμφανίζουν αλλαγμένες εγγραφές"
 
@@ -13938,6 +13994,9 @@ msgstr "Οι ειδοποιήσεις πτώσης τιμής δεν είναι 
 
 msgid "Prices beside the changes"
 msgstr "Τιμές δίπλα στις αλλαγές"
+
+msgid "Prices go back from now on. The days with the prices of the import stay in the price history, so the earlier price shown beside a discount can differ from what it was before."
+msgstr "Οι τιμές επιστρέφουν από εδώ και πέρα. Οι ημέρες με τις τιμές της εισαγωγής μένουν στο ιστορικό τιμών, οπότε η προηγούμενη τιμή που φαίνεται δίπλα σε μια έκπτωση μπορεί να διαφέρει από αυτή που ήταν πριν."
 
 #, python-format
 msgid "Prices on %(date)s."
@@ -15207,6 +15266,12 @@ msgid "Reminders about your cart"
 msgstr "Υπενθυμίσεις για το καλάθι σας"
 
 #, python-format
+msgid "Remove %(counter)s product"
+msgid_plural "Remove %(counter)s products"
+msgstr[0] "Αφαίρεση %(counter)s προϊόντος"
+msgstr[1] "Αφαίρεση %(counter)s προϊόντων"
+
+#, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Αφαιρέστε το %(locale)s: η γραμμή της προεπιλεγμένης γλώσσας είναι η Περιγραφή Καταστήματος."
 
@@ -15242,6 +15307,9 @@ msgstr "Αφαιρέθηκε στις"
 
 msgid "Removed by staff"
 msgstr "Αφαιρέθηκαν από το προσωπικό"
+
+msgid "Removed products"
+msgstr "Προϊόντα που αφαιρούνται"
 
 msgid "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
 msgstr "Αφαιρεί την επισήμανση του συνδεδεμένου λογαριασμού από το σχόλιο. Αν το σχόλιο δεν έχει επισημανθεί, η κλήση πετυχαίνει χωρίς αλλαγή."
@@ -15898,6 +15966,9 @@ msgstr "Πώληση"
 msgid "Sales"
 msgstr "Πωλήσεις"
 
+msgid "Sales since the import stay counted: the stock goes back by what the import added or took away."
+msgstr "Οι πωλήσεις μετά την εισαγωγή μένουν υπολογισμένες: το απόθεμα επιστρέφει κατά όσο πρόσθεσε ή αφαίρεσε η εισαγωγή."
+
 msgid "Same cart"
 msgstr "Ίδιο καλάθι"
 
@@ -16148,6 +16219,9 @@ msgstr "Δείτε το σχόλιο στη διαχείριση"
 
 msgid "See what an order can move to"
 msgstr "Δείτε πού μπορεί να περάσει μια παραγγελία"
+
+msgid "See what an undo would change"
+msgstr "Δείτε τι θα άλλαζε μια αναίρεση"
 
 msgid "Seed product"
 msgstr "Προϊόν αναφοράς"
@@ -17051,8 +17125,14 @@ msgstr "Κάποια κείμενα είναι μεγαλύτερα από όσ�
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 msgstr "Κάποιος ζήτησε επαναφορά του κωδικού πρόσβασης του λογαριασμού προσωπικού σας. Ανοίξτε τον παρακάτω σύνδεσμο για να επιλέξετε νέο. Λειτουργεί μία φορά και λήγει σε %(valid_minutes)s λεπτά."
 
+msgid "Someone changed it after the import."
+msgstr "Κάποιος το άλλαξε μετά την εισαγωγή."
+
 msgid "Someone changed this after the check, so it was left as it is."
 msgstr "Κάποιος το άλλαξε μετά τον έλεγχο, οπότε έμεινε όπως είναι."
+
+msgid "Someone changed this after the import, so it stays as it is."
+msgstr "Κάποιος το άλλαξε μετά την εισαγωγή, οπότε μένει όπως είναι."
 
 msgid "Someone else changed the brand guide since you opened it."
 msgstr "Κάποιος άλλος άλλαξε τον οδηγό επωνυμίας αφότου τον άνοιξες."
@@ -17075,6 +17155,9 @@ msgstr "Κάτι που γράφει αυτή η γραμμή μόλις δια�
 
 msgid "Something went wrong and the import ended."
 msgstr "Κάτι πήγε στραβά και η εισαγωγή σταμάτησε."
+
+msgid "Something went wrong and the undo ended. What it changed before stays. For the rest, start a new undo from the page of the import."
+msgstr "Κάτι πήγε στραβά και η αναίρεση σταμάτησε. Ό,τι άλλαξε πριν, μένει. Για τα υπόλοιπα, ξεκινήστε νέα αναίρεση από τη σελίδα της εισαγωγής."
 
 msgid "Something went wrong while the file was written."
 msgstr "Κάτι πήγε στραβά την ώρα που γραφόταν το αρχείο."
@@ -17254,6 +17337,9 @@ msgstr "Κατάσταση ενημερώθηκε στις"
 msgid "Stay connected until you disconnect"
 msgstr "Παραμονή σε σύνδεση μέχρι να την αποσυνδέσετε"
 
+msgid "Stays."
+msgstr "Μένει."
+
 msgid "Step"
 msgstr "Βήμα"
 
@@ -17323,6 +17409,9 @@ msgstr "Σφάλμα υπολογισμού αποθέματος: Για {operat
 
 msgid "Stock cannot be negative."
 msgstr "Το απόθεμα δεν μπορεί να είναι αρνητικό."
+
+msgid "Stock given back by the undo of a catalogue import"
+msgstr "Απόθεμα που επέστρεψε από την αναίρεση εισαγωγής καταλόγου"
 
 msgid "Stock history"
 msgstr "Ιστορικό αποθέματος"
@@ -18172,6 +18261,9 @@ msgstr "Το πεδίο '%(field)s' είναι υποχρεωτικό για τ�
 
 msgid "The 50 most recent movements"
 msgstr "Οι 50 πιο πρόσφατες κινήσεις"
+
+msgid "The 7 days in which this import could be undone are over."
+msgstr "Πέρασαν οι 7 ημέρες στις οποίες μπορούσε να αναιρεθεί αυτή η εισαγωγή."
 
 msgid "The ACS voucher was cancelled."
 msgstr "Το voucher ACS ακυρώθηκε."
@@ -19193,6 +19285,9 @@ msgstr "Η ένδειξη διακίνησης με την οποία στάλθ
 msgid "The name shoppers see."
 msgstr "Το όνομα που βλέπουν οι αγοραστές."
 
+msgid "The name stays, as the product has other texts in this language."
+msgstr "Το όνομα μένει, γιατί το προϊόν έχει και άλλα κείμενα σε αυτή τη γλώσσα."
+
 #, python-format
 msgid "The new address of %(source)s would be too long."
 msgstr "Η νέα διεύθυνση της %(source)s θα ήταν υπερβολικά μεγάλη."
@@ -19311,6 +19406,9 @@ msgstr "Η σελίδα δείχνει τα πρώτα %(rows)s. Το σύνολ
 
 msgid "The page's contentHashes entry for the order's language, as served with the text shown."
 msgstr "Η τιμή contentHashes της σελίδας για τη γλώσσα της παραγγελίας, όπως σερβιρίστηκε μαζί με το κείμενο που εμφανίστηκε."
+
+msgid "The pages of your store could not be checked just now. Try again in a few minutes."
+msgstr "Οι σελίδες του καταστήματός σας δεν μπόρεσαν να ελεγχθούν αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγα λεπτά."
 
 msgid "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
 msgstr "Οι σελίδες, το θέμα και οι ενότητες που δημοσίευσε ένα κατάστημα με το Page Builder, και κάθε σελίδα που εμφανίζεται με αυτά. Καθαρίζει μόνη της όταν δημοσιεύεται ή επαναφέρεται μια έκδοση· η αποθήκευση πρόχειρου δεν καθαρίζει τίποτα."
@@ -19530,6 +19628,9 @@ msgstr "Το προϊόν που βλέπει ο αγοραστής."
 
 msgid "The product was deleted after the check."
 msgstr "Το προϊόν διαγράφηκε μετά τον έλεγχο."
+
+msgid "The product was deleted after the import."
+msgstr "Το προϊόν διαγράφηκε μετά την εισαγωγή."
 
 msgid "The product was returned or not delivered"
 msgstr "Το προϊόν επιστράφηκε / δεν παραδόθηκε"
@@ -19879,6 +19980,9 @@ msgstr[1] "Το απόθεμα %(counter)s προϊόντων θα γίνει ο
 msgid "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 msgstr "Το απόθεμα ήταν %(exported)s κατά την εξαγωγή και είναι %(now)s τώρα. Το αρχείο το ορίζει σε %(given)s."
 
+msgid "The stock was set again after the import, so it stays."
+msgstr "Το απόθεμα ορίστηκε ξανά μετά την εισαγωγή, οπότε μένει."
+
 msgid "The stock when this file was made. Leave this column as it is. A stock you do not change keeps the sales since then. One you change is set to your number, whatever was sold since."
 msgstr "Το απόθεμα όταν φτιάχτηκε αυτό το αρχείο. Αφήστε αυτή τη στήλη όπως είναι. Όποιο απόθεμα δεν αλλάξετε κρατά τις πωλήσεις από τότε. Όποιο αλλάξετε γίνεται ο αριθμός που γράψατε, ό,τι κι αν πουλήθηκε από τότε."
 
@@ -20069,6 +20173,9 @@ msgstr "Η ώρα χρειάζεται ζώνη ώρας."
 msgid "The time to pay for this order has run out. Place a new order from your cart."
 msgstr "Ο χρόνος πληρωμής αυτής της παραγγελίας έληξε. Κάντε νέα παραγγελία από το καλάθι σας."
 
+msgid "The title goes back"
+msgstr "Ο τίτλος επιστρέφει"
+
 msgid "The title in Google Shopping, when it is not the name."
 msgstr "Ο τίτλος στο Google Shopping, όταν δεν είναι το όνομα."
 
@@ -20095,6 +20202,15 @@ msgstr "Το σύνολο που είδε ο αγοραστής: το ``expected
 
 msgid "The type must look like name@version."
 msgstr "Ο τύπος πρέπει να έχει τη μορφή όνομα@έκδοση."
+
+msgid "The undo was stopped. What it changed before stays. For the rest, start a new undo from the page of the import."
+msgstr "Η αναίρεση διακόπηκε. Ό,τι άλλαξε πριν, μένει. Για τα υπόλοιπα, ξεκινήστε νέα αναίρεση από τη σελίδα της εισαγωγής."
+
+#, python-format
+msgid "The undo would change %(counter)s product."
+msgid_plural "The undo would change %(counter)s products."
+msgstr[0] "Η αναίρεση θα άλλαζε %(counter)s προϊόν."
+msgstr[1] "Η αναίρεση θα άλλαζε %(counter)s προϊόντα."
 
 msgid "The units in stock now, not a change to add."
 msgstr "Τα τεμάχια που υπάρχουν τώρα σε απόθεμα, όχι ποσότητα προς πρόσθεση."
@@ -20254,6 +20370,12 @@ msgstr "Δεν υπάρχει τέτοιο κείμενο."
 
 msgid "There is no such version."
 msgstr "Δεν υπάρχει τέτοια έκδοση."
+
+msgid "There is nothing left to undo."
+msgstr "Δεν έμεινε τίποτα για αναίρεση."
+
+msgid "There is nothing to change."
+msgstr "Δεν υπάρχει τίποτα να αλλάξει."
 
 msgid "These addresses do not exist."
 msgstr "Αυτές οι διευθύνσεις δεν υπάρχουν."
@@ -20417,6 +20539,12 @@ msgstr "Αυτό το αναγνωριστικό χρησιμοποιείται 
 
 msgid "This image is used by a published page."
 msgstr "Αυτή η εικόνα χρησιμοποιείται σε δημοσιευμένη σελίδα."
+
+msgid "This import can no longer be undone."
+msgstr "Αυτή η εισαγωγή δεν μπορεί πλέον να αναιρεθεί."
+
+msgid "This import changed cost prices, so only an owner can undo it."
+msgstr "Αυτή η εισαγωγή άλλαξε τιμές κόστους, οπότε μόνο ένας ιδιοκτήτης μπορεί να την αναιρέσει."
 
 msgid "This import changes cost prices, so only an owner can apply it."
 msgstr "Αυτή η εισαγωγή αλλάζει τιμές κόστους, οπότε μπορεί να την εφαρμόσει μόνο ιδιοκτήτης."
@@ -20916,12 +21044,19 @@ msgstr "Προς προϊόν"
 msgid "To refund"
 msgstr "Προς επιστροφή"
 
+msgid "To remove"
+msgstr "Προς αφαίρεση"
+
 #, python-format
 msgid "To renew, reply to this email or contact us at %(email)s. As soon as the renewal is recorded, everything continues as normal."
 msgstr "Για ανανέωση, απαντήστε σε αυτό το email ή επικοινωνήστε μαζί μας στο %(email)s. Μόλις καταχωρηθεί η ανανέωση, όλα συνεχίζουν κανονικά."
 
 msgid "To stores"
 msgstr "Προς τα καταστήματα"
+
+#, python-format
+msgid "To the page of %(import)s"
+msgstr "Στη σελίδα: %(import)s"
 
 msgid "To the platform's operators"
 msgstr "Προς τους διαχειριστές της πλατφόρμας"
@@ -21232,6 +21367,18 @@ msgstr "Υποτιμημένο ποσό"
 
 msgid "Understated acknowledged at"
 msgstr "Η υποτιμημένη απόδειξη επιβεβαιώθηκε στις"
+
+msgid "Undo of an import"
+msgstr "Αναίρεση εισαγωγής"
+
+msgid "Undo the import"
+msgstr "Αναίρεση της εισαγωγής"
+
+msgid "Undo this import"
+msgstr "Αναίρεση αυτής της εισαγωγής"
+
+msgid "Undoes"
+msgstr "Αναιρεί"
 
 msgid "Unexpected failure"
 msgstr "Μη αναμενόμενη αποτυχία"
@@ -22328,6 +22475,9 @@ msgstr "Τι δείχνει κάθε εικόνα, με | ανάμεσά του�
 msgid "What happened"
 msgstr "Τι συνέβη"
 
+msgid "What happens"
+msgstr "Τι συμβαίνει"
+
 msgid "What is enforced"
 msgstr "Τι επιβάλλεται αυτόματα"
 
@@ -22342,6 +22492,9 @@ msgstr "Ποια στοιχεία τηρούνται."
 
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "Ό,τι απομένει προς πληρωμή μετά την έκπτωση πόντων και τις δωροκάρτες: το ποσό που αποθηκεύει μια παραγγελία με αυτές τις επιλογές και για το οποίο πληρώνεται."
+
+msgid "What is removed cannot be brought back. You can import the file again."
+msgstr "Ό,τι αφαιρείται δεν επιστρέφει. Μπορείτε να εισαγάγετε ξανά το αρχείο."
 
 msgid "What it brought"
 msgstr "Τι έφερε"
@@ -22394,9 +22547,6 @@ msgstr "Το ποσό που οφείλει ο πελάτης για την πα
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "Το μέρος του συνόλου που εξοφλούν οι δωροκάρτες· είναι πληρωμή και εφαρμόζονται τελευταίες."
 
-msgid "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
-msgstr "Ό,τι δημιουργεί η εισαγωγή μένει: προϊόντα, κατηγορίες και άλλα ονόματα, και οι νέοι τίτλοι των ομάδων παραλλαγών. Μπορείτε να τα κρύψετε, να τα διαγράψετε ή να τα αλλάξετε με το χέρι."
-
 msgid "What the import would also create or rename"
 msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε η εισαγωγή"
 
@@ -22436,8 +22586,16 @@ msgstr "Ό,τι πούλησε το κατάστημα, χωρίς ΦΠΑ, με 
 msgid "What the street line does not hold: a flat, a floor, a building. Optional free text, printed under the street and given to the courier."
 msgstr "Ό,τι δεν περιέχει η γραμμή της οδού: διαμέρισμα, όροφος, κτίριο. Προαιρετικό ελεύθερο κείμενο, που τυπώνεται κάτω από την οδό και δίνεται στον courier."
 
+#, python-format
+msgid "What the undo would change is being worked out: %(done)s products so far. No product changes."
+msgstr "Υπολογίζεται τι θα άλλαζε η αναίρεση: %(done)s προϊόντα ως τώρα. Κανένα προϊόν δεν αλλάζει."
+
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλη της ACS, διευθετήθηκε σε κατάστημα ACS, ...). Φυλάσσεται στο voucher."
+
+#, python-format
+msgid "What this import changed, as it was before. Import the file to put back only some of it. You can download it until %(until)s."
+msgstr "Όσα άλλαξε αυτή η εισαγωγή, όπως ήταν πριν. Εισαγάγετε το αρχείο για να επαναφέρετε μόνο ένα μέρος τους. Μπορείτε να το κατεβάσετε ως τις %(until)s."
 
 msgid "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
 msgstr "Τι θα πλήρωνε σήμερα αυτός ο αγοραστής για μία μονάδα μόνη της στο καλάθι, αφού αφαιρεθούν οι αυτόματες προσφορές, με ΦΠΑ."
@@ -22447,6 +22605,9 @@ msgstr "Τι να κάνετε"
 
 msgid "What was applied before stays."
 msgstr "Ό,τι εφαρμόστηκε πριν, μένει."
+
+msgid "What was here before the import is no longer in your store."
+msgstr "Αυτό που υπήρχε εδώ πριν από την εισαγωγή δεν υπάρχει πλέον στο κατάστημά σας."
 
 msgid "What was to be refunded when the statement was sent."
 msgstr "Το ποσό προς επιστροφή όταν στάλθηκε η δήλωση."
@@ -22814,6 +22975,9 @@ msgstr "Γιατί είναι σε παύση"
 msgid "Why it is rejected"
 msgstr "Γιατί απορρίπτεται"
 
+msgid "Why it stays"
+msgstr "Γιατί μένει"
+
 msgid "Why it was not paid"
 msgstr "Γιατί δεν δόθηκε"
 
@@ -23025,6 +23189,9 @@ msgstr "Γράφτηκαν"
 msgid "Written by (staff)"
 msgstr "Γράφτηκε από (προσωπικό)"
 
+msgid "Written, by number"
+msgstr "Γράφτηκε, με αριθμό"
+
 msgid "Wrong item sent"
 msgstr "Στάλθηκε λάθος προϊόν"
 
@@ -23153,6 +23320,9 @@ msgstr "Μπορείτε να φύγετε από αυτή τη σελίδα. Θ
 msgid "You can leave this page: the import goes on."
 msgstr "Μπορείτε να φύγετε από αυτή τη σελίδα: η εισαγωγή συνεχίζεται."
 
+msgid "You can leave this page: the undo goes on."
+msgstr "Μπορείτε να φύγετε από αυτή τη σελίδα: η αναίρεση συνεχίζεται."
+
 msgid "You can only delete your own account."
 msgstr "Μπορείτε να διαγράψετε μόνο τον δικό σας λογαριασμό."
 
@@ -23167,6 +23337,10 @@ msgstr "Μπορείτε να παρακολουθήσετε το δέμα σα�
 
 msgid "You can track your shipment with the voucher number on the ACS Courier website."
 msgstr "Μπορείτε να παρακολουθήσετε την αποστολή σας με τον αριθμό voucher στον ιστότοπο της ACS Courier."
+
+#, python-format
+msgid "You can undo this import until %(until)s. First you see what would change, and nothing changes before you agree."
+msgstr "Μπορείτε να αναιρέσετε αυτή την εισαγωγή ως τις %(until)s. Πρώτα βλέπετε τι θα άλλαζε και τίποτα δεν αλλάζει πριν συμφωνήσετε."
 
 msgid "You can update your details from your account page and submit the application again — it will be reviewed anew."
 msgstr "Μπορείτε να ενημερώσετε τα στοιχεία σας από τη σελίδα του λογαριασμού σας και να υποβάλετε ξανά την αίτηση — θα εξεταστεί εκ νέου."
@@ -24983,6 +25157,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Header and mobile links hang off the menu directly."
 #~ msgstr "Οι σύνδεσμοι της κεφαλίδας και του κινητού συνδέονται απευθείας στο μενού."
+
+#, python-format
+#~ msgid "Hello from %(site_name)s!"
+#~ msgstr "Γεια σας από το %(site_name)s!"
 
 #~ msgid "Hero Banner"
 #~ msgstr "Κεντρικό banner"

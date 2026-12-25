@@ -220,6 +220,15 @@ class TestCodeVisibility:
 
         assert [row["code"] for row in client.get(url).json()] == ["PUBLIC10"]
 
+    def test_an_automatic_offer_shows_no_code_left_from_its_coupon_days(
+        self, client, url, promotions_on
+    ):
+        """The checkout refuses it (``CouponService.apply``)."""
+        promotion = _automatic()
+        PromotionCodeFactory(promotion=promotion, code="LEFTOVER")
+
+        assert [row["code"] for row in client.get(url).json()] == [None]
+
 
 @pytest.mark.django_db
 class TestUsageLimits:

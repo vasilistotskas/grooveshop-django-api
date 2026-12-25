@@ -611,6 +611,7 @@ class ReferenceKind(models.TextChoices):
     CONTENT_PAGE = "contentPage", _("Content page")
     BLOG_POST = "blogPost", _("Blog post")
     TOPIC = "topic", _("Subscription Topic")
+    PROMOTION = "promotion", _("Promotion")
     #: Not records: the lists a document asks for (``builder.data_sources``).
     #: ``target`` is a facet (``*``, ``category:<id>``, ``parent:<id>``).
     QUERY_PRODUCT = "queryProduct", _("Product list")

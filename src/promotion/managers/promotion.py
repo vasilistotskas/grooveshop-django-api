@@ -110,6 +110,15 @@ class PromotionQuerySet(TranslatableOptimizedQuerySet):
             )
         )
 
+    def with_public_code(self) -> Self:
+        """Those of ``publicly_listable`` whose code a shopper can type: a
+        coupon promotion with a code anyone may be shown. An automatic one
+        may hold codes left from when it was a coupon, which the checkout
+        refuses. Combine with ``live()``."""
+        return self.publicly_listable().filter(
+            trigger=PromotionTrigger.CODE, publishable_code_count__gt=0
+        )
+
     def for_list(self) -> Self:
         return self.with_translations()
 

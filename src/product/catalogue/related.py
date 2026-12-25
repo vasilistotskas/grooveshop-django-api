@@ -27,6 +27,7 @@ from product.catalogue.relations import (
     HIGHLIGHTS,
     TAGS,
     Known,
+    Relation,
 )
 from product.enum.catalogue import CatalogueNameKind
 from product.models.attribute import Attribute
@@ -104,6 +105,10 @@ class Related:
         self._members: list[groups.Member] = []
         #: A brand to the letter case the file first writes it in.
         self._spelling: dict[str, str] = {}
+
+    @property
+    def relations(self) -> dict[str, Relation]:
+        return self._known.relations
 
     def _missing(
         self, kind: CatalogueNameKind, name: str, label: str, near: str

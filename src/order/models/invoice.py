@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
@@ -319,7 +319,7 @@ class MyDataRegistration(models.Model):
 
 
 class InvoiceQuerySet(models.QuerySet["Invoice"]):
-    def declaring_a_movement(self):
+    def declaring_a_movement(self) -> Self:
         """The receipts AADE holds as movement documents in force: registered
         with movement indication, and neither canceled nor set aside to be
         canceled (whether one of those stands is decided by the courier's
@@ -330,7 +330,7 @@ class InvoiceQuerySet(models.QuerySet["Invoice"]):
             cancel_requested_at__isnull=True,
         ).exclude(movement={})
 
-    def transmission_failed(self):
+    def transmission_failed(self) -> Self:
         """Receipts whose parcel left while myDATA did not answer: the send
         failed in transit and AADE has registered no MARK yet. They are sent
         again, with AADE's loss-of-connection indication, until registered;
@@ -341,7 +341,7 @@ class InvoiceQuerySet(models.QuerySet["Invoice"]):
             mydata_status__in=[MyDataStatus.REJECTED, MyDataStatus.CANCELED]
         )
 
-    def cancel_overdue(self):
+    def cancel_overdue(self) -> Self:
         """Receipts of orders canceled before their parcel left whose
         cancellation in myDATA is still not done
         ``MYDATA_RETRY_AFTER_MINUTES`` after it was asked for. One waits for
@@ -352,6 +352,19 @@ class InvoiceQuerySet(models.QuerySet["Invoice"]):
             cancel_requested_at__lte=timezone.now()
             - timedelta(minutes=settings.MYDATA_RETRY_AFTER_MINUTES),
         ).exclude(mydata_status=MyDataStatus.CANCELED)
+
+
+class InvoiceManager(models.Manager["Invoice", InvoiceQuerySet]):
+    _queryset_class = InvoiceQuerySet
+
+    def declaring_a_movement(self) -> InvoiceQuerySet:
+        return self.get_queryset().declaring_a_movement()
+
+    def transmission_failed(self) -> InvoiceQuerySet:
+        return self.get_queryset().transmission_failed()
+
+    def cancel_overdue(self) -> InvoiceQuerySet:
+        return self.get_queryset().cancel_overdue()
 
 
 class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
@@ -523,7 +536,7 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         default=settings.DEFAULT_CURRENCY,
     )
 
-    objects = InvoiceQuerySet.as_manager()
+    objects: InvoiceManager = InvoiceManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Receipt")

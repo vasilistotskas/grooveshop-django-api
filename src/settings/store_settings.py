@@ -643,6 +643,19 @@ EXTRA_SETTINGS_DEFAULTS = [
         ),
     },
     {
+        "name": "NEWSLETTER_DAILY_LIMIT",
+        "type": "int",
+        "value": 50,
+        # A whole number of 0 or more, as the log's days are.
+        "validator": "emails.log.validate_retention_days_setting",
+        "description": (
+            "The most newsletter emails the store sends in a day. A larger "
+            "campaign goes on the next day after 10:00. The default leaves "
+            "half of the email provider's free plan (100 emails a day) to "
+            "order emails. 0 means no daily limit: only for a paid plan."
+        ),
+    },
+    {
         "name": "EMAIL_LOG_RETENTION_DAYS",
         "type": "int",
         "value": 90,

@@ -523,6 +523,54 @@ class TestAFileThatWouldFillTheMemory:
         assert (this.refusal, this.rows_total) == ("", 3000)
 
 
+class TestTheColumnsOfAFile:
+    LIMIT = "The file has more than 200 columns."
+
+    def test_blank_lines_above_the_headings(self, owner, mug):
+        this = uploaded(owner, b"\n , \nsku,price\nmug,12.50\n")
+
+        [row] = rows_of(this)
+        assert (row.number, row.changes) == (4, {"price": ["10", "12.5"]})
+
+    @pytest.mark.parametrize("column", [201, 202, 203, 5000])
+    def test_one_past_the_last_is_not_dropped(self, owner, mug, column):
+        workbook = Workbook()
+        workbook.active.append(["sku", "price"])
+        workbook.active.append(["mug", 5])
+        workbook.active.cell(row=1, column=column, value="name_en")
+
+        assert refusal(owner, saved(workbook)) == self.LIMIT
+
+    @pytest.mark.parametrize("column", [3, 202, 203, 5000])
+    def test_a_cell_past_the_headings_is_told(self, owner, mug, column):
+        workbook = Workbook()
+        workbook.active.append(["sku", "price"])
+        workbook.active.append(["mug", 5])
+        workbook.active.cell(row=2, column=column, value="lost")
+        workbook.active.cell(row=2, column=column + 1, value=" ")
+
+        [row] = rows_of(uploaded(owner, saved(workbook)))
+
+        assert row.action == "ERROR"
+        assert row.problems[0]["text"].startswith("The row has more cells")
+
+    def test_the_rows_with_errors_of_the_widest_file(self, owner, mug):
+        """The column that says what is wrong is ours, not one of the 200."""
+        others = [f"own {number}" for number in range(198)]
+        content = xlsx_file(
+            ["sku", "price", *others], ["nope", 5, *["x"] * 198]
+        )
+        this = uploaded(owner, content)
+        with this.report.open("rb") as file:
+            report = file.read()
+
+        again = uploaded(owner, report)
+
+        assert (again.refusal, again.rows_total) == ("", 1)
+        one_more = xlsx_file(["problem", "sku", "price", *others, "one more"])
+        assert refusal(owner, one_more) == self.LIMIT
+
+
 def test_two_rows_with_one_number(owner, mug):
     """Which of the two is meant is not for us to say."""
     content = with_parts(
@@ -551,7 +599,7 @@ def test_a_row_far_below_the_last_is_not_read_for_ever(owner, mug):
 
 
 class TestFormulas:
-    def file(self, cell: str) -> bytes:
+    def file(self, cell: str, encoding: str = "utf-8") -> bytes:
         """An XLSX whose price is the raw XML *cell*."""
         workbook = Workbook()
         workbook.active.append(["sku", "price", "name_el"])
@@ -565,6 +613,10 @@ class TestFormulas:
                     data = data.replace(
                         b'<c r="B2" t="n"><v>987</v></c>', cell.encode()
                     )
+                    data = (
+                        f'<?xml version="1.0" encoding="{encoding}"?>'
+                        f"{data.decode()}"
+                    ).encode(encoding)
                 new.writestr(part, data)
         return out.getvalue()
 
@@ -575,10 +627,13 @@ class TestFormulas:
 
         assert row.changes["price"] == ["10", "12.5"]
 
+    @pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
     def test_without_a_result_it_is_an_error_not_an_empty_cell(
-        self, owner, mug
+        self, owner, mug, encoding
     ):
-        [row] = rows_of(uploaded(owner, self.file('<c r="B2"><f>A1</f></c>')))
+        content = self.file('<c r="B2"><f>A1</f></c>', encoding)
+
+        [row] = rows_of(uploaded(owner, content))
 
         [problem] = row.problems
         assert row.action == "ERROR"

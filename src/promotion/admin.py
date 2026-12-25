@@ -127,7 +127,8 @@ class PromotionAdminForm(TranslatableModelForm):
     (``promotion.activation``)."""
 
     def clean(self):
-        cleaned = super().clean()
+        super().clean()
+        cleaned = self.cleaned_data
         saved = self.instance.pk is not None
         # The instance holds what is stored until ``_post_clean``.
         already_on = saved and self.instance.is_active

@@ -7,6 +7,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from parler.fields import TranslationsForeignKey
 from parler.models import TranslatableModel, TranslatedFieldsModel
@@ -19,6 +20,8 @@ from promotion.enum import (
     TargetScope,
 )
 from promotion.managers.promotion import PromotionManager
+lazy from promotion.enum import ProductPromotionRelation
+lazy from promotion.models.code import PromotionCode
 
 
 class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
@@ -204,6 +207,13 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
     )
 
     objects: PromotionManager = PromotionManager()
+    codes: RelatedManager[PromotionCode]
+    #: Set on an instance for one evaluation (``engine.scope``).
+    _included_category_ids: set[int]
+    _excluded_category_ids: set[int]
+    #: How the product a serializer answers for relates to this promotion
+    #: (``views.ProductOffersView``).
+    _product_relation: ProductPromotionRelation
 
     class Meta(TypedModelMeta):
         verbose_name = _("Promotion")

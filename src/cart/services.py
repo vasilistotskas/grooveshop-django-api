@@ -570,7 +570,7 @@ class CartService:
         # Once the lines have moved: a code is judged on what it applies to.
         CouponService.merge(source_cart, target_cart)
 
-        if target_cart == self.cart:
+        if self.cart is not None and target_cart == self.cart:
             self.cart_items = self.cart.get_items()
 
         source_uuid = source_cart.uuid

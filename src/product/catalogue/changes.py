@@ -13,7 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 
 from django.conf import settings
 from django.db import models, transaction
@@ -59,6 +59,15 @@ _TOGETHER = (PRICE_COLUMNS, HIGHLIGHTS)
 
 class ProductGone(Exception):
     """The product was deleted."""
+
+
+class Saved(NamedTuple):
+    """Which of the changes were made. One that someone made meanwhile is in
+    neither: there was nothing to write."""
+
+    wrote: list[str]
+    #: The columns someone else's edit stood in the way of.
+    left: list[str]
 
 
 @dataclass(frozen=True)
@@ -214,6 +223,34 @@ _SKU = Field(
 FIELDS_OF_NEW: dict[str, Field] = {"sku": _SKU, **FIELDS}
 
 
+def beside_of(
+    product: Product,
+    changes: Changes,
+    specs: Mapping[str, Field | Relation],
+) -> dict[str, Stored]:
+    """What *changes* leaves of the columns that stand or fall together, when
+    it touches one of them: the rest of what is decided on."""
+    return {
+        key: spec.stored(
+            spec.of(product, None)
+            if isinstance(spec, Relation)
+            else spec.of(product)
+        )
+        for key in _beside(changes)
+        if (spec := specs[key])
+    }
+
+
+def _beside(changes: Changes) -> list[str]:
+    return [
+        key
+        for columns in _TOGETHER
+        if not changes.keys().isdisjoint(columns)
+        for key in columns
+        if key not in changes
+    ]
+
+
 def _was(spec: Field | Relation, product: Product, before: Stored) -> bool:
     """Whether *product* is still what it was. A name that is no longer in
     the store says that it is not."""
@@ -226,6 +263,7 @@ def _was(spec: Field | Relation, product: Product, before: Stored) -> bool:
 def _to_make(
     product: Product,
     changes: Changes,
+    beside: Mapping[str, Stored],
     specs: Mapping[str, Field | Relation],
 ) -> tuple[dict[str, Any], list[str]]:
     """Of *changes*, the values to give *product*, and the columns someone
@@ -237,21 +275,24 @@ def _to_make(
     there = {
         key for key, value in meant.items() if specs[key].holds(product, value)
     }
+    shown = {key: before for key, (before, _after) in changes.items()} | {
+        key: beside[key] for key in _beside(changes)
+    }
     in_the_way = {
         key
-        for key, (before, _after) in changes.items()
+        for key, before in shown.items()
         if key not in there and not _was(specs[key], product, before)
     }
     for columns in _TOGETHER:
         if in_the_way.intersection(columns):
-            in_the_way.update(key for key in columns if key in changes)
+            in_the_way.update(columns)
     return (
         {
             key: value
             for key, value in meant.items()
             if key not in in_the_way and key not in there
         },
-        sorted(in_the_way),
+        sorted(in_the_way.intersection(changes)),
     )
 
 
@@ -325,13 +366,16 @@ def save_changes(
     product_id: int,
     changes: Changes,
     *,
+    beside: Mapping[str, Stored],
     staff_id: int | None,
     reason: str,
     known: Known,
-) -> list[str]:
+) -> Saved:
     """Make *changes* on the product, but for the columns that are no longer
-    what they were; returns those. A price, its discount and its VAT stand or
-    fall together, and so do the highlights of every language.
+    what they were. A price, its discount and its VAT stand or fall together,
+    and so do the highlights of every language, also with those of them that
+    do not change: *beside* is the ``beside_of`` of when the changes were
+    decided on.
 
     Raises ``ProductGone``, ``CellError`` for a name the store no longer has,
     and ``ValidationError`` when the product as it is now cannot take them."""
@@ -346,9 +390,10 @@ def save_changes(
     if product is None:
         raise ProductGone
     specs = {**FIELDS, **known.relations}
-    values, in_the_way = _to_make(product, changes, specs)
+    values, left = _to_make(product, changes, beside, specs)
+    saved = Saved(wrote=list(values), left=left)
     if not values:
-        return in_the_way
+        return saved
     stock_now, was_on_sale = product.stock, product.is_purchasable
     put(product, values, specs)
     # The history row of the save copies the product: its stock changes with
@@ -377,4 +422,4 @@ def save_changes(
             pricing.sync_product_prices([product.pk])
     if moves_stock and not returns:
         _set_stock(product, stock, staff_id=staff_id, reason=reason)
-    return in_the_way
+    return saved

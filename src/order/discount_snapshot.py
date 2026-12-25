@@ -63,8 +63,11 @@ def heal_discount_allocation(apps) -> int:
         }
         discount = (
             sum(
-                max(Decimal(0), Decimal(value))
-                for value in (promotion, loyalty)
+                (
+                    max(Decimal(0), Decimal(value))
+                    for value in (promotion, loyalty)
+                ),
+                Decimal(0),
             )
         ).quantize(CENT)
         shares = allocate_capped(discount, lines, lines)

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -35,7 +35,7 @@ from emails.recipients import Recipient
 from emails.registry import registry
 from emails.render import owner_schema, render
 from emails.status import NOT_SENT, Status
-from emails.transport import Attachment
+from emails.transport import Attachment, Message
 from emails.types import EmailType, Owner, RenderEnv
 from tenant.membership import bound_tenant
 
@@ -206,6 +206,82 @@ def _send_to(
     return deliver_to(email_type, obj, recipient, attachments, ref=ref)
 
 
+def _require_subscription(email_type: EmailType, recipient: Recipient) -> None:
+    """A ``by_topic`` mail whose recipient names no subscription is refused:
+    its unsubscribe would end nothing."""
+    if email_type.by_topic and recipient.subscription is None:
+        raise ValueError(
+            f"Email type {email_type.key!r} is sent by topic: its recipient "
+            "must name the subscription it is sent for."
+        )
+
+
+def build_message(
+    email_type: EmailType,
+    obj: Any,
+    recipient: Recipient,
+    attachments: Sequence[Attachment] = (),
+) -> Message:
+    """One recipient's mail, rendered in their language, with its sender and
+    headers."""
+    return Message(
+        rendered=render(
+            email_type,
+            obj,
+            RenderEnv(
+                language=recipient.language,
+                recipient=recipient,
+                attachments=attachments,
+            ),
+        ),
+        from_email=sender.from_address_of(email_type),
+        to=recipient.address,
+        reply_to=sender.reply_to(email_type, obj),
+        headers=build_headers(email_type, recipient),
+    )
+
+
+def send_batch(
+    email_type: EmailType,
+    messages: Mapping[uuid.UUID, tuple[Recipient, Message]],
+    *,
+    key: str,
+) -> bool:
+    """Send the built *messages* of many recipients in one request: for a
+    list what :func:`deliver_to` does for one, after whoever calls it has
+    asked every recipient's consent. Each is named by the uuid of its
+    ``EmailLog`` row. False when a request under *key* was accepted before,
+    so nothing was sent now.
+
+    A failure is raised with the rows left ``QUEUED``: what became of the
+    request is the caller's to say (``newsletter.delivery``).
+    """
+    entries = {}
+    for ref, (recipient, message) in messages.items():
+        _require_subscription(email_type, recipient)
+        entries[ref] = log.claim(
+            email_type.key, recipient, message.rendered.subject, ref=ref
+        )
+    receipts = transport.deliver_batch(
+        {ref: message for ref, (_recipient, message) in messages.items()},
+        key=key,
+    )
+    if receipts is None:
+        return False
+    for ref, entry in entries.items():
+        log.mark_sent(
+            entry,
+            provider=receipts[ref].provider,
+            message_id=receipts[ref].message_id,
+        )
+    logger.info(
+        "Email %s sent in a batch",
+        email_type.key,
+        extra={"email_type": email_type.key, "count": len(entries)},
+    )
+    return True
+
+
 def deliver_to(
     email_type: EmailType,
     obj: Any,
@@ -222,26 +298,11 @@ def deliver_to(
     through the same transport, so it proves the real path. ``ref`` is the
     row's uuid (``emails.log.delivering``).
 
-    A ``by_topic`` mail whose recipient names no subscription is refused: its
-    unsubscribe would end nothing. A test belongs to no subscription."""
-    if (
-        email_type.by_topic
-        and test_by is None
-        and recipient.subscription is None
-    ):
-        raise ValueError(
-            f"Email type {email_type.key!r} is sent by topic: its recipient "
-            "must name the subscription it is sent for."
-        )
-    rendered = render(
-        email_type,
-        obj,
-        RenderEnv(
-            language=recipient.language,
-            recipient=recipient,
-            attachments=attachments,
-        ),
-    )
+    A test of a ``by_topic`` mail belongs to no subscription."""
+    if test_by is None:
+        _require_subscription(email_type, recipient)
+    message = build_message(email_type, obj, recipient, attachments)
+    rendered = message.rendered
     if test_by is not None:
         with translation.override(recipient.language):
             rendered = replace(
@@ -267,10 +328,10 @@ def deliver_to(
         try:
             receipt = transport.deliver(
                 rendered,
-                from_email=sender.from_address(),
-                to=[recipient.address],
-                reply_to=sender.reply_to(email_type, obj),
-                headers=build_headers(email_type, recipient),
+                from_email=message.from_email,
+                to=[message.to],
+                reply_to=message.reply_to,
+                headers=message.headers,
                 attachments=attachments,
                 message_ref=entry.uuid,
             )

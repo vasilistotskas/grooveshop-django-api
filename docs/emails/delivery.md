@@ -29,6 +29,10 @@ A demo store's own mailboxes are dropped on both transports
 (`core.mail.without_demo_mailboxes`); a message left with no recipient posts
 nothing.
 
+A campaign goes out through `POST https://api.resend.com/emails/batch`
+(`resend.send_batch`), up to 100 messages of the same shape in one request,
+under one key for the batch ([`newsletter.md`](../newsletter.md)).
+
 ### Which Resend team
 
 One Resend team per store that has its own verified domain (owner decision
@@ -238,7 +242,8 @@ There is no fallback between the two secrets, and a host with none answers
 4. **Matching** (`events.process`): the row must match BOTH the `log` tag
    (the row's uuid) and `data.email_id` (the provider's id), so a valid event
    can never update another row. A `SENT` row without a provider id (its answer
-   was lost, see above) is matched by the tag and takes the id, and so is a
+   was lost, see above) is matched by the tag and takes the id, with the
+   provider and the event's time as `sent_at` where it has none, and so is a
    `QUEUED` one whose type says that a request with it may have arrived
    (`EmailType.may_have_left`: a campaign's batch). Any other row not there yet (a fast event can beat
    the send's write of the id) retries up to four times with backoff, then

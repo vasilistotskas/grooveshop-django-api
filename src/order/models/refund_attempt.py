@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import uuid
 from datetime import timedelta
+from decimal import Decimal
+from typing import Self
 
 from django.conf import settings
 from django.db import models
@@ -52,14 +54,14 @@ class RefundReason(models.TextChoices):
 
 
 class RefundAttemptQuerySet(models.QuerySet["RefundAttempt"]):
-    def live(self):
+    def live(self) -> Self:
         """Attempts that hold their amount back: every one still PENDING,
         whatever its age. Only a settled or declined attempt lets go of
         its money; time never does, because a refund the provider made
         late would otherwise be refundable a second time."""
         return self.filter(status=RefundAttemptStatus.PENDING)
 
-    def with_provider_key(self, key: str):
+    def with_provider_key(self, key: str) -> Self:
         """The attempt a provider key (:attr:`RefundAttempt.provider_key`)
         names, found by its UUID: none for a key that is not one of ours."""
         try:
@@ -70,7 +72,7 @@ class RefundAttemptQuerySet(models.QuerySet["RefundAttempt"]):
             return self.none()
         return self.filter(idempotency_key=token)
 
-    def overdue(self):
+    def overdue(self) -> Self:
         """Provider attempts still PENDING after :func:`reconcile_after`:
         the ones whose outcome is looked up (``order.tasks``) and, when
         that cannot decide, recorded by staff. A stored-value attempt is
@@ -81,7 +83,7 @@ class RefundAttemptQuerySet(models.QuerySet["RefundAttempt"]):
             created_at__lte=timezone.now() - reconcile_after(),
         )
 
-    def awaiting_staff(self):
+    def awaiting_staff(self) -> Self:
         """Overdue attempts staff are told about and may record the
         outcome of: the automatic lookup asked the provider and could not
         decide (``looked_up_at``), or it has not reached the attempt for a
@@ -93,7 +95,7 @@ class RefundAttemptQuerySet(models.QuerySet["RefundAttempt"]):
             | models.Q(created_at__lte=timezone.now() - 2 * reconcile_after())
         )
 
-    def stalled(self):
+    def stalled(self) -> Self:
         """Gift card and points returns still PENDING after
         :func:`reconcile_after`: a crash left them unfinished. No provider
         can answer for them and staff have no outcome to record: repeating
@@ -104,6 +106,27 @@ class RefundAttemptQuerySet(models.QuerySet["RefundAttempt"]):
             kind=RefundAttemptKind.STORED_VALUE,
             created_at__lte=timezone.now() - reconcile_after(),
         )
+
+
+class RefundAttemptManager(
+    models.Manager["RefundAttempt", RefundAttemptQuerySet]
+):
+    _queryset_class = RefundAttemptQuerySet
+
+    def live(self) -> RefundAttemptQuerySet:
+        return self.get_queryset().live()
+
+    def with_provider_key(self, key: str) -> RefundAttemptQuerySet:
+        return self.get_queryset().with_provider_key(key)
+
+    def overdue(self) -> RefundAttemptQuerySet:
+        return self.get_queryset().overdue()
+
+    def awaiting_staff(self) -> RefundAttemptQuerySet:
+        return self.get_queryset().awaiting_staff()
+
+    def stalled(self) -> RefundAttemptQuerySet:
+        return self.get_queryset().stalled()
 
 
 class RefundAttempt(models.Model):
@@ -237,7 +260,9 @@ class RefundAttempt(models.Model):
         ),
     )
 
-    objects = RefundAttemptQuerySet.as_manager()
+    objects: RefundAttemptManager = RefundAttemptManager()
+    #: Annotated by ``PaymentLedger.refundable_excess``.
+    goods: Decimal
 
     class Meta(TypedModelMeta):
         verbose_name = _("Refund Attempt")

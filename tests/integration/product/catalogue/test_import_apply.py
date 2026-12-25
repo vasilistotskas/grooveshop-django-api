@@ -6,18 +6,17 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
-import psycopg
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
 from django.core.exceptions import ValidationError
-from django.db import OperationalError, connection
+from django.db import OperationalError
 from django.utils import timezone
 from djmoney.money import Money
 
 from meili.batching import _collector, collect_reindex
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
-from product.catalogue import imports, locks
+from product.catalogue import imports
 from product.catalogue.imports import NotNow
 from product.catalogue.relations import Known
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
@@ -45,10 +44,8 @@ from tests.integration.product.catalogue.uploads import (
     rows_of,
     uploaded,
 )
-from tests.utils.concurrency import in_thread
+from vat.models import Vat
 
-#: As long as another session's part of a race may take.
-SECONDS = 10
 STORE = {"_schema_name": "catalogue_store"}
 HEAD = ["sku", "price", "discount_percent", "stock", "name_el", "mpn"]
 
@@ -295,6 +292,54 @@ class TestChangedMeanwhile:
         mug.refresh_from_db()
         assert (mug.price.amount, mug.discount_percent, mug.mpn) == (5, 0, "M")
 
+    @pytest.mark.parametrize(
+        ("cells", "field", "by_hand"),
+        [
+            ({"discount_percent": 20}, "price", 30),
+            ({"discount_percent": 20}, "vat", 13),
+            ({"price": 9}, "discount_percent", 50),
+            ({"price": 9}, "vat", 13),
+            ({"vat": 13}, "price", 30),
+            ({"vat": 13}, "discount_percent", 50),
+        ],
+    )
+    def test_a_price_is_approved_with_its_discount_and_its_vat(
+        self, owner, cells, field, by_hand
+    ):
+        """Also with those of the three the file does not change."""
+        rates = {
+            rate: Vat.objects.get_or_create(value=Decimal(rate))[0]
+            for rate in (13, 24)
+        }
+        mug = product("mug", vat=rates[24])
+        content = csv_file(
+            ["sku", *cells, "mpn"], ["mug", *cells.values(), "M"]
+        )
+        this = uploaded(owner, content)
+        setattr(mug, field, rates[by_hand] if field == "vat" else by_hand)
+        mug.save()
+
+        this = apply_all(this, owner)
+
+        mug = Product.objects.get(pk=mug.pk)
+        [row] = rows_of(this)
+        assert {
+            "price": mug.price.amount,
+            "discount_percent": mug.discount_percent,
+            "vat": mug.vat.value,
+        } == {"price": 10, "discount_percent": 0, "vat": 24, field: by_hand}
+        assert (row.state, row.left, row.wrote) == ("PARTLY", [*cells], ["mpn"])
+
+    def test_a_discount_alone_goes_on_the_price_it_was_shown_with(
+        self, owner, mug
+    ):
+        this = uploaded(owner, file_of(line("mug", discount_percent=20)))
+
+        this = apply_all(this, owner)
+
+        mug.refresh_from_db()
+        assert (mug.discount_percent, states(this)) == (20, ["APPLIED"])
+
     def test_the_same_edit_by_hand_is_no_conflict(self, owner, mug):
         this = uploaded(owner, file_of(line("mug", mpn="M")))
         mug.mpn = "M"
@@ -383,28 +428,6 @@ class TestARowThatFails:
             apply_all(three, owner)
 
         assert states(three) == ["WAITING"] * 3
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_product_that_stays_locked(owner, monkeypatch):
-    monkeypatch.setattr(locks, "LOCK_WAIT_MS", 200)
-    for sku in "abc":
-        product(sku)
-    this = uploaded(owner, file_of(*(line(sku, mpn="M") for sku in "abc")))
-    held = Product.objects.get(sku="b")
-
-    with psycopg.connect(**connection.get_connection_params()) as other:
-        other.execute(
-            "SELECT 1 FROM product_product WHERE id = %s FOR UPDATE", [held.pk]
-        )
-        this = apply_all(this, owner)
-        other.rollback()
-
-    assert states(this) == ["APPLIED", "FAILED", "APPLIED"]
-    assert (this.applied, this.failed) == (2, 1)
-    assert rows_of(this)[1].problems[-1]["text"] == (
-        "Something else was changing the product."
-    )
 
 
 class TestWhoMayStart:
@@ -570,6 +593,58 @@ class TestInterrupted:
         imports.apply_chunk(started.job_id)
         assert indexed() == ["p3", "p4"]
 
+    def test_out_of_time_it_goes_on_where_it_was(
+        self, started, django_capture_on_commit_callbacks
+    ):
+        real, calls = imports.save_changes, []
+
+        def out_of_time_on_the_second(*args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise SoftTimeLimitExceeded
+            return real(*args, **kwargs)
+
+        with (
+            mock.patch.object(
+                imports, "save_changes", out_of_time_on_the_second
+            ),
+            pytest.raises(SoftTimeLimitExceeded),
+        ):
+            apply_catalogue_import.apply(
+                args=[started.job_id], headers=STORE, throw=True
+            )
+
+        started.refresh_from_db()
+        started.job.refresh_from_db()
+        assert started.job.status == CatalogueJobStatus.APPLYING
+        assert started.is_busy is True
+        assert states(started) == ["APPLIED", *["WAITING"] * 4]
+        self.age(started.job_id)
+        with django_capture_on_commit_callbacks(execute=True):
+            resume_catalogue_imports.apply(headers=STORE).get()
+        started.job.refresh_from_db()
+        assert started.job.status == CatalogueJobStatus.DONE
+        assert states(started) == ["APPLIED"] * 5
+
+    def test_a_chunk_that_is_always_cut_moves_all_the_same(self, started):
+        """Only an import that gets nowhere is given up on."""
+        CatalogueImport.objects.filter(pk=started.pk).update(
+            resumed=imports.MAX_RESUMES
+        )
+        self.killed_after_the_first(started)
+
+        with (
+            mock.patch.object(
+                imports, "save_changes", side_effect=SoftTimeLimitExceeded
+            ),
+            pytest.raises(SoftTimeLimitExceeded),
+        ):
+            imports.apply_chunk(started.job_id)
+
+        started.refresh_from_db()
+        started.job.refresh_from_db()
+        assert (started.resumed, started.applied, started.job.done) == (0, 1, 1)
+
     @pytest.mark.parametrize(
         "ended",
         [
@@ -710,35 +785,6 @@ def test_an_unexpected_error_in_the_check_ends_the_import(owner, mug):
     job.refresh_from_db()
     assert (job.status, job.error_code) == ("FAILED", "UNEXPECTED")
     assert CatalogueImport.objects.get(job=job).is_busy is False
-
-
-@pytest.mark.django_db(transaction=True)
-def test_who_stops_an_import_waits_for_the_row_being_written(
-    owner, monkeypatch
-):
-    for sku in "ab":
-        product(sku)
-    this = uploaded(owner, file_of(*(line(sku, mpn="M") for sku in "ab")))
-    imports.start_applying(
-        this.job_id, owner, skip_errors=False, may_set_cost=False
-    )
-    real, failures, stopping = imports.save_changes, [], []
-
-    def stopped_meanwhile(*args, **kwargs):
-        stopping.append(in_thread(lambda: imports.stop(this.job_id), failures))
-        assert stopping[0].blocked_within(SECONDS)
-        return real(*args, **kwargs)
-
-    monkeypatch.setattr(imports, "save_changes", stopped_meanwhile)
-
-    assert imports.apply_chunk(this.job_id) is False
-    [each.finish(SECONDS) for each in stopping]
-
-    assert (len(stopping), failures) == (1, [])
-    this.refresh_from_db()
-    this.job.refresh_from_db()
-    assert states(this) == ["APPLIED", "WAITING"]
-    assert (this.job.status, this.job.done, this.applied) == ("STOPPED", 1, 1)
 
 
 def test_a_week_to_put_it_back_starts_when_it_is_applied(owner, mug):

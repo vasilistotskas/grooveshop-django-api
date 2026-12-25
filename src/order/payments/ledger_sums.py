@@ -20,6 +20,7 @@ from django.db.models.functions import Coalesce
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.models.payment_transaction import PaymentTransaction
+lazy from order.models.refund_attempt import RefundAttempt
 
 ZERO = Decimal(0)
 AMOUNT = DecimalField(max_digits=11, decimal_places=2)
@@ -32,7 +33,9 @@ RECEIPT_KINDS = (
 )
 
 
-def rows_total(rows: QuerySet[PaymentTransaction]) -> Decimal:
+def rows_total(
+    rows: QuerySet[PaymentTransaction] | QuerySet[RefundAttempt],
+) -> Decimal:
     return rows.aggregate(
         total=Coalesce(Sum("amount", output_field=AMOUNT), ZERO)
     )["total"]

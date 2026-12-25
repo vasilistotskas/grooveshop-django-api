@@ -515,12 +515,14 @@ class LedgerEntries:
                 return None
         status, data = reported
         captured = provider_amount(data.get("amount"))
+        provider_class = payment_module.get_payment_provider_class(
+            provider_code
+        )
+        assert provider_class is not None
         # A capture is a positive amount: a refund (negative) named as the
         # payment is none.
         if (
-            not payment_module.get_payment_provider_class(
-                provider_code
-            ).captured(status, data)
+            not provider_class.captured(status, data)
             or captured is None
             or captured <= 0
         ):

@@ -229,6 +229,8 @@ class UserAccount(
     )
 
     objects: UserAccountManager = UserAccountManager()
+    #: The tier the row held before this save (``loyalty.signals``).
+    _original_loyalty_tier_id: int | None
 
     USERNAME_FIELD: str = "email"
     REQUIRED_FIELDS: list[str] = []

@@ -15,6 +15,7 @@ from __future__ import annotations
 import functools
 import logging
 from collections.abc import Callable
+lazy from types import FunctionType
 
 from django.db import connection
 from django_tenants import utils as tenant_utils
@@ -124,7 +125,7 @@ def _resolve_event_schema(event) -> str | None:
     return claimed or request_schema
 
 
-def with_tenant_schema_from_event(func: Callable) -> Callable:
+def with_tenant_schema_from_event(func: FunctionType) -> Callable:
     """Decorator that wraps a ``@djstripe_receiver`` body in the correct
     tenant ``schema_context``.
 

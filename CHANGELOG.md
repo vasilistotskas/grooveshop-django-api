@@ -3,6 +3,85 @@
 
 
 
+## v3.348.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(shipping): a cancel body that is not an object answers 400; the commerce apps are checked for missing attributes (#1346) ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+* fix(shipping): a cancel body that is not an object answers 400
+
+The ACS and BOX NOW cancel endpoints asserted the body was a dict, so a
+JSON list answered 500. Both read it through the request serializer the
+order's cancel action uses, which also limits the reason to 500
+characters. The schema now states their 200 and 400 bodies. ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+### Chores
+
+* chore(typing): type the tenant connection, the user model, Celery tasks and the admin action mixins ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+* chore(typing): attribute rules on for the commerce apps except order
+
+missing-attribute and missing-union-attribute are errors again for cart,
+giftcard, loyalty, promotion, shipping, shipping_acs and shipping_boxnow.
+
+- Querysets with methods of their own get a manager class that declares
+  them (checkout visits, shipments, invoices, stores).
+- Reverse relations and attributes set on instances are annotated.
+- The default cache is typed as CustomCache, in django-stubs and in the
+  DRF throttle stub, as copies held to upstream by test_typing_stubs.
+- PaymentProvider declares process_payment, which only a provider with
+  supports_payment_intent implements.
+
+Behaviour is unchanged.
+
+Refs #1260 ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+* chore(typing): declare process_payment on providers without defining it
+
+A provider that mints no payment intent has no such method, which
+test_payment_provider_capabilities pins, so the base class declares the
+signature only.
+
+Refs #1260 ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+* chore(typing): attribute rules on for the order app
+
+The rules missing-attribute and missing-union-attribute now cover
+src/order. Managers and reverse relations are declared, the order view
+mixins name the viewset they extend, and values the code already relies on
+are asserted where they are read. OrderCreateDocumentTypeEnum loses
+get_document_types_for_status: it named enum members the class does not
+have, so every call raised, and nothing called it. ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+* chore(typing): promotion form reads its cleaned data; test the cancel reason limit ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+### Testing
+
+* test(typing): a stub copy's class headers, order and duplicates are compared ([`7c49a0f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7c49a0f6015705873d7475fe085040462db5a0c4))
+
+## v3.348.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(devtools): the staging anonymiser outlasts the session's time limits (#1358) ([`78925d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/78925d163b6421b4b4e303cf386b6bc09f9e8f8c))
+
+* fix(devtools): the staging anonymiser outlasts the session's time limits ([`78925d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/78925d163b6421b4b4e303cf386b6bc09f9e8f8c))
+
+* fix(devtools): the staging scan reads across and after a line break ([`78925d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/78925d163b6421b4b4e303cf386b6bc09f9e8f8c))
+
+### Features
+
+* feat(agent): order and promotion actions (#1359) ([`bb58fe8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb58fe8dfc6697b81641d3e945e0c175bbaaa0d0))
+
+* feat(agent): order status and tracking actions
+
+Forward moves and tracking are proposed for a person; a move the state machine refuses, an order still waiting for its payment and an order with a courier voucher are refused. ([`bb58fe8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb58fe8dfc6697b81641d3e945e0c175bbaaa0d0))
+
+* feat(agent): promotion actions
+
+A promotion is made and changed while off at once; switching it on or off is proposed. Switching on needs its products, gift or code, in the admin too. ([`bb58fe8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb58fe8dfc6697b81641d3e945e0c175bbaaa0d0))
+
 ## v3.347.0 (2026-12-25)
 
 ### Bug fixes

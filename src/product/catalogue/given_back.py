@@ -47,6 +47,7 @@ from product.catalogue.files import (
     xlsx_text,
 )
 from product.catalogue.groups import TITLES
+from product.catalogue.reading import PROBLEM
 from product.catalogue.relations import GROUP
 from product.enum.catalogue import (
     CatalogueNameKind,
@@ -56,9 +57,6 @@ from product.enum.catalogue import (
 )
 from product.models.catalogue_import import CatalogueImport, CatalogueImportRow
 from product.models.product import Product
-
-#: The heading of what is to be known of a row. An import does not read it.
-PROBLEM = "problem"
 
 _CHUNK = 500
 
@@ -156,7 +154,7 @@ def write_before(this: CatalogueImport, to: IO[bytes]) -> None:
     _write(
         this.rows.written(),
         to,
-        lambda row: [key for key in row.changes if key not in row.left],
+        lambda row: row.wrote,
         value=0,
     )
 
@@ -218,7 +216,9 @@ def _write(
     have been given another name since."""
     used = {
         key
-        for row in rows.only("changes", "left", "state", "action").iterator()
+        for row in rows.only(
+            "changes", "wrote", "left", "state", "action"
+        ).iterator()
         for key in keys_of(row)
     }
     if groups and GROUP in used:

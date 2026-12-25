@@ -125,14 +125,17 @@ class TestTheRowsWithErrors:
                 ["nope", 5],
                 contract_version=1,
                 store="another",
-                store_name="Άλλο",
+                # As the export writes "Shop _x0041_", which is no coded A.
+                store_name="Shop _x005F_x0041_",
             ),
         )
 
-        [notice] = uploaded(owner, self.report(this)).notices
+        [first] = this.notices
+        [again] = uploaded(owner, self.report(this)).notices
 
-        assert notice["text"].startswith(
-            "This file was exported from another store, Άλλο."
+        assert first == again
+        assert first["text"].startswith(
+            "This file was exported from another store, Shop _x0041_."
         )
 
 
@@ -231,6 +234,29 @@ class TestTheValuesFromBefore:
             [None, "00123", "M"],
             [None, "gone", "M"],
         ]
+
+    def test_not_what_someone_had_set_to_the_same_value(self, owner, mug):
+        """To put it back would undo their edit."""
+        ProductFactory(sku="same", mpn="", num_images=0)
+        this = uploaded(
+            owner,
+            csv_file(
+                ["sku", "mpn", "stock"], ["00123", "M", 9], ["same", "M", ""]
+            ),
+        )
+        Product.objects.update(mpn="M")
+        this = apply_all(this, owner)
+
+        assert (this.applied, this.partly) == (2, 0)
+        assert [(row.wrote, row.left) for row in rows_of(this)] == [
+            (["stock"], []),
+            ([], []),
+        ]
+        assert sheet_of(written(given_back.write_before, this)) == [
+            ["problem", "sku", "stock", "stock_exported"],
+            [None, "00123", 8, 9],
+        ]
+        assert not this.rows.not_written().exists()
 
     @pytest.mark.parametrize(
         ("column", "before", "after"),

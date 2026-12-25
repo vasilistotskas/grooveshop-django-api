@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.db import connection
 from django.db.models import Count
 from django.forms.models import BaseInlineFormSet
+from django.utils.datastructures import MultiValueDict
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext, pgettext_lazy
 from unfold.admin import TabularInline
@@ -36,7 +37,7 @@ class ShippingZoneAdminForm(forms.ModelForm):
         required=False,
         widget=UnfoldAdminSelect2MultipleWidget,
         label=_("Regions"),
-        help_text=ShippingZone._meta.get_field("regions").help_text,
+        help_text=ShippingZone.regions.field.help_text,
     )
 
     class Meta:
@@ -51,7 +52,8 @@ class ShippingZoneAdminForm(forms.ModelForm):
             )
 
     def clean(self):
-        cleaned = super().clean()
+        super().clean()
+        cleaned = self.cleaned_data
         country = cleaned.get("country")
         regions = list(cleaned.get("covered_regions") or [])
         if country is not None:
@@ -97,7 +99,9 @@ class ShippingRateInlineFormSet(BaseInlineFormSet):
 
     def clean(self) -> None:
         super().clean()
-        has_regions = bool(self.data.getlist("covered_regions"))
+        data = self.data
+        assert isinstance(data, MultiValueDict)
+        has_regions = bool(data.getlist("covered_regions"))
         kinds = [
             form.cleaned_data["kind"]
             for form in self.forms

@@ -64,6 +64,9 @@ from product.enum.catalogue import (
     CatalogueRowAction,
     CatalogueRowState,
 )
+from product.models.attribute import Attribute
+from product.models.attribute_value import AttributeValue
+from product.models.brand import Brand
 from product.models.catalogue_import import (
     CatalogueImport,
     CatalogueImportName,
@@ -71,6 +74,8 @@ from product.models.catalogue_import import (
     catalogue_report_name,
 )
 from product.models.catalogue_job import CatalogueJob, catalogue_file_name
+from product.models.category import ProductCategory
+from tag.models.tag import Tag
 from vat.models import Vat
 lazy from product import signals as product_signals
 
@@ -89,6 +94,16 @@ APPLY_CHUNK = 200
 STALLED_AFTER = timedelta(minutes=5)
 #: Times a stalled import is queued again before it is given up on.
 MAX_RESUMES = 5
+
+
+#: As many names as fill about half of what an import may take: 240,000 tags
+#: took 1,097 MB.
+MANY_NAMES = 40_000
+
+REST = _(
+    "It needs more memory than an import may take. Import what is left in "
+    "parts."
+)
 
 
 class NotNow(Exception):
@@ -209,17 +224,42 @@ def _check(job_id: int) -> bool:
                 refusal=str(refused.why),
             )
         except MemoryError:
-            logger.warning(
-                "Catalogue import %s was refused: its file needs too much "
-                "memory",
-                job_id,
-            )
-            end(
-                job_id,
-                CatalogueJobError.REFUSED,
-                refusal=str(reading.TOO_LARGE),
+            _end_out_of_memory(
+                job_id, CatalogueJobError.REFUSED, reading.TOO_LARGE
             )
     return True
+
+
+def _end_out_of_memory(
+    job_id: int, error: CatalogueJobError, otherwise: StrOrPromise
+) -> None:
+    """End an import that met its ceiling and say why, to who uploaded it: a
+    store with many names fills it whatever the file, else *otherwise*."""
+    logger.warning(
+        "Catalogue import %s was ended: it needs too much memory", job_id
+    )
+    names = sum(
+        model.objects.count()
+        for model in (ProductCategory, Brand, Tag, Attribute, AttributeValue)
+    )
+    language = CatalogueJob.objects.values_list("language", flat=True).get(
+        pk=job_id
+    )
+    with translation.override(language):
+        end(
+            job_id,
+            error,
+            refusal=str(
+                _(
+                    "Your store has too many names for an import: %(count)d "
+                    "categories, brands, tags, attributes and values. Delete "
+                    "those that no product uses."
+                )
+                % {"count": names}
+                if names > MANY_NAMES
+                else otherwise
+            ),
+        )
 
 
 def _chunks(
@@ -355,7 +395,7 @@ def _notices(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
                 serious=True,
             )
         )
-    present = [key for key in table.keys if key and key != given_back.PROBLEM]
+    present = [key for key in table.keys if key and key != reading.PROBLEM]
     if checking.COST in present and not this.job.with_cost_price:
         found.append(
             notice(
@@ -401,6 +441,7 @@ def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
             product_id=row.product_id,
             action=row.action,
             changes=row.changes,
+            beside=row.beside,
             problems=[_as_json(problem) for problem in row.problems],
             may_alert=row.alerts,
             with_vat=row.with_vat,
@@ -549,11 +590,8 @@ def start_applying(
 ) -> None:
     """Let the changes that were shown be made, by *user*; the caller queues
     the first chunk. Raises ``NotNow``."""
-    this = (
-        CatalogueImport.objects.select_for_update(of=("self",))
-        .select_related("job")
-        .get(job=job_id)
-    )
+    # The job is read once the lock is held: ``purge`` may have had it.
+    this = CatalogueImport.objects.select_for_update().get(job=job_id)
     if this.job.status != CatalogueJobStatus.REVIEW:
         raise NotNow(_("This import is not waiting to be applied."))
     if not this.job.file:
@@ -596,23 +634,22 @@ def start_applying(
 
 def apply_chunk(job_id: int) -> bool:
     """Make the next names the rows need or, with all of them made, apply the
-    next rows. Returns whether there may be more. Ends an import that needs
-    more memory than one may take: it reads every name the store has."""
+    next rows. Returns whether there may be more for this call to queue. One
+    copy of the task at a time: what the job counts as done is queued for the
+    search, and another copy cannot tell what this one still holds. Ends an
+    import that needs more memory than one may take: it reads every name the
+    store has."""
     try:
-        with at_most_more(settings.CATALOGUE_IMPORT_MAX_MEMORY_BYTES):
-            return _apply_chunk(job_id)
-    except MemoryError:
-        logger.warning(
-            "Catalogue import %s was ended: it needs too much memory", job_id
-        )
-        end(
-            job_id,
-            CatalogueJobError.UNEXPECTED,
-            refusal=gettext(
-                "It needs more memory than an import may take. Your store may "
-                "have too many tags, categories, brands or attributes."
-            ),
-        )
+        with held_across_calls(
+            f"catalogue-apply:{db.connection.schema_name}:{job_id}"
+        ):
+            try:
+                with at_most_more(settings.CATALOGUE_IMPORT_MAX_MEMORY_BYTES):
+                    return _apply_chunk(job_id)
+            except MemoryError:
+                _end_out_of_memory(job_id, CatalogueJobError.UNEXPECTED, REST)
+                return False
+    except LockWaitRanOut:
         return False
 
 
@@ -624,7 +661,10 @@ def _apply_chunk(job_id: int) -> bool:
     )
     if this is None:
         return False
-    _index_what_was_cut(this)
+    if _index_what_was_cut(this):
+        # It moved, though not to the end of a chunk.
+        _count_applied(this)
+        _touch(job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
     with collect_reindex(), translation.override(this.job.language):
         if making.make_names(this):
             return _touch(job_id, CatalogueJobStatus.APPLYING, done=0)
@@ -641,9 +681,10 @@ def _apply_chunk(job_id: int) -> bool:
     return False
 
 
-def _index_what_was_cut(this: CatalogueImport) -> None:
+def _index_what_was_cut(this: CatalogueImport) -> bool:
     """Queue for the search the products of a chunk whose worker died before
-    it did: the rows gone over since the job last counted them."""
+    it did: the rows gone over since the job last counted them. Returns
+    whether there were any."""
     ids = list(
         this.rows.gone_over().values_list("product_id", flat=True)[
             this.job.done :
@@ -651,6 +692,7 @@ def _index_what_was_cut(this: CatalogueImport) -> None:
     )
     if ids:
         product_signals.reindex_products_by_pk(ids)
+    return bool(ids)
 
 
 def _apply_row(this: CatalogueImport, row_id: int, known: Known) -> bool:
@@ -681,9 +723,10 @@ def _apply_row(this: CatalogueImport, row_id: int, known: Known) -> bool:
                     known=known,
                 ).pk
             else:
-                row.left = save_changes(
+                row.wrote, row.left = save_changes(
                     row.product_id,
                     row.changes,
+                    beside=row.beside,
                     staff_id=this.applied_by_id,
                     reason=reason,
                     known=known,
@@ -706,7 +749,15 @@ def _apply_row(this: CatalogueImport, row_id: int, known: Known) -> bool:
                 )
                 for key in row.left
             ]
-            row.save(update_fields=["state", "left", "problems", "product_id"])
+            row.save(
+                update_fields=[
+                    "state",
+                    "wrote",
+                    "left",
+                    "problems",
+                    "product_id",
+                ]
+            )
             return True
     except CellError as error:
         failed = error.why
@@ -835,14 +886,13 @@ def purge() -> dict[str, int]:
     """Delete the files and the rows of imports past their week. The job and
     its counts stay."""
     purged = stranded = 0
-    for this in (
-        CatalogueImport.objects.select_related("job")
-        .filter(is_busy=False, job__expires_at__lt=timezone.now())
-        .exclude(job__file="")
+    for this in list(
+        CatalogueImport.objects.filter(
+            is_busy=False, job__expires_at__lt=timezone.now()
+        ).exclude(job__file="")
     ):
         try:
-            this.job.file.storage.delete(catalogue_file_name(this.job))
-            this.report.storage.delete(catalogue_report_name(this))
+            purged += _purge(this.pk)
         except OSError:
             logger.exception(
                 "Could not delete the files of catalogue import %s; leaving "
@@ -850,15 +900,28 @@ def purge() -> dict[str, int]:
                 this.job_id,
             )
             stranded += 1
-            continue
-        with transaction.atomic():
-            this.rows.all().delete()
-            # What it made stays on record.
-            this.names.filter(state=CatalogueNameState.WAITING).delete()
-            CatalogueImport.objects.filter(pk=this.pk).update(report="")
-            CatalogueJob.objects.filter(
-                pk=this.job_id, status=CatalogueJobStatus.REVIEW
-            ).update(status=CatalogueJobStatus.EXPIRED)
-            CatalogueJob.objects.filter(pk=this.job_id).update(file="")
-        purged += 1
     return {"purged": purged, "stranded": stranded}
+
+
+@transaction.atomic
+def _purge(import_id: int) -> bool:
+    """Purge one import, unless it was applied since it was chosen, which
+    keeps it for another week. ``start_applying`` waits for the same lock."""
+    this = (
+        CatalogueImport.objects.select_for_update()
+        .filter(pk=import_id, is_busy=False)
+        .first()
+    )
+    if this is None or not this.job.file or this.job.is_within_expiry:
+        return False
+    this.job.file.storage.delete(catalogue_file_name(this.job))
+    this.report.storage.delete(catalogue_report_name(this))
+    this.rows.all().delete()
+    # What it made stays on record.
+    this.names.filter(state=CatalogueNameState.WAITING).delete()
+    CatalogueImport.objects.filter(pk=this.pk).update(report="")
+    CatalogueJob.objects.filter(
+        pk=this.job_id, status=CatalogueJobStatus.REVIEW
+    ).update(status=CatalogueJobStatus.EXPIRED)
+    CatalogueJob.objects.filter(pk=this.job_id).update(file="")
+    return True

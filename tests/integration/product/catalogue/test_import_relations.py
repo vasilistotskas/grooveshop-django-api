@@ -765,6 +765,24 @@ class TestHighlights:
             {"el": "β", "en": "b"},
         ]
 
+    def test_also_an_edit_of_a_language_the_file_leaves_out(self, owner, mug):
+        """The n-th was another highlight when the change was decided on."""
+        apply_all(self.file(owner, "α | β", "a | b"), owner)
+        this = self.file(owner, "α | νέο", "")
+        [found] = rows_of(this)
+        assert found.beside == {"highlights_en": "a | b"}
+        last = mug.highlights.order_by("sort_order").last()
+        named(last, "text", en="by hand")
+
+        this = apply_all(this, owner)
+
+        [found] = rows_of(this)
+        assert (found.wrote, found.left) == ([], ["highlights_el"])
+        assert self.texts(mug) == [
+            {"el": "α", "en": "a"},
+            {"el": "β", "en": "by hand"},
+        ]
+
 
 class TestMeanwhile:
     """What changed between the preview and Apply."""

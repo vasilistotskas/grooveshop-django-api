@@ -39,6 +39,10 @@ class PauseReason(models.TextChoices):
         _("The newsletter, or its email, is switched off"),
     )
     NO_DOMAIN = "NO_DOMAIN", _("The store has no sending domain of its own")
+    LEGAL_DETAILS = (
+        "LEGAL_DETAILS",
+        _("The store's legal details are incomplete"),
+    )
     TOPIC_CLOSED = "TOPIC_CLOSED", _("Its topic no longer takes campaigns")
     SENDER_REFUSED = (
         "SENDER_REFUSED",
@@ -78,7 +82,7 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
             is_active=True,
             category__in=sorted(SubscriptionTopic.CAMPAIGN_CATEGORIES),
         ),
-        help_text=_("Its confirmed subscribers receive the campaign."),
+        help_text=_("Its subscribers receive the campaign."),
     )
     status = models.CharField(
         _("Status"),
@@ -215,7 +219,10 @@ class CampaignRecipient(TimeStampMixinModel, UUIDModel):
     ``EmailLog`` row of its mail, so a provider's event finds it.
 
     A PENDING row with a ``batch`` is in the batch being sent, and one with
-    an ``attempted_at`` was in a request whose answer is not known.
+    an ``attempted_at`` was in a request whose answer is not known. That is the
+    time of the last request, the day the mail counts on
+    (``newsletter.daily``); ``first_attempt_at`` is the first one's, which its
+    idempotency key dates from.
     """
 
     class Status(models.TextChoices):
@@ -268,6 +275,9 @@ class CampaignRecipient(TimeStampMixinModel, UUIDModel):
     batch = models.PositiveIntegerField(_("Batch"), null=True, blank=True)
     attempted_at = models.DateTimeField(
         _("Attempted at"), null=True, blank=True
+    )
+    first_attempt_at = models.DateTimeField(
+        _("First attempted at"), null=True, blank=True
     )
 
     class Meta(TypedModelMeta):

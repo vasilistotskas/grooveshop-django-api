@@ -31,7 +31,8 @@ from typing import Any
 
 from django import db
 from django.db import DatabaseError, IntegrityError, transaction
-from django.db.models import Q
+from django.db.models import Q, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -42,6 +43,7 @@ from emails.models import (
     EmailEvent,
     EmailLog,
     EmailOptOut,
+    EmailProvider,
     EmailSuppression,
 )
 from emails.registry import UnknownEmailType, registry
@@ -428,9 +430,15 @@ def process(svix_id: str, payload: dict[str, Any], *, team: str) -> bool:
                 )
         except IntegrityError:
             return False  # the same delivery, retried by the provider
+        # Nobody read this mail's answer (yet), so the event also says that
+        # the provider has it, and about when it took it.
         EmailLog.objects.filter(
             pk=log.pk, provider_message_id__isnull=True
-        ).update(provider_message_id=email_id)
+        ).update(
+            provider_message_id=email_id,
+            provider=EmailProvider.RESEND,
+            sent_at=Coalesce("sent_at", Value(occurred_at)),
+        )
         # Read again under the lock: another event of this message may have
         # moved it since.
         log.refresh_from_db()

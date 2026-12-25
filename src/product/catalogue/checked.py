@@ -37,6 +37,8 @@ class Checked:
     is_new: bool = False
     #: Column to (what it is, what it would be); a new product was nothing.
     changes: dict[str, tuple[Stored, Stored]] = field(default_factory=dict)
+    #: ``changes.beside_of`` of ``changes``.
+    beside: dict[str, Stored] = field(default_factory=dict)
     #: Column to what it is, the rows it names by their numbers: one can have
     #: another name when the value is put back.
     by_number: dict[str, Stored] = field(default_factory=dict)

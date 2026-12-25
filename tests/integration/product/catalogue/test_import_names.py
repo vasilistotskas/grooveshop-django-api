@@ -13,6 +13,7 @@ import pytest
 from django.urls import reverse
 
 from product.catalogue import given_back, imports, making
+from product.catalogue.rows import Shared
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
 from product.models import (
     Attribute,
@@ -36,6 +37,7 @@ from tests.integration.product.catalogue.test_import_relations import product
 from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
+    requested,
     rows_of,
     uploaded,
 )
@@ -110,6 +112,44 @@ class TestHowMany:
         )
         assert this.refusal.startswith("It needs more memory than an import")
         assert [row.state for row in rows_of(this)] == ["WAITING"]
+
+    @pytest.mark.parametrize(
+        ("many", "check", "why"),
+        [
+            (2, True, "Το κατάστημά σας έχει υπερβολικά πολλά ονόματα"),
+            (2, False, "Το κατάστημά σας έχει υπερβολικά πολλά ονόματα"),
+            (3, True, "Το αρχείο είναι πολύ μεγάλο για να διαβαστεί."),
+            (3, False, "Χρειάζεται περισσότερη μνήμη από όση επιτρέπεται"),
+        ],
+        ids=["check-names", "apply-names", "check-file", "apply-rest"],
+    )
+    def test_why_there_was_not_enough_memory(
+        self, owner, cup, monkeypatch, many, check, why
+    ):
+        """To who uploaded the file, in their language. A store with many
+        names fills it with a file of one row."""
+        monkeypatch.setattr(imports, "MANY_NAMES", many)
+        for model in (Brand, ProductCategory, Attribute, Tag):
+            model.objects.all().delete()
+        for name in "abc":
+            tag(name)
+        job = requested(
+            owner, csv_file(["sku", "tags"], ["cup", "a"]), language="el"
+        )
+        if not check:
+            assert imports.check(job.pk) is True
+            imports.start_applying(
+                job.pk, owner, skip_errors=False, may_set_cost=False
+            )
+
+        with mock.patch.object(Shared, "load", side_effect=MemoryError):
+            (imports.check if check else imports.apply_chunk)(job.pk)
+
+        this = CatalogueImport.objects.get(job=job)
+        job.refresh_from_db()
+        assert job.status == CatalogueJobStatus.FAILED
+        assert this.refusal.startswith(why)
+        assert this.is_busy is False
 
     def test_a_row_is_not_what_lacks_memory(self, owner, cup):
         this = uploaded(owner, csv_file(["sku", "mpn"], ["cup", "M"]))
@@ -318,6 +358,21 @@ def test_what_was_renamed_since_goes_back(owner, cup):
         )
         for link in back.product_attributes.all()
     ] == ["M"]
+
+
+def test_what_staff_had_set_already_does_not_go_back(owner, cup):
+    old, new = category("Παλιά"), category("Νέα")
+    Product.objects.filter(pk=cup.pk).update(category=old)
+    this = uploaded(
+        owner,
+        csv_file(["sku", "category", "tags"], ["cup", "Νέα", "νέα"]),
+    )
+    Product.objects.filter(pk=cup.pk).update(category=new)
+
+    this = apply_all(this, owner)
+
+    [row] = rows_of(this)
+    assert (row.state, row.wrote, row.left) == ("APPLIED", ["tags"], [])
 
 
 class TestStaffMeanwhile:

@@ -38,6 +38,19 @@ class PeriodicTaskQuerySet(models.QuerySet):
         return self.filter(enabled=True).update(enabled=False)
 
 
+class PeriodicTaskManager(models.Manager["PeriodicTask", PeriodicTaskQuerySet]):
+    _queryset_class = PeriodicTaskQuerySet
+
+    def is_on(self, name: str) -> bool:
+        return self.get_queryset().is_on(name)
+
+    def switch_on(self) -> int:
+        return self.get_queryset().switch_on()
+
+    def switch_off(self) -> int:
+        return self.get_queryset().switch_off()
+
+
 class PeriodicTask(models.Model):
     name = models.CharField(_("Name"), max_length=200, unique=True)
     enabled = models.BooleanField(_("Enabled"), default=True, db_default=True)
@@ -49,7 +62,7 @@ class PeriodicTask(models.Model):
         _("Runs"), default=0, db_default=0
     )
 
-    objects = PeriodicTaskQuerySet.as_manager()
+    objects: PeriodicTaskManager = PeriodicTaskManager()
 
     class Meta:
         ordering = ("name",)

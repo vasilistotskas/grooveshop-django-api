@@ -15,7 +15,7 @@ this document nor is waited for.
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import ClassVar
+from typing import ClassVar, Self
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
@@ -67,11 +67,11 @@ class ReturnCounter(models.Model):
 
 
 class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
-    def live(self):
+    def live(self) -> Self:
         """Every one but those canceled: a receipt has at most one."""
         return self.exclude(mydata_status=MyDataStatus.CANCELED)
 
-    def held_by_aade(self):
+    def held_by_aade(self) -> Self:
         """The live ones AADE registered, or may have: a send of theirs has
         no answer that decides it, or AADE answered that it holds the uid
         (228) and its MARK was not found."""
@@ -85,14 +85,14 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
             | models.Q(mydata_error_code=ERROR_DUPLICATE_UID)
         )
 
-    def movement_open(self):
+    def movement_open(self) -> Self:
         """Registered with AADE, their movement not closed there yet."""
         return self.filter(
             mydata_status=MyDataStatus.CONFIRMED,
             movement_closed_at__isnull=True,
         )
 
-    def close_to_ask(self, *, at):
+    def close_to_ask(self, *, at) -> Self:
         """The movements to ask AADE to close again at *at*: never asked or
         not answered, untouched for ``MYDATA_RETRY_AFTER_MINUTES``; or
         waiting for the courier to declare the failed delivery, last asked
@@ -111,7 +111,7 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
             )
         )
 
-    def to_check(self):
+    def to_check(self) -> Self:
         """The ones staff should look at: AADE refused the return receipt
         (its content, or the store's credentials, which leaves the row
         SUBMITTED) or to close the movement (for any reason but a courier
@@ -137,6 +137,27 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
             mydata_mark__isnull=False, movement_closed_at__isnull=True
         ) & (refused_to_close | models.Q(mydata_confirmed_at__lte=overdue))
         return self.live().filter(unregistered | movement_open)
+
+
+class ReturnReceiptManager(
+    models.Manager["ReturnReceipt", ReturnReceiptQuerySet]
+):
+    _queryset_class = ReturnReceiptQuerySet
+
+    def live(self) -> ReturnReceiptQuerySet:
+        return self.get_queryset().live()
+
+    def held_by_aade(self) -> ReturnReceiptQuerySet:
+        return self.get_queryset().held_by_aade()
+
+    def movement_open(self) -> ReturnReceiptQuerySet:
+        return self.get_queryset().movement_open()
+
+    def close_to_ask(self, *, at) -> ReturnReceiptQuerySet:
+        return self.get_queryset().close_to_ask(at=at)
+
+    def to_check(self) -> ReturnReceiptQuerySet:
+        return self.get_queryset().to_check()
 
 
 class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
@@ -223,7 +244,7 @@ class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         help_text=_("The message that came with that code."),
     )
 
-    objects = ReturnReceiptQuerySet.as_manager()
+    objects: ReturnReceiptManager = ReturnReceiptManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Return Receipt")

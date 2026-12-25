@@ -29,6 +29,7 @@ from product.catalogue.changes import (
     PRICE_COLUMNS,
     STOCK,
     Field,
+    beside_of,
     put,
 )
 from product.catalogue.checked import CLEAR, Checked
@@ -529,6 +530,10 @@ class Checker:
             return
         if rate in (None, CLEAR):
             return
+        if not self._is_valid(row, FIELDS["vat"], rate):
+            # Told, and no price can be worked out with it.
+            values.pop("vat", None)
+            return
         if net is not None and net != now:
             if net == CLEAR or price_with_vat(net, rate) != gross:
                 row.error(
@@ -683,6 +688,9 @@ class Checker:
         self._price(row, product, values)
         self._stock(row, product, values)
         self._columns(row, product, values)
+        row.beside = beside_of(
+            product, row.changes, {**FIELDS, **self.related.relations}
+        )
         if row.twin and row.changes:
             column, code = row.twin
             row.warning(

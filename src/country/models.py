@@ -89,6 +89,9 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     objects: CountryManager = CountryManager()
 
+    #: The name in the current language, a translated field.
+    name: str
+
     class Meta(TypedModelMeta):
         ordering = ["sort_order"]
         verbose_name = _("Country")

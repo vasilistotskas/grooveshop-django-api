@@ -158,9 +158,9 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
         )
 
     @property
+    def is_within_expiry(self) -> bool:
+        return self.expires_at is not None and self.expires_at > timezone.now()
+
+    @property
     def is_downloadable(self) -> bool:
-        return (
-            self.status == CatalogueJobStatus.READY
-            and self.expires_at is not None
-            and self.expires_at > timezone.now()
-        )
+        return self.status == CatalogueJobStatus.READY and self.is_within_expiry

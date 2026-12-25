@@ -855,6 +855,12 @@ msgid "%(total)s (-%(discount)s saved)"
 msgstr "%(total)s (-%(discount)s saved)"
 
 #, python-format
+msgid "%(total)s subscriber of %(topic)s."
+msgid_plural "%(total)s subscribers of %(topic)s."
+msgstr[0] "%(total)s subscriber of %(topic)s."
+msgstr[1] "%(total)s subscribers of %(topic)s."
+
+#, python-format
 msgid "%(total)s text"
 msgid_plural "%(total)s texts"
 msgstr[0] "%(total)s text"
@@ -1035,8 +1041,11 @@ msgstr "A breakdown shows the goods only, before returns, biggest first. The pro
 msgid "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
 msgstr "A buyer withdrew from gift card purchase number %(number)s. The card is blocked."
 
-msgid "A campaign your team wrote, sent to the confirmed subscribers of its topic."
-msgstr "A campaign your team wrote, sent to the confirmed subscribers of its topic."
+msgid "A campaign being sent cannot be changed. If its text or links are at fault, press Cancel, then Duplicate, and correct the copy; the copy also goes to whoever got this one. If you do not see what is wrong, contact us."
+msgstr "A campaign being sent cannot be changed. If its text or links are at fault, press Cancel, then Duplicate, and correct the copy; the copy also goes to whoever got this one. If you do not see what is wrong, contact us."
+
+msgid "A campaign your team wrote, sent to the subscribers of its topic."
+msgstr "A campaign your team wrote, sent to the subscribers of its topic."
 
 msgid "A charge that does not match its order: decide it"
 msgstr "A charge that does not match its order: decide it"
@@ -1182,6 +1191,12 @@ msgstr "A new set of Two-Factor Authentication recovery codes has been generated
 
 msgid "A new voucher request was queued."
 msgstr "A new voucher request was queued."
+
+msgid "A newsletter campaign was paused"
+msgstr "A newsletter campaign was paused"
+
+msgid "A newsletter is sent only from a domain of your own. Contact us to set it up, then press Continue."
+msgstr "A newsletter is sent only from a domain of your own. Contact us to set it up, then press Continue."
 
 msgid "A newsletter topic to ask about, instead of the store's default."
 msgstr "A newsletter topic to ask about, instead of the store's default."
@@ -3611,6 +3626,9 @@ msgstr "Cancel the receipt in myDATA"
 msgid "Cancel the return receipt in myDATA"
 msgstr "Cancel the return receipt in myDATA"
 
+msgid "Cancel this campaign"
+msgstr "Cancel this campaign"
+
 msgid "Canceled"
 msgstr "Canceled"
 
@@ -4616,6 +4634,12 @@ msgstr "Contact form message"
 msgid "Contact us"
 msgstr "Contact us"
 
+msgid "Contact us: the message could not be prepared, so nobody was sent a broken one."
+msgstr "Contact us: the message could not be prepared, so nobody was sent a broken one."
+
+msgid "Contact us: your sending domain or its key needs a correction. Then press Continue."
+msgstr "Contact us: your sending domain or its key needs a correction. Then press Continue."
+
 msgid "Contacts"
 msgstr "Contacts"
 
@@ -4657,6 +4681,12 @@ msgstr "Content type"
 
 msgid "Content types this tag is used with"
 msgstr "Content types this tag is used with"
+
+msgid "Continue"
+msgstr "Continue"
+
+msgid "Continue this campaign"
+msgstr "Continue this campaign"
 
 msgid "Contribution"
 msgstr "Contribution"
@@ -5721,6 +5751,9 @@ msgstr "Duplicate never-translate term."
 msgid "Duplicate the promotion"
 msgstr "Duplicate the promotion"
 
+msgid "Duplicate this campaign"
+msgstr "Duplicate this campaign"
+
 msgid "Duration"
 msgstr "Duration"
 
@@ -6210,6 +6243,9 @@ msgstr "Every language of this page already has the platform's new text. Select 
 
 msgid "Every marketing email"
 msgstr "Every marketing email"
+
+msgid "Every newsletter must name its sender: fill in your store's legal details, then press Continue."
+msgstr "Every newsletter must name its sender: fill in your store's legal details, then press Continue."
 
 msgid "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 msgstr "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
@@ -7693,6 +7729,9 @@ msgstr "First Order Only"
 
 msgid "First accepted at"
 msgstr "First accepted at"
+
+msgid "First attempted at"
+msgstr "First attempted at"
 
 msgid "First name"
 msgstr "First name"
@@ -9536,14 +9575,23 @@ msgstr "It changes the prices shoppers see."
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "It conflicts with data the store already holds. Ask for it again."
 
+msgid "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
+msgstr "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
+
+#, python-format
+msgid "It goes out on %(days)s day: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
+msgid_plural "It goes out over %(days)s days: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
+msgstr[0] "It goes out on %(days)s day: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
+msgstr[1] "It goes out over %(days)s days: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
+
 msgid "It is paid on delivery, and not collected yet."
 msgstr "It is paid on delivery, and not collected yet."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 
-msgid "It needs more memory than an import may take. Your store may have too many tags, categories, brands or attributes."
-msgstr "It needs more memory than an import may take. Your store may have too many tags, categories, brands or attributes."
+msgid "It needs more memory than an import may take. Import what is left in parts."
+msgstr "It needs more memory than an import may take. Import what is left in parts."
 
 msgid "It stays hidden from readers until you approve it."
 msgstr "It stays hidden from readers until you approve it."
@@ -9577,15 +9625,15 @@ msgstr "Items you withdraw from"
 msgid "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total discount: %(disc)s. VAT: %(vat)s. Last activity: %(last)s. Created: %(created)s."
 
-msgid "Its confirmed subscribers receive the campaign."
-msgstr "Its confirmed subscribers receive the campaign."
-
 #, python-format
 msgid "Its payment is not recorded as received: %(status)s."
 msgstr "Its payment is not recorded as received: %(status)s."
 
 msgid "Its payment is received."
 msgstr "Its payment is received."
+
+msgid "Its subscribers receive the campaign."
+msgstr "Its subscribers receive the campaign."
 
 msgid "Its topic no longer takes campaigns"
 msgstr "Its topic no longer takes campaigns"
@@ -10370,6 +10418,12 @@ msgstr "Mailpit"
 msgid "Main Image"
 msgstr "Main Image"
 
+msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
+msgstr "Make the topic active again, with a newsletter or marketing category, then press Continue."
+
+msgid "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
+msgstr "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
+
 msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
 msgstr "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
 
@@ -11118,6 +11172,9 @@ msgstr "New withdrawal statement"
 msgid "Newsletter"
 msgstr "Newsletter"
 
+msgid "Newsletter From Email"
+msgstr "Newsletter From Email"
+
 msgid "Newsletter campaign"
 msgstr "Newsletter campaign"
 
@@ -11427,6 +11484,12 @@ msgstr "No voucher needed: close"
 
 msgid "No vouchers are waiting for a pickup list."
 msgstr "No vouchers are waiting for a pickup list."
+
+msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
+msgstr "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
+
+msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
+msgstr "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
 
 msgid "Node path"
 msgstr "Node path"
@@ -11762,6 +11825,9 @@ msgstr "On a home delivery that applies to the whole country, the regions of tha
 msgid "On pickup list %(no)s"
 msgstr "On pickup list %(no)s"
 
+msgid "Once your store is active again, open the campaign and press Continue."
+msgstr "Once your store is active again, open the campaign and press Continue."
+
 msgid "One"
 msgstr "One"
 
@@ -11925,6 +11991,12 @@ msgstr "Open it in the admin"
 #, python-format
 msgid "Open the %(provider)s dashboard and find the dispute:"
 msgstr "Open the %(provider)s dashboard and find the dispute:"
+
+msgid "Open the campaign"
+msgstr "Open the campaign"
+
+msgid "Open the campaigns"
+msgstr "Open the campaigns"
 
 msgid "Open the credit documents"
 msgstr "Open the credit documents"
@@ -12853,6 +12925,12 @@ msgstr "Path under MEDIA_ROOT/_private/exports/."
 msgid "Pattern"
 msgstr "Pattern"
 
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Pause this campaign"
+msgstr "Pause this campaign"
+
 msgid "Paused"
 msgstr "Paused"
 
@@ -13529,6 +13607,9 @@ msgstr "Prepaid"
 msgid "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
 msgstr "Present when wholesale group pricing is applied to this cart's line prices; null for retail carts. Lets the storefront show a wholesale badge and hide the coupon input (promotions don't stack on B2B prices unless the merchant opts in)."
 
+msgid "Press Continue next month, or contact us for a larger plan. Your order emails use the same allowance."
+msgstr "Press Continue next month, or contact us for a larger plan. Your order emails use the same allowance."
+
 msgid "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
 msgstr "Press “Create BoxNow parcel now” on the order's BoxNow shipment."
 
@@ -13637,6 +13718,9 @@ msgstr "Price-drop alerts"
 
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Price-drop alerts are not enabled for this product."
+
+msgid "Prices beside the changes"
+msgstr "Prices beside the changes"
 
 #, python-format
 msgid "Prices on %(date)s."
@@ -15890,6 +15974,9 @@ msgstr "Seller Snapshot"
 msgid "Seller name / VAT ID / address captured at issue time."
 msgstr "Seller name / VAT ID / address captured at issue time."
 
+msgid "Send"
+msgstr "Send"
+
 msgid "Send a contact message to the site administrators."
 msgstr "Send a contact message to the site administrators."
 
@@ -15937,6 +16024,12 @@ msgstr "Send the revision you are changing in If-Match."
 
 msgid "Send the version of both the terms of use and the privacy policy."
 msgstr "Send the version of both the terms of use and the privacy policy."
+
+#, python-format
+msgid "Send to %(total)s subscriber"
+msgid_plural "Send to %(total)s subscribers"
+msgstr[0] "Send to %(total)s subscriber"
+msgstr[1] "Send to %(total)s subscribers"
 
 msgid "Sender Name"
 msgstr "Sender Name"
@@ -17361,6 +17454,9 @@ msgstr "Switch on"
 msgid "Switch on or off"
 msgstr "Switch on or off"
 
+msgid "Switch the newsletter and its email on again, then press Continue."
+msgstr "Switch the newsletter and its email on again, then press Continue."
+
 msgid "Switched off"
 msgstr "Switched off"
 
@@ -17586,6 +17682,9 @@ msgstr "Tells the store's staff that the payment of a gift card purchase was dis
 
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Tells the store's staff which products have run down to their low-stock threshold."
+
+msgid "Tells your team that a campaign stopped before everybody got it, why, and what to do."
+msgstr "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 
 msgid "Template"
 msgstr "Template"
@@ -17945,8 +18044,28 @@ msgstr "The buyer's personal data on this order was erased, so its statements ca
 msgid "The buyer's personal data was erased, so the statement can no longer take a note."
 msgstr "The buyer's personal data was erased, so the statement can no longer take a note."
 
+#, python-format
+msgid "The campaign %(campaign)s is paused"
+msgstr "The campaign %(campaign)s is paused"
+
+#, python-format
+msgid "The campaign %(campaign)s stopped before all its recipients got it. It does not go on by itself, and nobody who got it will get it again."
+msgstr "The campaign %(campaign)s stopped before all its recipients got it. It does not go on by itself, and nobody who got it will get it again."
+
 msgid "The campaign has moved on since you opened the page."
 msgstr "The campaign has moved on since you opened the page."
+
+msgid "The campaign is being sent again."
+msgstr "The campaign is being sent again."
+
+msgid "The campaign is being sent."
+msgstr "The campaign is being sent."
+
+msgid "The campaign is cancelled."
+msgstr "The campaign is cancelled."
+
+msgid "The campaign is paused."
+msgstr "The campaign is paused."
 
 msgid "The campaign was cancelled"
 msgstr "The campaign was cancelled"
@@ -19312,6 +19431,9 @@ msgstr "The selected shipping method is not available for the selected country."
 msgid "The selected shipping provider is currently unavailable."
 msgstr "The selected shipping provider is currently unavailable."
 
+msgid "The sender address of your newsletter campaigns, e.g. news@your-domain.gr, on the same domain as From Email. Empty means From Email. Mail programs prefer a newsletter that does not share its address with order emails."
+msgstr "The sender address of your newsletter campaigns, e.g. news@your-domain.gr, on the same domain as From Email. Empty means From Email. Mail programs prefer a newsletter that does not share its address with order emails."
+
 msgid "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
 msgstr "The sending key of this store's own Resend team, restricted to its verified domain. Secret. Used only while From Email is verified; a store without its own domain sends through the platform's team. There is NO platform fallback for a verified store: empty means its mail is not sent."
 
@@ -19408,6 +19530,9 @@ msgstr "The store line in the storefront's other languages, keyed by locale, e.g
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
+
+msgid "The store's legal details are incomplete"
+msgstr "The store's legal details are incomplete"
 
 #, python-format
 msgid "The store's legal details are incomplete (%(fields)s): every newsletter must name the sender."
@@ -19553,8 +19678,8 @@ msgstr "The title search engines show."
 msgid "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 msgstr "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 
-msgid "The topic has no confirmed subscribers."
-msgstr "The topic has no confirmed subscribers."
+msgid "The topic has no subscribers who may get it."
+msgstr "The topic has no subscribers who may get it."
 
 msgid "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
 msgstr "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``. The order is created only if it is exactly the amount due computed now; otherwise the answer is 409 ``total_changed`` with the new quote and nothing is created."
@@ -19923,6 +20048,9 @@ msgstr "This is read as %(read)s and not as %(other)s."
 msgid "This is the external reference of another product than the one with this SKU."
 msgstr "This is the external reference of another product than the one with this SKU."
 
+msgid "This is the new draft."
+msgstr "This is the new draft."
+
 msgid "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 msgstr "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 
@@ -20228,6 +20356,12 @@ msgstr "This value is not valid here."
 
 msgid "This was empty, and a file cannot empty it. It stays as it is."
 msgstr "This was empty, and a file cannot empty it. It stays as it is."
+
+msgid "Those addresses will not be written to again. The email provider can close an account that writes to many addresses that do not exist, so continue only if you know where this list comes from."
+msgstr "Those addresses will not be written to again. The email provider can close an account that writes to many addresses that do not exist, so continue only if you know where this list comes from."
+
+msgid "Those people will not be written to again. The email provider can close an account over spam complaints, so think twice before you press Continue."
+msgstr "Those people will not be written to again. The email provider can close an account over spam complaints, so think twice before you press Continue."
 
 msgid "Three"
 msgstr "Three"
@@ -21002,6 +21136,9 @@ msgstr "Usage Status"
 
 msgid "Usage limit per code"
 msgstr "Usage limit per code"
+
+msgid "Use an address on the same domain as From Email."
+msgstr "Use an address on the same domain as From Email."
 
 msgid "Use another account"
 msgstr "Use another account"
@@ -22159,6 +22296,9 @@ msgstr "Which provider flow the client must run"
 msgid "Which standard product property this attribute is (for example Colour or Size). Search engines use it to understand and group your products. Leave empty if it is none of these."
 msgstr "Which standard product property this attribute is (for example Colour or Size). Search engines use it to understand and group your products. Leave empty if it is none of these."
 
+msgid "Who gets it"
+msgstr "Who gets it"
+
 msgid "Who moved the money: the payment provider's code, or the courier's cash-on-delivery code."
 msgstr "Who moved the money: the payment provider's code, or the courier's cash-on-delivery code."
 
@@ -22170,6 +22310,9 @@ msgstr "Who receives the email"
 
 msgid "Who sees what"
 msgstr "Who sees what"
+
+msgid "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it."
+msgstr "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it."
 
 msgid "Whole country"
 msgstr "Whole country"
@@ -22399,6 +22542,9 @@ msgstr "Writes an ADJUST row on the ledger — the card history stays auditable.
 
 msgid "Writes an adjustment row on the customer's points ledger; it cannot be undone, only offset by another adjustment."
 msgstr "Writes an adjustment row on the customer's points ledger; it cannot be undone, only offset by another adjustment."
+
+msgid "Written"
+msgstr "Written"
 
 msgid "Wrong item sent"
 msgstr "Wrong item sent"
@@ -22958,6 +23104,10 @@ msgid "Your store has no such VAT rate."
 msgstr "Your store has no such VAT rate."
 
 #, python-format
+msgid "Your store has too many names for an import: %(count)d categories, brands, tags, attributes and values. Delete those that no product uses."
+msgstr "Your store has too many names for an import: %(count)d categories, brands, tags, attributes and values. Delete those that no product uses."
+
+#, python-format
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Your store no longer has \"%(name)s\"."
 
@@ -23101,6 +23251,10 @@ msgstr "[{site}] Stale ACS shipment alert — {n} shipment(s)"
 #, python-brace-format
 msgid "[{site}] Tenant billing stage {stage}: {schema}"
 msgstr "[{site}] Tenant billing stage {stage}: {schema}"
+
+#, python-brace-format
+msgid "[{site}] The campaign {campaign} is paused"
+msgstr "[{site}] The campaign {campaign} is paused"
 
 #, python-brace-format
 msgid "[{site}] Update on your business account application"
@@ -24152,6 +24306,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Locker ID required when shipping method is BoxNow"
 #~ msgstr "Locker ID required when shipping method is BoxNow"
+
+#~ msgid "Look at the campaign's text and links, or contact us, before you press Continue."
+#~ msgstr "Look at the campaign's text and links, or contact us, before you press Continue."
 
 #, python-format
 #~ msgid "Low (%(stock)s)"

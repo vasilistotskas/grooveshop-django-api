@@ -162,6 +162,16 @@ class TestARowOfANewProduct:
         assert problems(found) == [("vat", "error")]
         assert not Vat.objects.filter(value=99).exists()
 
+    @pytest.mark.parametrize("rate", [99, -100])
+    def test_no_price_is_worked_out_with_a_rate_it_does_not_have(
+        self, owner, rate
+    ):
+        cells = {**NEEDED, "vat": rate, "price": None, "price_gross": 24.8}
+
+        found = row(owner, sku="new", **cells)
+
+        assert (found.action, problems(found)) == ("ERROR", [("vat", "error")])
+
     def test_by_an_external_reference_alone(self, owner):
         content = file_of(external_reference="woo:7", **NEEDED)
         apply_all(uploaded(owner, content), owner)

@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import Any, Literal, Protocol, Self, overload, type_check_only
+from typing import Any, Generic, Literal, Protocol, Self, overload, type_check_only
 
 from _typeshed import StrPath
 from django.core.files.base import File
@@ -13,13 +13,15 @@ from django.db.models.utils import AltersData
 from django.utils.functional import _StrOrPromise
 from typing_extensions import TypeVar, Unpack, deprecated, override
 
-class FieldFile(File[Any], AltersData):
+_NameT_co = TypeVar("_NameT_co", bound=str | None, covariant=True, default=str | None)
+
+class FieldFile(File[Any], AltersData, Generic[_NameT_co]):
     instance: Model
     field: FileField
     storage: Storage
-    name: str | None
+    name: _NameT_co
     _committed: bool
-    def __init__(self, instance: Model, field: FileField, name: str | None) -> None: ...
+    def __init__(self, instance: Model, field: FileField, name: _NameT_co) -> None: ...
     @override
     def __eq__(self, other: object) -> bool: ...
     @override
@@ -57,6 +59,9 @@ class _UploadToCallable(Protocol[_M_contra]):
 
 # The stored name, as `values()` or an aggregate return it. Attribute access wraps it in `attr_class`.
 _GT_File_co = TypeVar("_GT_File_co", covariant=True, default=str)
+# Keep overload self types consistent when generics contain Any: https://github.com/python/mypy/issues/11347
+_FileFieldT = TypeVar("_FileFieldT", bound=FileField[Any, Any])
+_ImageFieldT = TypeVar("_ImageFieldT", bound=ImageField[Any, Any])
 
 class FileField(Field[_ST_contra, _GT_File_co]):
     attr_class: type[FieldFile]
@@ -124,12 +129,15 @@ class FileField(Field[_ST_contra, _GT_File_co]):
     @overload
     @type_check_only
     @override
-    def __get__(self, instance: None, owner: Any) -> FileDescriptor: ...
-    # Model instance access: a NULL column reads as `FieldFile(name=None)`, so `null=True` adds no `| None`.
+    def __get__(self: _FileFieldT, instance: None, owner: Any) -> FileDescriptor: ...
     @overload
     @type_check_only
     @override
-    def __get__(self, instance: Model, owner: Any) -> FieldFile: ...
+    def __get__(self: FileField[Any, str], instance: Model, owner: Any) -> FieldFile[str]: ...
+    @overload
+    @type_check_only
+    @override
+    def __get__(self: _FileFieldT, instance: Model, owner: Any) -> FieldFile: ...
     # non-Model instances
     @overload
     @type_check_only
@@ -146,7 +154,7 @@ class ImageFileDescriptor(FileDescriptor):
     @override
     def __set__(self, instance: Model, value: str | None) -> None: ...
 
-class ImageFieldFile(ImageFile, FieldFile):
+class ImageFieldFile(ImageFile, FieldFile[_NameT_co]):
     field: ImageField
     @override
     def delete(self, save: bool = True) -> None: ...
@@ -225,12 +233,16 @@ class ImageField(FileField[_ST_contra, _GT_File_co]):
     @overload
     @type_check_only
     @override
-    def __get__(self, instance: None, owner: Any) -> ImageFileDescriptor: ...
-    # Model instance access — null=True does NOT add `| None` (see FileField)
+    def __get__(self: _ImageFieldT, instance: None, owner: Any) -> ImageFileDescriptor: ...
+    # Model instance access: same as `FileField`, with an `ImageFieldFile`.
     @overload
     @type_check_only
     @override
-    def __get__(self, instance: Model, owner: Any) -> ImageFieldFile: ...
+    def __get__(self: ImageField[Any, str], instance: Model, owner: Any) -> ImageFieldFile[str]: ...
+    @overload
+    @type_check_only
+    @override
+    def __get__(self: _ImageFieldT, instance: Model, owner: Any) -> ImageFieldFile: ...
     # non-Model instances
     @overload
     @type_check_only

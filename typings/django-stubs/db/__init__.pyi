@@ -1,5 +1,3 @@
-from typing import Any
-
 from django_tenants.postgresql_backend.base import DatabaseWrapper, FakeTenant
 from tenant.models import Tenant
 
@@ -32,8 +30,8 @@ class TenantDatabaseWrapper(DatabaseWrapper):
 class TenantConnectionHandler(ConnectionHandler):
     def __getitem__(self, alias: str) -> TenantDatabaseWrapper: ...
 
-def close_old_connections(**kwargs: Any) -> None: ...
-def reset_queries(**kwargs: Any) -> None: ...
+def close_old_connections(**kwargs: object) -> None: ...
+def reset_queries(**kwargs: object) -> None: ...
 
 __all__ = [
     "DEFAULT_DB_ALIAS",

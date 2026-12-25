@@ -90,7 +90,6 @@ def _send(pixel_id: str, token: str) -> None:
     MetaCapiClient(
         pixel_id=pixel_id,
         access_token=token,
-        api_version="v21.0",
     ).send([mock.Mock(name="event")])
 
 

@@ -137,7 +137,7 @@ class TestSoftDeleteQuerySetMixin:
         exclude_kwargs = {}
 
         class MockQuerySet(SoftDeleteQuerySetMixin):
-            def exclude(self, **kwargs):
+            def exclude(self, *args, **kwargs):
                 exclude_kwargs.update(kwargs)
                 return self
 
@@ -151,7 +151,7 @@ class TestSoftDeleteQuerySetMixin:
         filter_kwargs = {}
 
         class MockQuerySet(SoftDeleteQuerySetMixin):
-            def filter(self, **kwargs):
+            def filter(self, *args, **kwargs):
                 filter_kwargs.update(kwargs)
                 return self
 
@@ -165,11 +165,11 @@ class TestSoftDeleteQuerySetMixin:
         call_log = []
 
         class MockQuerySet(SoftDeleteQuerySetMixin):
-            def exclude(self, **kwargs):
+            def exclude(self, *args, **kwargs):
                 call_log.append(("exclude", kwargs))
                 return self
 
-            def filter(self, **kwargs):
+            def filter(self, *args, **kwargs):
                 call_log.append(("filter", kwargs))
                 return self
 
@@ -200,7 +200,7 @@ class TestMixinComposition:
             def annotate(self, *args, **kwargs):
                 return self
 
-            def exclude(self, **kwargs):
+            def exclude(self, *args, **kwargs):
                 self._exclude.update(kwargs)
                 return self
 

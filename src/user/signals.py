@@ -13,6 +13,7 @@ from allauth.account.signals import (
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
     user_logged_in,
@@ -198,7 +199,11 @@ def populate_profile(
 
     match provider:
         case "facebook":
-            picture_url = f"https://graph.facebook.com/{sociallogin.account.uid}/picture?type=large"
+            picture_url = (
+                "https://graph.facebook.com/"
+                f"{settings.META_GRAPH_API_VERSION}/"
+                f"{sociallogin.account.uid}/picture?type=large"
+            )
         case "google":
             picture_url = sociallogin.account.extra_data.get("picture")
         case _:

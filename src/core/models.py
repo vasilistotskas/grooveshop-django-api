@@ -568,7 +568,7 @@ class SoftDeleteMixin(models.Model):
         abstract = True
 
     def delete(
-        self, using: str | None = None, keep_parents: bool = False
+        self, using: object | None = None, keep_parents: bool = False
     ) -> tuple[int, dict[str, int]]:
         """
         Soft delete the instance by marking it as deleted.

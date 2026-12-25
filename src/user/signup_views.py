@@ -61,7 +61,7 @@ from django.http import (
 from django.views.generic.edit import FormView
 
 from user import kept_signup
-from user.kept_signup import KeptSignup, SignupKept
+from user.kept_signup import KeptSignup, SignupEnded
 
 
 class KeepsSignupMixin(BaseSignupForm):
@@ -108,13 +108,13 @@ class StoreProviderSignupView(ProviderSignupView):
 
 
 class StoreProviderTokenView(ProviderTokenView):
-    """The adapter keeps a provider's sign-up that needs no form
-    (``user.adapter``)."""
+    """The adapter keeps a provider's sign-up that needs no form, and ends one
+    that turned out to be a sign-in (``user.adapter``)."""
 
     def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
         try:
             return super().post(request, *args, **kwargs)
-        except SignupKept:
+        except SignupEnded:
             return AuthenticationResponse(request)
 
 

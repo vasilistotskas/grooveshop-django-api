@@ -100,8 +100,15 @@ _READ_WITH_AD_CONSENT = (
 )
 
 
-class SignupKept(ImmediateHttpResponse):
-    """Ends a provider's sign-up that has been kept, with its answer."""
+#: A longer value is not kept. All that is longer in practice than a referral
+#: code or a click id is the ``next`` of an OAuth consent, a URL of some hundred
+#: characters.
+LONGEST_KEPT = 2048
+
+
+class SignupEnded(ImmediateHttpResponse):
+    """Ends a provider's sign-up that has been kept, or that turned out to be a
+    sign-in, with its answer."""
 
 
 def needs_code() -> bool:
@@ -172,7 +179,12 @@ def _asked(
         read += _READ_WITH_AD_CONSENT
     asked: dict[str, Any] = {
         "meta": {
-            **{key: request.META[key] for key in read if key in request.META},
+            **{
+                key: request.META[key]
+                for key in read
+                if len(request.META.get(key, "")) <= LONGEST_KEPT
+                and key in request.META
+            },
             _LANGUAGE: resolve_request_language(request),
         },
         "marketing_opt_out": form is not None
@@ -181,14 +193,17 @@ def _asked(
     }
     if sociallogin is not None:
         asked["sociallogin"] = sociallogin.serialize()
-        asked["redirect_url"] = sociallogin.get_redirect_url(request)
+        back_to = sociallogin.get_redirect_url(request)
     else:
         adapter = get_account_adapter(request)
         account = adapter.save_user(
             request, adapter.new_user(request), form, commit=False
         )
         asked["password"] = account.password
-        asked["redirect_url"] = get_next_redirect_url(request)
+        back_to = get_next_redirect_url(request)
+    asked["redirect_url"] = (
+        back_to if back_to and len(back_to) <= LONGEST_KEPT else None
+    )
     return asked
 
 
@@ -208,7 +223,7 @@ class KeptSignup(EmailVerificationProcess):
         name = request.session.get(KEPT_SIGNUP)
         if name is None or request.user.is_authenticated:
             return None
-        _hold(name)
+        hold(name)
         state = django_cache.cache.get(KEPT_PREFIX + name)
         if state is None:
             # Over: its time ran out, or a request at the same moment made the
@@ -219,7 +234,7 @@ class KeptSignup(EmailVerificationProcess):
                 _forget(request)
             return None
         signup = cls(request, name, state)
-        _hold(signup.email)
+        hold(signup.email)
         return signup.abort_if_invalid()
 
     def persist(self) -> None:
@@ -297,7 +312,7 @@ class KeptSignup(EmailVerificationProcess):
         if "sociallogin" in asked:
             sociallogin = SocialLogin.deserialize(asked["sociallogin"])
             account = sociallogin.account
-            _hold(f"{account.provider}:{account.uid}")
+            hold(f"{account.provider}:{account.uid}")
             if SocialAccount.objects.filter(
                 provider=account.provider, uid=account.uid
             ).exists():
@@ -374,8 +389,9 @@ class KeptSignup(EmailVerificationProcess):
         django_cache.cache.delete(KEPT_PREFIX + self.name)
 
 
-def _hold(what: str) -> None:
-    """Until the request's transaction ends (``urls._atomic``)."""
+def hold(what: str) -> None:
+    """Hold a kept sign-up, an address or a provider's account against another
+    request until this one's transaction ends."""
     assert db.connection.in_atomic_block
     with held_across_calls(f"{db.connection.schema_name}:kept-signup:{what}"):
         pass

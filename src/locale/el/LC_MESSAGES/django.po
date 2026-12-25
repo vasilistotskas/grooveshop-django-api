@@ -10861,8 +10861,8 @@ msgstr "Κάντε ξανά ενεργό το θέμα, με κατηγορία 
 msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
 msgstr "Κάντε το θέμα ξανά ενεργό, σε κατηγορία newsletter ή marketing, και μετά πατήστε Συνέχεια."
 
-msgid "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
-msgstr "Φτιάχνει νέο πρόχειρο με τα ίδια κείμενα, προϊόντα και θέμα. Όταν σταλεί, πηγαίνει σε όλους τους τότε συνδρομητές, και σε όσους έλαβαν αυτήν."
+msgid "Makes a new draft with the same texts, products, topic and choices under \"Who gets it\". Sent, it goes to whoever is subscribed and meets them then, whoever got this one included."
+msgstr "Φτιάχνει νέο πρόχειρο με τα ίδια κείμενα, προϊόντα, θέμα και επιλογές στο «Ποιοι τη λαμβάνουν». Όταν σταλεί, πηγαίνει σε όσους είναι τότε συνδρομητές και τις πληρούν, και σε όσους έλαβαν αυτήν."
 
 msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
 msgstr "Κάνει την αλλαγή τώρα, ως εσείς: η εφαρμογή AI την ζήτησε και δεν έχει γίνει τίποτα ακόμη. Απορρίπτεται αν ό,τι θα άλλαζε έχει αλλάξει στο μεταξύ."
@@ -11947,8 +11947,8 @@ msgstr "Δεν υπάρχουν vouchers σε αναμονή για λίστα �
 msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 msgstr "Δεν τη λαμβάνει κανείς άλλος μέχρι να πατήσετε Συνέχεια. Τα email που έφυγαν ήδη δεν ανακαλούνται."
 
-msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
-msgstr "Δεν τη λαμβάνει κανείς άλλος και δεν μπορεί να ξεκινήσει ξανά. Ένα αντίγραφό της θα πήγαινε σε όλους, και σε όσους την έλαβαν."
+msgid "Nobody else gets it, and it cannot be started again. A duplicate of it keeps the choices under \"Who gets it\" and would go to whoever is subscribed and meets them then, whoever got it included."
+msgstr "Δεν τη λαμβάνει κανείς άλλος και δεν μπορεί να ξεκινήσει ξανά. Ένα αντίγραφό της κρατά τις επιλογές στο «Ποιοι τη λαμβάνουν» και θα πήγαινε σε όσους είναι τότε συνδρομητές και τις πληρούν, και σε όσους την έλαβαν."
 
 msgid "Nobody on the topic meets all the conditions together."
 msgstr "Κανένας συνδρομητής του θέματος δεν πληροί όλα τα κριτήρια μαζί."

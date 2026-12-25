@@ -10851,8 +10851,8 @@ msgstr "Make the topic active again, with a newsletter or marketing category, or
 msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
 msgstr "Make the topic active again, with a newsletter or marketing category, then press Continue."
 
-msgid "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
-msgstr "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
+msgid "Makes a new draft with the same texts, products, topic and choices under \"Who gets it\". Sent, it goes to whoever is subscribed and meets them then, whoever got this one included."
+msgstr "Makes a new draft with the same texts, products, topic and choices under \"Who gets it\". Sent, it goes to whoever is subscribed and meets them then, whoever got this one included."
 
 msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
 msgstr "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
@@ -11938,8 +11938,8 @@ msgstr "No vouchers are waiting for a pickup list."
 msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 msgstr "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 
-msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
-msgstr "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
+msgid "Nobody else gets it, and it cannot be started again. A duplicate of it keeps the choices under \"Who gets it\" and would go to whoever is subscribed and meets them then, whoever got it included."
+msgstr "Nobody else gets it, and it cannot be started again. A duplicate of it keeps the choices under \"Who gets it\" and would go to whoever is subscribed and meets them then, whoever got it included."
 
 msgid "Nobody on the topic meets all the conditions together."
 msgstr "Nobody on the topic meets all the conditions together."

@@ -516,8 +516,9 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             title=_("Cancel this campaign"),
             description=_(
                 "Nobody else gets it, and it cannot be started again. A "
-                "duplicate of it would go to everybody, whoever got it "
-                "included."
+                'duplicate of it keeps the choices under "Who gets it" '
+                "and would go to whoever is subscribed and meets them "
+                "then, whoever got it included."
             ),
         ),
     )
@@ -537,8 +538,9 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         dialog=ActionDialog(
             title=_("Duplicate this campaign"),
             description=_(
-                "Makes a new draft with the same texts, products and topic. "
-                "Sent, it goes to everybody subscribed then, whoever got "
+                "Makes a new draft with the same texts, products, topic "
+                'and choices under "Who gets it". Sent, it goes to '
+                "whoever is subscribed and meets them then, whoever got "
                 "this one included."
             ),
         ),

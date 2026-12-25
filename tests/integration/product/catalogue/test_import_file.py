@@ -613,6 +613,24 @@ class TestNotices:
         )
         assert serious is True
 
+    def test_empty_rows_after_what_we_wrote_about_the_file(self, owner, mug):
+        """Google Sheets saves every sheet with a thousand rows."""
+        content = with_parts(
+            xlsx_file(
+                ["sku", "price"],
+                ["mug", 5],
+                contract_version=1,
+                store="another",
+            ),
+            sheetData=b"".join(b'<row r="%d"/>' % n for n in range(3, 1001)),
+        )
+
+        this = uploaded(owner, content)
+
+        assert (this.refusal, this.to_update) == ("", 1)
+        [(text, _serious)] = self.texts(this)
+        assert text.startswith("This file was exported from another store")
+
     def test_the_first_of_many_sheets(self, owner, mug):
         workbook = Workbook()
         workbook.active.title = "Μάιος"

@@ -479,7 +479,9 @@ def _meta(reader: _Reader) -> dict[str, Any]:
     if META_SHEET not in reader.sheets:
         return {}
     pairs = (
-        (*row, None)[:2] for _n, row in islice(reader.rows(META_SHEET), 20)
+        # Google Sheets adds rows without a cell.
+        (*row, None, None)[:2]
+        for _n, row in islice(reader.rows(META_SHEET), 20)
     )
     meta = {str(key): value for key, value in pairs if key is not None}
     version = meta.get(VERSION)

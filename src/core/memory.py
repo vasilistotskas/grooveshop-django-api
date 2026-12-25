@@ -17,6 +17,9 @@ def at_most_more(size: int) -> Generator[None]:
     The limit is the process's, so it is for a Celery task, which has the
     process to itself, and not for a request. A lower limit that is already
     there stays.
+
+    The caller catches the ``MemoryError``: Celery stops the whole worker when
+    one escapes a task.
     """
     soft, hard = resource.getrlimit(resource.RLIMIT_AS)
     pages = int(Path("/proc/self/statm").read_text().split()[0])

@@ -1,0 +1,20 @@
+{% load i18n %}
+<li data-block x-sort:item class="border border-base-200 p-4 rounded-default bg-white dark:bg-base-900 dark:border-base-700">
+    <input type="hidden" name="content-block" value="{{ form.block.id }}:{{ form.kind }}">
+    <div class="flex flex-row items-center gap-2 mb-3">
+        <span x-sort:handle aria-hidden="true" title="{% trans 'Drag to move' %}" class="material-symbols-outlined cursor-move">drag_indicator</span>
+        <strong class="grow text-important">{{ form.block.type.title }}</strong>
+        <button type="button" data-move="up" aria-label="{% blocktrans with title=form.block.type.title %}Move up: {{ title }}{% endblocktrans %}" class="cursor-pointer px-2 py-1"><span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span></button>
+        <button type="button" data-move="down" aria-label="{% blocktrans with title=form.block.type.title %}Move down: {{ title }}{% endblocktrans %}" class="cursor-pointer px-2 py-1"><span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span></button>
+        <button type="button" data-remove aria-label="{% blocktrans with title=form.block.type.title %}Remove: {{ title }}{% endblocktrans %}" class="cursor-pointer px-2 py-1 text-red-600 dark:text-red-500"><span class="material-symbols-outlined" aria-hidden="true">delete</span></button>
+    </div>
+    {% if form.kind == "picture" %}
+        <div class="mb-4" data-picture data-failed="{% trans 'The picture was not uploaded.' %}">
+            <img data-picture-shown src="{{ form.source }}" alt="" style="max-width: 240px; max-height: 160px;"{% if not form.source %} hidden{% endif %}>
+            <label class="block text-sm font-semibold mb-1" for="{{ form.image.auto_id }}-file">{% trans "Picture file" %}</label>
+            <input type="file" id="{{ form.image.auto_id }}-file" accept="image/jpeg,image/png,image/webp,image/gif" data-picture-file class="text-sm">
+            <p data-picture-error class="text-red-600 text-sm dark:text-red-500" role="alert"></p>
+        </div>
+    {% endif %}
+    {% for field in form %}{% include "unfold/helpers/field.html" %}{% empty %}<p class="text-sm">{% trans "A thin line between two parts." %}</p>{% endfor %}
+</li>

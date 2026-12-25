@@ -12,6 +12,7 @@ from django_tenants.utils import tenant_context
 from emails import optout
 from emails.models import EmailLog
 from newsletter import daily, delivery
+from newsletter.blocks import new_block
 from newsletter.models import (
     CampaignRecipient,
     NewsletterCampaign,
@@ -51,7 +52,9 @@ def _sending(tenant, address: str) -> NewsletterCampaign:
         )
         campaign.set_current_language("el")
         campaign.subject = "Νέα"
-        campaign.body = "<p>Νέα</p>"
+        campaign.content = {
+            "blocks": [new_block("text", texts={"el": {"body": "<p>Νέα</p>"}})]
+        }
         campaign.save()
         CampaignRecipient.objects.create(
             campaign=campaign,
@@ -131,7 +134,7 @@ def test_the_sweep_starts_each_stores_own_campaign(
         ),
     )
     monkeypatch.setattr(
-        "newsletter.sending.blockers_of", lambda campaign, audience: []
+        "newsletter.sending.blockers_of", lambda *args, **options: []
     )
     for tenant in (mt_tenant, mt_tenant_b):
         campaign = _sending(tenant, "ada@example.test")

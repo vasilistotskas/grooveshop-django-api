@@ -70,8 +70,13 @@ def natural_size(
 ) -> tuple[int, int] | None:
     """The size a browser shows the stored file at, or ``None``."""
     name = media_name(src)
-    if name is None:
-        return None
+    return None if name is None else natural_size_of(name, storage)
+
+
+def natural_size_of(
+    name: str, storage: TenantFileSystemStorage
+) -> tuple[int, int] | None:
+    """:func:`natural_size`, for a name in the store's media storage."""
     try:
         with storage.open(name) as stored:
             return displayed_dimensions(stored)

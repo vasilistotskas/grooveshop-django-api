@@ -1,0 +1,31 @@
+{% load i18n %}
+{# The blocks of a campaign's message (newsletter.editor). static/admin/js/newsletter_blocks.js adds, moves and removes them and draws the preview. #}
+<div data-blocks-editor data-preview-url="{{ preview_url }}" data-language="{{ language }}" data-preview-failed="{% trans 'The preview could not be drawn. Try again.' %}" class="blocks-editor">
+    <input type="hidden" name="{{ present }}" value="1" data-blocks-present>
+    <input type="hidden" name="{{ seen_name }}" value="{{ seen }}">
+    <div class="flex flex-col gap-4">
+        <ol data-blocks class="flex flex-col gap-4" x-data x-sort x-sort:config="window.newsletterBlocks.sorting">
+            {% for form in editor.forms %}{% include "admin/newsletter/block.html" %}{% endfor %}
+        </ol>
+        <p data-blocks-empty class="text-sm"{% if editor.forms %} hidden{% endif %}>{% trans "The message has no blocks yet. Add the first one." %}</p>
+        <div class="flex flex-wrap gap-2 items-center" role="group" aria-label="{% trans 'Add a block' %}">
+            <span class="text-sm font-semibold">{% trans "Add a block" %}:</span>
+            {% for form in editor.new_forms %}
+                <button type="button" data-add="{{ form.kind }}" class="border border-base-200 cursor-pointer px-3 py-1 rounded-default text-sm dark:border-base-700">{{ form.block.type.title }}</button>
+                <template data-block-template="{{ form.kind }}">{% include "admin/newsletter/block.html" %}</template>
+            {% endfor %}
+        </div>
+        <p class="sr-only" role="status" data-blocks-status data-moved="{% trans 'Moved to place' %}" data-added="{% trans 'Block added' %}" data-removed="{% trans 'Block removed' %}" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);"></p>
+    </div>
+    {% if preview_url %}
+        <div class="blocks-editor-preview flex flex-col gap-2">
+            <div class="flex flex-row items-center justify-between gap-2">
+                <span class="text-sm font-semibold">{% trans "Preview, before you save" %}</span>
+                <button type="button" data-preview-refresh class="border border-base-200 cursor-pointer px-3 py-1 rounded-default text-sm dark:border-base-700">{% trans "Refresh" %}</button>
+            </div>
+            <p data-preview-note class="text-sm" role="status"></p>
+            {# As in admin/emails/_preview.html: sandboxed, so the email's own CSS and markup stay off the admin. #}
+            <iframe data-preview sandbox title="{% trans 'Email preview' %}" class="bg-white border border-base-200 rounded-default w-full dark:border-base-700" style="height: 720px;"></iframe>
+        </div>
+    {% endif %}
+</div>

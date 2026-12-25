@@ -11,8 +11,8 @@ from djmoney.money import Money
 from extra_settings.models import Setting
 
 from newsletter import sending
+from newsletter.blocks import new_block
 from newsletter.models import (
-    CampaignProduct,
     CampaignRecipient,
     NewsletterCampaign,
 )
@@ -101,8 +101,11 @@ def topic():
     return topic
 
 
-def campaign_of(topic, *, languages=("el", "en"), **fields):
-    """A campaign written in *languages*."""
+def campaign_of(
+    topic, *, languages=("el", "en"), button_url="", body=None, **fields
+):
+    """A campaign written in *languages*: a text, and a button when it has an
+    address. *body* is the text in each of them, else one with two links."""
     campaign = NewsletterCampaign(
         topic=topic, **{"name": "Spring offers", **fields}
     )
@@ -115,13 +118,69 @@ def campaign_of(topic, *, languages=("el", "en"), **fields):
         campaign.set_current_language(code)
         campaign.subject = subject
         campaign.preheader = line
-        campaign.body = (
-            f'<p>{line} <a href="/blog/12/news">Blog</a> '
-            '<a href="https://elsewhere.example/a?b=1">Elsewhere</a></p>'
-        )
-        campaign.button_label = "Shop"
+    if "content" not in fields:
+        blocks = [
+            new_block(
+                "text",
+                texts={
+                    code: {
+                        "body": body
+                        if body is not None
+                        else f'<p>{texts[code][1]} <a href="/blog/12/news">'
+                        'Blog</a> <a href="https://elsewhere.example/a?b=1">'
+                        "Elsewhere</a></p>"
+                    }
+                    for code in languages
+                },
+            )
+        ]
+        if button_url:
+            blocks.append(
+                new_block(
+                    "button",
+                    settings={"url": button_url},
+                    texts={code: {"label": "Shop"} for code in languages},
+                )
+            )
+        campaign.content = {"blocks": blocks}
     campaign.save()
     return campaign
+
+
+def show_products(campaign, *products, per_row=1) -> None:
+    """Show *products* after the campaign's text, with those already there."""
+    blocks = campaign.content["blocks"]
+    for block in blocks:
+        if block["type"] == "products@1":
+            block["settings"]["products"] += [each.pk for each in products]
+            break
+    else:
+        blocks.insert(
+            1,
+            new_block(
+                "products",
+                settings={
+                    "products": [each.pk for each in products],
+                    "per_row": per_row,
+                },
+            ),
+        )
+    campaign.save()
+
+
+@pytest.fixture
+def offers_on(store):
+    """The store has offers: its plan allows them and it switched them on.
+    First of all, since that moves every price."""
+    store.promotions_enabled = True
+    store.save()
+    switch_store_settings(PROMOTIONS_ENABLED=True)
+
+
+def seen_now(topic) -> str:
+    """What the page of the topic's newest campaign carries, opened now."""
+    newest = topic.campaigns.order_by("pk").last()
+    return newest.updated_at.isoformat() if newest else ""
 
 
 def shown_product(
@@ -152,7 +211,7 @@ def shown_product(
         Product.objects.filter(pk=product.pk).update(
             prior_price=Decimal(reduced_from)
         )
-    CampaignProduct.objects.create(campaign=campaign, product=product)
+    show_products(campaign, product)
     return product
 
 

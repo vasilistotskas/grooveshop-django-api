@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Φτιάξτε το newsletter σας από τμήματα
+  body: Βάλτε με όποια σειρά θέλετε επικεφαλίδες, κείμενα, εικόνες, κουμπιά, προϊόντα και κουπόνια, και δείτε το email δίπλα όσο γράφετε. Κάθε νέα καμπάνια μπορεί να ξεκινήσει από νέα, νέα προϊόντα ή μια προσφορά.
+en:
+  title: Build your newsletter from blocks
+  body: Put headings, texts, pictures, buttons, products and coupons in any order, and see the email beside them as you write. A new campaign can start from news, new products or an offer.

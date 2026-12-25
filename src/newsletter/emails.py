@@ -24,6 +24,7 @@ from emails.gates import FeatureGate
 from emails.models import EmailLog
 from emails.status import Status
 from emails.types import MarketingBasis, RenderEnv
+from newsletter.blocks import new_block
 from newsletter.mail import campaign_context
 from newsletter.models import (
     NewsletterCampaign,
@@ -42,14 +43,14 @@ SAMPLE_TEXTS = {
         "subject": "Τα νέα του μήνα",
         "preheader": "Νέα προϊόντα και προσφορές.",
         "body": "<p>Αυτό είναι ένα δείγμα newsletter.</p>",
-        "button_label": "Δείτε τα νέα",
+        "label": "Δείτε τα νέα",
         "topic": "Newsletter",
     },
     "en": {
         "subject": "This month's news",
         "preheader": "New products and offers.",
         "body": "<p>This is a sample newsletter.</p>",
-        "button_label": "See what is new",
+        "label": "See what is new",
         "topic": "Newsletter",
     },
 }
@@ -98,22 +99,45 @@ def _sample(env: RenderEnv) -> NewsletterCampaign:
         slug="newsletter",
         category=SubscriptionTopic.TopicCategory.NEWSLETTER,
     )
-    campaign = NewsletterCampaign(
-        name="Sample", topic=topic, button_url="https://example.com/"
-    )
-    for language, _label in settings.LANGUAGES:
-        texts = SAMPLE_TEXTS[language]
-        topic.set_current_language(language)
-        topic.name = texts["topic"]
-        campaign.set_current_language(language)
-        for field in ("subject", "preheader", "body", "button_label"):
-            setattr(campaign, field, texts[field])
-    vars(campaign)["sample_products"] = list(
+    newest = (
         Product.objects.active()
-        .with_translations()
         .filter(effective_price__isnull=False)
         .order_by("-pk")[:SAMPLE_PRODUCTS]
     )
+
+    def texts(name: str, of: str) -> dict[str, dict[str, str]]:
+        return {
+            language: {name: SAMPLE_TEXTS[language][of]}
+            for language, _label in settings.LANGUAGES
+        }
+
+    campaign = NewsletterCampaign(
+        name="Sample",
+        topic=topic,
+        content={
+            "blocks": [
+                new_block("text", texts=texts("body", "body")),
+                new_block(
+                    "products",
+                    settings={
+                        "products": list(newest.values_list("pk", flat=True))
+                    },
+                ),
+                new_block(
+                    "button",
+                    settings={"url": "https://example.com/"},
+                    texts=texts("label", "label"),
+                ),
+            ]
+        },
+    )
+    for language, _label in settings.LANGUAGES:
+        sample = SAMPLE_TEXTS[language]
+        topic.set_current_language(language)
+        topic.name = sample["topic"]
+        campaign.set_current_language(language)
+        campaign.subject = sample["subject"]
+        campaign.preheader = sample["preheader"]
     return campaign
 
 
@@ -172,6 +196,10 @@ PAUSE_ADVICE = {
     PauseReason.MONTHLY_QUOTA: _(
         "Press Continue next month, or contact us for a larger plan. Your "
         "order emails use the same allowance."
+    ),
+    PauseReason.COUPON: _(
+        "Switch the offer on again, or give it a later end or more uses, then "
+        "press Continue. If the offer is over, press Cancel."
     ),
     PauseReason.CANNOT_BUILD: _(
         "Contact us: the message could not be prepared, so nobody was sent a "

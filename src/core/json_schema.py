@@ -39,17 +39,7 @@ class JSONSchemaValidator:
         return import_string(self.schema_path)()
 
     def __call__(self, value: Any) -> None:
-        validator = Draft202012Validator(
-            self.schema, format_checker=FormatChecker()
-        )
-        errors = sorted(
-            validator.iter_errors(value),
-            key=lambda error: [str(part) for part in error.absolute_path],
-        )
-        if errors:
-            raise ValidationError(
-                [_message(error) for error in errors], code="invalid"
-            )
+        check_schema(self.schema, value)
 
     def __eq__(self, other: object) -> bool:
         return (
@@ -59,6 +49,21 @@ class JSONSchemaValidator:
 
     def __hash__(self) -> int:
         return hash(self.schema_path)
+
+
+def check_schema(schema: dict[str, Any], value: Any) -> None:
+    """Raise ``ValidationError`` with everything in *value* that *schema*
+    refuses."""
+    errors = sorted(
+        Draft202012Validator(
+            schema, format_checker=FormatChecker()
+        ).iter_errors(value),
+        key=lambda error: [str(part) for part in error.absolute_path],
+    )
+    if errors:
+        raise ValidationError(
+            [_message(error) for error in errors], code="invalid"
+        )
 
 
 def _message(error: SchemaError) -> str:

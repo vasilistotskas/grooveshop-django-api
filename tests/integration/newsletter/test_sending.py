@@ -7,6 +7,7 @@ from django.utils import timezone
 
 from emails.models import EmailSwitch
 from newsletter import batches, sending
+from newsletter.blocks import products_of
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 from newsletter.sending import Refusal, SendRefused
 from tests.integration.newsletter.conftest import (
@@ -259,27 +260,20 @@ def test_duplicate_makes_a_draft_with_the_same_words(topic, sender, readers):
     copy = NewsletterCampaign.objects.get(pk=copy.pk)
     assert copy.pk != source.pk and copy.uuid != source.uuid
     assert (copy.status, copy.step, copy.sent_by_id) == ("DRAFT", 0, None)
-    assert (copy.name, copy.topic_id, copy.button_url, copy.created_by_id) == (
+    assert (copy.name, copy.topic_id, copy.content, copy.created_by_id) == (
         source.name,
         topic.pk,
-        "https://shop.example/new",
+        source.content,
         sender.pk,
     )
     assert list(
         copy.translations.order_by("language_code").values_list(
-            "language_code", "subject", "preheader", "body", "button_label"
+            "language_code", "subject", "preheader"
         )
     ) == list(
         source.translations.order_by("language_code").values_list(
-            "language_code", "subject", "preheader", "body", "button_label"
+            "language_code", "subject", "preheader"
         )
     )
-    assert (
-        list(
-            copy.campaign_products.order_by("sort_order").values_list(
-                "product_id", flat=True
-            )
-        )
-        == products
-    )
+    assert products_of(copy.content) == products
     assert copy.recipients.count() == 0

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Self, cast
+from typing import Self
 
 from django.conf import settings
 from django.db.models import Count, F, Sum
@@ -72,11 +72,14 @@ class OrderItemManager(OptimizedManager):
 
     queryset_class = OrderItemQuerySet
 
+    def get_queryset(self) -> OrderItemQuerySet:
+        return OrderItemQuerySet(self.model, using=self._db)
+
     def for_list(self) -> OrderItemQuerySet:
-        return cast(OrderItemQuerySet, self.get_queryset().for_list())
+        return self.get_queryset().for_list()
 
     def for_detail(self) -> OrderItemQuerySet:
-        return cast(OrderItemQuerySet, self.get_queryset().for_detail())
+        return self.get_queryset().for_detail()
 
     def get_bestselling_products(self, limit=10, days=30):
         return (

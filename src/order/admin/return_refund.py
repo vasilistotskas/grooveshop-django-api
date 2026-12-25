@@ -127,6 +127,7 @@ def return_and_refund(
     Money moves only through ``RefundService.refund_order``, which checks
     every figure again under the order lock and answers a refusal with a
     ``PaymentError``, never a server error."""
+    assert form.order is not None
     order = Order.objects.get(pk=form.order.pk)
     currency = order.amount_due.currency
     statement = form.statement()
@@ -158,7 +159,7 @@ def return_and_refund(
                 lines=() if retrying else form.lines(),
                 include_shipping=False if retrying else include_shipping,
                 retry_request_id=(
-                    form.pending.request_id if retrying else None
+                    form.retried().request_id if retrying else None
                 ),
                 withdrawal=statement,
             )

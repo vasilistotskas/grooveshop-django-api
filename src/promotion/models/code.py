@@ -26,7 +26,7 @@ def end_with_account(collector, field, sub_objs, using):
 
 # Like Django's ``SET_NULL``: the collector hands over an unevaluated
 # queryset and the updates run in the database.
-end_with_account.lazy_sub_objs = True
+vars(end_with_account).update(lazy_sub_objs=True)
 
 
 class PromotionCode(TimeStampMixinModel):

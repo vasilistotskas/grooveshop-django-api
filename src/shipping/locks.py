@@ -22,7 +22,7 @@ holds no shipment lock at all: it commits, and only then asks the courier
 
 from __future__ import annotations
 
-from django.db.models import Model, QuerySet
+from django.db.models import ForeignKey, Model, QuerySet
 
 from order.models.order import Order
 from shipping.interfaces import shipment_relations
@@ -42,7 +42,11 @@ def lock_with_order[ShipmentT: Model](
     order_id = shipments.values_list("order_id", flat=True).get()
     order = Order.objects.select_for_update().get(pk=order_id)
     shipment = shipments.select_for_update().get()
-    shipment.order = order
+    order_field = shipment._meta.get_field("order")
+    assert isinstance(order_field, ForeignKey)
+    # Assigns ``shipment.order``, which also lets the order answer with
+    # this shipment without a query.
+    order_field.save_form_data(shipment, order)
     return shipment
 
 
@@ -65,6 +69,7 @@ def lock_order_and_shipments(order_pk: object) -> None:
         return
     for relation in shipment_relations():
         shipment_model = Order._meta.get_field(relation).related_model
+        assert shipment_model is not None
         list(
             shipment_model._base_manager.select_for_update(no_key=True)
             .filter(order_id=order_pk)

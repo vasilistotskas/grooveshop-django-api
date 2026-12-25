@@ -70,6 +70,7 @@ from order.inventory.reservations import StockReservations
 from order.models.order import Order
 from tenant import features
 from user.services.subscription import has_confirmed_newsletter
+lazy from cart.models.checkout_visit import CheckoutVisitQuerySet
 
 logger = logging.getLogger(__name__)
 
@@ -202,7 +203,7 @@ def remind_guest(cart: Cart, consent: GuestConsent) -> bool:
     visit.consent_text = consent.text
     visit.consent_ip = consent.ip
     visit.consent_user_agent = consent.user_agent[
-        : CheckoutVisit._meta.get_field("consent_user_agent").max_length
+        : CheckoutVisit.consent_user_agent.field.max_length
     ]
     visit.save()
     return True
@@ -432,7 +433,7 @@ class DueReminder:
             f"{self.step_hours}:{optout.address_hash(self.recipient.address)}",
         )
 
-    def _visit(self) -> QuerySet[CheckoutVisit]:
+    def _visit(self) -> CheckoutVisitQuerySet:
         return CheckoutVisit.objects.filter(
             cart_id=self.cart.pk,
             sequence=self.sequence,

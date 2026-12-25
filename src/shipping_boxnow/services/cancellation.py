@@ -505,11 +505,12 @@ class BoxNowCancellation:
         (``creation_attempted`` reads that it was there). A claim still
         inside the TTL is a creation in flight, which its phase 3 settles.
         """
-        locked.cancel_requested_at = timezone.now()
+        cancelled_at = timezone.now()
+        locked.cancel_requested_at = cancelled_at
         locked.parcel_state = BoxNowParcelState.CANCELED
         entry: dict[str, str] = {
             "reason": reason,
-            "cancelled_at": locked.cancel_requested_at.isoformat(),
+            "cancelled_at": cancelled_at.isoformat(),
         }
         if note:
             entry["note"] = note

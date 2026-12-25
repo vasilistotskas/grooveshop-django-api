@@ -25,6 +25,8 @@ a new claim must fit in is a plain sum (``order.accounting.credit_allocation``).
 
 from __future__ import annotations
 
+from typing import Self
+
 from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -36,25 +38,37 @@ from order.models.refund_attempt import RefundAttemptStatus
 
 
 class CreditAllocationQuerySet(models.QuerySet["CreditAllocation"]):
-    def _live(self):
+    def _live(self) -> Self:
 
         return self.exclude(
             refund_attempt__status=RefundAttemptStatus.DECLINED
         ).exclude(decision__goods_returned=False)
 
-    def counting(self):
+    def counting(self) -> Self:
         """Rows that hold room on the receipt: those of a source that was
         not declined, and of a decision that the goods came back. The
         ``points`` part of a row is no room (:meth:`holding`)."""
         return self.filter(amount__gt=0)._live()
 
-    def holding(self):
+    def holding(self) -> Self:
         """Rows that hold their line's value: :meth:`counting`, plus the
         rows of a refund by lines that are only points (a discount the
         receipt never held, so no room, but value the line has had back)."""
         return self.filter(
             models.Q(amount__gt=0) | models.Q(points__gt=0)
         )._live()
+
+
+class CreditAllocationManager(
+    models.Manager["CreditAllocation", CreditAllocationQuerySet]
+):
+    _queryset_class = CreditAllocationQuerySet
+
+    def counting(self) -> CreditAllocationQuerySet:
+        return self.get_queryset().counting()
+
+    def holding(self) -> CreditAllocationQuerySet:
+        return self.get_queryset().holding()
 
 
 class CreditAllocation(models.Model):
@@ -246,7 +260,7 @@ class CreditAllocation(models.Model):
         ),
     )
 
-    objects = CreditAllocationQuerySet.as_manager()
+    objects: CreditAllocationManager = CreditAllocationManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Credit allocation")

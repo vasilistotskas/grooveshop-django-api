@@ -47,6 +47,9 @@ class GiftCardCheckThrottle(UserOrIpRateThrottle):
 
     scope = "gift_card_check"
     fail_closed = True
+    #: Set from ``rate`` by ``SimpleRateThrottle.__init__``.
+    num_requests: int
+    duration: int
 
     def cost(self) -> int:
         """What this request takes from the budget."""

@@ -109,6 +109,11 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     objects: PayWayManager = PayWayManager()
 
+    #: Translated fields, in the current language.
+    description: str
+    instructions: str
+    confirmation_note: str
+
     class Meta(TypedModelMeta):
         verbose_name = _("Pay Way")
         verbose_name_plural = _("Pay Ways")

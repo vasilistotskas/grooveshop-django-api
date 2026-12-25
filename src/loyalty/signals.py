@@ -303,7 +303,7 @@ def dispatch_tier_changed(
         # loyalty_tier_id FK descriptor types the value as ``object``; we
         # cast to ``int | None`` at the boundary so downstream lookups are
         # fully typed.
-        _old: int | None = int(old_id) if old_id is not None else None  # ty: ignore[invalid-argument-type]
+        _old: int | None = int(old_id) if old_id is not None else None
         _new: int | None = int(new_id) if new_id is not None else None
         old_level: int = tier_map.get(_old, -1) if _old is not None else -1
         new_level: int = tier_map.get(_new, -1) if _new is not None else -1

@@ -54,8 +54,7 @@ class CartQuerySet(OptimizedQuerySet):
             return super(CartQuerySet, self.filter(pk__in=locked)).delete()
 
     # As Django's own: never called from a template, nor on the manager.
-    delete.alters_data = True
-    delete.queryset_only = True
+    vars(delete).update(alters_data=True, queryset_only=True)
 
     def active(self) -> Self:
         return self.filter(last_activity__gte=abandoned_cutoff()).exclude(

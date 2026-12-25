@@ -13,6 +13,8 @@ is three filters over the same rows.
 
 from __future__ import annotations
 
+from typing import Self
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
@@ -84,17 +86,30 @@ class TenantQuerySet(models.QuerySet):
     #: ``Tenant.is_suspended`` is the same rule read off one row.
     _ACTIVE = models.Q(is_active=True, suspended_at__isnull=True)
 
-    def stores(self) -> TenantQuerySet:
+    def stores(self) -> Self:
         """Every store, active or suspended: each row but the platform's."""
         return self.exclude(schema_name=get_public_schema_name())
 
-    def active(self) -> TenantQuerySet:
+    def active(self) -> Self:
         """The stores that are neither suspended nor switched off."""
         return self.stores().filter(self._ACTIVE)
 
-    def unavailable(self) -> TenantQuerySet:
+    def unavailable(self) -> Self:
         """The stores ``active`` leaves out: suspended or switched off."""
         return self.stores().exclude(self._ACTIVE)
+
+
+class TenantManager(models.Manager["Tenant", TenantQuerySet]):
+    _queryset_class = TenantQuerySet
+
+    def stores(self) -> TenantQuerySet:
+        return self.get_queryset().stores()
+
+    def active(self) -> TenantQuerySet:
+        return self.get_queryset().active()
+
+    def unavailable(self) -> TenantQuerySet:
+        return self.get_queryset().unavailable()
 
 
 # A name made only of what ``str.strip()`` removes (every ``str.isspace()``
@@ -1341,7 +1356,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
 
     auto_create_schema = True
 
-    objects = TenantQuerySet.as_manager()
+    objects: TenantManager = TenantManager()
 
     def save(self, *args, **kwargs):
         """Bump ``cache_generation`` in the same UPDATE as the write.

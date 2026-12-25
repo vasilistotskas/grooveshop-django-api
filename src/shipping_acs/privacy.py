@@ -8,6 +8,7 @@ from datetime import datetime
 
 from django.db.models import Q, TextField
 from django.db.models.functions import Cast
+from simple_history.utils import get_history_manager_for_model
 
 from core.utils.json_paths import drop_paths
 from core.utils.redaction import redact
@@ -60,12 +61,13 @@ def erase_recipient_data(
             )
             scrubbed += 1
         if texts:
-            for row in AcsShipment.history.filter(id=shipment.pk):
+            history = get_history_manager_for_model(AcsShipment)
+            for row in history.filter(id=shipment.pk):
                 redacted = redact(row.cod_received_outside_acs_note, texts)
                 if redacted != row.cod_received_outside_acs_note:
-                    AcsShipment.history.filter(
-                        history_id=row.history_id
-                    ).update(cod_received_outside_acs_note=redacted)
+                    history.filter(history_id=row.history_id).update(
+                        cod_received_outside_acs_note=redacted
+                    )
 
     # A voucher number is the order's own, exact and unique; a name or
     # a phone is not (two customers can share one), so the content is

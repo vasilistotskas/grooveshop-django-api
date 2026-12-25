@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Σωστή παλιά τιμή με προσφορά σε όλη την παραγγελία και μετά από απόκρυψη
+  body: Αυτόματο ποσοστό σε όλη την παραγγελία, χωρίς όρους ή ανώτατο ποσό, φαίνεται στην τιμή κάθε προϊόντος. Η παλιά τιμή υπολογίζεται μόνο από όσο το προϊόν ήταν σε πώληση. Αν έλειπε 30 ημέρες ή περισσότερες, η έκπτωση ξεκινά χωρίς παλιά τιμή.
+en:
+  title: The right old price with an order-wide promotion and after a product was hidden
+  body: An automatic percentage off the whole order, with no conditions or maximum, now shows in every product's price. The old price counts only the time a product was on sale. If it was off sale for 30 days or more, its discount starts with no old price.

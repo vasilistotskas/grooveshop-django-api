@@ -12,7 +12,9 @@ Rules for the promotion branch (``covered_by_live_promotion``):
 * AUTOMATIC only — a code promotion advertises nothing until typed.
 * ``target_scope`` PRODUCTS or CATEGORIES (category scope includes the
   subtree, like ``engine.scope.matching_items``). ORDER-scope
-  promotions are cart-level and never mark a product.
+  promotions never mark a product: every product would be on offer. One
+  that lowers every unit price still moves what a product costs
+  (``price_reducing_promotions``).
 * Benefit PERCENTAGE, FIXED_AMOUNT, BXGY or FREE_GIFT; FREE_SHIPPING is
   a shipping perk, not a price offer.
 * Live (active, inside the window) and, through ``publicly_listable``,
@@ -54,16 +56,22 @@ from promotion.enum import (
 )
 from promotion.models import Promotion
 
+_PRODUCT_SCOPES = (TargetScope.PRODUCTS, TargetScope.CATEGORIES)
+
+
+def _live_automatic_promotions():
+    return (
+        Promotion.objects.live()
+        .publicly_listable()
+        .filter(trigger=PromotionTrigger.AUTOMATIC)
+    )
+
 
 def live_offer_promotions():
     """Promotions that can make a product count as on offer right now."""
     return (
-        Promotion.objects.live()
-        .publicly_listable()
-        .filter(
-            trigger=PromotionTrigger.AUTOMATIC,
-            target_scope__in=(TargetScope.PRODUCTS, TargetScope.CATEGORIES),
-        )
+        _live_automatic_promotions()
+        .filter(target_scope__in=_PRODUCT_SCOPES)
         .exclude(benefit_type=BenefitType.FREE_SHIPPING)
     )
 
@@ -71,15 +79,28 @@ def live_offer_promotions():
 def price_reducing_promotions():
     """Promotions that lower a product's unit price whatever the cart holds.
 
-    The subset of ``live_offer_promotions`` that is a price reduction in
-    itself: a percentage or fixed amount off, with no minimum quantity,
-    no minimum subtotal, no first-order restriction and no per-customer
-    limit. A conditional promotion (and a buy-X-get-Y or gift) is a deal
-    on a basket, not a price the product is offered at, so it neither
-    moves the price a listing shows nor is a reduction to announce.
+    A percentage or fixed amount off products or categories, or a
+    percentage off the whole order, with no minimum quantity, no minimum
+    subtotal, no first-order restriction and no per-customer limit. A
+    conditional promotion (and a buy-X-get-Y or gift) is a deal on a
+    basket, not a price the product is offered at, so it neither moves the
+    price a listing shows nor is a reduction to announce.
+
+    A fixed amount off the order, or a percentage of it with a ceiling, is
+    given once however many products the order holds, so no product's price
+    may promise it.
     """
-    return live_offer_promotions().filter(
-        benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
+    no_ceiling = Q(max_discount_amount__isnull=True) | Q(max_discount_amount=0)
+    return _live_automatic_promotions().filter(
+        Q(
+            target_scope__in=_PRODUCT_SCOPES,
+            benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
+        )
+        | Q(
+            no_ceiling,
+            target_scope=TargetScope.ORDER,
+            benefit_type=BenefitType.PERCENTAGE,
+        ),
         min_quantity__isnull=True,
         min_subtotal__isnull=True,
         first_order_only=False,
@@ -194,6 +215,15 @@ def offer_kind_expression(prefix: str = "") -> Case:
         default=Value(None),
         output_field=CharField(null=True),
     )
+
+
+def any_order_wide(promotion_ids: Iterable[int]) -> bool:
+    """Whether one of the promotions covers the whole order, so a change to
+    it can move the price of every product. Like ``scope_product_ids`` it
+    ignores the conditions and liveness, which may be mid-edit."""
+    return Promotion.objects.filter(
+        pk__in=list(promotion_ids), target_scope=TargetScope.ORDER
+    ).exists()
 
 
 def scope_product_ids(promotion_ids: Iterable[int]) -> set[int]:

@@ -210,7 +210,12 @@ class TestProductSave:
 
         fresh = Product.objects.get(pk=product.pk)
         assert fresh.effective_price == Decimal("106.00")
-        assert len(spells_of(product)) == 2
+        assert [(s.price.amount, s.on_sale) for s in spells_of(product)] == [
+            (Decimal("124.00"), True),
+            (Decimal("124.00"), False),
+            (Decimal("106.00"), False),
+            (Decimal("106.00"), True),
+        ]
 
     def test_there_is_one_current_spell_per_product(self, clock, vat, category):
         product = make_product(vat, category)
@@ -513,7 +518,10 @@ class TestPromotions:
                 "get_quantity": 1,
             },
             {"trigger": PromotionTrigger.CODE},
-            {"target_scope": TargetScope.ORDER},
+            {
+                "target_scope": TargetScope.ORDER,
+                "benefit_type": BenefitType.FIXED_AMOUNT,
+            },
         ],
     )
     def test_a_conditional_promotion_is_not_a_price_reduction(

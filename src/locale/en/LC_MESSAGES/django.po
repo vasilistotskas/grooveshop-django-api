@@ -5502,8 +5502,8 @@ msgstr "EFFECTS OF WITHDRAWAL"
 msgid "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 msgstr "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 
-msgid "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
-msgstr "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
+msgid "EU Omnibus reference: the lowest gross price of the 30 days on sale before the current reduction started, frozen at its start. Empty when no reduction may be announced."
+msgstr "EU Omnibus reference: the lowest gross price of the 30 days on sale before the current reduction started, frozen at its start. Empty when no reduction may be announced."
 
 msgid "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
 msgstr "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
@@ -11419,6 +11419,9 @@ msgstr "On a home delivery that applies to the whole country, the regions of tha
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "On pickup list %(no)s"
+
+msgid "On sale"
+msgstr "On sale"
 
 msgid "One"
 msgstr "One"
@@ -21314,6 +21317,9 @@ msgstr "Whether applying this code to the cart as it stands would succeed. False
 
 msgid "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 msgstr "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
+
+msgid "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
+msgstr "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
 
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Whether subscription to this topic requires email confirmation"

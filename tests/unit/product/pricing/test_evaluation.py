@@ -26,16 +26,21 @@ def day(offset: int) -> datetime:
     return NOW + timedelta(days=offset)
 
 
-def spell(price: str, start: int, end: int | None = None) -> PriceSpell:
+def spell(
+    price: str, start: int, end: int | None = None, *, on_sale: bool = True
+) -> PriceSpell:
     return PriceSpell(
-        Decimal(price), day(start), None if end is None else day(end)
+        Decimal(price), day(start), None if end is None else day(end), on_sale
     )
+
+
+def hidden(price: str, start: int, end: int | None = None) -> PriceSpell:
+    return spell(price, start, end, on_sale=False)
 
 
 def evaluate(spells, *, now=NOW, is_reduction=True, episode=None):
     return evaluate_reduction(
         spells=spells,
-        first_offered_at=spells[0].valid_from,
         is_reduction=is_reduction,
         episode=episode,
         now=now,
@@ -247,6 +252,163 @@ class TestInterruption:
         # The 80 of five days ago is inside the window, so 80 is not a
         # reduction from it.
         assert evaluate(spells, now=day(10), episode=None) is None
+
+
+class TestOffSale:
+    """The spells of a product that was hidden or deleted for a while."""
+
+    def test_a_price_nobody_was_offered_is_not_the_reference(self):
+        spells = [spell("12.40", -70, -10), hidden("24.80", -10, 0)]
+
+        episode = evaluate([*spells, spell("9.92", 0)])
+
+        assert episode == ReductionEpisode(NOW, Decimal("12.40"))
+
+    def test_a_lower_price_nobody_was_offered_does_not_count_either(self):
+        spells = [spell("100", -70, -10), hidden("50", -10, 0), spell("80", 0)]
+
+        assert evaluate(spells) == ReductionEpisode(NOW, Decimal(100))
+
+    def test_the_30_days_are_counted_over_the_time_on_sale(self):
+        # 25 days on sale since the 90: the 30 reach back into it, though
+        # it ended 35 days ago.
+        spells = [
+            spell("90", -90, -35),
+            spell("100", -35, -10),
+            hidden("100", -10, 0),
+            spell("80", 0),
+        ]
+
+        assert evaluate(spells) == ReductionEpisode(NOW, Decimal(90))
+
+    def test_a_price_before_the_30_days_on_sale_is_ignored(self):
+        spells = [
+            spell("90", -90, -40),
+            spell("100", -40, -10),
+            hidden("100", -10, 0),
+            spell("80", 0),
+        ]
+
+        assert evaluate(spells) == ReductionEpisode(NOW, Decimal(100))
+
+    @pytest.mark.parametrize(
+        ("days_off", "prior"), [(29, Decimal(100)), (30, None), (400, None)]
+    )
+    def test_nothing_is_announced_after_30_days_off_sale(self, days_off, prior):
+        spells = [
+            spell("100", -500, -days_off),
+            hidden("200", -days_off, 0),
+            spell("80", 0),
+        ]
+
+        assert evaluate(spells) == ReductionEpisode(NOW, prior)
+
+    @pytest.mark.parametrize(
+        ("days_on", "prior"), [(9, None), (10, Decimal(100))]
+    )
+    def test_less_than_30_days_on_sale_in_all_announces_nothing(
+        self, days_on, prior
+    ):
+        spells = [
+            spell("100", -60, -40),
+            hidden("100", -40, -days_on),
+            spell("100", -days_on, 0),
+            spell("80", 0),
+        ]
+
+        assert evaluate(spells) == ReductionEpisode(NOW, prior)
+
+    def test_a_product_never_offered_announces_nothing(self):
+        spells = [hidden("100", -60, 0), spell("80", 0)]
+
+        assert evaluate(spells) == ReductionEpisode(NOW, None)
+
+    def test_no_reduction_starts_off_sale(self):
+        spells = [spell("100", -90, -5), hidden("100", -5, 0), hidden("80", 0)]
+
+        assert evaluate(spells) is None
+
+
+class TestReductionOverTimeOffSale:
+    episode = ReductionEpisode(day(-50), Decimal(100))
+    before = (spell("100", -90, -50),)
+
+    def test_a_short_break_at_the_same_price_keeps_it(self):
+        spells = [
+            *self.before,
+            spell("80", -50, -5),
+            hidden("80", -5, 0),
+            spell("80", 0),
+        ]
+
+        assert evaluate(spells, episode=self.episode) == self.episode
+
+    def test_it_waits_for_the_return_while_off_sale(self):
+        spells = [*self.before, spell("80", -50, -5), hidden("80", -5)]
+
+        assert evaluate(spells, episode=self.episode) == self.episode
+
+    @pytest.mark.parametrize("days_off", [30, 45])
+    def test_30_days_off_sale_end_it(self, days_off):
+        off = [
+            *self.before,
+            spell("80", -50, -days_off),
+            hidden("80", -days_off, -10),
+            hidden("85", -10),
+        ]
+        back = [*off[:-1], hidden("85", -10, 0), spell("80", 0)]
+
+        assert evaluate(off, episode=self.episode) is None
+        assert evaluate(back, episode=self.episode) == ReductionEpisode(
+            NOW, None
+        )
+
+    def test_a_lower_price_after_a_break_is_a_new_reduction(self):
+        spells = [
+            *self.before,
+            spell("80", -50, -5),
+            hidden("80", -5, 0),
+            spell("60", 0),
+        ]
+
+        assert evaluate(spells, episode=self.episode) == ReductionEpisode(
+            NOW, Decimal(80)
+        )
+
+    def test_a_cut_made_off_sale_is_a_lower_price_after_a_break_too(self):
+        # The save that hides the product cuts its price: shoppers saw 80,
+        # then 60.
+        spells = [
+            *self.before,
+            spell("80", -50, -5),
+            hidden("60", -5, 0),
+            spell("60", 0),
+        ]
+
+        assert evaluate(spells, episode=self.episode) == ReductionEpisode(
+            NOW, Decimal(80)
+        )
+
+    def test_a_higher_price_after_a_break_ends_it(self):
+        spells = [
+            *self.before,
+            spell("80", -50, -5),
+            hidden("80", -5, 0),
+            spell("90", 0),
+        ]
+
+        assert evaluate(spells, episode=self.episode) is None
+
+    def test_a_drop_after_a_break_that_ended_keeps_the_60_days(self):
+        spells = [
+            *self.before,
+            spell("80", -50, -20),
+            hidden("80", -20, -15),
+            spell("80", -15, 0),
+            spell("60", 0),
+        ]
+
+        assert evaluate(spells, episode=self.episode) == self.episode
 
 
 class TestAnnouncedPercent:

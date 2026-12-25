@@ -485,7 +485,9 @@ class ProductViewSet(BaseModelViewSet):
 
         payload = {
             "currency": settings.DEFAULT_CURRENCY,
-            "spells": product.price_spells.order_by("valid_from"),
+            "spells": product.price_spells.filter(on_sale=True).order_by(
+                "valid_from"
+            ),
         }
         response_serializer_class = self.get_response_serializer()
         response_serializer = response_serializer_class(

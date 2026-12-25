@@ -4,11 +4,13 @@ The one writer of ``ProductPriceSpell`` and of the columns derived from
 it (``Product.effective_price``, ``prior_price``, ``reduction_started_at``).
 Every path that can move a product's public price goes through here:
 
-* ``Product.save`` (price, markdown, VAT) — ``plan_for_save`` /
-  ``record_spells``, so the derived columns ride the same UPDATE;
+* ``Product.save`` (price, markdown, VAT, going on or off sale) —
+  ``plan_for_save`` / ``record_spells``, so the derived columns ride the
+  same UPDATE;
 * a ``Vat`` rate change — ``product.tasks.sync_price_records``;
 * an unconditional automatic promotion starting, ending or being edited —
-  ``promotion.offer_sync.refresh_products``;
+  ``promotion.offer_sync.refresh_products``, and ``refresh_catalogue`` for
+  one on the whole order;
 * the nightly ``product.tasks.reevaluate_price_episodes`` sweep, which
   repairs anything those missed (the promotions toggle, a release that
   saved products before this code ran).
@@ -28,17 +30,12 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Min, Q
 from django.utils import timezone
 from djmoney.money import Money
 
 from core.cache.invalidation import mark_surface_stale
 from product.models.price_spell import ProductPriceSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
-from product.pricing.constants import (
-    PROGRESSIVE_REDUCTION_WINDOW,
-    REFERENCE_WINDOW,
-)
 from product.pricing.evaluation import (
     PriceSpell,
     ReductionEpisode,
@@ -57,10 +54,6 @@ PRICE_FIELDS = frozenset(
     {"price", "price_currency", "discount_percent", "vat", "vat_id"}
 )
 
-#: How far back the spells reach that an evaluation reads: the 30 days a
-#: new reference looks at, and the 60 days a progressive chain lasts.
-_HISTORY_LOOKBACK = max(REFERENCE_WINDOW, PROGRESSIVE_REDUCTION_WINDOW)
-
 #: Products locked and rewritten per transaction by the bulk paths.
 #: Soft-deleted products are included: their records stay current, so
 #: restoring one needs no re-plan.
@@ -69,9 +62,9 @@ BATCH_SIZE = 500
 
 @dataclass(frozen=True, slots=True)
 class _History:
+    #: The whole record: 30 days on sale can lie any time back.
     spells: tuple[PriceSpell, ...]
     open_spell_id: int | None
-    first_offered_at: datetime | None
 
 
 @dataclass(slots=True)
@@ -83,10 +76,10 @@ class PricePlan:
     effective_price: Decimal
     prior_price: Decimal | None
     reduction_started_at: datetime | None
-    #: The current spell to close, when the price changed.
+    #: The current spell to close, when the price or being on sale changed.
     close_spell_id: int | None
-    #: The price of the spell to open; ``None`` when it did not change.
-    open_price: Decimal | None
+    #: The spell to open; ``None`` when neither did.
+    open_spell: PriceSpell | None
     #: The product's own price: with VAT and its markdown, no promotion.
     own_price: Decimal
     #: ``effective_price`` had the save changed no price field: the same
@@ -114,39 +107,29 @@ def touches_price(update_fields: Collection[str] | None) -> bool:
     return update_fields is None or not PRICE_FIELDS.isdisjoint(update_fields)
 
 
-def _load_histories(
-    product_ids: Collection[int], now: datetime
-) -> dict[int, _History]:
+def _load_histories(product_ids: Collection[int]) -> dict[int, _History]:
     if not product_ids:
         return {}
     rows = (
         ProductPriceSpell.objects.filter(product_id__in=product_ids)
-        .filter(
-            Q(valid_to__isnull=True) | Q(valid_to__gt=now - _HISTORY_LOOKBACK)
+        # A spell opened and closed at one moment sorts before the open one.
+        .order_by("product_id", "valid_from", "id")
+        .values(
+            "id", "product_id", "price", "valid_from", "valid_to", "on_sale"
         )
-        .order_by("product_id", "valid_from")
-        .values("id", "product_id", "price", "valid_from", "valid_to")
     )
     spells: dict[int, list[PriceSpell]] = {}
     open_ids: dict[int, int] = {}
     for row in rows:
         spells.setdefault(row["product_id"], []).append(
-            PriceSpell(row["price"], row["valid_from"], row["valid_to"])
+            PriceSpell(
+                row["price"], row["valid_from"], row["valid_to"], row["on_sale"]
+            )
         )
         if row["valid_to"] is None:
             open_ids[row["product_id"]] = row["id"]
-    firsts = dict(
-        ProductPriceSpell.objects.filter(product_id__in=product_ids)
-        .order_by()
-        .values_list("product_id")
-        .annotate(first=Min("valid_from"))
-    )
     return {
-        product_id: _History(
-            tuple(product_spells),
-            open_ids.get(product_id),
-            firsts.get(product_id),
-        )
+        product_id: _History(tuple(product_spells), open_ids.get(product_id))
         for product_id, product_spells in spells.items()
     }
 
@@ -180,20 +163,20 @@ def _plan(
     is_reduction = product.discount_percent > 0 or promotion_discount > 0
 
     spells = list(history.spells) if history else []
-    first_offered_at = (
-        history.first_offered_at
-        if history and history.first_offered_at
-        else now
-    )
     had_history = bool(spells)
     close_spell_id: int | None = None
-    open_price: Decimal | None = None
-    if not spells or spells[-1].price != effective:
+    open_spell: PriceSpell | None = None
+    on_sale = product.is_purchasable
+    if (
+        not spells
+        or spells[-1].price != effective
+        or spells[-1].on_sale != on_sale
+    ):
         if spells:
             spells[-1] = replace(spells[-1], valid_to=now)
             close_spell_id = history.open_spell_id if history else None
-        spells.append(PriceSpell(effective, now, None))
-        open_price = effective
+        open_spell = PriceSpell(effective, now, None, on_sale)
+        spells.append(open_spell)
 
     # A product with no spells yet is new to the records, so whatever
     # episode its columns carry is not its own (a duplicated product
@@ -205,7 +188,6 @@ def _plan(
     )
     verdict = evaluate_reduction(
         spells=spells,
-        first_offered_at=first_offered_at,
         is_reduction=is_reduction,
         episode=episode,
         now=now,
@@ -217,7 +199,7 @@ def _plan(
         prior_price=verdict.prior_price if verdict else None,
         reduction_started_at=verdict.started_at if verdict else None,
         close_spell_id=close_spell_id,
-        open_price=open_price,
+        open_spell=open_spell,
         own_price=product.final_price.amount,
     )
 
@@ -270,10 +252,12 @@ def plan_for_save(
     history = None
     subject = product
     if product.pk is not None:
-        history = _load_histories([product.pk], now).get(product.pk)
+        history = _load_histories([product.pk]).get(product.pk)
         if update_fields is not None and stored is not None:
             subject = copy.copy(stored)
-            for name in PRICE_FIELDS.intersection(update_fields):
+            for name in (PRICE_FIELDS | news.SALE_FIELDS).intersection(
+                update_fields
+            ):
                 if name != "vat":
                     setattr(subject, name, getattr(product, name))
             if "vat" in update_fields:
@@ -292,20 +276,23 @@ def plan_for_save(
 
 def record_spells(plans: Iterable[PricePlan]) -> None:
     """Close the spells that ended and open the ones that began."""
-    plans = [plan for plan in plans if plan.open_price is not None]
-    if not plans:
+    opened = [
+        (plan, plan.open_spell) for plan in plans if plan.open_spell is not None
+    ]
+    if not opened:
         return
-    now = plans[0].now
-    close_ids = [p.close_spell_id for p in plans if p.close_spell_id]
+    now = opened[0][0].now
+    close_ids = [p.close_spell_id for p, _spell in opened if p.close_spell_id]
     if close_ids:
         ProductPriceSpell.objects.filter(pk__in=close_ids).update(valid_to=now)
     ProductPriceSpell.objects.bulk_create(
         ProductPriceSpell(
             product_id=plan.product.pk,
-            price=Money(plan.open_price, settings.DEFAULT_CURRENCY),
+            price=Money(spell.price, settings.DEFAULT_CURRENCY),
             valid_from=now,
+            on_sale=spell.on_sale,
         )
-        for plan in plans
+        for plan, spell in opened
     )
 
 
@@ -358,7 +345,8 @@ def sync_product_prices(
     """Bring spells and derived columns in line with the live prices.
 
     For every given product: record a spell when its effective price
-    differs from the current one, and re-evaluate its reduction episode.
+    or its being on sale differs from the current one, and re-evaluate its
+    reduction episode.
     Idempotent — a product already in line is left untouched. Returns the
     ids of the products whose records changed.
     """
@@ -375,7 +363,7 @@ def sync_product_prices(
                 .filter(pk__in=chunk)
                 .order_by("pk")
             )
-            histories = _load_histories([p.pk for p in products], now)
+            histories = _load_histories([p.pk for p in products])
             plans = [
                 _plan(product, histories.get(product.pk), promotions, now)
                 for product in products
@@ -383,7 +371,7 @@ def sync_product_prices(
             touched = [
                 plan
                 for plan in plans
-                if plan.open_price is not None or plan.derived_changed
+                if plan.open_spell is not None or plan.derived_changed
             ]
             record_spells(plans)
             stale = [plan for plan in touched if plan.derived_changed]

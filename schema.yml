@@ -54755,8 +54755,9 @@ components:
     ProductPriceHistory:
       type: object
       description: |-
-        Payload for ``GET /product/{id}/price-history``: every spell,
-        oldest first, so a client filters its own ranges.
+        Payload for ``GET /product/{id}/price-history``: every spell the
+        product was on sale, oldest first, so a client filters its own ranges.
+        Time off sale is a gap between two spells.
       properties:
         currency:
           type: string

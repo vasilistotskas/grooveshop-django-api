@@ -1,0 +1,479 @@
+
+
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Ανοιξιάτικες προσφορές</title>
+    <style>
+        /* Reset and Base Styles */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            line-height: 1.6;
+            color: #333333;
+            background-color: #f5f5f5;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+
+        /* Container */
+        .email-wrapper {
+            width: 100%;
+            background-color: #f5f5f5;
+            padding: 20px 0;
+        }
+
+        .email-container {
+            max-width: 600px;
+            margin: 0 auto;
+            background-color: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Header */
+        .email-header {
+            background: #97b7ff;
+            padding: 32px 24px;
+            text-align: center;
+        }
+
+        .email-logo {
+            max-width: 250px;
+            height: auto;
+            display: inline-block;
+        }
+
+        /* Body */
+        .email-body {
+            padding: 32px 24px;
+        }
+
+        .email-body h1 {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1f2937;
+            margin-bottom: 16px;
+            line-height: 1.2;
+        }
+
+        .email-body h2 {
+            font-size: 22px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-top: 24px;
+            margin-bottom: 12px;
+        }
+
+        .email-body h3 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #1f2937;
+            margin-top: 20px;
+            margin-bottom: 10px;
+        }
+
+        .email-body p {
+            font-size: 16px;
+            color: #6b7280;
+            margin-bottom: 16px;
+            line-height: 1.6;
+        }
+
+        /* A one-time code the customer types: its size is inline, for
+           clients that drop this block, its colour here, so the dark rule
+           below can change it */
+        .email-body .email-code {
+            color: #1f2937;
+        }
+
+        /* Cards */
+        .email-card {
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        /* Buttons */
+        .email-button {
+            display: inline-block;
+            padding: 14px 28px;
+            background-color: #2563eb;
+            color: #ffffff !important;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 16px;
+            text-align: center;
+            transition: background-color 0.2s ease;
+            margin: 16px 0;
+        }
+
+        .email-button:hover {
+            background-color: #1e40af;
+        }
+
+        .email-button-secondary {
+            background-color: #10b981;
+            color: #171717 !important;
+        }
+
+        .email-button-secondary:hover {
+            background-color: #059669;
+        }
+
+        /* Tables */
+        .email-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        .email-table th {
+            background-color: #f9fafb;
+            color: #1f2937;
+            font-weight: 600;
+            padding: 12px;
+            text-align: left;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .email-table td {
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            color: #6b7280;
+        }
+
+        .email-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* Footer */
+        .email-footer {
+            background-color: #f9fafb;
+            padding: 24px;
+            text-align: center;
+            border-top: 1px solid #e5e7eb;
+        }
+
+        .email-footer p {
+            font-size: 14px;
+            color: #6b7280;
+            margin-bottom: 8px;
+        }
+
+        .email-footer a {
+            color: #2563eb;
+            text-decoration: none;
+        }
+
+        .email-footer a:hover {
+            text-decoration: underline;
+        }
+
+        .social-links {
+            margin: 16px 0;
+        }
+
+        .social-links a {
+            display: inline-block;
+            margin: 0 8px;
+            color: #6b7280;
+            text-decoration: none;
+        }
+
+        /* Utility Classes */
+        .text-center {
+            text-align: center;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-bold {
+            font-weight: 600;
+        }
+
+        .text-muted {
+            color: #6b7280;
+        }
+
+        .mt-1 { margin-top: 8px; }
+        .mt-2 { margin-top: 16px; }
+        .mt-3 { margin-top: 24px; }
+        .mb-1 { margin-bottom: 8px; }
+        .mb-2 { margin-bottom: 16px; }
+        .mb-3 { margin-bottom: 24px; }
+
+        /* Responsive Design */
+        @media only screen and (max-width: 600px) {
+            .email-container {
+                border-radius: 0;
+                margin: 0;
+            }
+
+            .email-header {
+                padding: 24px 16px;
+            }
+
+            .email-body {
+                padding: 24px 16px;
+            }
+
+            .email-body h1 {
+                font-size: 24px;
+            }
+
+            .email-body h2 {
+                font-size: 20px;
+            }
+
+            .email-body h3 {
+                font-size: 16px;
+            }
+
+            .email-button {
+                display: block;
+                width: 100%;
+                padding: 12px 20px;
+            }
+
+            .email-table {
+                font-size: 14px;
+            }
+
+            .email-table th,
+            .email-table td {
+                padding: 8px;
+            }
+
+            .email-footer {
+                padding: 20px 16px;
+            }
+        }
+
+        /* Dark Mode Support */
+        @media (prefers-color-scheme: dark) {
+            body {
+                background-color: #1f2937;
+            }
+
+            .email-wrapper {
+                background-color: #1f2937;
+            }
+
+            .email-container {
+                background-color: #111827;
+            }
+
+            .email-body h1,
+            .email-body h2,
+            .email-body h3 {
+                color: #f9fafb;
+            }
+
+            .email-body p {
+                color: #d1d5db;
+            }
+
+            .email-body li {
+                color: #d1d5db;
+            }
+
+            .email-body .email-code {
+                color: #f9fafb;
+            }
+
+            .email-card {
+                background-color: #1f2937;
+                border-color: #374151;
+                /* Text that is not in a <p> — the operator-authored
+                   payment instructions render inside a plain <div> —
+                   inherits the light-mode body colour and vanishes
+                   into this background. Colour the card itself so
+                   every descendant reads. */
+                color: #d1d5db;
+            }
+
+            .email-table th {
+                background-color: #1f2937;
+                color: #f9fafb;
+                border-color: #374151;
+            }
+
+            .email-table td {
+                color: #d1d5db;
+                border-color: #374151;
+            }
+
+            .email-footer {
+                background-color: #1f2937;
+                border-color: #374151;
+            }
+
+            .email-footer p {
+                color: #d1d5db;
+            }
+
+            .email-footer a {
+                color: #5e8cf0;
+            }
+
+            .social-links a {
+                color: #d1d5db;
+            }
+        }
+    </style>
+    
+<style>
+    .campaign-body img { max-width: 100% !important; height: auto !important; }
+    .campaign-body a, .campaign-alt a, .campaign-coupon a, a.campaign-product { color: #2563eb; }
+    .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
+
+    /* Sizes are inline, for programs that drop this block; colours are here,
+       so that the dark rules below can change them. */
+    .campaign-alt, .campaign-grid td { color: #6b7280; }
+    .campaign-coupon { background-color: #f9fafb; border: 2px dashed #9ca3af; color: #4b5563; }
+    .campaign-coupon strong, .campaign-code { color: #1f2937; }
+    .campaign-line { background-color: #e5e7eb; }
+
+    /* The base layout colours paragraphs, lists and h1-h3 in dark mode; the
+       rest of a merchant's body and the product names need it too. */
+    @media (prefers-color-scheme: dark) {
+        .campaign-body { color: #d1d5db; }
+        .campaign-body h4, .campaign-body h5, .campaign-body h6 { color: #f9fafb; }
+        .campaign-body a, .campaign-alt a, .campaign-coupon a, a.campaign-product { color: #5e8cf0; }
+        .campaign-alt, .campaign-grid td { color: #d1d5db; }
+        .campaign-coupon { background-color: #1f2937; border-color: #6b7280; color: #d1d5db; }
+        .campaign-coupon strong, .campaign-code { color: #f9fafb; }
+        .campaign-line { background-color: #374151; }
+    }
+</style>
+
+</head>
+<body>
+    <div class="email-wrapper">
+        <div class="email-container">
+            <!-- Header with Logo -->
+            <div class="email-header">
+                
+                
+                <span class="email-logo" style="font-size: 22px; font-weight: 700; color: #333333;">Acme Gadgets</span>
+                
+            </div>
+
+            <!-- Main Content -->
+            <div class="email-body">
+                
+<div style="display: none; max-height: 0; overflow: hidden; opacity: 0; mso-hide: all;">Δείτε τι νέο υπάρχει.</div>
+<h2 style="margin: 24px 0 12px 0; font-size: 22px; line-height: 1.3; font-weight: 600;">Άνοιξη</h2>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+        <td align="center" class="campaign-alt" style="padding: 8px 0 16px 0; font-size: 14px;"><a href="https://shop.example/offers?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/tinymce/band.png/1104/552/contain/center/%23FFFFFF/0/85.jpeg" alt="Μια ταινία" width="552" style="display: block; width: 100%; max-width: 552px; height: auto; border: 0;"></a></td>
+    </tr>
+</table>
+<div class="campaign-body"><p>Γεια</p></div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tr><td style="padding: 16px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="campaign-line" height="1" style="height: 1px; font-size: 0; line-height: 0;">&nbsp;</td></tr></table></td></tr>
+</table>
+
+<table role="presentation" class="campaign-grid" width="100%" cellpadding="0" cellspacing="0" border="0">
+    
+    <tr>
+        
+        <td width="50%" valign="top" align="center" style="width: 50%; padding: 8px; font-size: 16px; line-height: 1.4;">
+            <a href="https://shop.example/products/700001/earbuds-700001?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/products/earbuds-700001.jpg/480/480/contain/center/%23FFFFFF/0/85.jpeg" alt="" width="240" style="display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto 8px auto; border: 0; border-radius: 6px; background-color: #ffffff;"></a>
+            <a href="https://shop.example/products/700001/earbuds-700001?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" class="campaign-product">Ακουστικά 700001</a><br>
+            <span style="text-decoration: line-through;">30,00 €</span> <strong>24,80 €</strong>
+        </td>
+        
+        <td width="50%" valign="top" align="center" style="width: 50%; padding: 8px; font-size: 16px; line-height: 1.4;">
+            <a href="https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/products/earbuds-700002.jpg/480/480/contain/center/%23FFFFFF/0/85.jpeg" alt="" width="240" style="display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto 8px auto; border: 0; border-radius: 6px; background-color: #ffffff;"></a>
+            <a href="https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" class="campaign-product">Ακουστικά 700002</a><br>
+            <strong>24,80 €</strong>
+        </td>
+        
+        
+    </tr>
+    
+    <tr>
+        
+        <td width="50%" valign="top" align="center" style="width: 50%; padding: 8px; font-size: 16px; line-height: 1.4;">
+            <a href="https://shop.example/products/700003/earbuds-700003?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/products/earbuds-700003.jpg/480/480/contain/center/%23FFFFFF/0/85.jpeg" alt="" width="240" style="display: block; width: 100%; max-width: 240px; height: auto; margin: 0 auto 8px auto; border: 0; border-radius: 6px; background-color: #ffffff;"></a>
+            <a href="https://shop.example/products/700003/earbuds-700003?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" class="campaign-product">Ακουστικά 700003</a><br>
+            <strong>24,80 €</strong>
+        </td>
+        
+        <td width="50%" style="width: 50%; padding: 8px;">&nbsp;</td>
+    </tr>
+    
+</table>
+
+<p class="text-muted" style="font-size: 12px;">Τιμές στις 14/03/2026.</p>
+
+<table role="presentation" class="email-table" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tbody>
+        
+        <tr>
+            <td style="width: 66px; vertical-align: middle;"><img src="https://assets.shop.example/media_stream-image/media/acme/uploads/products/earbuds-700002.jpg/128/128/contain/center/%23FFFFFF/0/85.jpeg" alt="" width="64" height="64" style="display: block; width: 64px; height: 64px; object-fit: contain; border-radius: 6px; background-color: #ffffff; border: 1px solid #e5e7eb;"></td>
+            <td style="vertical-align: middle;"><a href="https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" class="campaign-product">Ακουστικά 700002</a></td>
+            <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
+                
+                <strong>24,80 €</strong>
+            </td>
+        </tr>
+        
+    </tbody>
+</table>
+
+<p class="text-muted" style="font-size: 12px;">Τιμές στις 14/03/2026.</p>
+
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin: 16px 0;">
+    <tr>
+        <td align="center" class="campaign-coupon" style="padding: 20px; font-size: 16px; line-height: 1.5; border-radius: 8px;">
+            <strong>Ανοιξιάτικη</strong><br>
+            Κωδικός: <span class="campaign-code" style="font-size: 24px; font-weight: 700; letter-spacing: 2px;">SPRING10</span><br>
+            Ισχύει έως 31/12/2026.<br>
+            <span style="font-size: 14px;">Για παραγγελίες από 50,00 € · Μόνο για πρώτη παραγγελία.</span><br>
+            <a href="https://shop.example/offers?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" style="font-size: 14px;">Δείτε τους όρους της προσφοράς</a>
+        </td>
+    </tr>
+</table>
+
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 16px auto;">
+    <tr>
+        <td align="center" bgcolor="#2563eb" style="background-color: #2563eb; border-radius: 8px; mso-padding-alt: 14px 28px;"><a href="https://shop.example/offers?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" style="display: inline-block; padding: 14px 28px; color: #ffffff; font-size: 16px; font-weight: 600; text-decoration: none;">Στο κατάστημα</a></td>
+    </tr>
+</table>
+
+
+            </div>
+
+            <!-- Footer -->
+            <div class="email-footer">
+                
+<p class="text-muted" style="font-size: 12px;">Λαμβάνετε αυτό το email επειδή εγγραφήκατε στο θέμα Εβδομαδιαία νέα στο Acme Gadgets.</p>
+<p class="text-muted" style="font-size: 12px;"></p>
+
+<p><a href="mailto:owner@store.test">owner@store.test</a></p>
+
+<p><a href="https://shop.example/email/unsubscribe/eyJzY2hlbWEiOiJhY21lIiwiaCI6ImI2ODAyYzNlMTkyNTAzODk1NTQzMWMzYzI0YzRhYjBkZjE4YmNjYzU3N2U4OTVjOWQ0ZWMyMDdlZWJlZmY0NzgiLCJ0IjoibmV3c2xldHRlci5jYW1wYWlnbiJ9:1AbCdE:96giO6_ImaG-_tOhqpKUt6Ye9YdnG79OLSKoYdo0Jy0">Απεγγραφή</a></p>
+
+            </div>
+        </div>
+    </div>
+</body>
+</html>

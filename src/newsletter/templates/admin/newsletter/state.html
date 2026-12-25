@@ -1,4 +1,10 @@
 {% load i18n unfold %}
+{% if starts %}
+    <nav class="flex flex-wrap items-center gap-2 mb-4 text-sm" aria-label="{% trans 'Start from' %}">
+        <span class="font-semibold">{% trans "Start from" %}:</span>
+        {% for start in starts %}<a href="{{ start.url }}"{% if start.is_chosen %} aria-current="true"{% endif %} class="border border-base-200 px-3 py-1 rounded-default dark:border-base-700{% if start.is_chosen %} font-semibold{% endif %}">{{ start.title }}</a>{% endfor %}
+    </nav>
+{% endif %}
 {% if not_started %}
     {% trans "This campaign did not start" as not_started_title %}
     {% component "unfold/components/card.html" with title=not_started_title class="mb-4" %}

@@ -340,15 +340,26 @@
     
 <style>
     .campaign-body img { max-width: 100% !important; height: auto !important; }
-    .campaign-body a, a.campaign-product { color: #2563eb; }
+    .campaign-body a, .campaign-alt a, .campaign-coupon a, a.campaign-product { color: #2563eb; }
     .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
+
+    /* Sizes are inline, for programs that drop this block; colours are here,
+       so that the dark rules below can change them. */
+    .campaign-alt, .campaign-grid td { color: #6b7280; }
+    .campaign-coupon { background-color: #f9fafb; border: 2px dashed #9ca3af; color: #4b5563; }
+    .campaign-coupon strong, .campaign-code { color: #1f2937; }
+    .campaign-line { background-color: #e5e7eb; }
 
     /* The base layout colours paragraphs, lists and h1-h3 in dark mode; the
        rest of a merchant's body and the product names need it too. */
     @media (prefers-color-scheme: dark) {
         .campaign-body { color: #d1d5db; }
         .campaign-body h4, .campaign-body h5, .campaign-body h6 { color: #f9fafb; }
-        .campaign-body a, a.campaign-product { color: #5e8cf0; }
+        .campaign-body a, .campaign-alt a, .campaign-coupon a, a.campaign-product { color: #5e8cf0; }
+        .campaign-alt, .campaign-grid td { color: #d1d5db; }
+        .campaign-coupon { background-color: #1f2937; border-color: #6b7280; color: #d1d5db; }
+        .campaign-coupon strong, .campaign-code { color: #f9fafb; }
+        .campaign-line { background-color: #374151; }
     }
 </style>
 
@@ -370,8 +381,7 @@
 <div style="display: none; max-height: 0; overflow: hidden; opacity: 0; mso-hide: all;">Δείτε τι νέο υπάρχει.</div>
 <div class="campaign-body"><p>Δείτε τι νέο υπάρχει. <a href="https://shop.example/blog/12/news?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers" rel="noopener noreferrer">Blog</a> <a href="https://elsewhere.example/a?b=1" rel="noopener noreferrer">Elsewhere</a></p></div>
 
-
-<table role="presentation" class="email-table" cellpadding="0" cellspacing="0" border="0">
+<table role="presentation" class="email-table" width="100%" cellpadding="0" cellspacing="0" border="0">
     <tbody>
         
         <tr>
@@ -394,13 +404,14 @@
         
     </tbody>
 </table>
+
 <p class="text-muted" style="font-size: 12px;">Τιμές στις 14/03/2026.</p>
 
-
-
-<div class="text-center mt-3 mb-3">
-    <a href="https://shop.example/offers?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers" class="email-button">Shop</a>
-</div>
+<table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin: 16px auto;">
+    <tr>
+        <td align="center" bgcolor="#2563eb" style="background-color: #2563eb; border-radius: 8px; mso-padding-alt: 14px 28px;"><a href="https://shop.example/offers?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=41-spring-offers" style="display: inline-block; padding: 14px 28px; color: #ffffff; font-size: 16px; font-weight: 600; text-decoration: none;">Shop</a></td>
+    </tr>
+</table>
 
 
             </div>

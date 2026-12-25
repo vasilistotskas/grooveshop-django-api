@@ -1,0 +1,32 @@
+{% load i18n %}{% if block.per_row == 1 %}
+<table role="presentation" class="email-table" width="100%" cellpadding="0" cellspacing="0" border="0">
+    <tbody>
+        {% for product in block.products %}
+        <tr>
+            <td style="width: 66px; vertical-align: middle;">{% if product.image_url %}{% include "emails/base/_product_photo.html" with image_url=product.image_url only %}{% endif %}</td>
+            <td style="vertical-align: middle;"><a href="{{ product.url }}" class="campaign-product">{{ product.name }}</a></td>
+            <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
+                {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}</span><br>{% endif %}
+                <strong>{{ product.price }}</strong>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+<table role="presentation" class="campaign-grid" width="100%" cellpadding="0" cellspacing="0" border="0">
+    {% for row in block.rows %}
+    <tr>
+        {% for product in row %}
+        <td width="50%" valign="top" align="center" style="width: 50%; padding: 8px; font-size: 16px; line-height: 1.4;">
+            {% if product.image_url %}<a href="{{ product.url }}"><img src="{{ product.image_url }}" alt="" width="{{ block.photo_size }}" style="display: block; width: 100%; max-width: {{ block.photo_size }}px; height: auto; margin: 0 auto 8px auto; border: 0; border-radius: 6px; background-color: #ffffff;"></a>{% endif %}
+            <a href="{{ product.url }}" class="campaign-product">{{ product.name }}</a><br>
+            {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}</span> {% endif %}<strong>{{ product.price }}</strong>
+        </td>
+        {% endfor %}
+        {% if row|length == 1 %}<td width="50%" style="width: 50%; padding: 8px;">&nbsp;</td>{% endif %}
+    </tr>
+    {% endfor %}
+</table>
+{% endif %}
+<p class="text-muted" style="font-size: 12px;">{% blocktrans with date=block.prices_on|date:"DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}</p>

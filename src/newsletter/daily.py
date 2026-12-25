@@ -77,6 +77,15 @@ def waits_until(campaign: NewsletterCampaign, now: datetime) -> datetime | None:
     return due if due == goes_on_at(now) else None
 
 
+def last_batch_at(count: int, starts: datetime) -> datetime:
+    """When the last of *count* mails goes out, if they start at *starts* and
+    nothing else does: the same moment, or the 10:00 of a later day."""
+    later = days_for(count, starts) - bool(room(starts) or limit() is None)
+    if later <= 0:
+        return starts
+    return goes_on_at(starts) + timedelta(days=later - 1)
+
+
 def days_for(count: int, now: datetime) -> int:
     """On how many days *count* mails go out, when nothing else does."""
     allowed, left = limit(), room(now)

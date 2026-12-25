@@ -148,7 +148,6 @@ NOT_PERSONAL: dict[str, str] = {
         "newsletter.NewsletterCampaign",
         "newsletter.NewsletterCampaignTranslation",
         "newsletter.HistoricalNewsletterCampaign",
-        "newsletter.CampaignProduct",
         "allauth_idp_oidc.Client",
         "redirects.Redirect",
     ),

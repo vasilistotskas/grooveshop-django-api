@@ -24,7 +24,6 @@ from admin.displays import money
 from admin.export import ExportActionMixin
 from admin.filters import RelatedDropdownFilter
 from admin.responses import hx_redirect
-from core.cache.invalidation import mark_surface_stale
 from core.utils.codes import random_code
 from promotion.activation import activation_problems, problems_of
 from promotion.enum import BenefitType, TargetScope
@@ -34,6 +33,7 @@ from promotion.models import (
     PromotionCode,
     PromotionRedemption,
 )
+from promotion.offer_sync import announce_listing_change
 
 
 def _generate_code(prefix: str, length: int) -> str:
@@ -80,9 +80,9 @@ def _create_codes(
         created += PromotionCode.objects.filter(
             promotion=promotion, code__in=fresh
         ).count()
-    # ``bulk_create`` sends no signal, and the offers listing prints one
-    # of the promotion's codes.
-    mark_surface_stale("promotions")
+    # ``bulk_create`` sends no signal, and the offers listing and a page's
+    # button print one of the promotion's codes.
+    announce_listing_change([promotion.pk])
     return created
 
 

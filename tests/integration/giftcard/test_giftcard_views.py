@@ -31,6 +31,7 @@ from order.payments.payment_binding import PaymentPurpose
 from order.payments.stripe_provider import StripePaymentProvider
 from order.payments.viva_provider import VivaWalletPaymentProvider
 from tenant.models import Tenant
+from tests.utils.legal import shown_legal_documents
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -152,13 +153,14 @@ class TestCheck:
         assert response.status_code == 404
 
 
-def _purchase_body(**overrides):
+def _purchase_body(language="en", **overrides):
     body = {
         "amount": "25.00",
         "recipient_email": "friend@example.com",
         "recipient_name": "Friend",
         "sender_name": "Me",
         "message": "Enjoy",
+        "legal_documents": shown_legal_documents(language),
     }
     body.update(overrides)
     return body

@@ -399,7 +399,7 @@ class TestAFileThatWouldFillTheMemory:
             for _row in table.rows:
                 pass
 
-        assert first == (2, ["mug", 5])
+        assert first == reading.Line(2, ["mug", 5])
         assert held() < 3
 
     def test_two_links_in_each_row_are_no_reason_to_refuse(
@@ -432,10 +432,12 @@ class TestAFileThatWouldFillTheMemory:
         assert held() < 3
 
     def test_long_texts_are_checked_fewer_at_a_time(self):
-        rows = [(number, ["mug", "a" * 900_000]) for number in range(7)]
+        rows = [
+            reading.Line(number, ["mug", "a" * 900_000]) for number in range(7)
+        ]
 
         assert [
-            [number for number, _row in chunk]
+            [line.number for line in chunk]
             for chunk in imports._chunks(iter(rows))
         ] == [[0, 1, 2], [3, 4, 5], [6]]
 

@@ -14,7 +14,6 @@ from django.utils.translation import gettext_lazy as _
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanSwitchWidget
 
 from core.utils.i18n import store_language
-from product.catalogue import cells
 from product.catalogue.woocommerce.gathered import CLASS, UNTAXED
 from product.models.catalogue_import import CatalogueImport
 from vat.models import Vat
@@ -85,7 +84,7 @@ class CatalogueQuestionsForm(forms.Form):
         else:
             del self.fields["brand_attribute"]
         rates = [
-            (str(rate), f"{number_format(cells.NUMBER.write(rate))}%")
+            (str(rate), f"{number_format(rate.normalize() + 0)}%")
             for rate in Vat.objects.order_by("-value")
             .values_list("value", flat=True)
             .distinct()

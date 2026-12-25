@@ -74,7 +74,16 @@ CHILD = {"Type": "variation", "Parent": "id:1", "Name": "Tee - S"}
 class TestARealFile:
     @pytest.fixture
     def this(self, owner, sites) -> CatalogueImport:
-        sites.there = _Everywhere()
+        addresses = {
+            url
+            for row in table_of(exported("el"))
+            for url in row["Εικόνες"].split(", ")
+            if url
+        }
+        sites.there = {
+            url: picture(size=10 + place)
+            for place, url in enumerate(sorted(addresses))
+        }
         return answered(owner, exported("el"))
 
     def test_what_becomes_of_each_row(self, this):
@@ -248,13 +257,6 @@ class TestARealFile:
 
     def test_no_row_has_a_column_too_many(self, this):
         assert len(table_of(exported("el"))) == this.rows_total + 2
-
-
-class _Everywhere(dict):
-    """A picture at every address, another one at each."""
-
-    def get(self, key: Any, _default: Any = None, /) -> bytes:
-        return picture(size=10 + sum(str(key).encode()) % 997)
 
 
 class TestTheQuestions:

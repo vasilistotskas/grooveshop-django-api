@@ -1,4 +1,4 @@
-{% load i18n unfold %}
+{% load end_dates i18n unfold %}
 {% comment %}
 How far a catalogue job is, and its download (``CatalogueJobAdmin``). While the
 job runs the card asks for itself again; one that ended does not.
@@ -12,7 +12,7 @@ job runs the card asks for itself again; one that ended does not.
             {% component "unfold/components/text.html" with class="mt-4" %}{% trans "You can leave this page. An email tells you when the file is ready." %}{% endcomponent %}
         {% elif job.is_downloadable %}
             {% component "unfold/components/text.html" with class="mb-4" %}
-                {% blocktrans count counter=job.done with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}
+                {% blocktrans count counter=job.done with until=job.expires_at|last_day|date:"SHORT_DATE_FORMAT" trimmed %}
                     {{ counter }} product. You can download the file until {{ until }}.
                 {% plural %}
                     {{ counter }} products. You can download the file until {{ until }}.

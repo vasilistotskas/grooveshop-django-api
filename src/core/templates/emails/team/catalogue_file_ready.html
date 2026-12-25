@@ -1,11 +1,11 @@
 {% extends "emails/base/email_base.html" %}
-{% load i18n %}
+{% load end_dates i18n %}
 
 {% block email_title %}{% trans "Your catalogue file is ready" %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
 <h1>{% trans "Your catalogue file is ready" %}</h1>
-<p>{% blocktrans count counter=products with until=expires_at|date:"SHORT_DATE_FORMAT" trimmed %}The file has {{ counter }} product. You can download it from the admin until {{ until }}.{% plural %}The file has {{ counter }} products. You can download it from the admin until {{ until }}.{% endblocktrans %}</p>
+<p>{% blocktrans count counter=products with until=expires_at|last_day|date:"SHORT_DATE_FORMAT" trimmed %}The file has {{ counter }} product. You can download it from the admin until {{ until }}.{% plural %}The file has {{ counter }} products. You can download it from the admin until {{ until }}.{% endblocktrans %}</p>
 
 <div class="text-center mt-3 mb-3">
     <a href="{{ admin_url }}" class="email-button">{% trans "Open the file's page" %}</a>

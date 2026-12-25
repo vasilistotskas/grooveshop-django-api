@@ -1,5 +1,5 @@
 {% extends "emails/base/email_base.html" %}
-{% load i18n %}
+{% load end_dates i18n %}
 
 {% block email_title %}{% trans "You received a gift card!" %} - {{ SITE_NAME }}{% endblock %}
 
@@ -26,7 +26,7 @@
     <p style="font-size: 32px; font-weight: bold; letter-spacing: 2px; margin: 16px 0;">{{ card.code }}</p>
     <p><strong>{% trans "Value" %}:</strong> {{ balance }}</p>
     {% if card.expires_at %}
-    <p><strong>{% trans "Valid until" %}:</strong> {{ card.expires_at|date:"SHORT_DATE_FORMAT" }}</p>
+    <p><strong>{% trans "Valid until" %}:</strong> {{ card.expires_at|last_day|date:"SHORT_DATE_FORMAT" }}</p>
     {% endif %}
 </div>
 

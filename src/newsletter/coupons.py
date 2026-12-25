@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any
 
 from django.db.models import Prefetch
-from django.utils import timezone
 from django.utils.translation import gettext
 
+from core.utils.dates import last_day
 from newsletter.blocks import blocks_of
 from promotion.managers.promotion import (
     PromotionQuerySet,
@@ -39,11 +39,9 @@ class Coupon:
 
     @property
     def last_day(self) -> date | None:
-        """The last day, in the store's time, on which it can be used."""
-        if self.offer.ends_at is None:
-            return None
-        last = self.offer.ends_at - timedelta(microseconds=1)
-        return timezone.localtime(last).date()
+        """The last day it can be used (``core.utils.dates``)."""
+        ends_at = self.offer.ends_at
+        return None if ends_at is None else last_day(ends_at)
 
     def conditions(self) -> list[str]:
         """What the basket needs for it, each in a few words, in the active

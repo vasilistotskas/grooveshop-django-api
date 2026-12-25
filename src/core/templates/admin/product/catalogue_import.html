@@ -1,5 +1,5 @@
 {% extends "admin/base_site.html" %}
-{% load i18n unfold %}
+{% load end_dates i18n unfold %}
 
 {% comment %}
 One import (``CatalogueImportPage.import_page``): how far it is, what the file
@@ -183,7 +183,7 @@ for itself again.
                     <a href="{% url 'admin:product_cataloguejob_change' undo.job_id %}" class="text-primary-600 dark:text-primary-500">{{ undo }}: {{ undo.job.get_status_display }}</a>
                 {% endfor %}
                 {% if can_be_undone %}
-                    {% component "unfold/components/text.html" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}You can undo this import until {{ until }}. First you see what would change, and nothing changes before you agree.{% endblocktrans %}{% endcomponent %}
+                    {% component "unfold/components/text.html" %}{% blocktrans with until=job.expires_at|last_day|date:"SHORT_DATE_FORMAT" trimmed %}You can undo this import until {{ until }}. First you see what would change, and nothing changes before you agree.{% endblocktrans %}{% endcomponent %}
                     <form method="post" action="{% url 'admin:product_cataloguejob_undo' job.pk %}">
                         {% csrf_token %}
                         {% component "unfold/components/button.html" with submit=1 variant="default" %}{% trans "See what an undo would change" %}{% endcomponent %}
@@ -216,7 +216,7 @@ for itself again.
                         <div>
                             {% url "admin:product_cataloguejob_before" job.pk as before_url %}
                             {% component "unfold/components/button.html" with href=before_url icon="download" variant="default" %}{% trans "Download the values from before" %}{% endcomponent %}
-                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}What this import changed, as it was before. Import the file to put back only some of it. You can download it until {{ until }}.{% endblocktrans %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans with until=job.expires_at|last_day|date:"SHORT_DATE_FORMAT" trimmed %}What this import changed, as it was before. Import the file to put back only some of it. You can download it until {{ until }}.{% endblocktrans %}{% endcomponent %}
                         </div>
                     {% endif %}
                 </div>

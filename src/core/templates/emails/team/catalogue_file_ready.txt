@@ -1,8 +1,8 @@
-{% load i18n %}{% trans "Your catalogue file is ready" %}
+{% load end_dates i18n %}{% trans "Your catalogue file is ready" %}
 {{ SITE_NAME }}
 ================================================================================
 
-{% blocktrans count counter=products with until=expires_at|date:"SHORT_DATE_FORMAT" trimmed %}The file has {{ counter }} product. You can download it from the admin until {{ until }}.{% plural %}The file has {{ counter }} products. You can download it from the admin until {{ until }}.{% endblocktrans %}
+{% blocktrans count counter=products with until=expires_at|last_day|date:"SHORT_DATE_FORMAT" trimmed %}The file has {{ counter }} product. You can download it from the admin until {{ until }}.{% plural %}The file has {{ counter }} products. You can download it from the admin until {{ until }}.{% endblocktrans %}
 
 {% trans "Open the file's page" %}
 --------------------------------------------------------------------------------

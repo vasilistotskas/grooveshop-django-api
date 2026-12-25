@@ -23530,6 +23530,10 @@ msgstr "Είστε ήδη εγγεγραμμένος/η στο {topic_name}"
 msgid "You're receiving this email because %(user_display)s added your email address to their account on %(SITE_NAME)s."
 msgstr "Λαμβάνετε αυτό το email επειδή ο χρήστης %(user_display)s πρόσθεσε τη διεύθυνση email σας στον λογαριασμό του στο %(SITE_NAME)s."
 
+#, python-format
+msgid "You're receiving this email because somebody is creating an account with your email address on %(SITE_NAME)s. If it was not you, do nothing: without the code no account is made."
+msgstr "Λαμβάνετε αυτό το email επειδή κάποιος δημιουργεί λογαριασμό στο %(SITE_NAME)s με τη διεύθυνση email σας. Αν δεν είστε εσείς, μην κάνετε τίποτα: χωρίς τον κωδικό δεν δημιουργείται λογαριασμός."
+
 msgid "You're receiving this email because you or someone else has requested a password reset for your account. It can be safely ignored if you did not request a password reset."
 msgstr "Λαμβάνετε αυτό το email επειδή εσείς ή κάποιος άλλος ζήτησε επαναφορά του κωδικού πρόσβασης του λογαριασμού σας. Μπορείτε να το αγνοήσετε με ασφάλεια αν δεν ζητήσατε επαναφορά κωδικού πρόσβασης."
 

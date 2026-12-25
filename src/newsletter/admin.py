@@ -11,13 +11,14 @@ from __future__ import annotations
 
 import logging
 from typing import Any
+from urllib.parse import urlencode
 
 from django import forms, urls
 from django.conf import settings
 from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect
 from django.template.response import TemplateResponse
 from django.utils import timezone
@@ -27,7 +28,6 @@ from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from parler.models import TranslatedFieldsModel
-from unfold.admin import TabularInline
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
@@ -41,20 +41,21 @@ from core.utils.i18n import active_language_code
 from emails import testsend
 from newsletter import daily, sending
 from newsletter.audience import audience_of, describe
+from newsletter.blocks import blocks_of
 from newsletter.emails import CAMPAIGN, NOT_STARTED_ADVICE
 from newsletter.forms import PART_FIELDS, CampaignForm
 from newsletter.mail import CampaignTextMissing
 from newsletter.models import (
-    MAX_PRODUCTS,
-    CampaignProduct,
     NewsletterCampaign,
     NotStartedReason,
 )
 from newsletter.part import Part
-from newsletter.preview import preview_campaign
+from newsletter.preview import preview_campaign, preview_unsaved
 from newsletter.reach import ahead_of, reach
-from newsletter.readiness import Readiness, readiness, warnings_of
+from newsletter.readiness import Readiness, missing_in, readiness, warnings_of
 from newsletter.report import lines, orders, report, with_results
+from newsletter.starts import STARTS
+from user.models import SubscriptionTopic
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +64,7 @@ Status = NewsletterCampaign.Status
 
 #: The page's part about whom of the topic it is for.
 PART_SECTION = _("Who gets it")
+MESSAGE_SECTION = _("Message")
 
 #: Who may send: ADMIN and OWNER, by the role rules.
 SEND = "newsletter.send_campaign"
@@ -133,38 +135,6 @@ class ScheduleForm(forms.Form):
     )
 
 
-class CampaignProductInline(TabularInline):
-    model = CampaignProduct
-    extra = 0
-    max_num = MAX_PRODUCTS
-    autocomplete_fields = ["product"]
-    fields = ["product", "sort_order"]
-    ordering_field = "sort_order"
-    hide_ordering_field = True
-    prefetch_translations = ("product__translations",)
-
-    def has_add_permission(self, request, obj=None) -> bool:
-        return self._may_write(request, obj)
-
-    def has_change_permission(self, request, obj=None) -> bool:
-        return self._may_write(request, obj)
-
-    def has_delete_permission(self, request, obj=None) -> bool:
-        # Taking a product off a draft is writing it: whoever may change a
-        # campaign may, STAFF included, who delete nothing else.
-        return self._may_write(request, obj)
-
-    @staticmethod
-    def _may_write(request, campaign) -> bool:
-        return request.user.has_perm(
-            "newsletter.change_newslettercampaign"
-        ) and (campaign is None or campaign.status == Status.DRAFT)
-
-    def get_formset(self, request, obj=None, **kwargs):
-        # ``max_num`` alone only hides the "add" button.
-        return super().get_formset(request, obj, validate_max=True, **kwargs)
-
-
 @admin.register(NewsletterCampaign)
 class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     form = CampaignForm
@@ -185,13 +155,13 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     readonly_fields = [
         "status",
         "part_display",
+        "content_display",
         "scheduled_for",
         "pause_reason",
         "started_at",
         "finished_at",
         "sent_by_display",
     ]
-    inlines = [CampaignProductInline]
     fieldsets = (
         (None, {"fields": ("name", "topic", "status")}),
         (
@@ -218,8 +188,10 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 )
             },
         ),
-        (_("Message"), {"fields": ("subject", "preheader", "body")}),
-        (_("Button"), {"fields": ("button_label", "button_url")}),
+        (
+            MESSAGE_SECTION,
+            {"fields": ("subject", "preheader", "content_editor")},
+        ),
     )
     change_form_before_template = "admin/newsletter/state.html"
     actions_detail = [
@@ -288,13 +260,25 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         words = describe(Part.read(obj.part)).values()
         return "; ".join(words) or gettext("All subscribers of the topic")
 
+    @display(description=_("Blocks"))
+    def content_display(self, obj: NewsletterCampaign) -> str:
+        """The message's blocks by name; the preview shows them."""
+        return (
+            ", ".join(str(block.type.title) for block in blocks_of(obj.content))
+            or "-"
+        )
+
     def get_fieldsets(self, request, obj=None):
         fieldsets = super().get_fieldsets(request, obj)
         if obj is not None and not self.has_change_permission(request, obj):
             # The form's own fields show nothing on a page that is only read.
+            read_only = {
+                PART_SECTION: ("part_display",),
+                MESSAGE_SECTION: ("subject", "preheader", "content_display"),
+            }
             fieldsets = [
-                (title, {"fields": ("part_display",)})
-                if title == PART_SECTION
+                (title, {"fields": read_only[title]})
+                if title in read_only
                 else (title, options)
                 for title, options in fieldsets
             ]
@@ -316,6 +300,21 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     def has_delete_permission(self, request, obj=None) -> bool:
         # One that was sent says who got it.
         return super().has_delete_permission(request, obj) and _is_draft(obj)
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        # In the language of the page's tab, as its fields are.
+        asked = {"language": self.get_form_language(request, obj)}
+        if obj is not None:
+            asked["campaign"] = obj.pk
+        url = f"{self._url('draft_preview')}?{urlencode(asked)}"
+        start = request.GET.get("start", "") if obj is None else ""
+
+        class Opened(form):
+            preview_url = url
+            starting_point = start
+
+        return Opened
 
     def save_model(self, request, obj, form, change) -> None:
         if not change:
@@ -362,10 +361,23 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             },
         )
 
+    @staticmethod
+    def _starts(request) -> list[dict[str, Any]]:
+        """The starting points of a new campaign, as links to its page."""
+        chosen = request.GET.get("start", "")
+        return [
+            {
+                "title": title,
+                "url": f"?{urlencode({**request.GET.dict(), 'start': name})}",
+                "is_chosen": name == chosen,
+            }
+            for name, (title, _blocks) in STARTS.items()
+        ]
+
     def _state(self, request, campaign) -> dict[str, Any]:
         """What the campaign's page says of it beside its fields."""
         if campaign is None:
-            return {}
+            return {"starts": self._starts(request)}
         if campaign.not_started_reason:
             reason = NotStartedReason(campaign.not_started_reason)
             return {
@@ -556,6 +568,11 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 name=f"{info[0]}_{info[1]}_preview",
             ),
             urls.path(
+                "draft-preview/",
+                self.admin_site.admin_view(self.draft_preview_view),
+                name=f"{info[0]}_{info[1]}_draft_preview",
+            ),
+            urls.path(
                 "<int:pk>/send-test/",
                 self.admin_site.admin_view(self.test_send_view),
                 name=f"{info[0]}_{info[1]}_test_send",
@@ -574,10 +591,13 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         ]
 
     def _reverse(self, name: str, pk) -> str:
+        return self._url(name, pk)
+
+    def _url(self, name: str, *args: Any) -> str:
         return urls.reverse(
             f"{self.admin_site.name}:"
             f"{self.opts.app_label}_{self.opts.model_name}_{name}",
-            args=[pk],
+            args=args,
         )
 
     def _campaign_or_404(
@@ -702,7 +722,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 campaign,
                 form.cleaned_data["language"],
                 missing=gettext(
-                    "There is no saved subject and body in this language."
+                    "The saved campaign is not complete in this language."
                 ),
             )
         return TemplateResponse(
@@ -722,6 +742,45 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 "can_test": self.has_change_permission(request, campaign),
             },
         )
+
+    @method_decorator(require_http_methods(["POST"]))
+    def draft_preview_view(self, request: HttpRequest) -> JsonResponse:
+        """The mail of what the campaign's page holds now, saved or not."""
+        pk = request.GET.get("campaign", "")
+        campaign = self._campaign_or_404(request, pk) if pk else None
+        if not (
+            self.has_change_permission(request, campaign)
+            if campaign
+            else self.has_add_permission(request)
+        ):
+            raise PermissionDenied
+        form = self.get_form(request, campaign)(
+            request.POST, instance=campaign or NewsletterCampaign()
+        )
+        # A name not given yet is no reason to show nothing.
+        form.is_valid()
+        if "content_editor" in form.errors:
+            return JsonResponse(
+                {
+                    "html": "",
+                    "note": " ".join(form.errors["content_editor"]),
+                }
+            )
+        draft = form.instance
+        if draft.topic_id is None:
+            draft.topic = SubscriptionTopic(
+                category=SubscriptionTopic.TopicCategory.NEWSLETTER
+            )
+        language = form.editor.language
+        lacks = missing_in(draft, language)
+        preview = preview_unsaved(draft, language)
+        note = preview.error or (
+            gettext("Still missing in this language: %(missing)s.")
+            % {"missing": ", ".join(lacks)}
+            if lacks
+            else ""
+        )
+        return JsonResponse({"html": preview.html, "note": note})
 
     @method_decorator(require_http_methods(["POST"]))
     def test_send_view(self, request: HttpRequest, pk: int) -> HttpResponse:
@@ -753,7 +812,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         except CampaignTextMissing:
             messages.error(
                 request,
-                gettext("There is no saved subject and body in this language."),
+                gettext("The saved campaign is not complete in this language."),
             )
         except Exception:
             logger.exception(

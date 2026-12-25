@@ -1,0 +1,3 @@
+{% load i18n %}{{ block.name }}
+{% trans "Code" %}: {{ block.code }}{% if block.last_day %}
+{% blocktrans with date=block.last_day|date:"DATE_FORMAT" %}Valid until {{ date }}.{% endblocktrans %}{% endif %}

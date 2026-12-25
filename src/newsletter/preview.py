@@ -1,13 +1,16 @@
-"""A campaign as it would arrive, for the admin's preview page."""
+"""A campaign as it would arrive, for the admin's pages."""
 
 from __future__ import annotations
+
+from django.utils.translation import gettext
 
 from emails.preview import SAMPLE_RECIPIENT, Preview
 from emails.recipients import Recipient
 from emails.render import render
 from emails.types import RenderEnv
+from newsletter.blocks import blocks_of
 from newsletter.emails import CAMPAIGN
-from newsletter.mail import CampaignTextMissing
+from newsletter.mail import CampaignTextMissing, has_subject
 from newsletter.models import NewsletterCampaign
 
 
@@ -27,4 +30,28 @@ def preview_campaign(
         return Preview(subject="", html="", text="", error=missing)
     return Preview(
         subject=rendered.subject, html=rendered.html, text=rendered.text
+    )
+
+
+def preview_unsaved(campaign: NewsletterCampaign, language: str) -> Preview:
+    """What is written so far, for the page that is being filled in: a block
+    that lacks its text or its choice is left out. Changes *campaign*, which
+    is never saved."""
+    if not has_subject(campaign, language):
+        campaign.set_current_language(language, initialize=True)
+        campaign.subject = "-"
+    written = [
+        block
+        for block, read in zip(
+            campaign.content["blocks"],
+            blocks_of(campaign.content),
+            strict=True,
+        )
+        if not read.is_empty and not read.lacks_text(language)
+    ]
+    campaign.content = {"blocks": written}
+    return preview_campaign(
+        campaign,
+        language,
+        missing=gettext("Nothing is written in this language yet."),
     )

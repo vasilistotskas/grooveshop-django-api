@@ -1,0 +1,4 @@
+{% load i18n %}{% for product in block.products %}{{ product.name }} - {{ product.price }}{% if product.old_price %} ({% trans "was" %} {{ product.old_price }}){% endif %}
+{{ product.url }}
+
+{% endfor %}{% blocktrans with date=block.prices_on|date:"DATE_FORMAT" %}Prices on {{ date }}.{% endblocktrans %}

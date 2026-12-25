@@ -21,3 +21,26 @@
 .dark aside a:hover * {
     color: inherit;
 }
+
+/* The block editor of a newsletter campaign (admin/newsletter/editor.html):
+   the preview beside the blocks where there is room for both, below them
+   where there is not. Written here, not with utilities: Unfold's own sheet
+   loads later and its plain ones win over a breakpoint's. */
+.blocks-editor {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+}
+
+@media (min-width: 1400px) {
+  .blocks-editor {
+    align-items: start;
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+  }
+
+  .blocks-editor-preview {
+    position: sticky;
+    top: 1rem;
+  }
+}

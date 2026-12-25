@@ -1,4 +1,5 @@
-"""The campaign's admin form: its texts, and whom of the topic it is for."""
+"""The campaign's admin form: its texts and blocks, and whom of the topic it
+is for."""
 
 from __future__ import annotations
 
@@ -16,8 +17,11 @@ from unfold.widgets import (
     UnfoldAdminSelectWidget,
 )
 
+from core.utils.i18n import active_language_code
+from newsletter.editor import BlocksEditor, EditorWidget
 from newsletter.models import NewsletterCampaign
 from newsletter.part import Part
+from newsletter.starts import start_content
 from product.models import ProductCategory
 
 #: The form's fields for a campaign's ``part``, by the condition's name.
@@ -113,9 +117,19 @@ class CampaignForm(TranslatableModelForm):
         ),
     )
 
+    #: Where the page asks for the mail of what it holds
+    #: (``NewsletterCampaignAdmin.get_form`` sets both).
+    preview_url = ""
+    #: What a new campaign starts from (``newsletter.starts``).
+    starting_point = ""
+
+    content_editor = forms.Field(
+        label=_("Blocks"), required=False, widget=EditorWidget
+    )
+
     class Meta:
         model = NewsletterCampaign
-        exclude = ("part",)
+        exclude = ("part", "content")
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -127,9 +141,33 @@ class CampaignForm(TranslatableModelForm):
             self.initial.setdefault(name, getattr(saved, condition))
         if saved.bought is not None:
             self.initial["part_bought"] = "yes" if saved.bought else "no"
+        if self.instance.pk is None:
+            self.instance.content = start_content(self.starting_point)
+        self.editor = BlocksEditor(
+            self.instance.content,
+            language=self.language_code or active_language_code(),
+            data=self.data if self.is_bound else None,
+        )
+        widget = self.fields["content_editor"].widget
+        assert isinstance(widget, EditorWidget)
+        widget.editor = self.editor
+        widget.preview_url = self.preview_url
+
+    def _clean_blocks(self) -> None:
+        if not self.editor.is_valid():
+            self.add_error(
+                "content_editor",
+                gettext("Correct the blocks marked below."),
+            )
+            return
+        try:
+            self.instance.content = self.editor.content()
+        except ValidationError as error:
+            self.add_error("content_editor", error)
 
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or self.cleaned_data
+        self._clean_blocks()
         picked = {
             condition: cleaned.get(name)
             for condition, name in PART_FIELDS.items()

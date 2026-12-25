@@ -17,7 +17,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import tempfile
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -27,7 +27,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Q
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -51,6 +51,7 @@ from product.catalogue import (
     making,
     reading,
     related,
+    sources,
     undoing,
 )
 from product.catalogue.cells import CellError
@@ -68,7 +69,7 @@ from product.catalogue.notices import (
 )
 from product.catalogue.pictures import KEYS as PICTURES
 from product.catalogue.pictures import Pictures
-from product.catalogue.reading import FileRefused
+from product.catalogue.reading import FileRefused, Line
 from product.catalogue.relations import Known
 from product.catalogue.settling import count_checked, settle
 from product.catalogue.undoing_names import take_names
@@ -77,7 +78,6 @@ from product.enum.catalogue import (
     CatalogueJobKind,
     CatalogueJobStatus,
     CatalogueNameKind,
-    CatalogueNameState,
     CataloguePictureState,
     CatalogueRowAction,
     CatalogueRowState,
@@ -314,6 +314,8 @@ def _check(job_id: int) -> bool:
                 CatalogueJobError.REFUSED,
                 refusal=str(refused.why),
             )
+        except sources.Asks as asks:
+            _ask(this, asks)
         except DraftsUnread:
             end(
                 job_id,
@@ -364,16 +366,16 @@ def _end_out_of_memory(
         )
 
 
-def _chunks(
-    rows: Iterable[tuple[int, Sequence[Any]]],
-) -> Iterator[list[tuple[int, Sequence[Any]]]]:
+def _chunks(rows: Iterable[Line]) -> Iterator[list[Line]]:
     """*rows*, ``CHECK_CHUNK`` at a time, or fewer when their texts are long:
     what is checked and written together is held together."""
-    chunk: list[tuple[int, Sequence[Any]]] = []
+    chunk: list[Line] = []
     letters = 0
-    for number, row in rows:
-        chunk.append((number, row))
-        letters += sum(len(cell) for cell in row if isinstance(cell, str))
+    for line in rows:
+        chunk.append(line)
+        letters += sum(
+            len(cell) for cell in line.cells if isinstance(cell, str)
+        )
         if len(chunk) == CHECK_CHUNK or letters > CHECK_LETTERS:
             yield chunk
             chunk, letters = [], 0
@@ -387,7 +389,7 @@ def _read(this: CatalogueImport) -> None:
         path = Path(folder) / "catalogue"
         with job.file.open("rb") as stored:
             path.write_bytes(stored.read())
-        with reading.opened(path) as table:
+        with sources.opened(this, path) as table:
             with_cost = checking.COST in table.keys
             refuse_useless(table)
             notices = notices_of(this, table)
@@ -405,6 +407,7 @@ def _read(this: CatalogueImport) -> None:
                     replace=this.replace_pictures,
                     refetch=this.refetch_pictures,
                 ),
+                only_fills=table.only_fills,
             )
             total = 0
             for lines in _chunks(table.rows):
@@ -430,11 +433,54 @@ def _read(this: CatalogueImport) -> None:
         if this.with_errors:
             _touch(job.pk, CatalogueJobStatus.RUNNING)
             report = Path(folder) / "report.xlsx"
-            given_back.write_errors(this, path, report)
+            given_back.write_errors(this, sources.opened(this, path), report)
             this.report.storage.delete(catalogue_report_name(this))
             with report.open("rb") as file:
                 this.report.save(report.name, File(file), save=False)
     _to_review(this, with_cost_price=job.with_cost_price and with_cost)
+
+
+@transaction.atomic
+def _ask(this: CatalogueImport, asks: sources.Asks) -> None:
+    """Leave the check until who uploaded the file has said what it does not
+    say."""
+    this.source, this.questions = asks.source, asks.questions
+    this.is_busy = False
+    this.save(update_fields=["source", "questions", "is_busy"])
+    _touch(
+        this.job_id,
+        CatalogueJobStatus.RUNNING,
+        status=CatalogueJobStatus.ASKING,
+        done=0,
+    )
+
+
+@transaction.atomic
+def answer(
+    job_id: int, answers: Mapping[str, Any], *, create_structure: bool
+) -> None:
+    """Let the check go on with *answers*, those of ``woocommerce.rows``; the
+    caller queues it. Raises ``NotNow``."""
+    # ``purge`` waits for the lock, and leaves one that is busy.
+    this = CatalogueImport.objects.select_for_update().get(job=job_id)
+    if this.job.status != CatalogueJobStatus.ASKING or not this.job.file:
+        raise NotNow(_("This import does not wait for answers."))
+    this.answers = dict(answers)
+    this.create_structure = create_structure
+    this.is_busy, this.resumed = True, 0
+    try:
+        with transaction.atomic():
+            this.save(
+                update_fields=[
+                    "answers",
+                    "create_structure",
+                    "is_busy",
+                    "resumed",
+                ]
+            )
+    except IntegrityError as error:
+        raise NotNow(BUSY) from error
+    _touch(job_id, CatalogueJobStatus.ASKING, status=CatalogueJobStatus.PENDING)
 
 
 @transaction.atomic
@@ -925,68 +971,3 @@ def stalled() -> list[tuple[int, CatalogueJobStatus]]:
         )
         found.append((this.job_id, CatalogueJobStatus(this.job.status)))
     return found
-
-
-def purge() -> dict[str, int]:
-    """Delete the files and the rows of imports past their week. The job and
-    its counts stay."""
-    purged = stranded = 0
-    for this in list(
-        CatalogueImport.objects.filter(
-            is_busy=False, job__expires_at__lt=timezone.now()
-        ).filter(
-            # An undo has no file, and is over with its rows.
-            ~Q(job__file="")
-            | Q(undoes__isnull=False)
-            & (
-                Exists(
-                    CatalogueImportRow.objects.filter(
-                        catalogue_import=OuterRef("pk")
-                    )
-                )
-                | Q(job__status=CatalogueJobStatus.REVIEW)
-            )
-        )
-    ):
-        try:
-            purged += _purge(this.pk)
-        except OSError:
-            logger.exception(
-                "Could not delete the files of catalogue import %s; leaving "
-                "it as it is for the next run",
-                this.job_id,
-            )
-            stranded += 1
-    return {"purged": purged, "stranded": stranded}
-
-
-@transaction.atomic
-def _purge(import_id: int) -> bool:
-    """Purge one import, unless it was applied since it was chosen, which
-    keeps it for another week, or an undo of it is at work. ``start_applying``
-    waits for the same lock."""
-    this = (
-        CatalogueImport.objects.select_for_update()
-        .filter(pk=import_id, is_busy=False)
-        .first()
-    )
-    if (
-        this is None
-        or this.job.is_within_expiry
-        or CatalogueImport.objects.filter(undoes=this, is_busy=True).exists()
-    ):
-        return False
-    if not this.is_undo:
-        if not this.job.file:
-            return False
-        this.job.file.storage.delete(catalogue_file_name(this.job))
-        this.report.storage.delete(catalogue_report_name(this))
-    this.rows.all().delete()
-    # What it made stays on record.
-    this.names.filter(state=CatalogueNameState.WAITING).delete()
-    CatalogueImport.objects.filter(pk=this.pk).update(report="")
-    CatalogueJob.objects.filter(
-        pk=this.job_id, status=CatalogueJobStatus.REVIEW
-    ).update(status=CatalogueJobStatus.EXPIRED)
-    CatalogueJob.objects.filter(pk=this.job_id).update(file="")
-    return True

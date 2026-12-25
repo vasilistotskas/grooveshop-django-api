@@ -17,6 +17,7 @@ from collections.abc import (
     Mapping,
     Sequence,
 )
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date, time, timedelta
 from decimal import Decimal
@@ -48,7 +49,7 @@ from product.catalogue.files import (
 )
 from product.catalogue.groups import TITLES
 from product.catalogue.pictures import KEYS as PICTURES
-from product.catalogue.reading import PROBLEM
+from product.catalogue.reading import PROBLEM, Table
 from product.catalogue.relations import GROUP
 from product.enum.catalogue import (
     CatalogueNameKind,
@@ -94,7 +95,9 @@ def _told(problems: Sequence[Mapping[str, Any]]) -> str:
     )
 
 
-def write_errors(this: CatalogueImport, uploaded: Path, to: Path) -> None:
+def write_errors(
+    this: CatalogueImport, uploaded: AbstractContextManager[Table], to: Path
+) -> None:
     """Write the rows of the *uploaded* file that have errors to *to*, as
     they were, with what is wrong with each in a column of its own."""
     problems = {
@@ -103,7 +106,7 @@ def write_errors(this: CatalogueImport, uploaded: Path, to: Path) -> None:
             action=CatalogueRowAction.ERROR
         ).values_list("number", "problems")
     }
-    with reading.opened(uploaded) as table, write_only_workbook() as workbook:
+    with uploaded as table, write_only_workbook() as workbook:
         shown = [
             place
             for place, key in enumerate(table.keys)
@@ -113,13 +116,15 @@ def write_errors(this: CatalogueImport, uploaded: Path, to: Path) -> None:
         sheet = _products(
             workbook, [PROBLEM, *(table.keys[place] for place in shown)]
         )
-        for number, line in table.rows:
-            if number not in problems:
+        for line in table.rows:
+            if line.number not in problems:
                 continue
             values = [
-                problems[number],
+                problems[line.number],
                 *(
-                    _as_uploaded(line[place]) if place < len(line) else None
+                    _as_uploaded(line.cells[place])
+                    if place < len(line.cells)
+                    else None
                     for place in shown
                 ),
             ]

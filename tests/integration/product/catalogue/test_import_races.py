@@ -12,7 +12,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from meili.batching import _collector
-from product.catalogue import imports, locks
+from product.catalogue import imports, locks, purging
 from product.catalogue.imports import NotNow
 from product.models import CatalogueImport, CatalogueJob, Product
 from tests.integration.product.catalogue.test_import_apply import (
@@ -170,9 +170,9 @@ class TestAppliedAsItsWeekEnds:
             imports.start_applying(
                 over.job_id, owner, skip_errors=False, may_set_cost=False
             )
-            purging = in_thread(imports.purge, failures)
-            assert purging.blocked_within(SECONDS)
-        purging.finish(SECONDS)
+            other = in_thread(purging.purge, failures)
+            assert other.blocked_within(SECONDS)
+        other.finish(SECONDS)
 
         assert failures == []
         assert len(list(private_root.rglob("*.csv"))) == 1
@@ -198,7 +198,7 @@ class TestAppliedAsItsWeekEnds:
             return real(this)
 
         monkeypatch.setattr(imports, "catalogue_report_name", applied_meanwhile)
-        assert imports.purge() == {"purged": 1, "stranded": 0}
+        assert purging.purge() == {"purged": 1, "stranded": 0}
         applying[0].finish(SECONDS)
 
         [refused] = failures

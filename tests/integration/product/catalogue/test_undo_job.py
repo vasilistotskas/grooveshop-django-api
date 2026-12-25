@@ -14,7 +14,7 @@ from psycopg.errors import LockNotAvailable
 
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
-from product.catalogue import imports, undoing, undoing_names
+from product.catalogue import imports, purging, undoing, undoing_names
 from product.catalogue.imports import NotNow
 from product.models import Brand, CatalogueImport, CatalogueJob, Product
 from product.tasks import (
@@ -344,12 +344,12 @@ class TestTheEndOfTheWeek:
         start(undo, owner)
         self.over(applied.job_id)
 
-        assert imports.purge() == {"purged": 0, "stranded": 0}
+        assert purging.purge() == {"purged": 0, "stranded": 0}
         while imports.apply_chunk(undo.job_id):
             pass
 
         assert stocks() == [8] * 5
-        assert imports.purge() == {"purged": 1, "stranded": 0}
+        assert purging.purge() == {"purged": 1, "stranded": 0}
 
 
 def test_an_undo_does_not_wait_for_a_file_that_is_checked(owner):

@@ -125,7 +125,7 @@ def go_on(this: CatalogueImport) -> bool:
             batch = _next(this)
             if not batch:
                 break
-            for picture, found in _found(downloads, batch):
+            for picture, found in _found(this, downloads, batch):
                 if not _deal_with(this, picture, found):
                     return False
             _count(this)
@@ -138,28 +138,56 @@ def _next(this: CatalogueImport) -> list[CatalogueImportPicture]:
     """The next pictures to fetch at once, few of them from one site."""
     batch: list[CatalogueImportPicture] = []
     of_site: Counter[str | None] = Counter()
+    addresses: set[str] = set()
     for picture in (
         this.pictures.all().waiting().select_related("row")[:LOOKED_THROUGH]
     ):
         site = urlsplit(picture.address).hostname
+        if picture.address in addresses:
+            # It has the file of the first, once that is stored.
+            continue
         if of_site[site] < settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE_OF_SITE:
             of_site[site] += 1
             batch.append(picture)
+            addresses.add(picture.address)
         if len(batch) == settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE:
             break
     return batch
 
 
+def _fetched_already(
+    this: CatalogueImport, batch: Sequence[CatalogueImportPicture]
+) -> dict[str, str]:
+    """Address to file of the pictures this import fetched for another
+    product: the variations of one have the same, and share them."""
+    added = dict(
+        this.pictures.filter(
+            state=CataloguePictureState.ADDED,
+            address__in={picture.address for picture in batch},
+        ).values_list("image_id", "address")
+    )
+    return {
+        added[pk]: name
+        for pk, name in ProductImage.objects.filter(pk__in=added).values_list(
+            "pk", "image"
+        )
+        if name and default_storage.exists(name)
+    }
+
+
 def _found(
-    downloads: ThreadPoolExecutor, batch: Sequence[CatalogueImportPicture]
+    this: CatalogueImport,
+    downloads: ThreadPoolExecutor,
+    batch: Sequence[CatalogueImportPicture],
 ) -> list[tuple[CatalogueImportPicture, Any]]:
     """Each picture with what is at its address: the name of a file this
     store has, a response, or the error. The threads touch no database."""
     most = image_limits().largest_file_bytes
     found: dict[int, Any] = {}
     asked = {}
+    fetched = _fetched_already(this, batch)
     for picture in batch:
-        name = own_file(picture.address)
+        name = own_file(picture.address) or fetched.get(picture.address)
         if name is not None:
             found[picture.pk] = name
         else:
@@ -348,7 +376,7 @@ def _store(
         image = ProductImage(
             product=product,
             is_main=main is None,
-            source_url="" if kept.name else picture.address,
+            source_url="" if own_file(picture.address) else picture.address,
             source_sha256=kept.sha256,
         )
         if kept.name:

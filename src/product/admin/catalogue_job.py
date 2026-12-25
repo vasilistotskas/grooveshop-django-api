@@ -34,6 +34,7 @@ STATUS_VARIANT: dict[str, str] = {
     CatalogueJobStatus.READY: "success",
     CatalogueJobStatus.FAILED: "danger",
     CatalogueJobStatus.REVIEW: "warning",
+    CatalogueJobStatus.ASKING: "warning",
     CatalogueJobStatus.APPLYING: "info",
     CatalogueJobStatus.DONE: "success",
 }

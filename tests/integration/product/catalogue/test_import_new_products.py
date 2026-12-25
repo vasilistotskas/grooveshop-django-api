@@ -15,7 +15,7 @@ from djmoney.money import Money
 
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
-from product.catalogue import imports, making
+from product.catalogue import imports, making, purging
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
 from product.models import (
@@ -699,7 +699,7 @@ def test_the_names_an_import_made_stay_on_record(owner):
         each.job.expires_at = each.job.created_at
         each.job.save()
 
-    imports.purge()
+    purging.purge()
 
     assert (
         this.names.get().made_id == Tag.objects.get(translations__label="α").pk

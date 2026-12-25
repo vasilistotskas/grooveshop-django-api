@@ -15,6 +15,7 @@ from product.enum.catalogue import (
     CataloguePictureState,
     CatalogueRowAction,
     CatalogueRowState,
+    CatalogueSource,
 )
 from product.models.catalogue_job import CatalogueJob
 from tenant.staff_actors import StaffActor
@@ -94,6 +95,19 @@ class CatalogueImport(models.Model):
     refetch_pictures = models.BooleanField(
         _("Fetch the pictures again"), default=False, db_default=False
     )
+    # Whose export the file is; empty for one with our columns.
+    source = models.CharField(
+        _("Shop system"),
+        max_length=16,
+        choices=CatalogueSource.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
+    # What such a file does not say and has to be asked, and what who uploaded
+    # it answered (``product.catalogue.sources``).
+    questions = models.JSONField(_("Questions"), null=True)
+    answers = models.JSONField(_("Answers"), null=True)
     notices = models.JSONField(_("Notices"), default=list)
     rows_total = models.PositiveIntegerField(_("Rows"), default=0)
     # Kept when the rows go with the file.
@@ -107,6 +121,9 @@ class CatalogueImport(models.Model):
     unchanged = models.PositiveIntegerField(_("Without a change"), default=0)
     with_errors = models.PositiveIntegerField(_("With errors"), default=0)
     with_warnings = models.PositiveIntegerField(_("With warnings"), default=0)
+    left_out = models.PositiveIntegerField(
+        _("Not imported"), default=0, db_default=0
+    )
     may_alert = models.PositiveIntegerField(
         _("Can send an alert"),
         default=0,

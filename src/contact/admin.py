@@ -158,7 +158,7 @@ class ContactAttachmentInline(FeatureInline, TabularInline):
         return obj.scan_status, obj.get_scan_status_display()
 
 
-class RetentionNoticeMixin:
+class RetentionNoticeMixin(admin.ModelAdmin):
     """Say, above the list, how long the store keeps these rows.
 
     The period is the store's own ``CONTACT_RETENTION_DAYS`` setting, so

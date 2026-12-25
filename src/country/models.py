@@ -3,6 +3,7 @@ from django.core.validators import RegexValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 
 from core.fields.image import ImageAndSvgField
@@ -11,6 +12,7 @@ from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from country.address import validate_postal_code_pattern
 from country.managers import CountryManager
+lazy from region.models import Region
 
 
 class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
@@ -91,6 +93,7 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     #: The name in the current language, a translated field.
     name: str
+    regions: RelatedManager[Region]
 
     class Meta(TypedModelMeta):
         ordering = ["sort_order"]

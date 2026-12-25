@@ -31,3 +31,9 @@ class WhatsNewEntryQuerySet(TranslatableOptimizedQuerySet):
 
 class WhatsNewEntryManager(TranslatableOptimizedManager):
     queryset_class = WhatsNewEntryQuerySet
+
+    def get_queryset(self) -> WhatsNewEntryQuerySet:
+        return WhatsNewEntryQuerySet(self.model, using=self._db)
+
+    def for_list(self) -> WhatsNewEntryQuerySet:
+        return self.get_queryset().for_list()

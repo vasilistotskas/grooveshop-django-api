@@ -526,14 +526,37 @@ exclude = [
 # The apps the two attribute rules are switched back on for (#1000).
 [[tool.ty.overrides]]
 include = [
+    "src/asgi/**",
+    "src/b2b/**",
     "src/cart/**",
+    "src/contact/**",
+    "src/country/**",
+    "src/ga4_mp/**",
     "src/giftcard/**",
+    "src/google_ads_dm/**",
+    "src/indexnow/**",
     "src/loyalty/**",
+    "src/meta_capi/**",
+    "src/notification/**",
     "src/order/**",
+    "src/page_config/**",
+    "src/pay_way/**",
     "src/promotion/**",
+    "src/recommendation/**",
+    "src/redirects/**",
+    "src/region/**",
+    "src/releases/**",
+    "src/scheduler/**",
+    "src/search/**",
+    "src/settings/**",
     "src/shipping/**",
     "src/shipping_acs/**",
     "src/shipping_boxnow/**",
+    "src/tag/**",
+    "src/texts/**",
+    "src/urls/**",
+    "src/vat/**",
+    "src/videos/**",
 ]
 
 [tool.ty.overrides.rules]

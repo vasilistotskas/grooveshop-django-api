@@ -20,6 +20,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from djmoney.money import Money
 
+from order.admin.bulk_question import CONFIRMED
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -37,7 +38,8 @@ def _admin():
 
 
 def _request():
-    request = RequestFactory().get("/")
+    # The page that asks first was answered (``order.admin.bulk_question``).
+    request = RequestFactory().post("/", {CONFIRMED: "yes"})
     request.user = get_user_model()(id=1, username="staff", is_superuser=True)
     return request
 

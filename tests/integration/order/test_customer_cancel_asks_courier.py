@@ -36,6 +36,7 @@ from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from order.admin.bulk_question import CONFIRMED
 from order.admin.order import OrderAdmin
 from order.enum.cancel_error import OrderCancelErrorType
 from order.enum.status import OrderStatus, PaymentStatus
@@ -631,7 +632,7 @@ class TestAStaffCancelIsNotBoundByTheCourier:
 
     def test_the_admin_action_reports_the_refusal(self, acs):
         order = _acs_order(user=UserAccountFactory(), on_pickup_list=True)
-        request = RequestFactory().get("/")
+        request = RequestFactory().post("/", {CONFIRMED: "yes"})
         request.user = get_user_model()(
             id=1, username="staff", is_superuser=True
         )
@@ -664,7 +665,7 @@ class TestAStaffCancelIsNotBoundByTheCourier:
             order=order,
             metadata={"mint_started_at": timezone.now().isoformat()},
         )
-        request = RequestFactory().get("/")
+        request = RequestFactory().post("/", {CONFIRMED: "yes"})
         request.user = get_user_model()(
             id=1, username="staff", is_superuser=True
         )

@@ -1,4 +1,13 @@
-{% load unfold %}
+{% load i18n unfold %}
+
+{% if customer_not_told %}
+    {% blocktrans trimmed asvar notice %}
+        The customer has not been told that this order was shipped: the email
+        leaves when it has a tracking number and a courier. Fill both in under
+        “Shipping & Tracking”.
+    {% endblocktrans %}
+    {% include "unfold/helpers/messages/warning.html" with message=notice %}
+{% endif %}
 
 {% if order_summary %}
     <div class="gap-4 grid grid-cols-2 mb-6 lg:grid-cols-6 md:grid-cols-3">

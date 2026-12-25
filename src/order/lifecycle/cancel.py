@@ -140,6 +140,17 @@ class OrderCancellation:
             canceled, reason, refund_payment
         )
 
+    @staticmethod
+    def refunds_on_cancel(order: Order) -> bool:
+        """Whether canceling *order* asks for its payment back: it was paid
+        by a payment that has an id. The refund itself can still be refused
+        (an open dispute, cash the merchant has to give back themselves)."""
+        return bool(
+            order.payment_id
+            and order.pay_way
+            and (order.is_paid or PaymentLedger.refundable(order) > 0)
+        )
+
     @classmethod
     def _refund_canceled_order(
         cls, order: Order, reason: str, refund_payment: bool
@@ -147,12 +158,7 @@ class OrderCancellation:
         """Refund what a canceled order still holds: everything for a paid
         order, the rest for one a provider's dashboard already refunded in
         part. ``None`` when nothing is to be refunded."""
-        if not (
-            refund_payment
-            and order.payment_id
-            and order.pay_way
-            and (order.is_paid or PaymentLedger.refundable(order) > 0)
-        ):
+        if not (refund_payment and cls.refunds_on_cancel(order)):
             return None
         try:
             result = RefundService.refund_order(

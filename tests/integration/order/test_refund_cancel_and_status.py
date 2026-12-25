@@ -24,6 +24,7 @@ from django.urls import reverse
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
+from order.admin.bulk_question import CONFIRMED
 from order.admin.order import OrderAdmin
 from order.admin.order_inlines import OrderItemInline
 from order.admin.order_item import OrderItemAdmin
@@ -145,7 +146,9 @@ class TestADisputeHoldsTheRefundOfACancel:
     def test_the_admin_says_the_refund_waits_for_the_dispute(self):
         order = self._disputed()
         admin = OrderAdmin(Order, AdminSite())
-        request = RequestFactory().post("/admin/order/order/")
+        request = RequestFactory().post(
+            "/admin/order/order/", {CONFIRMED: "yes"}
+        )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}
         request._messages = FallbackStorage(request)

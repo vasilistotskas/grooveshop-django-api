@@ -1,0 +1,58 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% comment %}
+The question before a bulk change of orders (``order.admin.bulk_question``).
+{% endcomment %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ back }}" class="max-w-2xl">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ action }}">
+        <input type="hidden" name="{{ confirmed }}" value="yes">
+        {% for order, gets in changes %}
+            <input type="hidden" name="{{ checkbox }}" value="{{ order.pk }}">
+        {% endfor %}
+
+        {% component "unfold/components/card.html" with title=title %}
+            {% component "unfold/components/text.html" with class="mb-4" %}{{ everybody }}{% endcomponent %}
+
+            <ul class="mb-6">
+                {% for order, gets in changes %}
+                    <li class="border-t border-base-200 py-3 dark:border-base-800">
+                        {% include "admin/order/bulk_question_order.html" %}
+                        {% for each in gets %}
+                            {% component "unfold/components/text.html" %}{{ each }}{% endcomponent %}
+                        {% endfor %}
+                    </li>
+                {% endfor %}
+            </ul>
+
+            {% if stays %}
+                {% component "unfold/components/text.html" with class="font-semibold mb-2 text-important" %}
+                    {% trans "These stay as they are:" %}
+                {% endcomponent %}
+                <ul class="mb-6">
+                    {% for order, why in stays %}
+                        <li class="border-t border-base-200 py-3 dark:border-base-800">
+                            {% include "admin/order/bulk_question_order.html" %}
+                            {% component "unfold/components/text.html" %}{{ why }}{% endcomponent %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            {% endif %}
+
+            <div class="flex flex-wrap gap-2 justify-end">
+                {% component "unfold/components/button.html" with href=back variant="default" %}
+                    {% trans "No, back to the orders" %}
+                {% endcomponent %}
+
+                {% component "unfold/components/button.html" with submit=1 variant="danger" %}{{ button }}{% endcomponent %}
+            </div>
+        {% endcomponent %}
+    </form>
+{% endblock %}

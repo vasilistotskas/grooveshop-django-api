@@ -13,7 +13,7 @@ from unfold.decorators import action
 from unfold.enums import ActionVariant
 
 from admin.displays import money
-from order.admin import return_refund
+from order.admin import bulk_question, return_refund
 from order.admin.forms import RestockReturnedForm
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.status import OrderStatus
@@ -30,6 +30,7 @@ from order.lifecycle.shipment_cancel import (
     shipment_cancel_wait_minutes,
 )
 from order.models.order import Order
+from order.tasks.email import shipped_email_waits
 from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
@@ -104,6 +105,10 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # Stock is deliberately untouched: the goods come back days later
         # and may be damaged, so restocking is a staff decision on the
         # physical parcel (docs/order/shipping-acs.md §5.1).
+        if question := bulk_question.ask_first(
+            self, request, queryset, bulk_question.RETURN
+        ):
+            return question
         self._bulk_update_status(
             request,
             queryset,
@@ -123,6 +128,10 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # ``RefundService.refund_order``) or the provider's refund webhook,
         # neither of which changes ``status``
         # (docs/order/payments.md §4.2).
+        if question := bulk_question.ask_first(
+            self, request, queryset, bulk_question.REFUND
+        ):
+            return question
         self._bulk_update_status(
             request,
             queryset,
@@ -148,6 +157,18 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
                     request,
                     success_message % {"order_id": order.id},
                 )
+                if shipped_email_waits(order):
+                    self.message_user(
+                        request,
+                        _(
+                            "The customer of order %(order_id)s has not been "
+                            "told yet: the email leaves when the order has a "
+                            "tracking number and a courier. Fill them in on "
+                            "its page, under “Shipping & Tracking”."
+                        )
+                        % {"order_id": order.id},
+                        level="warning",
+                    )
             except RefundOutstandingError as e:
                 self.message_user(
                     request,
@@ -187,6 +208,10 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # COMPLETED orders raised ``OrderCancellationError`` for the
         # COMPLETED row, bubbled up to a 500, and rolled back the
         # earlier successful cancel.
+        if question := bulk_question.ask_first(
+            self, request, queryset, bulk_question.CANCEL
+        ):
+            return question
 
         for order in queryset:
             try:

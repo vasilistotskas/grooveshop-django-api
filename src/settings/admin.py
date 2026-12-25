@@ -190,6 +190,8 @@ UNFOLD = {
     # textarea value, not the edited iframe content.
     "SCRIPTS": [
         lambda request: static("admin/js/tinymce_save_sync.js"),
+        # The amounts of a chart, as the rest of the admin writes them.
+        lambda request: static("admin/js/chart_money.js"),
     ],
     # Built per request (src/admin/navigation.py): each entry is listed only
     # for a user its admin page would open for, and only while the

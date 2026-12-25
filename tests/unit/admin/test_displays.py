@@ -65,8 +65,20 @@ def test_money_uses_the_bound_stores_currency(settings):
         assert money(2) == "£2.00"
 
 
-def test_the_chart_axis_formats_in_the_stores_currency():
-    chart = bar_chart(["a"], [1.0], label="x", currency=True)
+def test_a_chart_writes_amounts_as_money_does():
+    """``admin/js/chart_money.js`` puts the symbol before the number, both of
+    them the ones ``money`` uses in the page's language."""
+    with translation.override("el"):
+        chart = bar_chart(["a"], [1.0], label="x", currency=True)
+        assert money(4000) == "€4.000,00"
 
     ticks = json.loads(chart["options"])["scales"]["y"]["ticks"]
-    assert ticks["format"]["currency"] == "EUR"
+    assert ticks["money"] == {"symbol": "€", "language": "el"}
+    assert "format" not in ticks
+
+
+def test_a_chart_that_counts_writes_no_currency():
+    chart = bar_chart(["a"], [1.0], label="x", currency=False)
+
+    ticks = json.loads(chart["options"])["scales"]["y"]["ticks"]
+    assert "money" not in ticks

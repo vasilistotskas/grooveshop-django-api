@@ -472,6 +472,16 @@ class TestReviewAdmin:
             )
         ) == ("3.5/5")
 
+    def test_the_form_offers_a_rating_as_the_list_shows_it(self, review_admin):
+        request = RequestFactory().get("/")
+        request.user = UserAccountFactory(admin=True)
+
+        choices = review_admin.get_form(request).base_fields["rate"].choices
+
+        assert [(value, str(label)) for value, label in choices][1:] == [
+            (rate, f"{rate / 2:g}/5") for rate in range(1, 11)
+        ]
+
     def test_status_label_approved(self, review_admin):
         review = ProductReviewFactory(status="TRUE")
 

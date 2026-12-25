@@ -26,11 +26,12 @@ from typing import Any
 
 from django.urls import reverse
 from django.utils import formats
+from django.utils.translation import get_language
 from unfold.components import BaseComponent
 from unfold.settings import get_config
 
 from admin.dashboard.cache import DashboardQuery
-from admin.displays import store_currency
+from admin.displays import store_currency_symbol
 
 
 class DashboardWidget(BaseComponent):
@@ -116,19 +117,17 @@ def bar_chart_options(
 ) -> dict[str, Any]:
     """Options for bars on one axis, optionally stacked.
 
-    ``currency`` formats the axis through Chart.js's JSON-safe
-    ``Intl.NumberFormat`` passthrough. Both min AND max fraction digits
-    are set: Chart.js merges its own minimum into the spec, and
-    min > max throws a RangeError that aborts ``renderCharts`` for every
-    chart on the page.
+    ``currency`` makes the axis and the tooltip write amounts as
+    ``admin.displays.money`` does (€4.000 in Greek). ``Intl`` puts the euro
+    sign after a Greek amount, and JSON carries no callback, so the symbol
+    and the language go with the options and ``admin/js/chart_money.js``
+    writes the amounts.
     """
     ticks: dict[str, Any] = {"color": _text_color(), "precision": 0}
     if currency:
-        ticks["format"] = {
-            "style": "currency",
-            "currency": store_currency(),
-            "minimumFractionDigits": 0,
-            "maximumFractionDigits": 0,
+        ticks["money"] = {
+            "symbol": store_currency_symbol(),
+            "language": get_language(),
         }
     return {
         "responsive": True,

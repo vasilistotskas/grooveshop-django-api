@@ -25,6 +25,10 @@ LANGUAGES = (
 UNFOLD_LOCALE_PATH = path.join(SRC_DIR, "locale_vendor", "unfold")
 LOCALE_PATHS = [path.join(SRC_DIR, "locale/"), UNFOLD_LOCALE_PATH]
 
+# The formats Django has wrong for a language, one module per language; what a
+# module leaves out stays Django's.
+FORMAT_MODULE_PATH = ["core.formats"]
+
 PARLER_DEFAULT_LANGUAGE_CODE = "el"
 _PARLER_LANG_TUPLE = (
     {

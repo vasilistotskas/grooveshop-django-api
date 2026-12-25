@@ -92,6 +92,31 @@ class TestAMixedSide:
             contrast.parse_rules([{**self.RULE, "foreground": foreground}])
 
 
+@pytest.mark.parametrize(
+    "case", FIXTURE["optional"], ids=[c["why"] for c in FIXTURE["optional"]]
+)
+def test_a_colour_the_theme_may_leave_unset(case):
+    (rule,) = contrast.parse_rules(
+        [
+            {
+                "id": "optional",
+                "foreground": case["foreground"],
+                "background": case["background"],
+                "min": 4.5,
+                "severity": "error",
+                "label": LABEL,
+            }
+        ]
+    )
+    (outcome,) = contrast.evaluate([rule], case["settings"])
+
+    assert (
+        contrast.color_of(rule.foreground, case["settings"]),
+        contrast.format_ratio(outcome.ratio),
+        rule.path,
+    ) == (case["color"], case["ratio"], case["path"])
+
+
 class TestAColourTheThemeMayLeaveUnset:
     """``{pointer, fallback}``: the theme's colour, or what the store's
     design paints without one (a band's ground and its ink)."""

@@ -10,10 +10,13 @@ from unittest import mock
 import pytest
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.urls import reverse
+from rest_framework.test import APIClient
 
 from builder.models import (
     BuilderDocument,
     BuilderReference,
+    BuilderRelease,
     BuilderRewriteBackup,
     BuilderRewriteRun,
     BuilderVersion,
@@ -315,6 +318,34 @@ def test_an_edit_of_the_upgraded_draft_publishes(admin, published, run):
     )
 
     assert publishing.check_publish(admin, keys=[HOME]).ok
+
+
+def test_visitors_get_the_upgraded_page_at_once(published, run, tenant):
+    """The public read is cached per release for up to a day."""
+
+    def served():
+        tenant.refresh_from_db()  # the cache generation, as each request does
+        response = APIClient().get(
+            reverse("builder:published", kwargs={"page_key": "home"}),
+            {"locale": "el"},
+        )
+        assert response.status_code == 200
+        body = response.json()
+        return body["release"], body["page"]["sections"]["a"]["type"]
+
+    assert served() == (1, "offers_preview@1")
+
+    run("--dry-run")
+    assert served() == (1, "offers_preview@1")
+
+    run()
+    assert served() == (2, "offers_preview@2")
+    assert BuilderRelease.objects.get(number=2).versions == (
+        BuilderRelease.objects.get(number=1).versions
+    )
+
+    run()
+    assert served() == (2, "offers_preview@2")
 
 
 def test_a_dry_run_writes_nothing(published, run):

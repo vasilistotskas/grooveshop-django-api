@@ -26,6 +26,7 @@ def payload(**extra):
         "reservedSegments": ["about", "cart", "home"],
         "templatesWithoutAddress": [],
         "pageSlugPattern": PAGE_SLUG_PATTERN,
+        "templateAccepts": {},
         **extra,
     }
 

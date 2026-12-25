@@ -30,7 +30,9 @@ SHAPE = {"type": "string", "enum": ["none", "sm"]}
 
 @cache
 def form(name: str) -> dict[str, Any]:
-    return json.loads((FORMS / f"{name}.json").read_text(encoding="utf-8"))
+    body = json.loads((FORMS / f"{name}.json").read_text(encoding="utf-8"))
+    # The two files are from before the key.
+    return {**body, "templateAccepts": {}}
 
 
 @cache

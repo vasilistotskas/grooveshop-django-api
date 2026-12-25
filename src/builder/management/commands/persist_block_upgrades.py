@@ -27,9 +27,12 @@ This rewrites a ``BuilderVersion`` (``builder.document_rewrite``), which is
 otherwise immutable: a version keeps its number and what it renders, the storefront
 having upgraded the same node on read until now. A draft moves to a new
 revision, so an editor that has it open is told it changed, and stays
-published if it was, so a store is not told it has unpublished changes. The
-current release's reference index is rebuilt afterwards, which is what records
-the dependency rows of a page published before its blocks took data settings.
+published if it was, so a store is not told it has unpublished changes. A run
+that rewrote a version ends with a new release of the same versions, so
+visitors get the upgraded pages at once and not when the cached ones expire.
+The current release's reference index is rebuilt either way, which is what
+records the dependency rows of a page published before its blocks took data
+settings.
 """
 
 from __future__ import annotations
@@ -46,8 +49,11 @@ from builder.document_rewrite import (
     Run,
     rewrite_store,
 )
+from builder.services.publishing import release_again
 from builder.services.releases import published_versions
 from core.management.tenant_mixin import TenantCommandMixin
+
+RELEASE_NOTE = "The stored documents moved to the current blocks"
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -92,6 +98,8 @@ class Command(TenantCommandMixin, BaseCommand):
             )
             if result.problems:
                 rolled_back = True
+            elif result.versions:
+                release_again(RELEASE_NOTE)
             else:
                 references.rebuild_index(published_versions())
             if rolled_back:

@@ -176,13 +176,14 @@ class PromotionEngine:
         return result
 
     @classmethod
-    def single_unit_discount(
+    def single_unit_promotions(
         cls,
         promotions: list[Promotion],
         product,
         unit_price: Money,
-    ) -> Decimal:
-        """What ``promotions`` take off one unit of ``product`` bought alone.
+    ) -> list[AppliedPromotion]:
+        """Which of ``promotions`` lower one unit of ``product`` bought
+        alone, and by how much.
 
         Runs the cart's own benefit, stacking and allocation rules
         (``clamp`` / ``allocate_capped``, the same ones the cart is
@@ -204,7 +205,25 @@ class PromotionEngine:
             items,
             currency,
         )
-        return sum((entry.amount.amount for entry in chosen), Decimal(0))
+        return [entry for entry in chosen if entry.amount.amount > 0]
+
+    @classmethod
+    def single_unit_discount(
+        cls,
+        promotions: list[Promotion],
+        product,
+        unit_price: Money,
+    ) -> Decimal:
+        """What :meth:`single_unit_promotions` take off together."""
+        return sum(
+            (
+                entry.amount.amount
+                for entry in cls.single_unit_promotions(
+                    promotions, product, unit_price
+                )
+            ),
+            Decimal(0),
+        )
 
     @classmethod
     def evaluate_single_unit(

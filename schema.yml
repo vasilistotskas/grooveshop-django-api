@@ -23216,6 +23216,20 @@ paths:
             pattern: ^-?\d+(\.\d+)?$
           - type: number
         description: Minimum weight
+      - in: query
+        name: onOffer
+        schema:
+          oneOf:
+          - type: string
+            enum:
+            - 'true'
+            - 'false'
+            - '1'
+            - '0'
+          - type: boolean
+        description: 'Filter products on offer: carrying a markdown, or covered by
+          a live automatic promotion on products or categories. A promotion on the
+          whole order does not count'
       - name: ordering
         in: query
         required: false
@@ -28580,6 +28594,20 @@ paths:
             pattern: ^-?\d+(\.\d+)?$
           - type: number
         description: Minimum weight
+      - in: query
+        name: onOffer
+        schema:
+          oneOf:
+          - type: string
+            enum:
+            - 'true'
+            - 'false'
+            - '1'
+            - '0'
+          - type: boolean
+        description: 'Filter products on offer: carrying a markdown, or covered by
+          a live automatic promotion on products or categories. A promotion on the
+          whole order does not count'
       - name: ordering
         in: query
         required: false

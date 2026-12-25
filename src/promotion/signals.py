@@ -8,7 +8,9 @@ Two kinds of mark, because a removed scope cannot be recomputed after
 the fact. A change that leaves the new scope readable records the
 promotion id (the task resolves its products later). A change that
 destroys the old scope — deleting the promotion, removing or clearing
-members — records the product ids NOW, while the rows still exist.
+members — records the product ids NOW, while the rows still exist. The old
+scope of a promotion on the whole order is every product: deleting it, or
+moving it to products or categories, marks the whole catalogue.
 
 Switching promotions off or on (the merchant's ``PROMOTIONS_ENABLED``, or
 the plan's ``promotions_enabled``) moves every promoted price at once, so
@@ -26,15 +28,17 @@ from django.db.models.signals import (
     post_delete,
     post_save,
     pre_delete,
+    pre_save,
 )
 from django.dispatch import receiver
 
 from order.closed_unpaid import closed_unpaid_q
 from order.signals import order_canceled
+from promotion.enum import TargetScope
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionRedemption
 from promotion.offer_sync import queue_refresh
-from promotion.offers import scope_product_ids
+from promotion.offers import any_order_wide, scope_product_ids
 from tenant.permissions import IsPromotionsRuntimeEnabled
 from tenant.switches import on_switch_change
 
@@ -58,12 +62,27 @@ def reindex_offer_on_promotion_save(sender, instance, raw=False, **kwargs):
 
 
 @receiver(
+    pre_save,
+    sender=Promotion,
+    dispatch_uid="promotion.reprice_catalogue_on_scope_left",
+)
+def reprice_catalogue_on_scope_left(sender, instance, raw=False, **kwargs):
+    if raw or instance.pk is None:
+        return
+    if instance.target_scope != TargetScope.ORDER:
+        queue_refresh(whole_catalogue=any_order_wide([instance.pk]))
+
+
+@receiver(
     pre_delete,
     sender=Promotion,
     dispatch_uid="promotion.reindex_offer_on_delete",
 )
 def reindex_offer_on_promotion_delete(sender, instance, **kwargs):
-    queue_refresh(product_ids=scope_product_ids([instance.pk]))
+    queue_refresh(
+        product_ids=scope_product_ids([instance.pk]),
+        whole_catalogue=instance.target_scope == TargetScope.ORDER,
+    )
 
 
 def reindex_offer_on_scope_change(sender, instance, action, reverse, **kwargs):

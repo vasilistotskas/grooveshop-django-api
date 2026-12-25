@@ -12,7 +12,9 @@ Rules for the promotion branch (``covered_by_live_promotion``):
 * AUTOMATIC only — a code promotion advertises nothing until typed.
 * ``target_scope`` PRODUCTS or CATEGORIES (category scope includes the
   subtree, like ``engine.scope.matching_items``). ORDER-scope
-  promotions are cart-level and never mark a product.
+  promotions never mark a product: every product would be on offer. One
+  that lowers every unit price still moves what a product costs
+  (``price_reducing_promotions``).
 * Benefit PERCENTAGE, FIXED_AMOUNT, BXGY or FREE_GIFT; FREE_SHIPPING is
   a shipping perk, not a price offer.
 * Live (active, inside the window) and, through ``publicly_listable``,
@@ -46,6 +48,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.scope import attach_category_scopes
+from promotion.engine.stacking import can_displace
 from promotion.enum import (
     BenefitType,
     OfferKind,
@@ -60,22 +63,45 @@ _ON_PRODUCTS = Q(
     target_scope__in=(TargetScope.PRODUCTS, TargetScope.CATEGORIES),
 )
 
+#: A percentage off the whole order with no ceiling: every unit of every
+#: product costs that much less, in a cart that gets it.
+_OFF_EVERY_UNIT = Q(
+    Q(max_discount_amount__isnull=True) | Q(max_discount_amount=0),
+    trigger=PromotionTrigger.AUTOMATIC,
+    target_scope=TargetScope.ORDER,
+    benefit_type=BenefitType.PERCENTAGE,
+)
+
 #: What makes it lower a product's price in itself, live or not
 #: (``price_reducing_promotions``).
-REDUCES_PRICE = _ON_PRODUCTS & Q(
-    benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
+_UNCONDITIONAL = Q(
     min_quantity__isnull=True,
     min_subtotal__isnull=True,
     first_order_only=False,
     usage_limit_per_customer__isnull=True,
 )
+REDUCES_PRICE = (
+    _ON_PRODUCTS
+    & Q(benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT))
+    | _OFF_EVERY_UNIT
+) & _UNCONDITIONAL
+
+#: The automatic promotions that compete for a cart: the ones
+#: ``PromotionEngine.classify`` hands to ``resolve_stacking``. Free shipping
+#: and a free gift are given beside whatever wins.
+_COMPETES = Q(trigger=PromotionTrigger.AUTOMATIC) & ~Q(
+    benefit_type__in=(BenefitType.FREE_SHIPPING, BenefitType.FREE_GIFT)
+)
+
+
+def _advertised():
+    return Promotion.objects.live().publicly_listable()
 
 
 def live_offer_promotions():
     """Promotions that can make a product count as on offer right now."""
     return (
-        Promotion.objects.live()
-        .publicly_listable()
+        _advertised()
         .filter(_ON_PRODUCTS)
         .exclude(benefit_type=BenefitType.FREE_SHIPPING)
     )
@@ -84,14 +110,19 @@ def live_offer_promotions():
 def price_reducing_promotions():
     """Promotions that lower a product's unit price whatever the cart holds.
 
-    The subset of ``live_offer_promotions`` that is a price reduction in
-    itself: a percentage or fixed amount off, with no minimum quantity,
-    no minimum subtotal, no first-order restriction and no per-customer
-    limit. A conditional promotion (and a buy-X-get-Y or gift) is a deal
-    on a basket, not a price the product is offered at, so it neither
-    moves the price a listing shows nor is a reduction to announce.
+    A percentage or fixed amount off products or categories, or a
+    percentage off the whole order, with no minimum quantity, no minimum
+    subtotal, no first-order restriction and no per-customer limit. A
+    conditional promotion (and a buy-X-get-Y or gift) is a deal on a
+    basket, not a price the product is offered at, so it neither moves the
+    price a listing shows nor is a reduction to announce.
+
+    A fixed amount off the order, or a percentage of it with a ceiling, is
+    given once however many products the order holds, so no product's price
+    may promise it. Nor may it promise a percentage another promotion can
+    displace: ``load_price_reducing_promotions`` leaves that out.
     """
-    return live_offer_promotions().filter(REDUCES_PRICE)
+    return _advertised().filter(REDUCES_PRICE)
 
 
 def load_price_reducing_promotions() -> list[Promotion]:
@@ -101,6 +132,11 @@ def load_price_reducing_promotions() -> list[Promotion]:
     engine then grants nothing, so no price may reflect one. Scope
     relations and category subtrees are loaded once, so pricing many
     products against the result costs no further queries.
+
+    An order-wide percentage is left out while another live automatic
+    promotion can displace it (``can_displace``): the shopper who puts this
+    product in a cart with one the other promotion covers would pay more
+    than its page said.
     """
 
     if not PromotionEngine.is_enabled():
@@ -108,8 +144,41 @@ def load_price_reducing_promotions() -> list[Promotion]:
     promotions = list(
         price_reducing_promotions().with_scope_relations().order_by("pk")
     )
+    if any(_covers_the_order(promotion) for promotion in promotions):
+        rivals = list(_advertised().filter(_COMPETES))
+        promotions = [
+            promotion
+            for promotion in promotions
+            if not _covers_the_order(promotion)
+            or not any(
+                can_displace(promotion, rival)
+                for rival in rivals
+                if rival.pk != promotion.pk
+            )
+        ]
     attach_category_scopes(promotions)
     return promotions
+
+
+def _covers_the_order(promotion: Promotion) -> bool:
+    return promotion.target_scope == TargetScope.ORDER
+
+
+def _live_order_wide_prices():
+    return _advertised().filter(_OFF_EVERY_UNIT & _UNCONDITIONAL)
+
+
+def changes_prices_when_on(promotion: Promotion) -> bool:
+    """Whether switching the saved *promotion* on can move the prices
+    shoppers see: it lowers them itself, or an order-wide percentage stops
+    counting because of it."""
+    saved = Promotion.objects.filter(pk=promotion.pk)
+    if saved.filter(REDUCES_PRICE).exists():
+        return True
+    return saved.filter(_COMPETES).exists() and any(
+        can_displace(order_wide, promotion)
+        for order_wide in _live_order_wide_prices().exclude(pk=promotion.pk)
+    )
 
 
 def _in_category_subtree(categories, prefix: str, depth: int):
@@ -201,6 +270,22 @@ def offer_kind_expression(prefix: str = "") -> Case:
         default=Value(None),
         output_field=CharField(null=True),
     )
+
+
+def any_order_wide(promotion_ids: Iterable[int]) -> bool:
+    """Whether one of the promotions covers the whole order. Like
+    ``scope_product_ids`` it ignores the conditions and liveness, which may
+    be mid-edit."""
+    return Promotion.objects.filter(
+        pk__in=list(promotion_ids), target_scope=TargetScope.ORDER
+    ).exists()
+
+
+def may_move_every_price(promotion_ids: Iterable[int]) -> bool:
+    """Whether a change to the given promotions can move the price of every
+    product: one of them covers the whole order, or an order-wide percentage
+    is live, which another promotion makes count or not."""
+    return any_order_wide(promotion_ids) or _live_order_wide_prices().exists()
 
 
 def scope_product_ids(promotion_ids: Iterable[int]) -> set[int]:

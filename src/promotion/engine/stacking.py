@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections import defaultdict
 from decimal import Decimal
 
+from django.conf import settings
 from djmoney.money import Money
 
 from order.checkout.discounts import allocate_capped
@@ -57,6 +58,20 @@ def resolve_stacking(
                 )
             )
     return chosen
+
+
+def can_displace(promotion: Promotion, other: Promotion) -> bool:
+    """Whether a cart that earns more from *other* loses *promotion*.
+
+    Asked of ``resolve_stacking`` itself, for two promotions that give
+    money: which of two is worth more depends on the cart, so *other* is.
+    """
+    kept, better = (
+        AppliedPromotion(row, None, Money(amount, settings.DEFAULT_CURRENCY))
+        for row, amount in ((promotion, 1), (other, 2))
+    )
+    chosen = resolve_stacking([kept, better], CartDiscountResult())
+    return not any(entry is kept for entry in chosen)
 
 
 def clamp(

@@ -28,6 +28,8 @@ def reindex_offer_products_task() -> dict[str, int]:
     claimed = offer_sync.claim_pending()
     product_ids = claimed.product_ids()
     documents = offer_sync.refresh_products(product_ids)
+    if claimed.whole_catalogue():
+        offer_sync.refresh_catalogue()
     offer_sync.settle_marks(claimed)
     logger.info(
         "Offer reindex: %s products, %s documents",

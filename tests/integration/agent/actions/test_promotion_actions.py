@@ -404,7 +404,14 @@ class SwitchTests(PromotionActionTestCase):
         on_products = {"target_scope": TargetScope.PRODUCTS}
         for fields, says in (
             (on_products, True),
-            ({"target_scope": TargetScope.ORDER}, False),
+            ({"target_scope": TargetScope.ORDER}, True),
+            (
+                {
+                    "target_scope": TargetScope.ORDER,
+                    "benefit_type": BenefitType.FIXED_AMOUNT,
+                },
+                False,
+            ),
             ({**on_products, "min_quantity": 2}, False),
             ({"benefit_type": BenefitType.FREE_SHIPPING}, False),
         ):
@@ -417,6 +424,31 @@ class SwitchTests(PromotionActionTestCase):
                 self.assertEqual(
                     self._effects(promotion),
                     ["It changes the prices shoppers see."] if says else [],
+                )
+
+    def test_one_that_displaces_an_order_wide_price_says_so(self) -> None:
+        PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            target_scope=TargetScope.ORDER,
+            stackable=True,
+            is_active=True,
+        )
+        for stackable, says in ((False, True), (True, False)):
+            with self.subTest(stackable=stackable):
+                promotion = self._draft(
+                    trigger=PromotionTrigger.AUTOMATIC,
+                    target_scope=TargetScope.PRODUCTS,
+                    min_quantity=2,
+                    stackable=stackable,
+                )
+                promotion.products.add(
+                    ProductFactory(num_images=0, num_reviews=0)
+                )
+
+                self.assertEqual(
+                    "It changes the prices shoppers see."
+                    in self._effects(promotion),
+                    says,
                 )
 
     def test_the_page_says_a_code_is_public(self) -> None:

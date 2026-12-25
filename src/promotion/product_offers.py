@@ -12,6 +12,7 @@ from promotion.engine.scope import attach_category_scopes
 from promotion.enum import BenefitType, ProductPromotionRelation, TargetScope
 from promotion.managers.promotion import publishable_code_q
 from promotion.models import Promotion, PromotionCode
+from promotion.offers import load_price_reducing_promotions
 lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
@@ -33,6 +34,10 @@ class ProductPromotionService:
     with the same rules ``matching_items`` uses at
     cart time, so the page never advertises an offer the cart would
     silently skip.
+
+    An offer the product's price already holds is left out: the page strikes
+    the earlier price beside it, and "-10%" once more would read as a second
+    discount. ``/offers`` lists it.
 
     Read-only and cart-free: it cannot know whether the eventual cart
     will clear a minimum subtotal, so the conditions travel with the
@@ -78,11 +83,18 @@ class ProductPromotionService:
             .order_by("priority", "id")
         )
         attach_category_scopes(promotions)
+        in_price = {
+            entry.promotion.pk
+            for entry in PromotionEngine.single_unit_promotions(
+                load_price_reducing_promotions(), product, product.final_price
+            )
+        }
 
         offers = [
             ProductOffer(promotion, relation)
             for promotion in promotions
-            if (relation := cls._relation(promotion, product)) is not None
+            if promotion.pk not in in_price
+            and (relation := cls._relation(promotion, product)) is not None
         ]
         offers.sort(
             key=lambda offer: (

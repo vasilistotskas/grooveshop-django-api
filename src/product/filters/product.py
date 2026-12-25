@@ -101,6 +101,14 @@ class ProductFilter(
         method="filter_max_discount",
         help_text="Maximum discount value amount",
     )
+    on_offer = filters.BooleanFilter(
+        method="filter_on_offer",
+        help_text=(
+            "Filter products on offer: carrying a markdown, or covered by a "
+            "live automatic promotion on products or categories. A promotion "
+            "on the whole order does not count"
+        ),
+    )
     has_discount = filters.BooleanFilter(
         method="filter_has_discount",
         help_text="Filter products that have a discount",
@@ -260,6 +268,12 @@ class ProductFilter(
         if value:
             return queryset.filter(stock__gt=0)
         return queryset.filter(stock=0)
+
+    def filter_on_offer(self, queryset, name, value):
+        """Filter products by whether they carry an ``offer_kind``"""
+        return queryset.with_offer_kind().filter(
+            offer_kind_annotation__isnull=not value
+        )
 
     def filter_has_discount(self, queryset, name, value):
         """Filter products that have a discount"""

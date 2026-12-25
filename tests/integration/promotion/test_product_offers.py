@@ -88,8 +88,47 @@ def _promotion(**kwargs):
     return _named(PromotionFactory(**kwargs))
 
 
+#: Keeps a discount out of the product's price, and so on its page.
+FOR_TWO = {"min_quantity": 2}
+
+
 def _relations(response) -> dict[int, str]:
     return {row["id"]: row["relation"] for row in response.json()}
+
+
+@pytest.mark.django_db
+class TestInThePrice:
+    """An offer the product's price holds is not offered once more."""
+
+    @pytest.mark.parametrize(
+        "scope",
+        [TargetScope.PRODUCTS, TargetScope.CATEGORIES, TargetScope.ORDER],
+    )
+    def test_a_discount_the_price_holds_is_left_out(
+        self, client, product, category, promotions_on, scope
+    ):
+        promotion = _promotion(target_scope=scope)
+        promotion.products.set([product])
+        promotion.categories.set([category])
+        gift = _promotion(
+            target_scope=TargetScope.ORDER,
+            benefit_type=BenefitType.FREE_SHIPPING,
+        )
+
+        assert _relations(client.get(url_for(product))) == {
+            gift.id: ProductPromotionRelation.ORDER.value
+        }
+
+    def test_one_another_promotion_can_displace_is_shown(
+        self, client, product, promotions_on
+    ):
+        order_wide = _promotion(target_scope=TargetScope.ORDER)
+        other = _promotion(target_scope=TargetScope.PRODUCTS)
+        other.products.set([ProductFactory(active=True)])
+
+        assert _relations(client.get(url_for(product))) == {
+            order_wide.id: ProductPromotionRelation.ORDER.value
+        }
 
 
 @pytest.mark.django_db
@@ -97,7 +136,7 @@ class TestRelation:
     def test_order_scope_applies_to_every_product(
         self, client, product, promotions_on
     ):
-        promotion = _promotion(target_scope=TargetScope.ORDER)
+        promotion = _promotion(target_scope=TargetScope.ORDER, **FOR_TWO)
 
         response = client.get(url_for(product))
 
@@ -109,7 +148,7 @@ class TestRelation:
     def test_product_scope_names_the_product(
         self, client, product, promotions_on
     ):
-        promotion = _promotion(target_scope=TargetScope.PRODUCTS)
+        promotion = _promotion(target_scope=TargetScope.PRODUCTS, **FOR_TWO)
         promotion.products.set([product])
 
         assert _relations(client.get(url_for(product))) == {
@@ -127,7 +166,7 @@ class TestRelation:
     def test_category_scope_matches_through_the_category(
         self, client, product, category, promotions_on
     ):
-        promotion = _promotion(target_scope=TargetScope.CATEGORIES)
+        promotion = _promotion(target_scope=TargetScope.CATEGORIES, **FOR_TWO)
         promotion.categories.set([category])
 
         assert _relations(client.get(url_for(product))) == {
@@ -143,7 +182,7 @@ class TestRelation:
         child_product = ProductFactory(
             category=child, discount_percent=Decimal(0), active=True
         )
-        promotion = _promotion(target_scope=TargetScope.CATEGORIES)
+        promotion = _promotion(target_scope=TargetScope.CATEGORIES, **FOR_TWO)
         promotion.categories.set([category])
 
         assert _relations(client.get(url_for(child_product))) == {
@@ -318,12 +357,16 @@ class TestOrderingAndGates:
     def test_specific_offers_come_before_store_wide_ones(
         self, client, product, category, promotions_on
     ):
-        store_wide = _promotion(target_scope=TargetScope.ORDER, priority=0)
+        store_wide = _promotion(
+            target_scope=TargetScope.ORDER, priority=0, **FOR_TWO
+        )
         by_category = _promotion(
-            target_scope=TargetScope.CATEGORIES, priority=0
+            target_scope=TargetScope.CATEGORIES, priority=0, **FOR_TWO
         )
         by_category.categories.set([category])
-        by_product = _promotion(target_scope=TargetScope.PRODUCTS, priority=0)
+        by_product = _promotion(
+            target_scope=TargetScope.PRODUCTS, priority=0, **FOR_TWO
+        )
         by_product.products.set([product])
 
         rows = client.get(url_for(product)).json()

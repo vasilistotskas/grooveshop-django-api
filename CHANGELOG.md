@@ -3,6 +3,109 @@
 
 
 
+## v3.346.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(devtools): let a staging refresh finish without weakening its scan (#1345) ([`d0eb6a8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0eb6a825467d4df292f037c31f0bf90a8b8baec))
+
+* fix(devtools): let a staging refresh finish without weakening its scan
+
+The residual scan refused a refresh over bearer UUIDs copied into other
+columns, names under the carrier's own keys, and values staging keeps on
+purpose. Read every schema before rewriting, replace in text and JSON
+everything the scan would find, derive the kept values from the declared
+kept fields, and require a decision for every text column of a model that
+holds personal data. ([`d0eb6a8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0eb6a825467d4df292f037c31f0bf90a8b8baec))
+
+* fix(devtools): keep only what the staging anonymiser names, and replace the rest ([`d0eb6a8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0eb6a825467d4df292f037c31f0bf90a8b8baec))
+
+* fix(checkout): the offer's prices hold for ties, coupons and order-wide promotions
+
+- A line that is not in the cart yet sorts after every row, as the row
+  its add creates will, so a tie lands where it is charged.
+- Nothing is offered when adding the product makes a coupon block the
+  order.
+- Today's price is what one unit alone in this shopper's cart costs
+  (evaluate_single_unit), so an order-wide promotion counts.
+- The candidates' stock is one query and at most three are priced; a
+  teaser's reward pool resolves its group prices in one lookup.
+- A seeded test compares the offers of random carts with the quote after
+  adding the product. ([`de63134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/de63134085519264f2d0488af2e30d87db8a079b))
+
+* fix(gift-cards): a paid card that was not sent is sent by the daily sweep (#1351) ([`8c93dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c93dca3a6323809a902c09a20c81236d074f178))
+
+* fix(gift-cards): a paid card that was not sent is sent by the daily sweep
+
+A card bought for immediate delivery had one attempt, the task queued at
+its payment. When that sent nothing (gift cards were off, the mail failed
+for good, the task was lost) nothing looked for the card again.
+
+GiftCardQuerySet.due_for_delivery is now the one rule of which cards are
+due, for the purchase, a rejected withdrawal and the sweep. ([`8c93dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c93dca3a6323809a902c09a20c81236d074f178))
+
+* fix(gift-cards): a delivery date the card would not live to see is refused
+
+The daily sweep never sends an expired card, so one scheduled past its
+validity was paid for and lost. The purchase API and the admin form refuse
+a delivery date later than a day before the expiry and say the latest one. ([`8c93dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c93dca3a6323809a902c09a20c81236d074f178))
+
+* fix(gift-cards): no email carries a card's code while its payment is in dispute
+
+GiftCardQuerySet.mailable is the one rule of whose code may be mailed:
+never a card that is blocked, expired or empty, that has no recipient, or
+whose payment is in dispute. The delivery task reads it again when it runs,
+and the sweep, the admin's resend and the expiry reminder go through it.
+The resend tells staff when a card cannot be sent. ([`8c93dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c93dca3a6323809a902c09a20c81236d074f178))
+
+### Chores
+
+* chore(i18n): the resend's refusal in Greek and English ([`8c93dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c93dca3a6323809a902c09a20c81236d074f178))
+
+### Documentation
+
+* docs(builder): the way back from a run depends on what the run wrote
+
+A raised block version is restored before the older storefront returns; an anchor after it. The carousel step's docstring says which component drew what. ([`73696a0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73696a03d6fc8f607098cc3390bf078010122269))
+
+* docs(gift-cards): a card not sent while gift cards are off is sent once they are on ([`8c93dca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8c93dca3a6323809a902c09a20c81236d074f178))
+
+### Features
+
+* feat(checkout): offer one product in the checkout quote at the price adding it costs (#1342) ([`de63134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/de63134085519264f2d0488af2e30d87db8a079b))
+
+* feat(checkout): offer one product in the checkout quote at the price adding it costs
+
+POST /cart/quote answers `checkoutOffer`: the single product of a
+"buy X, get Y" promotion whose X the cart holds, with today's price and
+what the products of this cart would cost more with it. The cart as it
+would be goes through the engine, the line pricing and the products total
+the quote uses, so the next quote rises by exactly that. Off by default
+(CHECKOUT_OFFER_ENABLED).
+
+A near-miss teaser weighs a missing reward at the price the cart gives it
+(a wholesale cart's own), and a deleted product is no longer named by a
+teaser, handed out as a gift or listed on the offers page: deleting
+leaves `active` alone. ([`de63134`](https://github.com/vasilistotskas/grooveshop-django-api/commit/de63134085519264f2d0488af2e30d87db8a079b))
+
+* feat(builder): the shared sections' looks are pinned, and a carousel's flat pictures have their step into slides (#1353) ([`73696a0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73696a03d6fc8f607098cc3390bf078010122269))
+
+* feat(builder): the pinned catalogues hold the shared sections' looks and layouts ([`73696a0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73696a03d6fc8f607098cc3390bf078010122269))
+
+* feat(builder): a carousel's flat pictures have their step into slides
+
+hero_carousel 3 to 4, held to the storefront's cases for it. Nothing serves version 4 yet, so the step waits. ([`73696a0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73696a03d6fc8f607098cc3390bf078010122269))
+
+### Refactoring
+
+* refactor(devtools): read a shipment's personal metadata paths from its model ([`d0eb6a8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0eb6a825467d4df292f037c31f0bf90a8b8baec))
+
+* refactor(devtools): what staging keeps, and why, in a module of its own ([`d0eb6a8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0eb6a825467d4df292f037c31f0bf90a8b8baec))
+
+### Testing
+
+* test(user): say why an order keeps its payment and agent checkout ids after erasure ([`d0eb6a8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d0eb6a825467d4df292f037c31f0bf90a8b8baec))
+
 ## v3.345.0 (2026-12-25)
 
 ### Bug fixes

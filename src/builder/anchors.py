@@ -9,8 +9,9 @@ document holds exactly once, at the top level and shown. Two rules live here:
   version refuse;
 * :func:`with_anchor`, what gives a document stored before its page had an
   anchor the one it lacks, where the storefront draws it on such a page
-  (``withPageAnchor``, ``shared/utils/pageAnchor.ts``): a product first, a form
-  last. ``tests/fixtures/builder/template-cases.json`` holds the cases.
+  (``withPageAnchor``, ``shared/utils/pageAnchor.ts``): a product or a post
+  first, a form last, as the catalogue says (``templatesAnchorFirst``).
+  ``tests/fixtures/builder/template-cases.json`` holds the cases.
 """
 
 from __future__ import annotations
@@ -92,15 +93,21 @@ def _with_id(
     return copied
 
 
+class AnchorPlaceUnknown(Exception):
+    """The catalogue does not say where a missing anchor goes, so none is
+    added: a guess would move a store's sections to the other side of it."""
+
+
 def with_anchor(
     key: str, data: dict[str, Any], catalogue: Catalogue
 ) -> dict[str, Any]:
     """Document *data* of *key* with its page's anchor: *data* itself when it
     holds one or the page has none, else a copy with the anchor of the page's
     default document (``templateDefaults``). It goes before the document's
-    sections where the default opens with it and goes on (a product, then its
-    reviews), and after them otherwise. One that is hidden or there twice is
-    left for :func:`anchor_issues` to refuse.
+    sections on the pages the catalogue lists for it (``templatesAnchorFirst``:
+    a product, a post), and after them on the others; without the list a
+    document that has sections raises :exc:`AnchorPlaceUnknown`. An anchor that
+    is hidden or there twice is left for :func:`anchor_issues` to refuse.
 
     The anchor keeps the id it has in the default, unless another node of the
     document has taken it: ids are unique across a document. Its static parts
@@ -108,7 +115,14 @@ def with_anchor(
     anchor = catalogue.anchor_of(key)
     if anchor is None or sections_of_type(data, anchor.type):
         return data
-    default = catalogue.template_defaults[page_type_of(key) or ""]
+    page = page_type_of(key) or ""
+    first = catalogue.templates_anchor_first
+    if first is None and data["order"]:
+        raise AnchorPlaceUnknown(
+            f"the storefront's catalogue does not say where a missing "
+            f"{anchor.type} goes (templatesAnchorFirst)"
+        )
+    default = catalogue.template_defaults[page]
     ((node_id, node),) = sections_of_type(default, anchor.type)
     taken, free, count = set(_node_ids(data["sections"])), node_id, 1
     while not taken.isdisjoint(
@@ -117,7 +131,6 @@ def with_anchor(
         count += 1
         suffix = f"_{count}"
         free = node_id[: NODE_ID_MAX_LENGTH - len(suffix)] + suffix
-    opens_page = default["order"][:1] == [node_id] and len(default["order"]) > 1
     return {
         **data,
         "sections": {
@@ -125,6 +138,6 @@ def with_anchor(
             free: _with_id(node, node_id, free, anchor),
         },
         "order": [free, *data["order"]]
-        if opens_page
+        if first and page in first
         else [*data["order"], free],
     }

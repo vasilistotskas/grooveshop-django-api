@@ -120,8 +120,16 @@ def test_a_purge_replayed_after_a_long_outage_loses_no_surface():
 
 def test_an_offer_refresh_replayed_after_a_long_outage_keeps_its_marks():
     with broker_down(reindex_offer_products_task):
-        offer_sync._enqueue(connection.schema_name, ["7"], ["1"])
-        offer_sync._enqueue(connection.schema_name, [], ["2"])
+        offer_sync._enqueue(
+            connection.schema_name,
+            {
+                offer_sync._PENDING_PROMOTIONS_KEY: ["7"],
+                offer_sync._PENDING_PRODUCTS_KEY: ["1"],
+            },
+        )
+        offer_sync._enqueue(
+            connection.schema_name, {offer_sync._PENDING_PRODUCTS_KEY: ["2"]}
+        )
 
     _outage_lasts(
         _longest_wait(),
@@ -156,7 +164,7 @@ def test_an_edge_purge_is_kept_when_the_broker_is_down():
 
 def test_an_offer_refresh_is_kept_with_its_schema():
     with broker_down(reindex_offer_products_task):
-        offer_sync._enqueue(PINNED, ["1"], [])
+        offer_sync._enqueue(PINNED, {offer_sync._PENDING_PROMOTIONS_KEY: ["1"]})
 
     row = DeferredDispatch.objects.get()
     assert row.task_name == reindex_offer_products_task.name
@@ -167,7 +175,9 @@ def test_the_offer_refresh_marks_survive_the_failed_publish():
     """The Redis marks are written before the publish; the swept task reads
     them, so a failed publish must not lose them."""
     with broker_down(reindex_offer_products_task):
-        offer_sync._enqueue(connection.schema_name, ["7"], [])
+        offer_sync._enqueue(
+            connection.schema_name, {offer_sync._PENDING_PROMOTIONS_KEY: ["7"]}
+        )
 
     assert cache.set_members(offer_sync._PENDING_PROMOTIONS_KEY) == {"7"}
 

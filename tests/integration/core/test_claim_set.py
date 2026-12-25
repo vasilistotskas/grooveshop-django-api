@@ -58,7 +58,7 @@ def test_a_claim_of_nothing_is_empty():
 
 
 def test_an_offer_reindex_killed_mid_run_is_redone():
-    offer_sync._add_marks([], ["7"])
+    offer_sync._add_marks({offer_sync._PENDING_PRODUCTS_KEY: ["7"]})
 
     with mock.patch(
         "promotion.offer_sync.refresh_products",

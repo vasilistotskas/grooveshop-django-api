@@ -22,7 +22,7 @@ from core.net.safe_fetch import (
 )
 from core.utils import disk
 from product.catalogue import fetching, imports, pauses
-from product.catalogue.imports import NotItsTurn
+from product.catalogue.imports import NotItsTurn, NotNow
 from product.models import CatalogueImport, CatalogueJob
 from tests.integration.product.catalogue.sites import (
     A,
@@ -157,6 +157,44 @@ class TestAPictureThatEndsTheWork:
         assert sites.asked == [A, B, C, A]
         assert CatalogueJob.objects.get(pk=this.job_id).status == "DONE"
 
+    def test_many_of_them_in_a_row_do_not_end_the_import(
+        self, owner, sites, settings, monkeypatch
+    ):
+        """Each death is a try that was counted, so the import moved."""
+        settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE = 1
+        rows = []
+        for number in range(10):
+            plain_product(f"p{number}")
+            address = f"https://img.example.com/{number}.png"
+            sites.there[address] = picture(size=10 + number)
+            rows.append([f"p{number}", address])
+        this = begun(owner, csv_file(["sku", "images"], *rows))
+        real = fetching._prepared
+
+        def prepared(one, fetched):
+            if one.row.number <= 9:
+                raise SystemExit
+            return real(one, fetched)
+
+        monkeypatch.setattr(fetching, "_prepared", prepared)
+        for _death in range(16):
+            with pytest.raises(SystemExit):
+                apply_the_rest(this)
+            CatalogueJob.objects.filter(pk=this.job_id).update(
+                updated_at=timezone.now()
+                - imports.STALLED_AFTER
+                - timedelta(seconds=1)
+            )
+            assert imports.stalled() == [(this.job_id, "APPLYING")]
+        apply_the_rest(this)
+
+        assert [state for state, _why in became(this)] == [
+            *["FAILED"] * 8,
+            "ADDED",
+            "ADDED",
+        ]
+        assert CatalogueJob.objects.get(pk=this.job_id).status == "DONE"
+
     def test_a_person_can_have_it_tried_again(
         self, this, cup, ends_at_a, monkeypatch
     ):
@@ -247,13 +285,35 @@ class TestHowMuchAnImportDownloads:
             uploaded(owner, file_of(f"{A} | {B} | {own.image.url}")), owner
         )
 
-        why = "One import downloads at most 1 MB of pictures."
+        why = (
+            "One import downloads at most 1 MB of pictures. Import the rest "
+            "with another file."
+        )
         assert became(this) == [("FAILED", why)] * 2 + [("ADDED", "")]
         assert sites.asked == [A]
-        # Nor when someone asks again.
+        # No button that could never bring one.
+        assert this.can_go_on_with_pictures is False
+        with pytest.raises(NotNow, match="no pictures to try again"):
+            imports.go_on_with_pictures(this.job_id)
+
+    def test_a_file_of_the_store_can_still_be_tried_again(
+        self, owner, cup, sites, settings
+    ):
+        settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE = 1
+        settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES = 10
+        own = image(plain_product("other"))
+        with mock.patch.object(
+            fetching, "_stored_already", side_effect=IndexError
+        ):
+            this = apply_all(
+                uploaded(owner, file_of(f"{A} | {own.image.url}")), owner
+            )
+        assert [state for state, _why in became(this)] == ["FAILED"] * 2
+
         imports.go_on_with_pictures(this.job_id)
         apply_the_rest(this)
-        assert sites.asked == [A]
+
+        assert [state for state, _why in became(this)] == ["FAILED", "ADDED"]
 
 
 SILENT = (
@@ -365,6 +425,29 @@ class TestASiteThatWantsToBeLeftAlone:
 
         assert set(became(many)) == {("ADDED", "")}
 
+    @pytest.mark.parametrize("dead", [1, 2, 3])
+    def test_pictures_it_is_always_busy_for_fail_alone(
+        self, many, sites, monkeypatch, dead
+    ):
+        """A shop that says 503 for a picture it cannot make smaller. They
+        are the first of the file."""
+        monkeypatch.setattr(pauses, "PAUSES", (timedelta(0),) * 4)
+        for number in range(20):
+            sites.there[f"https://shop.example.com/{number}.png"] = (
+                FetchBusyError("x")
+                if number < dead
+                else picture(size=10 + number)
+            )
+
+        apply_the_rest(many)
+
+        assert became(many) == [
+            *[("FAILED", SILENT)] * dead,
+            *[("ADDED", "")] * (21 - dead),
+        ]
+        first = "https://shop.example.com/0.png"
+        assert sites.asked.count(first) == fetching.MAX_BUSY
+
     def test_a_person_can_have_it_asked_again(
         self, many, sites, answers, monkeypatch
     ):
@@ -416,6 +499,17 @@ class TestTheRoomOnTheVolume:
             imports.go_on_with_pictures(this.job_id)
             apply_the_rest(this)
         assert of(cup) == [(A, True), (B, False)]
+
+    def test_a_file_the_store_has_takes_none(self, owner, cup, sites):
+        own = image(plain_product("other"))
+
+        with _volume(free=1):
+            this = apply_all(
+                uploaded(owner, file_of(f"{A} | {own.image.url}")), owner
+            )
+
+        assert became(this) == [("FAILED", self.WHY), ("ADDED", "")]
+        assert of(cup) == [(own.image.name, True)]
 
     def test_it_is_asked_before_each_picture(self, owner, cup, sites):
         room = iter([True, True, False])

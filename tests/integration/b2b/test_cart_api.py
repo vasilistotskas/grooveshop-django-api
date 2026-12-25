@@ -153,6 +153,10 @@ class TestCouponGateOnWire:
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.data["reason"] == "discount_code_combination_disallowed"
+        assert response.data["detail"] == (
+            "Το καλάθι έχει ήδη ίση ή καλύτερη προσφορά, ή τιμές χονδρικής "
+            "στις οποίες δεν ισχύουν κωδικοί"
+        )
         # The dead code must not stay attached.
         assert not CartPromotionCode.objects.filter(cart__user=user).exists()
 

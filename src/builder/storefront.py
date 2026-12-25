@@ -229,6 +229,11 @@ class Catalogue:
     #: The document of each page type with an anchor, as a store that saved
     #: none has it (``templateDefaults``).
     template_defaults: dict[str, dict[str, Any]] = field(default_factory=dict)
+    #: The page types a missing anchor is added to first, before the sections
+    #: the page has (``templatesAnchorFirst``: a product, a post); on the others
+    #: it goes last. ``None`` is a storefront from before the list, whose pages
+    #: gain no anchor (``anchors.AnchorPlaceUnknown``).
+    templates_anchor_first: frozenset[str] | None = None
     #: The sections a page type takes besides its anchor
     #: (``templateAccepts``); one that is not listed takes every section its
     #: blocks' own ``templates`` let in. Read by :meth:`accepts_section`.
@@ -508,14 +513,15 @@ def parse_catalogue(payload: Any) -> Catalogue:
         if declares_data and raw_limits is None:
             raise ValueError("data is declared without dataLimits")
         _check_static_types(blocks)
-        # The three anchor keys are absent from a storefront that has no
-        # anchors, which is the one that serves when this release goes live.
+        # Absent from a storefront that has no anchors. ``templatesAnchorFirst``
+        # is absent from the one that serves when this release goes live.
         template_defaults = {
             str(name): dict(document)
             for name, document in (
                 payload.get("templateDefaults") or {}
             ).items()
         }
+        anchors = _parse_anchors(blocks, template_defaults)
         return Catalogue(
             hash=str(payload["hash"]),
             blocks=blocks,
@@ -535,8 +541,11 @@ def parse_catalogue(payload: Any) -> Catalogue:
             ),
             page_slug=re.compile(str(payload["pageSlugPattern"])),
             icons=tuple(_parse_icon(raw) for raw in payload["icons"]),
-            anchors=_parse_anchors(blocks, template_defaults),
+            anchors=anchors,
             template_defaults=template_defaults,
+            templates_anchor_first=_parse_anchor_first(
+                payload.get("templatesAnchorFirst"), anchors
+            ),
             template_accepts={
                 str(name): frozenset(str(type_name) for type_name in types)
                 for name, types in (
@@ -585,6 +594,21 @@ def _parse_anchors(
                 raise ValueError(f"the default {name} must show its anchor")
             anchors[name] = block
     return anchors
+
+
+def _parse_anchor_first(
+    raw: Any, anchors: dict[str, BlockDefinition]
+) -> frozenset[str] | None:
+    """``templatesAnchorFirst``, or ``None`` without it. A list that names a
+    page with no anchor contradicts the blocks, so it is refused."""
+    if raw is None:
+        return None
+    if not isinstance(raw, list):
+        raise TypeError("templatesAnchorFirst must be a list")
+    first = frozenset(str(name) for name in raw)
+    if unknown := sorted(first - anchors.keys()):
+        raise ValueError(f"no anchor to put first on {unknown}")
+    return first
 
 
 def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:

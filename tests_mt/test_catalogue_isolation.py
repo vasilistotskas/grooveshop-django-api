@@ -154,6 +154,8 @@ def test_two_stores_import_the_same_codes(two_stores, staff):
                 publish_new=False,
                 create_names=False,
                 create_structure=False,
+                replace_pictures=False,
+                refetch_pictures=False,
             )
         started.append((tenant, job))
     for task in (check_catalogue_import, apply_catalogue_import):
@@ -192,6 +194,8 @@ def test_one_store_waits_while_another_ones_file_is_checked(
             publish_new=False,
             create_names=False,
             create_structure=False,
+            replace_pictures=False,
+            refetch_pictures=False,
         )
 
     def ask() -> tuple[list, str]:
@@ -255,6 +259,8 @@ def test_two_stores_make_their_own_names(two_stores, staff):
                 publish_new=False,
                 create_names=True,
                 create_structure=True,
+                replace_pictures=False,
+                refetch_pictures=False,
             )
     for tenant in two_stores:
         with tenant_context(tenant):
@@ -308,6 +314,8 @@ def test_an_undo_is_of_its_own_store(two_stores, staff):
                 publish_new=False,
                 create_names=False,
                 create_structure=False,
+                replace_pictures=False,
+                refetch_pictures=False,
             )
         check_catalogue_import.apply(args=[job.pk], headers=headers).get()
         with tenant_context(tenant):

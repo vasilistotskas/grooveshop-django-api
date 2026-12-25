@@ -55,6 +55,7 @@ from core.uploads import (
 from product.catalogue import locks
 from product.catalogue.changes import ProductGone, locked
 from product.catalogue.pictures import (
+    IMAGES,
     REFUSED,
     alts_of,
     own_file,
@@ -317,7 +318,8 @@ def _store(
         # Another copy of the task was here.
         return True
     locks.limit_waits()
-    product = locked(picture.row.product_id)
+    row = CatalogueImportRow.objects.select_for_update().get(pk=picture.row_id)
+    product = locked(row.product_id)
     same = product.images.filter(
         Q(source_sha256=kept.sha256) | Q(image=kept.name)
         if kept.name
@@ -336,8 +338,16 @@ def _store(
                     // 1024**2
                 },
             )
+        # At once, for a stop may leave the rest: what an undo needs, and a
+        # main picture for a product that has none.
+        main = product.images.filter(is_main=True).first()
+        if row.pictures_before is None:
+            row.pictures_before = _before(main)
+            row.wrote = [*row.wrote, IMAGES]
+            row.save(update_fields=["pictures_before", "wrote"])
         image = ProductImage(
             product=product,
+            is_main=main is None,
             source_url="" if kept.name else picture.address,
             source_sha256=kept.sha256,
         )
@@ -368,6 +378,11 @@ def _has_room(this: CatalogueImport, size: int) -> bool:
 
 
 # -- in their places --------------------------------------------------------
+
+
+def _before(main: ProductImage | None) -> dict[str, Any]:
+    """What ``CatalogueImportRow.pictures_before`` starts as."""
+    return {"main": None if main is None else main.pk, "removed": []}
 
 
 def snapshot(image: ProductImage) -> dict[str, Any]:
@@ -429,10 +444,9 @@ def _arrange(this: CatalogueImport, row_id: int) -> bool:
     named = [
         images[entry.image_id] for entry in entries if entry.image_id in images
     ]
-    before: dict[str, Any] = row.pictures_before or {
-        "main": next((pk for pk, each in images.items() if each.is_main), None),
-        "removed": [],
-    }
+    before = row.pictures_before or _before(
+        next((each for each in images.values() if each.is_main), None)
+    )
     wrote = {
         key
         for entry in entries
@@ -454,14 +468,14 @@ def _arrange(this: CatalogueImport, row_id: int) -> bool:
     if main is not None and not main.is_main:
         main.is_main = True
         main.save(update_fields=["is_main"])
-        wrote.add("images")
+        wrote.add(IMAGES)
     if this.replace_pictures and going:
         for place, image in enumerate(named):
             ProductImage.objects.filter(pk=image.pk).update(sort_order=place)
     if going or any(
         entry.state == CataloguePictureState.ADDED for entry in entries
     ):
-        wrote.add("images")
+        wrote.add(IMAGES)
     row.pictures_before = before
     row.pictures_wait = False
     row.wrote = [*row.wrote, *sorted(wrote.difference(row.wrote))]

@@ -675,7 +675,11 @@ class Checker:
         for row, product in changed:
             returns = ACTIVE in row.changes and product.active
             reprices = pricing.touches_price(
-                [name for key in row.changes for name in specs[key].saves]
+                [
+                    name
+                    for key in row.changes.keys() & specs.keys()
+                    for name in specs[key].saves
+                ]
             )
             if product.discount_percent > 0 and (reprices or returns):
                 on_sale = copy.copy(product)

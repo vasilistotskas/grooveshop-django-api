@@ -17,7 +17,7 @@ from user.factories.account import UserAccountFactory
 pytestmark = pytest.mark.django_db
 
 HOME = "template:home"
-ABOUT = "page:about"
+ABOUT = "page:our-story"
 
 
 def beat(client, *documents):

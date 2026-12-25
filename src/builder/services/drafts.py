@@ -137,14 +137,20 @@ def _apply_draft(
 
 
 def _refuse_unserved_page(key: str, catalogue: storefront.Catalogue) -> None:
-    """A page whose key no address of the storefront serves would be created,
-    edited and published and never shown (``Catalogue.serves_page``): refused
-    with why, before it exists. A page already stored is left as it is."""
+    """A page whose key has no address of its own (``Catalogue.takes_page``)
+    would be created, edited and published and never shown, or shown in place
+    of the storefront's page of that name: refused with why, before it exists.
+    A page already stored is left as it is."""
     slug = key.partition(":")[2]
-    if catalogue.serves_page(slug):
+    if catalogue.takes_page(slug):
         return
     message = (
         _(
+            "%(slug)s is one of the storefront's own pages. Edit that page "
+            "instead of making another with its name."
+        )
+        if slug in catalogue.templates
+        else _(
             "No address serves the page key %(slug)s: it is a name the "
             "storefront already uses. Choose another."
         )
@@ -165,12 +171,8 @@ def _refuse_unserved_page(key: str, catalogue: storefront.Catalogue) -> None:
     )
 
 
-def create_document(
-    key: str, kind: DocumentKind, catalogue: storefront.Catalogue
-) -> BuilderDocument:
+def create_document(key: str, kind: DocumentKind) -> BuilderDocument:
     """A new document; a deleted page of that key is brought back."""
-    if kind is DocumentKind.PAGE:
-        _refuse_unserved_page(key, catalogue)
     deleted = (
         BuilderDocument.objects.deleted_only()
         .select_for_update()
@@ -242,6 +244,9 @@ def save_draft(
         existing = (
             BuilderDocument.objects.select_for_update().filter(key=key).first()
         )
+        # Before what the page holds: no content makes a refused name do.
+        if existing is None and kind is DocumentKind.PAGE:
+            _refuse_unserved_page(key, catalogue)
         kept = (
             validation.node_types(existing.draft)
             if existing is not None
@@ -252,7 +257,7 @@ def save_draft(
         if existing is None:
             if expected_revision != NEW_DOCUMENT_REVISION:
                 raise NotFoundError(_("There is no such document."))
-            document = create_document(key, kind, catalogue)
+            document = create_document(key, kind)
         elif expected_revision == NEW_DOCUMENT_REVISION:
             raise conflict(existing)
         else:

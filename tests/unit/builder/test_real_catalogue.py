@@ -79,17 +79,22 @@ def test_a_roots_links_are_the_settings_its_schema_marks(design, kind):
 
 def test_the_blocks_that_carry_a_link_say_so():
     """The run sheet used to check this by hand after a storefront deploy:
-    a hero's link is a link."""
-    assert block("hero_carousel").link_refs == ("/link",)
+    a button's link is a link."""
     assert block("button").link_refs == ("/to",)
-    # The band's two links moved into its button parts.
+    # The carousel's one link and the band's two moved into button parts.
+    assert block("hero_carousel").link_refs == ()
     assert block("features_grid").link_refs == ()
 
 
 @pytest.mark.parametrize("design", DESIGNS)
-def test_the_blog_post_templates_have_no_address(design):
-    """Named by the storefront, never here: a post page draws them."""
+def test_a_record_s_templates_have_no_address(design):
+    """Named by the storefront, never here: the page of a post or of a product
+    draws them."""
     found = catalogue(design)
 
-    assert found.templates_without_address == {"blog-post", "blog-post-middle"}
+    assert found.templates_without_address == {
+        "blog-post",
+        "blog-post-middle",
+        "product",
+    }
     assert found.templates_without_address <= found.templates

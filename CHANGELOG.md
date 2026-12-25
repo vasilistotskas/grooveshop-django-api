@@ -3,6 +3,38 @@
 
 
 
+## v3.347.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): price-drop messages name the price the shop shows ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* fix(product): a price message names only the recorded prior price ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* fix(product): a return to sale is told against what shoppers last saw ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* fix(product): a price message says when an offer is in the price ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+### Features
+
+* feat(agent): product actions (#1339) ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* feat(agent): product actions
+
+An inactive product is made and changed at once, unless a customer still sees it in an order, their favourites, a cart, a review or an alert; its price, stock, texts and visibility on sale are proposed for a person. A price is given before VAT and as a shopper pays it, and refused unless the two match.
+
+Putting one on sale shows everything an app wrote on it, its address and its price under the promotions running now. Shoppers are told of a lower price or a restock only for a product on sale: what changed while it was not is told when it returns. ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+### Testing
+
+* test(product): a reduction under one percent names no old price ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* test(product): the accounts test calls the price message with the new price alone ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* test(product): a restock and a return in one save ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
+* test(product): a deletion keeps what shoppers saw last, for its restore ([`a48ba6f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a48ba6f7485cebdf8421dc9df3d5a542ffb29517))
+
 ## v3.346.1 (2026-12-25)
 
 ### Bug fixes

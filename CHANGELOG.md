@@ -3,6 +3,158 @@
 
 
 
+## v3.353.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(asgi): warm each server worker up before it takes requests (#1382)
+
+Django imports the URL configuration, and with it every view and
+serializer, on a process's first request. A pod runs two workers on one
+socket and the startup probe is one request, so the second worker loaded
+it on a visitor's request: 2 to 5 seconds in production, more while the
+pods of a rollout share the CPU.
+
+Each gunicorn worker now loads the URL configurations and answers a few
+public reads of one store to itself in post_worker_init, before it
+accepts connections, for 30 seconds at most. A warm-up that fails or
+runs out of time is logged and the worker starts. ([`4a87344`](https://github.com/vasilistotskas/grooveshop-django-api/commit/4a873440b9e9b4fe4b595fe0c9c493208245f6e3))
+
+## v3.353.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(builder): an offer that changes without a save reaches the pages that show it
+
+A code edited or made in bulk, a window that opens or closes, and the total usage limit reached or freed. A record deleted inside a transaction keeps its id for the purge. ([`3a6c3f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3a6c3f8042cd3aab0ce471161164d934b15fa6f4))
+
+* fix(promotion): a canceled order purges pages only where the offer's limit had been reached
+
+Unpaid orders are canceled all day, and a purge clears the cached product pages. The pages of an offer whose codes changed are looked up once per transaction. ([`3a6c3f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3a6c3f8042cd3aab0ce471161164d934b15fa6f4))
+
+* fix(product): the earlier price counts only the time a product was on sale (#1363) ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* fix(product): prices count the order-wide promotion, and the earlier price only the time on sale ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* fix(product): the earlier price counts whole days, forgets nothing seen before a break, and its correction reaches search and pages ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* fix(product): price records of one moment are read in the order they were made ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* fix(product): an import that hides, shows or moves a product is one entry of its price record
+
+A product that returned to sale in a row that also changed its category was
+on record, for a moment, as on sale at the price of the old category's
+promotion, which took its earlier price away. The category is one of the
+fields a save plans the price for, so the import's second step is gone.
+
+The preview now warns of a missing earlier price also when a row shows a
+reduced product again, and judges a hidden one as if it were shown now. ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* fix(giftcard): a new Viva round after staff closed the last, the provider's word over theirs, and failed mails told once ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+* fix: readable text on a store's colour, a resent code's full time, a 500 on the phone route (#1368) ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+* fix(emails): the text on a store's colour is chosen for that colour
+
+The main button of every email had white text whatever the store's colour,
+3.65:1 on one store's and unreadable on a yellow one, and the store's name in
+the header wore the body's grey on it. The text is now picked by the
+storefront's rule for its own buttons: the design's own where it reads at
+4.5:1, else white, ink or black. A hover the text does not read on moves away
+from it. The green secondary button (white was 2.54:1), the store's sign-in
+pages and the staff connect pages follow the same rule. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+* fix(user): a code sent again lives its full time
+
+allauth counts a sign-in, verification or reauthentication code's five minutes
+from the first code of the process, so one asked for again at 4:50 died ten
+seconds after it arrived. Its views that replace a code are mounted from
+user.code_resend, which starts the code's time again once the new one is sent,
+and that of the sign-in waiting for it. A visitor's request to allauth's phone
+number route with a method other than GET or POST answers 401, not 500. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+* fix(emails): banners and the footer link read in every client
+
+White text sat on a gradient that ended almost transparent in three emails
+(1.52:1 at worst) and on a green or purple too light for it in three more.
+Outlook on Windows and outlook.com draw no gradient, so there all nine banners
+were white on white. Each gradient is now dark enough from end to end, over its
+first colour as a solid background. The footer's link, the brand colour as
+text, is moved until it reads on the footer, in the light and the dark scheme
+alike; the platform's own blue was 2.84:1 in the dark one. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+* fix(accounts): links on the sign-in pages read on every store's colour
+
+The committed stylesheet is rebuilt too, and a test holds its colours to
+tailwind/input.css. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+* fix(auth): the phone route and an unasked passkey sign-up answer no 500
+
+A signed-in customer gets 403 on the phone route, and finishing a passkey
+sign-up with none pending is the documented 409. A code sent again starts
+the time of the sign-in that waits for that code, and of no other. The test
+of the resend routes finds them by what allauth's views call. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+* fix(accounts): the focus border of a sign-in field shows on every colour
+
+It takes the links' colours. In the dark scheme the field's own border came
+later in the stylesheet and covered it. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+### Chores
+
+* chore(typing): check attribute overrides everywhere
+
+incompatible-attribute-override was off for the whole code base. DRF's
+ModelSerializer has no Meta, but its stub declares one, which every serializer
+then seemed to override: the project's copy leaves it out. The two base filter
+sets lose a Meta that django-filter took nothing from, a model's MeiliMeta
+extends the base's, and the view set stub says that action can be None. A
+search hit's object is read by its id, as the line below it did, not by a
+primary_key no model sets. The coupon dialog's field is code_prefix, since a
+form has a prefix of its own. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+### Documentation
+
+* docs(giftcard): the hold, the refused address, and their What's New entries ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+* docs(emails): name the sign-in pages' brand tag by its full path ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
+### Features
+
+* feat(builder): a page may name an offer whose code any shopper may be told (#1374) ([`3a6c3f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3a6c3f8042cd3aab0ce471161164d934b15fa6f4))
+
+* feat(builder): a page may name an offer whose code any shopper may be told
+
+The reference kind promotion. A personal, single-use, switched-off or missing code, and an offer that is not live, are refused at every release. The public list no longer shows an automatic offer's leftover code, which the checkout refuses. ([`3a6c3f8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3a6c3f8042cd3aab0ce471161164d934b15fa6f4))
+
+* feat(gift-cards): a disputed gift card is on hold until its disputes close, and staff are told when its email does not arrive (#1369) ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+* feat(giftcard): hold a disputed gift card, and tell staff of an address that refuses one ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+* feat(giftcard): a dispute has its own record, and staff can close one whose report never came ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+### Refactoring
+
+* refactor(product): leave the order-wide promotion to a change of its own (#1349) ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* refactor(product): name the cache purge through its module ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* refactor(product): the price record's migrations follow the catalogue import's ([`506c44a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/506c44a9ec7da98095b61bdfc740cedb0d4403f7))
+
+* refactor(giftcard): move the staff issue limits into their own module ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+### Testing
+
+* test(newsletter): an address on the provider's list ends no subscription ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+* test(giftcard): how a purchase stands after each order of reports ([`b856aa4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b856aa4f7f635efd451e6b9cc40ef83034948a37))
+
+* test(newsletter): the campaign mail's golden files wear the readable header
+
+The emails' text colours changed in this branch; the mails under
+tests/integration/emails were recorded again, this one lives beside its own
+tests and was not. ([`1d79e4e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d79e4e0e1f4b3f7fdb65c2faa8567c7845a6acc))
+
 ## v3.352.0 (2026-12-25)
 
 ### Bug fixes

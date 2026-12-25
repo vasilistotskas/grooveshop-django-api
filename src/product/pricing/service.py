@@ -44,7 +44,7 @@ from product.pricing.evaluation import (
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
 from promotion.offers import load_price_reducing_promotions
-lazy from product import news
+lazy from product import availability, news
 lazy from product import signals as product_signals
 
 logger = logging.getLogger(__name__)
@@ -119,19 +119,16 @@ def crosses_zero(
     product: Product, update_fields: Collection[str] | None
 ) -> bool:
     """Whether a ``save(update_fields=...)`` that touches no price sells the
-    product out or brings it back. Every sale asks: it costs one read by
-    primary key, and a record is written only for these two."""
+    product out or brings it back. Every sale asks: it reads the stored stock
+    in the one query a sale makes for it (``product.availability``), and a
+    record is written only for these two."""
     if update_fields is None or "stock" not in update_fields:
         return False
-    if not isinstance(product.stock, int):
-        # An expression (``F("stock") - n``): not known before it is written.
-        return False
-    before = (
-        Product._base_manager.filter(pk=product.pk)
-        .values_list("stock", flat=True)
-        .first()
+    availability.read_stored(product)
+    # An expression (``F("stock") - n``) is not known before it is written.
+    return isinstance(product.stock, int) and availability.availability_flipped(
+        product
     )
-    return before is not None and (before == 0) != (product.stock == 0)
 
 
 def offer_moves(

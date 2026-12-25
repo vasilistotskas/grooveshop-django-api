@@ -17755,6 +17755,9 @@ msgstr "Set while the payment ledger holds more money for the order than it is f
 msgid "Sets the stock whatever was sold"
 msgstr "Sets the stock whatever was sold"
 
+msgid "Setting"
+msgstr "Setting"
+
 msgid "Setting key is required"
 msgstr "Setting key is required"
 
@@ -20942,8 +20945,8 @@ msgstr "The platform's team at the email provider"
 msgid "The points a customer earns when a friend they invited completes a first order. They are given only while the friend's points are above 0."
 msgstr "The points a customer earns when a friend they invited completes a first order. They are given only while the friend's points are above 0."
 
-msgid "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. 0 gives none; add the quiz to your published loyalty terms before turning it on."
-msgstr "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. 0 gives none; add the quiz to your published loyalty terms before turning it on."
+msgid "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. Before turning it on, name the quiz in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers; 0 gives none."
+msgstr "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. Before turning it on, name the quiz in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers; 0 gives none."
 
 msgid "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides."
 msgstr "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides."

@@ -197,32 +197,34 @@ def matching_names(term: str) -> list[str]:
     Every word of it is found in the setting's name, text, subject or code
     name, in any of the admin's languages, whatever the page's own, without
     case or accents: «μεταφορικα», "shipping" and "ACS_" all find ACS. A name
-    that says the term comes before a text that mentions it.
+    that says the term comes first, then the settings of a subject that says
+    it, then a text that mentions it.
     """
     folded = fold(term.strip())
     words = folded.split()
+    in_subject, in_text = ANYWHERE + 1, ANYWHERE + 2
     found: dict[str, int] = {}
     for language, _name in settings.LANGUAGES:
         with translation.override(language):
             for text in SETTING_TEXTS.values():
                 label = str(text.label)
+                subject = fold(str(SUBJECTS[text.subject]))
                 haystack = fold(
                     " ".join(
                         (
                             text.name,
                             label,
                             str(text.help),
-                            str(SUBJECTS[text.subject]),
+                            subject,
                         )
                     )
                 )
                 if not all(word in haystack for word in words):
                     continue
                 place = rank(label, folded)
-                found[text.name] = min(
-                    found.get(text.name, ANYWHERE + 1),
-                    ANYWHERE + 1 if place is None else place,
-                )
+                if place is None:
+                    place = in_subject if folded in subject else in_text
+                found[text.name] = min(found.get(text.name, in_text), place)
     order = list(SETTING_TEXTS)
     return sorted(found, key=lambda name: (found[name], order.index(name)))
 

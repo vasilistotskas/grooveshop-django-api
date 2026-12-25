@@ -96,6 +96,15 @@ fallback for a setting it could not fetch.
   adds it fails every save of that setting on the old pods until the rollout
   ends. A path never moves once attached (it lives in a module named for the
   purpose, like `loyalty.setting_validators`).
+- What a shop owner reads about a setting is declared beside its default
+  (`subject`, `label`, `help`, `unit`, `none`, `choices`, `example`; the head
+  of `src/settings/store_settings.py` says what each is), in English with its
+  Greek in the catalogue, and is read by `admin.setting_texts`. The library
+  ignores those keys, so none of it reaches a store's row (`description` is
+  empty) and a text changes with its release. Write the text from the code that
+  READS the setting, and state the range its validator accepts.
+  `tests/unit/admin/test_setting_texts.py` fails for a setting without a name,
+  a text or a subject in both languages.
 - Every other public setting is also served typed, in `values` (a key per
   setting, e.g. `giftCardMinAmount: number`, `returnWindowDays: integer`,
   `storeGeoLat: number | null`) in the type its entry in
@@ -354,9 +363,9 @@ off; `GET /order` is the customer's history either way.
 
 `Tenant.available_locales` is the list of languages a store's storefront
 serves; empty means the default locale only. Platform staff set it on the
-tenant form's Branding tab (`TenantAdmin.fieldsets`); a store operator sees
-it read-only, because it is not in `TENANT_SELF_EDITABLE_FIELDS`. The field
-accepts only `STOREFRONT_LOCALES` (the storefront's routes, kept apart from
+tenant form's "Identity and contact" tab (`TenantAdmin.fieldsets`); a store
+operator does not see it, because it is not in `TENANT_SELF_EDITABLE_FIELDS`.
+The field accepts only `STOREFRONT_LOCALES` (the storefront's routes, kept apart from
 `settings.LANGUAGES`, which names the content languages) and
 must contain `default_locale`. Adding a language also needs that language's
 legal documents to exist (`tenant.models.tenant_rules.validate_legal_documents_for_new_locales`).
@@ -391,6 +400,22 @@ read once per request (`store_features(request)`; the settings in one
 | **Record** page (receipts, ledgers, subscriptions, orders, carts) | live, or the table has rows | "Off" badge; off the plan the rows are read-only (no add, change or delete); with only the setting off nothing new is added |
 | **Per-object** surface: inline, fieldset, field, list filter | live, or this object (a filter: any row) has data for it | the order of an invoice keeps its Billing / Invoice fields, an order that was charged a loyalty discount keeps the field |
 | **Action** that creates a record | the feature is live | refused |
+
+In the menu (`admin.navigation.store_sidebar`) an entry that is off folds away
+in the last group, "Rarely used or off", with the pages opened a few times a year
+(`rare=True`, or `AdminPage.rare` for a carrier's). Orders, products, reviews
+and customers come first, under the dashboard. A page with a count of waiting
+work is not marked rare.
+
+The store settings (`src/admin/store_settings.py`) are one list by subject, with
+each value in words, and one box on a setting's own page. Nobody adds or deletes
+one: a setting the code does not declare is read by nothing. Those of the
+`platform` subject (the demo accounts, a few technical limits) are left out of
+the list, the search and the change page for a store's own team, as the store
+profile (`TenantAdmin`) leaves out every field that is not in
+`TENANT_SELF_EDITABLE_FIELDS`. The list and the ⌘K palette search through the
+same function, `setting_texts.matching_names`: names, texts, subjects and code
+names, in every admin language at once, without case or accents.
 
 How it is wired:
 

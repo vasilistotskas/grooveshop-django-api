@@ -1,0 +1,11 @@
+kind: improved
+area: settings
+audience: admin
+feature: null
+guide: /admin/settings/store-settings
+el:
+  title: Ρυθμίσεις με απλά λόγια, και πιο σύντομο μενού
+  body: Οι ρυθμίσεις έχουν όνομα και εξήγηση στα ελληνικά, χωρισμένες ανά θέμα. Βρίσκονται και με λέξεις, όπως «μεταφορικά», στη σελίδα τους ή στην αναζήτηση του μενού. Ό,τι είναι ανενεργό ή σπάνιο μαζεύτηκε στο τέλος του μενού, και το προφίλ δείχνει μόνο όσα αλλάζετε εσείς.
+en:
+  title: Settings in plain words, and a shorter menu
+  body: Every setting has a name and an explanation, grouped by subject. Find one by a word such as "shipping", on its page or in the menu's search. What is off or rarely used is now at the end of the menu, and your profile shows only what you can change.

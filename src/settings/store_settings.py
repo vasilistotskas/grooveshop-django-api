@@ -1384,9 +1384,10 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Points for a blog quiz"),
         "help": _(
             "The points a customer with a confirmed email earns for "
-            "finishing the quiz of an article, once for each. 0 gives none; "
-            "add the quiz to your published loyalty terms before turning it "
-            "on."
+            "finishing the quiz of an article, once for each. Before "
+            "turning it on, name the quiz in your loyalty terms and, if you "
+            "wrote your own privacy policy, add the section its page "
+            "offers; 0 gives none."
         ),
         "unit": "points",
         "none": _("No points"),

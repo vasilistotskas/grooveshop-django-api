@@ -294,6 +294,15 @@ def test_a_name_that_says_the_term_comes_before_a_text(term, first):
     assert matching_names(term)[0] == first
 
 
+def test_the_settings_of_a_subject_come_before_a_text_that_mentions_it():
+    found = matching_names("μεταφορικά")
+
+    # The one name that says it, the rest of the subject, then two texts.
+    assert found[0] == "ACS_DYNAMIC_PRICING_ENABLED"
+    assert set(found[:6]) == SHIPPING
+    assert found[6:] == ["ANNOUNCEMENT_BAR", "PRODUCT_ASSURANCES_ENABLED"]
+
+
 def test_a_code_name_finds_its_settings():
     assert set(matching_names("invoice_seller_")) == {
         name for name in DECLARED if name.startswith("INVOICE_SELLER_")

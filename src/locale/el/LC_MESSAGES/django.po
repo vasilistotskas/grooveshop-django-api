@@ -17764,6 +17764,9 @@ msgstr "Ορίζεται όσο το βιβλίο πληρωμών κρατά π
 msgid "Sets the stock whatever was sold"
 msgstr "Ορίζει το απόθεμα ό,τι κι αν πουλήθηκε"
 
+msgid "Setting"
+msgstr "Ρύθμιση"
+
 msgid "Setting key is required"
 msgstr "Το κλειδί ρύθμισης είναι υποχρεωτικό"
 
@@ -20946,8 +20949,8 @@ msgstr "Η ομάδα της πλατφόρμας στον πάροχο email"
 msgid "The points a customer earns when a friend they invited completes a first order. They are given only while the friend's points are above 0."
 msgstr "Οι πόντοι που κερδίζει ένας πελάτης όταν ο φίλος που προσκάλεσε ολοκληρώσει την πρώτη του παραγγελία. Δίνονται μόνο όσο οι πόντοι του φίλου είναι πάνω από 0."
 
-msgid "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. 0 gives none; add the quiz to your published loyalty terms before turning it on."
-msgstr "Οι πόντοι που κερδίζει ένας πελάτης με επιβεβαιωμένο email όταν τελειώνει το κουίζ ενός άρθρου, μία φορά για το καθένα. Με 0 δεν δίνονται· γράψτε το κουίζ στους όρους του Loyalty πριν το ενεργοποιήσετε."
+msgid "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. Before turning it on, name the quiz in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers; 0 gives none."
+msgstr "Οι πόντοι που κερδίζει ένας πελάτης με επιβεβαιωμένο email όταν τελειώνει το κουίζ ενός άρθρου, μία φορά για το καθένα. Πριν το ενεργοποιήσετε, γράψτε το κουίζ στους όρους του Loyalty και, αν γράψατε δική σας πολιτική απορρήτου, προσθέστε την ενότητα που προτείνει η σελίδα της· με 0 δεν δίνονται."
 
 msgid "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides."
 msgstr "Οι πόντοι που κερδίζει ο φίλος που προσκλήθηκε, όταν ολοκληρωθεί η πρώτη του παραγγελία. Το 0 κλείνει τις προσκλήσεις και για τους δύο."

@@ -16,6 +16,7 @@ import json
 from typing import Any
 
 from django import forms
+from django.apps import apps
 from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.db.models import Case, IntegerField, QuerySet, Value, When
@@ -171,14 +172,16 @@ class SettingAdmin(BaseModelAdmin):
     def get_fieldsets(self, request: HttpRequest, obj: Setting | None = None):
         if obj is None:
             return []
+        text = SETTING_TEXTS[obj.name]
         fieldsets: list[tuple[Any, dict[str, Any]]] = [
             (
-                None,
+                # The header cuts a long name on a phone.
+                text.label,
                 {
                     "fields": (obj.value_field_name,),
                     "description": render_to_string(
                         "admin/extra_settings/setting/about.html",
-                        {"text": SETTING_TEXTS[obj.name]},
+                        {"text": text},
                     ),
                 },
             )
@@ -208,3 +211,7 @@ def register_setting_admin() -> None:
     admin.site.unregister(Setting)
     admin.site.register(Setting, SettingAdmin)
     Setting.add_to_class("__str__", setting_name)
+    # The library has no Greek: its app is "Extra Settings" in every language.
+    apps.get_app_config("extra_settings").verbose_name = _("Store Settings")
+    Setting._meta.verbose_name = _("Setting")
+    Setting._meta.verbose_name_plural = _("Settings")

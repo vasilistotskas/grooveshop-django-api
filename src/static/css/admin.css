@@ -201,8 +201,9 @@ pre.setting-example {
   border-radius: 0.5rem;
   font-size: 0.75rem;
   margin-block: 0.5rem;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   padding: 0.75rem;
+  white-space: pre-wrap;
 }
 
 .dark pre.setting-example {

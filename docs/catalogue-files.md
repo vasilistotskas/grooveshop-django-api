@@ -169,20 +169,35 @@ XLSX (the Products sheet, else the first one) or CSV. A CSV is read by its
 byte-order mark, else as UTF-8, else as cp1253, which is what a Greek Excel
 saves; its separator is the one of `;`, `,` and tab that gives the most known
 columns. Limits: `CATALOGUE_IMPORT_MAX_BYTES`, `_MAX_UNPACKED_BYTES`, `_MAX_ROWS`,
-`_MAX_COLUMNS`, and those for the memory of the worker all stores share. XML takes up
-to a hundred times its size once it is parsed, so each thing parsed in one piece has
-a limit where openpyxl reads it, whatever the file calls it (`reading._Archive`):
+`_MAX_COLUMNS`, and those for the memory of the worker all stores share.
+
+**Memory.** openpyxl reads the package and the cells of a row; `reading._each` hands it
+one row at a time and drops everything else in a sheet as it is parsed. openpyxl
+itself keeps the height of every row, the links, the merged cells, the conditional
+formats, the validations and the shared formulas until the sheet ends. A part with a DTD is
+refused, whatever its encoding: it can give each cell attributes the file does not have.
+What is parsed in one piece has a limit where it is read, whatever the file calls it:
 
 | What | Limit |
 |---|---|
-| a part that is not a sheet, the formats above all | `_MAX_PART_BYTES`, 1 MB |
+| a part that is not a sheet: the formats, the names of the sheets | `_MAX_PART_BYTES`, 1 MB |
 | a row, or one text | `_MAX_ROW_BYTES`, 4 MB, and `_MAX_ROW_MARKS`, 100,000 elements and attributes: a whole row of formatted empty cells has 49,152 |
 | the texts of the cells, held while the file is read | `_MAX_STRINGS_BYTES`, 60 MB, and `_MAX_STRINGS`, a million |
+| the rows checked and written together | `imports.CHECK_CHUNK`, 500, or `CHECK_LETTERS` |
 
-A file with formulas is read twice at the same time, the second time with the texts
-and the formats of the first. Measured, each file in a new process: 20,000 products
-with every text and a formula, as Excel saves them, add 93 MB; a file with all of
-these at their limits at once adds about 250 MB, the most found.
+Over all of it is a ceiling: the check runs in `core.memory.at_most_more`, which lets the
+process take `_MAX_MEMORY_BYTES` (400 MB) of address space more and no further. Past it
+Python raises `MemoryError`, and the import is refused in words. Without it the kernel
+would kill every worker of the pod, and the task would be delivered again. It is a limit on the
+worker's own process, which has one task at a time; a child process would have to start
+Django again, or be forked beside the threads of the connection pool, for the same limit.
+
+Measured, each file read in a new process: 20,000 products with every text, a height, a
+formula and two links in each row, as Excel saves them, add 82 MB. What a sheet has
+beside its rows adds nothing. Every limit reached at once, with an emoji in each text,
+which makes all its letters take four bytes, adds 292 MB. The most found is 394 MB, two
+million attributes with a different name each, as the parser keeps every name it has
+seen.
 
 The page names the columns that are not known or not imported
 yet, a file that another store exported (from its `_meta`; a CSV has none), and a

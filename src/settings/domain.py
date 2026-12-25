@@ -63,6 +63,11 @@ CATALOGUE_IMPORT_MAX_STRINGS_BYTES = int(
 CATALOGUE_IMPORT_MAX_STRINGS = int(
     getenv("CATALOGUE_IMPORT_MAX_STRINGS", "1000000")
 )
+# And whatever a file holds, its check takes no more than this: the workers of
+# a pod share its memory, and one that is over takes them all with it.
+CATALOGUE_IMPORT_MAX_MEMORY_BYTES = int(
+    getenv("CATALOGUE_IMPORT_MAX_MEMORY_BYTES", str(400 * 1024 * 1024))
+)
 CATALOGUE_IMPORT_MAX_ROWS = int(getenv("CATALOGUE_IMPORT_MAX_ROWS", "20000"))
 CATALOGUE_IMPORT_MAX_COLUMNS = int(
     getenv("CATALOGUE_IMPORT_MAX_COLUMNS", "200")

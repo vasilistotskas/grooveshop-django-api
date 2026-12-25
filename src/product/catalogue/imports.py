@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from datetime import timedelta
 from itertools import batched
 from pathlib import Path
@@ -21,6 +21,7 @@ from typing import Any
 
 from celery.exceptions import SoftTimeLimitExceeded
 from django import db
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.db import IntegrityError, OperationalError, transaction
@@ -32,6 +33,7 @@ from django_stubs_ext import StrOrPromise
 from psycopg.errors import LockNotAvailable
 
 from core.db.locks import LockWaitRanOut, held_across_calls
+from core.memory import at_most_more
 from core.retry import TRANSIENT_ERRORS
 from meili.batching import collect_reindex
 from product.catalogue import checking, given_back, reading
@@ -62,6 +64,7 @@ KEPT_FOR = timedelta(days=7)
 SAME_FILE_WITHIN = timedelta(days=7)
 
 CHECK_CHUNK = 500
+CHECK_LETTERS = 2_000_000
 APPLY_CHUNK = 200
 #: How long a row waits for a product another transaction holds. The
 #: connection has no limit but a statement's, which is as long as ten rows.
@@ -166,14 +169,43 @@ def _check(job_id: int) -> bool:
     this.rows.all().delete()
     with translation.override(this.job.language):
         try:
-            _read(this)
+            with at_most_more(settings.CATALOGUE_IMPORT_MAX_MEMORY_BYTES):
+                _read(this)
         except FileRefused as refused:
             end(
                 job_id,
                 CatalogueJobError.REFUSED,
                 refusal=str(refused.why),
             )
+        except MemoryError:
+            logger.warning(
+                "Catalogue import %s was refused: its file needs too much "
+                "memory",
+                job_id,
+            )
+            end(
+                job_id,
+                CatalogueJobError.REFUSED,
+                refusal=str(reading.TOO_LARGE),
+            )
     return True
+
+
+def _chunks(
+    rows: Iterable[tuple[int, Sequence[Any]]],
+) -> Iterator[list[tuple[int, Sequence[Any]]]]:
+    """*rows*, ``CHECK_CHUNK`` at a time, or fewer when their texts are long:
+    what is checked and written together is held together."""
+    chunk: list[tuple[int, Sequence[Any]]] = []
+    letters = 0
+    for number, row in rows:
+        chunk.append((number, row))
+        letters += sum(len(cell) for cell in row if isinstance(cell, str))
+        if len(chunk) == CHECK_CHUNK or letters > CHECK_LETTERS:
+            yield chunk
+            chunk, letters = [], 0
+    if chunk:
+        yield chunk
 
 
 def _read(this: CatalogueImport) -> None:
@@ -195,7 +227,7 @@ def _read(this: CatalogueImport) -> None:
                 rates={vat.value: vat for vat in Vat.objects.order_by("-pk")},
             )
             total = 0
-            for lines in batched(table.rows, CHECK_CHUNK):
+            for lines in _chunks(table.rows):
                 _write_rows(this, checker.check(lines))
                 total += len(lines)
                 _touch(job.pk, CatalogueJobStatus.RUNNING, done=total)

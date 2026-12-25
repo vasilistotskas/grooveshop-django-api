@@ -11,9 +11,11 @@ away.
 The scan reports ``schema.table.column`` and a count, never the value:
 the log of a run that found a leak must not become the leak.
 
-Rewriting a ``TEXT``, ``JSON`` or ``REFERENCE`` column reads it through the
-same ``Canaries`` (``redaction.py``), so what this scan would find in one is
-already replaced; a hit is a column no rule names.
+Rewriting a ``TEXT``, ``JSON`` or ``REFERENCE`` column reads it through
+``Canaries`` too (``redaction.py``), so what this scan would find in one is
+already replaced; a hit is a column no rule names. The rewrite looks for
+every original. The scan leaves out the ones that are also kept or also a
+fake (``Canaries.without``), which it cannot tell from a leak.
 
 What it can and cannot see: tokens with a shape (an address, a number, an
 IP, a "First Last" pair). Addresses and VAT numbers are replaced by the
@@ -23,12 +25,14 @@ a string to fail a refresh over.
 
 from __future__ import annotations
 
+import copy
 import re
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 from functools import lru_cache
 from itertools import pairwise
+from uuid import UUID
 
 import phonenumbers
 from django.conf import settings
@@ -48,11 +52,14 @@ _SCANNED_TYPES = (
     "inet",
     "citext",
     "uuid",
+    "ARRAY",
 )
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{5,}")
-#: A UUID, also one glued to a prefix (``offline_<uuid>``).
+#: A UUID, also one glued to a prefix (``offline_<uuid>``) or written
+#: without its dashes.
 UUID_RE = re.compile(
-    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}",
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"|[0-9a-f]{32}",
     re.IGNORECASE,
 )
 # A shorter national number is too common a string to fail a refresh over.
@@ -130,24 +137,26 @@ class Canaries:
                 self.names.add(f"{first} {second}")
                 self.names.add(f"{second} {first}")
 
-    def discard(self, values: set[str]) -> None:
-        """Drop canaries that are legitimately present afterwards.
+    def without(self, values: set[str]) -> Canaries:
+        """A copy less what is legitimately present afterwards.
 
         Used for the fakes themselves (a real "Γιώργος Παπαδόπουλος" and a
         generated one are the same string) and for what staging keeps. Each
         value is read as the scan reads a column, so an address, a number
         or a name inside a longer value ("ΑΦΟΙ Παππά, info@…") counts too.
         """
+        rest = copy.deepcopy(self)
         for value in values:
-            self.emails -= {m.casefold() for m in EMAIL_RE.findall(value)}
-            self.ips -= set(_IPV4_RE.findall(value))
-            self.tokens.discard(value.strip().casefold())
+            rest.emails -= {m.casefold() for m in EMAIL_RE.findall(value)}
+            rest.ips -= set(_IPV4_RE.findall(value))
+            rest.tokens.discard(value.strip().casefold())
             for start, end in phone_spans(value):
-                self.phones -= national_numbers(value[start:end])
-            self.phones -= national_numbers(value)
+                rest.phones -= national_numbers(value[start:end])
+            rest.phones -= national_numbers(value)
             words = [_normalise_word(w) for w in _WORD_RE.findall(value)]
             for first, second in pairwise(words):
-                self.names -= {f"{first} {second}", f"{second} {first}"}
+                rest.names -= {f"{first} {second}", f"{second} {first}"}
+        return rest
 
     def is_phone(self, candidate: str, _first_group: str) -> bool:
         """Whether a window of digit groups is one of the phones replaced."""
@@ -166,7 +175,7 @@ class Canaries:
             spans.extend(
                 inner.span()
                 for inner in UUID_RE.finditer(text, *match.span())
-                if inner.group().casefold() in self.tokens
+                if str(UUID(inner.group())) in self.tokens
             )
         return spans
 

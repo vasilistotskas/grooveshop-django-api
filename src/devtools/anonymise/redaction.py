@@ -176,9 +176,10 @@ def _replace_phones(text: str, replacement: str) -> str:
 def _twin(bearer: str) -> str:
     """The staging twin of a bearer value found in a text."""
     try:
-        return str(fakes.remap_uuid(UUID(bearer)))
+        twin = fakes.remap_uuid(UUID(bearer))
     except ValueError:
         return fakes.remap_code(bearer)
+    return str(twin) if "-" in bearer else twin.hex
 
 
 def redact_bearers(text: str, originals: Canaries) -> str:

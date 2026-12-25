@@ -80,6 +80,9 @@ class Kind(StrEnum):
     # A reference that can carry a bearer value (``offline_<order uuid>``):
     # that value becomes its twin, everything else is kept as it is.
     REFERENCE = "reference"
+    # A link that opens a document outside the platform for whoever holds
+    # it: replaced by one that opens nothing, so "has a link" stays true.
+    URL = "url"
 
 
 @dataclass(frozen=True)
@@ -111,12 +114,21 @@ class Scrub:
     the row is, so an order, its address and its invoice all resolve the
     same fake person. ``is_user`` marks the account row itself. With
     neither, the row is its own subject.
+
+    A kept account (a platform operator, a store's shared demo login) keeps
+    only what is said here; every other row of theirs is scrubbed.
+    ``kept_for_operator``: the whole row stays in the public schema.
+    ``kept_for_demo``: these fields stay in a store's schema. The password of
+    a demo login is published, so whatever else its rows hold may be a
+    visitor's.
     """
 
     fields: Mapping[str, Kind | F]
     user_fk: str | None = None
     order_fk: str | None = None
     is_user: bool = False
+    kept_for_operator: bool = False
+    kept_for_demo: tuple[str, ...] = ()
     # Restrict the rule to these rows (a personal coupon's code is a
     # bearer secret; a public one is marketing and stays).
     where: Q | None = None
@@ -142,16 +154,10 @@ class Delete:
     tenant_only: bool = False
 
 
-#: The ids an advertising or analytics platform knows a visitor by, in
-#: ``Order.metadata``: the Google Ads click context, the GA4 client context,
-#: and Meta's browser and click ids (the rest of ``meta`` is rewritten by
-#: key, or names no one). ``scan.py`` cannot find one that survives.
-_VISITOR_IDS: tuple[JsonPath, ...] = (
-    ("google_ads",),
-    ("ga4",),
-    ("meta", "fbp"),
-    ("meta", "fbc"),
-)
+#: Where ``shipping_acs.observability.cap`` keeps the start of an answer too
+#: long to store: JSON cut mid-way, as one string. No key rule applies to it,
+#: so an address or a recipient who is no customer would stay.
+_TRUNCATED: tuple[JsonPath, ...] = (("preview",),)
 
 
 def _credentials(label: str) -> Mapping[str, object]:
@@ -170,10 +176,19 @@ _ADDRESS = {
     "zipcode": Kind.ZIPCODE,
 }
 
+#: AADE's page of one document, which the printed QR opens for anyone who
+#: scans it, and the code that is part of its address.
+_AADE_LINK = {
+    "mydata_qr_url": Kind.URL,
+    "mydata_authentication_code": Kind.BLANK,
+}
+
 REGISTRY: dict[str, Scrub | Delete] = {
     # ── identity ────────────────────────────────────────────────────
     "user.UserAccount": Scrub(
         is_user=True,
+        kept_for_operator=True,
+        kept_for_demo=("email", "password"),
         fields={
             "password": Kind.PASSWORD,
             "username": Kind.USERNAME,
@@ -200,7 +215,10 @@ REGISTRY: dict[str, Scrub | Delete] = {
         },
     ),
     "account.EmailAddress": Scrub(
-        user_fk="user", fields={"email": Kind.ALT_EMAIL}
+        user_fk="user",
+        kept_for_operator=True,
+        kept_for_demo=("email",),
+        fields={"email": Kind.ALT_EMAIL},
     ),
     "user.UserAddress": Scrub(
         user_fk="user",
@@ -243,7 +261,12 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "rejection_reason": Kind.FREE_TEXT,
         },
     ),
-    "blog.BlogAuthor": Scrub(user_fk="user", fields={"website": Kind.BLANK}),
+    "blog.BlogAuthor": Scrub(
+        user_fk="user",
+        fields={"website": Kind.BLANK},
+        # The author's own profiles on other sites.
+        clear=lambda: {"same_as": []},
+    ),
     "blog.BlogAuthorTranslation": _scrub_all(bio=Kind.FREE_TEXT),
     # ── orders ──────────────────────────────────────────────────────
     "order.Order": Scrub(
@@ -263,9 +286,14 @@ REGISTRY: dict[str, Scrub | Delete] = {
             "billing_street_number": Kind.STREET_NUMBER,
             "billing_city": Kind.CITY,
             "billing_zipcode": Kind.ZIPCODE,
-            "metadata": F(Kind.JSON, drop=_VISITOR_IDS),
+            # The ids an ad or analytics platform knows the visitor by, the
+            # reason they typed for a cancel and the checkout's fingerprint:
+            # nothing in one says whose it is, so ``scan.py`` cannot find it.
+            "metadata": F(Kind.JSON, drop_personal=True),
             "private_metadata": Kind.JSON,
             "uuid": Kind.UUID,
+            # Names the checkout at production's agent gateway.
+            "agent_checkout": Kind.UUID,
             "payment_id": Kind.REFERENCE,
             **_ADDRESS,
         },
@@ -280,6 +308,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
             # document), and a home delivery's address.
             "movement": Kind.JSON,
             "mydata_error_message": Kind.TEXT,
+            **_AADE_LINK,
         },
     ),
     "order.RetailCredit": Scrub(
@@ -287,6 +316,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
         fields={
             "mydata_error_message": Kind.TEXT,
             "reason": Kind.TEXT,
+            **_AADE_LINK,
         },
     ),
     # What it declares is the receipt's own movement block, scrubbed above.
@@ -295,6 +325,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
         fields={
             "mydata_error_message": Kind.TEXT,
             "movement_close_message": Kind.TEXT,
+            **_AADE_LINK,
         },
     ),
     "order.PaymentTransaction": Scrub(
@@ -323,7 +354,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
         previous_value=Kind.JSON, new_value=Kind.JSON
     ),
     "order.OrderItemHistoryTranslation": _scrub_all(description=Kind.TEXT),
-    "order.StockLog": _scrub_all(reason=Kind.TEXT),
+    # A cancel's reason, as the customer typed it, follows the order's number.
+    "order.StockLog": Scrub(order_fk="order", fields={"reason": Kind.TEXT}),
     "order.OrderWithdrawal": Scrub(
         order_fk="order",
         fields={
@@ -367,8 +399,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
         reconciliation_note=Kind.TEXT,
     ),
     "shipping_acs.AcsApiCall": _scrub_all(
-        request_params=Kind.JSON,
-        response=Kind.JSON,
+        request_params=F(Kind.JSON, drop=_TRUNCATED),
+        response=F(Kind.JSON, drop=_TRUNCATED),
         error_message=Kind.TEXT,
     ),
     # Staff describe the voucher in their own words, which can name the
@@ -381,10 +413,15 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "shipping_acs.AcsVoucherHold": _scrub_all(reason=Kind.TEXT),
     "shipping_boxnow.BoxNowShipment": Scrub(
         order_fk="order",
-        fields={"metadata": F(Kind.JSON, drop_personal=True)},
+        fields={
+            "metadata": F(Kind.JSON, drop_personal=True),
+            # The parcel's label at BoxNow, which prints the recipient.
+            "label_url": Kind.URL,
+        },
     ),
     "shipping_boxnow.HistoricalBoxNowShipment": Scrub(
-        order_fk="order", fields={"history_change_reason": Kind.TEXT}
+        order_fk="order",
+        fields={"history_change_reason": Kind.TEXT, "label_url": Kind.URL},
     ),
     "shipping_boxnow.BoxNowParcelEvent": _scrub_all(
         additional_information=Kind.TEXT, raw_payload=Kind.JSON
@@ -398,7 +435,11 @@ REGISTRY: dict[str, Scrub | Delete] = {
         phone=Kind.PHONE,
         subject=Kind.FREE_TEXT,
     ),
-    "contact.ContactAttachment": _scrub_all(original_name=Kind.FILENAME),
+    # Whoever holds an upload's UUID can attach it to a message; the file is
+    # stored under it.
+    "contact.ContactAttachment": _scrub_all(
+        original_name=Kind.FILENAME, uuid=Kind.UUID, file=Kind.REFERENCE
+    ),
     "contact.Feedback": _scrub_all(
         name=Kind.FULL_NAME,
         email=Kind.EMAIL,
@@ -469,7 +510,9 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # The operator who purged a cache: kept with their account, and faked
     # once that account is no longer an operator's.
     "core.CachePurgeLog": Scrub(
-        user_fk="actor", fields={"actor_email": Kind.EMAIL}
+        user_fk="actor",
+        kept_for_operator=True,
+        fields={"actor_email": Kind.EMAIL},
     ),
     "socialaccount.SocialApp": Scrub(
         fields={
@@ -797,11 +840,52 @@ NOT_PERSONAL_FIELDS: dict[str, str] = {
     ),
 }
 
-#: Text columns of a model that holds personal data, kept because they hold
-#: none themselves. Every one must be here or in its ``Scrub``: a payout's
+#: Text, list, file and UUID columns of a model that holds personal data, kept
+#: because they hold none themselves. Every one must be here or in its ``Scrub``: a payout's
 #: "customer reference" sounds like nothing personal and carries the bearer
 #: UUID of the order.
 KEPT_COLUMNS: dict[str, str] = {
+    **_exempt(
+        "a random id that opens nothing to whoever holds it: what reads a row "
+        "by one also asks for a sign-in, a signed token or a bearer UUID",
+        "agent.AgentChange.id",
+        "b2b.BusinessProfile.uuid",
+        "blog.BlogAuthor.uuid",
+        "contact.Contact.uuid",
+        "contact.Feedback.uuid",
+        "giftcard.GiftCard.uuid",
+        "giftcard.GiftCardWithdrawal.uuid",
+        "loyalty.PointsTransaction.uuid",
+        "loyalty.ReferralCode.uuid",
+        "order.Expense.uuid",
+        "order.Invoice.uuid",
+        "order.OrderHistory.uuid",
+        "order.OrderItem.recommendation_impression_id",
+        "order.OrderItem.uuid",
+        "order.OrderItemHistory.uuid",
+        "order.OrderWithdrawal.uuid",
+        "order.RefundAttempt.idempotency_key",
+        "order.RefundAttempt.request_id",
+        "order.RetailCredit.uuid",
+        "order.ReturnReceipt.uuid",
+        "product.ProductAlert.uuid",
+        "recommendation.RecommendationEvent.event_key",
+        "recommendation.RecommendationEvent.impression_id",
+        "shipping_acs.AcsShipment.uuid",
+        "shipping_acs.HistoricalAcsShipment.uuid",
+        "shipping_boxnow.BoxNowShipment.uuid",
+        "shipping_boxnow.HistoricalBoxNowShipment.uuid",
+        "user.UserAccount.uuid",
+        "user.UserAddress.uuid",
+        "user.UserSubscription.uuid",
+    ),
+    **_exempt(
+        "the path of a private file, named by an id or a document number; "
+        "the refresh does not copy the file",
+        "order.Expense.attachment",
+        "order.Invoice.document_file",
+        "order.RetailCredit.document_file",
+    ),
     **_exempt(
         "the catalogue's own name, code or language, not the buyer's",
         "order.OrderItem.product_name",
@@ -818,10 +902,8 @@ KEPT_COLUMNS: dict[str, str] = {
         "identity as its seller",
         "order.Invoice.currency",
         "order.Invoice.invoice_number",
-        "order.Invoice.mydata_authentication_code",
         "order.Invoice.mydata_error_code",
         "order.Invoice.mydata_invoice_type",
-        "order.Invoice.mydata_qr_url",
         "order.Invoice.mydata_series",
         "order.Invoice.mydata_uid",
         "order.Invoice.seller_snapshot",
@@ -830,18 +912,14 @@ KEPT_COLUMNS: dict[str, str] = {
         "order.Order.timologio_invoice_number",
         "order.RetailCredit.credit_number",
         "order.RetailCredit.currency",
-        "order.RetailCredit.mydata_authentication_code",
         "order.RetailCredit.mydata_error_code",
         "order.RetailCredit.mydata_invoice_type",
-        "order.RetailCredit.mydata_qr_url",
         "order.RetailCredit.mydata_series",
         "order.RetailCredit.mydata_uid",
         "order.RetailCredit.vat_breakdown",
         "order.ReturnReceipt.movement_close_code",
-        "order.ReturnReceipt.mydata_authentication_code",
         "order.ReturnReceipt.mydata_error_code",
         "order.ReturnReceipt.mydata_invoice_type",
-        "order.ReturnReceipt.mydata_qr_url",
         "order.ReturnReceipt.mydata_series",
         "order.ReturnReceipt.mydata_uid",
         "order.ReturnReceipt.return_number",
@@ -893,7 +971,6 @@ KEPT_COLUMNS: dict[str, str] = {
             for model in ("BoxNowShipment", "HistoricalBoxNowShipment")
             for column in (
                 "delivery_request_id",
-                "label_url",
                 "locker_external_id",
                 "parcel_id",
             )

@@ -7,12 +7,14 @@ schema inside ONE transaction:
    must keep working (platform staff, each store's shared demo logins),
    every original the run will replace, and every value staging keeps on
    purpose (``rules.NOT_PERSONAL_FIELDS``,
-   ``rules.STORE_IDENTITY_SETTINGS``, the rows of kept accounts), which is
-   therefore no leak wherever it stands;
+   ``rules.STORE_IDENTITY_SETTINGS``, what ``rules.Scrub`` keeps of those
+   accounts);
 2. apply every ``Scrub`` and ``Delete`` of ``rules.REGISTRY`` to the
-   schemas its model lives in;
+   schemas its model lives in, replacing every original wherever a rule
+   covers it, one that is also kept somewhere included;
 3. read the whole database back for any original value that survived
-   (``scan.py``) and roll everything back if one did.
+   (``scan.py``) and roll everything back if one did. Only here is a kept
+   value no leak: a column no rule covers may hold it.
 
 Only ``QuerySet.update``, ``bulk_update`` and ``delete`` are used, never
 ``save()``: no signal fires, so nothing is indexed, mailed, queued or
@@ -39,10 +41,12 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 
 from core.utils.json_paths import JsonPath, drop_paths
+from core.utils.redaction import redact, redaction_texts
 from devtools.anonymise import credentials, fakes, redaction, rules, scan
 from devtools.anonymise.guard import require_staging
 from devtools.anonymise.rules import F, Kind
 from order.models import Order
+from order.models.withdrawal import OrderWithdrawal
 from tenant.app_labels import shared_only_app_labels, tenant_only_app_labels
 from tenant.models import Tenant, UserTenantMembership
 from user.models import UserAccount
@@ -102,8 +106,10 @@ class Subject:
 class _Context:
     """Per-run state shared by every schema."""
 
+    # Every original the run replaces: what the rewrite looks for.
     canaries: scan.Canaries = field(default_factory=scan.Canaries)
-    # Values that may stand in the result: the fakes, and what is kept.
+    # Values that may stand in the result, the fakes and what is kept: the
+    # scan does not look for them, the rewrite still does.
     present: set[str] = field(default_factory=set)
     report: Report = field(default_factory=Report)
 
@@ -113,9 +119,13 @@ class _Schema:
     """Per-schema state, read BEFORE any row of it is rewritten."""
 
     name: str
+    public: bool
     kept: frozenset[int]
     user_emails: dict[int, str]
     order_users: dict[int, int | None]
+    # What a customer typed as a reason, by order: free text that no shape
+    # marks, copied into the order's other records.
+    order_texts: dict[int, list[str]]
 
 
 def _present(value: Any) -> bool:
@@ -154,7 +164,7 @@ def _demo_emails() -> set[str]:
 
 
 def _kept_user_ids(schema: str, public: str) -> frozenset[int]:
-    """Accounts whose rows stay untouched.
+    """Accounts that must keep signing in; ``_kept_fields`` says with what.
 
     In the public schema ``user_useraccount`` IS the platform table:
     staff, superusers and anyone with a tenant membership are operator
@@ -177,12 +187,37 @@ def _kept_user_ids(schema: str, public: str) -> frozenset[int]:
     )
 
 
+def _order_texts() -> dict[int, list[str]]:
+    """The cancel and withdrawal reasons customers typed, by order.
+
+    Erasure finds their copies the same way (``order.privacy``): the refund,
+    the ledger row, the stock log and the history repeat a reason after words
+    of their own ("Order 5 canceled: ...").
+    """
+    typed: dict[int, list[object]] = {}
+    for rows in (
+        Order._base_manager.values_list("pk", "metadata__cancellation__reason"),
+        OrderWithdrawal._base_manager.values_list("order_id", "reason"),
+    ):
+        for order_id, reason in rows:
+            if isinstance(reason, str):
+                typed.setdefault(order_id, []).append(reason)
+    return {
+        order_id: texts
+        for order_id, raw in typed.items()
+        if (texts := redaction_texts(*raw))
+    }
+
+
 def _read_schema(name: str, public: str) -> _Schema:
     order_users: dict[int, int | None] = {}
+    order_texts: dict[int, list[str]] = {}
     if name != public:
         order_users = dict(Order._base_manager.values_list("pk", "user_id"))
+        order_texts = _order_texts()
     return _Schema(
         name=name,
+        public=name == public,
         kept=_kept_user_ids(name, public),
         user_emails={
             pk: email.casefold()
@@ -192,13 +227,14 @@ def _read_schema(name: str, public: str) -> _Schema:
             if email
         },
         order_users=order_users,
+        order_texts=order_texts,
     )
 
 
 def _subject(
     rule: rules.Scrub, row: dict[str, Any], label: str, schema: _Schema
-) -> tuple[Subject | None, Subject]:
-    """``(linked, own)`` subjects of ``row``; ``linked`` None = keep the row.
+) -> tuple[Subject, Subject]:
+    """``(linked, own)`` subjects of ``row``.
 
     ``linked`` follows the row's account or order, so every row of one
     customer resolves one fake person; ``own`` is keyed by the row alone,
@@ -206,26 +242,41 @@ def _subject(
     """
     own_key = f"{label}:{row['pk']}"
     own = Subject(fakes.person(own_key), fakes.place(own_key))
-    if rule.is_user:
-        user_id: int | None = row["pk"]
+    person_key = place_key = own_key
+    if rule.order_fk:
+        if order_id := row[f"{rule.order_fk}_id"]:
+            user_id = schema.order_users.get(order_id)
+            place_key = f"order.Order:{order_id}"
+            person_key = f"user:{user_id}" if user_id else place_key
+    elif user_id := _account_id(rule, row):
         person_key = f"user:{user_id}"
-        place_key = own_key
-    elif rule.user_fk:
-        user_id = row[f"{rule.user_fk}_id"]
-        person_key = f"user:{user_id}" if user_id else own_key
-        place_key = own_key
-    elif rule.order_fk:
-        order_id = row[f"{rule.order_fk}_id"]
-        user_id = schema.order_users.get(order_id)
-        order_key = f"order.Order:{order_id}"
-        person_key = f"user:{user_id}" if user_id else order_key
-        place_key = order_key if order_id else own_key
-    else:
-        user_id = None
-        person_key = place_key = own_key
-    if user_id is not None and user_id in schema.kept:
-        return None, own
     return Subject(fakes.person(person_key), fakes.place(place_key)), own
+
+
+def _account_id(rule: rules.Scrub, row: dict[str, Any]) -> int | None:
+    """The account ``row`` is, or belongs to."""
+    if rule.is_user:
+        return row["pk"]
+    return row[f"{rule.user_fk}_id"] if rule.user_fk else None
+
+
+def _kept_fields(
+    rule: rules.Scrub, row: dict[str, Any], schema: _Schema
+) -> frozenset[str]:
+    """The fields of ``row`` that stay, because a kept account signs in with
+    them. Only what the rule names: an order placed with a shared demo login
+    is a real visitor's, and so is a name typed into its profile."""
+    if _account_id(rule, row) not in schema.kept:
+        return frozenset()
+    if schema.public:
+        return frozenset(rule.fields) if rule.kept_for_operator else frozenset()
+    return frozenset(
+        name
+        for name in rule.kept_for_demo
+        # Of the login's addresses, the published one alone.
+        if _kind(rule.fields[name]) is not Kind.ALT_EMAIL
+        or _is_primary_email(row, row[name], schema)
+    )
 
 
 def _fake(
@@ -284,6 +335,8 @@ def _fake(
             return fakes.remap_uuid(original)
         case Kind.CODE:
             return fakes.remap_code(original)
+        case Kind.URL:
+            return fakes.url(f"{row_key}.{name}")
     raise AssertionError(f"unhandled kind {kind}")
 
 
@@ -312,14 +365,17 @@ def _known(
 
 
 def _collect(
-    canaries: scan.Canaries, rule: rules.Scrub, values: dict[str, Any]
+    canaries: scan.Canaries,
+    rule: rules.Scrub,
+    values: dict[str, Any],
+    kept: frozenset[str],
 ) -> None:
-    """Remember the originals the scan must not find afterwards."""
+    """Remember the originals the row loses: all but its ``kept`` fields."""
     first = last = ""
     for name, spec in rule.fields.items():
         kind = _kind(spec)
         original = values[name]
-        if not _present(original):
+        if name in kept or not _present(original):
             continue
         match kind:
             case Kind.EMAIL | Kind.ALT_EMAIL:
@@ -341,12 +397,18 @@ def _collect(
 
 
 def _identity_strings(rule: rules.Scrub, values: dict[str, Any]) -> set[str]:
-    """The row's whole-value fields as text, its two name columns joined."""
+    """The row's whole-value fields as text, its two name columns joined.
+
+    Not free text: an operator's bio may name anyone, and naming someone
+    there must not hide them from the scan.
+    """
     by_kind: dict[Kind, str] = {}
     found: set[str] = set()
     for name, spec in rule.fields.items():
         kind = _kind(spec)
-        if kind not in _REWRITTEN_KINDS and _present(values[name]):
+        if kind in _REWRITTEN_KINDS or kind is Kind.FREE_TEXT:
+            continue
+        if _present(values[name]):
             by_kind[kind] = str(values[name])
             found.add(by_kind[kind])
     if Kind.FIRST_NAME in by_kind and Kind.LAST_NAME in by_kind:
@@ -385,14 +447,15 @@ def _replaced(
     label: str,
     schema: _Schema,
     subjects: tuple[Subject, Subject],
+    kept: frozenset[str],
 ) -> dict[str, Any]:
-    """The row's fields with every whole-value one faked."""
+    """The row's fields with every whole-value one faked but the ``kept``."""
     linked, own = subjects
     row_key = f"{label}:{row['pk']}"
     new_values = {name: row[name] for name in rule.fields}
     for name, spec in rule.fields.items():
         kind = _kind(spec)
-        if kind in _REWRITTEN_KINDS or not _present(row[name]):
+        if name in kept or kind in _REWRITTEN_KINDS or not _present(row[name]):
             continue
         subject = own if isinstance(spec, F) and spec.own else linked
         if kind is Kind.ALT_EMAIL and not _is_primary_email(
@@ -412,16 +475,15 @@ def _learn_rows(
     """Remember what the rewrite of ``model`` will replace, emit and keep."""
     label = model._meta.label
     for row in _rows(model, rule):
-        linked, own = _subject(rule, row, label, schema)
+        subjects = _subject(rule, row, label, schema)
         values = {name: row[name] for name in rule.fields}
-        if linked is None:
-            context.present |= _identity_strings(rule, values)
-            continue
-        new_values = _replaced(rule, row, label, schema, (linked, own))
-        context.present |= _fake_strings(linked)
+        kept = _kept_fields(rule, row, schema)
+        new_values = _replaced(rule, row, label, schema, subjects, kept)
+        if len(kept) < len(rule.fields):
+            context.present |= _fake_strings(subjects[0])
         context.present |= _identity_strings(rule, new_values)
         if new_values != values:
-            _collect(context.canaries, rule, values)
+            _collect(context.canaries, rule, values, kept)
 
 
 def _kept_column_values(schema: str, public: str) -> set[str]:
@@ -451,6 +513,18 @@ def _dropped_paths(model: type[Model], spec: Kind | F) -> tuple[JsonPath, ...]:
     return spec.drop
 
 
+def _typed_texts(
+    model: type[Model],
+    rule: rules.Scrub,
+    row: dict[str, Any],
+    schema: _Schema,
+) -> list[str]:
+    """What the customer of the row's order typed, to be cut from the row."""
+    if rule.order_fk:
+        return schema.order_texts.get(row[f"{rule.order_fk}_id"], [])
+    return schema.order_texts.get(row["pk"], []) if model is Order else []
+
+
 def _fit(model: type[Model], name: str, text: str) -> str:
     """``text`` cut to its column: a fake can be longer than the original."""
     return text[: model._meta.get_field(name).max_length]
@@ -474,19 +548,24 @@ def _scrub_rows(
             batch.clear()
 
     for row in _rows(model, rule):
-        linked, own = _subject(rule, row, label, schema)
-        if linked is None:
-            continue
+        subjects = _subject(rule, row, label, schema)
+        linked = subjects[0]
         values = {name: row[name] for name in names}
-        new_values = _replaced(rule, row, label, schema, (linked, own))
+        kept = _kept_fields(rule, row, schema)
+        new_values = _replaced(rule, row, label, schema, subjects, kept)
         known = _known(values, new_values, rule)
+        typed = _typed_texts(model, rule, row, schema)
         for name, spec in rule.fields.items():
             kind = _kind(spec)
-            if kind not in _REWRITTEN_KINDS or not _present(values[name]):
+            if (
+                name in kept
+                or kind not in _REWRITTEN_KINDS
+                or not _present(values[name])
+            ):
                 continue
             if kind is Kind.TEXT:
                 text = redaction.redact_text(
-                    str(values[name]), linked, originals, known
+                    redact(str(values[name]), typed), linked, originals, known
                 )
                 new_values[name] = _fit(model, name, text)
             elif kind is Kind.REFERENCE:
@@ -498,7 +577,7 @@ def _scrub_rows(
                     document = copy.deepcopy(document)
                     drop_paths(document, dropped)
                 new_values[name] = redaction.redact_json(
-                    document, linked, originals, known
+                    redact(document, typed), linked, originals, known
                 )
         if new_values == values:
             continue
@@ -658,7 +737,6 @@ def anonymise_database() -> Report:
         for name in (public, *tenants):
             with schema_context(name):
                 schemas.append(_learn_schema(name, public, context))
-        context.canaries.discard(context.present)
         for schema in schemas:
             name = schema.name
             with schema_context(name):
@@ -690,9 +768,9 @@ def anonymise_database() -> Report:
                     name,
                 )
         leaks: Counter[str] = Counter()
-        if context.canaries:
+        if sought := context.canaries.without(context.present):
             for name in (public, *tenants):
-                leaks.update(scan.scan_schema(name, context.canaries))
+                leaks.update(scan.scan_schema(name, sought))
         if leaks:
             raise ResidueFound(
                 "original personal values survive in: "

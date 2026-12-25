@@ -294,13 +294,12 @@ def test_the_scan_reads_a_phone_stored_as_a_json_number():
     }
 
 
-def test_a_discarded_phone_is_not_a_leak_in_any_written_form():
+def test_a_kept_phone_is_not_a_leak_in_any_written_form():
     canaries = scan.Canaries()
     canaries.add_phone("+357 99 123456")
 
-    canaries.discard({"99123456"})
-
-    assert not canaries
+    assert not canaries.without({"99123456"})
+    assert canaries.phones
 
 
 @pytest.mark.parametrize("written", ["691/234/5678", "691–234–5678"])
@@ -311,14 +310,14 @@ def test_the_scan_finds_a_phone_written_with_slashes_or_dashes(written: str):
     assert scan._hits(f"tel {written}", canaries) == {"phone": 1}
 
 
-def test_a_discarded_canary_is_not_a_leak():
+def test_a_kept_value_is_not_a_leak():
     canaries = scan.Canaries()
     canaries.add_email("kept@example.gr")
     canaries.add_name("Μαρία", "Παπαδοπούλου")
 
-    canaries.discard({"kept@example.gr", "Μαρία Παπαδοπούλου"})
-
-    assert not canaries
+    assert not canaries.without({"kept@example.gr", "Μαρία Παπαδοπούλου"})
+    assert canaries.emails
+    assert canaries.names
 
 
 def test_a_three_word_name_is_found_by_its_adjacent_pair():
@@ -555,8 +554,24 @@ def test_a_kept_value_is_read_as_the_scan_reads_a_column():
     canaries.add_email("dpo@example.gr")
     canaries.add_phone("+30 691 234 5678")
 
-    canaries.discard(
+    assert not canaries.without(
         {"nikos.pappas@shop.example", "DPO: dpo@example.gr, tel 6912345678"}
     )
 
-    assert not canaries
+
+@pytest.mark.parametrize("dashes", [True, False])
+@pytest.mark.parametrize("prefix", ["", "offline_"])
+def test_a_bearer_uuid_is_found_and_replaced_without_its_dashes_too(
+    dashes: bool, prefix: str
+):
+    original = uuid.uuid4()
+    twin = fakes.remap_uuid(original)
+    canaries = scan.Canaries()
+    canaries.add_token(str(original))
+    text = f"{prefix}{original if dashes else original.hex}"
+
+    assert scan._hits(text, canaries) == {"token": 1}
+    assert (
+        redaction.redact_bearers(text, canaries)
+        == f"{prefix}{twin if dashes else twin.hex}"
+    )

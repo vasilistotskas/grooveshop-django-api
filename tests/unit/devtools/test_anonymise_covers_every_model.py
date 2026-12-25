@@ -5,17 +5,20 @@ about is a model whose customers' data reaches staging unchanged. Same
 shape as ``tests/unit/user/test_erasure_covers_every_user_relation.py``,
 and for the same reason: forgetting is silent.
 
-Five questions, each with its own failure message:
+Six questions, each with its own failure message:
 
 * is every model scrubbed, deleted or named as holding nothing personal?
 * does every field that LOOKS personal (an e-mail, a phone, an IP, a
   name-shaped column) have a rule, or a stated reason to be kept?
-* does every text column of a model that holds personal data have a rule, or
-  a stated reason to be kept, whatever it is called?
+* does every text, list, file and UUID column of a model that holds personal
+  data have a rule, or a stated reason to be kept, whatever it is called?
+* is every part of a JSON column that erasure clears removed here too?
 * is every store setting that names the store known to the scan?
 * does everything GDPR erasure handles also get handled here?
 
-``scan.py`` is the runtime backstop for what none of these can see; these
+None of them sees a new KEY in a JSON column: whoever adds one that no key
+rule and no shape marks as personal names it in the model's
+``PERSONAL_METADATA``. ``scan.py`` is the runtime backstop for what none of these can see; these
 tests are what makes a new model a CI failure instead of a refresh-time
 surprise.
 """
@@ -26,6 +29,7 @@ import pytest
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from phonenumber_field.modelfields import PhoneNumberField
 
@@ -160,11 +164,17 @@ def test_every_personal_looking_field_is_scrubbed_or_explained():
 _STORE_MODELS = frozenset({"tenant.Tenant", "tenant.HistoricalTenant"})
 
 
-def _holds_free_text(field: models.Field) -> bool:
-    """A column any text can end up in: no choices, no key, no random id."""
+def _can_name_or_open(field: models.Field) -> bool:
+    """A column any text can end up in, or a UUID, which can be a bearer."""
     return (
         isinstance(
-            field, models.CharField | models.TextField | models.JSONField
+            field,
+            models.CharField
+            | models.TextField
+            | models.JSONField
+            | ArrayField
+            | models.FileField
+            | models.UUIDField,
         )
         and not field.choices
         and not field.name.endswith("_currency")
@@ -172,7 +182,7 @@ def _holds_free_text(field: models.Field) -> bool:
     )
 
 
-def test_every_text_column_beside_personal_data_is_decided():
+def test_every_column_beside_personal_data_is_decided():
     """Not only the columns whose name looks personal.
 
     A payout's ``customer_ref_no_2`` and an order's ``payment_id`` carry the
@@ -188,18 +198,63 @@ def test_every_text_column_beside_personal_data_is_decided():
         undecided.extend(
             f"{label}.{field.name}"
             for field in model._meta.concrete_fields
-            if _holds_free_text(field)
+            if _can_name_or_open(field)
             and field.name not in rule.handled_fields()
             and f"{label}.{field.name}" not in rules.KEPT_COLUMNS
             and f"{label}.{field.name}" not in rules.NOT_PERSONAL_FIELDS
         )
 
     assert not undecided, (
-        "These text columns belong to a model that holds personal data. Give "
-        "each a `Kind` in its `Scrub` (`REFERENCE` if it can carry an order, "
-        "cart or gift-card id), or name it in `rules.KEPT_COLUMNS` with the "
-        "reason it holds nothing personal:\n  " + "\n  ".join(sorted(undecided))
+        "These columns belong to a model that holds personal data. Give each "
+        "a `Kind` in its `Scrub` (`REFERENCE` if it can carry an order, cart "
+        "or gift-card id, `UUID` if whoever holds it can open the record), or "
+        "name it in `rules.KEPT_COLUMNS` with the reason it holds nothing "
+        "personal:\n  " + "\n  ".join(sorted(undecided))
     )
+
+
+def test_what_erasure_clears_inside_a_json_column_is_removed():
+    """``PERSONAL_METADATA`` names the paths erasure clears of ``metadata``:
+    a typed reason, a click id, which no key or shape marks as personal."""
+    rewritten = {}
+    for model in apps.get_models():
+        if "PERSONAL_METADATA" not in vars(model):
+            continue
+        rule = rules.resolve(model)
+        assert isinstance(rule, rules.Scrub), model._meta.label
+        rewritten[model._meta.label] = rule.fields["metadata"]
+
+    assert rewritten == dict.fromkeys(
+        (
+            "order.Order",
+            "shipping_acs.AcsShipment",
+            "shipping_boxnow.BoxNowShipment",
+        ),
+        rules.F(rules.Kind.JSON, drop_personal=True),
+    )
+
+
+def test_a_kept_account_keeps_only_what_is_decided():
+    """An order placed with a shared demo login is a real visitor's."""
+    scrubs = {
+        label: rule
+        for label, rule in rules.REGISTRY.items()
+        if isinstance(rule, rules.Scrub)
+    }
+
+    assert {k for k, rule in scrubs.items() if rule.kept_for_operator} == {
+        "user.UserAccount",
+        "account.EmailAddress",
+        "core.CachePurgeLog",
+    }
+    assert {
+        k: rule.kept_for_demo
+        for k, rule in scrubs.items()
+        if rule.kept_for_demo
+    } == {
+        "user.UserAccount": ("email", "password"),
+        "account.EmailAddress": ("email",),
+    }
 
 
 def test_no_column_is_both_scrubbed_and_kept():

@@ -62,11 +62,12 @@ REVIEW_ALERT_COMMENT_CHARS = 300
 
 @dataclass(frozen=True, slots=True)
 class PriceDrop:
-    """What a price-drop email is about: the alert and the price that
-    reached its target."""
+    """What a price-drop email is about: the alert, the price that reached
+    its target, and the old price it may name (``announced_prior_price``)."""
 
     alert: ProductAlert
-    new_price: float
+    new_price: Decimal
+    prior_price: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,10 +116,14 @@ def _restock(alert: ProductAlert, env: RenderEnv) -> dict[str, Any]:
 
 
 def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
+    currency = drop.alert.target_price.currency
     return {
         **_alert_context(drop.alert, env.language),
-        "new_price": Money(
-            Decimal(str(drop.new_price)), drop.alert.target_price.currency
+        "new_price": Money(drop.new_price, currency),
+        "prior_price": (
+            None
+            if drop.prior_price is None
+            else Money(drop.prior_price, currency)
         ),
         "target_price": drop.alert.target_price,
     }
@@ -297,10 +302,12 @@ marketing_email(
     ),
     area="products",
     templates=f"{TEMPLATE_DIR}/price_drop_alert",
-    subject=gettext_noop("[{site}] Price drop: {name} is now at your target"),
+    subject=gettext_noop("[{site}] {name} is now at your target price"),
     build_context=_price_drop,
     sample=lambda env: PriceDrop(
-        alert=_sample_alert(env, "price_drop"), new_price=25.5
+        alert=_sample_alert(env, "price_drop"),
+        new_price=Decimal("25.50"),
+        prior_price=Decimal("34.90"),
     ),
     recipients=lambda drop: _recipient_of(drop.alert),
     list_id="product-price-drop-alerts",

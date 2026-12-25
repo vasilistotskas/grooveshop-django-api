@@ -13,7 +13,7 @@ import logging
 import zlib
 from collections.abc import Collection
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -21,7 +21,7 @@ from django.core.exceptions import ValidationError
 from django.db import connection, transaction
 from django.db.models import DurationField, F, Q, Sum
 from django.db.models.expressions import RawSQL
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
@@ -61,6 +61,10 @@ MAX_CARDS_PER_ORDER = 3
 # than this, the redemption is trimmed so the provider still has a
 # chargeable remainder (the sliver stays on the card).
 MIN_PROVIDER_CHARGE = Decimal("0.50")
+
+# The delivery sweep is daily: a card goes out at most this long after its
+# delivery date.
+DELIVERY_SWEEP_INTERVAL = timedelta(days=1)
 
 
 class GiftCardError(ValidationError):
@@ -110,6 +114,29 @@ class GiftCardService:
         if days <= 0:
             return None
         return timezone.now() + timedelta(days=days)
+
+    @staticmethod
+    def validate_delivery_date(
+        deliver_at: datetime | None, expires_at: datetime | None
+    ) -> None:
+        """Refuse a delivery date the card would not live to see: the daily
+        sweep that sends it could come after it expired."""
+        if deliver_at is None or expires_at is None:
+            return
+        latest = expires_at - DELIVERY_SWEEP_INTERVAL
+        if deliver_at > latest:
+            raise GiftCardError(
+                "gift_card_delivery_after_expiry",
+                _(
+                    "The gift card would expire before it is delivered. "
+                    "Choose a delivery date up to %(latest)s."
+                )
+                % {
+                    "latest": formats.date_format(
+                        timezone.localtime(latest), "SHORT_DATETIME_FORMAT"
+                    )
+                },
+            )
 
     @staticmethod
     def staff_issue_limit() -> Decimal:

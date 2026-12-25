@@ -17540,6 +17540,10 @@ msgstr "Η δωροκάρτα στάλθηκε με email στον παραλή�
 msgid "The gift card purchase number on the receipt."
 msgstr "Ο αριθμός της αγοράς δωροκάρτας στην επιβεβαίωση."
 
+#, python-format
+msgid "The gift card would expire before it is delivered. Choose a delivery date up to %(latest)s."
+msgstr "Η δωροκάρτα θα έληγε πριν παραδοθεί. Επιλέξτε ημερομηνία παράδοσης έως %(latest)s."
+
 msgid "The gift for this code is not available right now"
 msgstr "Το δώρο αυτού του κωδικού δεν είναι διαθέσιμο αυτή τη στιγμή"
 

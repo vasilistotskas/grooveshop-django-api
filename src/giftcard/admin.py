@@ -42,7 +42,7 @@ from giftcard.models import (
     GiftCardTransaction,
     GiftCardWithdrawal,
 )
-from giftcard.services import GiftCardService
+from giftcard.services import GiftCardError, GiftCardService
 from giftcard.withdrawals import (
     GiftCardWithdrawalService,
     GiftCardWithdrawalStatusError,
@@ -110,6 +110,26 @@ def _issue_description(user, amount) -> str:
     )
 
 
+class GiftCardAdminForm(forms.ModelForm):
+    def clean(self):
+        cleaned = super().clean()
+        # A save that moves neither date is not refused for them.
+        if self.instance.delivered_at is None and (
+            {"deliver_at", "expires_at"} & set(self.changed_data)
+        ):
+            expires_at = self.cleaned_data.get("expires_at")
+            if self.instance._state.adding and expires_at is None:
+                # What ``GiftCardService.issue`` gives a card without one.
+                expires_at = GiftCardService.default_expiry()
+            try:
+                GiftCardService.validate_delivery_date(
+                    self.cleaned_data.get("deliver_at"), expires_at
+                )
+            except GiftCardError as error:
+                self.add_error("deliver_at", error)
+        return cleaned
+
+
 class AdjustBalanceForm(BaseDialogForm):
     amount = forms.DecimalField(
         label=_("Adjustment amount"),
@@ -164,6 +184,7 @@ def _blocked_by_withdrawal(card: GiftCard) -> bool:
 
 @admin.register(GiftCard)
 class GiftCardAdmin(BaseModelAdmin):
+    form = GiftCardAdminForm
     list_display = (
         "code",
         "balance_display",

@@ -442,6 +442,10 @@ since it can carry a key.
 | at once, and of one site | `CATALOGUE_IMPORT_PICTURES_AT_ONCE`, 4, and `_AT_ONCE_OF_SITE`, 2 |
 | one picture | the rule of every upload ([`image-uploads.md`](image-uploads.md)): JPEG, PNG, WebP or AVIF by its content, shrunk when too large, without a GPS position. No SVG from outside |
 
+While the first release with pictures rolls out, a worker of the release before it can
+take such an import. It does not know pictures, so it leaves them out or fails the rows that
+have some: upload the file again once the rollout has ended.
+
 Every stored file has a name of its own, so the media service's cache holds nothing old and
 nothing is purged there.
 

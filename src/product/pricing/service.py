@@ -260,11 +260,17 @@ def _plan(
 
 
 def stored_product(product: Product) -> Product | None:
-    """*product* as the database has it, or ``None`` for a new one."""
+    """*product* as the database has it, or ``None`` for a new one, for a
+    save in this transaction to be planned from.
+
+    The row is locked as the save's own UPDATE locks it, only sooner: a sale
+    that sells the product out meanwhile waits, or is seen. So the order in
+    which a transaction locks several products stays that of its saves."""
     if product.pk is None:
         return None
     return (
-        Product._base_manager.select_related("vat")
+        Product._base_manager.select_for_update(of=("self",), no_key=True)
+        .select_related("vat")
         .filter(pk=product.pk)
         .first()
     )
@@ -289,14 +295,11 @@ def plan_for_save(
 ) -> PricePlan:
     """Plan a product's records before it is saved, and set its columns.
 
-    Takes no lock of its own: a multi-product transaction must acquire
-    product row locks in pk order (see ``StockManager.lock_products``), and
-    a per-save lock here would be a second, unordered acquisition. Two
-    concurrent saves of one product that both try to open a spell are
-    refused by the one-current-spell-per-product constraint, and the loser's
-    save rolls back instead of recording a wrong price. The derived columns
-    are assigned to the instance, so the save that follows writes them in
-    the same statement; ``record_spells`` writes the spells once it has a pk.
+    ``stored_product`` holds the row's lock, so no other save of the product
+    writes a spell between this plan and ``record_spells``, which writes the
+    spells once the product has a pk. The one-current-spell-per-product
+    constraint stays the guard under it. The derived columns are assigned to
+    the instance, so the save that follows writes them in the same statement.
 
     With ``update_fields`` only those fields are persisted, so the plan is
     built from *stored*, the row as it is (``stored_product``), with just

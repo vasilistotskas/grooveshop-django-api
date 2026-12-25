@@ -141,6 +141,7 @@ favourites notification the case ends with; a promotion sends none.
 | `reduced-sold-out-raised` | a 20% markdown runs for 10 days; sold out; the markdown is removed and the price set to 9.00 (11.16); still sold out | 11.16 | none | none | nothing |
 | `reduced-sold-out-made-regular` | a 20% markdown runs for 10 days; sold out; the markdown is removed and the price set to 8.00 (9.92); still sold out | 9.92 | none | none | nothing |
 | `reduced-sold-out-raised-and-back` | sold out as in `reduced-sold-out-raised`; both put back and back in stock | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
+| `sold-out-lower-price-meanwhile` | sold out, price to 8.00 (9.92) for 10 days, back in stock at 10.00; a 20% markdown 5 days later | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
 | `sold-out-then-hidden` | sold out for 20 days; off sale, price to 20.00 (24.80), restocked; 20 days later back with a 60% markdown | 9.92 | none | none | now 9.92 |
 
 **Sold out is off sale for the record** (`Product.is_offered`): the Commission
@@ -149,13 +150,15 @@ offer, and every order needs stock. Its page stays open, though, so while it is
 sold out a reduction is announced only beside the price it was offered at: one
 set or changed meanwhile announces nothing until the product is back. A product
 of a variant group follows its own stock. Units another shopper's checkout holds
-are in stock until they are sold.
+are in stock until they are sold. This leaves out a lower price too
+(`sold-out-lower-price-meanwhile`): the page showed it, but nobody was charged it,
+and section 2.1 asks for the lowest price charged.
 
 ## Every path that moves a price
 
 | Path | How it records | Source |
 |---|---|---|
-| `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), taking the product on or off sale, or selling it out or restocking it | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; takes no lock of its own (constraint-guarded) | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
+| `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), taking the product on or off sale, or selling it out or restocking it | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; locks the product's row as it reads it, a moment before its own UPDATE would | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
 | The admin's "Apply custom discount" and "Clear discount" bulk actions | save each product in pk order (never `update()`), so the save path above runs for every row | `src/product/services.py: ProductService.set_discount, clear_discount` |
 | A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes`, `create_product` |
 | The undo of a catalogue import | gives each product its price from before through the same save, as a new price from now on: the days of the import's price stay in the records. It sends no message (`product.news.untold`) | `src/product/catalogue/undoing.py: take_back` |
@@ -316,8 +319,10 @@ the release then serving reindexes them and purges their pages.
 `0094_spells_sold_out` does the same with the time sold out, from the `stock`
 every history row holds, and also leaves a price run: the release still serving
 records no sell-out. Both are `src/product/migration_helpers.py:
-mark_time_off_sale`. What neither can know is older than the history, which
-keeps a year: such a spell stays as it is.
+mark_time_off_sale`. The history keeps a year. What is older takes the state of
+the oldest row left, as above: a product whose oldest row has no stock has its
+whole earlier record marked as not offered. A spell already marked off sale
+stays so.
 
 ## API
 

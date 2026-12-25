@@ -166,7 +166,7 @@ class TestOffSaleMigration(RunsTheMigration):
     def test_the_products_are_locked_in_pk_order_first(self):
         self._run(spells=[("12.40", 100, None)], history=[])
 
-        [lock] = [sql for sql in self.queries if "FOR UPDATE" in sql]
+        [lock] = [sql for sql in self.queries if "FOR NO KEY UPDATE" in sql]
         assert 'ORDER BY "product_product"."id" ASC' in lock
         first_spells = next(
             index

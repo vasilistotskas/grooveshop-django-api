@@ -121,6 +121,9 @@ uv run python manage.py spectacular --color --file schema.yml   # OpenAPI schema
 uv run python manage.py makemessages -l el -l en                # translations
 ```
 
+Compile the catalogues once in a fresh checkout, before the tests: `uv run python
+manage.py compilemessages` (the `.mo` files are not in git).
+
 Tests need Redis and their own PostgreSQL server (`test_db`, port 5433) from
 `infra.compose.yml`; `.env` does not choose it. Read
 [docs/testing.md](docs/testing.md) before writing a test that commits or touches

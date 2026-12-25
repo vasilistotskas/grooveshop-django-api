@@ -390,6 +390,22 @@ def _(shop):
     assert shop.product.reduction_started_at == started
 
 
+@case(
+    "sold-out-lower-price-meanwhile",
+    "9.92",
+    "12.40",
+    "20",
+    "from 12.40 to 9.92",
+)
+def _(shop):
+    shop.sells_out(price=Decimal("8.00"))
+    shop.days(10)
+    shop.restocks(price=Decimal("10.00"))
+    shop.days(5)
+    Notification.objects.all().delete()
+    shop.save(discount_percent=Decimal(20))
+
+
 @case("sold-out-then-hidden", "9.92", "none", "none", "now 9.92")
 def _(shop):
     shop.sells_out()

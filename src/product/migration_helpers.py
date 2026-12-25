@@ -110,7 +110,7 @@ def mark_time_off_sale(
 
     The products are locked, a batch at a time in pk order as every writer of
     several takes them, until the migration commits, so a save of the release
-    still serving waits. One that had planned a new price before is then
+    still serving waits; a cart or order line that only names one does not. One that had planned a new price before is then
     refused by the one-current-spell constraint and rolls back. One that
     changes no price writes back the announcement it had read: the few
     milliseconds between its plan and its UPDATE are the one gap left.
@@ -131,7 +131,7 @@ def mark_time_off_sale(
             chunk = product_ids[start : start + BATCH]
             products = {
                 product.pk: product
-                for product in Product.objects.select_for_update()
+                for product in Product.objects.select_for_update(no_key=True)
                 .filter(pk__in=chunk)
                 .order_by("pk")
                 .only(*fields, "prior_price", "reduction_started_at")

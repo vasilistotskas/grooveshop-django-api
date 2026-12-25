@@ -8,9 +8,9 @@ document holds exactly once, at the top level and shown. Two rules live here:
 * :func:`anchor_issues`, what a save, a publish and every release of a stored
   version refuse;
 * :func:`with_anchor`, what gives a document stored before its page had an
-  anchor the one it lacks. The storefront draws such a page with the anchor at
-  the end (``withPageAnchor``, ``shared/utils/pageAnchor.ts``), so that is
-  where it goes. ``tests/fixtures/builder/template-cases.json`` holds the cases.
+  anchor the one it lacks, where the storefront draws it on such a page
+  (``withPageAnchor``, ``shared/utils/pageAnchor.ts``): a product first, a form
+  last. ``tests/fixtures/builder/template-cases.json`` holds the cases.
 """
 
 from __future__ import annotations
@@ -23,9 +23,11 @@ from builder import pointers
 from builder.errors import Issue, message_for
 from builder.storefront import (
     NODE_ID_MAX_LENGTH,
+    BlockDefinition,
     Catalogue,
     page_type_of,
     sections_of_type,
+    static_child_id,
 )
 
 
@@ -68,28 +70,61 @@ def _node_ids(nodes: Any) -> Iterator[str]:
                 yield from _node_ids(node.get("blocks"))
 
 
+def _with_id(
+    node: dict[str, Any], old: str, new: str, anchor: BlockDefinition
+) -> dict[str, Any]:
+    """A copy of *node*, an anchor whose id was *old*, for the id *new*: the
+    ids of its static parts are derived from its own, so they follow."""
+    ids = {
+        static_child_id(old, slot): static_child_id(new, slot)
+        for slot in anchor.static_children
+    }
+    copied = copy.deepcopy(node)
+    if "blocks" in copied:
+        copied["blocks"] = {
+            ids.get(child_id, child_id): child
+            for child_id, child in copied["blocks"].items()
+        }
+    if "blockOrder" in copied:
+        copied["blockOrder"] = [
+            ids.get(child_id, child_id) for child_id in copied["blockOrder"]
+        ]
+    return copied
+
+
 def with_anchor(
     key: str, data: dict[str, Any], catalogue: Catalogue
 ) -> dict[str, Any]:
     """Document *data* of *key* with its page's anchor: *data* itself when it
     holds one or the page has none, else a copy with the anchor of the page's
-    default document (``templateDefaults``) after its sections. One that is
-    hidden or there twice is left for :func:`anchor_issues` to refuse.
+    default document (``templateDefaults``). It goes before the document's
+    sections where the default opens with it and goes on (a product, then its
+    reviews), and after them otherwise. One that is hidden or there twice is
+    left for :func:`anchor_issues` to refuse.
 
     The anchor keeps the id it has in the default, unless another node of the
-    document has taken it: ids are unique across a document."""
+    document has taken it: ids are unique across a document. Its static parts
+    take theirs from it (:func:`_with_id`)."""
     anchor = catalogue.anchor_of(key)
     if anchor is None or sections_of_type(data, anchor.type):
         return data
     default = catalogue.template_defaults[page_type_of(key) or ""]
     ((node_id, node),) = sections_of_type(default, anchor.type)
     taken, free, count = set(_node_ids(data["sections"])), node_id, 1
-    while free in taken:
+    while not taken.isdisjoint(
+        (free, *(static_child_id(free, s) for s in anchor.static_children))
+    ):
         count += 1
         suffix = f"_{count}"
         free = node_id[: NODE_ID_MAX_LENGTH - len(suffix)] + suffix
+    opens_page = default["order"][:1] == [node_id] and len(default["order"]) > 1
     return {
         **data,
-        "sections": {**data["sections"], free: copy.deepcopy(node)},
-        "order": [*data["order"], free],
+        "sections": {
+            **data["sections"],
+            free: _with_id(node, node_id, free, anchor),
+        },
+        "order": [free, *data["order"]]
+        if opens_page
+        else [*data["order"], free],
     }

@@ -1,6 +1,6 @@
-"""``0090_spells_off_sale`` through the real ``MigrationExecutor``.
+"""``0091_spells_off_sale`` through the real ``MigrationExecutor``.
 
-Rows are written with the historical models of ``0089`` (the column is
+Rows are written with the historical models of ``0090`` (the column is
 there, every spell still says "on sale"), the migration runs, and the result
 is read back. ``TestCase`` rolls everything back with the transaction.
 """
@@ -18,8 +18,8 @@ from django.test.utils import CaptureQueriesContext
 from product.tasks import sync_price_records
 from tests.utils.migrations import migrate_to
 
-BEFORE = ("product", "0089_price_spell_on_sale")
-AFTER = ("product", "0090_spells_off_sale")
+BEFORE = ("product", "0090_price_spell_on_sale")
+AFTER = ("product", "0091_spells_off_sale")
 
 NOW = datetime.now(tz=UTC)
 

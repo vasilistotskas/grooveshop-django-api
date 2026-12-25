@@ -9,6 +9,7 @@ back as ``\\n`` and a control character is gone.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -18,6 +19,8 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 type Cell = str | int | float | Decimal | None
+#: A cell as JSON keeps it.
+type Stored = str | int | None
 
 #: What XML 1.0 cannot hold, so no XLSX can: openpyxl refuses the control
 #: characters and writes the last two into a file nothing opens.
@@ -59,7 +62,6 @@ SHORTENED = _(
 )
 NOT_WHOLE = _("Write a whole number.")
 NOT_A_FLAG = _("Write 1 for yes or 0 for no.")
-NOT_A_REFERENCE = _("Write a number after #, as #12.")
 NOT_ATTRIBUTES = _("Write each attribute as Colour: Red | Blue.")
 TOO_LARGE = _("This number is too large.")
 THOUSANDS_OR_DECIMALS = _(
@@ -69,6 +71,29 @@ THOUSANDS_OR_DECIMALS = _(
 THOUSANDS_OR_WHOLE = _(
     "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 )
+
+
+@dataclass(frozen=True, slots=True)
+class Ref:
+    """A category, brand, attribute, value, tag or group by its number, where
+    a name does not say which one: ``#12`` in a cell."""
+
+    id: int
+
+    def __str__(self) -> str:
+        return f"#{self.id}"
+
+
+#: How a file names a row of the store.
+type Name = str | Ref
+
+_NUMBERED = re.compile(r"#([0-9]{1,18})")
+#: A name that would be read as a number, or as one that already says not.
+_LIKE_NUMBERED = re.compile(r"\\*#[0-9]{1,18}")
+
+
+def stored(cell: Cell) -> Stored:
+    return str(cell) if isinstance(cell, Decimal | float) else cell
 
 
 @dataclass(frozen=True, slots=True)
@@ -175,26 +200,29 @@ def _read_flag(cell: Cell) -> bool | None:
     return None if number is None else bool(number)
 
 
-def _write_reference(value: int | None) -> Cell:
-    return None if value is None else f"#{value}"
+def tidy(name: str) -> str:
+    """*name* as a list of names keeps it: one space for each run of them,
+    and each accent in one way, as a Mac types some apart from their letter."""
+    return unicodedata.normalize("NFC", " ".join(plain(name).split()))
 
 
-def _read_reference(cell: Cell) -> int | None:
-    text = _read_text(cell).strip()
-    if not text:
-        return None
-    number = text.removeprefix("#")
-    if not (number.isascii() and number.isdigit()):
-        raise CellError(NOT_A_REFERENCE)
-    return int(number)
-
-
-def _escaped(name: str, separators: str) -> str:
+def _escaped(name: Name, separators: str) -> str:
+    if isinstance(name, Ref):
+        return str(name)
     return re.sub(
         rf"[\\{re.escape(separators)}]",
         lambda match: f"\\{match.group()}",
-        " ".join(plain(name).split()),
+        tidy(name),
     )
+
+
+def _escaped_name(name: Name, separators: str) -> str:
+    """``_escaped`` where a number stands for a row: a name that only looks
+    like one follows a backslash."""
+    written = _escaped(name, separators)
+    if isinstance(name, str) and _NUMBERED.fullmatch(written):
+        return f"\\{written}"
+    return written
 
 
 def _parts(text: str, separator: str) -> list[str]:
@@ -217,30 +245,56 @@ def _unescaped(part: str) -> str:
     return re.sub(r"\\(.)", r"\1", part.strip(), flags=re.DOTALL)
 
 
-def _list_kind(separator: str, joint: str) -> CellKind:
-    def write(values: Sequence[str]) -> Cell:
+def _name(part: str) -> Name:
+    number = _NUMBERED.fullmatch(part.strip())
+    return Ref(int(number[1])) if number else _unescaped(part)
+
+
+def _list_kind(
+    separator: str,
+    joint: str,
+    write_one: Callable[[Any, str], str],
+    read_one: Callable[[str], Any],
+) -> CellKind:
+    def write(values: Sequence[Any]) -> Cell:
         if not any(values):
             return None
-        return joint.join(_escaped(value, separator) for value in values)
+        return joint.join(write_one(value, separator) for value in values)
 
-    def read(cell: Cell) -> list[str]:
+    def read(cell: Cell) -> list[Any]:
         text = _read_text(cell)
         if not text.strip():
             return []
-        return [_unescaped(part) for part in _parts(text, separator)]
+        return [read_one(part) for part in _parts(text, separator)]
 
     return CellKind(write, read)
+
+
+def _write_name(name: Name | None) -> Cell:
+    if name is None or isinstance(name, Ref):
+        return None if name is None else str(name)
+    written = plain(name)
+    if _LIKE_NUMBERED.fullmatch(written):
+        return f"\\{written}"
+    return written or None
+
+
+def _read_name(cell: Cell) -> Name:
+    text = _read_text(cell).strip()
+    if number := _NUMBERED.fullmatch(text):
+        return Ref(int(number[1]))
+    return text[1:] if _LIKE_NUMBERED.fullmatch(text) else text
 
 
 _IN_ATTRIBUTES = f"{ITEM}{NAME}{GROUP}"
 
 
-def _write_attributes(groups: Sequence[tuple[str, Sequence[str]]]) -> Cell:
+def _write_attributes(groups: Sequence[tuple[Name, Sequence[Name]]]) -> Cell:
     return (
         f"{GROUP} ".join(
-            f"{_escaped(name, _IN_ATTRIBUTES)}{NAME} "
+            f"{_escaped_name(name, _IN_ATTRIBUTES)}{NAME} "
             + f" {ITEM} ".join(
-                _escaped(value, _IN_ATTRIBUTES) for value in values
+                _escaped_name(value, _IN_ATTRIBUTES) for value in values
             )
             for name, values in groups
         )
@@ -248,18 +302,23 @@ def _write_attributes(groups: Sequence[tuple[str, Sequence[str]]]) -> Cell:
     )
 
 
-def _read_attributes(cell: Cell) -> list[tuple[str, list[str]]]:
+def _read_attributes(cell: Cell) -> list[tuple[Name, list[Name]]]:
+    """Each attribute with its values; ``Colour:`` has none."""
     groups = []
     for group in _parts(_read_text(cell), GROUP):
         if not group.strip():
             continue
         name, *values = _parts(group, NAME)
-        if len(values) != 1:
+        if len(values) != 1 or not name.strip():
             raise CellError(NOT_ATTRIBUTES)
         groups.append(
             (
-                _unescaped(name),
-                [_unescaped(value) for value in _parts(values[0], ITEM)],
+                _name(name),
+                [
+                    _name(value)
+                    for value in _parts(values[0], ITEM)
+                    if value.strip()
+                ],
             )
         )
     return groups
@@ -273,7 +332,10 @@ MEASURE = CellKind(_write_measure, _read_number)
 WHOLE = CellKind(lambda value: value, _read_whole)
 #: 1 or 0: a spreadsheet writes TRUE in its own language.
 FLAG = CellKind(int, _read_flag)
-REFERENCE = CellKind(_write_reference, _read_reference)
-ITEMS = _list_kind(ITEM, f" {ITEM} ")
-PATH = _list_kind(LEVEL, f" {LEVEL} ")
+#: One name, whole: nothing in it separates.
+NAME_OR_NUMBER = CellKind(_write_name, _read_name)
+#: Texts and addresses.
+ITEMS = _list_kind(ITEM, f" {ITEM} ", _escaped, _unescaped)
+NAMES = _list_kind(ITEM, f" {ITEM} ", _escaped_name, _name)
+PATH = _list_kind(LEVEL, f" {LEVEL} ", _escaped_name, _name)
 ATTRIBUTES = CellKind(_write_attributes, _read_attributes)

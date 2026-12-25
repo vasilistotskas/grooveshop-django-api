@@ -8,6 +8,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from builder import storefront
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now, section
 from user.factories.account import UserAccountFactory
@@ -263,8 +264,10 @@ class TestLifecycle:
 
     def test_a_page_is_deleted_with_if_match(self, client):
         banner = body_of(("b", section("banner@1", {"text": "x"})))
-        put(client, banner, key="page:about")
-        url = reverse("builder:document-detail", kwargs={"key": "page:about"})
+        put(client, banner, key="page:our-story")
+        url = reverse(
+            "builder:document-detail", kwargs={"key": "page:our-story"}
+        )
 
         refused = client.delete(url)
         deleted = client.delete(url, headers={"If-Match": "1"})
@@ -488,13 +491,21 @@ class TestPublishedRead:
         assert body["release"] == 2
         assert body["page"]["sections"]["hero_1"]["settings"]["title"] == "v2"
 
-    def test_a_page_wins_over_a_template_of_the_same_name(self, released):
+    def test_a_page_wins_over_a_template_of_the_same_name(
+        self, released, catalogue
+    ):
+        """A page made before its name was one of the storefront's types."""
+        later = catalogue.templates, catalogue.reserved_segments
+        catalogue.templates, catalogue.reserved_segments = ["about"], []
+        storefront.clear_catalogue_cache()
         released.put(
             draft_url("page:home"),
             body_of(("b", section("banner@1", {"text": "page"}))),
             format="json",
             headers={"If-Match": "0"},
         )
+        catalogue.templates, catalogue.reserved_segments = later
+        storefront.clear_catalogue_cache()
         released.post(
             reverse("builder:publish"),
             {
@@ -541,7 +552,7 @@ class TestRootSettingsInThePublishedRead:
             "settings": {"seoTitle": "Σπίτι", "seoKeywords": "κλειδί"},
         }
         client.put(
-            draft_url("page:about"),
+            draft_url("page:our-story"),
             {
                 "draft": draft,
                 "i18n": {"en": {"@document": {"/seoTitle": "Home"}}},
@@ -552,19 +563,19 @@ class TestRootSettingsInThePublishedRead:
         client.post(
             reverse("builder:publish"),
             {
-                "documents": ["page:about"],
-                "revisions": reviewed_now("page:about"),
+                "documents": ["page:our-story"],
+                "revisions": reviewed_now("page:our-story"),
             },
             format="json",
         )
         read = APIClient()
 
         el = read.get(
-            reverse("builder:published", kwargs={"page_key": "about"}),
+            reverse("builder:published", kwargs={"page_key": "our-story"}),
             {"locale": "el"},
         ).json()["page"]
         en = read.get(
-            reverse("builder:published", kwargs={"page_key": "about"}),
+            reverse("builder:published", kwargs={"page_key": "our-story"}),
             {"locale": "en"},
         ).json()["page"]
 
@@ -594,7 +605,7 @@ class TestPublishedIndex:
                 i18n={"en": {"a": {"/text": "Banner"}}},
             ),
         )
-        put("page:about", body_of(("b", banner)))
+        put("page:our-story", body_of(("b", banner)))
         put(
             "group:header",
             body_of(("n", section("announcement@1", {"text": "Sale"}))),
@@ -603,9 +614,9 @@ class TestPublishedIndex:
         client.post(
             reverse("builder:publish"),
             {
-                "documents": [HOME, "page:about", "group:header", "theme"],
+                "documents": [HOME, "page:our-story", "group:header", "theme"],
                 "revisions": reviewed_now(
-                    HOME, "page:about", "group:header", "theme"
+                    HOME, "page:our-story", "group:header", "theme"
                 ),
             },
             format="json",
@@ -630,7 +641,7 @@ class TestPublishedIndex:
         assert body["theme"]["sections"]["t"]["settings"] == {"radius": "lg"}
         assert list(body["groups"]) == ["header"]
         assert [(p["key"], p["kind"]) for p in body["pages"]] == [
-            ("about", "page"),
+            ("our-story", "page"),
             ("home", "template"),
         ]
         assert all(p["updatedAt"].startswith("20") for p in body["pages"])
@@ -708,7 +719,7 @@ class TestPublishedIndex:
     def test_a_new_release_is_served_at_once(self, released, tenant):
         self.read("el")
         released.put(
-            draft_url("page:about"),
+            draft_url("page:our-story"),
             body_of(("b", section("banner@1", {"text": "v2"}))),
             format="json",
             headers={"If-Match": "1"},
@@ -716,8 +727,8 @@ class TestPublishedIndex:
         released.post(
             reverse("builder:publish"),
             {
-                "documents": ["page:about"],
-                "revisions": reviewed_now("page:about"),
+                "documents": ["page:our-story"],
+                "revisions": reviewed_now("page:our-story"),
             },
             format="json",
         )

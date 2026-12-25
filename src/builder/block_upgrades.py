@@ -20,6 +20,7 @@ change on one side that the other does not make fails one of the two suites.
 from __future__ import annotations
 
 import copy
+import itertools
 from collections import Counter
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -491,9 +492,15 @@ def _artworks_into_slides(node: dict[str, Any], node_id: str) -> dict[str, Any]:
     if count == 0:
         return {**node, "settings": kept}
 
+    # A number whose id a hidden slide already has is passed over.
+    free = (
+        slide_id
+        for number in itertools.count(1)
+        if (slide_id := static_child_id(node_id, f"slide{number}"))
+        not in blocks
+    )
     slides: dict[str, Any] = {}
-    for index in range(count):
-        slide_id = static_child_id(node_id, f"slide{index + 1}")
+    for index, slide_id in enumerate(itertools.islice(free, count)):
         picture = {
             name: held[index]
             for name, held in (("image", desk), ("mobileImage", phone))

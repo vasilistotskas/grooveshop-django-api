@@ -207,7 +207,7 @@ class Catalogue:
     groups: frozenset[str] = frozenset()
     #: The first path segments no custom page can take (``reservedSegments``):
     #: the storefront's routes, locales, the gateway's paths and every page
-    #: type a static route renders. Read by :meth:`serves_page`.
+    #: type a static route renders. Read by :meth:`takes_page`.
     reserved_segments: frozenset[str] = frozenset()
     #: The shape of a custom page's slug (``pageSlugPattern``, the storefront's
     #: ``CUSTOM_PAGE_SLUG_PATTERN``). A document key's slug is wider
@@ -266,17 +266,19 @@ class Catalogue:
     def icon(self, name: str) -> CatalogueIcon | None:
         return next((icon for icon in self.icons if icon.name == name), None)
 
-    def serves_page(self, slug: str) -> bool:
-        """Whether some address of the storefront shows ``page:<slug>``: its
-        own route when the slug is a page type of this store's design
-        (``templates``), else ``/<slug>`` when the slug is a plain custom page
+    def takes_page(self, slug: str) -> bool:
+        """Whether a store may make ``page:<slug>``: a plain custom page
         address (``page_slug``) that no route, locale or service answers
-        (``reserved_segments``). The storefront's
-        ``isCustomPageSlug``; ``tests/fixtures/builder/page-address-cases.json``
-        holds both to the same answers."""
-        return slug in self.templates or (
+        (``reserved_segments``) and that is no page type of this store's design
+        (``templates``). A page under a page type's name would be read in place
+        of the template (``published._page_document_key``), and the template's
+        edits would not show. The storefront's ``isCustomPageSlug``;
+        ``tests/fixtures/builder/page-address-cases.json`` holds both to the
+        same answers."""
+        return (
             self.has_page_slug_shape(slug)
             and slug not in self.reserved_segments
+            and slug not in self.templates
         )
 
     def has_page_slug_shape(self, slug: str) -> bool:

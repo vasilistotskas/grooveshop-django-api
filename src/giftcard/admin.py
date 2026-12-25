@@ -451,11 +451,21 @@ class GiftCardAdmin(BaseModelAdmin):
     def resend_delivery(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        GiftCard.objects.filter(pk=object_id).update(delivered_at=None)
-        dispatch_on_commit(tasks.deliver_gift_card_email, [object_id])
-        self.message_user(
-            request, _("Delivery email queued."), messages.SUCCESS
-        )
+        if GiftCard.objects.mailable().filter(pk=object_id).exists():
+            GiftCard.objects.filter(pk=object_id).update(delivered_at=None)
+            dispatch_on_commit(tasks.deliver_gift_card_email, [object_id])
+            self.message_user(
+                request, _("Delivery email queued."), messages.SUCCESS
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "The card was not sent: it is blocked, expired or empty, "
+                    "it has no recipient email, or its payment is in dispute."
+                ),
+                messages.ERROR,
+            )
 
         return hx_redirect(
             reverse("admin:giftcard_giftcard_change", args=[object_id])

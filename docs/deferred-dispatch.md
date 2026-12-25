@@ -276,11 +276,14 @@ dispatch of its own, with an id of its own.
   that is switched off leaves every alert armed.
 - **A gift card's delivery** (`giftcard.tasks.deliver_gift_card_email`), queued
   by the purchase, a rejected withdrawal, the admin's resend and the daily
-  sweep, reads `delivered_at` and sends under a lock on the card. A delivery
-  that sent nothing (gift cards were off, the mail failed for good, the task was
-  lost) leaves `delivered_at` empty, and the sweep queues the card again every
-  day until it is sent: `GiftCardQuerySet.due_for_delivery` is the one rule of
-  which cards are due, for the purchase, the rejected withdrawal and the sweep.
+  sweep, reads `delivered_at` and sends under a lock on the card. It skips a
+  card that may not be mailed (`GiftCardQuerySet.mailable`: blocked, expired,
+  empty, without a recipient, or its payment in dispute), whatever queued it.
+  Every day the sweep queues the cards that are due and not sent
+  (`GiftCardQuerySet.due_for_delivery`: mailable, and either bought or given a
+  delivery date, which has come), so a delivery that sent nothing because gift
+  cards were off, the mail failed or the task was lost is made again. A card
+  staff issued without a date is not due: they send it with the resend.
 
 ## One sweep at a time
 

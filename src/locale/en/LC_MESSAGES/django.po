@@ -22663,6 +22663,10 @@ msgstr "Top searches"
 msgid "Topic"
 msgstr "Topic"
 
+msgctxt "email to a subscriber"
+msgid "Topic"
+msgstr "Topic"
+
 msgid "Topic Category"
 msgstr "Topic Category"
 

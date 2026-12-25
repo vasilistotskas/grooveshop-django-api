@@ -22667,6 +22667,10 @@ msgstr "Κορυφαίες αναζητήσεις"
 msgid "Topic"
 msgstr "Θεματική"
 
+msgctxt "email to a subscriber"
+msgid "Topic"
+msgstr "Θέμα"
+
 msgid "Topic Category"
 msgstr "Κατηγορία θεματικής"
 

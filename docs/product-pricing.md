@@ -58,17 +58,21 @@ unit. Those three columns are derived: `HistoricalRecords` excludes them, and
 nothing outside `src/product/pricing/service.py` writes them.
 
 A promotion counts as a price reduction only when it needs nothing from the
-basket: automatic, scoped to products or categories, a percentage or fixed
-amount, with no minimum quantity or subtotal, no first-order restriction and
-no per-customer limit (`promotion.offers.price_reducing_promotions`).
+basket: automatic, scoped to products or categories, a percentage without a
+ceiling, with no minimum quantity or subtotal, no first-order restriction and
+no per-customer limit (`promotion.offers.price_reducing_promotions`). Every
+cart takes at least such a percentage off each unit, whatever else it holds
+([`docs/promotions.md`](promotions.md)), so the page never shows less than a
+cart charges. A fixed amount, or a percentage with a ceiling, is given once per
+order: with a second piece or another product of it in the cart the unit costs
+more than the page would say, so it records nothing.
 Conditional promotions, buy-X-get-Y, gifts and free shipping are deals on a
 basket, not a price a product is offered at, and record nothing. A code
 records nothing either, although one shown to every shopper is a price
 reduction by the Commission notice (section 2.3): an open gap (#1366). The
 amount is computed by the cart's own rules over a one-line cart
-(`PromotionEngine.single_unit_discount`: scope, exclusions, ceiling, stacking,
-clamp), so a listing and the cart agree to the cent. A fixed amount is taken
-off one unit.
+(`PromotionEngine.single_unit_discount`), so a listing and the cart agree to
+the cent.
 
 ## How a reduction is decided
 

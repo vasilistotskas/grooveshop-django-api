@@ -347,7 +347,8 @@ is indexed in Meilisearch.
 
 ### `promotion/`, `giftcard/`, `b2b/`
 
-- `promotion/`: `Promotion`, `PromotionCode`, `PromotionRedemption` and
+- `promotion/`: read [`docs/promotions.md`](promotions.md) before changing what
+  a cart gets. `Promotion`, `PromotionCode`, `PromotionRedemption` and
   `CartPromotionCode`; the rules are evaluated in the `src/promotion/engine/`
   package (`PromotionEngine` in `engine/evaluation.py`, one module per
   seam), and the services that call it are `src/promotion/coupons.py`,

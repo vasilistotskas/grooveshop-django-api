@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
+from collections import defaultdict
 from decimal import Decimal
 
-from djmoney.money import Money
-
-from promotion.engine.results import quantize
+from promotion.engine.results import percent_of
 from promotion.engine.scope import matching_items
 from promotion.models import Promotion
 
@@ -69,11 +68,10 @@ def bxgy_discounted_units(
     return sorted(candidates)[: applications * get_qty]
 
 
-def bxgy_amount(promotion: Promotion, cart_items, currency: str) -> Money:
-    """Buy-X-get-Y-discounted, on units already in the cart."""
-    discounted_units = bxgy_discounted_units(promotion, cart_items)
-    amount = sum((price for price, _pk in discounted_units), Decimal(0))
-    amount *= promotion.get_discount_percent / Decimal(100)
-    if promotion.max_discount_amount:
-        amount = min(amount, Decimal(str(promotion.max_discount_amount.amount)))
-    return Money(quantize(amount), currency)
+def bxgy_wants(promotion: Promotion, cart_items) -> dict[int, Decimal]:
+    """Cart item pk -> what a buy-X-get-Y takes off the units of it that it
+    discounts."""
+    wants: dict[int, Decimal] = defaultdict(Decimal)
+    for price, pk in bxgy_discounted_units(promotion, cart_items):
+        wants[pk] += percent_of(price, promotion.get_discount_percent)
+    return dict(wants)

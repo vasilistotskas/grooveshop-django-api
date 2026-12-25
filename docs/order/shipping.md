@@ -420,7 +420,8 @@ accepting Cyprus orders at the Greek flat rate.
      its fields among the carriers' in every API body, the order detail's
      included (BOX NOW 0, ACS 1). `tracking_url_template` (`{number}`) is
      its parcel's public tracking page, the order's `tracking_url` when
-     `shipping_carrier` is its `code`.
+     `shipping_carrier` is its `code` (`src/order/couriers.py`, which also
+     holds the couriers with no adapter here).
    - Its API errors subclass `shipping.exceptions.CarrierAPIError` and
      return the courier's message from `text`: the order's cancel view
      answers a refusal with it.

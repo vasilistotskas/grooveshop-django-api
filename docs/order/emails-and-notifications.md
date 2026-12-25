@@ -297,8 +297,8 @@ emails / toasts within ms:
    `maybe_advance_to_completed(silent_for_customer=True)` → COMPLETED.
 2. `handle_payment_succeeded` → PENDING → PROCESSING (then the
    confirmation, `OrderLifecycleService.confirm`, covers the same ground).
-3. `order.lifecycle.tracking.add_tracking_info` admin path → PENDING → PROCESSING →
-   SHIPPED.
+3. `order.lifecycle.tracking.advance_to_shipped` ("Ship" on the order's page,
+   `add_tracking_info`) → PENDING → PROCESSING → SHIPPED.
 
 `OrderLifecycleService.suppress_customer_status_notifications(order, status)`
 pre-stamps two metadata flags:

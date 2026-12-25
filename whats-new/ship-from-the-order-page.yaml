@@ -1,0 +1,11 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Αποστολή από τη σελίδα της παραγγελίας
+  body: Η σελίδα κάθε παραγγελίας δείχνει πρώτο το επόμενο βήμα της. Στην «Αποστολή» επιλέγετε εταιρεία courier, γράφετε τον αριθμό παρακολούθησης και βλέπετε τι μαθαίνει ο πελάτης. Στη λίστα ανοίγετε την παραγγελία από τον αριθμό της ή το όνομα του πελάτη.
+en:
+  title: Ship from the order's page
+  body: Each order's page shows its next step first. In “Ship” you choose the courier, write the tracking number and see what the customer is told. In the list, an order opens from its number or its customer's name.

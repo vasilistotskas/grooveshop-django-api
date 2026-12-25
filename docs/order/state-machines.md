@@ -29,6 +29,32 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   stock stayed held and a paid order kept the customer's money
   (`tests/integration/order/test_update_status_does_not_cancel.py`).
 - Terminal states: `COMPLETED`, `CANCELED`, `REFUNDED`. No exit.
+- **Who moves an order on by hand** reads one set of rules,
+  `src/order/lifecycle/next_steps.py`: `next_statuses` (the moves forward of the
+  table; processing and shipped are left out for an order that ships nothing,
+  `Order.ships_nothing`) and `step_effects` with `payment_note` (what the move
+  sets off and what is known of the payment). An AI app
+  (`src/agent/actions/orders.py`) and the order's admin page use them.
+  - **The order's page** (`src/order/admin/order_next_step.py`, its dialogs in
+    `next_step_forms.py`) shows the steps of `staff_steps` as its first buttons,
+    the next one primary, and on a narrow screen also above the summary cards:
+    "Start processing" and "Ship" (pending), "Ship" (processing), "Delivered"
+    (shipped), "Completed" (delivered). "Ship" from PENDING goes through
+    PROCESSING in one act, with nothing said to the customer of it
+    (`order.lifecycle.tracking.advance_to_shipped`).
+  - "Ship" takes a courier and a tracking number, both or neither. The couriers
+    offered are the ones with a tracking link (`src/order/couriers.py`, which the
+    API's `tracking_url` reads too); another one is written by name. With a live
+    courier voucher (`ShippingService.has_live_voucher`) the number is the
+    carrier's and none is asked for. With neither, the order's page says that the
+    customer was not told ([§6](emails-and-notifications.md)).
+  - A dialog posts back the order as it showed it, and the answer is judged
+    under the order's row lock. An order that moved since (a second tap, a second
+    person, a page left open, a voucher issued meanwhile) is left as it is and a
+    message says so. It is a message and not a refused permission because the
+    dialog's request shows nothing of a 403.
+  - The list's bulk actions stay. They move one status at a time, and do not
+    ask `ships_nothing`.
 - `→ REFUNDED` is refused (`RefundOutstandingError`, in `update_order_status`,
   so the admin "Mark as refunded" action and every other caller) while
   `PaymentLedger.refund_open(order)` (refundable money, or a paid provider

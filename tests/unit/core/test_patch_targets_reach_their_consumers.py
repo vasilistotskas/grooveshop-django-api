@@ -590,7 +590,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "builder.media_services",
         "core.management.commands.backfill_image_dimensions",
         "product.pricing.service",
-        "promotion.admin",
         "promotion.offer_sync",
     ),
     (
@@ -771,7 +770,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "builder.media_services",
         "core.management.commands.backfill_image_dimensions",
         "product.pricing.service",
-        "promotion.admin",
         "promotion.offer_sync",
     ),
     (
@@ -1007,7 +1005,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "builder.media_services",
         "core.management.commands.backfill_image_dimensions",
         "product.pricing.service",
-        "promotion.admin",
         "promotion.offer_sync",
     ),
     (
@@ -1134,7 +1131,6 @@ _BASELINE: dict[tuple[str, str], tuple[str, ...]] = {
         "builder.media_services",
         "core.management.commands.backfill_image_dimensions",
         "product.pricing.service",
-        "promotion.admin",
         "promotion.offer_sync",
     ),
     (

@@ -33,7 +33,7 @@ from order.closed_unpaid import closed_unpaid_q
 from order.signals import order_canceled
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionRedemption
-from promotion.offer_sync import queue_refresh
+from promotion.offer_sync import announce_listing_change, queue_refresh
 from promotion.offers import scope_product_ids
 from tenant.permissions import IsPromotionsRuntimeEnabled
 from tenant.switches import on_switch_change
@@ -115,6 +115,11 @@ def _listing_may_have_changed(promotion_id: int, *, created: bool) -> bool:
     return used >= limit if created else used < limit
 
 
+def _listing_changed(promotion_id: int) -> None:
+    queue_refresh(promotion_ids=[promotion_id])
+    announce_listing_change([promotion_id])
+
+
 @receiver(
     post_save,
     sender=PromotionRedemption,
@@ -124,7 +129,7 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     if raw or not created:
         return
     if _listing_may_have_changed(instance.promotion_id, created=True):
-        queue_refresh(promotion_ids=[instance.promotion_id])
+        _listing_changed(instance.promotion_id)
 
 
 @receiver(
@@ -134,7 +139,7 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
 )
 def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
     if _listing_may_have_changed(instance.promotion_id, created=False):
-        queue_refresh(promotion_ids=[instance.promotion_id])
+        _listing_changed(instance.promotion_id)
 
 
 @receiver(
@@ -148,7 +153,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
         .values_list("promotion_id", flat=True)
     ):
         if _listing_may_have_changed(promotion_id, created=False):
-            queue_refresh(promotion_ids=[promotion_id])
+            _listing_changed(promotion_id)
 
 
 # Switching promotions off or on moves every promoted price at once, so it

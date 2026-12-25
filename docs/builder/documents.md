@@ -386,8 +386,22 @@ Settings the catalogue marks as `refs` hold ids: `product` and `category`
 ContentPage slug, in any state), `blogCategory` (a blog category id),
 `media` (a `MediaAsset` id), `blogPost` (a published post's id), `topic` (the
 id of an active newsletter topic: the one a newsletter band subscribes to,
-`references._topics`; it has no page, so a link never points at one). A menu is a
+`references._topics`; it has no page, so a link never points at one),
+`promotion` (an offer whose code a page may show, below). A menu is a
 `group:<slot>` document, never a reference.
+
+**An offer on a page is named by its id, never by a code.** A button that
+copies a code stores `{kind: "copyCode", promotion: <id>}`. `references._promotions`
+says which offers may be named: live, a coupon (`trigger` CODE), below their
+total usage limit, with at least one code any shopper may be told
+(`PromotionQuerySet.with_public_code`). An offer whose only codes are personal,
+single-use, switched off or left by a deleted account is `reference_not_found`
+at a publish, in a schedule when it is made and when it is due, and at the
+release of a stored version. Django never answers a code for a reference: the
+storefront reads it from the public offers list (`GET promotion`), which holds
+the same rule. So a page whose offer ended, was deleted or was made personal
+after its release, or that a rollback brings back, shows no code. That page
+cannot be published again until the button names another offer.
 
 A `page` reference cannot name a page type the store's catalogue lists under
 `templatesWithoutAddress` (`template:<key>` or `page:<key>` alike): no address
@@ -510,7 +524,8 @@ A valid value yields two kinds of index row, both in `BuilderVersion.refs` and,
 for the current release, `BuilderReference`:
 
 - the records it names (`product`, `category`, `blogCategory`, `blogPost`,
-  `topic`): existence-checked at publish and listed by "used on N pages";
+  `topic`, `promotion`): existence-checked at publish and listed by "used on N
+  pages";
 - the lists it asks for, as a query kind (`queryProduct`, `queryBlogPost`,
   `queryCategory`, `queryBlogCategory`, `queryPromotion`) whose `target` is a
   facet: `*` when no filter bounds the list, `category:<id>` or `parent:<id>`
@@ -529,7 +544,7 @@ that name the record (a `product` row) or ask for a list it can enter or leave
 WITH its ancestors, in its old and its new value).
 
 Receivers on `Product`, `ProductCategory`, `BlogPost`, `BlogCategory`,
-`Promotion` and their translations compute the affected documents when the
+`Promotion`, their translations and `PromotionCode` compute the affected documents when the
 transaction commits and queue them in a per-store Redis set; the batched purge
 (`core.cache.invalidation`) then sends the storefront `builderDocuments`
 (document keys, at most 64 per call, `patterns` empty) through the
@@ -546,8 +561,14 @@ pages are rebuilt from (`builderDataProduct`), the product pages and the
 listing. A `pre_save` of the product reads the stored category and stock in
 one query, so a sale costs no query for either purge. In a batched purge the
 surfaces that purge documents run last, so a page rendered in between never
-stores the data cache that is about to go. A promotion reaches
-the offer lists and every page that shows a product. A write that sends no
+stores the data cache that is about to go. A promotion reaches the pages that
+name it, the offer lists and every page that shows a product. So does one that
+enters or leaves what shoppers are told of with no save: its window opens or
+closes, or its total usage limit is reached or freed
+(`promotion.offer_sync.listing_changed`). A coupon code moves no price: it reaches
+the pages that name its offer and the offer lists. A deleted record's id is read
+before the commit: Django clears it from the instance when the delete returns,
+and the admin's transaction commits later. A write that sends no
 `post_save` (a queryset `update()` of stock, as the demo reset's restore in
 `src/devtools/demo_account/reset.py: _refresh_restocked`) queues the same documents
 with `data_purge.record_products`. Over-purging is safe;

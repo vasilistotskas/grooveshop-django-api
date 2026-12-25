@@ -7,12 +7,16 @@ a delete into those document keys and queues them for the batched purge.
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
 import pytest
-from django.db import connection
+from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+from djmoney.money import Money
 
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
@@ -24,7 +28,10 @@ from page_config.models import ContentPage
 from product import availability
 from product.factories.category import ProductCategoryFactory
 from product.models.product import Product
-from promotion.factories.promotion import PromotionFactory
+from promotion import offer_sync
+from promotion.admin import _create_codes
+from promotion.factories import PromotionCodeFactory, PromotionFactory
+from promotion.models import PromotionRedemption
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
@@ -45,6 +52,29 @@ def index(kind, target, document):
     BuilderReference.objects.create(
         kind=kind, target=str(target), document=document, node_path="/x"
     )
+
+
+@contextmanager
+def committed_later():
+    """Hold back the ``on_commit`` callbacks, which the suite runs at once,
+    until the yielded function is called."""
+    waiting: list = []
+    with mock.patch.object(
+        transaction,
+        "on_commit",
+        lambda func, using=None, robust=False: waiting.append(func),
+    ):
+        yield lambda: [func() for func in waiting]
+
+
+def redeem(offer) -> PromotionRedemption:
+    return PromotionRedemption.objects.create(
+        promotion=offer, amount=Money(Decimal(1), "EUR")
+    )
+
+
+def queued_at_all(queued) -> set[str]:
+    return {key for call in queued.call_args_list for key in call.args[0]}
 
 
 def last(queued) -> set[str]:
@@ -255,6 +285,94 @@ class TestAPromotion:
             "page:in-11",
         }
         assert "page:all-posts" not in last(queued)
+
+    def test_a_code_reaches_what_shows_the_offer_and_no_price(
+        self, queued, pages
+    ):
+        offer = PromotionFactory()
+        index(ReferenceKind.PROMOTION, offer.pk, "page:names-it")
+        shows_it = {"page:names-it", "page:offers"}
+
+        code = PromotionCodeFactory(promotion=offer)
+        assert last(queued) == shows_it
+
+        queued.reset_mock()
+        code.assigned_to_email = "one@example.test"
+        code.save()
+        assert last(queued) == shows_it
+
+        queued.reset_mock()
+        code.delete()
+        assert last(queued) == shows_it
+
+    def test_codes_made_in_bulk_reach_it_too(self, queued):
+        offer = PromotionFactory()
+        index(ReferenceKind.PROMOTION, offer.pk, "page:names-it")
+        queued.reset_mock()
+
+        _create_codes(offer, 2, prefix="", length=8, usage_limit=None)
+
+        assert last(queued) == {"page:names-it"}
+
+    @pytest.mark.parametrize("edge", ["starts_at", "ends_at"])
+    def test_a_window_that_opens_or_closes_reaches_it(self, queued, edge):
+        offer = PromotionFactory(
+            **{edge: timezone.now() - timedelta(minutes=2)}
+        )
+        index(ReferenceKind.PROMOTION, offer.pk, "page:names-it")
+        index(ReferenceKind.PRODUCT, 1, "page:shows-a-price")
+        queued.reset_mock()
+
+        offer_sync.refresh_window_changes()
+
+        assert last(queued) == {"page:names-it", "page:shows-a-price"}
+
+    def test_the_use_that_reaches_the_limit_and_the_one_given_back(
+        self, queued
+    ):
+        offer = PromotionFactory(usage_limit_total=2)
+        index(ReferenceKind.PROMOTION, offer.pk, "page:names-it")
+        queued.reset_mock()
+
+        redeem(offer)
+        assert not queued.called
+
+        used = redeem(offer)
+        assert last(queued) == {"page:names-it"}
+
+        queued.reset_mock()
+        used.delete()
+        assert last(queued) == {"page:names-it"}
+
+
+class TestADeleteInsideATransaction:
+    """The admin's: by its commit Django has cleared the instance's id. A
+    translation deleted with the record still holds it; a record without one
+    has only its own. (A product is only marked deleted, which is a save.)"""
+
+    @pytest.mark.parametrize(
+        ("kind", "make"),
+        [
+            (ReferenceKind.BLOG_POST, BlogPostFactory),
+            (ReferenceKind.CATEGORY, ProductCategoryFactory),
+            (ReferenceKind.BLOG_CATEGORY, BlogCategoryFactory),
+            (ReferenceKind.PROMOTION, PromotionFactory),
+        ],
+    )
+    def test_the_pages_that_name_the_record_are_still_reached(
+        self, queued, kind, make
+    ):
+        record = make()
+        record.translations.all().delete()
+        index(kind, record.pk, "page:names-it")
+
+        with committed_later() as commit:
+            record.delete()
+            assert record.pk is None
+            queued.reset_mock()
+            commit()
+
+        assert queued_at_all(queued) == {"page:names-it"}
 
 
 class TestABlogPost:

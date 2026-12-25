@@ -123,7 +123,11 @@ class ProductReviewViewSet(BaseModelViewSet):
 
     def perform_create(self, serializer):
         product = serializer.validated_data["product"]
-        purchase_required = store_setting("PRODUCT_REVIEWS_PURCHASE_REQUIRED")
+        # A product not on sale is reviewed only by who bought it: the answer
+        # shows the product.
+        purchase_required = not product.is_purchasable or store_setting(
+            "PRODUCT_REVIEWS_PURCHASE_REQUIRED"
+        )
         if (
             purchase_required
             and not purchase_items(

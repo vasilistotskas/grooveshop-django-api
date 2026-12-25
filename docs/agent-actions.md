@@ -10,7 +10,8 @@ Django-only change. An action either writes or, if it only finds data, reads
 Source: `src/agent/actions/` (`registry.py`, `areas.py`, `schema.py`,
 `run.py`, `proposals.py`, `views.py`, `serializers.py`, `inputs.py`,
 `paging.py`, `names.py`, and the area modules: `blog.py`, `blog_reads.py`,
-`catalog_reads.py`, `catalog_taxonomy.py`, `order_reads.py`,
+`catalog_reads.py`, `catalog_products.py`, `product_inputs.py`,
+`catalog_taxonomy.py`, `order_reads.py`,
 `promotion_reads.py`, `reviews.py`), `src/agent/enum.py`, `AgentChange` in `src/agent/models.py`,
 its admin in `src/agent/admin.py` (the page of a proposal
 in `src/agent/proposal_page.py`), `role_has_permission` in
@@ -113,7 +114,7 @@ scope's own permission lies in its area.
 | Scope | Permission | Apps | Ceiling | Planned actions |
 |---|---|---|---|---|
 | `admin:builder:write` | `builder.change_builderdocument` | `builder` | A | none here: the gateway's builder tools (drafts and previews, never a publish) |
-| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | the blog actions below; editing a published post is B (django#1039) |
+| `admin:blog:write` | `blog.change_blogpost` | `blog` | B | the [blog actions](agent-actions-catalogue.md); editing a published post is B |
 | `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | django#989, the categories and tags of django#990 |
 | `admin:reviews:write` | `product.change_productreview` | `product` | C | the reviews of django#990 (a reply reaches the customer) |
 | `admin:orders:write` | `order.change_order` | `order` | C | django#991 (a status change emails the customer) |
@@ -121,7 +122,7 @@ scope's own permission lies in its area.
 
 The read scopes the writes lean on, `admin:blog:read` (`blog.view_blogpost`)
 and `admin:promotions:read` (`promotion.view_promotion`), are declared with
-them, and their reads are read actions (below).
+them, and their reads are read actions ([the catalogue](agent-actions-catalogue.md)).
 
 Every area's scopes are declared at once, ahead of their actions
 (`src/tenant/migrations/0085_staff_clients_action_scopes.py` widens the
@@ -141,112 +142,8 @@ call the builder's own staff routes.
 
 ## The actions on offer
 
-### Blog (`src/agent/actions/blog.py`, scopes `admin:blog:write` and `admin:blog:read`, store feature `blog`)
-
-| Action | Tier | Permission | What it does |
-|---|---|---|---|
-| `create_post` | A | `blog.add_blogpost` | Creates a post as a draft: its texts by language (`title` required in each language given, `subtitle` as the excerpt, `body`, the SEO fields), and optionally a `category`, `tags` (active ones, at most `MAX_TAGS_PER_POST`), a `level` (1 easy, 2 medium, 3 advanced) and a `cover`. |
-| `update_draft_post` | A | `blog.change_blogpost` | Changes a draft: only what is given. A `level` is set, not removed: a person removes one in the admin. `tags` replaces the post's tags; a language the post lacks is added. A post that is published or scheduled is refused: 409 `post_is_published`. |
-| `update_published_post` | B | `blog.change_blogpost` | The same input and rules for a published or scheduled post, proposed for a person to approve. A draft is refused: 409 `post_is_draft`. |
-
-- **Nothing publishes.** No input can set `is_published`, `published_at` or
-  `featured` (a field the serializer does not declare is dropped), so there
-  is no way to publish: a person does it in the admin. A draft is not in
-  search (`BlogPostTranslation.meili_filter`) and every public read hides it.
-- **Editing live text is tier B.** `update_published_post` is a proposal a
-  person approves; `update_draft_post` applies at once. Both write through one
-  function that reads the post again under a row lock and refuses the state
-  that is not theirs, so a draft published meanwhile, or a post returned to
-  draft, is left as it is. Its `current_state` (`blog.published_post_now`)
-  holds what the input names: the texts given, the category, the level, the
-  tags and the cover, so an edit of one of those made in the admin since answers 409
-  `proposal_stale`, and an edit of anything else does not. It refuses a draft
-  itself (`post_is_draft`), so nothing is proposed for one. The post stays
-  published, with its author and category. Only the texts the input names are
-  written (`inputs.save_texts`): saving a whole translation row would
-  normalise its other columns again.
-- **The cover is a library image.** `cover` is the id of a `MediaAsset`
-  (`builder`); its file is copied to the post's own image, so deleting the
-  asset later leaves the cover. An AI app never fetches an image from a link
-  (owner's decision, 12 Dec 2026).
-- **No author.** `BlogAuthor` belongs to a store account and an AI app acts
-  for a platform identity, so a draft has no author, and neither category nor
-  tags are required. Nothing publishes such a draft: `BlogPost.save` refuses
-  `is_published` without an author and a category
-  (`refuse_publication_without_author_or_category`; the storefront parses both
-  as required on every post, so a post without either answered a 422 for the
-  blog). Every publication goes through that save: the admin form (its fields
-  are required), the bulk action (leaves incomplete drafts as drafts and says
-  so), the staff API (a 400 with `fields`) and scheduling. A published post,
-  live or scheduled, cannot drop either on save, and deleting its
-  `BlogAuthor` or `BlogCategory` (a category also when its parent is deleted,
-  `CASCADE`) returns it to a draft (`is_published=False`, keeping
-  `published_at`) in the same transaction (`pre_delete` receivers in
-  `src/blog/signals.py`). Each post is saved, so a live one leaves search and
-  the caches like any unpublished post.
-- **Texts.** Title, subtitle, body and the SEO fields, through
-  `inputs.texts_input`. `create_post` needs a title in every language it
-  gives. Both updates refuse a title given with nothing visible in it and need
-  one for a language the post does not have yet (400 `title_required` under `translations`); a
-  language the post has keeps its title when the input leaves it out. A post
-  deleted between the check of the input and the locked read answers the 400
-  an unknown `post` gets (`does_not_exist`).
-- Body HTML goes through the same `RichTextField` policy as the admin: markup
-  it would drop is refused (400), never silently lost.
-- The `AgentChange` record keeps `category`, `tags`, `cover` and, for either
-  update, `post`: ids, never the text.
-- **Reads** are read actions under `admin:blog:read` (`blog.view_blogpost`),
-  behind the blog plan:
-
-  | Action | What it does |
-  |---|---|
-  | `list_posts` | `{count, results}` of posts, most recently changed first: id, slug, title, `state` (`draft`, `scheduled` or `published`), category, dates. Inputs: `state`, `search` (title or address, at most `SEARCH_MAX_LENGTH` characters), and the paging every list read takes (below). |
-  | `get_post` | One post: the same fields plus the texts of every language, tags, `level` and the cover path. An unknown id is a 400 on `post`, as for a write. |
-
-  A post's category and tags are ids from `list_blog_categories` and
-  `list_blog_tags`, below.
-
-### The ids the writes take, and one object in full
-
-Read actions, run at `POST .../actions/<name>/read`. An area's reads need its
-store feature; orders have none. A name per language is
-`translations: {"el": {...}, "en": {...}}`, the shape the writes take.
-
-**Paging** (`paging.py`): every list takes `limit` (at most
-`STAFF_AGENT_LIST_LIMIT`, its default) and `offset` (at most `OFFSET_MAX`)
-and answers `{count, results}`.
-
-| Action | Scope, permission, feature | What it answers |
-|---|---|---|
-| `list_blog_categories` | `admin:blog:read`, `blog.view_blogcategory`, `blog` | The tree: `id`, `parentId`, names. |
-| `list_blog_tags` | `admin:blog:read`, `blog.view_blogtag`, `blog` | The active tags: `id`, names. |
-| `list_product_categories` | `admin:catalog:read`, `product.view_product`, `catalogue` | The tree, hidden ones included: `id`, `parentId`, `active` (its own switch), names. |
-| `list_product_tags` | the same | `id`, `active`, labels. |
-| `list_brands` | the same | `id`, `name`. |
-| `list_vat_rates` | the same | `id`, `value` (percent). |
-| `get_product` | the same | Texts, ids (`category`, `brand`, `tags`, `vat`), `sku`, `slug`, `gtin`, `mpn`, `price` (before VAT), `discountPercent`, `finalPrice` (with VAT and the discount), `effectivePrice` (an automatic promotion included; null until computed), `stock`, `active`, `imagePaths`. Never the cost price (`product.manage_cost_price` is the owner's). A deleted product is a 400 on `product`. |
-| `get_order_next_statuses` | `admin:orders:read`, `order.view_order` | `status` and `nextStatuses`: the moves `ALLOWED_TRANSITIONS` (`order.lifecycle.service`) admits, kept to processing, shipped, delivered and completed. |
-| `list_promotions` | `admin:promotions:read`, `promotion.view_promotion`, `promotions` | Newest first: name, `state` (draft, scheduled, live or ended: `Promotion.state`), benefit, scope, window. |
-| `get_promotion` | the same | All of the above, the description, the products and categories it names and excludes (each list as `{ids, count}`, at most `STAFF_AGENT_LIST_LIMIT` ids, deleted products left out), its conditions and limits, and the newest coupon codes no customer is named on (at most `STAFF_AGENT_LIST_LIMIT`, with `codeCount`). A personal code is only counted (`personalCodeCount`). |
-
-A registry read takes a permission of its scope's own app only, so tags and
-VAT rates are read under `product.view_product`. A name never repeats one of
-the gateway's own tools, which would leave the action out.
-
-### Product categories, tags and reviews (`catalog_taxonomy.py`, `reviews.py`)
-
-| Action | Tier | Permission, feature | What it does |
-|---|---|---|---|
-| `create_category` | A | `product.add_productcategory`, `catalogue` | A **hidden** category, optionally under `parentCategory`; a name in every language given. |
-| `update_category_texts` | B | `product.change_productcategory`, `catalogue` | Name, description, footer text, SEO texts, only those named (`inputs.save_texts`). |
-| `set_category_active` | B | `product.change_productcategory`, `catalogue` | Shows or hides it. Hiding takes its subcategories off the storefront too (`CategoryQuerySet.active_branch`), but its products stay on sale: they have their own switch. The page counts both. Showing it publishes its texts (`publishes`). |
-| `create_tag` | B | `tag.add_tag`, `catalogue` | A tag is live once it exists. |
-| `rename_tag` | B | `tag.change_tag`, `catalogue` | Its labels; a language left out keeps its label. |
-| `moderate_review` | B | `product.change_productreview`, `product_reviews` | `approve` or `reject`, through `ProductReviewQuerySet.moderate` as the admin's buttons. The page shows the rating and the customer's words; a rating or comment changed since answers 409 `proposal_stale`. |
-
-The catalogue actions are under `admin:catalog:write`, the review one under
-`admin:reviews:write`. Moving a category in the tree and deleting anything
-stay in the admin.
+Every action, area by area, is in
+[`agent-actions-catalogue.md`](agent-actions-catalogue.md).
 
 ## Scopes are fixed at consent
 

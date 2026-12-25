@@ -106,12 +106,68 @@ shows at once.
 ## Messages about a lower price
 
 The favourites notification, the price-drop email and the target a price alert
-waits for use one price: `effective_price`, what a customer pays, promotions
-included. `Product.save` sends `product_price_lowered` with the price it
-recorded when that is below the one it replaced
-(`src/product/pricing/service.py: signal_lower_price`), and nothing on the way
-computes a price again. A save that leaves that price as it was, or raises it,
-sends nothing.
+waits for name one price: `effective_price`, what a customer pays, promotions
+included. Nothing on the way computes a price again.
+
+**Shoppers are told of the merchant's lower price, never of a promotion that
+starts or ends**, and only of a product they can open. `Product.save` decides
+it (`src/product/pricing/service.py`, `src/product/news.py`):
+
+- **On sale:** the product's price before and after the save, both under the
+  promotions running now. A promotion whose start or end the price records
+  have not caught up with (up to five minutes) is on both sides, so it neither
+  causes a message nor hides one.
+- **Back on sale:** the save that takes a product off sale keeps what shoppers
+  saw last: the price they paid (`off_sale_price`), the product's own price
+  without promotions (`off_sale_own_price`) and its stock (`off_sale_stock`).
+  The save that returns it tells of a lower price only when both prices are
+  lower than those, and of a restock only when it was sold out then. The three
+  columns are empty while a product is on sale, and for one never on sale. A
+  deletion takes a product off sale and a restore puts it back, so they do the
+  same, in bulk too.
+
+Every case below is a test
+(`tests/integration/product/pricing/test_price_message_table.py`, which reads
+the names from this table). VAT is 24%; the product starts on sale at 10.00
+before VAT, **12.40** to the customer; "half off" is an automatic promotion of
+50% on it. A product is off sale when it is not active or is deleted.
+
+| Case | What happens | Customers are told |
+|---|---|---|
+| `cut` | price to 8.00 | 9.92 |
+| `rise` | price to 11.00 | nothing |
+| `promotion-starts` | half off starts, recorded | nothing |
+| `promotion-starts-then-other-save` | half off starts by date, then the SKU is saved before the records catch up | nothing |
+| `promotion-starts-then-rise` | half off starts by date, then price to 11.00 before they catch up (6.82) | nothing |
+| `promotion-ends-then-other-save` | half off ends by date, then the SKU is saved before they catch up | nothing |
+| `promotion-ends-then-cut` | half off ends by date, then price to 8.00 before they catch up | 9.92 |
+| `cut-under-promotion` | half off runs, price to 8.00 | 4.96, with the offer |
+| `back-unchanged` | off sale, back | nothing |
+| `back-after-cut` | off sale, price to 8.00, back | 9.92 |
+| `back-hiding-save-cuts` | one save takes it off sale and sets 8.00; back | 9.92 |
+| `back-returning-save-cuts` | off sale; one save sets 8.00 and puts it back | 9.92 |
+| `back-hiding-save-raises` | one save takes it off sale and sets 11.00; then 9.00; back | 11.16 |
+| `back-after-rise` | off sale, price to 11.00, back | nothing |
+| `back-promotion-all-along-rise` | half off runs (6.20); one save takes it off sale and sets 11.00; back at 6.82 | nothing |
+| `back-promotion-all-along-cut` | half off runs (6.20); off sale, price to 8.00, back | 4.96, with the offer |
+| `back-promotion-started` | off sale, half off starts, back at 6.20 | nothing |
+| `back-promotion-started-and-cut` | off sale, half off starts, price to 8.00, back | 4.96, with the offer |
+| `back-promotion-ended` | half off runs (6.20); off sale, it ends, back at 12.40 | nothing |
+| `back-promotion-ended-and-cut` | half off runs (6.20); off sale, it ends, price to 8.00, back at 9.92 | nothing |
+| `back-promotion-ended-and-deep-cut` | half off runs (6.20); off sale, it ends, price to 4.00, back | 4.96 |
+| `back-vat-rate-edited` | off sale, the 24% rate itself becomes 13%, back | 11.30 |
+| `back-deleted-and-restored` | deleted, price to 8.00, restored | 9.92 |
+| `back-without-history` | no history row is left; off sale, price to 8.00, back | 9.92 |
+| `back-twice` | off sale, price to 8.00, back; off sale and back again | 9.92, once |
+| `back-restocked` | sold out; off sale, stock to 4, back | back in stock |
+| `back-restocked-in-stock-before` | in stock; off sale, stock to 0, then to 4, back | nothing |
+| `back-returning-save-restocks` | sold out; off sale; one save sets stock 4 and puts it back | back in stock, once |
+| `back-returning-save-restocks-in-stock-before` | in stock; off sale, stock to 0; one save sets 4 and puts it back | nothing |
+| `never-on-sale` | made off sale, price to 8.00, stock 0 to 4, on sale | nothing |
+
+**A price that includes a promotion says so.** The merchant's own lower price
+stays; a promotion ends. When the price named is below the product's own, the
+message adds that it includes an offer that runs now and can end.
 
 **The old price in a message is `prior_price`, or none.** A message that
 announces a reduction states the prior price, the lowest of the 30 days before
@@ -126,9 +182,10 @@ The newsletter's product cards follow the same property. Both tasks read it
 from the product when they run, and leave it out if the price has changed
 again since the save.
 
-Only a product save sends it. A promotion that starts, an edit of a `Vat` rate
-and the nightly sweep record the new price through `sync_product_prices` and
-message nobody.
+Only a product save sends a message. A promotion that starts, an edit of a
+`Vat` rate and the nightly sweep record the new price through
+`sync_product_prices` and message nobody; a lower rate edited while a product
+is off sale is told when it returns, since that price stays.
 
 ## Records are kept
 

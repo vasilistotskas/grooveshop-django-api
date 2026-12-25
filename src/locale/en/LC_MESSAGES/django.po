@@ -1052,6 +1052,9 @@ msgstr "A customer withdrew from order #%(order_id)s. Review the statement in th
 msgid "A daily billing task walks the estate and notifies the store owner at three points: an expiry warning %(warn)s days before the term ends, an expired notice the day after it lapses, and — %(grace)s days past the term end — suspension. Each stage is sent at most once per term; the expired and suspension notices also copy the platform admins."
 msgstr "A daily billing task walks the estate and notifies the store owner at three points: an expiry warning %(warn)s days before the term ends, an expired notice the day after it lapses, and — %(grace)s days past the term end — suspension. Each stage is sent at most once per term; the expired and suspension notices also copy the platform admins."
 
+msgid "A discounted product needs a price above zero."
+msgstr "A discounted product needs a price above zero."
+
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 
@@ -1186,6 +1189,10 @@ msgstr "A post with this slug already exists."
 #, python-format
 msgid "A preview can carry at most %(limit)s documents."
 msgstr "A preview can carry at most %(limit)s documents."
+
+#, python-format
+msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
+msgstr "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 
 msgid "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
 msgstr "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
@@ -2284,6 +2291,9 @@ msgstr "Anonymous"
 msgid "Another campaign is being sent. Wait until it ends, or pause it."
 msgstr "Another campaign is being sent. Wait until it ends, or pause it."
 
+msgid "Another product has this SKU."
+msgstr "Another product has this SKU."
+
 #, python-format
 msgid "Another refund of this order is waiting for %(blockers)s to be settled, so nothing more can be refunded until then."
 msgstr "Another refund of this order is waiting for %(blockers)s to be settled, so nothing more can be refunded until then."
@@ -2408,11 +2418,23 @@ msgstr "Asks to change a product category's name, description, footer text or SE
 msgid "Asks to change a product tag's labels. Nothing changes until a person approves it in the store admin."
 msgstr "Asks to change a product tag's labels. Nothing changes until a person approves it in the store admin."
 
+msgid "Asks to change a product's price, given before VAT and as a shopper pays it; they must match. Shoppers who saved a product on sale or set an alert on it can be told of a lower price. Nothing changes until a person approves it in the store admin."
+msgstr "Asks to change a product's price, given before VAT and as a shopper pays it; they must match. Shoppers who saved a product on sale or set an alert on it can be told of a lower price. Nothing changes until a person approves it in the store admin."
+
 msgid "Asks to change a published or scheduled blog post: texts, category, tags, level or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
 msgstr "Asks to change a published or scheduled blog post: texts, category, tags, level or cover image. Only what is given changes, and shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). A draft is refused (post_is_draft): change it with update_draft_post."
 
+msgid "Asks to change the texts, category or tags of a product on sale, or of one that customers still see in an order or their favourites. Shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). Any other product not on sale is refused (product_is_inactive)."
+msgstr "Asks to change the texts, category or tags of a product on sale, or of one that customers still see in an order or their favourites. Shoppers see nothing new until a person approves it in the store admin (the answer gives the page, adminUrl). Any other product not on sale is refused (product_is_inactive)."
+
 msgid "Asks to create a product tag. A tag is live once it exists, so a person approves it in the store admin first. Look at list_product_tags before creating one."
 msgstr "Asks to create a product tag. A tag is live once it exists, so a person approves it in the store admin first. Look at list_product_tags before creating one."
+
+msgid "Asks to put a product on sale or take it off. Shoppers who saved it or set an alert on it can be told, when it returns, of a price lower than they last saw or that it is back in stock. Nothing changes until a person approves it in the store admin."
+msgstr "Asks to put a product on sale or take it off. Shoppers who saved it or set an alert on it can be told, when it returns, of a price lower than they last saw or that it is back in stock. Nothing changes until a person approves it in the store admin."
+
+msgid "Asks to set the number of units in stock (not to add to it). A sale between the request and the approval refuses it: ask again. Shoppers who saved a product on sale or set an alert on it can be told it is back in stock. Nothing changes until a person approves it in the store admin."
+msgstr "Asks to set the number of units in stock (not to add to it). A sale between the request and the approval refuses it: ask again. Shoppers who saved a product on sale or set an alert on it can be told it is back in stock. Nothing changes until a person approves it in the store admin."
 
 msgid "Asks to show or hide a product category. Hiding it hides its subcategories too, but no product: the products stay on sale and can still be found. Nothing changes until a person approves it in the store admin."
 msgstr "Asks to show or hide a product category. Hiding it hides its subcategories too, but no product: the products stay on sale and can still be found. Nothing changes until a person approves it in the store admin."
@@ -3791,6 +3813,15 @@ msgstr "Change a blog post draft"
 msgid "Change a product category's texts"
 msgstr "Change a product category's texts"
 
+msgid "Change a product shoppers see"
+msgstr "Change a product shoppers see"
+
+msgid "Change a product that is not on sale"
+msgstr "Change a product that is not on sale"
+
+msgid "Change a product's price"
+msgstr "Change a product's price"
+
 msgid "Change a published blog post"
 msgstr "Change a published blog post"
 
@@ -3829,6 +3860,9 @@ msgstr "Changelog"
 
 msgid "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
 msgstr "Changes a draft blog post: texts, category, tags, level or cover image. Only what is given changes. A post that is published or scheduled is refused (post_is_published): change it with update_published_post, which a person approves."
+
+msgid "Changes a product that is not on sale: any field create_product takes. Only what is given changes; photos are added. A product on sale is refused (product_is_active), and so is one a customer still has in an order, their favourites, a cart, a review or an alert (product_is_held)."
+msgstr "Changes a product that is not on sale: any field create_product takes. Only what is given changes; photos are added. A product on sale is refused (product_is_active), and so is one a customer still has in an order, their favourites, a cart, a review or an alert (product_is_held)."
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
@@ -4633,6 +4667,9 @@ msgstr "Create a new cart item. Requires authentication. For guest users, includ
 msgid "Create a product tag"
 msgstr "Create a product tag"
 
+msgid "Create a product, not yet on sale"
+msgstr "Create a product, not yet on sale"
+
 msgid "Create an account"
 msgstr "Create an account"
 
@@ -4681,6 +4718,9 @@ msgstr "Creates an inactive copy of this promotion, with its translations, produ
 
 msgid "Creates an inactive draft copy of this product and opens it for editing."
 msgstr "Creates an inactive draft copy of this product and opens it for editing."
+
+msgid "Creates an inactive product, which shoppers do not see: its texts, VAT rate, price before VAT and the price a shopper pays (they must match), and optionally category, brand, tags, SKU, GTIN, MPN, stock and photos from the media library. A person approves putting it on sale (set_product_active). Call it once per product."
+msgstr "Creates an inactive product, which shoppers do not see: its texts, VAT rate, price before VAT and the price a shopper pays (they must match), and optionally category, brand, tags, SKU, GTIN, MPN, stock and photos from the media library. A person approves putting it on sale (set_product_active). Call it once per product."
 
 msgid "Creates unique random codes attached to this promotion."
 msgstr "Creates unique random codes attached to this promotion."
@@ -8155,6 +8195,9 @@ msgstr "Give the email the gift card was bought with."
 msgid "Give the email the order was placed with."
 msgstr "Give the email the order was placed with."
 
+msgid "Give the price before VAT and the price a shopper pays together."
+msgstr "Give the price before VAT and the price a shopper pays together."
+
 msgid "Goes well with"
 msgstr "Goes well with"
 
@@ -8772,6 +8815,9 @@ msgstr "Idle for 7+ days"
 
 msgid "Idle for up to 7 days"
 msgstr "Idle for up to 7 days"
+
+msgid "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
+msgstr "Ids of images in the store's media library (find_media), added to the product's photos; the first is the main one if it has none. An image cannot be added from a web link."
 
 msgid "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
 msgstr "If it is not, the law also asks for the responsible person in the European Union: fill in their details below."
@@ -12238,6 +12284,9 @@ msgstr "Owed at the statement"
 msgid "Owed to myDATA"
 msgstr "Owed to myDATA"
 
+msgid "Own Price When Last On Sale"
+msgstr "Own Price When Last On Sale"
+
 msgid "Owner"
 msgstr "Owner"
 
@@ -12852,6 +12901,12 @@ msgstr "Phone number for BoxNow shipment notifications, sent as the sender's con
 msgid "Phone-number validation shape for this country, derived from Django's own ``phonenumbers`` dependency — never stored. Null only for a placeholder/reserved alpha-2 code ``phonenumbers`` has no metadata for."
 msgstr "Phone-number validation shape for this country, derived from Django's own ``phonenumbers`` dependency — never stored. Null only for a placeholder/reserved alpha-2 code ``phonenumbers`` has no metadata for."
 
+msgid "Photo"
+msgstr "Photo"
+
+msgid "Photos"
+msgstr "Photos"
+
 msgid "Pick one of the icons the store offers."
 msgstr "Pick one of the icons the store offers."
 
@@ -13227,6 +13282,9 @@ msgstr "Price Range"
 msgid "Price Update"
 msgstr "Price Update"
 
+msgid "Price When Last On Sale"
+msgstr "Price When Last On Sale"
+
 msgid "Price at Add"
 msgstr "Price at Add"
 
@@ -13270,11 +13328,17 @@ msgstr "Price must be greater than zero."
 msgid "Price of the product when added to cart (for price change validation)"
 msgstr "Price of the product when added to cart (for price change validation)"
 
+msgid "Price to the shopper"
+msgstr "Price to the shopper"
+
 msgid "Price with VAT"
 msgstr "Price with VAT"
 
 msgid "Price with VAT, without discount"
 msgstr "Price with VAT, without discount"
+
+msgid "Price with the promotions running now"
+msgstr "Price with the promotions running now"
 
 msgid "Price-drop Alerts Enabled"
 msgstr "Price-drop Alerts Enabled"
@@ -13728,6 +13792,9 @@ msgstr "Purpose of movement"
 
 msgid "Pushed at"
 msgstr "Pushed at"
+
+msgid "Put a product on sale or take it off"
+msgstr "Put a product on sale or take it off"
 
 msgid "Put the returned units back in stock"
 msgstr "Put the returned units back in stock"
@@ -15792,6 +15859,9 @@ msgstr "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
 msgid "Set ``Locker External ID`` to ``4`` for stage testing per BoxNow's onboarding email."
 msgstr "Set ``Locker External ID`` to ``4`` for stage testing per BoxNow's onboarding email."
 
+msgid "Set a product's stock"
+msgstr "Set a product's stock"
+
 msgid "Set address as main"
 msgstr "Set address as main"
 
@@ -16048,6 +16118,12 @@ msgstr "Shoppers read the platform's wording. Your old wording is no longer used
 
 msgid "Shoppers still waiting for their parcel"
 msgstr "Shoppers still waiting for their parcel"
+
+msgid "Shoppers who saved it or asked to know can be told it is back in stock."
+msgstr "Shoppers who saved it or asked to know can be told it is back in stock."
+
+msgid "Shoppers who saved it or set a price alert can be told of the lower price."
+msgstr "Shoppers who saved it or set a price alert can be told of the lower price."
 
 msgid "Shopping assistant"
 msgstr "Shopping assistant"
@@ -16515,6 +16591,9 @@ msgstr "Stock Reservations"
 msgid "Stock Status"
 msgstr "Stock Status"
 
+msgid "Stock When Last On Sale"
+msgstr "Stock When Last On Sale"
+
 msgid "Stock activity"
 msgstr "Stock activity"
 
@@ -16553,6 +16632,9 @@ msgstr "Stock reservation no longer valid"
 
 msgid "Stock set by a catalogue import"
 msgstr "Stock set by a catalogue import"
+
+msgid "Stock set through an AI app"
+msgstr "Stock set through an AI app"
 
 msgid "Storage path of the product's main image; empty without one."
 msgstr "Storage path of the product's main image; empty without one."
@@ -17470,6 +17552,9 @@ msgstr "The answer did not come from ACS itself, so ACS refused nothing about th
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "The bank's id for the transfer. One transfer cannot pay two orders."
 
+msgid "The barcode number: 8, 12, 13 or 14 digits."
+msgstr "The barcode number: 8, 12, 13 or 14 digits."
+
 msgid "The bounce type and sub-type; never an address."
 msgstr "The bounce type and sub-type; never an address."
 
@@ -17910,6 +17995,9 @@ msgstr "The id of the AI app's OAuth client, which it cannot change: an app ends
 msgid "The id of the AI app's OAuth client."
 msgstr "The id of the AI app's OAuth client."
 
+msgid "The id of the VAT rate (list_vat_rates)."
+msgstr "The id of the VAT rate (list_vat_rates)."
+
 msgid "The id of the category to put it under. Left out, it is a top category."
 msgstr "The id of the category to put it under. Left out, it is a top category."
 
@@ -17928,8 +18016,23 @@ msgstr "The id of the post to read."
 msgid "The id of the post's category."
 msgstr "The id of the post's category."
 
+msgid "The id of the product to change."
+msgstr "The id of the product to change."
+
+msgid "The id of the product to price."
+msgstr "The id of the product to price."
+
 msgid "The id of the product to read, as list_products gives."
 msgstr "The id of the product to read, as list_products gives."
+
+msgid "The id of the product's brand."
+msgstr "The id of the product's brand."
+
+msgid "The id of the product's category."
+msgstr "The id of the product's category."
+
+msgid "The id of the product."
+msgstr "The id of the product."
 
 msgid "The id of the promotion to read."
 msgstr "The id of the promotion to read."
@@ -17949,6 +18052,9 @@ msgstr "The id the provider returned. Empty over SMTP, which returns none."
 #, python-brace-format
 msgid "The ids of the post's tags: at most {max}. Replaces the tags the post has."
 msgstr "The ids of the post's tags: at most {max}. Replaces the tags the post has."
+
+msgid "The ids of the product's tags. Replaces the tags it has."
+msgstr "The ids of the product's tags. Replaces the tags it has."
 
 msgid "The ids the action's input named, by field."
 msgstr "The ids the action's input named, by field."
@@ -18121,6 +18227,9 @@ msgstr "The manufacturer's own part number."
 
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
+
+msgid "The manufacturer's part number."
+msgstr "The manufacturer's part number."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
@@ -18427,8 +18536,14 @@ msgstr "The points the signed-in customer would earn per product, for every list
 msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 msgstr "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 
+msgid "The price before VAT."
+msgstr "The price before VAT."
+
 msgid "The price has dropped!"
 msgstr "The price has dropped!"
+
+msgid "The price includes an offer that runs now and can end."
+msgstr "The price includes an offer that runs now and can end."
 
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
@@ -18438,6 +18553,12 @@ msgstr "The price reached your target"
 
 msgid "The price reached your target!"
 msgstr "The price reached your target!"
+
+msgid "The price with VAT and the product's own discount: what a shopper pays. It must match the price before VAT."
+msgstr "The price with VAT and the product's own discount: what a shopper pays. It must match the price before VAT."
+
+msgid "The price with VAT: what a shopper pays."
+msgstr "The price with VAT: what a shopper pays."
 
 msgid "The product is available again!"
 msgstr "The product is available again!"
@@ -18470,6 +18591,10 @@ msgstr "The product you are following is back in stock."
 msgid "The product you are following is now priced at your target."
 msgstr "The product you are following is now priced at your target."
 
+#, python-format
+msgid "The product's %(discount)s%% discount stays."
+msgstr "The product's %(discount)s%% discount stays."
+
 msgid "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 msgstr "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 
@@ -18487,6 +18612,12 @@ msgstr "The product's name in the request's language."
 
 msgid "The product's name when the line was created, in the order's language. Invoices and emails use it, never the product's current name."
 msgstr "The product's name when the line was created, in the order's language. Invoices and emails use it, never the product's current name."
+
+msgid "The product's price with VAT as it went off sale, without promotions. Empty while it is on sale."
+msgstr "The product's price with VAT as it went off sale, without promotions. Empty while it is on sale."
+
+msgid "The product's texts by language code: name, description (HTML) and the SEO fields."
+msgstr "The product's texts by language code: name, description (HTML) and the SEO fields."
 
 msgid "The products after promotions, plus shipping and the pay-way fee."
 msgstr "The products after promotions, plus shipping and the pay-way fee."
@@ -18731,6 +18862,9 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
 
+msgid "The stock as the product went off sale. Empty while it is on sale."
+msgstr "The stock as the product went off sale. Empty while it is on sale."
+
 msgid "The stock at which you are told that it runs low. 0 for never."
 msgstr "The stock at which you are told that it runs low. 0 for never."
 
@@ -18772,6 +18906,9 @@ msgstr "The store's legal details are incomplete (%(fields)s): every newsletter 
 
 msgid "The store's own"
 msgstr "The store's own"
+
+msgid "The store's own product code. Left out, one is made."
+msgstr "The store's own product code. Left out, one is made."
 
 msgid "The store's owner received the matching notice."
 msgstr "The store's owner received the matching notice."
@@ -18880,6 +19017,9 @@ msgstr "The texts to change, by language code. A text left out stays as it is; a
 msgid "The texts to change, by language code. A text left out stays as it is; a language the post lacks is added."
 msgstr "The texts to change, by language code. A text left out stays as it is; a language the post lacks is added."
 
+msgid "The texts to change, by language code. A text left out stays as it is; a language the product lacks is added."
+msgstr "The texts to change, by language code. A text left out stays as it is; a language the product lacks is added."
+
 msgid "The ticket is not valid."
 msgstr "The ticket is not valid."
 
@@ -18906,6 +19046,9 @@ msgstr "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``
 
 msgid "The type must look like name@version."
 msgstr "The type must look like name@version."
+
+msgid "The units in stock now, not a change to add."
+msgstr "The units in stock now, not a change to add."
 
 msgid "The units were not put back in stock because the refund was not made in full."
 msgstr "The units were not put back in stock because the refund was not made in full."
@@ -19336,6 +19479,18 @@ msgstr "This product has no barcode or manufacturer part number"
 
 msgid "This product is already in the user's favorites."
 msgstr "This product is already in the user's favorites."
+
+msgid "This product is marked as having no GTIN or MPN."
+msgstr "This product is marked as having no GTIN or MPN."
+
+msgid "This product is not on sale, but customers still see it in an order, their favourites, a cart, a review or an alert, so its changes need a person's approval. Use update_live_product, set_price or set_stock."
+msgstr "This product is not on sale, but customers still see it in an order, their favourites, a cart, a review or an alert, so its changes need a person's approval. Use update_live_product, set_price or set_stock."
+
+msgid "This product is not on sale, so its changes need no approval. Use update_inactive_product."
+msgstr "This product is not on sale, so its changes need no approval. Use update_inactive_product."
+
+msgid "This product is on sale, so its changes need a person's approval. Use update_live_product, set_price or set_stock."
+msgstr "This product is on sale, so its changes need a person's approval. Use update_live_product, set_price or set_stock."
 
 msgid "This product is the reward"
 msgstr "This product is the reward"
@@ -19802,6 +19957,9 @@ msgstr "Triggered by (staff)"
 msgid "True if reservation was converted to actual stock decrement"
 msgstr "True if reservation was converted to actual stock decrement"
 
+msgid "True to put the product on sale, false to take it off."
+msgstr "True to put the product on sale, false to take it off."
+
 msgid "True to show the category, false to hide it."
 msgstr "True to show the category, false to hide it."
 
@@ -19947,6 +20105,9 @@ msgstr "Units"
 
 msgid "Units can only be restocked on a delivered, completed or returned order."
 msgstr "Units can only be restocked on a delivered, completed or returned order."
+
+msgid "Units in stock."
+msgstr "Units in stock."
 
 msgid "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
 msgstr "Units of the line put back on the shelf for this statement. Only the withdrawal service writes it."
@@ -20943,6 +21104,9 @@ msgstr "What This Means"
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
 
+msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
+msgstr "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
+
 msgid "What a gift card purchase can be withdrawn from"
 msgstr "What a gift card purchase can be withdrawn from"
 
@@ -21449,6 +21613,10 @@ msgstr "With a comma between them."
 
 msgid "With the cost price"
 msgstr "With the cost price"
+
+#, python-format
+msgid "With the promotions running now, shoppers will pay %(price)s until they end."
+msgstr "With the promotions running now, shoppers will pay %(price)s until they end."
 
 msgid "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
 msgstr "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."

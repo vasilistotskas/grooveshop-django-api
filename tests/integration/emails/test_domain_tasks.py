@@ -193,7 +193,9 @@ class TestGiftCards:
 
     def test_a_switched_off_reminder_stays_unsent(self, card, tenant):
         soon = timezone.now() + timedelta(days=2)
-        type(card).objects.filter(pk=card.pk).update(expires_at=soon)
+        type(card).objects.filter(pk=card.pk).update(
+            expires_at=soon, delivered_at=timezone.now()
+        )
         switch_off(tenant, "giftcard.expiry_reminder")
 
         with patch(
@@ -208,7 +210,9 @@ class TestGiftCards:
 
     def test_a_reminder_is_recorded_once_sent(self, card):
         soon = datetime.now(UTC) + timedelta(days=2)
-        type(card).objects.filter(pk=card.pk).update(expires_at=soon)
+        type(card).objects.filter(pk=card.pk).update(
+            expires_at=soon, delivered_at=timezone.now()
+        )
 
         with patch(
             "giftcard.services.GiftCardService.is_enabled", return_value=True

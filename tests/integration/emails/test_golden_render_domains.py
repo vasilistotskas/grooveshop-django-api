@@ -344,7 +344,9 @@ class TestGiftCardEmails:
         )
         mail.outbox.clear()
 
-        GiftCard.objects.update(expires_at=NOW + timedelta(days=5))
+        GiftCard.objects.update(
+            delivered_at=NOW, expires_at=NOW + timedelta(days=5)
+        )
         with patch("django.utils.timezone.now", return_value=NOW):
             result = send_gift_card_expiry_reminders.run()
 

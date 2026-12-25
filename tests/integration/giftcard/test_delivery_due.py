@@ -84,6 +84,17 @@ def _resend(card: GiftCard) -> list[str]:
     return [str(message) for message in get_messages(response.wsgi_request)]
 
 
+def _remind(card: GiftCard) -> int:
+    """Run the reminder sweep with *card* about to expire; returns how many
+    emails ``FRIEND`` was sent."""
+    GiftCard.objects.filter(pk=card.pk).update(
+        expires_at=timezone.now() + timedelta(days=5)
+    )
+    mail.outbox.clear()
+    send_gift_card_expiry_reminders.run()
+    return _sent_to_friend()
+
+
 def _sweep() -> int:
     """Run the daily sweep and return how many cards ``FRIEND`` was sent."""
     mail.outbox.clear()
@@ -260,3 +271,31 @@ def test_staff_are_told_a_disputed_card_was_not_sent():
     sent_at = card.delivered_at
     card.refresh_from_db()
     assert card.delivered_at == sent_at
+
+
+def test_a_card_waiting_for_its_date_is_not_reminded_of():
+    card = _pay(deliver_at=timezone.now() + timedelta(days=2))
+    assert _remind(card) == 0
+
+    GiftCard.objects.filter(pk=card.pk).update(deliver_at=timezone.now())
+    assert _sweep() == 1
+
+    assert _remind(card) == 1
+
+
+def test_a_card_due_and_unsent_is_reminded_of_once_it_is_sent():
+    card = _pay_and_lose_the_task()
+    assert _remind(card) == 0
+
+    assert _sweep() == 1
+
+    assert _remind(card) == 1
+
+
+def test_a_staff_card_is_reminded_of_once_staff_sent_it():
+    card = GiftCardFactory(recipient_email=FRIEND, source=GiftCardSource.ADMIN)
+    assert _remind(card) == 0
+
+    _resend(card)
+
+    assert _remind(card) == 1

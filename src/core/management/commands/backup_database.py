@@ -8,6 +8,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 from django.utils import timezone
+from psycopg.conninfo import make_conninfo
 
 # Ceiling for one pg_dump invocation. It is a ceiling, not an estimate:
 # the point is that a dump which stops making progress fails the task
@@ -110,13 +111,19 @@ class Command(BaseCommand):
         self, options: dict[str, Any], backup_path: Path
     ) -> list[str]:
         db_config = settings.DATABASES["default"]
+        # A connection string, because pg_dump has no flag or environment
+        # variable for the TCP limits: without them a dump whose server
+        # disappears holds its worker for over 15 minutes.
+        database = make_conninfo(
+            dbname=db_config["NAME"], **settings.DB_CLIENT_TCP_OPTIONS
+        )
 
         pg_dump_cmd = [
             "pg_dump",
             f"--host={db_config['HOST']}",
             f"--port={db_config['PORT']}",
             f"--username={db_config['USER']}",
-            f"--dbname={db_config['NAME']}",
+            f"--dbname={database}",
             "--verbose",
             "--clean",
             "--no-owner",

@@ -57,6 +57,28 @@ DB_TCP_KEEPALIVES_IDLE = int(getenv("DB_TCP_KEEPALIVES_IDLE", "30"))
 DB_TCP_KEEPALIVES_INTERVAL = int(getenv("DB_TCP_KEEPALIVES_INTERVAL", "10"))
 DB_TCP_KEEPALIVES_COUNT = int(getenv("DB_TCP_KEEPALIVES_COUNT", "3"))
 
+# How fast the CLIENT finds out that the server is gone the same way, by the
+# same three settings: about 60 s with the defaults. Without them a request
+# whose query was on its way when the database's node disappeared waited
+# until Linux gave up resending it, over 15 minutes later. The keepalives
+# end a wait for the answer to a query the server had received;
+# ``tcp_user_timeout`` (milliseconds) ends one for a query it never did. A
+# slow query is not cut: the server's kernel acknowledges both while
+# PostgreSQL works. Only a server that stops READING for that long
+# in the middle of a ``COPY ... FROM STDIN`` is taken for lost. Every client
+# session has these: Django's (``OPTIONS`` below) and pg_dump's
+# (``backup_database``).
+DB_CLIENT_TCP_OPTIONS = {
+    "keepalives_idle": DB_TCP_KEEPALIVES_IDLE,
+    "keepalives_interval": DB_TCP_KEEPALIVES_INTERVAL,
+    "keepalives_count": DB_TCP_KEEPALIVES_COUNT,
+    "tcp_user_timeout": 1000
+    * (
+        DB_TCP_KEEPALIVES_IDLE
+        + DB_TCP_KEEPALIVES_INTERVAL * DB_TCP_KEEPALIVES_COUNT
+    ),
+}
+
 # How long a statement may run before the server cancels it.
 DB_STATEMENT_TIMEOUT_MS = 30000
 
@@ -87,6 +109,7 @@ DB_MIGRATION_LOCK_TIMEOUT_MS = int(
 
 _db_options: dict = {
     "connect_timeout": 5,
+    **DB_CLIENT_TCP_OPTIONS,
     "options": (
         f"-c statement_timeout={DB_STATEMENT_TIMEOUT_MS}"
         " -c idle_in_transaction_session_timeout=10000"

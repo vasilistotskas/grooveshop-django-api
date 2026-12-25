@@ -78,6 +78,16 @@ These invariants need more than a table row. Each ends with its anchor.
   defaults the attempts drift minutes apart during an outage, and requests
   fail after the server is back
   - Anchor: `tests/integration/core/db/test_pool_reconnect.py`
+- A database that disappears without closing its connections (its node lost)
+  holds a request, a task, a migration or the nightly dump for about 60 s,
+  not the 15 minutes and more Linux goes on resending. Every client session has
+  the limits of `DB_CLIENT_TCP_OPTIONS` (`src/settings/database.py`), made
+  from `DB_TCP_KEEPALIVES_*`: Django's connections through `OPTIONS`, and
+  `pg_dump` through its connection string. A slow query is not cut, nor is an
+  idle connection in the pool. A `COPY ... FROM STDIN` is, once the server
+  stops reading for that long (a trigger or a lock inside it): nothing here
+  runs one, and code that adds one lifts `tcp_user_timeout` on its session
+  - Anchor: `tests/integration/core/db/test_session_keepalives.py`
 - A request gives its connection back in `request_finished`, on the thread
   that opened it and after the work there, however the request ends. Two
   things hold that: the minimum asgiref version in `pyproject.toml` and

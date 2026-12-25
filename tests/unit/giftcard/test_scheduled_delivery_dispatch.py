@@ -11,8 +11,10 @@ sweep still counted the card as sent, so future-dated gift cards were
 never delivered and never retried (``delivered_at`` stayed NULL, so the
 same rows failed again every day).
 
-Immediate delivery is skipped for scheduled cards
-(``src/giftcard/services.py``), making this sweep their only delivery path.
+A card with a delivery date ahead is not sent when it is paid for
+(``src/giftcard/services.py``), making this sweep its only delivery path.
+Which cards the sweep takes is ``GiftCardQuerySet.due_for_delivery``
+(``tests/integration/giftcard/test_delivery_due.py``).
 
 The suite runs with multi-tenancy disabled (``tests/conftest.py``), so
 the schema rebinding itself cannot be exercised here — assert the
@@ -20,15 +22,12 @@ dispatch mechanism instead, which is what actually regressed.
 """
 
 from datetime import timedelta
-from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
-from djmoney.money import Money
 
-from giftcard.enum import GiftCardStatus
-from giftcard.models import GiftCard
+from giftcard.factories import GiftCardFactory
 from giftcard.tasks import deliver_scheduled_gift_cards
 
 # The store sells gift cards; the last test switches them off.
@@ -37,10 +36,7 @@ pytestmark = pytest.mark.usefixtures("enable_gift_cards")
 
 @pytest.fixture
 def due_card(db):
-    return GiftCard.objects.create(
-        code="TESTSCHEDULED0001",
-        initial_value=Money(Decimal("50.00"), "EUR"),
-        status=GiftCardStatus.ACTIVE,
+    return GiftCardFactory(
         recipient_email="recipient@example.com",
         deliver_at=timezone.now() - timedelta(hours=1),
     )

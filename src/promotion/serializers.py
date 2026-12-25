@@ -119,7 +119,7 @@ def _sellable(products) -> list:
     rows are already in memory and a `.filter()` here would throw that
     away and issue a query per promotion.
     """
-    return [product for product in products if product.active]
+    return [product for product in products if product.is_purchasable]
 
 
 def _publishable(code) -> bool:

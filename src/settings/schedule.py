@@ -429,6 +429,11 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_cleanup_expired_data_exports",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
         },
+        "cleanup-catalogue-files": {
+            # Fanout: CatalogueJob is per-tenant.
+            "task": "tenant.tasks.fanout_cleanup_catalogue_files",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
+        },
         "send-inactive-user-notifications": {
             "task": "tenant.tasks.fanout_send_inactive_user_notifications",
             "schedule": hourly_under_debug(
@@ -500,8 +505,9 @@ def get_celery_beat_schedule():
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
         },
         "deliver-scheduled-gift-cards": {
-            # Cards bought with a future deliver_at — a daily sweep
-            # instead of far-future ETAs, which brokers redeliver badly.
+            # Cards whose delivery date came, and bought cards an earlier
+            # attempt did not send. A daily sweep instead of far-future
+            # ETAs, which brokers redeliver badly.
             "task": "tenant.tasks.fanout_deliver_scheduled_gift_cards",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_6am"]),
         },

@@ -5,7 +5,7 @@
 | Module | What it does |
 |---|---|
 | `types.py` | `EmailType`, the contract of one kind of email, and `Audience`, `Kind`, `Owner`, `RenderEnv`. |
-| `declare.py` | `customer_email`, `marketing_email`, `staff_email`, `platform_email`, `operator_alert`: the shapes a domain declares its types with. |
+| `declare.py` | `customer_email`, `marketing_email`, `staff_email`, `staff_member_email`, `platform_email`, `operator_alert`: the shapes a domain declares its types with. |
 | `registry.py` | `registry`: `register`, `freeze`, `get`, `all_types`, `types_for`. |
 | `gates.py` | The four gates a type can list; a condition only one app can judge is a gate of that app's (`cart.emails.RemindersGate`). |
 | `recipients.py` | `Recipient(address, language)`, the resolvers `customer_of`, `store_operators`, `platform_operators`, and `store_operator_addresses`, the store's own inbox list (the `Tenant` fields in `STORE_INBOX_FIELDS`). |
@@ -148,15 +148,17 @@ ops alert `ops.review_pending` is under Operational alerts below):
 | `product.price_drop_alert` | a `PriceDrop` (the alert and the price reached) | **marketing**, `consent`; `FeatureGate("product_alerts")` |
 | `product.alert_confirmation` | a guest's pending `ProductAlert` (its confirmation link) | customer, transactional (it answers the request just made); `FeatureGate("product_alerts")` |
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
+| `team.catalogue_file_ready` | a `CatalogueJob`, to the staff member who asked for it (`staff_member_email`; its templates are in `emails/team/`) | switchable, store staff |
 
-Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the first
-three; a withdrawal is answered whether or not the store still sells cards):
+Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the card's
+delivery and reminder; a purchase is confirmed and a withdrawal answered
+whether or not the store still sells cards):
 
 | Key | About | Requirement |
 |---|---|---|
 | `giftcard.delivery` | the `GiftCard`, to its recipient | required |
 | `giftcard.purchase_receipt` | the `GiftCardPurchase`, to the buyer | required |
-| `giftcard.expiry_reminder` | the `GiftCard`, to its recipient | switchable |
+| `giftcard.expiry_reminder` | the `GiftCard`, to its recipient, once the card was delivered | switchable |
 | `giftcard.withdrawal_received` | the `GiftCardWithdrawal`, to the buyer: the acknowledgement of their statement | required |
 | `team.giftcard_withdrawal_received` | a `GiftCardWithdrawalAlert` (the statement, what is owed, whether the store was told before) | store staff |
 

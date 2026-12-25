@@ -453,6 +453,7 @@ class Product(
                 ]
             super().save(*args, **kwargs)
             service.record_spells([plan])
+            service.signal_lower_price(plan)
 
     def clean(self):
         super().clean()
@@ -577,6 +578,13 @@ class Product(
     def announced_discount_percent(self, value):
         """Allow Django to set the annotation value."""
         self.__dict__["announced_discount_percent"] = value
+
+    @property
+    def announced_prior_price(self) -> Decimal | None:
+        """The one old price a message or an email may name beside
+        ``effective_price``: ``prior_price``, when a reduction may be
+        announced (``docs/product-pricing.md``), else ``None``."""
+        return self.prior_price if self.announced_discount_percent else None
 
     @property
     @admin.display(description=_("Likes Count"))

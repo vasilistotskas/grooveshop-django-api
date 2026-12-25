@@ -25,6 +25,7 @@ from order.checkout.pay_way_quote import PayWayQuote
 from order.checkout.quote import OrderQuoteService
 from order.checkout.quote_types import ShippingChoice, threshold_value
 from order.checkout.shipping_quote import ShippingQuote
+from order.payments.unpaid_orders import ReplaceableOrders
 from promotion.engine.benefits import gift_pairs
 from promotion.engine.evaluation import PromotionEngine
 from shipping.delivery import store_estimated_delivery
@@ -139,7 +140,13 @@ class ShippingPolicy:
         if country_code is None:
             return None
 
-        promotion = PromotionEngine.evaluate_single_unit(product)
+        promotion = PromotionEngine.evaluate_single_unit(
+            product,
+            product.final_price,
+            user=None,
+            email="",
+            replaceable=ReplaceableOrders(None),
+        )
         items = [(product, 1), *gift_pairs(promotion)]
         order_value = threshold_value(
             product.final_price, promotion.discount_total

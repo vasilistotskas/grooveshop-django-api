@@ -67,9 +67,9 @@ def _database_answers(
     way the pool makes one.
 
     The caller waits at most ``connect_timeout`` plus the server's
-    ``statement_timeout``. TCP keepalives and ``tcp_user_timeout`` use the
-    server's own settings (``DB_TCP_KEEPALIVES_*``) for a lost network or
-    server. A stopped backend whose kernel still acknowledges TCP can
+    ``statement_timeout``. The TCP limits every session has
+    (``DB_CLIENT_TCP_OPTIONS``) end the probe when the network or the server
+    is lost. A stopped backend whose kernel still acknowledges TCP can
     outlive both limits. No other probe starts until that thread exits.
     """
     global _probe_thread
@@ -117,18 +117,8 @@ def _database_answers(
 
 
 def _run_probe(connection_class: type[psycopg.Connection], conn_params) -> bool:
-    gives_up_after = (
-        settings.DB_TCP_KEEPALIVES_IDLE
-        + settings.DB_TCP_KEEPALIVES_INTERVAL * settings.DB_TCP_KEEPALIVES_COUNT
-    )
     try:
-        with connection_class.connect(
-            **conn_params,
-            keepalives_idle=settings.DB_TCP_KEEPALIVES_IDLE,
-            keepalives_interval=settings.DB_TCP_KEEPALIVES_INTERVAL,
-            keepalives_count=settings.DB_TCP_KEEPALIVES_COUNT,
-            tcp_user_timeout=gives_up_after * 1000,
-        ) as probe:
+        with connection_class.connect(**conn_params) as probe:
             probe.execute("SELECT 1")
     except psycopg.Error:
         return False

@@ -38,7 +38,7 @@ visible to staff. `src/giftcard/privacy.py` does both.
 
 ## Whose orders
 
-`_subject_orders` in `src/user/services/gdpr.py` is the one queryset the
+`subject_orders` in `src/user/services/subject_records.py` is the one queryset the
 export and the erasure read. It covers the account's orders and the guest
 orders placed with one of its verified addresses, as every other guest record
 is. The guest orders of an address are attached to the account when it verifies the

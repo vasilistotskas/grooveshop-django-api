@@ -125,6 +125,8 @@ order.tasks.settle_canceled_receipt
 page_config.tasks.purge_legal_disclosures
 pay_way.tasks.purge_payment_gate_surfaces
 product.tasks.check_low_stock_products
+product.tasks.cleanup_catalogue_files
+product.tasks.export_catalogue
 product.tasks.notify_back_in_stock_favourites_live
 product.tasks.purge_unconfirmed_guest_alerts
 product.tasks.reevaluate_price_episodes
@@ -180,6 +182,7 @@ tenant.tasks.fanout_auto_cancel_stuck_pending_orders
 tenant.tasks.fanout_check_low_stock_products
 tenant.tasks.fanout_check_stale_acs_shipments
 tenant.tasks.fanout_cleanup_abandoned_carts
+tenant.tasks.fanout_cleanup_catalogue_files
 tenant.tasks.fanout_cleanup_expired_data_exports
 tenant.tasks.fanout_cleanup_expired_stock_reservations
 tenant.tasks.fanout_cleanup_old_guest_carts

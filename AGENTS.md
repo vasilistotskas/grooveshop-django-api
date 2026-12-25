@@ -134,7 +134,7 @@ Tasks are split by domain:
 - `src/cart/tasks.py` — abandoned and old guest cart cleanup, and the purge of checkout visits no reminder can follow
 - `src/user/tasks.py` — account and allauth emails, data export, the inactive-user re-engagement email
 - `src/meili/tasks.py` — document indexing and the daily index sync
-- `src/product/tasks.py` — price drop notifications, price-record reconciliation (`reevaluate_price_episodes`)
+- `src/product/tasks.py` — price drop notifications, price-record reconciliation (`reevaluate_price_episodes`), the catalogue file exports and their cleanup (`docs/catalogue-files.md`)
 - `src/search/tasks.py` — search analytics
 - `src/blog/tasks.py` — comment liked notifications
 - `src/videos/tasks.py` — what is known of the YouTube videos the store's texts embed (`docs/youtube-videos.md`)

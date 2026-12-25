@@ -1,0 +1,47 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls i18n unfold %}
+
+{% comment %}
+The page of the "export the selected products" action, which posts the action
+and the selection to the list again, with its search and filters
+(``CatalogueExportMixin.export_selected``).
+{% endcomment %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+    <form method="post" action="{{ request.get_full_path }}" class="max-w-2xl">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="export_selected">
+        {% if select_across %}<input type="hidden" name="select_across" value="1">{% endif %}
+        {% for product in selected %}
+            <input type="hidden" name="_selected_action" value="{{ product }}">
+        {% endfor %}
+
+        {% component "unfold/components/card.html" with title=title %}
+            {% component "unfold/components/text.html" with class="mb-6" %}
+                {% blocktrans count counter=count trimmed %}
+                    {{ counter }} product selected.
+                {% plural %}
+                    {{ counter }} products selected.
+                {% endblocktrans %}
+            {% endcomponent %}
+
+            {% for field in form %}
+                {% include "unfold/helpers/field.html" %}
+            {% endfor %}
+
+            <div class="flex gap-2 justify-end">
+                {% component "unfold/components/button.html" with href=request.get_full_path variant="default" %}
+                    {% trans "Cancel" %}
+                {% endcomponent %}
+
+                {% component "unfold/components/button.html" with submit=1 %}
+                    {% trans "Export" %}
+                {% endcomponent %}
+            </div>
+        {% endcomponent %}
+    </form>
+{% endblock %}

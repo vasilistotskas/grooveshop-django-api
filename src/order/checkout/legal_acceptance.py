@@ -33,18 +33,19 @@ class LegalAcceptance:
 
 LEGAL_DOCUMENT_UNAVAILABLE_DETAIL = _(
     "The store's terms of use or privacy policy cannot be shown right "
-    "now, so the order cannot be placed. Please contact the store."
+    "now, so the purchase cannot be completed. Please contact the store."
 )
-"""Why a checkout is refused for ``LegalDocumentUnavailableError``: a
-store fault, not the buyer's, said at order creation, before the order
-or any payment exists."""
+"""Why an order or a gift card purchase is refused for
+``LegalDocumentUnavailableError``: a store fault, not the buyer's, said
+before the order, the purchase or any payment exists."""
 
 
 LEGAL_DOCUMENT_CHANGED_DETAIL = _(
     "The store's terms of use or privacy policy changed after you read "
-    "them. Read them again and place the order."
+    "them. Read them again and complete the purchase."
 )
-"""Why a checkout is refused for ``LegalDocumentChangedError``."""
+"""Why an order or a gift card purchase is refused for
+``LegalDocumentChangedError``."""
 
 
 class LegalDocumentChangedError(Exception):

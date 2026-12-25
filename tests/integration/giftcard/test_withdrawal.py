@@ -467,7 +467,7 @@ def test_a_blocked_card_is_not_sent_to_its_recipient(
 
     result = tasks.deliver_gift_card_email.run(card.pk)
 
-    assert result == {"status": "skipped", "reason": "disabled"}
+    assert result == {"status": "skipped", "reason": "not_mailable"}
 
 
 def test_it_stays_open_with_gift_cards_switched_off():

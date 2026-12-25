@@ -38,7 +38,7 @@ from promotion.engine.teasers import (
 from promotion.enum import BenefitType, CouponRejectionReason
 from promotion.models import Promotion, PromotionCode
 from tenant.membership import tenant_plan_allows
-lazy from cart.models import CartItem
+lazy from cart.models import Cart, CartItem
 lazy from order.payments.unpaid_orders import ReplaceableOrders
 
 
@@ -67,7 +67,7 @@ class PromotionEngine:
         user=None,
         email: str = "",
         lock: bool = False,
-        items: Sequence[CartItem] | None = None,
+        items: Sequence[CartItem | SimulatedLine] | None = None,
         replaceable: ReplaceableOrders | None = None,
     ) -> CartDiscountResult:
         """Compute the discount the cart is entitled to right now.
@@ -81,7 +81,9 @@ class PromotionEngine:
 
         ``items`` are the cart's lines as the caller already read them:
         the checkout quote prices the lines it evaluated, from one read.
-        Without them the engine reads the lines itself.
+        They may hold a line the cart does not have yet
+        (``SimulatedLine``), to learn what it would get with it. Without
+        them the engine reads the lines itself.
 
         ``replaceable`` are the cart's unpaid orders a checkout of it would
         replace, evaluated as if they did not exist; the quote passes the
@@ -163,6 +165,7 @@ class PromotionEngine:
             if cls._teaser_holds(
                 entry,
                 candidates,
+                cart=cart,
                 cart_items=cart_items,
                 currency=currency,
                 user=user,
@@ -204,22 +207,30 @@ class PromotionEngine:
         return sum((entry.amount.amount for entry in chosen), Decimal(0))
 
     @classmethod
-    def evaluate_single_unit(cls, product) -> CartDiscountResult:
+    def evaluate_single_unit(
+        cls,
+        product,
+        unit_price: Money,
+        *,
+        user,
+        email: str,
+        replaceable: ReplaceableOrders,
+    ) -> CartDiscountResult:
         """What a cart holding one ``product`` and nothing else gets.
 
-        For a shopper not known yet and no code applied: the automatic
-        promotions only, through the classification, stacking and clamp
-        :meth:`evaluate` charges a cart with, over a one-line cart priced
-        as a cart line is (``product.final_price``). The discount, the
-        free shipping and the gifts it grants are the ones checkout
-        would grant that cart, so a product page can quote that cart's
-        shipping. ``first_order_only`` promotions are left out, as for
-        any anonymous cart (``check_eligibility``).
+        No code is applied: the automatic promotions only, through the
+        classification, stacking and clamp :meth:`evaluate` charges a cart
+        with, over one line at ``unit_price`` (``Cart.unit_price_of``, or
+        ``product.final_price`` where there is no cart). The discount, the
+        free shipping and the gifts it grants are the ones checkout would
+        grant that cart. For a shopper not known yet (no ``user``, no
+        ``email``) ``first_order_only`` promotions are left out, as for any
+        anonymous cart (``check_eligibility``).
         """
         result = CartDiscountResult()
         if not cls.is_enabled():
             return result
-        line = SimulatedLine(NEW_LINE_PK, product, 1, product.final_price)
+        line = SimulatedLine(NEW_LINE_PK, product, 1, unit_price)
         items = [line]
         currency = settings.DEFAULT_CURRENCY
         monetary, free_shipping = cls.classify(
@@ -227,9 +238,9 @@ class PromotionEngine:
             cart_items=items,
             items_total=line.total_price.amount,
             currency=currency,
-            user=None,
-            email="",
-            replaceable=ReplaceableOrders(None),
+            user=user,
+            email=email,
+            replaceable=replaceable,
             result=result,
         )
         chosen = clamp(resolve_stacking(monetary, result), items, currency)
@@ -243,6 +254,7 @@ class PromotionEngine:
         entry: NearMissEntry,
         candidates: list[tuple[Promotion, PromotionCode | None]],
         *,
+        cart: Cart,
         cart_items,
         currency: str,
         user,
@@ -261,7 +273,7 @@ class PromotionEngine:
         the third cable unlocks a "2+1" worth more), a free gift that is
         out of stock, a reward the clamp would erase.
         """
-        future_items = items_after_teaser(entry, cart_items)
+        future_items = items_after_teaser(entry, cart_items, cart=cart)
         if future_items is None:
             return False
         future_total = sum(

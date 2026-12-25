@@ -129,7 +129,7 @@ def _back_in_stock() -> Dispatch:
 
 def _price_drop() -> Dispatch:
     return Dispatch(
-        send_price_drop_notifications, [_favourited_product().id, 20.0, 10.0]
+        send_price_drop_notifications, [_favourited_product().id, 10.0]
     )
 
 

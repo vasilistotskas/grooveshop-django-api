@@ -165,14 +165,15 @@ read.
 
 ## A page's anchor
 
-The product on its page, the contact page's form, the feedback form and the
-withdrawal the law asks every store to offer are sections of their pages like
-any other: each is its
-page's **anchor**, its working part (`src/builder/anchors.py`). A stored
+The product on its page, the list of products on the products page and on every
+category's, the results of the search, the contact page's form, the feedback
+form and the withdrawal the law asks every store to offer are sections of their
+pages like any other: each is its page's **anchor**, its working part
+(`src/builder/anchors.py`). A stored
 document of the page holds it **exactly once, at the top level and shown**.
 The catalogue says which:
 
-- `anchorOf` on a block: the page types whose anchor it is
+- `anchorOf` on a block: the page types whose anchor it is, one or several
   (`Catalogue.anchors`). A page has one; it is a section and nothing else and
   names no store feature.
 - `templateDefaults`: the document of each such page as a store that saved none

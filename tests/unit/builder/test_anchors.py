@@ -96,7 +96,6 @@ def test_the_vectors(case, design):
     catalogue = real_catalogue(design)
     anchor = catalogue.get(case["anchor"])
     assert anchor is not None
-    (page,) = anchor.anchor_of
     settings = {"location_map@2": {"address": "Τσιμισκή 100"}}
     data = document(
         *(
@@ -123,21 +122,20 @@ def test_the_vectors(case, design):
         if name == "rich_text":
             node["settings"] = {"content": "<p>Κείμενο</p>"}
 
-    upgraded, _i18n, moved = upgrade_document(
-        f"template:{page}", data, {}, catalogue
-    )
-    found = {
-        code
-        for _path, code in problems(upgraded, f"template:{page}", catalogue)
-    }
+    # A block may be the anchor of several pages: the list of products is that
+    # of the products page and of every category's.
+    for page in sorted(anchor.anchor_of):
+        key = f"template:{page}"
+        upgraded, _i18n, moved = upgrade_document(key, data, {}, catalogue)
+        found = {code for _path, code in problems(upgraded, key, catalogue)}
 
-    if "refused" in case:
-        assert found == {case["refused"]}
-    else:
-        assert upgraded["order"] == case["stored"]
-        assert found == set()
-        gained = {f"template:{page} gained {anchor.versioned_type}": 1}
-        assert moved == ({} if upgraded == data else gained)
+        if "refused" in case:
+            assert found == {case["refused"]}, page
+        else:
+            assert upgraded["order"] == case["stored"], page
+            assert found == set(), page
+            gained = {f"{key} gained {anchor.versioned_type}": 1}
+            assert moved == ({} if upgraded == data else gained), page
 
 
 @pytest.mark.parametrize(
@@ -411,6 +409,9 @@ class TestTheCatalogue:
             "contact": "contact_form",
             "feedback": "feedback_form",
             "product": "product_main",
+            "products": "product_listing",
+            "products-category": "product_listing",
+            "search": "search_results",
             "withdrawal": "withdrawal_form",
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()

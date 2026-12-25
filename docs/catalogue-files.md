@@ -284,7 +284,8 @@ checked at a time, whichever store's it is**: `_check` runs while its session ho
 advisory lock `imports.CHECK_TURN`, whose name has no store in it. The lock ends with the
 session, so a worker that dies leaves it free, and the task's soft time limit is the
 longest a check can hold it: it ends the check for good, also in the middle of a
-statement (`core.db.locks` then ends the session). Who waits is served in no order: the first to ask once it is
+statement (`core.db.locks` then ends the session). Who waits is served in no order: the
+first to ask once it is
 free. A waiting import counts as moving, so `resume_catalogue_imports` never gives up on
 it. Apply does not take a turn: it reads no file, and only a store with very many names
 comes near the ceiling. A queue with a worker of its own would hold its memory all day,

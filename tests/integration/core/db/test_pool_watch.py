@@ -39,6 +39,9 @@ from core.logging import JsonFormatter
 pytestmark = pytest.mark.django_db
 
 WAIT_SECONDS = 0.3
+# How long a pool may take to make its connection: a limit for a database that
+# does not answer, never waited out by one that does.
+CONNECTS_WITHIN = 30
 # Below one wait: a connection taken before a wait is past it when the wait
 # runs out.
 SHORT_BOUND = 0.2
@@ -106,6 +109,9 @@ def backend_of(settings_dict: dict) -> Generator[DatabaseWrapper]:
 @pytest.fixture
 def backend(server) -> Iterator[DatabaseWrapper]:
     with backend_of(settings_for(server)) as backend:
+        # The pool makes its connection in a thread of its own. Made now, a
+        # busy machine cannot let a wait of the test run out before it exists.
+        backend.pool.open(wait=True, timeout=CONNECTS_WITHIN)
         yield backend
         backend.close_pool()
 
@@ -346,6 +352,7 @@ def test_a_connection_given_back_no_longer_counts(backend, kill, settings):
         first.ensure_connection()
         first.connection.close()
     time.sleep(1)
+    backend.pool.wait(timeout=CONNECTS_WITHIN)
     with backend_of(backend.settings_dict) as second:
         second.ensure_connection()
         wait_runs_out(backend)

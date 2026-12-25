@@ -50,6 +50,7 @@ from allauth.headless.socialaccount.views import (
     ProviderTokenView,
 )
 from allauth.socialaccount.forms import SignupForm as ProviderSignupForm
+from django import urls
 from django.contrib import messages
 from django.http import (
     HttpRequest,
@@ -57,7 +58,6 @@ from django.http import (
     HttpResponseBase,
     HttpResponseRedirect,
 )
-from django.urls import reverse
 from django.views.generic.edit import FormView
 
 from user import kept_signup
@@ -217,7 +217,7 @@ class SignupCodePage(ConfirmEmailVerificationCodeView):
                     messages.ERROR,
                     "account/messages/process_expired.txt",
                 )
-                return HttpResponseRedirect(reverse("account_login"))
+                return HttpResponseRedirect(urls.reverse("account_login"))
             self._process = EmailVerificationProcess.resume(self.request)
             self.stage = LoginStageController.enter(
                 self.request, EmailVerificationStage.key

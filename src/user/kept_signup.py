@@ -60,9 +60,9 @@ from allauth.socialaccount import app_settings as provider_settings
 from allauth.socialaccount.adapter import get_adapter as get_provider_adapter
 from allauth.socialaccount.internal.flows.login import record_authentication
 from allauth.socialaccount.models import SocialAccount, SocialLogin
-from django.core.cache import cache
+from django import db
+from django.core import cache as django_cache
 from django.core.exceptions import ValidationError
-from django.db import connection
 from django.http import HttpRequest, HttpResponse
 from django.utils.functional import cached_property
 
@@ -143,7 +143,7 @@ def begin(
     signup.generate_code()
     signup.send()
     if (earlier := request.session.get(KEPT_SIGNUP)) is not None:
-        cache.delete(KEPT_PREFIX + earlier)
+        django_cache.cache.delete(KEPT_PREFIX + earlier)
     request.session.pop(EMAIL_VERIFICATION_CODE_SESSION_KEY, None)
     request.session[KEPT_SIGNUP] = signup.name
     signup.persist()
@@ -209,7 +209,7 @@ class KeptSignup(EmailVerificationProcess):
         if name is None or request.user.is_authenticated:
             return None
         _hold(name)
-        state = cache.get(KEPT_PREFIX + name)
+        state = django_cache.cache.get(KEPT_PREFIX + name)
         if state is None:
             # Over: its time ran out, or a request at the same moment made the
             # account. That one's sign-in replaced this session, and there is
@@ -224,10 +224,12 @@ class KeptSignup(EmailVerificationProcess):
 
     def persist(self) -> None:
         left = self.state["at"] + self.timeout - time.time()
-        cache.set(KEPT_PREFIX + self.name, self.state, max(1, math.ceil(left)))
+        django_cache.cache.set(
+            KEPT_PREFIX + self.name, self.state, max(1, math.ceil(left))
+        )
 
     def abort(self) -> None:
-        cache.delete(KEPT_PREFIX + self.name)
+        django_cache.cache.delete(KEPT_PREFIX + self.name)
         _forget(self.request)
 
     @cached_property
@@ -369,13 +371,13 @@ class KeptSignup(EmailVerificationProcess):
             "user_id": user_id_to_str(user),
         }
         del request.session[KEPT_SIGNUP]
-        cache.delete(KEPT_PREFIX + self.name)
+        django_cache.cache.delete(KEPT_PREFIX + self.name)
 
 
 def _hold(what: str) -> None:
     """Until the request's transaction ends (``urls._atomic``)."""
-    assert connection.in_atomic_block
-    with held_across_calls(f"{connection.schema_name}:kept-signup:{what}"):
+    assert db.connection.in_atomic_block
+    with held_across_calls(f"{db.connection.schema_name}:kept-signup:{what}"):
         pass
 
 

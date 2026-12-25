@@ -37,6 +37,7 @@ from jsonschema.protocols import Validator
 from builder import contrast as contrast_module
 from builder import data_sources, pointers
 from builder.models import DocumentKind, ReferenceKind
+from builder.short_form import full_blocks, full_schema
 from core.storefront import StorefrontUnavailable, base_url
 
 logger = logging.getLogger(__name__)
@@ -238,8 +239,9 @@ class Catalogue:
     #: (``templateAccepts``); one that is not listed takes every section its
     #: blocks' own ``templates`` let in. Read by :meth:`accepts_section`.
     template_accepts: dict[str, frozenset[str]] = field(default_factory=dict)
-    #: The body the storefront answered, as it answered it: what an AI app
-    #: is shown to write blocks with (``builder.services.review.offered_catalogue``).
+    #: The body the storefront answered, as it answered it (its short form
+    #: too, ``builder.short_form``): what an AI app is shown to write blocks
+    #: with (``builder.services.review.offered_catalogue``).
     payload: dict[str, Any] = field(
         default_factory=dict, compare=False, repr=False
     )
@@ -323,8 +325,8 @@ def _rich_text_pointers(
 ) -> Iterator[str]:
     """Pointers (``*`` for a list's elements) of the settings whose schema
     says ``contentMediaType: text/html``: those are rich text, held to the
-    sanitiser policy. Only inline schemas are walked, as the catalogue's
-    are (``src/builder/pointers.py``)."""
+    sanitiser policy. *schema* is written out in full
+    (``builder.short_form``)."""
     if not isinstance(schema, dict):
         return
     if schema.get("contentMediaType") == "text/html":
@@ -447,7 +449,8 @@ def _parse_refs(raw: Any) -> dict[str, str]:
 
 
 def _parse_root(raw: dict[str, Any]) -> RootDefinition:
-    schema = raw["schema"]
+    # A root names no shape, in either form: one that does is refused.
+    schema = full_schema(raw["schema"], {})
     translatable = tuple(str(p) for p in raw.get("translatable") or ())
     return RootDefinition(
         schema=schema,
@@ -486,7 +489,7 @@ def _parse_icon(raw: dict[str, Any]) -> CatalogueIcon:
 
 def parse_catalogue(payload: Any) -> Catalogue:
     try:
-        blocks = tuple(_parse_block(raw) for raw in payload["blocks"])
+        blocks = tuple(_parse_block(raw) for raw in full_blocks(payload))
         roots = {
             str(kind): _parse_root(raw)
             for kind, raw in (payload.get("documentKinds") or {}).items()

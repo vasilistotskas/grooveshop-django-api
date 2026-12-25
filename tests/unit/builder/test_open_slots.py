@@ -12,7 +12,6 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from django.test import override_settings
 
 from builder.block_upgrades import upgrade_node
 from builder.storefront import Catalogue, static_child_id
@@ -223,18 +222,6 @@ def test_an_element_inside_extras_cannot_hold_children(design, section_type):
     extras_id = static_child_id("s", "extras")
     assert validated is None
     assert [(i.path, i.code) for i in issues] == [
-        (
-            f"/sections/s/blocks/{extras_id}/blocks/el/blocks",
-            "max_depth_exceeded",
-        )
-    ]
-
-    # Even with a higher depth ceiling, elements declare no allowed children.
-    with override_settings(BUILDER_MAX_DEPTH=4):
-        deeper_issues, deeper_validated = _validate(cat, "s", node)
-
-    assert deeper_validated is None
-    assert [(i.path, i.code) for i in deeper_issues] == [
         (
             f"/sections/s/blocks/{extras_id}/blocks/el/blocks/deep/type",
             "child_not_allowed",

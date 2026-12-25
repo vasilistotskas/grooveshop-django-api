@@ -328,6 +328,8 @@ class FakeCatalogue:
         self.template_defaults: dict[str, Any] | None = None
         #: ``templatesAnchorFirst``; a storefront from before it has no key.
         self.templates_anchor_first: list[str] | None = []
+        #: ``$defs`` and ``childGroups``; the long form has neither key.
+        self.short_form: dict[str, Any] = {}
 
     def gain_anchor(self, type_name: str, page: str) -> None:
         """The storefront's release that gives *page* its anchor."""
@@ -359,6 +361,7 @@ class FakeCatalogue:
             "reservedSegments": self.reserved_segments,
             "pageSlugPattern": PAGE_SLUG_PATTERN,
             "icons": self.icons,
+            **self.short_form,
         }
         # ``None`` is a storefront from before the key.
         if self.templates_without_address is not None:

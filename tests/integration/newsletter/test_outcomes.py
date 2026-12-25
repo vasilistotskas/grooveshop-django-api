@@ -65,6 +65,23 @@ def _complain(recipient) -> None:
     _reported(recipient, "email.complained")
 
 
+def test_an_address_on_the_providers_list_ends_no_subscription(topic, sender):
+    """Its hold keeps mail from it; nobody complained and nothing bounced."""
+    subscription = subscriber(topic, ADA)
+    campaign = started(topic, sender)
+    [recipient] = _sent(campaign)
+
+    _reported(
+        recipient,
+        "email.suppressed",
+        suppressed={"type": "OnAccountSuppressionList"},
+    )
+
+    recipient.refresh_from_db()
+    subscription.refresh_from_db()
+    assert (recipient.status, subscription.status) == ("SENT", "ACTIVE")
+
+
 def test_a_permanent_bounce_marks_every_row_of_the_mailbox(topic, sender):
     guest = subscriber(topic, ADA)
     own = subscriber(topic, "", user=UserAccountFactory(email=ADA))

@@ -575,8 +575,9 @@ and a final failure are recorded on a row, shared with `ga4_mp`, is
 ### `indexnow/`
 
 IndexNow notifications to search engines: the receivers
-(`src/indexnow/signals.py`) queue a published product or blog post that
-changed as a `PendingUrl` row, and `submit_pending_urls`
+(`src/indexnow/signals.py`: products, posts and redirects,
+`src/indexnow/categories.py`, and `src/indexnow/releases.py`: the page
+builder's pages) queue a public page that changed as a `PendingUrl` row, and `submit_pending_urls`
 (`src/indexnow/tasks.py`) sends one POST per store. Read
 `docs/indexnow.md`.
 

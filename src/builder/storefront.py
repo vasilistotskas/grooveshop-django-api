@@ -279,6 +279,16 @@ class Catalogue:
             and slug not in self.reserved_segments
         )
 
+    def page_address(self, slug: str) -> str | None:
+        """The address of ``page:<slug>`` and ``template:<slug>``, without a
+        locale: ``/`` for the home page, ``/<slug>`` for any other, ``None``
+        for a template that lays out the pages of other records and for a
+        slug nothing serves. The storefront's ``staticLayoutPath`` and its
+        custom pages."""
+        if slug in self.templates_without_address or not self.serves_page(slug):
+            return None
+        return "/" if slug == "home" else f"/{slug}"
+
     def has_page_slug_shape(self, slug: str) -> bool:
         return self.page_slug.fullmatch(slug) is not None
 

@@ -588,7 +588,7 @@ class GiftCardService:
             card.save(update_fields=["status"])
             logger.warning(
                 "Gift card %s voided after payment reversal of purchase %s",
-                card.code,
+                card.pk,
                 purchase.uuid,
             )
 
@@ -898,7 +898,7 @@ class GiftCardService:
         logger.info(
             "Gift card %s had expired at %s; extended to %s so the "
             "refund credited to it stays spendable",
-            card.code,
+            card.pk,
             previous,
             fresh,
         )

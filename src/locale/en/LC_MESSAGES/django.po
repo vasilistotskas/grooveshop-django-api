@@ -19273,6 +19273,9 @@ msgstr "The image has too many pixels to be resized."
 msgid "The image is saved in too many steps. Save it again as a simple JPEG."
 msgstr "The image is saved in too many steps. Save it again as a simple JPEG."
 
+msgid "The import is still ending. Try again in a moment."
+msgstr "The import is still ending. Try again in a moment."
+
 msgid "The import was stopped. What was applied before stays."
 msgstr "The import was stopped. What was applied before stays."
 

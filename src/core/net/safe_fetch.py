@@ -352,6 +352,12 @@ def _get(
         host_header = f"{host_header}:{port}"
     watchdog = _Watchdog()
     body = bytearray()
+    response: urllib3.BaseHTTPResponse | None = None
+
+    def received() -> int:
+        """What came, with a last piece that was cut off and never given."""
+        return max(len(body), response.tell() if response else 0)
+
     try:
         conn.connect()
         sock = conn.sock
@@ -379,7 +385,7 @@ def _get(
             raise FetchTimeoutError(f"{hostname} took over {TOTAL_TIMEOUT}s")
         return result
     except FetchError as exc:
-        exc.received = len(body)
+        exc.received = received()
         raise
     except (OSError, HTTPException, HTTPError) as exc:
         failed = (
@@ -387,7 +393,7 @@ def _get(
             if watchdog.fired or time.monotonic() >= deadline
             else _classify(exc, hostname)
         )
-        failed.received = len(body)
+        failed.received = received()
         raise failed from exc
     finally:
         watchdog.cancel()

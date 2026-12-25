@@ -234,16 +234,23 @@ class Pictures:
         if not pictures:
             return False
         named = [each.image_id for each in pictures]
-        rest = [each for each in images if each.pk not in named]
         before = [each.pk for each in images]
-        after = named + ([] if self._replace else [each.pk for each in rest])
-        moves = after != before if self._replace else after[:1] != before[:1]
+        moves = named != before if self._replace else named[:1] != before[:1]
         if None in named or moves:
-            urls = [each.address for each in pictures] + [
-                each.image.url
-                for each in ([] if self._replace else rest)
-                if each.image
-            ]
+            urls = [each.address for each in pictures]
+            if not self._replace:
+                # The first is the main one, those that are there keep their
+                # order, and the new ones follow.
+                main, *others = pictures
+                urls = [
+                    main.address,
+                    *(
+                        each.image.url
+                        for each in images
+                        if each.pk != main.image_id and each.image
+                    ),
+                    *(each.address for each in others if not each.image_id),
+                ]
             row.changes[IMAGES] = (
                 None if is_new else listed(images),
                 stored(cells.ITEMS.write(urls)),

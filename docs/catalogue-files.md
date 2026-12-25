@@ -26,6 +26,7 @@ tags and pictures.
 | `src/product/catalogue/imports.py` | the life of an import |
 | `src/product/catalogue/pictures.py` | what a row says of a product's pictures, and what is wrong with it |
 | `src/product/catalogue/fetching.py` | fetching the pictures, after the rows |
+| `src/product/catalogue/purging.py` | what goes when an import's week is over |
 | `src/product/catalogue/pauses.py` | the sites that are left alone for a while |
 | `src/product/catalogue/arranging.py` | the pictures of a product in their places, beside what someone did since the check |
 | `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
@@ -165,7 +166,7 @@ after and each name the import would create, and Apply is a button on that page.
 
 The file, its report and its rows go 7 days after the upload, or after Apply; the job,
 its counts and the names it made stay. Nothing can be downloaded from that moment,
-whenever the nightly `imports.purge` deletes it. The purge and Apply take the same lock
+whenever the nightly `purging.purge` deletes it. The purge and Apply take the same lock
 on the import and read it again under it, so an import applied as its week ends keeps
 its file.
 
@@ -229,8 +230,9 @@ did in between counts; and Apply touches only the columns that the preview showe
 | made a product | removes it for good when nothing points at it and nobody saved it or moved its stock since; else hides it. One that a page shows stays as it is |
 | made a brand, tag, category, attribute, value or group | removes it, after the rows, when nothing uses it any more and nobody edited it; else leaves it and says why |
 | gave a group of the store a new title | gives the old one back while it still has the new one |
-| added a picture | removes it, unless someone changed its text since |
-| replaced a picture | brings it back, with its texts and its place, while its file is there: the row names it (`pictures_before`), so the sweep of unused files leaves it |
+| added a picture | removes it, unless someone worked on it since: another text or file, or made it the main one. A product the import made is then hidden and not removed |
+| replaced a picture | brings it back, with its texts and its place: the row names its file (`pictures_before`), so the sweep of unused files leaves it. While a file is not there, the pictures stay as they are |
+| gave the pictures another order | gives the old one back, unless someone made another since |
 | changed the text of a picture, or which is the main one | gives the old one back while it still has the new one, or the main one is still the one the import set |
 
 - **Removed, not soft-deleted.** A soft-deleted product keeps its code, so the corrected
@@ -435,7 +437,8 @@ goes behind the others and fails alone after `fetching.MAX_BUSY` times: a shop c
 503 for one picture that it cannot make smaller.
 
 **"Try the missing pictures again"** on the page fetches those that failed and those that a
-stop left, while the rows are there and until an undo.
+stop left, while the rows are there and until an undo. An undo that is shown and not applied
+is stopped by it: it does not have the pictures that come now.
 
 **The turn.** One store fetches at a time on the platform (`fetching.TURN`, an advisory
 lock like the check's, and another one, so no check waits for pictures): a decoded photo

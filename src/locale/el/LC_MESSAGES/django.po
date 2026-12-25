@@ -19277,6 +19277,9 @@ msgstr "Η εικόνα έχει υπερβολικά πολλά pixel για ν
 msgid "The image is saved in too many steps. Save it again as a simple JPEG."
 msgstr "Η εικόνα είναι αποθηκευμένη σε υπερβολικά πολλά βήματα. Αποθηκεύστε την ξανά ως απλό JPEG."
 
+msgid "The import is still ending. Try again in a moment."
+msgstr "Η εισαγωγή ακόμη τελειώνει. Δοκιμάστε ξανά σε λίγο."
+
 msgid "The import was stopped. What was applied before stays."
 msgstr "Η εισαγωγή διακόπηκε. Ό,τι εφαρμόστηκε πριν, μένει."
 

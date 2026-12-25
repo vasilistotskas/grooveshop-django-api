@@ -16,7 +16,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from openpyxl import load_workbook
 
-from product.catalogue import imports
+from product.catalogue import imports, purging
 from product.factories.product import ProductFactory
 from product.models import Brand, CatalogueImport, CatalogueJob, Product
 from product.tasks import apply_catalogue_import, check_catalogue_import
@@ -432,7 +432,7 @@ class TestWhatIsOfferedOnceApplied:
         )
         assert self.names(as_admin, this) == set()
 
-        assert imports.purge() == {"purged": 1, "stranded": 0}
+        assert purging.purge() == {"purged": 1, "stranded": 0}
         assert self.names(as_admin, this) == set()
 
     def test_no_values_from_before_when_nothing_was_written(

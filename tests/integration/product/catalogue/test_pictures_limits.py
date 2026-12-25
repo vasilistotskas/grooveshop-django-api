@@ -11,6 +11,7 @@ from unittest import mock
 import pytest
 from billiard.exceptions import SoftTimeLimitExceeded
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from PIL import ImageFile
 
@@ -42,8 +43,11 @@ from tests.integration.product.catalogue.uploads import (
     csv_file,
     rows_of,
     told,
+    undo_of,
+    undone,
     uploaded,
 )
+from tests.utils.concurrency import lock_held_elsewhere
 
 pytestmark = pytest.mark.usefixtures("media")
 
@@ -593,3 +597,78 @@ def test_a_site_rests_until_its_pause_is_over(owner, cup, sites):
     ):
         apply_the_rest(this)
     assert of(cup) == [(A, True)]
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_try_that_was_stopped_is_none_of_the_next_round(owner, cup, sites):
+    """What it had fetched comes after a person asked for the pictures again:
+    they can once it is over."""
+    this = begun(owner, file_of(A))
+    imports.stop(this.job_id)
+
+    with (
+        lock_held_elsewhere(
+            f"catalogue-apply:{connection.schema_name}:{this.job_id}"
+        ),
+        pytest.raises(NotNow, match="still ending"),
+    ):
+        imports.go_on_with_pictures(this.job_id)
+
+    imports.go_on_with_pictures(this.job_id)
+    apply_the_rest(this)
+    assert of(cup) == [(A, True)]
+
+
+def test_stopped_before_they_are_in_their_places(
+    owner, cup, sites, monkeypatch
+):
+    """Every picture is there, and what the row wanted of them is not done."""
+    old = image(cup, is_main=True)
+    this = begun(owner, file_of(A), replace_pictures=True)
+    real = fetching._store
+
+    def stopped_after_it(*args):
+        done = real(*args)
+        imports.stop(this.job_id)
+        return done
+
+    monkeypatch.setattr(fetching, "_store", stopped_after_it)
+    apply_the_rest(this)
+    assert (old.image.name, True) in of(cup)
+    monkeypatch.setattr(fetching, "_store", real)
+
+    imports.go_on_with_pictures(this.job_id)
+    apply_the_rest(this)
+
+    assert of(cup) == [(A, True)]
+    assert sites.asked == [A]
+
+
+def test_an_undo_shown_before_is_not_the_one_after_a_new_picture(
+    owner, cup, sites
+):
+    there = sites.there.pop(A)
+    this = apply_all(uploaded(owner, file_of(A, mpn="M")), owner)
+    undo = undo_of(this, owner)
+    sites.there[A] = there
+
+    imports.go_on_with_pictures(this.job_id)
+    apply_the_rest(this)
+
+    with pytest.raises(NotNow, match="not waiting to be applied"):
+        imports.start_applying(
+            undo.job_id, owner, skip_errors=False, may_set_cost=False
+        )
+    assert of(cup) == [(A, True)]
+    undone(this, owner)
+    assert of(cup) == []
+
+
+def test_the_counts_cost_the_same_for_more_pictures(owner, cup, sites):
+    this = apply_all(uploaded(owner, file_of(f"{A} | {B}")), owner)
+
+    with CaptureQueriesContext(connection) as queries:
+        fetching.count(this)
+
+    assert "GROUP BY" in queries[0]["sql"]
+    assert (this.pictures_added, this.pictures_failed) == (2, 0)

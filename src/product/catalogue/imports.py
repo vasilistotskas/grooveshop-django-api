@@ -27,7 +27,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files import File
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import Count, Exists, OuterRef, Q
+from django.db.models import Count, Q
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -77,7 +77,6 @@ from product.enum.catalogue import (
     CatalogueJobKind,
     CatalogueJobStatus,
     CatalogueNameKind,
-    CatalogueNameState,
     CataloguePictureState,
     CatalogueRowAction,
     CatalogueRowState,
@@ -565,6 +564,11 @@ def start_applying(
     )
 
 
+def _apply_key(job_id: int) -> str:
+    """The lock of the one copy of the task that applies an import."""
+    return f"catalogue-apply:{db.connection.schema_name}:{job_id}"
+
+
 def apply_chunk(job_id: int) -> bool:
     """Make the next names the rows need or, with all of them made, apply the
     next rows. Returns whether there may be more for this call to queue. One
@@ -576,9 +580,7 @@ def apply_chunk(job_id: int) -> bool:
     Then the pictures. Raises ``NotItsTurn`` after each chunk of them, or when
     another store has the turn: the task comes back."""
     try:
-        with held_across_calls(
-            f"catalogue-apply:{db.connection.schema_name}:{job_id}"
-        ):
+        with held_across_calls(_apply_key(job_id)):
             this = _with_pictures_next(job_id)
             if this is not None:
                 return _pictures_chunk(this)
@@ -855,17 +857,28 @@ def _finish(this: CatalogueImport, status: CatalogueJobStatus) -> bool:
 @transaction.atomic
 def go_on_with_pictures(job_id: int) -> None:
     """Let the pictures that failed, or that a stop left, be fetched; the
-    caller queues the first chunk. Raises ``NotNow``."""
+    caller queues the first chunk. Raises ``NotNow``, also while the task that
+    was stopped still deals with what it had fetched: that would count as a
+    try of the new round."""
     this = CatalogueImport.objects.select_for_update().get(job=job_id)
     if not this.can_go_on_with_pictures:
         raise NotNow(_("There are no pictures to try again."))
     try:
-        with transaction.atomic():
+        # Until this transaction ends.
+        with held_if_free(_apply_key(job_id)), transaction.atomic():
             CatalogueImport.objects.filter(pk=this.pk).update(
                 is_busy=True, resumed=0
             )
+    except LockTaken as error:
+        raise NotNow(
+            _("The import is still ending. Try again in a moment.")
+        ) from error
     except IntegrityError as error:
         raise NotNow(BUSY) from error
+    # What an undo showed before does not have the pictures that come now.
+    CatalogueJob.objects.filter(
+        catalogue_import__undoes=this, status=CatalogueJobStatus.REVIEW
+    ).update(status=CatalogueJobStatus.STOPPED)
     fetching.try_again(this)
     CatalogueJob.objects.filter(pk=job_id).update(
         status=CatalogueJobStatus.APPLYING,
@@ -927,68 +940,3 @@ def stalled() -> list[tuple[int, CatalogueJobStatus]]:
         )
         found.append((this.job_id, CatalogueJobStatus(this.job.status)))
     return found
-
-
-def purge() -> dict[str, int]:
-    """Delete the files and the rows of imports past their week. The job and
-    its counts stay."""
-    purged = stranded = 0
-    for this in list(
-        CatalogueImport.objects.filter(
-            is_busy=False, job__expires_at__lt=timezone.now()
-        ).filter(
-            # An undo has no file, and is over with its rows.
-            ~Q(job__file="")
-            | Q(undoes__isnull=False)
-            & (
-                Exists(
-                    CatalogueImportRow.objects.filter(
-                        catalogue_import=OuterRef("pk")
-                    )
-                )
-                | Q(job__status=CatalogueJobStatus.REVIEW)
-            )
-        )
-    ):
-        try:
-            purged += _purge(this.pk)
-        except OSError:
-            logger.exception(
-                "Could not delete the files of catalogue import %s; leaving "
-                "it as it is for the next run",
-                this.job_id,
-            )
-            stranded += 1
-    return {"purged": purged, "stranded": stranded}
-
-
-@transaction.atomic
-def _purge(import_id: int) -> bool:
-    """Purge one import, unless it was applied since it was chosen, which
-    keeps it for another week, or an undo of it is at work. ``start_applying``
-    waits for the same lock."""
-    this = (
-        CatalogueImport.objects.select_for_update()
-        .filter(pk=import_id, is_busy=False)
-        .first()
-    )
-    if (
-        this is None
-        or this.job.is_within_expiry
-        or CatalogueImport.objects.filter(undoes=this, is_busy=True).exists()
-    ):
-        return False
-    if not this.is_undo:
-        if not this.job.file:
-            return False
-        this.job.file.storage.delete(catalogue_file_name(this.job))
-        this.report.storage.delete(catalogue_report_name(this))
-    this.rows.all().delete()
-    # What it made stays on record.
-    this.names.filter(state=CatalogueNameState.WAITING).delete()
-    CatalogueImport.objects.filter(pk=this.pk).update(report="")
-    CatalogueJob.objects.filter(
-        pk=this.job_id, status=CatalogueJobStatus.REVIEW
-    ).update(status=CatalogueJobStatus.EXPIRED)
-    CatalogueJob.objects.filter(pk=this.job_id).update(file="")
-    return True

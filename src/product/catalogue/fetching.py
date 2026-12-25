@@ -32,7 +32,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError, transaction
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -92,8 +92,6 @@ MAX_TRIES = 2
 #: How often its site may say that it is busy when it is asked for.
 MAX_BUSY = 3
 
-_DONE = (CatalogueRowState.APPLIED, CatalogueRowState.PARTLY)
-
 NO_PICTURE = _("There is no picture at this address.")
 NOT_THERE = _("The address did not answer. Try again later.")
 TOO_SLOW = _("The address took too long to answer.")
@@ -128,7 +126,7 @@ class _Kept:
 
 def pending(this: CatalogueImport) -> bool:
     """Whether a row that was applied still has pictures to do."""
-    return this.rows.filter(pictures_wait=True, state__in=_DONE).exists()
+    return this.rows.all().not_arranged().exists()
 
 
 def go_on(this: CatalogueImport) -> bool:
@@ -468,6 +466,7 @@ def _store(
             image.set_current_language(language)
             image.alt_text = text
         image.save()
+        row.pictures_before["added"][str(image.pk)] = image.image.name
         if main is None:
             row.pictures_before["set_main"] = image.pk
         row.save(update_fields=["pictures_before", "wrote"])
@@ -484,7 +483,8 @@ def _arrange_those_ready(this: CatalogueImport) -> bool:
     """Arrange the pictures of the rows that wait for no more of them.
     Returns ``False`` when the import has ended."""
     ready = (
-        this.rows.filter(pictures_wait=True, state__in=_DONE)
+        this.rows.all()
+        .not_arranged()
         .exclude(pictures__state=CataloguePictureState.WAITING)
         .order_by("number")
     )
@@ -524,7 +524,13 @@ def _arrange(this: CatalogueImport, row_id: int) -> bool:
 
 
 def _count(this: CatalogueImport) -> None:
-    counted = Counter(this.pictures.values_list("state", flat=True))
+    counted = Counter(
+        dict(
+            this.pictures.order_by()
+            .values_list("state")
+            .annotate(pictures=Count("pk"))
+        )
+    )
     this.pictures_added = counted[CataloguePictureState.ADDED]
     this.pictures_failed = counted[CataloguePictureState.FAILED]
     this.save(update_fields=["pictures_added", "pictures_failed"])

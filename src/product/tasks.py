@@ -32,6 +32,7 @@ from product.alerts import (
 from product.alerts import request_guest_alert
 from product.catalogue import imports as catalogue_imports
 from product.catalogue import jobs as catalogue_jobs
+from product.catalogue import purging
 from product.emails import (
     ALERTS_GATE,
     LowStock,
@@ -779,7 +780,7 @@ def export_catalogue(self, job_id: int) -> dict:
 def cleanup_catalogue_files() -> dict:
     """Delete the catalogue files past their expiry, exported and uploaded,
     and fail the exports whose worker died."""
-    return {**catalogue_jobs.sweep(), "imports": catalogue_imports.purge()}
+    return {**catalogue_jobs.sweep(), "imports": purging.purge()}
 
 
 def _import_step(

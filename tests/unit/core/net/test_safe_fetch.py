@@ -9,6 +9,7 @@ connection goes to the checked IP and not to the name.
 
 from __future__ import annotations
 
+import logging
 import socket
 import ssl
 import threading
@@ -88,6 +89,15 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(b"x" * 5_000)
+        elif self.path == "/cut-off":
+            # Says more than it sends.
+            self.send_response(200)
+            self.send_header("Content-Length", "900")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"x" * 600)
+        elif self.path.startswith("/odd-headers"):
+            self._send(200, b"ok", {"Content-Type": "multipart/mixed"})
         elif self.path == "/slow":
             time.sleep(0.6)
             self._send(200, b"image-bytes")
@@ -472,6 +482,23 @@ def test_a_failure_says_how_much_came(path, received, server, dns, connections):
         safe_fetch(f"http://{HOST}{path}", max_bytes=MAX_BYTES)
 
     assert caught.value.received == received
+
+
+def test_a_last_piece_that_was_cut_off_is_counted(server, dns, connections):
+    with pytest.raises(FetchTemporaryError) as caught:
+        safe_fetch(f"http://{HOST}/cut-off", max_bytes=MAX_BYTES)
+
+    assert caught.value.received == 600
+
+
+def test_no_address_in_a_log(server, dns, connections, caplog):
+    """urllib3 warns of headers it cannot parse, with the whole address."""
+    with caplog.at_level(logging.DEBUG):
+        safe_fetch(
+            f"http://{HOST}/odd-headers?token=hunter2", max_bytes=MAX_BYTES
+        )
+
+    assert "hunter2" not in caplog.text
 
 
 def test_a_body_that_was_cut_off_is_counted(server, dns, connections):

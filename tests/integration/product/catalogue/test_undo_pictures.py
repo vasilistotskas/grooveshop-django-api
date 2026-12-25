@@ -100,14 +100,21 @@ def test_a_picture_that_someone_edited_stays(owner, cup, sites):
     assert of(cup) == [(B, True)]
 
 
-def test_one_whose_file_is_gone_does_not_come_back(owner, cup, sites):
+def test_nothing_goes_while_the_file_of_one_it_replaced_is_away(
+    owner, cup, sites
+):
+    """The volume may be, and the product would have no picture."""
     old = image(cup, is_main=True)
-    this = apply_all(uploaded(owner, file_of(A), replace_pictures=True), owner)
+    this = apply_all(
+        uploaded(owner, file_of(A, mpn="M"), replace_pictures=True), owner
+    )
     default_storage.delete(old.image.name)
 
     undone(this, owner)
 
-    assert of(cup) == []
+    assert of(cup) == [(A, True)]
+    cup.refresh_from_db()
+    assert cup.mpn == ""
 
 
 class TestAProductItMade:

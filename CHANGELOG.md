@@ -3,6 +3,107 @@
 
 
 
+## v3.349.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(notification,user): a body that is not an object answers 400; all of src is checked for missing attributes (#1361) ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(shipping): a cancel body that is not an object answers 400
+
+The ACS and BOX NOW cancel endpoints asserted the body was a dict, so a
+JSON list answered 500. Both read it through the request serializer the
+order's cancel action uses, which also limits the reason to 500
+characters. The schema now states their 200 and 400 bodies. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(core): a refused unit on a two-dimensional measure is a validation error
+
+Its error message asked the measure for get_units, which a BidimensionalMeasure does not have, so the request failed with AttributeError. No serializer declares such a field today. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(notification,user): a body that is not an object answers 400
+
+POST notification/ids and the signed-in subscription confirm read the raw
+body, so a list, null, text or a number in it was a 500, as were ids that
+are not a list of numbers. Both read it through a serializer now. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(core): a measure's unit or value that is not one answers 400
+
+A unit with two separators, null, a number or a list raised, as did a value
+that is null or a list. The short names come from the measure itself: fps
+and mps were let through and then refused by the library. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+### Chores
+
+* chore(typing): type the tenant connection, the user model, Celery tasks and the admin action mixins ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the commerce apps except order
+
+missing-attribute and missing-union-attribute are errors again for cart,
+giftcard, loyalty, promotion, shipping, shipping_acs and shipping_boxnow.
+
+- Querysets with methods of their own get a manager class that declares
+  them (checkout visits, shipments, invoices, stores).
+- Reverse relations and attributes set on instances are annotated.
+- The default cache is typed as CustomCache, in django-stubs and in the
+  DRF throttle stub, as copies held to upstream by test_typing_stubs.
+- PaymentProvider declares process_payment, which only a provider with
+  supports_payment_intent implements.
+
+Behaviour is unchanged.
+
+Refs #1260 ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): declare process_payment on providers without defining it
+
+A provider that mints no payment intent has no such method, which
+test_payment_provider_capabilities pins, so the base class declares the
+signature only.
+
+Refs #1260 ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the order app
+
+The rules missing-attribute and missing-union-attribute now cover
+src/order. Managers and reverse relations are declared, the order view
+mixins name the viewset they extend, and values the code already relies on
+are asserted where they are read. OrderCreateDocumentTypeEnum loses
+get_document_types_for_status: it named enum members the class does not
+have, so every call raised, and nothing called it. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): a partial stub types PhoneNumberField ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): read parler's metadata through parler_options ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the small apps ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): stub what Celery's task registry, the CSRF origin check, a file's commit flag and the admin's collector really are ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for emails, newsletter, tenant and user ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for devtools and meili ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the blog ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the page builder ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for products and the agent API ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the admin ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for core, and so for all of src
+
+missing-attribute and missing-union-attribute are errors everywhere; only tests switch them off. The admin, view and soft-delete mixins name the base class they are mixed into, and the stub copies gain the private members and attributes the project uses. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): name what the catalogue files and anonymiser read
+
+The catalogue files arrived from main unchecked by missing-attribute. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): promotion form reads its cleaned data; test the cancel reason limit ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+### Testing
+
+* test(typing): a stub copy's class headers, order and duplicates are compared ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
 ## v3.349.0 (2026-12-25)
 
 ### Bug fixes

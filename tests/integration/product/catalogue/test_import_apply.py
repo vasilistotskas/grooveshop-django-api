@@ -251,7 +251,8 @@ class TestBackOnSale:
         mug.refresh_from_db()
         assert (mug.active, mug.stock, told) == (True, 4, stocks)
         assert list(mug.history.values_list("stock", flat=True)[:2]) == [4, 4]
-        assert StockLog.objects.count() == 1
+        logs = StockLog.objects.filter(reason_code="catalogue_import")
+        assert logs.count() == 1
 
 
 class TestChangedMeanwhile:

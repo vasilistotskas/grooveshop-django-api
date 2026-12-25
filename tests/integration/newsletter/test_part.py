@@ -11,7 +11,11 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone, translation
 
 from emails import optout
-from emails.models import MARKETING_WITHOUT_CONSENT, EmailOptOut
+from emails.models import (
+    EVERY_MARKETING_TYPE,
+    MARKETING_WITHOUT_CONSENT,
+    EmailOptOut,
+)
 from newsletter import sending
 from newsletter.audience import audience_of, check
 from newsletter.models import CampaignRecipient, NewsletterCampaign
@@ -128,7 +132,17 @@ def test_a_purchase_is_matched_by_mailbox_and_by_account(topic):
     assert reached(topic, bought=False) == {"never"}
 
 
-def test_whoever_refused_unasked_marketing_is_not_chosen_by_purchases(topic):
+@pytest.mark.parametrize(
+    ("refused", "turned_back_on"),
+    [
+        (MARKETING_WITHOUT_CONSENT, "cart.checkout_reminder"),
+        # "Stop all marketing", and then subscribed to the newsletter again.
+        (EVERY_MARKETING_TYPE, "newsletter.campaign"),
+    ],
+)
+def test_whoever_refused_marketing_is_not_chosen_by_purchases(
+    topic, refused, turned_back_on
+):
     """Their newsletter goes on; being chosen by their orders is what they
     refused, "never bought" included (GDPR, article 21(2) and (3))."""
     category = ProductCategoryFactory.create(parent=None)
@@ -140,11 +154,11 @@ def test_whoever_refused_unasked_marketing_is_not_chosen_by_purchases(topic):
     for name in ("Ada", "cat"):
         optout.opt_out(
             f"{name}@example.test",
-            MARKETING_WITHOUT_CONSENT,
+            refused,
             source=EmailOptOut.Source.CHECKOUT,
         )
     # A type turned back on is that type's alone.
-    EmailOptOut.objects.update(except_types=["cart.checkout_reminder"])
+    EmailOptOut.objects.update(except_types=[turned_back_on])
 
     assert reached(topic) == {"ada", "bob", "cat", "dan"}
     assert reached(topic, language="el") == {"ada", "bob", "cat", "dan"}

@@ -47,6 +47,7 @@ from product.models.alert import ProductAlert
 from product.models.catalogue_job import CatalogueJob
 from product.models.review import ProductReview
 from product.models.review_answer import ReviewAnswer
+from tenant import features as tenant_features
 from tenant.credentials import tenant_site_name
 from user.models.account import UserAccount
 
@@ -56,8 +57,8 @@ SAMPLE_PRODUCT_ID = 12345
 SAMPLE_REVIEW_ID = 6789
 SAMPLE_JOB_ID = 42
 
-#: Where a customer finds their reviews with the store's answers: every
-#: review of theirs is there, whatever became of its product.
+#: The account's own reviews with the store's answers: every review of the
+#: customer is there, whatever became of its product.
 ACCOUNT_REVIEWS_PATH = "/account/reviews"
 
 #: How much of a review's comment the staff alert quotes; the admin page
@@ -253,6 +254,14 @@ def _sample_review(env: RenderEnv) -> PendingReview:
     return PendingReview(review, product_name="Wireless headphones")
 
 
+def answered_review_path(review: ProductReview) -> str:
+    """Where its customer reads the store's answer: their account's reviews,
+    or the product's where the store has that page off."""
+    if tenant_features.feature_on("account_reviews"):
+        return ACCOUNT_REVIEWS_PATH
+    return f"{review.product.storefront_path}#reviews"
+
+
 def _review_answered(review: ProductReview, env: RenderEnv) -> dict[str, Any]:
     answer = review.answer
     return {
@@ -261,8 +270,8 @@ def _review_answered(review: ProductReview, env: RenderEnv) -> dict[str, Any]:
         "answer": answer.text,
         # The store wrote it in one language, which may not be this mail's.
         "answer_language": answer.language_code,
-        "reviews_url": get_tenant_frontend_url(
-            ACCOUNT_REVIEWS_PATH, language=env.language
+        "answer_url": get_tenant_frontend_url(
+            answered_review_path(review), language=env.language
         ),
     }
 
@@ -371,6 +380,7 @@ marketing_email(
     build_context=_review_answered,
     sample=_sample_answered_review,
     recipients=_reviewer_of,
+    list_id="product-review-answers",
     gates=(REVIEWS_GATE,),
 )
 

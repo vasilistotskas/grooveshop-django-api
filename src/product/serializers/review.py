@@ -86,9 +86,12 @@ class ProductReviewSerializer(
     user = UserPublicSerializer(read_only=True)
     product = ProductBriefSerializer(read_only=True)
     is_verified_purchase = serializers.BooleanField(read_only=True)
+    # ``required=False`` and not ``read_only``, which the schema would list as
+    # required: a storefront generated from it still reads the answers of a
+    # Django release rolled back to one without the field.
     answer = ReviewAnswerSerializer(
         source="public_answer",
-        read_only=True,
+        required=False,
         allow_null=True,
         help_text=_(
             "The store's answer, null while there is none or the review is "
@@ -131,9 +134,12 @@ class ProductReviewDetailSerializer(
     user = UserPublicSerializer(read_only=True)
     product = ProductSerializer(read_only=True)
     is_verified_purchase = serializers.BooleanField(read_only=True)
+    # ``required=False`` and not ``read_only``, which the schema would list as
+    # required: a storefront generated from it still reads the answers of a
+    # Django release rolled back to one without the field.
     answer = ReviewAnswerSerializer(
         source="public_answer",
-        read_only=True,
+        required=False,
         allow_null=True,
         help_text=_(
             "The store's answer, null while there is none or the review is "
@@ -141,11 +147,13 @@ class ProductReviewDetailSerializer(
         ),
     )
 
-    notify_on_answer = serializers.SerializerMethodField(
+    notify_on_answer = serializers.BooleanField(
+        required=False,
+        allow_null=True,
         help_text=_(
             "Whether you asked to be told when the store answers; null on "
             "somebody else's review."
-        )
+        ),
     )
 
     class Meta:
@@ -174,12 +182,13 @@ class ProductReviewDetailSerializer(
             "uuid",
         )
 
-    def get_notify_on_answer(self, review: ProductReview) -> bool | None:
-        """The customer's own choice, so nobody else reads it."""
+    def to_representation(self, instance: ProductReview) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        # The customer's own choice, so nobody else reads it.
         request = self.context.get("request")
-        if request is None or not wrote(request.user, review):
-            return None
-        return review.notify_on_answer
+        if request is None or not wrote(request.user, instance):
+            data["notify_on_answer"] = None
+        return data
 
 
 class ProductReviewWriteSerializer(

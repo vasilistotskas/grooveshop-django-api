@@ -32,12 +32,12 @@ from product.alerts import request_guest_alert
 from product.catalogue import imports as catalogue_imports
 from product.catalogue import jobs as catalogue_jobs
 from product.emails import (
-    ACCOUNT_REVIEWS_PATH,
     ALERTS_GATE,
     LowStock,
     PendingReview,
     PriceDrop,
     alert_product_name,
+    answered_review_path,
     product_name_in,
 )
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
@@ -712,7 +712,7 @@ def send_review_answer_notice(review_id: int) -> dict:
             # No ``notification_type``: the storefront parses a closed list,
             # so a new one is added only once a storefront that takes it is
             # live (``api-contract/README.md``).
-            link=storefront_path(ACCOUNT_REVIEWS_PATH),
+            link=storefront_path(answered_review_path(review)),
             distinct_by=f"review_answered:{review.pk}",
             translations=_review_answered_texts(review.product),
         )

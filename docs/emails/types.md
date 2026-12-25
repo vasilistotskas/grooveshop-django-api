@@ -146,6 +146,7 @@ ops alert `ops.review_pending` is under Operational alerts below):
 |---|---|---|
 | `product.restock_alert` | a `ProductAlert` (restock) | **marketing**, `consent`; `FeatureGate("product_alerts")` |
 | `product.price_drop_alert` | a `PriceDrop` (the alert and the price reached) | **marketing**, `consent`; `FeatureGate("product_alerts")` |
+| `product.review_answered` | a `ProductReview` the store answered, once and only if its customer asked for it on the review ([`review-answers.md`](../review-answers.md)) | **marketing**, `consent`; `FeatureGate("product_reviews")` |
 | `product.alert_confirmation` | a guest's pending `ProductAlert` (its confirmation link) | customer, transactional (it answers the request just made); `FeatureGate("product_alerts")` |
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
 | `team.catalogue_file_ready` | a `CatalogueJob`, to the staff member who asked for it (`staff_member_email`; its templates are in `emails/team/`) | switchable, store staff |

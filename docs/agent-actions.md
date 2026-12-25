@@ -116,7 +116,7 @@ scope's own permission lies in its area.
 | `admin:builder:write` | `builder.change_builderdocument` | `builder` | A | none here: the gateway's builder tools (drafts and previews, never a publish) |
 | `admin:blog:write` | `blog.change_blogpost` | `blog` | B | the [blog actions](agent-actions-catalogue.md); editing a published post is B |
 | `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | products, categories and tags ([catalogue](agent-actions-catalogue.md)) |
-| `admin:reviews:write` | `product.change_productreview` | `product` | C | approving or rejecting a review ([catalogue](agent-actions-catalogue.md)); the ceiling is for a reply, which reaches the customer and has no action yet |
+| `admin:reviews:write` | `product.change_productreview` | `product` | C | approving or rejecting a review ([catalogue](agent-actions-catalogue.md)); the ceiling is for an answer to a review, which reaches the customer and has no action yet (`product.review_answers.answer_review` is the service it calls, [`review-answers.md`](review-answers.md)) |
 | `admin:orders:write` | `order.change_order` | `order` | C | an order's status and tracking, which email the customer ([catalogue](agent-actions-catalogue.md)) |
 | `admin:promotions:write` | `promotion.change_promotion` | `promotion` | B | promotions ([catalogue](agent-actions-catalogue.md)) |
 

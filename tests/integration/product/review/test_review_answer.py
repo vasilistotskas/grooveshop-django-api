@@ -20,10 +20,12 @@ from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.request import Request
+from rest_framework.test import APIClient, APIRequestFactory
 from simple_history.utils import get_history_model_for_model
 
 from agent.actions.reviews import review_to_read
+from agent.staff_views import StaffAgentReviewsView
 from core.cache.invalidation import surfaces_invalidated_by
 from emails import optout
 from emails.models import EmailOptOut
@@ -295,6 +297,23 @@ class TestReading:
         assert account.json()["results"][0]["answer"]["text"] == TEXT
         assert one.json()["answer"]["text"] == TEXT
 
+    def test_the_ai_apps_list_tells_which_are_answered(
+        self, staff, review, product
+    ):
+        other = _review(UserAccountFactory(num_addresses=0), product)
+        _answer(staff, review)
+        view = StaffAgentReviewsView()
+
+        rows = {
+            row["id"]: row
+            for row in view.get(Request(APIRequestFactory().get("/"))).data
+        }
+
+        assert rows[review.pk]["answer"] == TEXT
+        assert rows[review.pk]["answered_at"] is not None
+        assert rows[other.pk]["answer"] == ""
+        assert rows[other.pk]["answered_at"] is None
+
     def test_the_approval_of_an_ai_proposal_shows_it(self, staff, review):
         assert len(review_to_read({"review": review})) == 2
         _answer(staff, review)
@@ -397,6 +416,16 @@ class TestTellingTheCustomer:
             "en": "The store answered your review",
         }
         assert ProductReview.objects.get().answer_notified_at is not None
+
+    def test_the_link_opens_with_the_account_page_off(self, staff, asked):
+        with patch(
+            "product.emails.tenant_features.feature_on",
+            side_effect=lambda name: name != "account_reviews",
+        ):
+            _answer(staff, asked)
+        path = f"{asked.product.storefront_path}#reviews"
+        assert Notification.objects.get().link == path
+        assert path in mail.outbox[0].body
 
     def test_not_when_they_did_not_ask(self, staff, review):
         _answer(staff, review)
@@ -514,7 +543,7 @@ class TestTheAdmin:
         page = staff_client.get(change).content.decode()
         # The answer itself, and its first history row.
         assert page.count(TEXT) == 2
-        assert "<strong>Written</strong>" in page
+        assert "<strong>Created</strong>" in page
 
         remove = self._url("remove_answer", review)
         assert staff_client.get(remove).status_code == 200

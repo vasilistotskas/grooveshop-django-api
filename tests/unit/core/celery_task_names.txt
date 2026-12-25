@@ -142,6 +142,7 @@ product.tasks.send_price_drop_notifications
 product.tasks.send_product_alert_confirmation
 product.tasks.send_product_alert_price_drop
 product.tasks.send_product_alert_restock
+product.tasks.send_review_answer_notice
 product.tasks.send_review_pending_alert
 product.tasks.sync_price_records
 promotion.tasks.reindex_offer_products_task

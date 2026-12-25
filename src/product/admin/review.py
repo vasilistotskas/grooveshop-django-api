@@ -45,7 +45,7 @@ from user.models.account import UserAccount
 
 #: What a history row of the answer says happened, by simple-history's type.
 ANSWER_CHANGES: dict[str, StrOrPromise] = {
-    "+": _("Written"),
+    "+": _("Created"),
     "~": _("Edited"),
     "-": _("Removed"),
 }

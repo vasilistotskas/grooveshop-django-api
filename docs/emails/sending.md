@@ -121,9 +121,9 @@ light scheme and once for the dark one. A banner's gradient is dark enough for
 its white text from end to end and has its first colour as `background-color`
 before it, since Outlook draws no gradient
 (`tests/integration/core/email/test_email_theme.py` holds every template to it).
-The
-store's sign-in pages and the staff connect pages wear the same colours and the
-same button text (`src/admin/templatetags/store_brand.py`).
+The store's sign-in pages and the staff connect pages wear the same colours, the
+same button text and the footer link's colours on their own links
+(`src/admin/templatetags/store_brand.py`).
 
 The platform palette (`_DEFAULT_EMAIL_THEME`) is used when
 

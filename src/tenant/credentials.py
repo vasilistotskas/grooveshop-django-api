@@ -282,7 +282,9 @@ def tenant_email_theme() -> dict[str, str]:
     one that white reads on keeps white. A hover the text does not read on
     is moved until it does (``hover_of``). The footer's link is the primary
     colour as text, moved until it reads on the footer (``link``, and
-    ``link_on_dark`` for a reader in the dark scheme).
+    ``link_on_dark`` for a reader in the dark scheme). The sign-in pages'
+    links wear both: their light grounds are the footer's or lighter, their
+    dark ones darker.
 
     The scale holds hex, never a Tailwind colour NAME ("blue", "zinc"),
     so it can go into email CSS without a name→hex table.

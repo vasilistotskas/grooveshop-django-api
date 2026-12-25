@@ -4,7 +4,7 @@ audience: staff
 feature: null
 el:
   title: Τα κείμενα στα email διαβάζονται με κάθε χρώμα
-  body: Τα κουμπιά, το όνομα του καταστήματος και ο σύνδεσμος στο τέλος των email, και τα κουμπιά στις σελίδες σύνδεσης, έχουν πια κείμενο που διαβάζεται με το χρώμα σας. Διαβάζονται καλύτερα και οι τίτλοι πάνω σε χρωματιστό φόντο, και στο Outlook.
+  body: Τα κουμπιά, το όνομα του καταστήματος και ο σύνδεσμος στο τέλος των email, και τα κουμπιά και οι σύνδεσμοι στις σελίδες σύνδεσης, έχουν πια κείμενο που διαβάζεται με το χρώμα σας. Διαβάζονται καλύτερα και οι τίτλοι πάνω σε χρωματιστό φόντο, και στο Outlook.
 en:
   title: Text in emails can be read on any colour
-  body: Buttons, your store's name and the link at the end of emails, and the buttons on the sign-in pages, now have text that reads with your colour. Headings on a coloured background are easier to read too, in Outlook as well.
+  body: Buttons, your store's name and the link at the end of emails, and the buttons and links on the sign-in pages, now have text that reads with your colour. Headings on a coloured background are easier to read too, in Outlook as well.

@@ -117,7 +117,9 @@
 
 /* allauth's pages and the OAuth consent on a store's API host
    (core/templates/allauth/). The store's colour arrives as --brand and
-   --brand-dark on <html>, the text that reads on it as --on-brand; the page follows the visitor's colour scheme. */
+   --brand-dark on <html>, the text that reads on it as --on-brand, and the
+   colour as text on the page as --brand-text (--brand-text-dark in the dark
+   scheme); the page follows the visitor's colour scheme. */
 @layer components {
   .account-page {
     @apply min-h-screen bg-base-50 px-4 py-10 font-sans text-base-900 antialiased;
@@ -152,7 +154,7 @@
     @apply mb-4 text-sm leading-6 text-base-600;
   }
   .account-card a:not(.account-btn) {
-    color: var(--brand);
+    color: var(--brand-text);
     @apply font-medium underline-offset-2 hover:underline;
   }
   .account-card hr {
@@ -233,11 +235,11 @@
     @apply mx-auto mb-4 max-w-md text-center text-sm text-base-600;
   }
   .account-session a {
-    color: var(--brand);
+    color: var(--brand-text);
     @apply font-medium underline-offset-2 hover:underline;
   }
   .account-btn-link {
-    color: var(--brand);
+    color: var(--brand-text);
     @apply w-auto border-0 bg-transparent p-0 font-medium underline-offset-2 hover:underline;
   }
   .account-alert {
@@ -292,11 +294,10 @@
     .account-card ul.errorlist li {
       @apply text-red-400;
     }
-    /* A brand colour picked for a light page can be too dark to read on this one. */
     .account-card a:not(.account-btn),
     .account-btn-link,
     .account-session a {
-      color: color-mix(in srgb, var(--brand) 55%, white);
+      color: var(--brand-text-dark);
     }
   }
 }

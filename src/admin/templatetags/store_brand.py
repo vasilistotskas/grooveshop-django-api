@@ -35,5 +35,7 @@ def store_brand(context: template.Context) -> dict[str, Any]:
         "primary": theme["primary"],
         "primary_dark": theme["primary_dark"],
         "on_primary": theme["on_primary"],
+        "link": theme["link"],
+        "link_on_dark": theme["link_on_dark"],
         "home_url": get_tenant_frontend_url("", language=get_language()),
     }

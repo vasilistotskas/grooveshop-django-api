@@ -10,15 +10,18 @@ shopper read that Claude "wants to access your Webside account".
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
 from unittest import mock
 
 import pytest
 from allauth.account.models import EmailAddress
+from django.conf import settings
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.utils import translation
 
+from builder import contrast
 from tenant.credentials import _DEFAULT_EMAIL_THEME
 from user.factories.account import UserAccountFactory
 
@@ -99,6 +102,34 @@ class TestSignInPage:
         html = client.get("/accounts/login/").content.decode()
         assert "--on-brand: #171717" in html
 
+    @pytest.mark.parametrize(
+        ("brand", "light", "dark"),
+        [
+            ("#2563eb", "#2563eb", "#5e8cf0"),
+            ("#7f8a6c", "#666e56", "#99a189"),
+            ("#facc15", "#8a700c", "#facc15"),
+        ],
+    )
+    def test_a_link_reads_in_both_schemes(
+        self, client, bind_tenant, brand, light, dark
+    ):
+        bind_tenant(_store())
+        with mock.patch(
+            "tenant.credentials._branded_primary", return_value=(brand, brand)
+        ):
+            html = client.get("/accounts/login/").content.decode()
+
+        assert f"--brand-text: {light}; --brand-text-dark: {dark}" in html
+        # The card and the page (tailwind/input.css: white and base-50,
+        # base-900 and base-950).
+        grounds = {light: ("#ffffff", "#f9fafb"), dark: ("#101828", "#030712")}
+        assert [
+            (text, ground)
+            for text, under in grounds.items()
+            for ground in under
+            if not contrast.reads(text, ground)
+        ] == []
+
     @UNBRANDED
     def test_shows_the_store_logo(self, _primary, client, bind_tenant):
         bind_tenant(
@@ -110,6 +141,24 @@ class TestSignInPage:
         html = client.get("/accounts/login/").content.decode()
         assert 'src="https://cdn.example/light.svg"' in html
         assert 'srcset="https://cdn.example/dark.svg"' in html
+
+
+def test_the_committed_stylesheet_knows_the_pages_colours():
+    """``css/styles.css`` is built from ``tailwind/input.css`` (``npm run
+    build``). The image builds its own, a developer's server serves the
+    committed one: forgotten, its pages keep the colours of the last build."""
+    colours = re.compile(r"var\((--(?:on-)?brand[a-z-]*)\)")
+    source = (settings.BASE_DIR / "tailwind/input.css").read_text("utf-8")
+    built = (settings.SRC_DIR / "static/css/styles.css").read_text("utf-8")
+
+    assert set(colours.findall(built)) == {
+        "--brand",
+        "--brand-dark",
+        "--on-brand",
+        "--brand-text",
+        "--brand-text-dark",
+    }
+    assert set(colours.findall(built)) == set(colours.findall(source))
 
 
 class TestConsentNamesTheStore:

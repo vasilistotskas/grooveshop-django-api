@@ -35,6 +35,7 @@ from giftcard.enum import (
     GiftCardWithdrawalStatus,
 )
 from giftcard.managers import GiftCardManager
+from order.enum.dispute import DisputeReading
 from order.enum.withdrawal import OrderWithdrawalRefundedBy
 from tenant.staff_actors import StaffActor
 
@@ -105,18 +106,10 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         default="",
         db_default="",
     )
-    # The provider's id of the dispute staff were last told about, so a
-    # redelivered event (or a second status of the same dispute) mails once.
-    dispute_id = models.CharField(
-        _("Dispute ID"),
-        max_length=255,
-        blank=True,
-        default="",
-        db_default="",
-    )
-    # A refund that fails while the dispute is open, or after it was lost, is
-    # not paid again: the buyer's bank pays them (``docs/order/withdrawal.md``
-    # §7.6). Lost is final.
+    # Where its disputes stand together (``giftcard.disputes``, the only
+    # writer): lost once one is, which is final, else open while one is. A
+    # refund that fails while it is open or lost is not paid again: the
+    # buyer's bank pays them (``docs/order/withdrawal.md`` §7.6).
     dispute_status = models.CharField(
         _("Payment dispute"),
         max_length=10,
@@ -125,6 +118,11 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         default="",
         db_default="",
         editable=False,
+    )
+    # Since when the cards are, or last were, on hold: a win gives them that
+    # time back.
+    disputed_at = models.DateTimeField(
+        _("Disputed since"), null=True, blank=True, editable=False
     )
     # Once the payment is reversed: the value spent from the card(s) and not
     # returned, plus what staff paid the buyer. Money the merchant lost that
@@ -167,6 +165,7 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         editable=False,
     )
     gift_cards: RelatedManager[GiftCard]
+    disputes: RelatedManager[GiftCardDispute]
     withdrawals: RelatedManager[GiftCardWithdrawal]
 
     # No index: nothing looks purchases up by it, and a version is never
@@ -287,6 +286,36 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
     delivered_at = models.DateTimeField(
         _("Delivered At"), null=True, blank=True
     )
+    # The last attempt to email the card: the uuid of its ``EmailLog`` row,
+    # by which a later report of a bounce finds the card
+    # (``giftcard.delivery``). No index: a bounce is rare and the table small.
+    delivery_ref = models.UUIDField(
+        _("Last delivery attempt"), null=True, blank=True, editable=False
+    )
+    delivery_refused_at = models.DateTimeField(
+        _("Last attempt failed at"), null=True, blank=True, editable=False
+    )
+    delivery_refusals = models.SmallIntegerField(
+        _("Refused delivery attempts"),
+        default=0,
+        db_default=0,
+        editable=False,
+        help_text=_(
+            "How many times in a row the recipient's address refused the "
+            "card's email. After a few it is not sent again until you "
+            "correct the address or resend it."
+        ),
+    )
+    delivery_failures = models.SmallIntegerField(
+        _("Delivery attempts the email provider failed"),
+        default=0,
+        db_default=0,
+        editable=False,
+        help_text=_(
+            "How many times in a row the email provider took the card's "
+            "email and could not send it. It is tried again every day."
+        ),
+    )
     expiry_reminder_sent_at = models.DateTimeField(
         _("Expiry Reminder Sent At"),
         null=True,
@@ -360,14 +389,36 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
 
     @property
     def is_expired(self) -> bool:
-        return bool(self.expires_at and self.expires_at <= timezone.now())
+        """Whether its validity ran out. The time on hold does not count
+        (``giftcard.disputes``), so a held card is judged as of the moment it
+        was put on hold."""
+        if self.expires_at is None:
+            return False
+        moment = timezone.now()
+        if self.purchase is not None and self.is_on_hold:
+            moment = self.purchase.disputed_at or moment
+        return self.expires_at <= moment
 
     @property
     def is_redeemable(self) -> bool:
         return self.redeems(self.balance)
 
+    @property
+    def is_on_hold(self) -> bool:
+        """A dispute of the payment that bought the card is open, so nothing
+        is taken from it: if it is lost, what was spent is the store's
+        loss."""
+        return (
+            self.purchase is not None
+            and self.purchase.dispute_status == GiftCardDisputeStatus.OPEN
+        )
+
     def redeems(self, balance: Money) -> bool:
         """Whether the card can pay from *balance*."""
+        return self.has_value(balance) and not self.is_on_hold
+
+    def has_value(self, balance: Money) -> bool:
+        """Whether *balance* is there to pay with, on hold or not."""
         return (
             self.status == GiftCardStatus.ACTIVE
             and not self.is_expired
@@ -613,6 +664,81 @@ class GiftCardWithdrawal(TimeStampMixinModel, UUIDModel):
             "id": self.pk,
             "purchase": self.purchase_id,
         }
+
+
+class GiftCardDispute(TimeStampMixinModel):
+    """One dispute of a purchase's payment, written by ``giftcard.disputes``
+    alone. A payment can have several at once (Stripe), and their reports
+    arrive in any order, so each keeps its own standing."""
+
+    id = models.BigAutoField(primary_key=True)
+    purchase = models.ForeignKey(
+        GiftCardPurchase,
+        related_name="disputes",
+        on_delete=models.PROTECT,
+        verbose_name=_("Purchase"),
+    )
+    dispute_id = models.CharField(
+        _("Dispute ID"),
+        max_length=255,
+        help_text=_(
+            "The payment provider's id of the dispute; for Viva, which "
+            "numbers none, the id of the disputed payment."
+        ),
+    )
+    status = models.CharField(
+        _("Status"),
+        max_length=10,
+        choices=GiftCardDisputeStatus.choices,
+    )
+    opened_at = models.DateTimeField(
+        _("Opened"),
+        null=True,
+        blank=True,
+        help_text=_("Empty when only its end was reported."),
+    )
+    closed_at = models.DateTimeField(_("Closed"), null=True, blank=True)
+    closed_by_id = models.BigIntegerField(
+        _("Closed by"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "Staff member who recorded how it ended; empty when the provider "
+            "reported it. Id of a platform staff account (public schema), not "
+            "a store user. Read it through the matching accessor."
+        ),
+    )
+    closed_by = StaffActor()
+    close_reason = models.CharField(
+        _("Reason"), max_length=255, blank=True, default="", db_default=""
+    )
+    provider_said = models.CharField(
+        _("Provider's own state"),
+        max_length=10,
+        choices=DisputeReading.choices,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "What the provider last said of it, once staff had closed it."
+        ),
+    )
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Payment dispute")
+        verbose_name_plural = _("Payment disputes")
+        ordering = ["-created_at", "-id"]
+        db_table = "giftcard_dispute"
+        indexes = [*TimeStampMixinModel.Meta.indexes]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["purchase", "dispute_id"],
+                name="giftcard_dispute_once",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.dispute_id
 
 
 class GiftCardPause(FeaturePauseModel):

@@ -1,17 +1,25 @@
 import logging
+import smtplib
 from datetime import timedelta
 
+import requests
 from django.db import connection
 from django.utils import timezone
 
 from core import celery_app
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
-from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_ERRORS
+from core.retry import (
+    MAIL_TRANSIENT_ERRORS,
+    TRANSIENT_ERRORS,
+    is_recipient_refused,
+    is_unprocessable,
+)
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
-from giftcard import receipt_documents
-from giftcard.emails import GiftCardWithdrawalAlert
+from emails.status import Status
+from giftcard import delivery, receipt_documents
+from giftcard.emails import GiftCardNotDelivered, GiftCardWithdrawalAlert
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
 from giftcard.services import GiftCardService
@@ -30,7 +38,8 @@ logger = logging.getLogger(__name__)
     retry_jitter=True,
 )
 def deliver_gift_card_email(self, gift_card_id: int) -> dict:
-    """Email the gift card to its recipient, once: ``delivered_at``.
+    """Email the gift card to its recipient, once: ``delivered_at``. An
+    address that refuses it is counted (``giftcard.delivery``).
 
     The purchase, the admin's resend, the daily sweep and every copy of one
     of their tasks (a retry, a message delivered again, the sweep's copy of
@@ -62,12 +71,29 @@ def _deliver(gift_card_id: int) -> dict:
     if not GiftCard.objects.mailable().filter(pk=card.pk).exists():
         return {"status": "skipped", "reason": "not_mailable"}
 
-    deliveries = send_email("giftcard.delivery", card)
+    ref = delivery.begin(card)
+    if ref is None:
+        return {"status": "skipped", "reason": "already_refused"}
+    try:
+        deliveries = send_email("giftcard.delivery", card, ref=ref)
+    except smtplib.SMTPRecipientsRefused as error:
+        if not is_recipient_refused(error):
+            raise
+        delivery.record_refusal(ref, delivery.Refusal.REFUSED)
+        return {"status": "skipped", "reason": "refused"}
+    except requests.HTTPError as error:
+        if not is_unprocessable(error):
+            raise
+        delivery.record_refusal(ref, delivery.Refusal.REJECTED)
+        return {"status": "skipped", "reason": "rejected"}
     if not was_sent(deliveries):
-        return {"status": "skipped", "reason": deliveries[0].status}
+        status = deliveries[0].status
+        if status is Status.SKIPPED_SUPPRESSED:
+            delivery.record_refusal(ref, delivery.Refusal.SUPPRESSED)
+        return {"status": "skipped", "reason": status}
 
-    card.delivered_at = timezone.now()
-    card.save(update_fields=["delivered_at"])
+    if not delivery.mark_delivered(ref):
+        return {"status": "skipped", "reason": "refused"}
     logger.info("Delivered gift card %s", card.pk)
     return {"status": "success", "gift_card_id": card.id}
 
@@ -84,7 +110,8 @@ def deliver_scheduled_gift_cards(self) -> dict:
     """Daily sweep: send every card its recipient should have by now
     (``GiftCardQuerySet.due_for_delivery``): the delivery date arrived, or
     an earlier attempt sent nothing (gift cards were off, the mail failed,
-    its task was lost).
+    its task was lost). An address that keeps refusing it is left alone after
+    a few attempts, and staff are told (``giftcard.delivery``).
 
     Paused while gift cards are off: the recipient could not redeem the
     card, so it goes out on the first sweep after they are back on.
@@ -253,6 +280,35 @@ def credit_refund_to_gift_cards(self, order_id: int) -> dict:
 
     credited = GiftCardService.credit_refund(order)
     return {"status": "success", "credited": str(credited)}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_gift_card_not_delivered_email(
+    self, gift_card_id: int, refusal: str
+) -> bool:
+    """Tell the store's staff that a card's email does not arrive. Nothing to
+    tell once they corrected the address or sent the card again."""
+    card = (
+        GiftCard.objects.select_related("purchase")
+        .filter(pk=gift_card_id, delivery_refused_at__isnull=False)
+        .exclude(recipient_email="")
+        .first()
+    )
+    if card is None:
+        return False
+    return was_sent(
+        send_email(
+            "team.giftcard_not_delivered",
+            GiftCardNotDelivered(card, delivery.Refusal(refusal)),
+        )
+    )
 
 
 def _withdrawal(withdrawal_id: int) -> GiftCardWithdrawal | None:

@@ -17,6 +17,7 @@ from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 from djstripe.models import PaymentIntent, Refund
 
+from order.enum.dispute import DisputeReading
 from order.enum.payment_standing import PaymentStanding
 from order.enum.status import PaymentStatus
 from order.exceptions import (
@@ -761,6 +762,33 @@ class StripePaymentProvider(PaymentProvider):
             )
             return None
         return found
+
+    #: Every other status of a Stripe dispute has closed without taking the
+    #: money (``won``, ``warning_closed``, ``prevented``).
+    _DISPUTE_READINGS: ClassVar[dict[str, DisputeReading]] = {
+        "lost": DisputeReading.LOST,
+        "needs_response": DisputeReading.OPEN,
+        "under_review": DisputeReading.OPEN,
+        "warning_needs_response": DisputeReading.OPEN,
+        "warning_under_review": DisputeReading.OPEN,
+    }
+
+    def read_disputes(self, payment_id: str) -> dict[str, DisputeReading]:
+        try:
+            return {
+                dispute.id: self._DISPUTE_READINGS.get(
+                    dispute.status, DisputeReading.WON
+                )
+                for dispute in self._client(payment_id)
+                .v1.disputes.list({"payment_intent": payment_id, "limit": 100})
+                .auto_paging_iter()
+            }
+        except stripe.StripeError as e:
+            logger.warning(
+                "The disputes of Stripe payment %s could not be read",
+                payment_id,
+            )
+            raise PaymentStatusUnavailableError(payment_id) from e
 
     def refunded_total(
         self, payment_intent_id: str, *, since: datetime | None

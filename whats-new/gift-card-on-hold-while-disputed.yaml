@@ -1,0 +1,10 @@
+kind: improved
+area: customers
+audience: staff
+feature: gift_cards
+el:
+  title: Η δωροκάρτα μπαίνει σε αναμονή όσο η πληρωμή της αμφισβητείται
+  body: Όσο η πληρωμή μιας δωροκάρτας είναι σε αμφισβήτηση, η κάρτα δεν μπορεί να χρησιμοποιηθεί και ο πελάτης βλέπει τον λόγο. Αν την κερδίσετε, λειτουργεί ξανά χωρίς να χάσει χρόνο ισχύος. Το email για την αμφισβήτηση γράφει πόσα είχαν ήδη ξοδευτεί.
+en:
+  title: A gift card is on hold while its payment is disputed
+  body: While the payment that bought a gift card is in dispute, the card cannot be used and the shopper sees why. If you win, it works again and loses no validity. The dispute email says how much had already been spent.

@@ -190,6 +190,87 @@ def ratio(foreground: str, background: str) -> float:
     return (lighter + 0.05) / (darker + 0.05)
 
 
+#: WCAG 2.x's least contrast of normal-size text (SC 1.4.3, level AA).
+AA_TEXT_CONTRAST = 4.5
+#: The least contrast between a button at rest and under the pointer that
+#: still shows as a change.
+VISIBLE_HOVER_CONTRAST = 1.1
+
+WHITE = "#ffffff"
+#: The platform's near-black, taken before pure black wherever it reads.
+INK = "#171717"
+BLACK = "#000000"
+
+
+def reads(text: str, fill: str) -> bool:
+    return ratio(text, fill) >= AA_TEXT_CONTRAST
+
+
+def text_on(fill: str, own: str = WHITE) -> str:
+    """The text on a solid *fill*: the design's *own* wherever it reads at
+    4.5:1, else white, ink or black, the first that does. One always does:
+    white fails only on a fill light enough for black.
+
+    The storefront's rule for its own buttons (``actionPair`` in
+    ``shared/theme/compile.ts``, ``readableTextOn`` in
+    ``shared/utils/contrast.ts``).
+    """
+    return next((c for c in (own, WHITE, INK) if reads(c, fill)), BLACK)
+
+
+def _mix(color: str, toward: str, percent: int) -> str:
+    """*color* moved *percent* of the way to *toward* in sRGB:
+    ``mixToward`` of the storefront's ``shared/theme/compile.ts``."""
+    return "#" + "".join(
+        # Half up, as JavaScript's Math.round.
+        f"{math.floor(a * (100 - percent) / 100 + b * percent / 100 + 0.5):02x}"
+        for a, b in (
+            (int(color[i : i + 2], 16), int(toward[i : i + 2], 16))
+            for i in (1, 3, 5)
+        )
+    )
+
+
+def hover_of(fill: str, label: str, own: str) -> str:
+    """A solid *fill* with *label* on it, under the pointer: the design's
+    *own* hover where the label still reads on it and the change shows.
+
+    Else the fill moves away from its label, by 15% or as much more as
+    shows, or 15% toward it when it has no room left that way (near-black
+    under white text). ``hoverOf`` of the storefront's
+    ``shared/theme/compile.ts``.
+    """
+
+    def shows(hovered: str) -> bool:
+        return ratio(fill, hovered) >= VISIBLE_HOVER_CONTRAST
+
+    if shows(own) and reads(label, own):
+        return own
+    away, toward = (BLACK, WHITE) if luminance(label) > 0.5 else (WHITE, BLACK)
+    for percent in range(15, 51):
+        if shows(further := _mix(fill, away, percent)):
+            return further
+    return _mix(fill, toward, 15)
+
+
+def as_text(color: str, ground: str) -> str:
+    """*color* as text on *ground*: itself where it reads at 4.5:1, else
+    moved away from the ground, by a fifth or as much more as it takes to
+    read. The storefront's ``accentHeadingOn`` (``shared/theme/compile.ts``)
+    moves every accent so; here one that reads keeps its look."""
+    if reads(color, ground):
+        return color
+    toward = BLACK if luminance(ground) > 0.5 else WHITE
+    return next(
+        (
+            moved
+            for percent in range(20, 100)
+            if reads(moved := _mix(color, toward, percent), ground)
+        ),
+        toward,
+    )
+
+
 # sRGB <-> OKLab as CSS Color 4 defines them, with the matrices of its sample
 # code (https://drafts.csswg.org/css-color-4/conversions.js): the storefront's
 # ``shared/utils/oklch.ts``, number for number, so both mix to the same byte.

@@ -532,6 +532,10 @@ msgid "%(days)sd"
 msgstr "%(days)sημ"
 
 #, python-format
+msgid "%(dispute)s, your payment provider says: %(state)s"
+msgstr "%(dispute)s, ο πάροχος πληρωμών λέει: %(state)s"
+
+#, python-format
 msgid "%(done)s of %(total)s products"
 msgstr "%(done)s από %(total)s προϊόντα"
 
@@ -925,6 +929,10 @@ msgstr "Το στοιχείο %(type)s χρειάζεται μια λειτου�
 #, python-format
 msgid "%(type)s needs a feature this platform does not have."
 msgstr "Το στοιχείο %(type)s χρειάζεται μια λειτουργία που δεν υπάρχει στην πλατφόρμα."
+
+#, python-format
+msgid "%(used)s was already spent from the card. If you lose the dispute, that money is lost."
+msgstr "Έχουν ήδη ξοδευτεί %(used)s από την κάρτα. Αν χάσετε την αμφισβήτηση, αυτά τα χρήματα χάνονται."
 
 #, python-format
 msgid "%(user)s received a %(points)d loyalty points adjustment."
@@ -2162,6 +2170,9 @@ msgstr "Μετά"
 
 msgid "After this a waiting proposal can no longer be applied."
 msgstr "Μετά από αυτό, μια πρόταση που περιμένει δεν μπορεί πλέον να εφαρμοστεί."
+
+msgid "Against the store: the card is voided for good"
+msgstr "Εις βάρος του καταστήματος: η κάρτα ακυρώνεται οριστικά"
 
 msgid "Agent API"
 msgstr "Agent API"
@@ -4350,6 +4361,9 @@ msgstr "Κλωνοποιήθηκε το προϊόν #%(orig)s → πρόχει�
 msgid "Close"
 msgstr "Κλείσιμο"
 
+msgid "Close the dispute"
+msgstr "Κλείσιμο αμφισβήτησης"
+
 msgid "Close the voucher check"
 msgstr "Κλείσιμο του ελέγχου voucher"
 
@@ -4363,8 +4377,14 @@ msgstr "Μοιάζει με «%(near)s». Είναι το ίδιο;"
 msgid "Closed"
 msgstr "Κλειστή"
 
+msgid "Closed by"
+msgstr "Έκλεισε από"
+
 msgid "Closed unpaid at"
 msgstr "Έκλεισε απλήρωτη στις"
+
+msgid "Closed without a loss"
+msgstr "Έκλεισε χωρίς απώλεια"
 
 msgid "CloudEvents 'id' field — idempotency key"
 msgstr "Πεδίο 'id' του CloudEvents — κλειδί ιδεμποτεντίας"
@@ -4783,6 +4803,9 @@ msgstr "Κόστος πωληθέντων"
 
 msgid "Cost price"
 msgstr "Τιμή κόστους"
+
+msgid "Could not be read"
+msgstr "Δεν ήταν δυνατή η ανάγνωση"
 
 #, python-format
 msgid "Could not print voucher %(voucher)s (order #%(order)s): %(error)s"
@@ -5427,6 +5450,9 @@ msgstr "Διεύθυνση παράδοσης"
 msgid "Delivery attempted"
 msgstr "Απόπειρα παράδοσης"
 
+msgid "Delivery attempts the email provider failed"
+msgstr "Προσπάθειες παράδοσης που απέτυχαν στον πάροχο email"
+
 msgid "Delivery costs"
 msgstr "Κόστος αποστολής"
 
@@ -5647,6 +5673,9 @@ msgstr "Χαμένη αμφισβήτηση"
 
 msgid "Dispute opened"
 msgstr "Ανοιχτή αμφισβήτηση"
+
+msgid "Disputed since"
+msgstr "Σε αμφισβήτηση από"
 
 msgid "Distance from the supplied address in kilometres"
 msgstr "Απόσταση από τη δεδομένη διεύθυνση σε χιλιόμετρα"
@@ -6028,6 +6057,9 @@ msgstr "Κενό σημαίνει άγνωστο, ποτέ όχι."
 
 msgid "Empty when no HTTP response arrived."
 msgstr "Κενό όταν δεν ήρθε απάντηση HTTP."
+
+msgid "Empty when only its end was reported."
+msgstr "Κενό όταν αναφέρθηκε μόνο το τέλος της."
 
 msgid "Empty while this is the current price."
 msgstr "Κενό όσο αυτή είναι η τρέχουσα τιμή."
@@ -8378,6 +8410,10 @@ msgid "Gift card %(code)s is not redeemable (inactive, expired or empty)."
 msgstr "Η δωροκάρτα %(code)s δεν είναι εξαργυρώσιμη (ανενεργή, ληγμένη ή χωρίς υπόλοιπο)."
 
 #, python-format
+msgid "Gift card %(code)s is on hold: the payment that bought it is disputed with the bank. It can be used again if the dispute closes in the store's favour."
+msgstr "Η δωροκάρτα %(code)s είναι σε αναμονή: η πληρωμή με την οποία αγοράστηκε αμφισβητείται στην τράπεζα. Θα μπορεί να χρησιμοποιηθεί ξανά αν η αμφισβήτηση κλείσει υπέρ του καταστήματος."
+
+#, python-format
 msgid "Gift card amount must be between %(min)s and %(max)s EUR."
 msgstr "Το ποσό της δωροκάρτας πρέπει να είναι μεταξύ %(min)s και %(max)s EUR."
 
@@ -8405,8 +8441,14 @@ msgstr "Στοιχεία δωροκάρτας"
 msgid "Gift card dispute closed: pay the buyer"
 msgstr "Η αμφισβήτηση για τη δωροκάρτα έκλεισε: πληρώστε τον αγοραστή"
 
+msgid "Gift card dispute won after all"
+msgstr "Η αμφισβήτηση της δωροκάρτας τελικά κερδήθηκε"
+
 msgid "Gift card expiry reminder"
 msgstr "Υπενθύμιση λήξης δωροκάρτας"
+
+msgid "Gift card not delivered"
+msgstr "Η δωροκάρτα δεν παραδόθηκε"
 
 msgid "Gift card payment disputed"
 msgstr "Αμφισβήτηση πληρωμής δωροκάρτας"
@@ -8918,6 +8960,9 @@ msgstr "Πόσο απέχει αυτό το καλάθι από τα δωρεά�
 msgid "How hard the post is to follow: 1 easy, 2 medium, 3 advanced."
 msgstr "Πόσο δύσκολο είναι το άρθρο: 1 εύκολο, 2 μέτριο, 3 προχωρημένο."
 
+msgid "How it ended"
+msgstr "Πώς έκλεισε"
+
 msgid "How it was paid back"
 msgstr "Πώς επιστράφηκαν τα χρήματα"
 
@@ -8935,6 +8980,12 @@ msgstr "Πόσες γραμμές να επιστραφούν."
 
 msgid "How many rows to skip, to read the next page."
 msgstr "Πόσες γραμμές να παραλειφθούν, για την επόμενη σελίδα."
+
+msgid "How many times in a row the email provider took the card's email and could not send it. It is tried again every day."
+msgstr "Πόσες συνεχόμενες φορές ο πάροχος email δέχτηκε το email της κάρτας και δεν μπόρεσε να το στείλει. Δοκιμάζεται ξανά κάθε μέρα."
+
+msgid "How many times in a row the recipient's address refused the card's email. After a few it is not sent again until you correct the address or resend it."
+msgstr "Πόσες συνεχόμενες φορές η διεύθυνση του παραλήπτη αρνήθηκε το email της κάρτας. Μετά από λίγες δεν στέλνεται ξανά, μέχρι να διορθώσετε τη διεύθυνση ή να το στείλετε πάλι."
 
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "Πόσες φορές χάθηκε η απάντηση και στο ένα αίτημα που στάλθηκε πρώτο. Κάθε φορά διπλασιάζεται η αναμονή πριν ελεγχθεί ξανά η ACS."
@@ -9134,6 +9185,9 @@ msgstr "Αν κάτι δεν είναι όπως θα έπρεπε, επικοι
 msgid "If the address belongs to a staff account that can sign in here, a link to choose a new password is on its way. It works once and expires soon."
 msgstr "Αν η διεύθυνση ανήκει σε λογαριασμό προσωπικού που μπορεί να συνδεθεί εδώ, σας στέλνουμε σύνδεσμο για να επιλέξετε νέο κωδικό πρόσβασης. Λειτουργεί μία φορά και λήγει σύντομα."
 
+msgid "If the address is right, contact support."
+msgstr "Αν η διεύθυνση είναι σωστή, επικοινωνήστε με την υποστήριξη."
+
 msgid "If the button doesn't work, copy and paste this link into your browser:"
 msgstr "Αν το κουμπί δεν λειτουργεί, αντιγράψτε και επικολλήστε αυτόν τον σύνδεσμο στο πρόγραμμα περιήγησής σας:"
 
@@ -9301,6 +9355,9 @@ msgstr "Τις τελευταίες 30 ημέρες"
 
 msgid "In the last 7 days"
 msgstr "Τις τελευταίες 7 ημέρες"
+
+msgid "In the store's favour: the card can be used again"
+msgstr "Υπέρ του καταστήματος: η κάρτα μπορεί να χρησιμοποιηθεί ξανά"
 
 #, python-format
 msgid "In the store's new languages %(count)d redirect sends visitors round in a loop: %(redirects)s. Change it or switch it off in the store's admin, under Content, Redirects."
@@ -9658,6 +9715,10 @@ msgid "It stays hidden while a category above it is hidden."
 msgstr "Μένει κρυφή όσο είναι κρυφή μια κατηγορία από πάνω της."
 
 #, python-format
+msgid "It was bought with gift card purchase number %(number)s."
+msgstr "Αγοράστηκε με την αγορά δωροκάρτας αριθμός %(number)s."
+
+#, python-format
 msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
 msgstr "Ήταν να σταλεί στις %(when)s και δεν την έλαβε κανείς. Λόγος: %(reason)s."
 
@@ -9712,6 +9773,9 @@ msgstr "Αποθηκεύεται στη δήλωση για την ομάδα σ
 
 msgid "Kept on the statement for your team. The customer is not emailed: tell them yourself."
 msgstr "Αποθηκεύεται στη δήλωση για την ομάδα σας. Δεν στέλνεται email στον πελάτη: ενημερώστε τον εσείς."
+
+msgid "Kept with the dispute, for your team."
+msgstr "Μένει στην αμφισβήτηση, για την ομάδα σας."
 
 msgid "Key"
 msgstr "Κλειδί"
@@ -9836,6 +9900,9 @@ msgstr "Τελευταία φορά στην ολοκλήρωση αγοράς"
 msgid "Last attempt at"
 msgstr "Τελευταία προσπάθεια"
 
+msgid "Last attempt failed at"
+msgstr "Η τελευταία προσπάθεια απέτυχε στις"
+
 msgid "Last campaign"
 msgstr "Τελευταία καμπάνια"
 
@@ -9844,6 +9911,9 @@ msgstr "Τελευταίο γεγονός μεταφορέα"
 
 msgid "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 msgstr "Τελευταία ημέρα (συμπεριλαμβανομένης) της τρέχουσας περιόδου — δοκιμαστικής ή πληρωμένης. Κενό σημαίνει ότι η περίοδος δεν λήγει ποτέ (παλαιές εγγραφές, η εγγραφή της πλατφόρμας). Η ημερήσια εργασία χρέωσης προειδοποιεί, ειδοποιεί και προαιρετικά αναστέλλει με βάση αυτή την ημερομηνία."
+
+msgid "Last delivery attempt"
+msgstr "Τελευταία προσπάθεια παράδοσης"
 
 msgid "Last error"
 msgstr "Τελευταίο σφάλμα"
@@ -11367,6 +11437,9 @@ msgstr "Χωρίς περιγραφή"
 msgid "No discounts applied"
 msgstr "Δεν εφαρμόστηκαν εκπτώσεις"
 
+msgid "No dispute"
+msgstr "Καμία αμφισβήτηση"
+
 msgid "No email matches."
 msgstr "Κανένα email δεν ταιριάζει."
 
@@ -11895,6 +11968,9 @@ msgstr "Σε προσφορά (>0%)"
 msgid "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
 msgstr "Σε παράδοση στη διεύθυνση που ισχύει για ολόκληρη τη χώρα, οι περιοχές της χώρας στις οποίες δεν φτάνει. Κενό σε κάθε άλλη γραμμή."
 
+msgid "On hold"
+msgstr "Σε αναμονή"
+
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "Στη λίστα παραλαβής %(no)s"
@@ -12052,6 +12128,9 @@ msgstr "Μόνο όταν η ACS γράφει τον παραλήπτη διαφ
 msgid "Only when the account above is reached through a manager account: the manager's 10-digit customer ID, without dashes."
 msgstr "Μόνο όταν ο λογαριασμός παραπάνω προσπελαύνεται μέσω λογαριασμού διαχειριστή: το 10ψήφιο αναγνωριστικό πελάτη του διαχειριστή, χωρίς παύλες."
 
+msgid "Only when the dispute has ended and this page still shows it open: normally your payment provider's report closes it by itself. Check its dashboard first. If the dispute is not over and you release the card, what is spent from it can be lost."
+msgstr "Μόνο όταν η αμφισβήτηση έχει τελειώσει και η σελίδα τη δείχνει ακόμη ανοιχτή: κανονικά την κλείνει μόνη της η ενημέρωση του παρόχου πληρωμών. Ελέγξτε πρώτα τον πίνακά του. Αν η αμφισβήτηση δεν έχει τελειώσει και αποδεσμεύσετε την κάρτα, ό,τι ξοδευτεί από αυτήν μπορεί να χαθεί."
+
 msgid "Only your team sees it."
 msgstr "Το βλέπει μόνο η ομάδα σας."
 
@@ -12125,6 +12204,9 @@ msgstr "Αναγνωριστικό pixel μετατροπών OpenAI / ChatGPT A
 
 msgid "OpenRouter"
 msgstr "OpenRouter"
+
+msgid "Opened"
+msgstr "Άνοιξε"
 
 msgid "Operating profit"
 msgstr "Λειτουργικό κέρδος"
@@ -13135,6 +13217,9 @@ msgstr "Η πληρωμή επιβεβαιώθηκε για την παραγγ�
 
 msgid "Payment dispute"
 msgstr "Αμφισβήτηση πληρωμής"
+
+msgid "Payment disputes"
+msgstr "Αμφισβητήσεις πληρωμής"
 
 msgid "Payment does not match its order"
 msgstr "Η πληρωμή δεν ταιριάζει με την παραγγελία"
@@ -14172,6 +14257,9 @@ msgstr "Αναγνωριστικό μηνύματος παρόχου"
 msgid "Provider reference"
 msgstr "Αναφορά παρόχου"
 
+msgid "Provider's own state"
+msgstr "Κατάσταση στον πάροχο"
+
 msgid "Provider-agnostic label download. Looks up the order's shipping provider and dispatches to the matching carrier adapter via the shipping registry — frontends can call the same endpoint regardless of which courier is fulfilling the order."
 msgstr "Λήψη ετικέτας ανεξάρτητη παρόχου. Αναζητά τον πάροχο αποστολής της παραγγελίας και τη διαβιβάζει στον αντίστοιχο προσαρμογέα μεταφορέα μέσω του μητρώου αποστολών — τα frontends μπορούν να καλούν το ίδιο endpoint ανεξάρτητα από τον courier που εκτελεί την παραγγελία."
 
@@ -14923,6 +15011,9 @@ msgstr "Επιστροφές χρημάτων"
 
 msgid "Refunds with an unknown outcome"
 msgstr "Επιστροφές με άγνωστο αποτέλεσμα"
+
+msgid "Refused delivery attempts"
+msgstr "Προσπάθειες παράδοσης που απορρίφθηκαν"
 
 msgid "Refused marketing email"
 msgstr "Email marketing που αρνήθηκε"
@@ -17012,6 +17103,9 @@ msgstr "Μέλος του προσωπικού που καταχώρισε το 
 msgid "Staff member who last changed the product from the admin. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Μέλος του προσωπικού που άλλαξε τελευταίο το προϊόν από το διαχειριστικό. Αναγνωριστικό λογαριασμού προσωπικού της πλατφόρμας (public schema), όχι χρήστη του καταστήματος."
 
+msgid "Staff member who recorded how it ended; empty when the provider reported it. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
+msgstr "Το μέλος του προσωπικού που κατέγραψε πώς έκλεισε· κενό όταν το ανέφερε ο πάροχος. Αναγνωριστικό λογαριασμού προσωπικού της πλατφόρμας (δημόσιο σχήμα), όχι χρήστη του καταστήματος. Διαβάζεται μέσω του αντίστοιχου accessor."
+
 msgid "Staff member who reviewed the company. Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 msgstr "Μέλος του προσωπικού που έλεγξε την εταιρεία. Αναγνωριστικό λογαριασμού προσωπικού της πλατφόρμας (public schema), όχι χρήστη του καταστήματος."
 
@@ -17794,6 +17888,9 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent, or that a refund of it failed."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι η πληρωμή μιας αγοράς δωροκάρτας αμφισβητήθηκε, ανατράπηκε αφού η κάρτα είχε ξοδευτεί εν μέρει, ή ότι μια επιστροφή της απέτυχε."
 
+msgid "Tells the store's staff that the recipient's address refuses a gift card's email, so that they correct it."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι η διεύθυνση του παραλήπτη αρνείται το email μιας δωροκάρτας, ώστε να τη διορθώσει."
+
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ποια προϊόντα έφτασαν στο όριο χαμηλού αποθέματος."
 
@@ -18101,6 +18198,9 @@ msgstr "Η διεύθυνση στην οποία ο επισκέπτης συμ
 msgid "The address has a '%' that is not part of a valid code."
 msgstr "Η διεύθυνση έχει ένα «%» που δεν ανήκει σε έγκυρο κωδικό."
 
+msgid "The address is blocked: an earlier email to it was refused."
+msgstr "Η διεύθυνση είναι μπλοκαρισμένη: προηγούμενο email προς αυτήν απορρίφθηκε."
+
 #, python-format
 msgid "The address is longer than %(limit)d characters."
 msgstr "Η διεύθυνση ξεπερνά τους %(limit)d χαρακτήρες."
@@ -18204,8 +18304,8 @@ msgstr "Η καμπάνια άλλαξε από τότε που ανοίξατε
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθεί για πληρωμή. Το υπόλοιπό της διατηρείται."
 
-msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
-msgstr "Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
+msgid "The card is on hold: it cannot be used to pay while the dispute is open. If you win, it works again. If you lose, it is voided."
+msgstr "Η κάρτα είναι σε αναμονή: δεν μπορεί να χρησιμοποιηθεί για πληρωμή όσο η αμφισβήτηση είναι ανοιχτή. Αν την κερδίσετε, λειτουργεί ξανά. Αν τη χάσετε, ακυρώνεται."
 
 msgid "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
 msgstr "Η κάρτα δεν στάλθηκε: είναι μπλοκαρισμένη, έχει λήξει ή είναι άδεια, δεν έχει email παραλήπτη ή η πληρωμή της αμφισβητείται."
@@ -18431,6 +18531,9 @@ msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και
 msgid "The dispute closed against you and the money was taken back. Nothing was left on the payment to record as a chargeback, so the payment ledger is unchanged. The order status and payment status have NOT been changed."
 msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και τα χρήματα αφαιρέθηκαν. Δεν είχε μείνει ποσό στην πληρωμή για να καταγραφεί ως chargeback, άρα το καθολικό πληρωμών δεν άλλαξε. Η κατάσταση της παραγγελίας και της πληρωμής ΔΕΝ άλλαξαν."
 
+msgid "The dispute is closed."
+msgstr "Η αμφισβήτηση έκλεισε."
+
 #, python-format
 msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way, unless you have already paid them."
 msgstr "Η αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) έκλεισε χωρίς να σας αφαιρεθούν τα χρήματα. Μια προηγούμενη επιστροφή %(sum)s απέτυχε και η κάρτα είχε ακυρωθεί, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο, εκτός αν τον έχετε ήδη πληρώσει."
@@ -18450,6 +18553,12 @@ msgstr "Το έγγραφο είναι μεγαλύτερο από %(limit)s KB.
 
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "Η αναθεώρηση του πρόχειρου που περιέχει η τρέχουσα δημοσίευση, κενή όταν δεν είναι γνωστή (μετά από επαναφορά, πριν από την πρώτη δημοσίευση). Ένα πρόχειρο με άλλη αναθεώρηση έχει αλλαγές που δεν έχουν δημοσιευτεί."
+
+msgid "The email provider could not send the email."
+msgstr "Ο πάροχος email δεν μπόρεσε να στείλει το email."
+
+msgid "The email provider did not accept the email."
+msgstr "Ο πάροχος email δεν δέχτηκε το email."
 
 msgid "The email provider never answered. They are not written to again."
 msgstr "Ο πάροχος email δεν απάντησε ποτέ. Δεν τους ξαναγράφουμε."
@@ -18492,6 +18601,10 @@ msgstr "Το email με το οποίο έγινε η παραγγελία. Απ
 
 msgid "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
 msgstr "Οι τύποι email που το άτομο ενεργοποίησε ξανά και αυτή η εγγραφή δεν σταματά πλέον. Μόνο εγγραφή για πολλούς τύπους έχει τέτοιους."
+
+#, python-format
+msgid "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
+msgstr "Το email με τη δωροκάρτα αριθμός %(number)s δεν έφτασε στον παραλήπτη της, οπότε δεν έχει τον κωδικό της."
 
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "Τα email που στέλνει η ίδια η πλατφόρμα: ειδοποιήσεις χρέωσης προς τους ιδιοκτήτες των καταστημάτων, επαναφορά κωδικού του προσωπικού και ειδοποιήσεις προς τους διαχειριστές της πλατφόρμας. Όλα είναι υποχρεωτικά, οπότε κανένα δεν μπορεί να απενεργοποιηθεί."
@@ -18648,9 +18761,6 @@ msgstr "Η πρώτη ολοκληρωμένη παραγγελία του φί�
 #, python-format
 msgid "The gift card can no longer be used. We refund the value that was not used, which is %(refund)s, to the payment method you used."
 msgstr "Η δωροκάρτα δεν μπορεί πλέον να χρησιμοποιηθεί. Σας επιστρέφουμε την αξία που δεν χρησιμοποιήθηκε, δηλαδή %(refund)s, με το μέσο πληρωμής που χρησιμοποιήσατε."
-
-msgid "The gift card cannot be used."
-msgstr "Η δωροκάρτα δεν μπορεί να χρησιμοποιηθεί."
 
 msgid "The gift card has been emailed to the recipient."
 msgstr "Η δωροκάρτα στάλθηκε με email στον παραλήπτη."
@@ -19189,11 +19299,20 @@ msgstr "Ο πάροχος πληρωμών ανέφερε ότι αυτές οι
 msgid "The payment provider reports this refund failed. Record the refund as not made instead."
 msgstr "Ο πάροχος πληρωμών αναφέρει ότι αυτή η επιστροφή απέτυχε. Καταχωρίστε την επιστροφή ως μη ολοκληρωμένη."
 
+msgid "The payment provider's id of the dispute; for Viva, which numbers none, the id of the disputed payment."
+msgstr "Το αναγνωριστικό της αμφισβήτησης στον πάροχο πληρωμών· για τη Viva, που δεν δίνει δικό της, το αναγνωριστικό της πληρωμής που αμφισβητείται."
+
 msgid "The payment provider's id of the refund, or for cash paid back by you the bank transfer id. Required when the refund was made."
 msgstr "Ο αναγνωριστικός κωδικός της επιστροφής από τον πάροχο πληρωμών ή, για μετρητά που επιστρέψατε εσείς, ο κωδικός της τραπεζικής μεταφοράς. Απαιτείται όταν η επιστροφή έγινε."
 
 msgid "The payment provider's result for the failed call."
 msgstr "Το αποτέλεσμα του παρόχου πληρωμών για την αποτυχημένη κλήση."
+
+msgid "The payment that bought the card is in dispute, so the card cannot pay until the dispute is won. Its balance is kept."
+msgstr "Η πληρωμή με την οποία αγοράστηκε η κάρτα είναι σε αμφισβήτηση, οπότε η κάρτα δεν μπορεί να πληρώσει μέχρι να κερδηθεί η αμφισβήτηση. Το υπόλοιπό της διατηρείται."
+
+msgid "The payment that bought this card is in dispute, so the card cannot be used to pay. If you win the dispute it works again; if you lose it, the card is voided."
+msgstr "Η πληρωμή με την οποία αγοράστηκε αυτή η κάρτα είναι σε αμφισβήτηση, οπότε η κάρτα δεν μπορεί να χρησιμοποιηθεί για πληρωμή. Αν κερδίσετε την αμφισβήτηση, λειτουργεί ξανά· αν τη χάσετε, η κάρτα ακυρώνεται."
 
 msgid "The payment this share is refunded against; none for gift cards and points."
 msgstr "Η πληρωμή από την οποία επιστρέφεται αυτό το μερίδιο· καμία για δωροκάρτες και πόντους."
@@ -19414,6 +19533,9 @@ msgstr "Η ίδια η τιμή αποστολής για αυτόν τον συ
 msgid "The rate's weight cap, or null when it has none. Compare against the cart weight the caller already knows — this row does not repeat it."
 msgstr "Το όριο βάρους της τιμής αποστολής, ή null όταν δεν έχει. Συγκρίνετέ το με το βάρος του καλαθιού που ήδη γνωρίζετε — αυτή η εγγραφή δεν το επαναλαμβάνει."
 
+msgid "The reason as a sentence to show the shopper."
+msgstr "Ο λόγος ως πρόταση για εμφάνιση στον πελάτη."
+
 msgid "The reason given for a refund."
 msgstr "Ο λόγος που δόθηκε για την επιστροφή."
 
@@ -19441,6 +19563,9 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
+
+msgid "The recipient's mail server refuses the address."
+msgstr "Ο διακομιστής email του παραλήπτη αρνείται τη διεύθυνση."
 
 msgid "The recipient's mail server took them."
 msgstr "Τα παρέλαβε ο διακομιστής email του παραλήπτη."
@@ -19658,6 +19783,9 @@ msgstr "Το απόθεμα όταν φτιάχτηκε αυτό το αρχεί
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
 
+msgid "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
+msgstr "Το κατάστημα δεν ξαναδοκιμάζει μόνο του. Επιβεβαιώστε τη διεύθυνση με τον αγοραστή, διορθώστε την στην κάρτα και πατήστε «Επαναποστολή email παράδοσης»."
+
 msgid "The store does not use cookies or similar technologies of third parties at the moment."
 msgstr "Το κατάστημα δεν χρησιμοποιεί αυτή τη στιγμή cookies ή παρόμοιες τεχνολογίες τρίτων."
 
@@ -19679,6 +19807,9 @@ msgstr "Το κατάστημα είναι σε αναστολή"
 
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "Η γραμμή του καταστήματος στις υπόλοιπες γλώσσες του storefront, ανά γλώσσα, π.χ. {\"en\": \"...\"}. Η γραμμή της προεπιλεγμένης γλώσσας είναι η Περιγραφή Καταστήματος· μια γλώσσα που λείπει χρησιμοποιεί αυτήν."
+
+msgid "The store tries again every morning. If this goes on, contact support."
+msgstr "Το κατάστημα ξαναδοκιμάζει κάθε πρωί. Αν συνεχιστεί, επικοινωνήστε με την υποστήριξη."
 
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
@@ -20119,6 +20250,9 @@ msgstr "Το περιεχόμενο περιέχει κώδικα που δεν 
 
 msgid "This credit receipt is your proof of the refund — please keep it for your records."
 msgstr "Αυτή η πιστωτική απόδειξη αποδεικνύει την επιστροφή χρημάτων — κράτησέ την για το αρχείο σου."
+
+msgid "This dispute changed meanwhile. Open the dialog again."
+msgstr "Η αμφισβήτηση άλλαξε στο μεταξύ. Ανοίξτε ξανά το παράθυρο."
 
 msgid "This document has no such block."
 msgstr "Αυτό το έγγραφο δεν έχει τέτοιο μπλοκ."
@@ -22153,6 +22287,9 @@ msgstr "Πόσο περισσότερο κοστίζουν τα προϊόντα
 msgid "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 msgstr "Όσα χρέωσε ο πάροχος για αυτή την κίνηση, όπως τα ανέφερε. Κενό μέχρι να αναφερθούν· ποτέ εκτίμηση."
 
+msgid "What the provider last said of it, once staff had closed it."
+msgstr "Τι είπε τελευταία ο πάροχος για αυτήν, αφότου την έκλεισε το προσωπικό."
+
 msgid "What the provider reported"
 msgstr "Τι ανέφερε ο πάροχος"
 
@@ -22548,6 +22685,9 @@ msgstr "Γιατί δεν δόθηκε"
 
 msgid "Why it was skipped"
 msgstr "Γιατί παραλείφθηκε"
+
+msgid "Why the card cannot pay, only when isRedeemable is false: gift_card_on_hold (the payment that bought it is in dispute; the balance is kept) or gift_card_not_redeemable. The checkout refuses the card with the same value."
+msgstr "Γιατί η κάρτα δεν μπορεί να πληρώσει, μόνο όταν το isRedeemable είναι false: gift_card_on_hold (η πληρωμή με την οποία αγοράστηκε είναι σε αμφισβήτηση· το υπόλοιπο διατηρείται) ή gift_card_not_redeemable. Το ταμείο αρνείται την κάρτα με την ίδια τιμή."
 
 msgid "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 msgstr "Γιατί απορρίπτεται ο κωδικός, από το λεξιλόγιο εκπτώσεων του ACP (discount_code_expired, discount_code_minimum_not_met, …). Null όταν ο κωδικός είναι επιλέξιμος."
@@ -22963,6 +23103,10 @@ msgstr "Λαμβάνετε αυτό το email επειδή εγγραφήκατ
 msgid "You received a gift card!"
 msgstr "Λάβατε μια δωροκάρτα!"
 
+#, python-format
+msgid "You recorded the dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) as lost, but your payment provider reports that it closed in your favour, so the money is yours. The card stays voided: refund the buyer what was left on it, or issue them a new card."
+msgstr "Καταγράψατε ως χαμένη την αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s), αλλά ο πάροχος πληρωμών αναφέρει ότι έκλεισε υπέρ σας, οπότε τα χρήματα είναι δικά σας. Η κάρτα μένει ακυρωμένη: επιστρέψτε στον αγοραστή όσα είχαν μείνει σε αυτήν ή εκδώστε του νέα κάρτα."
+
 msgid "You shall send back the goods or hand them over to us, without undue delay and in any event not later than 14 days from the day on which you communicate your withdrawal from this contract to us. The deadline is met if you send back the goods before the period of 14 days has expired."
 msgstr "Εσείς οφείλετε να στείλετε πίσω τα αγαθά ή να τα παραδώσετε σε εμάς, χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που μας δηλώσατε ότι υπαναχωρείτε από την παρούσα σύμβαση. Η προθεσμία θεωρείται ότι έχει τηρηθεί εάν στείλετε πίσω τα αγαθά πριν από τη λήξη της περιόδου των 14 ημερών."
 
@@ -23219,6 +23363,10 @@ msgstr "Η πληρωμή σας έχει επιβεβαιωθεί και ετο
 msgid "Your payment of %(amount)s will be refunded to your original payment method within 3-5 business days."
 msgstr "Η πληρωμή σας %(amount)s θα επιστραφεί στην αρχική σας μέθοδο πληρωμής εντός 3-5 εργάσιμων ημερών."
 
+#, python-format
+msgid "Your payment provider says something else about this dispute, so it cannot be recorded like this. Its state there: %(state)s."
+msgstr "Ο πάροχος πληρωμών λέει κάτι άλλο για αυτή την αμφισβήτηση, οπότε δεν μπορεί να καταγραφεί έτσι. Η κατάστασή της εκεί: %(state)s."
+
 msgid "Your payment went through. We're preparing your order now."
 msgstr "Η πληρωμή σου ολοκληρώθηκε. Ετοιμάζουμε την παραγγελία σου."
 
@@ -23374,6 +23522,10 @@ msgstr "Ο ταχυδρομικός κώδικας είναι υποχρεωτι
 
 msgid "[Test]"
 msgstr "[Δοκιμή]"
+
+#, python-brace-format
+msgid "[{site}] A gift card did not reach its recipient"
+msgstr "[{site}] Μια δωροκάρτα δεν έφτασε στον παραλήπτη της"
 
 #, python-brace-format
 msgid "[{site}] A scheduled publish failed"
@@ -24186,9 +24338,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "An absolute https URL on another site."
 #~ msgstr "Απόλυτο https URL σε άλλον ιστότοπο."
-
-#~ msgid "An empty cell changes nothing. Write #CLEAR to empty one."
-#~ msgstr "Ένα κενό κελί δεν αλλάζει τίποτα. Γράψτε #CLEAR για να αδειάσετε ένα στοιχείο."
 
 #~ msgid "An error occurred while confirming the subscription."
 #~ msgstr "Παρουσιάστηκε σφάλμα κατά την επιβεβαίωση της εγγραφής."
@@ -25680,8 +25829,14 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "The brand's name."
 #~ msgstr "Το όνομα της μάρκας."
 
+#~ msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
+#~ msgstr "Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
+
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "Ο πάροχος email δεν επιβεβαίωσε ότι αφαίρεσε τη διεύθυνση από τη λίστα αποκλεισμών του, οπότε παραμένει αποκλεισμένη και εδώ. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με την υποστήριξη αν συνεχίζει να αποτυγχάνει."
+
+#~ msgid "The gift card cannot be used."
+#~ msgstr "Η δωροκάρτα δεν μπορεί να χρησιμοποιηθεί."
 
 #~ msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
 #~ msgstr "Η λίστα με το σε ποιους στάλθηκε κάθε newsletter (η διεύθυνσή σας σε κατακερματισμένη (hashed) μορφή, η γλώσσα, πότε στάλθηκε και τι απέγινε) τηρείται για το ίδιο διάστημα, από το τέλος της αποστολής του."
@@ -25706,9 +25861,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The selected payment method cannot be paid with a card on this page."
 #~ msgstr "Η επιλεγμένη μέθοδος πληρωμής δεν μπορεί να εξοφληθεί με κάρτα σε αυτή τη σελίδα."
-
-#~ msgid "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
-#~ msgstr "Το απόθεμα όταν έγινε το αρχείο. Μην το αλλάξετε: δείχνει αν αλλάξατε το απόθεμα δίπλα του."
 
 #~ msgid "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 #~ msgstr "Ο τίτλος σελίδας και η meta description του storefront για αυτή τη σελίδα. Αν μείνουν κενά, η σελίδα διατηρεί τον ενσωματωμένο τίτλο της και την περιγραφή του καταστήματος."

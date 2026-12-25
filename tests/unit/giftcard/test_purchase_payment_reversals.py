@@ -239,13 +239,13 @@ class TestRedeliveredEvents:
     """A provider delivers an event more than once (retries, parallel
     deliveries): staff are told once and the card is voided once."""
 
-    def _dispute_created(self):
+    def _dispute_created(self, dispute_id="dp_1"):
         handle_stripe_dispute_created(
             sender=None,
             event=_event(
                 "charge.dispute.created",
                 {
-                    "id": "dp_1",
+                    "id": dispute_id,
                     "charge": "ch_1",
                     "payment_intent": INTENT,
                     "reason": "fraudulent",
@@ -263,31 +263,12 @@ class TestRedeliveredEvents:
         alerts.assert_called_once()
 
     def test_another_dispute_of_the_same_purchase_alerts_again(self, alerts):
-        purchase, _card = _stripe_purchase()
+        _stripe_purchase()
 
         self._dispute_created()
-        purchase.refresh_from_db()
-        purchase.dispute_id = "dp_earlier"
-        purchase.save(update_fields=["dispute_id"])
-        self._dispute_created()
+        self._dispute_created("dp_2")
 
         assert alerts.call_count == 2
-
-    @pytest.mark.parametrize(
-        ("closed", "status"), [("dp_1", "OPEN"), ("dp_2", "WON")]
-    )
-    def test_a_win_closes_the_dispute_it_names_alone(
-        self, closed, status, alerts
-    ):
-        purchase, _card = _stripe_purchase()
-        purchase.refresh_from_db()
-        for dispute_id in ("dp_1", "dp_2"):
-            GiftCardService.open_dispute(purchase, dispute_id)
-
-        GiftCardService.win_dispute(purchase, closed)
-
-        purchase.refresh_from_db()
-        assert purchase.dispute_status == status
 
     def test_a_redelivered_lost_dispute_voids_and_alerts_once(self, alerts):
         _purchase, card = _stripe_purchase()

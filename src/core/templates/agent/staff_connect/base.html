@@ -6,7 +6,7 @@ being connected, read by the view under that store's schema, in the same
 account-* components as the store's own account pages (allauth/layouts/base.html);
 with no store known yet it shows the platform's name.
 {% endcomment %}
-<html lang="{{ LANGUAGE_CODE }}"{% if brand %} style="--brand: {{ brand.primary }}; --brand-dark: {{ brand.primary_dark }}"{% endif %}>
+<html lang="{{ LANGUAGE_CODE }}"{% if brand %} style="--brand: {{ brand.primary }}; --brand-dark: {{ brand.primary_dark }}; --on-brand: {{ brand.on_primary }}; --brand-text: {{ brand.link }}; --brand-text-dark: {{ brand.link_on_dark }}"{% endif %}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">

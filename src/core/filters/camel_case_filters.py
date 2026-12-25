@@ -44,13 +44,14 @@ class CamelCaseFilterMixin:
 
 
 class CamelCaseTimeStampFilterSet(CamelCaseFilterMixin, TimeStampFilterMixin):
-    # The four timestamp filters come from ``TimeStampFilterMixin`` rather
-    # than being restated here. They used to be copied into both classes
-    # below, and that copy was load-bearing: the mixin was a plain class,
-    # so django-filter dropped its declarations and only the copies ever
-    # reached a request.
-    class Meta:
-        abstract = True
+    """The four timestamp filters come from ``TimeStampFilterMixin`` rather
+    than being restated here. They used to be copied into both classes
+    below, and that copy was load-bearing: the mixin was a plain class,
+    so django-filter dropped its declarations and only the copies ever
+    reached a request.
+
+    No ``Meta`` here or below: django-filter takes nothing from one that
+    names no model."""
 
 
 class CamelCasePublishableTimeStampFilterSet(
@@ -86,12 +87,3 @@ class CamelCasePublishableTimeStampFilterSet(
                 | Q(published_at__isnull=True, is_published=True)
             )
         return queryset
-
-    class Meta:
-        abstract = True
-        fields = {
-            "created_at": ["gte", "lte", "date"],
-            "updated_at": ["gte", "lte", "date"],
-            "published_at": ["gte", "lte", "date"],
-            "is_published": ["exact"],
-        }

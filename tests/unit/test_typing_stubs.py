@@ -74,10 +74,27 @@ COPIES = {
         [],
         ["BaseForm: def _clean_fields(self) -> None:\n    ..."],
     ),
+    # DRF's ``ModelSerializer`` has no ``Meta``: each serializer brings its
+    # own, which replaced nothing and was refused as an override.
     "rest_framework-stubs/serializers.pyi": (
         "djangorestframework-stubs",
-        [],
+        [
+            (
+                "ModelSerializer: class Meta:\n"
+                "    model: ClassVar[type[_MT]]\n"
+                "    fields: ClassVar[Sequence[str] | Literal['__all__']]\n"
+                "    read_only_fields: ClassVar[Sequence[str] | None]\n"
+                "    exclude: ClassVar[Sequence[str] | None]\n"
+                "    depth: ClassVar[int | None]\n"
+                "    extra_kwargs: ClassVar[dict[str, dict[str, Any]]]"
+            )
+        ],
         ["ListSerializer: max_length: int | None"],
+    ),
+    "rest_framework-stubs/viewsets.pyi": (
+        "djangorestframework-stubs",
+        ["ViewSetMixin: action: str"],
+        ["ViewSetMixin: action: str | None"],
     ),
     "django-stubs/forms/models.pyi": (
         "django-stubs",

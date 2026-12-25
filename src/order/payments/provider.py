@@ -14,6 +14,7 @@ import moneyed
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
+from order.enum.dispute import DisputeReading
 from order.enum.payment_standing import PaymentStanding
 from order.enum.status import PaymentStatus
 from order.models.order import Order
@@ -373,6 +374,13 @@ class PaymentProvider(ABC):
         outcome: answering FAILED for it let the sweep cancel an order whose
         payment was fine (#698).
         """
+
+    @abstractmethod
+    def read_disputes(self, payment_id: str) -> dict[str, DisputeReading]:
+        """The disputes of the payment as the provider shows them now, by the
+        id its reports name them by; empty when it shows none.
+
+        Raises ``PaymentStatusUnavailableError`` when it cannot be asked."""
 
     @abstractmethod
     def create_checkout_session(

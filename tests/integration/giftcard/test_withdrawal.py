@@ -18,7 +18,7 @@ from djstripe.models import Event
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
-from giftcard import tasks
+from giftcard import disputes, tasks
 from giftcard.enum import (
     GiftCardPurchaseStatus,
     GiftCardStatus,
@@ -236,7 +236,7 @@ def test_what_cannot_be_withdrawn_from_answers_one_404(case):
     if case == "spent entirely":
         _spend(card, "50")
     elif case == "payment reversed":
-        GiftCardService.lose_dispute(purchase, "dp_1")
+        disputes.lose_dispute(purchase, "dp_1")
     elif case == "nothing left after refunds":
         _spend(card, "30")
         purchase.refunded_amount = Decimal(20)

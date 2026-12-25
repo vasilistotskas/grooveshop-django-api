@@ -108,6 +108,23 @@ and the status colours are stored as the colour a store paints, and what an
 unchanged store paints depends on its storefront design, which the API does
 not know.
 
+The text on each of those colours is chosen for the colour, by the
+storefront's rule for its own buttons (`builder.contrast.text_on`, the twin of
+`actionPair` in the storefront's `shared/theme/compile.ts`): the text the mail
+has always had there (white on a button, the body's `#333333` for the store's
+name in the header) wherever it reads at 4.5:1, else white, ink or black. A
+hover the text does not read on, or that does not show, is replaced by one that
+does (`hover_of`). The green of the secondary button follows the same rule. The
+footer's link is the primary colour as text: itself where it reads on the
+footer, else moved away from it until it does (`contrast.as_text`), once for the
+light scheme and once for the dark one. A banner's gradient is dark enough for
+its white text from end to end and has its first colour as `background-color`
+before it, since Outlook draws no gradient
+(`tests/integration/core/email/test_email_theme.py` holds every template to it).
+The store's sign-in pages and the staff connect pages wear the same colours, the
+same button text and the footer link's colours on their own links
+(`src/admin/templatetags/store_brand.py`).
+
 The platform palette (`_DEFAULT_EMAIL_THEME`) is used when
 
 - the mail renders outside a store's schema (every `platform.*` type renders

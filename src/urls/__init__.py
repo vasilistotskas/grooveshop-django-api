@@ -40,11 +40,21 @@ from core.views import (
 from emails.webhooks import ResendWebhookView
 from order.webhooks.viva.endpoint import viva_wallet_webhook
 from releases.views import WhatsNewSummaryView
+from user.code_resend import (
+    StoreConfirmEmailVerificationCodePage,
+    StoreConfirmReauthenticationCodePage,
+    StoreManageEmailView,
+    StoreResendEmailVerificationCodeView,
+    StoreResendLoginCodeView,
+    StoreResendReauthenticationCodeView,
+)
 from user.login_code import (
     StoreConfirmLoginCodePage,
     StoreConfirmLoginCodeView,
     StoreRequestLoginCodeView,
 )
+from user.passkey_signup import StoreSignupWebAuthnView
+from user.phone_route import StoreManagePhoneView
 
 app_name = "core"
 
@@ -96,6 +106,37 @@ _customer_identity_root_patterns = [
         StoreConfirmLoginCodeView.as_api_view(client="app"),
         name="confirm_login_code",
     ),
+    # A code sent again lives its full time (``user.code_resend``).
+    path(
+        "_allauth/app/v1/auth/code/resend",
+        StoreResendLoginCodeView.as_api_view(client="app"),
+        name="resend_login_code",
+    ),
+    path(
+        "_allauth/app/v1/auth/email/verify/resend",
+        StoreResendEmailVerificationCodeView.as_api_view(client="app"),
+        name="resend_email_verification_code",
+    ),
+    path(
+        "_allauth/app/v1/auth/reauthenticate/code/resend",
+        StoreResendReauthenticationCodeView.as_api_view(client="app"),
+        name="resend_reauthentication_code",
+    ),
+    path(
+        "_allauth/app/v1/account/email",
+        StoreManageEmailView.as_api_view(client="app"),
+        name="manage_email",
+    ),
+    path(
+        "_allauth/app/v1/account/phone",
+        StoreManagePhoneView.as_api_view(client="app"),
+        name="manage_phone",
+    ),
+    path(
+        "_allauth/app/v1/auth/webauthn/signup",
+        StoreSignupWebAuthnView.as_api_view(client="app"),
+        name="signup_webauthn",
+    ),
     path("_allauth/", include("allauth.headless.urls")),
     path(
         "_allauth/app/v1/account/authenticators/totp/svg",
@@ -137,6 +178,16 @@ _customer_identity_i18n_patterns = [
         "accounts/login/code/confirm/",
         StoreConfirmLoginCodePage.as_view(),
         name="account_confirm_login_code",
+    ),
+    path(
+        "accounts/confirm-email/",
+        StoreConfirmEmailVerificationCodePage.as_view(),
+        name="account_email_verification_sent",
+    ),
+    path(
+        "accounts/reauthenticate/code/confirm/",
+        StoreConfirmReauthenticationCodePage.as_view(),
+        name="account_confirm_reauthentication_code",
     ),
     path("accounts/", include("allauth.urls")),
 ]

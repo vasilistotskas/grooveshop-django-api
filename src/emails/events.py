@@ -474,9 +474,17 @@ def _may_have_left(log: EmailLog) -> bool:
 
 
 def _tell_type(log: EmailLog, reported: Status | None) -> None:
-    """Let the mail's type apply a delivery, a permanent bounce or a complaint
-    to its own rows (``EmailType.on_delivered``, ``EmailType.on_refusal``)."""
-    if reported not in (Status.DELIVERED, Status.BOUNCED, Status.COMPLAINED):
+    """Let the mail's type apply a delivery (``EmailType.on_delivered``), or
+    a permanent bounce, an address on the provider's own list, a mail the
+    provider could not send or a complaint (``EmailType.on_refusal``), to its
+    own rows."""
+    if reported not in (
+        Status.DELIVERED,
+        Status.BOUNCED,
+        Status.PROVIDER_SUPPRESSED,
+        Status.FAILED,
+        Status.COMPLAINED,
+    ):
         return
     email_type = _type_of(log)
     if email_type is None:

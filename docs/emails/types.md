@@ -81,9 +81,12 @@ module (`autodiscover_modules`), then freezes the registry.
   and the account page offers no switch for it (see
   [`topics.md`](topics.md)).
 - `on_refusal`: called, in the event's transaction, with the log row and its
-  new status when the provider reports a permanent bounce or a complaint about
-  a mail of the type: what it means for the domain's own rows. A campaign's
-  subscription ends ([`topics.md`](topics.md)).
+  new status when the provider reports a permanent bounce, an address on its
+  own suppression list, a mail it took and could not send (`email.failed`) or a
+  complaint about a mail of the type: what it means for the domain's own rows. A
+  campaign's subscription ends on a bounce or a complaint
+  ([`topics.md`](topics.md)); a gift card counts as not delivered on any of the
+  others and on a bounce.
 - `on_delivered`: the same, when the provider reports that the recipient's server took
   the mail.
 - `on_unsubscribe`: called with the uuid of the mail's log row, in the unsubscribe's
@@ -166,6 +169,30 @@ whether or not the store still sells cards):
 | `giftcard.expiry_reminder` | the `GiftCard`, to its recipient, once the card was delivered | switchable |
 | `giftcard.withdrawal_received` | the `GiftCardWithdrawal`, to the buyer: the acknowledgement of their statement | required |
 | `team.giftcard_withdrawal_received` | a `GiftCardWithdrawalAlert` (the statement, what is owed, whether the store was told before) | store staff |
+| `team.giftcard_not_delivered` | a `GiftCardNotDelivered` (the card, by its number and never its code, and why its address refuses the mail) | switchable, store staff |
+
+**A gift card's address that refuses its mail** (`src/giftcard/delivery.py`).
+An attempt is refused when the mail server refuses the recipient for good
+(SMTP), when the provider does not accept the request (Resend's 422, whose
+answer does not say whether over the address), when it reports a permanent
+bounce or an address on its own list after it took the mail (Resend,
+`on_refusal`), or when the store's suppression list skips the send. Each counts once on
+`GiftCard.delivery_refusals`; a reported bounce also clears `delivered_at`, so
+the card shows as not delivered. After three in a row
+(`giftcard.managers.MAX_DELIVERY_REFUSALS`) the daily sweep leaves the card
+alone and `team.giftcard_not_delivered` goes out, once. For a card staff issued
+without a delivery date, which no sweep sends, it goes out at the first. A
+corrected recipient address (the next sweep sends the card) or the admin's
+"Resend delivery email" (sent at once) starts the count again. A mail the
+provider took and then could not send (`email.failed`, its quota for one) is no
+refusal: `delivered_at` is cleared and the daily sweep goes on sending the card.
+It is counted apart (`GiftCard.delivery_failures`), and staff are told once,
+after three in a row, or at the first of a card no sweep sends. Not counted:
+gift cards switched off, a mail server that is down or says "try
+later", and a refusal that is not about the recipient (the message, our
+credentials). The provider's report finds the card by
+`GiftCard.delivery_ref`, the uuid of the attempt's `EmailLog` row, so a bounce
+of a mail sent by an earlier release changes nothing on its card.
 
 Declared in `src/b2b/emails.py` (`FeatureGate("wholesale")` on all):
 

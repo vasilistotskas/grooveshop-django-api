@@ -107,6 +107,25 @@ A password change or reset ends every login, the caller's included
 An address another account holds answers the add as a free one does. Its code
 goes to that mailbox, and only entering it says `email_taken`.
 
+## A code sent again
+
+A sign-in, verification or reauthentication code lives five minutes
+(`ACCOUNT_LOGIN_BY_CODE_TIMEOUT`, `ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT`)
+from the moment it is sent, and one that replaces it (a resend, or a corrected
+address during sign-up) gets five minutes of its own. allauth counts them all
+from the first, so its views that replace a code are mounted from
+`src/user/code_resend.py`, ahead of allauth's own. They also start the time of
+the sign-in that waits for the code again (allauth's `LOGIN_TIMEOUT`). The
+number of resends, of corrected addresses and of wrong attempts stays allauth's,
+per process: a new code does not reset them. An address with an account and one
+without get the same answers.
+
+## The phone number route
+
+No store uses phone numbers, and allauth has no setting that leaves out
+`.../account/phone`. Its view raised for a visitor's PUT, PATCH, DELETE, HEAD or
+OPTIONS; `src/user/phone_route.py` answers those 401, as the email route does.
+
 ## Reauthentication
 
 A call of allauth's that needs a recent proof of identity (managing a second

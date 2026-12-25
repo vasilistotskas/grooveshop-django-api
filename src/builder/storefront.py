@@ -287,7 +287,12 @@ class Catalogue:
         for a template that lays out the pages of other records and for a
         slug nothing serves. The storefront's ``staticLayoutPath`` and its
         custom pages."""
-        if slug in self.templates_without_address or not self.serves_page(slug):
+        served = (
+            slug not in self.templates_without_address
+            if slug in self.templates
+            else self.takes_page(slug)
+        )
+        if not served:
             return None
         return "/" if slug == "home" else f"/{slug}"
 

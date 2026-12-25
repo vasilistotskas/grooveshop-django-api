@@ -63,6 +63,7 @@ def test_a_page_with_no_address_or_kept_out_of_search_queues_nothing(
         release(
             {
                 "template:blog-post": 1,
+                "template:product": 5,
                 "template:feedback": 2,
                 "page:withdrawal": 3,
                 "page:checkout": 4,

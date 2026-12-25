@@ -7,6 +7,8 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from django.db import DatabaseError, connection
+from django.test.utils import CaptureQueriesContext
 
 from blog.factories.category import BlogCategoryFactory
 from indexnow.models import PendingUrl
@@ -120,6 +122,76 @@ class TestProductCategory:
         root, child, leaf, *_ = branch
         expected = paths(root, child, leaf)
         root.delete()
+
+        assert queued() == expected
+
+    @pytest.mark.parametrize("children", [1, 6])
+    @pytest.mark.parametrize("at_once", ["a branch", "a queryset"])
+    def test_a_delete_reads_the_pages_once(
+        self, indexnow_on, children, at_once
+    ):
+        """However many categories go: read per category, deleting a branch
+        cost the square of its size."""
+        root = ProductCategoryFactory(parent=None, active=True)
+        rows = [
+            root,
+            *(
+                ProductCategoryFactory(parent=root, active=True)
+                for _ in range(children)
+            ),
+        ]
+        expected = paths(*rows)
+        PendingUrl.objects.all().delete()
+        doomed = (
+            ProductCategory.objects.get(pk=root.pk)
+            if at_once == "a branch"
+            else ProductCategory.objects.filter(pk__in=[r.pk for r in rows])
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            doomed.delete()
+
+        table = f'FROM "{ProductCategory._meta.db_table}"'
+        statements = [query["sql"] for query in queries]
+        assert queued() == expected
+        assert {
+            "reads of every category": sum(
+                sql.startswith("SELECT") and sql.endswith(table)
+                for sql in statements
+            ),
+            "writes to the queue": sum(
+                f'INTO "{PendingUrl._meta.db_table}"' in sql
+                for sql in statements
+            ),
+        } == {"reads of every category": 1, "writes to the queue": 1}
+
+    def test_a_queryset_deleted_again_reads_the_pages_again(self, indexnow_on):
+        everything = ProductCategory.objects.all()
+        ProductCategoryFactory(parent=None, active=True)
+        everything.delete()
+        later = ProductCategoryFactory(parent=None, active=True)
+        PendingUrl.objects.all().delete()
+        everything.delete()
+
+        assert queued() == paths(later)
+
+    def test_a_delete_that_failed_leaves_nothing_behind(self, branch):
+        """Its transaction is undone; the next delete of the same object reads
+        the addresses of its own time."""
+        _root, _child, leaf, *_ = branch
+        with (
+            patch(
+                "django.db.models.sql.DeleteQuery.delete_batch",
+                side_effect=DatabaseError("the database went away"),
+            ),
+            pytest.raises(DatabaseError),
+        ):
+            leaf.delete()
+        leaf.slug = "a-new-name"
+        leaf.save()
+        expected = paths(leaf)
+        PendingUrl.objects.all().delete()
+        leaf.delete()
 
         assert queued() == expected
 

@@ -5,7 +5,8 @@ category's exists while the category and every category above it are active
 (``CategoryQuerySet.active_branch``), so one save can open or close the pages
 of a whole branch. A save therefore compares the pages the store has before and
 after it: every page that came, went or moved is queued, a renamed one under
-both addresses, and the saved category's own.
+both addresses, and the saved category's own. A delete, of one category with
+its branch or of many at once, reads the pages once and queues them together.
 
 A save that changes only the order or the tree's bookkeeping queues nothing.
 """
@@ -13,6 +14,7 @@ A save that changes only the order or the tree's bookkeeping queues nothing.
 from __future__ import annotations
 
 from collections.abc import Collection
+from dataclasses import dataclass, field
 from typing import Any
 
 from django.db.models.signals import (
@@ -41,9 +43,26 @@ _BOOKKEEPING_FIELDS = frozenset(
     {"sort_order", "lft", "rght", "tree_id", "level", "updated_at"}
 )
 
-#: On the instance, between the signal before a write and the one after it:
+#: On the instance, between the signal before a save and the one after it:
 #: the pages the store had, or ``None`` for a write that queues nothing.
 _PAGES_BEFORE = "_indexnow_pages_before"
+
+
+@dataclass(slots=True)
+class _Deletion:
+    """One delete under way. Django sends ``pre_delete`` for every row of it,
+    then ``post_delete`` for every row."""
+
+    #: The pages the store had, none when it announces nothing.
+    pages: Pages
+    #: The rows whose ``post_delete`` is still to come.
+    waiting: set[int] = field(default_factory=set)
+    gone: list[tuple[int, str]] = field(default_factory=list)
+
+
+#: On the signals' ``origin`` (the instance or queryset whose ``delete()`` was
+#: called), from the first row's ``pre_delete`` to the last ``post_delete``.
+_DELETION = "_indexnow_deletion"
 
 
 def _pages(model: type[Category]) -> Pages:
@@ -119,16 +138,28 @@ def _queue_saved(sender: type[Category], instance: Any, **kwargs) -> None:
     _queue(sender, sorted(own | (before.items() ^ after.items())))
 
 
-def _remember_page(sender: type[Category], instance: Any, **kwargs) -> None:
-    announced = is_announced(FEATURES[sender])
-    setattr(instance, _PAGES_BEFORE, _pages(sender) if announced else {})
+def _remember_deletion(
+    sender: type[Category], instance: Any, origin: Any, **kwargs
+) -> None:
+    deletion: _Deletion | None = getattr(origin, _DELETION, None)
+    # A row that waits already: the delete before this one failed half way.
+    if deletion is None or instance.pk in deletion.waiting:
+        announced = is_announced(FEATURES[sender])
+        deletion = _Deletion(_pages(sender) if announced else {})
+        setattr(origin, _DELETION, deletion)
+    deletion.waiting.add(instance.pk)
 
 
-def _queue_deleted(sender: type[Category], instance: Any, **kwargs) -> None:
-    """Sent for each category under a deleted one too."""
-    slug = getattr(instance, _PAGES_BEFORE).get(instance.pk)
-    if slug is not None:
-        _queue(sender, [(instance.pk, slug)])
+def _queue_deleted(
+    sender: type[Category], instance: Any, origin: Any, **kwargs
+) -> None:
+    deletion: _Deletion = getattr(origin, _DELETION)
+    deletion.waiting.remove(instance.pk)
+    if instance.pk in deletion.pages:
+        deletion.gone.append((instance.pk, deletion.pages[instance.pk]))
+    if not deletion.waiting:
+        delattr(origin, _DELETION)
+        _queue(sender, sorted(deletion.gone))
 
 
 def _queue_saved_translation(sender: type, instance: Any, **kwargs) -> None:
@@ -143,7 +174,7 @@ for _model in FEATURES:
     for _signal, _receiver in (
         (pre_save, _remember_pages),
         (post_save, _queue_saved),
-        (pre_delete, _remember_page),
+        (pre_delete, _remember_deletion),
         (post_delete, _queue_deleted),
     ):
         _signal.connect(

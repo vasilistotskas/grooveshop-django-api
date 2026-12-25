@@ -6,7 +6,7 @@ consent and device pages an AI agent sends a shopper to. It wears the
 store's name, logo, favicon and colour (admin/templatetags/store_brand.py);
 the styles are the account-* components in tailwind/input.css.
 {% endcomment %}
-<html lang="{{ LANGUAGE_CODE }}" style="--brand: {{ brand.primary }}; --brand-dark: {{ brand.primary_dark }}">
+<html lang="{{ LANGUAGE_CODE }}" style="--brand: {{ brand.primary }}; --brand-dark: {{ brand.primary_dark }}; --on-brand: {{ brand.on_primary }}; --brand-text: {{ brand.link }}; --brand-text-dark: {{ brand.link_on_dark }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">

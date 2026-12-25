@@ -117,7 +117,9 @@
 
 /* allauth's pages and the OAuth consent on a store's API host
    (core/templates/allauth/). The store's colour arrives as --brand and
-   --brand-dark on <html>; the page follows the visitor's colour scheme. */
+   --brand-dark on <html>, the text that reads on it as --on-brand, and the
+   colour as text and as a field's focus border as --brand-text
+   (--brand-text-dark in the dark scheme); the page follows the visitor's colour scheme. */
 @layer components {
   .account-page {
     @apply min-h-screen bg-base-50 px-4 py-10 font-sans text-base-900 antialiased;
@@ -152,7 +154,7 @@
     @apply mb-4 text-sm leading-6 text-base-600;
   }
   .account-card a:not(.account-btn) {
-    color: var(--brand);
+    color: var(--brand-text);
     @apply font-medium underline-offset-2 hover:underline;
   }
   .account-card hr {
@@ -176,8 +178,8 @@
   .account-card input:focus,
   .account-card select:focus,
   .account-card textarea:focus {
-    border-color: var(--brand);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent);
+    border-color: var(--brand-text);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-text) 25%, transparent);
   }
   .account-card input[type="checkbox"],
   .account-card input[type="radio"] {
@@ -217,7 +219,8 @@
   }
   .account-btn-primary {
     background-color: var(--brand);
-    @apply border border-transparent text-white;
+    color: var(--on-brand);
+    @apply border border-transparent;
   }
   .account-btn-primary:hover {
     background-color: var(--brand-dark);
@@ -232,11 +235,11 @@
     @apply mx-auto mb-4 max-w-md text-center text-sm text-base-600;
   }
   .account-session a {
-    color: var(--brand);
+    color: var(--brand-text);
     @apply font-medium underline-offset-2 hover:underline;
   }
   .account-btn-link {
-    color: var(--brand);
+    color: var(--brand-text);
     @apply w-auto border-0 bg-transparent p-0 font-medium underline-offset-2 hover:underline;
   }
   .account-alert {
@@ -276,6 +279,12 @@
     .account-card textarea {
       @apply border-base-700 bg-base-950 text-base-100;
     }
+    .account-card input:focus,
+    .account-card select:focus,
+    .account-card textarea:focus {
+      border-color: var(--brand-text-dark);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-text-dark) 25%, transparent);
+    }
     .account-btn-outline {
       @apply border-base-700 bg-base-900 text-base-100 hover:bg-base-800;
     }
@@ -291,11 +300,10 @@
     .account-card ul.errorlist li {
       @apply text-red-400;
     }
-    /* A brand colour picked for a light page can be too dark to read on this one. */
     .account-card a:not(.account-btn),
     .account-btn-link,
     .account-session a {
-      color: color-mix(in srgb, var(--brand) 55%, white);
+      color: var(--brand-text-dark);
     }
   }
 }

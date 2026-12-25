@@ -488,14 +488,6 @@ root = ["./src", "."]
 # Types for untyped dependencies (partial PEP 561 stub packages).
 extra-paths = ["./typings"]
 
-[tool.ty.rules]
-# Django `objects = SomeManager()` and `REQUIRED_FIELDS = [...]` are
-# the canonical Django patterns, but django-stubs declares both as
-# ClassVar on the base class, so ty (since 0.0.33) flags every model
-# for "instance variable cannot override class variable". django-stubs'
-# mypy plugin reconciles this via descriptor handling; ty cannot.
-incompatible-attribute-override = "ignore"
-
 [tool.ty.src]
 exclude = [
     "**/migrations/**",

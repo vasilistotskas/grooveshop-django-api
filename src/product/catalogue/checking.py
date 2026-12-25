@@ -7,6 +7,7 @@ groups, the names to create) is asked for once they are checked.
 
 from __future__ import annotations
 
+import copy
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
@@ -647,13 +648,17 @@ class Checker:
         return True
 
     def _prices(self, changed: list[tuple[Checked, Product]]) -> None:
-        """Say which reductions no "was" price can stand beside yet."""
-        priced = [
-            (row, product)
-            for row, product in changed
-            if product.discount_percent > 0
-            and not row.changes.keys().isdisjoint(PRICE_COLUMNS)
-        ]
+        """Say which reductions no "was" price can stand beside yet. A product
+        off sale announces nothing until it returns, so it is judged as if it
+        returned now."""
+        priced: list[tuple[Checked, Product]] = []
+        for row, product in changed:
+            returns = ACTIVE in row.changes and product.active
+            reprices = not row.changes.keys().isdisjoint(PRICE_COLUMNS)
+            if product.discount_percent > 0 and (reprices or returns):
+                on_sale = copy.copy(product)
+                on_sale.active = True
+                priced.append((row, on_sale))
         plans = pricing.preview_plans([product for _row, product in priced])
         for (row, _product), plan in zip(priced, plans, strict=True):
             if plan.prior_price is None:
@@ -665,7 +670,7 @@ class Checker:
             "discount_percent",
             _(
                 "Your store will show no earlier price beside this discount: "
-                "there are not 30 days of higher prices on record."
+                "the product needs 30 recent days on sale at a higher price."
             ),
         )
 

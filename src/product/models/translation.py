@@ -132,7 +132,7 @@ class ProductTranslation(
         except Product.DoesNotExist:
             return False
 
-    class MeiliMeta:
+    class MeiliMeta(IndexMixin.MeiliMeta):
         # Exactly the fields ``search.views.product`` filters or facets on. Each
         # one is indexed for filtering, so a field nothing filters by
         # (``name``, ``stock``, ``discount_percent``, ``master_id``,

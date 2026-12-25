@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Η παλιά τιμή μετράει μόνο όσο το προϊόν ήταν σε πώληση
+  body: Τιμή που είχε ένα προϊόν όσο ήταν κρυμμένο ή διαγραμμένο δεν εμφανίζεται πια ως παλιά τιμή όταν γυρίσει με έκπτωση. Αν έλειπε 30 ημέρες ή περισσότερες, η έκπτωση ξεκινά χωρίς παλιά τιμή.
+en:
+  title: The old price counts only the time a product was on sale
+  body: A price a product had while it was hidden or deleted is no longer shown as its old price when it returns with a discount. If it was off sale for 30 days or more, its discount starts with no old price.

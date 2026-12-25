@@ -37,7 +37,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from promotion.enum import ProductPromotionRelation
+from promotion.enum import ProductPromotionRelation, PromotionTrigger
 from promotion.models import Promotion
 
 # A reward or eligibility pool bigger than this is a catalogue-wide
@@ -202,8 +202,11 @@ class PublicPromotionSerializer(serializers.ModelSerializer):
         """The one code a shopper may be told about, or ``None``.
 
         ``publishable_codes`` is attached by the view's prefetch so this
-        never queries per row.
+        never queries per row. An automatic promotion may hold codes left
+        from when it was a coupon; the checkout refuses them.
         """
+        if obj.trigger != PromotionTrigger.CODE:
+            return None
         codes = getattr(obj, "publishable_codes", None)
         if codes is None:
             codes = [code for code in obj.codes.all() if _publishable(code)]

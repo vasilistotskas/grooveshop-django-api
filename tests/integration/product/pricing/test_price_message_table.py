@@ -404,7 +404,9 @@ def test_the_case(name, django_capture_on_commit_callbacks):
 
 def test_the_table_and_the_cases_are_the_same():
     page = (settings.BASE_DIR / "docs" / "product-pricing.md").read_text()
-    table = page.partition("| Case | What happens |")[2].partition("\n\n")[0]
+    table = page.partition("| Case | What happens | Customers are told |")[
+        2
+    ].partition("\n\n")[0]
     rows = re.findall(r"^\| `([^`]+)` \|.*\| ([^|]+) \|$", table, re.MULTILINE)
 
     def said(text: str) -> list[str]:

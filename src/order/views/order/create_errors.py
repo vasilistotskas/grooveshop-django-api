@@ -297,7 +297,7 @@ def checkout_error_response(error: Exception) -> Response | None:
         )
         return Response(
             {
-                "detail": _("The gift card cannot be used."),
+                "detail": error.message,
                 "error": {
                     "type": OrderCreateErrorType.INVALID_GIFT_CARD,
                     "reason": error.reason,

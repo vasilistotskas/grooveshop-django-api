@@ -36,6 +36,7 @@ from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
 from product.factories.review import ProductReviewFactory
 from product.models.review import ProductReview
+from product.tasks import sync_price_records
 from promotion import offer_sync
 from promotion.admin import _create_codes
 from promotion.factories.promotion import (
@@ -219,5 +220,15 @@ class TestVatRate:
         # ``Vat.value`` is unique: 9 is not a seeded rate.
         vat.value = 9
         vat.save()
+
+        assert "products" in purged()
+
+    def test_the_task_purges_when_the_records_are_already_right(self, purged):
+        # What a migration leaves behind it: nothing to re-record, and pages
+        # that still say what the rows said before.
+        product = ProductFactory(num_images=0, num_reviews=0)
+        purged.reset()
+
+        sync_price_records([product.pk])
 
         assert "products" in purged()

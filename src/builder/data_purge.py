@@ -23,8 +23,10 @@ facet of a list, and a facet is matched in the record's old and new values.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Iterable
 
+from django import db
 from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
@@ -32,6 +34,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import Signal
+from django_tenants import utils as tenant_utils
 
 from builder.data_sources import ANY
 from builder.models import BuilderReference, ReferenceKind
@@ -39,6 +42,7 @@ from core.cache import invalidation
 from core.publication import went_live
 from product.availability import availability_flipped, stored_category_id
 from product.models.category import ProductCategory
+from promotion.offer_sync import listing_changed
 
 logger = logging.getLogger(__name__)
 
@@ -225,11 +229,19 @@ def record_products(product_ids: Iterable[int]) -> None:
     )
 
 
-def _promotion_documents() -> set[str]:
-    """A promotion changes the discount badge and price of any card: every
-    page that shows a product, as well as the pages that list offers."""
+def _offer_documents(promotion_ids: Iterable[int]) -> set[str]:
+    """The pages that show one of these offers itself: named for its code, or
+    listed among the store's offers."""
     return documents_for(
+        records=[(ReferenceKind.PROMOTION, pk) for pk in promotion_ids],
         lists=[(ReferenceKind.QUERY_PROMOTION, {ANY})],
+    )
+
+
+def _promotion_documents(promotion_ids: Iterable[int]) -> set[str]:
+    """A promotion changes the discount badge and price of any card: every
+    page that shows a product, as well as the pages that show the offer."""
+    return _offer_documents(promotion_ids) | documents_for(
         any_record_of=[ReferenceKind.PRODUCT, ReferenceKind.QUERY_PRODUCT],
     )
 
@@ -257,8 +269,33 @@ def _remember(attribute: str, model, field: str):
 
 def _later(compute) -> None:
     """Work the affected documents out and queue them once the transaction
-    has committed."""
+    has committed. *compute* takes a deleted record's id from before: by the
+    commit of a surrounding transaction (the admin's) Django has cleared it
+    from the instance."""
     transaction.on_commit(lambda: record(compute()))
+
+
+#: The offers whose codes this thread's transaction changed, by store.
+_changed_codes = threading.local()
+
+
+def _offers_of_changed_codes(schema_name: str) -> set[int]:
+    by_schema = vars(_changed_codes).setdefault("offers", {})
+    return by_schema.setdefault(schema_name, set())
+
+
+def _flush_changed_codes(schema_name: str) -> None:
+    """Look the pages of those offers up once. Every changed code registers
+    this and the first to run drains the set, so an offer deleted with its
+    thousands of codes costs one query. A transaction that rolls back leaves
+    its offers to the next one, which then purges what it need not."""
+    offers = _offers_of_changed_codes(schema_name)
+    if not offers:
+        return
+    ids = sorted(offers)
+    offers.clear()
+    with tenant_utils.schema_context(schema_name):
+        record(_offer_documents(ids))
 
 
 def _skip(kwargs: dict) -> bool:
@@ -293,6 +330,7 @@ def connect(*, force: bool = False) -> None:
     blog_category_tr = apps.get_model("blog.BlogCategoryTranslation")
     promotion = apps.get_model("promotion.Promotion")
     promotion_tr = apps.get_model("promotion.PromotionTranslation")
+    promotion_code = apps.get_model("promotion.PromotionCode")
 
     def saved_product(sender, instance, **kwargs):
         # A save of ``stock`` alone changes no page, except when it sells the
@@ -313,9 +351,8 @@ def connect(*, force: bool = False) -> None:
         )
 
     def deleted_product(sender, instance, **kwargs):
-        _later(
-            lambda: _product_documents([instance.pk], [instance.category_id])
-        )
+        pk = instance.pk
+        _later(lambda: _product_documents([pk], [instance.category_id]))
 
     def product_translation(sender, instance, **kwargs):
         if _skip(kwargs):
@@ -331,12 +368,9 @@ def connect(*, force: bool = False) -> None:
     def saved_category(sender, instance, **kwargs):
         if _skip(kwargs):
             return
+        pk = instance.pk
         before = getattr(instance, "_builder_old_parent", None)
-        _later(
-            lambda: _category_documents(
-                instance.pk, [before, instance.parent_id]
-            )
-        )
+        _later(lambda: _category_documents(pk, [before, instance.parent_id]))
 
     def category_translation(sender, instance, **kwargs):
         if _skip(kwargs):
@@ -358,7 +392,8 @@ def connect(*, force: bool = False) -> None:
         )
 
     def deleted_post(sender, instance, **kwargs):
-        _later(lambda: _post_documents(instance.pk, [instance.category_id]))
+        pk = instance.pk
+        _later(lambda: _post_documents(pk, [instance.category_id]))
 
     def post_went_live(sender, instance, **kwargs):
         # A post dated in the future reached its date: nothing was saved,
@@ -380,7 +415,8 @@ def connect(*, force: bool = False) -> None:
     def blog_category_changed(sender, instance, **kwargs):
         if _skip(kwargs):
             return
-        _later(lambda: _blog_category_documents(instance.pk))
+        pk = instance.pk
+        _later(lambda: _blog_category_documents(pk))
 
     def blog_category_translation(sender, instance, **kwargs):
         if _skip(kwargs):
@@ -390,7 +426,26 @@ def connect(*, force: bool = False) -> None:
     def promotion_changed(sender, instance, **kwargs):
         if _skip(kwargs):
             return
-        _later(_promotion_documents)
+        pk = instance.pk
+        _later(lambda: _promotion_documents([pk]))
+
+    def promotion_translation(sender, instance, **kwargs):
+        if _skip(kwargs):
+            return
+        _later(lambda: _promotion_documents([instance.master_id]))
+
+    def promotion_code_changed(sender, instance, **kwargs):
+        # A code moves no price: only what shows the offer changes.
+        if _skip(kwargs):
+            return
+        schema_name = db.connection.schema_name
+        _offers_of_changed_codes(schema_name).add(instance.promotion_id)
+        transaction.on_commit(lambda: _flush_changed_codes(schema_name))
+
+    def promotion_listing_changed(sender, promotion_ids, **kwargs):
+        # Nothing was saved: a window opened or closed, or the total usage
+        # limit was reached or freed (``promotion.offer_sync``).
+        _later(lambda: _promotion_documents(promotion_ids))
 
     _connect(
         pre_save,
@@ -433,8 +488,15 @@ def connect(*, force: bool = False) -> None:
         ),
         (post_save, promotion, promotion_changed, "promotion"),
         (post_delete, promotion, promotion_changed, "promotion"),
-        (post_save, promotion_tr, promotion_changed, "promotion-tr"),
-        (post_delete, promotion_tr, promotion_changed, "promotion-tr"),
+        (post_save, promotion_tr, promotion_translation, "promotion-tr"),
+        (post_delete, promotion_tr, promotion_translation, "promotion-tr"),
+        (post_save, promotion_code, promotion_code_changed, "promotion-code"),
+        (
+            post_delete,
+            promotion_code,
+            promotion_code_changed,
+            "promotion-code",
+        ),
     ):
         _connect(
             signal,
@@ -443,6 +505,12 @@ def connect(*, force: bool = False) -> None:
             f"builder-data:{'save' if signal is post_save else 'delete'}:{uid}",
         )
     _connect(went_live, post_went_live, None, "builder-data:went-live:post")
+    _connect(
+        listing_changed,
+        promotion_listing_changed,
+        promotion,
+        "builder-data:listing:promotion",
+    )
 
 
 def disconnect() -> None:

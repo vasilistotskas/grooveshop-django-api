@@ -29,6 +29,7 @@ from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign, PauseReason
 from newsletter.readiness import blockers_of
 from newsletter.starts import STARTS, start_content
+from product.catalogue import uses
 from product.models import Product, ProductImage
 from promotion.enum import PromotionTrigger
 from promotion.factories import PromotionCodeFactory, PromotionFactory
@@ -321,6 +322,27 @@ def test_a_product_switched_off_leaves_the_mail_and_its_block_if_alone(topic):
 
     assert "earbuds-700001" not in html
     assert "Prices on" not in html
+
+
+def test_a_product_a_campaign_shows_is_in_use(topic):
+    """The undo of a catalogue import removes for good what nothing uses."""
+    campaign = campaign_of(topic)
+    first, second = (shown_product(campaign, pk) for pk in (700_001, 700_002))
+    ids = [first.pk, second.pk]
+    with translation.override("en"):
+        assert uses.used(Product, ids) == dict.fromkeys(ids, "Campaigns")
+
+    [*_texts, block] = campaign.content["blocks"]
+    # One that is no product of the store points at nothing.
+    block["settings"]["products"] = [second.pk, 999_999]
+    campaign.save(update_fields=["content"])
+
+    assert set(uses.used(Product, ids)) == {second.pk}
+    assert set(
+        sending.duplicate(campaign, staff=None).shown_products.values_list(
+            "pk", flat=True
+        )
+    ) == {second.pk}
 
 
 def test_a_price_is_the_one_of_the_moment_the_mail_is_built(topic):

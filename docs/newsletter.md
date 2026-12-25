@@ -46,6 +46,10 @@ history. Translated: `subject` and `preheader`.
 - **Every write is checked** (`NewsletterCampaign.save`, `clean_content`): an unknown
   type, version or key is refused, and the problem names its block. A missing text or
   choice is not: a draft may be half written.
+- **The products of the blocks** are also a relation, `shown_products`, written from them on
+  every save. It is what makes a product count as in use, as when a catalogue import is
+  undone ([`catalogue-files.md`](catalogue-files.md)); the document says which products and
+  in what order.
 - **A text** obeys the rich-text policy ([`rich-text.md`](rich-text.md)), is stored as a
   `RichTextField` stores it, and has two rules of its own
   (`src/newsletter/validators.py`): no embedded video or sound (no mail program plays

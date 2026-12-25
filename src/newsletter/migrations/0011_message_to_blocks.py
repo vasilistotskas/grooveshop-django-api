@@ -81,6 +81,7 @@ def to_blocks(apps, schema_editor):
             Campaign.objects.filter(pk=campaign.pk).update(
                 content={"blocks": blocks}
             )
+            campaign.shown_products.set(products[:12])
 
 
 class Migration(migrations.Migration):

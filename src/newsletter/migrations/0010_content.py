@@ -58,6 +58,17 @@ class Migration(migrations.Migration):
             migrations.AddField(model, "content", _content())
             for model in ("newslettercampaign", "historicalnewslettercampaign")
         ),
+        migrations.AddField(
+            "newslettercampaign",
+            "shown_products",
+            models.ManyToManyField(
+                blank=True,
+                editable=False,
+                related_name="+",
+                to="product.product",
+                verbose_name="Products shown",
+            ),
+        ),
         *(
             migrations.AlterField(model, "pause_reason", _pause_reason())
             for model in ("newslettercampaign", "historicalnewslettercampaign")

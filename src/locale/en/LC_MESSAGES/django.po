@@ -14405,6 +14405,9 @@ msgstr "Products in these categories (subcategories included) are never counted 
 msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
 msgstr "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
 
+msgid "Products shown"
+msgstr "Products shown"
+
 msgid "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 msgstr "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 

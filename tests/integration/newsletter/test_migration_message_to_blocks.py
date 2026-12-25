@@ -103,6 +103,7 @@ def test_text_products_and_button_become_blocks_in_that_order(before, topic):
                 },
             ]
         }
+    assert set(campaign.shown_products.all()) == {first, second}
     # What a Send confirms has not moved, and a save changes nothing.
     assert campaign.updated_at == seen
     assert clean_content(campaign.content) == campaign.content

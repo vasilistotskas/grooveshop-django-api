@@ -14415,6 +14415,9 @@ msgstr "Τα προϊόντα αυτών των κατηγοριών (συμπε
 msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
 msgstr "Προϊόντα που δηλώθηκαν χωρίς κωδικούς: %(updated)d. Παραλείφθηκαν λόγω GTIN ή MPN: %(skipped)d."
 
+msgid "Products shown"
+msgstr "Προϊόντα που δείχνει"
+
 msgid "Products subtotal, after discounts and excluding shipping, from which this combination ships free. Null when it is never free."
 msgstr "Υποσύνολο προϊόντων, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, από το οποίο ο συνδυασμός αποστέλλεται δωρεάν. Null όταν δεν γίνεται ποτέ δωρεάν."
 

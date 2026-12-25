@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -16,8 +16,14 @@ from simple_history.models import HistoricalRecords
 
 from core.models import TimeStampMixinModel, UUIDModel
 from emails.types import SUBJECT_MAX_LENGTH
-from newsletter.blocks import clean_content, empty_content, validate_content
+from newsletter.blocks import (
+    clean_content,
+    empty_content,
+    products_of,
+    validate_content,
+)
 from newsletter.part import validate_part
+from product.models import Product
 from tenant.staff_actors import (
     StaffActor,
     history_user_getter,
@@ -123,6 +129,16 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
         default=empty_content,
         db_default={"blocks": []},
         validators=[validate_content],
+    )
+    #: The products the blocks show, written from them by :meth:`save`: a
+    #: relation, so that what asks whether a product is in use finds them
+    #: (``product.catalogue.uses``). The document says which and in what order.
+    shown_products = models.ManyToManyField(
+        "product.Product",
+        related_name="+",
+        blank=True,
+        editable=False,
+        verbose_name=_("Products shown"),
     )
     created_by_id = models.BigIntegerField(
         _("Created By"), null=True, blank=True
@@ -233,7 +249,12 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
         written = kwargs.get("update_fields")
         if written is None or "content" in written:
             self.content = clean_content(self.content)
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if written is None or "content" in written:
+                self.shown_products.set(
+                    Product.objects.filter(pk__in=products_of(self.content))
+                )
 
 
 class CampaignRecipient(TimeStampMixinModel, UUIDModel):

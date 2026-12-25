@@ -18,7 +18,7 @@ from promotion.managers.promotion import (
     publishable_code_q,
 )
 from promotion.models import Promotion, PromotionCode
-from tenant.features import feature_on
+from tenant import features
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +75,7 @@ def showable_offers() -> PromotionQuerySet:
     """The offers a campaign may show, those that start later or ended too:
     none while the store has its offers switched off, when the checkout takes
     no code and there is no offers page."""
-    if not feature_on("promotions"):
+    if not features.feature_on("promotions"):
         return Promotion.objects.none()
     return (
         Promotion.objects.filter(is_active=True)

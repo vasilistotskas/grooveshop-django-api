@@ -18951,7 +18951,7 @@ msgstr "Το αρχείο έχει περισσότερα από %(limit)d πρ�
 msgid "The file has more than one sheet. Only the first is read: %(name)s."
 msgstr "Το αρχείο έχει περισσότερα από ένα φύλλα. Διαβάζεται μόνο το πρώτο: %(name)s."
 
-msgid "The file has no column that can be imported yet."
+msgid "The file has no column that can be imported."
 msgstr "Το αρχείο δεν έχει καμία στήλη που να εισάγεται."
 
 msgid "The file has no products."

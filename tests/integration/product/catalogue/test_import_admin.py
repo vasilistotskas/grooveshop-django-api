@@ -225,9 +225,9 @@ class TestThePreview:
         assert queries(2) == queries(7)
 
     def test_a_refused_file_says_why(self, as_admin, owner):
-        this = uploaded(owner, csv_file(["sku", "images"], ["mug", "a.jpg"]))
+        this = uploaded(owner, csv_file(["sku", "stock_exported"], ["mug", 8]))
 
-        assert "The file has no column that can be imported yet." in text(
+        assert "The file has no column that can be imported." in text(
             as_admin.get(page(this))
         )
 

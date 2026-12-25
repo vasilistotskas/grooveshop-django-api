@@ -165,8 +165,8 @@ def ods() -> bytes:
         (b"%PDF-1.7 text", "The first row must name the columns"),
         (csv_file(["name_el"], ["Κούπα"]), "The first row must name"),
         (
-            csv_file(["sku", "images"], ["mug", "a.jpg"]),
-            "The file has no column that can be imported yet.",
+            csv_file(["sku", "stock_exported"], ["mug", 8]),
+            "The file has no column that can be imported.",
         ),
         (
             csv_file(["sku", "price", "Price"], ["mug", 1, 2]),

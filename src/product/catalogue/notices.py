@@ -43,7 +43,7 @@ def refuse_useless(table: Table) -> None:
             )
         )
     if not keys.intersection(checking.CHANGING):
-        raise FileRefused(_("The file has no column that can be imported yet."))
+        raise FileRefused(_("The file has no column that can be imported."))
 
 
 def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:

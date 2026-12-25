@@ -18947,8 +18947,8 @@ msgstr "The file has more than %(limit)d products. Upload it in parts."
 msgid "The file has more than one sheet. Only the first is read: %(name)s."
 msgstr "The file has more than one sheet. Only the first is read: %(name)s."
 
-msgid "The file has no column that can be imported yet."
-msgstr "The file has no column that can be imported yet."
+msgid "The file has no column that can be imported."
+msgstr "The file has no column that can be imported."
 
 msgid "The file has no products."
 msgstr "The file has no products."

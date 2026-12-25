@@ -3,6 +3,38 @@
 
 
 
+## v3.351.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(builder): a restored page records every block it gained, and a refused name is said first
+
+The version's block types are read from the document, so an anchor that goes first and its static part are among them. A new page's name is checked before what it holds. ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
+* fix(builder): a slide made of a picture never replaces a hidden slide with its id
+
+A number whose id a child already has is passed over, as the storefront does. ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
+### Features
+
+* feat(builder): the product page as a template, and the hero carousel at version 4 (#1365) ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
+* feat(builder): a product page saved without its product gains it first
+
+The anchor goes where the page's default document has it, and its static parts take their ids from it. The pins are at the branch of storefront #850 until it merges. ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
+* feat(builder): a store makes no page under a page type's name
+
+Such a page is read in place of the template, whose edits would not show. ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
+* feat(builder): the pins are at the storefront's main, with the product page and the carousel at version 4
+
+The storefront's #850 and #837 are both in it. ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
+* feat(builder): the carousel at version 4 in the demo store and the tests
+
+The storefront's cases hold the step now, so the copies kept until the pin go. ([`1d9026a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/1d9026aaa7afd3167d02f5ea158ea81961ea8f27))
+
 ## v3.350.0 (2026-12-25)
 
 ### Bug fixes

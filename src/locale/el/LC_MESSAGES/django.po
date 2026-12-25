@@ -751,6 +751,10 @@ msgstr[0] "%(name)s: ξεκινά στις %(when)s και στέλνεται σ
 msgstr[1] "%(name)s: ξεκινά στις %(when)s και στέλνεται σε %(days)s ημέρες."
 
 #, python-format
+msgid "%(net)s, -%(discount)s%%"
+msgstr "%(net)s, -%(discount)s%%"
+
+#, python-format
 msgid "%(num)d day"
 msgid_plural "%(num)d days"
 msgstr[0] "%(num)d ημέρα"
@@ -799,12 +803,12 @@ msgid "%(percent)s of paying customers ordered again"
 msgstr "Το %(percent)s των πελατών με πληρωμένη παραγγελία παρήγγειλε ξανά"
 
 #, python-format
-msgid "%(price)s -> %(final)s (-%(discount)s%%)"
-msgstr "%(price)s -> %(final)s (-%(discount)s%%)"
-
-#, python-format
 msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s το τεμάχιο — σύνολο %(total)s (καθαρό %(net)s)"
+
+#, python-format
+msgid "%(price)s without VAT"
+msgstr "%(price)s χωρίς ΦΠΑ"
 
 #, python-format
 msgid "%(price)s → %(final)s"
@@ -1383,6 +1387,9 @@ msgstr "Μια προσφορά για συγκεκριμένες κατηγορ
 
 msgid "A promotion for specific products names at least one."
 msgstr "Μια προσφορά για συγκεκριμένα προϊόντα ορίζει τουλάχιστον ένα."
+
+msgid "A promotion that runs now is taken off."
+msgstr "Έχει αφαιρεθεί μια προσφορά που ισχύει τώρα."
 
 #, python-format
 msgid "A publish can be scheduled at most %(days)s days ahead."
@@ -2686,6 +2693,9 @@ msgstr "Έγκριση, απόκρυψη και απάντηση σε κριτι
 msgid "Approved"
 msgstr "Εγκεκριμένο"
 
+msgid "Approved wholesale customers pay the price of their group."
+msgstr "Οι εγκεκριμένοι πελάτες χονδρικής πληρώνουν την τιμή της ομάδας τους."
+
 msgid "Are you sure?"
 msgstr "Είστε σίγουροι;"
 
@@ -3487,6 +3497,9 @@ msgstr "Τα δεδομένα του οδηγού επωνυμίας πρέπε�
 
 msgid "Brand guides"
 msgstr "Οδηγοί επωνυμίας"
+
+msgid "Brand, codes and variants"
+msgstr "Μάρκα, κωδικοί και παραλλαγές"
 
 msgid "Branding"
 msgstr "Ταυτότητα"
@@ -4482,6 +4495,9 @@ msgstr "Επιλέξτε τις γραμμές που επιστράφηκαν �
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Επιλέξτε έως %(most)d προϊόντα."
+
+msgid "Choose your new photos again: the browser does not keep them."
+msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες: ο browser δεν τις κρατά."
 
 msgid "City"
 msgstr "Πόλη"
@@ -5827,6 +5843,9 @@ msgstr "Το ποσοστό έκπτωσης δεν μπορεί να είναι
 
 msgid "Discount percent must be between 0 and 100."
 msgstr "Το ποσοστό έκπτωσης πρέπει να είναι μεταξύ 0 και 100."
+
+msgid "Discount, stock alert and size"
+msgstr "Έκπτωση, όριο αποθέματος και διαστάσεις"
 
 #, python-format
 msgid "Discount: %(percent)s%%. You save %(value)s per item (%(total)s total)."
@@ -12172,6 +12191,14 @@ msgstr "Τίποτα δεν έχει αλλάξει ακόμη."
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
 
+#, python-format
+msgid "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε απόθεμα %(typed)d και τώρα είναι %(now)d. Το πεδίο δείχνει το τωρινό απόθεμα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+#, python-format
+msgid "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε απόθεμα %(typed)d, αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε από %(seen)d σε %(now)d, για παράδειγμα από μια παραγγελία. Το πεδίο δείχνει το τωρινό απόθεμα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
 msgid "Nothing is written in this language yet."
 msgstr "Δεν έχει γραφτεί τίποτα σε αυτή τη γλώσσα ακόμη."
 
@@ -14388,9 +14415,6 @@ msgstr "Τιμές στις %(date)s."
 msgid "Pricing"
 msgstr "Τιμολόγηση"
 
-msgid "Pricing & Inventory"
-msgstr "Τιμολόγηση & Απόθεμα"
-
 msgid "Pricing Breakdown"
 msgstr "Ανάλυση τιμολόγησης"
 
@@ -14505,9 +14529,6 @@ msgstr "Εικόνα Προϊόντος"
 
 msgid "Product Images"
 msgstr "Εικόνες προϊόντος"
-
-msgid "Product Information"
-msgstr "Πληροφορίες προϊόντος"
 
 msgid "Product Review"
 msgstr "Κριτική Προϊόντος"
@@ -17332,6 +17353,9 @@ msgstr "Εμφανίζεται στη σελίδα κάθε προϊόντος �
 msgid "Shown on the product pages"
 msgstr "Τι εμφανίζεται στις σελίδες των προϊόντων"
 
+msgid "Shown once the price and the VAT are filled in."
+msgstr "Εμφανίζεται μόλις συμπληρώσετε την τιμή και τον ΦΠΑ."
+
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Εμφανίζεται στους αγοραστές και αποστέλλεται στις πλατφόρμες αγορών (ως τίτλος ομάδας προϊόντων της Google) για κάθε προϊόν της ομάδας. Χρησιμοποιήστε τον τίτλο του προϊόντος χωρίς τη διαφοροποίηση, ανά γλώσσα."
 
@@ -18764,6 +18788,9 @@ msgstr "Το endpoint εκκαθάρισης του Nuxt δεν έχει ρυθ�
 msgid "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. No platform fallback — empty disables myDATA."
 msgstr "Το Ocp-Apim-Subscription-Key από την πύλη προγραμματιστών myDATA. Μυστικό. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το myDATA."
 
+msgid "The VAT is zero."
+msgstr "Ο ΦΠΑ είναι μηδενικός."
+
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "Ο ΦΠΑ του τιμολογίου, για τον λογιστή σας."
 
@@ -19154,6 +19181,9 @@ msgstr "Ο πελάτης της παραγγελίας %(order_id)s δεν έχ
 msgid "The customer paid more than the order is for: refund it"
 msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: επιστρέψτε τα"
 
+msgid "The customer pays"
+msgstr "Ο πελάτης πληρώνει"
+
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "Ο πελάτης στον οποίο είχε ανατεθεί ο κωδικός διέγραψε τον λογαριασμό του. Αναθέστε τον ξανά πριν τον ενεργοποιήσετε."
 
@@ -19189,6 +19219,10 @@ msgstr "Ο κωδικός της περιφέρειας παράδοσης, ότ
 
 msgid "The destination this option was priced for."
 msgstr "Ο προορισμός για τον οποίο τιμολογήθηκε αυτή η επιλογή."
+
+#, python-format
+msgid "The discount of %(percent)s%% is taken off."
+msgstr "Έχει αφαιρεθεί η έκπτωση %(percent)s%%."
 
 msgid "The dispute closed against you and the money was taken back. It is recorded as a chargeback on the order's payment ledger, so it can no longer be refunded. The order status and payment status have NOT been changed."
 msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και τα χρήματα αφαιρέθηκαν. Καταγράφηκε ως chargeback στο καθολικό πληρωμών της παραγγελίας, άρα δεν μπορεί πλέον να επιστραφεί. Η κατάσταση της παραγγελίας και της πληρωμής ΔΕΝ άλλαξαν."
@@ -23721,6 +23755,10 @@ msgstr "Λίστα επιθυμιών"
 msgid "With VAT"
 msgstr "Με ΦΠΑ"
 
+#, python-format
+msgid "With VAT %(rate)s%%."
+msgstr "Με ΦΠΑ %(rate)s%%."
+
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "Με ΦΠΑ και πριν από την έκπτωση. Προκύπτει από την τιμή."
 
@@ -25277,6 +25315,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgstr[1] "%(counter)s προϊόντα δεν άλλαξαν, ή δεν άλλαξαν πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
 
 #, python-format
+#~ msgid "%(price)s -> %(final)s (-%(discount)s%%)"
+#~ msgstr "%(price)s -> %(final)s (-%(discount)s%%)"
+
+#, python-format
 #~ msgid "%(slot)s navigation"
 #~ msgstr "Πλοήγηση: %(slot)s"
 
@@ -26566,6 +26608,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Preview and test email templates with sample or real order data"
 #~ msgstr "Προεπισκόπηση και δοκιμή προτύπων email με δείγμα ή πραγματικά δεδομένα παραγγελίας"
 
+#~ msgid "Pricing & Inventory"
+#~ msgstr "Τιμολόγηση & Απόθεμα"
+
 #~ msgid "Pricing Summary"
 #~ msgstr "Σύνοψη τιμολόγησης"
 
@@ -26583,6 +26628,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Product Analytics"
 #~ msgstr "Αναλυτικά προϊόντων"
+
+#~ msgid "Product Information"
+#~ msgstr "Πληροφορίες προϊόντος"
 
 #~ msgid "Product not found"
 #~ msgstr "Δεν βρέθηκε προϊόν"

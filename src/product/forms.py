@@ -1,4 +1,6 @@
+from copy import copy
 from decimal import Decimal
+from typing import Any
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -93,7 +95,7 @@ class ProductForm(TranslatableModelForm):
 
     def _show_stock(self, stock: int) -> None:
         """What the page shows, and says it showed, if it comes back."""
-        data = self.data.copy()
+        data: Any = copy(self.data)
         data[self.add_prefix("stock")] = str(stock)
         data[self.add_initial_prefix("stock")] = str(stock)
         self.data = data

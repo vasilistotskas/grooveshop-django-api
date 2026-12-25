@@ -196,7 +196,7 @@ class Product(
     )
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     price = MoneyField(
-        _("Price"),
+        _("Price without VAT"),
         max_digits=11,
         decimal_places=2,
         default=0,

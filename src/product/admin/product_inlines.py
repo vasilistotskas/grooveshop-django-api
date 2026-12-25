@@ -5,6 +5,7 @@ from unfold.admin import TabularInline
 from unfold.decorators import display
 
 from admin.base import (
+    BaseTranslatableStackedInline,
     BaseTranslatableTabularInline,
 )
 from admin.displays import (
@@ -44,19 +45,24 @@ class ProductAttributeInline(TabularInline):
         )
 
 
-class ProductImageInline(BaseTranslatableTabularInline):
-    # Unfold's inline image widget previews the current file itself. The
-    # alt text is per language: parler shows the language tab of the
-    # product page.
+class ProductImageInline(BaseTranslatableStackedInline):
+    # Stacked, so that each box has the width of a phone. Unfold's inline
+    # image widget previews the current file itself. The alt text is per
+    # language: parler shows the language tab of the product page.
     model = ProductImage
-    extra = 0
     fields = ("image", "is_main", "alt_text")
 
-    tab = True
+    # Under the fields of the page's first tab, not a tab of its own: a photo
+    # is part of adding a product, and on a phone the tab sat behind "···".
+    tab = False
     # No ``per_page``: Unfold's paged formset and parler's translated one
     # cannot be combined (it passes ``request`` to a formset that has no
     # such argument).
     show_change_link = True
+
+    def get_extra(self, request, obj=None, **kwargs):
+        """A new product has the box of its first photo open."""
+        return 0 if obj is not None else 1
 
 
 class ProductHighlightInline(BaseTranslatableTabularInline):

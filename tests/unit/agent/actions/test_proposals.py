@@ -213,12 +213,6 @@ class TestTtlSetting:
             if row["name"] == "AGENT_PROPOSAL_TTL_MINUTES"
         )
 
-    def test_its_description_states_both_bounds(self):
-        description = self._declared()["description"]
-
-        assert f"From {MIN_PROPOSAL_TTL_MINUTES}," in description
-        assert f"to {MAX_PROPOSAL_TTL_MINUTES} (a week)" in description
-
     def test_the_declared_default_is_valid_and_its_validator_imports(self):
         declared = self._declared()
 

@@ -16349,6 +16349,9 @@ msgstr "Set when the voucher request was not sent because ACS was failing (an AC
 msgid "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
 msgstr "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
 
+msgid "Sets the stock whatever was sold"
+msgstr "Sets the stock whatever was sold"
+
 msgid "Setting Information"
 msgstr "Setting Information"
 
@@ -17079,6 +17082,10 @@ msgstr "Stock set by a catalogue import"
 
 msgid "Stock set through an AI app"
 msgstr "Stock set through an AI app"
+
+#, python-format
+msgid "Stock today: %(now)s"
+msgstr "Stock today: %(now)s"
 
 msgid "Stop"
 msgstr "Stop"
@@ -18195,6 +18202,9 @@ msgstr "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the
 
 msgid "The column price is without VAT, and price_gross is with VAT. Change one of them."
 msgstr "The column price is without VAT, and price_gross is with VAT. Change one of them."
+
+msgid "The columns stock and stock_exported go together. Keep both and the sales since the export stay counted, or leave out both."
+msgstr "The columns stock and stock_exported go together. Keep both and the sales since the export stay counted, or leave out both."
 
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
@@ -19496,11 +19506,17 @@ msgid "The stock at which you are told that it runs low. 0 for never."
 msgstr "The stock at which you are told that it runs low. 0 for never."
 
 #, python-format
+msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+msgid_plural "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+msgstr[0] "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+msgstr[1] "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+
+#, python-format
 msgid "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 msgstr "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 
-msgid "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
-msgstr "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
+msgid "The stock when this file was made. Keep it beside the stock and do not change it: with it, the products sold since then stay counted."
+msgstr "The stock when this file was made. Keep it beside the stock and do not change it: with it, the products sold since then stay counted."
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."

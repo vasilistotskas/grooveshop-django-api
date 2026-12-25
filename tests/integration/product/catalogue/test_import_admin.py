@@ -13,7 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from openpyxl import load_workbook
 
 from product.catalogue import imports
@@ -241,12 +241,14 @@ class TestThePreview:
                 "before": "10.00",
                 "after": "24.00",
                 "is_new": False,
+                "stock_today": None,
             },
             {
                 "heading": "Price with VAT",
                 "before": "12.40",
                 "after": "29.76",
                 "is_new": False,
+                "stock_today": None,
             },
         ]
 
@@ -258,6 +260,93 @@ class TestThePreview:
         before_apply = shown.split(page(this, "apply"))[0]
         assert "No button takes an import back." in before_apply
         assert "An earlier price that was shown crossed out" in before_apply
+
+
+class TestAStockWithoutTheOneAtTheExport:
+    """The number of an old export goes over every sale since."""
+
+    WARNING = (
+        "The stock of 2 products will be set to the number in the file, "
+        "whatever was sold since the file was made. To keep those sales, the "
+        "file needs the column stock_exported beside stock, as an exported "
+        "file has it."
+    )
+
+    @pytest.fixture
+    def three(self, mug) -> Product:
+        for sku in ("cup", "jug"):
+            ProductFactory(sku=sku, stock=8, num_images=0)
+        return mug
+
+    def file(self, owner, *lines) -> CatalogueImport:
+        return uploaded(
+            owner, csv_file(["sku", "stock", "stock_exported"], *lines)
+        )
+
+    def test_it_is_said_before_apply_with_the_stock_of_today(
+        self, as_admin, owner, three
+    ):
+        this = self.file(
+            owner, ["mug", 20, ""], ["cup", 20, ""], ["jug", 20, 8]
+        )
+        # Sold after the check.
+        Product.objects.filter(pk=three.pk).update(stock=7)
+
+        shown = text(as_admin.get(page(this)))
+
+        before_apply = shown.split(page(this, "apply"))[0]
+        assert self.WARNING in before_apply
+        assert shown.count("Stock today:") == 2
+        assert "Stock today: 7" in shown
+        assert "Stock today: 8" in shown
+        assert this.with_errors == 0
+
+    def test_one_product(self, as_admin, owner, three):
+        shown = text(as_admin.get(page(self.file(owner, ["mug", 20, ""]))))
+
+        assert "The stock of 1 product will be set to the number" in shown
+
+    def test_in_greek(self, owner, three):
+        this = self.file(owner, ["mug", 20, ""], ["cup", 20, ""])
+
+        with translation.override("el"):
+            shown = text(client_of(owner).get(page(this)))
+
+        assert (
+            "Το απόθεμα 2 προϊόντων θα γίνει ο αριθμός του αρχείου, ό,τι κι "
+            "αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο."
+        ) in shown
+        assert "Απόθεμα σήμερα: 8" in shown
+
+    def test_not_for_a_file_that_says_it(self, as_admin, owner, three):
+        shown = text(as_admin.get(page(self.file(owner, ["mug", 20, 8]))))
+
+        assert "whatever was sold" not in shown
+        assert "Stock today:" not in shown
+
+    def test_not_for_a_row_with_an_error(self, as_admin, owner, three):
+        this = uploaded(
+            owner,
+            csv_file(["sku", "stock", "price"], ["mug", 20, "abc"]),
+        )
+
+        assert "whatever was sold" not in text(as_admin.get(page(this)))
+
+    def test_not_once_it_was_applied(self, as_admin, owner, three):
+        this = apply_all(self.file(owner, ["mug", 20, ""]), owner)
+
+        shown = text(as_admin.get(page(this)))
+
+        assert "whatever was sold" not in shown
+        assert "Stock today:" not in shown
+        three.refresh_from_db()
+        assert three.stock == 20
+
+    def test_the_upload_page_says_they_go_together(self, as_admin):
+        assert (
+            "The columns stock and stock_exported go together. Keep both and "
+            "the sales since the export stay counted, or leave out both."
+        ) in text(as_admin.get(upload_page()))
 
 
 class TestWhatIsOfferedOnceApplied:

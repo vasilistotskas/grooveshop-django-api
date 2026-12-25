@@ -33,6 +33,7 @@ from django.views.decorators.http import require_POST
 from core.utils.i18n import store_language
 from product.catalogue import cells, given_back, imports
 from product.catalogue.cells import Stored
+from product.catalogue.changes import STOCK
 from product.catalogue.checking import COST, GROSS, KINDS
 from product.catalogue.columns import COLUMNS
 from product.catalogue.relations import GROUP
@@ -256,9 +257,18 @@ class CatalogueImportPage(admin.ModelAdmin):
                 "tabs": tabs,
                 "shown": shown,
                 "page": page,
-                "rows": list(self._shown(page.object_list, may_see_cost)),
+                "rows": list(
+                    self._shown(
+                        page.object_list,
+                        may_see_cost,
+                        is_over=job.status != CatalogueJobStatus.REVIEW,
+                    )
+                ),
                 "names": names,
                 "named": [self._shown_name(name) for name in names],
+                "sets_stock": this.rows.filter(
+                    action=CatalogueRowAction.UPDATE, sets_stock=True
+                ).count(),
                 # A group only has the titles that the file gives it.
                 "new_names": this.names.exclude(
                     kind=CatalogueNameKind.GROUP
@@ -378,14 +388,18 @@ class CatalogueImportPage(admin.ModelAdmin):
             .order_by("first", "number")
         )
 
-    def _shown(self, rows: Any, may_see_cost: bool) -> Iterator[dict[str, Any]]:
+    def _shown(
+        self, rows: Any, may_see_cost: bool, *, is_over: bool
+    ) -> Iterator[dict[str, Any]]:
+        """What the page shows of *rows*; *is_over* once there is nothing to
+        decide on any more."""
         rows = list(rows)
         products = {
             product.pk: product
             for product in Product.objects.filter(
                 pk__in=[row.product_id for row in rows if row.product_id]
             )
-            .only("id")
+            .only("id", "stock")
             .prefetch_related("translations")
         }
         titles = self._group_titles(rows)
@@ -407,7 +421,15 @@ class CatalogueImportPage(admin.ModelAdmin):
                         else change,
                         may_see_cost,
                     )
-                    | {"is_new": row.action == CatalogueRowAction.CREATE}
+                    | {
+                        "is_new": row.action == CatalogueRowAction.CREATE,
+                        "stock_today": product.stock
+                        if product
+                        and key == STOCK
+                        and row.sets_stock
+                        and not is_over
+                        else None,
+                    }
                     for key, change in self._with_gross(row)
                 ],
                 "problems": [

@@ -478,6 +478,27 @@ class TestStock:
             "to 20."
         )
 
+    @pytest.mark.parametrize(
+        ("cells", "sets_stock"),
+        [
+            ({"stock": 20}, True),
+            ({"stock": 20, "stock_exported": None}, True),
+            ({"stock": 20, "stock_exported": "#CLEAR"}, True),
+            ({"stock": 20, "stock_exported": 12}, False),
+            # Zero is a number that was said.
+            ({"stock": 20, "stock_exported": 0}, False),
+            ({"stock": 8}, False),
+            ({"price": 9}, False),
+        ],
+    )
+    def test_whether_the_sales_since_are_lost(
+        self, owner, mug, cells, sets_stock
+    ):
+        found = row(owner, **cells)
+
+        assert found.sets_stock is sets_stock
+        assert [each for each in found.problems if each["blocks"]] == []
+
     def test_one_below_what_checkouts_hold(self, owner, mug):
         StockReservation.objects.create(
             product=mug,

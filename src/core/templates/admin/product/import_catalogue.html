@@ -29,6 +29,7 @@ The upload of a catalogue file (``CatalogueFilesMixin.import_file``).
             <ul class="list-disc mb-6 pl-5 text-sm">
                 <li>{% trans "An empty cell changes nothing. Write #CLEAR to empty one." %}</li>
                 <li>{% trans "The column price is without VAT, and price_gross is with VAT. Change one of them." %}</li>
+                <li>{% trans "The columns stock and stock_exported go together. Keep both and the sales since the export stay counted, or leave out both." %}</li>
                 <li>{% trans "A product is found by its SKU, or by its external reference." %}</li>
                 <li>{% trans "A code your store does not have is a new product. It needs a name, a price and a VAT rate." %}</li>
                 <li>{% blocktrans %}Up to {{ max_rows }} products in a file.{% endblocktrans %}</li>

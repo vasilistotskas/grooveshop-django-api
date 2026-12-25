@@ -262,6 +262,10 @@ read as cp1253, which is what any other old encoding would be read as too.
   old price with VAT.
 - A `stock` that equals its `stock_exported` is left alone, whatever was sold
   since. One changed on both sides is set, with a warning.
+- A changed `stock` without a `stock_exported` is not refused, as a supplier's file or a
+  stocktake has none, but it is set over the sales since the file was made
+  (`sets_stock` on the row). The page says so beside Apply, with the number of products
+  and the column that keeps the sales, and shows the stock of today in each such row.
 - The model's own rules hold (`Product.clean`, the fields' validators,
   `validate_rich_text`). A text in a language needs the product's name in it. A
   text is compared as a save would store it (`Field.saved`), so a page whose HTML

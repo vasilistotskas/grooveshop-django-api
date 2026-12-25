@@ -212,6 +212,10 @@ class CatalogueImportRow(models.Model):
         default=CatalogueRowState.WAITING,
     )
     may_alert = models.BooleanField(_("Can send an alert"), default=False)
+    # The file does not say what the stock was when it was made.
+    sets_stock = models.BooleanField(
+        _("Sets the stock whatever was sold"), default=False, db_default=False
+    )
     # {column: [before, after]}, as cells hold them.
     changes = models.JSONField(_("Changes"), default=dict)
     # {column: before}, of those that name other rows, by their numbers.

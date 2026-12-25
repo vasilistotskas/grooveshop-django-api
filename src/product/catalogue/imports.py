@@ -444,6 +444,7 @@ def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
             beside=row.beside,
             problems=[_as_json(problem) for problem in row.problems],
             may_alert=row.alerts,
+            sets_stock=row.sets_stock,
             with_vat=row.with_vat,
             by_number=row.by_number or None,
         )

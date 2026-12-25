@@ -16358,6 +16358,9 @@ msgstr "Ορίζεται όταν το αίτημα voucher δεν στάλθη�
 msgid "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
 msgstr "Ορίζεται όσο το βιβλίο πληρωμών κρατά περισσότερα χρήματα για την παραγγελία από την αξία της (ο πελάτης πλήρωσε δύο φορές). Σβήνει όταν οι επιστροφές το επαναφέρουν. Τίποτα δεν επιστρέφεται αυτόματα."
 
+msgid "Sets the stock whatever was sold"
+msgstr "Ορίζει το απόθεμα ό,τι κι αν πουλήθηκε"
+
 msgid "Setting Information"
 msgstr "Πληροφορίες Ρύθμισης"
 
@@ -17088,6 +17091,10 @@ msgstr "Απόθεμα που ορίστηκε από εισαγωγή κατα�
 
 msgid "Stock set through an AI app"
 msgstr "Το απόθεμα ορίστηκε μέσω εφαρμογής AI"
+
+#, python-format
+msgid "Stock today: %(now)s"
+msgstr "Απόθεμα σήμερα: %(now)s"
 
 msgid "Stop"
 msgstr "Διακοπή"
@@ -18199,6 +18206,9 @@ msgstr "Το ζεύγος χρωμάτων «%(label)s» έχει αντίθεσ
 
 msgid "The column price is without VAT, and price_gross is with VAT. Change one of them."
 msgstr "Η στήλη price είναι χωρίς ΦΠΑ και η price_gross με ΦΠΑ. Αλλάξτε μία από τις δύο."
+
+msgid "The columns stock and stock_exported go together. Keep both and the sales since the export stay counted, or leave out both."
+msgstr "Οι στήλες stock και stock_exported πάνε μαζί. Κρατήστε και τις δύο και οι πωλήσεις μετά την εξαγωγή μένουν μετρημένες, ή παραλείψτε και τις δύο."
 
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "Η εταιρεία στην Ευρωπαϊκή Ένωση που είναι υπεύθυνη για το προϊόν: συνήθως ο εισαγωγέας ή ο αντιπρόσωπος του κατασκευαστή. Αναγράφεται στο προϊόν ή στη συσκευασία του."
@@ -19500,11 +19510,17 @@ msgid "The stock at which you are told that it runs low. 0 for never."
 msgstr "Το απόθεμα στο οποίο ειδοποιείστε ότι εξαντλείται. 0 για ποτέ."
 
 #, python-format
+msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+msgid_plural "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+msgstr[0] "Το απόθεμα %(counter)s προϊόντος θα γίνει ο αριθμός του αρχείου, ό,τι κι αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο. Για να μη χαθούν αυτές οι πωλήσεις, το αρχείο χρειάζεται τη στήλη stock_exported δίπλα στη stock, όπως την έχει ένα αρχείο εξαγωγής."
+msgstr[1] "Το απόθεμα %(counter)s προϊόντων θα γίνει ο αριθμός του αρχείου, ό,τι κι αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο. Για να μη χαθούν αυτές οι πωλήσεις, το αρχείο χρειάζεται τη στήλη stock_exported δίπλα στη stock, όπως την έχει ένα αρχείο εξαγωγής."
+
+#, python-format
 msgid "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 msgstr "Το απόθεμα ήταν %(exported)s κατά την εξαγωγή και είναι %(now)s τώρα. Το αρχείο το ορίζει σε %(given)s."
 
-msgid "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
-msgstr "Το απόθεμα όταν έγινε το αρχείο. Μην το αλλάξετε: δείχνει αν αλλάξατε το απόθεμα δίπλα του."
+msgid "The stock when this file was made. Keep it beside the stock and do not change it: with it, the products sold since then stay counted."
+msgstr "Το απόθεμα όταν φτιάχτηκε αυτό το αρχείο. Κρατήστε το δίπλα στο απόθεμα και μην το αλλάξετε: με αυτό, όσα προϊόντα πουλήθηκαν από τότε μένουν μετρημένα."
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
@@ -25392,10 +25408,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Stock Activity Logs (Recent 20)"
 #~ msgstr "Αρχεία δραστηριότητας (πρόσφατα 20)"
-
-#, python-format
-#~ msgid "Stock History — %(name)s"
-#~ msgstr "Ιστορικό αποθέματος — %(name)s"
 
 #~ msgid "Stock Reservation IDs"
 #~ msgstr "ID Δεσμεύσεων Αποθέματος"

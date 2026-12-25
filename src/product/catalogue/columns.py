@@ -171,8 +171,9 @@ COLUMNS: tuple[Column, ...] = (
         "stock_exported",
         _("Stock at the export"),
         _(
-            "The stock when this file was made. Do not change it: it shows "
-            "whether you changed the stock beside it."
+            "The stock when this file was made. Keep it beside the stock and "
+            "do not change it: with it, the products sold since then stay "
+            "counted."
         ),
         cells.WHOLE,
         lambda row: row.product.stock,

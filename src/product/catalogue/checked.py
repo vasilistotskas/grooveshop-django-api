@@ -45,6 +45,9 @@ class Checked:
     problems: list[Problem] = field(default_factory=list)
     #: Whether the change can send a price-drop or back-in-stock alert.
     alerts: bool = False
+    #: Whether it sets a stock without saying what it was at the export, so the
+    #: sales since then are lost.
+    sets_stock: bool = False
     #: The price with VAT as it was and as it would be, when it is touched.
     with_vat: tuple[Stored, Stored] | None = None
     #: The columns whose number may have a mark for thousands.

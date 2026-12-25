@@ -685,9 +685,11 @@ class Checker:
         was_on_sale = product.is_purchasable
         gross = _gross_of(product)
         values.pop(SKU, None)
+        says_exported = values.get(EXPORTED) not in (None, CLEAR)
         self._price(row, product, values)
         self._stock(row, product, values)
         self._columns(row, product, values)
+        row.sets_stock = STOCK in row.changes and not says_exported
         row.beside = beside_of(
             product, row.changes, {**FIELDS, **self.related.relations}
         )

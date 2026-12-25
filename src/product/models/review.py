@@ -1,5 +1,7 @@
+from __future__ import annotations
+
 from django.contrib.postgres.indexes import BTreeIndex
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.utils import timezone
@@ -11,6 +13,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.models import PublishableModel, TimeStampMixinModel, UUIDModel
 from product.enum.review import RateEnum, ReviewStatus
 from product.managers.review import ProductReviewManager, purchase_items
+lazy from product.models.review_answer import ReviewAnswer
 
 #: The longest comment a review may carry, in characters. It is what the
 #: storefront's review form already allows; every reader (the list, the
@@ -41,6 +44,24 @@ class ProductReview(
         choices=ReviewStatus.choices,
         default=ReviewStatus.NEW,
     )
+    notify_on_answer = models.BooleanField(
+        _("Tell the customer of an answer"),
+        default=False,
+        db_default=False,
+        help_text=_(
+            "The customer asked to be told, by email and in their account, "
+            "when the store answers this review. Only they can turn it on."
+        ),
+    )
+    answer_notified_at = models.DateTimeField(
+        _("Told of an answer at"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the customer was told that the store answered. Once per "
+            "review: an edit, or an answer written again, tells nobody."
+        ),
+    )
     translations = TranslatedFields(
         comment=models.TextField(
             _("Comment"),
@@ -55,6 +76,9 @@ class ProductReview(
 
     #: Translated (parler): read and written in the current language.
     comment: str | None
+    #: The reverse of ``ReviewAnswer.review``; raises when there is none,
+    #: so read ``store_answer`` or ``public_answer``.
+    answer: ReviewAnswer
 
     class Meta(TypedModelMeta):
         verbose_name = _("Product Review")
@@ -110,6 +134,23 @@ class ProductReview(
         return purchase_items(
             user=self.user_id, product=self.product_id
         ).exists()
+
+    @property
+    def store_answer(self) -> ReviewAnswer | None:
+        """The store's answer, whoever may read it (staff, its writer)."""
+        try:
+            return self.answer
+        except ObjectDoesNotExist:
+            return None
+
+    @property
+    def public_answer(self) -> ReviewAnswer | None:
+        """The store's answer as shoppers see it: only with an approved
+        review. A review its customer changed waits for approval again, and
+        an answer to the earlier words waits with it."""
+        if self.status != ReviewStatus.TRUE:
+            return None
+        return self.store_answer
 
     @property
     def stars(self) -> str:

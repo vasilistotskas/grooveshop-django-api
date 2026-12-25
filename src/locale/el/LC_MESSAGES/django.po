@@ -2356,6 +2356,10 @@ msgstr "Μια διεύθυνση δεν μπορεί να περιέχει κε
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "Μια κινούμενη εικόνα δεν μπορεί να αλλάξει μέγεθος ούτε να χάσει την τοποθεσία της. Ανεβάστε μια μικρότερη ή μια στατική εικόνα."
 
+#, python-format
+msgid "An answer has at most %(limit)d characters; this has %(size)d."
+msgstr "Μια απάντηση έχει το πολύ %(limit)d χαρακτήρες· αυτή έχει %(size)d."
+
 msgid "An article can have only one place for the inside-the-article section. Remove the extra ones."
 msgstr "Ένα άρθρο μπορεί να έχει μόνο μία θέση για την ενότητα μέσα στο άρθρο. Αφαιρέστε τις επιπλέον."
 
@@ -2456,6 +2460,19 @@ msgstr "Μια άλλη επιστροφή αυτής της παραγγελί�
 msgid "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 msgstr "Μια άλλη ζώνη καλύπτει ήδη ολόκληρη τη χώρα. Επιλέξτε αντί γι' αυτό τις περιφέρειες που καλύπτει αυτή η ζώνη."
 
+msgid "Answer"
+msgstr "Απάντηση"
+
+#, python-format
+msgid "Answer from %(site_name)s"
+msgstr "Απάντηση από το κατάστημα %(site_name)s"
+
+msgid "Answer the review"
+msgstr "Απάντηση στην κριτική"
+
+msgid "Answer to a review"
+msgstr "Απάντηση σε κριτική"
+
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Απαντά στις ερωτήσεις που γράφετε στον βοηθό αγορών του καταστήματος: λαμβάνει τα μηνύματα που γράφετε σε αυτόν."
 
@@ -2536,6 +2553,9 @@ msgstr "Έγκριση επιλεγμένων κριτικών"
 
 msgid "Approve the review"
 msgstr "Έγκριση της κριτικής"
+
+msgid "Approve the review first: only an approved one is answered."
+msgstr "Εγκρίνετε πρώτα την κριτική: απάντηση γράφεται μόνο σε εγκεκριμένη."
 
 msgid "Approve this change"
 msgstr "Έγκριση αυτής της αλλαγής"
@@ -5915,6 +5935,9 @@ msgstr "Επεξεργασία καταστήματος"
 msgid "Edited"
 msgstr "Επεξεργασία"
 
+msgid "Edited at"
+msgstr "Τροποποιήθηκε στις"
+
 msgid "Effective Cost"
 msgstr "Πραγματικό κόστος"
 
@@ -6376,6 +6399,9 @@ msgstr "Κάθε τύπος@έκδοση που χρησιμοποιείται, 
 
 msgid "Everybody"
 msgstr "Όλοι"
+
+msgid "Everybody reads it on the product page, signed with the store's name. No links, email addresses or phone numbers, and nothing about the customer's order."
+msgstr "Τη διαβάζουν όλοι στη σελίδα του προϊόντος, με το όνομα του καταστήματος. Χωρίς συνδέσμους, διευθύνσεις email ή τηλέφωνα, και τίποτα για την παραγγελία του πελάτη."
 
 msgid "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
 msgstr "Όλα ελέγχονται ξανά όταν ξεκινά. Αν τότε λείπει κάτι, ή αν μία ώρα μετά στέλνεται ακόμη άλλη καμπάνια, δεν στέλνεται: γίνεται ξανά πρόχειρο και σας ειδοποιούμε με email."
@@ -8959,6 +8985,9 @@ msgstr "Πλεονεκτήματα"
 msgid "History"
 msgstr "Ιστορικό"
 
+msgid "History of the answer"
+msgstr "Ιστορικό της απάντησης"
+
 msgid "Home"
 msgstr "Σπίτι"
 
@@ -9173,6 +9202,9 @@ msgstr "Αναγνωριστικό του μέλους του προσωπικο
 
 msgid "Id of the platform staff member who last saved this text (public schema, not a store user). Read it through ``updated_by_staff``."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που αποθήκευσε τελευταίο αυτό το κείμενο (public schema, όχι χρήστης του καταστήματος)."
+
+msgid "Id of the platform staff member who last wrote this answer (public schema, not a store user). Read it through ``written_by_staff``."
+msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που έγραψε τελευταίο αυτή την απάντηση (public schema, όχι χρήστης του καταστήματος). Διαβάζεται μέσω του ``written_by_staff``."
 
 msgid "Id of the platform staff member who made the change (public schema, not a store user). Read it through ``performed_by_staff``."
 msgstr "Αναγνωριστικό του μέλους του προσωπικού της πλατφόρμας που έκανε την αλλαγή (public schema, όχι χρήστης του καταστήματος)."
@@ -11445,6 +11477,9 @@ msgstr "Καμία διεύθυνση δεν εξυπηρετεί το κλει�
 #, python-format
 msgid "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
 msgstr "Καμία διεύθυνση δεν εξυπηρετεί το κλειδί σελίδας %(slug)s: χρησιμοποιήστε μόνο μικρά λατινικά γράμματα, αριθμούς και παύλες."
+
+msgid "No answer yet"
+msgstr "Δεν υπάρχει ακόμα απάντηση"
 
 msgid "No attributed orders in this period. Orders are attributed from the visit that placed them."
 msgstr "Καμία παραγγελία με απόδοση πηγής σε αυτή την περίοδο. Οι παραγγελίες αποδίδονται στην επίσκεψη κατά την οποία καταχωρήθηκαν."
@@ -15249,6 +15284,9 @@ msgstr "Αφαίρεση σήμανσης προτεινόμενου από επ
 msgid "Remove from cart"
 msgstr "Αφαίρεση από καλάθι"
 
+msgid "Remove the answer"
+msgstr "Αφαίρεση της απάντησης"
+
 msgid "Remove the applied coupon code from the cart"
 msgstr "Αφαίρεση του εφαρμοσμένου κωδικού κουπονιού από το καλάθι"
 
@@ -15720,6 +15758,12 @@ msgstr "Πληροφορίες κριτικής"
 msgid "Review Rating"
 msgstr "Βαθμολογία κριτικής"
 
+msgid "Review answer"
+msgstr "Απάντηση σε κριτική"
+
+msgid "Review answers"
+msgstr "Απαντήσεις σε κριτικές"
+
 #, python-format
 msgid "Review by %(user)s on %(product)s: %(comment)s"
 msgstr "Κριτική από %(user)s για %(product)s: %(comment)s"
@@ -16164,6 +16208,9 @@ msgstr "Προστέθηκε κλειδί ασφαλείας"
 msgid "Security key removed"
 msgstr "Αφαιρέθηκε κλειδί ασφαλείας"
 
+msgid "See the answer"
+msgstr "Δείτε την απάντηση"
+
 msgid "See the comment in the admin"
 msgstr "Δείτε το σχόλιο στη διαχείριση"
 
@@ -16338,6 +16385,9 @@ msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτ
 
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτησε να ενημερωθεί όταν ένα προϊόν φτάσει στην τιμή-στόχο του."
+
+msgid "Sent once to a customer who asked, on their review, to be told when the store answers it."
+msgstr "Αποστέλλεται μία φορά σε πελάτη που ζήτησε, στην κριτική του, να ενημερωθεί όταν το κατάστημα απαντήσει."
 
 msgid "Sent once to a guest who ticked the box for reminders at the checkout and left without ordering, before any reminder. It says that this consent was given and has a link that withdraws it. The law asks for it, so it cannot be switched off while the store sends reminders."
 msgstr "Στέλνεται μία φορά σε επισκέπτη που επέλεξε το πλαίσιο για υπενθυμίσεις στην ολοκλήρωση αγοράς και έφυγε χωρίς να παραγγείλει, πριν από κάθε υπενθύμιση. Αναφέρει ότι δόθηκε αυτή η συγκατάθεση και έχει σύνδεσμο που την ανακαλεί. Το ζητά ο νόμος, γι' αυτό δεν απενεργοποιείται όσο το κατάστημα στέλνει υπενθυμίσεις."
@@ -16799,6 +16849,9 @@ msgstr "Αγοραστής στον οποίο ανήκε η κράτηση (κ�
 msgid "Shoppers choose a variation by it."
 msgstr "Με αυτό οι πελάτες διαλέγουν παραλλαγή."
 
+msgid "Shoppers no longer see it. Its text stays in the history on this page."
+msgstr "Οι πελάτες δεν τη βλέπουν πλέον. Το κείμενό της μένει στο ιστορικό αυτής της σελίδας."
+
 msgid "Shoppers read the platform's wording. Your old wording is no longer used."
 msgstr "Οι αγοραστές διαβάζουν τη διατύπωση της πλατφόρμας. Η παλιά σας διατύπωση δεν χρησιμοποιείται πια."
 
@@ -16846,6 +16899,9 @@ msgstr "Εμφάνιση ή απόκρυψη κατηγορίας προϊόντ
 
 msgid "Show the orders"
 msgstr "Δείτε τις παραγγελίες"
+
+msgid "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
+msgstr "Εμφανίζεται αμέσως κάτω από την κριτική, με το όνομα του καταστήματος και την ημερομηνία. Ο πελάτης ενημερώνεται μία φορά, αν το ζήτησε."
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Εμφανίζεται στη σελίδα κάθε προϊόντος αυτής της μάρκας, εκτός αν το προϊόν έχει άλλον κατασκευαστή."
@@ -17876,6 +17932,9 @@ msgstr "Η ΔΟΥ είναι υποχρεωτική."
 msgid "Team"
 msgstr "Ομάδα"
 
+msgid "Tell the customer of an answer"
+msgstr "Ενημέρωση του πελάτη για απάντηση"
+
 msgid "Tells a store's owner that the plan term ends soon, before the grace period starts."
 msgstr "Ενημερώνει τον ιδιοκτήτη του καταστήματος ότι η περίοδος του πλάνου λήγει σύντομα, πριν ξεκινήσει η περίοδος χάριτος."
 
@@ -18304,6 +18363,20 @@ msgstr "Το οφειλόμενο ποσό σε υποδιαιρέσεις το�
 msgid "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
 msgstr "Η απάντηση δεν ήρθε από την ίδια την ACS, επομένως η ACS δεν απέρριψε τίποτα για την παραγγελία. Πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας για να ξανασταλεί το αίτημα."
 
+#, python-format
+msgid "The answer has a link: \"%(link)s\". Take it out, or put a space after the full stop if it is none."
+msgstr "Η απάντηση έχει σύνδεσμο: «%(link)s». Αφαιρέστε τον ή, αν δεν είναι σύνδεσμος, βάλτε κενό μετά την τελεία."
+
+#, python-format
+msgid "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
+msgstr "Η απάντηση έχει διεύθυνση email ή αριθμό που μπορεί να είναι τηλέφωνο: «%(detail)s». Τη διαβάζουν όλοι στη σελίδα του προϊόντος, οπότε αφαιρέστε το."
+
+msgid "The answer was removed."
+msgstr "Η απάντηση αφαιρέθηκε."
+
+msgid "The answer was saved."
+msgstr "Η απάντηση αποθηκεύτηκε."
+
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "Ο κωδικός της τράπεζας για τη μεταφορά. Μία μεταφορά δεν μπορεί να πληρώσει δύο παραγγελίες."
 
@@ -18546,6 +18619,9 @@ msgstr "Το όνομα της εταιρείας courier."
 
 msgid "The courier's tracking number."
 msgstr "Ο αριθμός αποστολής της εταιρείας courier."
+
+msgid "The customer asked to be told, by email and in their account, when the store answers this review. Only they can turn it on."
+msgstr "Ο πελάτης ζήτησε να ενημερωθεί, με email και στον λογαριασμό του, όταν το κατάστημα απαντήσει σε αυτή την κριτική. Μόνο ο ίδιος μπορεί να το ενεργοποιήσει."
 
 msgid "The customer can be given the order's loyalty points, and a referral reward waiting for their first order can be paid."
 msgstr "Μπορεί να δοθούν στον πελάτη οι πόντοι επιβράβευσης της παραγγελίας και να πληρωθεί επιβράβευση σύστασης που περιμένει την πρώτη του παραγγελία."
@@ -19021,6 +19097,9 @@ msgstr "Η γλώσσα στην οποία συμφώνησε ο επισκέπ
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "Η γλώσσα στην οποία έκανε εγγραφή ο επισκέπτης, και στην οποία γράφεται το email ειδοποίησής του. Κενό σημαίνει η γλώσσα του καταστήματος."
+
+msgid "The language you write the answer in."
+msgstr "Η γλώσσα στην οποία γράφετε την απάντηση."
 
 msgid "The last day a statement can be sent."
 msgstr "Η τελευταία ημέρα που μπορεί να σταλεί δήλωση."
@@ -19741,6 +19820,9 @@ msgstr "Το δελτίο παραλαβής επιστροφής της παρ�
 msgid "The returned units were restocked."
 msgstr "Τα επιστρεφόμενα τεμάχια επανήλθαν στο απόθεμα."
 
+msgid "The review no longer exists."
+msgstr "Η κριτική δεν υπάρχει πια."
+
 msgid "The review summary parameters are not valid."
 msgstr "Οι παράμετροι της σύνοψης κριτικών δεν είναι έγκυρες."
 
@@ -19877,6 +19959,9 @@ msgstr "Το απόθεμα όταν φτιάχτηκε αυτό το αρχεί
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
 
+msgid "The store answered your review"
+msgstr "Το κατάστημα απάντησε στην κριτική σας"
+
 msgid "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 msgstr "Το κατάστημα δεν ξαναδοκιμάζει μόνο του. Επιβεβαιώστε τη διεύθυνση με τον αγοραστή, διορθώστε την στην κάρτα και πατήστε «Επαναποστολή email παράδοσης»."
 
@@ -19908,6 +19993,16 @@ msgstr "Το κατάστημα ξαναδοκιμάζει κάθε πρωί. Α
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "Το κατάστημα δημιουργήθηκε, αλλά οι παρακάτω προεπιλογές δεν αρχικοποιήθηκαν: %(steps)s. Είναι λειτουργικό, αλλά ελέγξτε το log του server — ένα ευρετήριο Meilisearch που λείπει κάνει ΚΑΘΕ αναζήτηση σε αυτό το κατάστημα να επιστρέφει σφάλμα μέχρι να το επιδιορθώσει ο νυχτερινός συγχρονισμός."
+
+msgid "The store's answer"
+msgstr "Η απάντηση του καταστήματος"
+
+msgid "The store's answer, null while there is none or the review is not approved."
+msgstr "Η απάντηση του καταστήματος, null όσο δεν υπάρχει ή η κριτική δεν είναι εγκεκριμένη."
+
+#, python-format
+msgid "The store's answer, shown with it: %(answer)s"
+msgstr "Η απάντηση του καταστήματος, που εμφανίζεται μαζί της: %(answer)s"
 
 msgid "The store's legal details are incomplete"
 msgstr "Τα νομικά στοιχεία του καταστήματος δεν είναι πλήρη"
@@ -20929,6 +21024,9 @@ msgstr "Αποτύπωμα κωδικού"
 msgid "Told at"
 msgstr "Ενημερώθηκε στις"
 
+msgid "Told of an answer at"
+msgstr "Ενημερώθηκε για απάντηση στις"
+
 msgid "Told of the consent at"
 msgstr "Ενημερώθηκε για τη συγκατάθεση"
 
@@ -21301,6 +21399,10 @@ msgstr "Άγνωστο πεδίο: %(name)s."
 
 msgid "Unknown gift card code."
 msgstr "Άγνωστος κωδικός δωροκάρτας."
+
+#, python-format
+msgid "Unknown language: %(language)s."
+msgstr "Άγνωστη γλώσσα: %(language)s."
 
 msgid "Unknown property."
 msgstr "Άγνωστη ιδιότητα."
@@ -22480,6 +22582,9 @@ msgstr "Πότε λήγει (ISO 8601 με τη ζώνη ώρας)."
 msgid "When it starts (ISO 8601 with its offset)."
 msgstr "Πότε ξεκινά (ISO 8601 με τη ζώνη ώρας)."
 
+msgid "When its text last changed; empty until it does."
+msgstr "Πότε άλλαξε τελευταία το κείμενό της· κενό μέχρι να αλλάξει."
+
 msgid "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
 msgstr "Πότε έκλεισε το myDATA τη διακίνηση της απόδειξης του δέματος (ConfirmDeliveryReturn) ή απάντησε ότι είναι ήδη κλειστή."
 
@@ -22515,6 +22620,9 @@ msgstr "Πότε η ακύρωση αυτής της απόδειξης σταμ
 
 msgid "When the current confirmation link was issued. The link expires a week later."
 msgstr "Πότε εκδόθηκε ο τρέχων σύνδεσμος επιβεβαίωσης. Λήγει μία εβδομάδα αργότερα."
+
+msgid "When the customer was told that the store answered. Once per review: an edit, or an answer written again, tells nobody."
+msgstr "Πότε ενημερώθηκε ο πελάτης ότι το κατάστημα απάντησε. Μία φορά ανά κριτική: για μια αλλαγή ή μια απάντηση που γράφτηκε ξανά δεν ενημερώνεται κανείς."
 
 msgid "When the customer was told the parcel is out for delivery. ACS's shipment_status is a snapshot of the parcel's current leg, not a monotonic sequence: a parcel loaded on a vehicle (4), returned to the depot at end of shift (3) and loaded again next morning (4) re-enters OUT_FOR_DELIVERY, and the notification fired on every edge. Set once, under the same lock as the state change."
 msgstr "Πότε ενημερώθηκε ο πελάτης ότι το δέμα βγήκε για παράδοση. Το shipment_status της ACS είναι στιγμιότυπο του τρέχοντος σκέλους του δέματος, όχι μονοτονική ακολουθία: ένα δέμα που φορτώνεται σε όχημα (4), επιστρέφει στο κέντρο διανομής στο τέλος της βάρδιας (3) και φορτώνεται ξανά το επόμενο πρωί (4) επανέρχεται σε OUT_FOR_DELIVERY, και η ειδοποίηση στελνόταν σε κάθε μετάβαση. Ορίζεται μία φορά, υπό το ίδιο κλείδωμα με την αλλαγή κατάστασης."
@@ -22713,6 +22821,9 @@ msgstr "Αν τα διαπιστευτήρια Viva αυτού του κατασ
 
 msgid "Whether this topic is currently available for subscription"
 msgstr "Αν αυτό το θέμα είναι επί του παρόντος διαθέσιμο για εγγραφή"
+
+msgid "Whether you asked to be told when the store answers; null on somebody else's review."
+msgstr "Αν ζητήσατε να ενημερωθείτε όταν απαντήσει το κατάστημα· null σε κριτική άλλου."
 
 msgid "Which BoxNow environment this tenant's keys belong to: production when on, stage when off. BoxNow stage and production keys only work against their own API, so set this to match the keys entered here. There is NO platform fallback: off means stage."
 msgstr "Σε ποιο περιβάλλον BoxNow ανήκουν τα κλειδιά αυτού του καταστήματος: παραγωγή όταν είναι ενεργό, stage όταν είναι ανενεργό. Τα κλειδιά stage και παραγωγής λειτουργούν μόνο στο δικό τους API, γι' αυτό ρυθμίστε το ώστε να ταιριάζει με τα κλειδιά που έχουν καταχωριστεί εδώ. ΔΕΝ υπάρχει εφεδρική τιμή πλατφόρμας: ανενεργό σημαίνει stage."
@@ -22958,6 +23069,9 @@ msgstr "Γράψτε κριτική"
 msgid "Write a whole number."
 msgstr "Γράψτε έναν ακέραιο αριθμό."
 
+msgid "Write an answer."
+msgstr "Γράψτε μια απάντηση."
+
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Σύνταξη και επεξεργασία άρθρων του blog· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει μέχρι να την επιβεβαιώσετε στο διαχειριστικό του καταστήματος"
 
@@ -22993,6 +23107,9 @@ msgstr "Καταχωρεί μια εγγραφή προσαρμογής στο �
 
 msgid "Written"
 msgstr "Γράφτηκαν"
+
+msgid "Written by (staff)"
+msgstr "Γράφτηκε από (προσωπικό)"
 
 msgid "Wrong item sent"
 msgstr "Στάλθηκε λάθος προϊόν"
@@ -23166,6 +23283,9 @@ msgstr "Δεν έχετε δικαίωμα διαχείρισης αυτού τ�
 
 msgid "You do not have permission to perform this action."
 msgstr "Δεν έχετε δικαίωμα εκτέλεσης αυτής της ενέργειας."
+
+msgid "You get this email once, because you asked on your review to be told when the store answers it."
+msgstr "Λαμβάνετε αυτό το email μία φορά, επειδή ζητήσατε στην κριτική σας να ενημερωθείτε όταν απαντήσει το κατάστημα."
 
 msgid "You have already reviewed this product."
 msgstr "Έχετε ήδη αξιολογήσει αυτό το προϊόν."
@@ -23659,6 +23779,10 @@ msgstr "[{site}] ACS: {n} voucher χωρίς αντίστοιχη παραγγε
 #, python-brace-format
 msgid "[{site}] ALERT: Scheduled Database Backup Failed"
 msgstr "[{site}] ΕΙΔΟΠΟΙΗΣΗ: Απέτυχε το προγραμματισμένο αντίγραφο ασφαλείας της βάσης"
+
+#, python-brace-format
+msgid "[{site}] An answer to your review: {product_name}"
+msgstr "[{site}] Απάντηση στην κριτική σας: {product_name}"
 
 #, python-brace-format
 msgid "[{site}] Blog comment waiting for approval: {post_title}"
@@ -24942,10 +25066,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Header and mobile links hang off the menu directly."
 #~ msgstr "Οι σύνδεσμοι της κεφαλίδας και του κινητού συνδέονται απευθείας στο μενού."
-
-#, python-format
-#~ msgid "Hello from %(site_name)s!"
-#~ msgstr "Γεια σας από το %(site_name)s!"
 
 #~ msgid "Hero Banner"
 #~ msgstr "Κεντρικό banner"

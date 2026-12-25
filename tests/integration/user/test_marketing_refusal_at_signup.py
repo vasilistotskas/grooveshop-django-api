@@ -15,6 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from allauth.account.models import EmailAddress
+from allauth.account.signals import user_signed_up
 from allauth.socialaccount.providers.google.provider import GoogleProvider
 from allauth.socialaccount.providers.google.views import GoogleOAuth2Adapter
 from django.test import Client
@@ -23,6 +24,7 @@ from rest_framework import status
 
 from emails import optout
 from emails.models import MARKETING_WITHOUT_CONSENT, EmailOptOut
+from tests.utils.kept_signups import enter_code
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 from user.signup_form import record_marketing_refusal
@@ -82,6 +84,8 @@ def test_a_refusal_is_recorded_with_the_account(view):
     response = sign_up(view, marketing_opt_out=True)
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert refusals() == []
+    enter_code(response, NEW)
     account = UserAccount.objects.get(email=NEW)
     assert account.marketing_opted_out_at is None
     assert account.recorded_marketing_refusal is True
@@ -90,7 +94,7 @@ def test_a_refusal_is_recorded_with_the_account(view):
 
 @pytest.mark.parametrize("extra", [{}, {"marketing_opt_out": False}])
 def test_a_sign_up_that_says_nothing_or_false_records_nothing(extra):
-    assert sign_up(**extra).status_code == status.HTTP_401_UNAUTHORIZED
+    enter_code(sign_up(**extra), NEW)
 
     assert UserAccount.objects.filter(email=NEW).exists()
     assert refusals() == []
@@ -113,28 +117,34 @@ def test_a_taken_address_answers_the_same_and_records_nothing():
         body["meta"].pop("session_token")
         return response.status_code, body
 
+    assert refusals() == []
+    enter_code(new, NEW)
     assert answer(taken) == answer(new) == answer(silent)
     assert refusals() == REFUSED
 
 
 def test_a_sign_up_that_fails_after_it_takes_it_along():
-    """The account and the refusal are one transaction."""
+    """The account and the refusal are one transaction, and the sign-up is
+    still there to finish."""
     written = []
 
     def fails(*args, **kwargs):
         written.extend(refusals())
         raise RuntimeError("the sign-up failed")
 
-    with patch(
-        "allauth.account.internal.flows.signup.complete_signup",
-        side_effect=fails,
-    ):
-        response = sign_up(marketing_opt_out=True)
+    signed_up = sign_up(marketing_opt_out=True)
+    with patch.object(user_signed_up, "send", side_effect=fails):
+        response = enter_code(
+            signed_up, NEW, client=Client(raise_request_exception=False)
+        )
 
     assert written == REFUSED
     assert response.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
     assert not UserAccount.objects.filter(email=NEW).exists()
     assert refusals() == []
+
+    assert enter_code(signed_up, NEW).status_code == status.HTTP_200_OK
+    assert refusals() == REFUSED
 
 
 def test_allauths_own_page_offers_it():
@@ -147,24 +157,18 @@ def test_allauths_own_page_offers_it():
 class TestTheHeader:
     @pytest.mark.parametrize("view", ["account:signup", "mfa:signup_webauthn"])
     def test_it_refuses_on_a_form_that_does_not(self, view):
-        assert (
-            sign_up(view, header="1").status_code
-            == status.HTTP_401_UNAUTHORIZED
-        )
+        enter_code(sign_up(view, header="1"), NEW)
 
         assert refusals() == REFUSED
 
     def test_with_the_field_it_is_one_row(self):
-        assert (
-            sign_up(header="1", marketing_opt_out=True).status_code
-            == status.HTTP_401_UNAUTHORIZED
-        )
+        enter_code(sign_up(header="1", marketing_opt_out=True), NEW)
 
         assert refusals() == REFUSED
 
     @pytest.mark.parametrize("value", ["", "0", "true", "11"])
     def test_another_value_is_no_refusal(self, value):
-        assert sign_up(header=value).status_code == status.HTTP_401_UNAUTHORIZED
+        enter_code(sign_up(header=value), NEW)
 
         assert UserAccount.objects.filter(email=NEW).exists()
         assert refusals() == []
@@ -265,7 +269,7 @@ class TestThroughAProvider:
     )
     def test_an_account_finished_by_form(self, token, header, extra, recorded):
         """The provider gives no address: the visitor types one, and that
-        second request makes the account."""
+        second request is the sign-up."""
         pending = token("1")
         assert pending.status_code == status.HTTP_401_UNAUTHORIZED
         assert refusals() == []
@@ -278,6 +282,7 @@ class TestThroughAProvider:
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        enter_code(pending, NEW)
         assert UserAccount.objects.filter(email=NEW).exists()
         assert refusals() == recorded
 

@@ -3,6 +3,64 @@
 
 
 
+## v3.362.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): check one uploaded catalogue file at a time across all stores
+
+A check may take 400 MB, and a worker's pod has room for one. The next file waits without a worker, its page says so, and its task comes back. ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* fix(product): the undo of an import leaves what the store's pages show, and can be asked for again for what failed ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* fix(product): the undo of an import holds the pages while it asks what they show, and knows what an import gave by its number ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* fix(product): a file without a column to import says so for good ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* fix(product): an import's pictures share the time, the sites and the room, and leave what someone changed ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* fix(product): a picture its site is always busy for fails alone ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* fix(product): an undo leaves what someone did to a picture, and gives an order back ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+### Chores
+
+* chore(product): number the migration of the pictures after the undo's ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+### Documentation
+
+* docs(product): how the undo of an import works, and its texts ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* docs(product): the pictures of an import, in both languages ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* docs(product): pictures while the first release with them rolls out ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+### Features
+
+* feat(product): an import fetches a product's pictures from their addresses (#1398) ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* feat(product): undo a catalogue import ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* feat(product): an import fetches a product's pictures from their addresses ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+### Testing
+
+* test(product): what counts as a use of what an import made ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* test(product): the texts of the import page name the undo
+
+style(product): format ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* test(product): the pictures of an import, and the undo of them ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* test(product): the page of an import and its pictures ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* test(product): a picture on its way at Stop, and few from one site ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* test(core): what the AVIF decoder raises is no image ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
+* test(product): the site and the state of the decoder said in full ([`c19911a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c19911a14d26f29b5bbce787188922f9d9fac101))
+
 ## v3.361.0 (2026-12-25)
 
 ### Bug fixes

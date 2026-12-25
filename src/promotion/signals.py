@@ -86,8 +86,10 @@ for _through in _SCOPE_THROUGHS:
 
 
 #: How long after a cancel the receiver of it may still run. A use made in
-#: between must not hide that the limit had been reached.
-_SETTLE = timedelta(minutes=10)
+#: between must not hide that the limit had been reached. No longer than that:
+#: every cancel in this time before the newest use counts on top of it, and an
+#: offer near its limit then purges for nothing.
+_SETTLE = timedelta(minutes=1)
 
 
 def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
@@ -115,8 +117,11 @@ def _had_reached(promotion_id: int, limit: int, used: int) -> bool:
 
     Uses grow only when one is made, and none is made at the limit. So the
     most there were since is what there was at the newest one: the uses of
-    now and those given back after it. This holds however many orders are
-    canceled at once, and however many were canceled before it.
+    now and those given back after it. What is counted is at least the most
+    there were, never less: a use given back up to ``_SETTLE`` before the
+    newest one counts too. So a limit that was reached is never missed,
+    however many orders are canceled at once, and one just below it may be
+    taken for reached.
     """
     rows = PromotionRedemption.objects.filter(promotion_id=promotion_id)
     newest = rows.aggregate(newest=Max("created_at"))["newest"]

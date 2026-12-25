@@ -451,6 +451,33 @@ class TestACanceledOrderPurges:
 
         assert set(announced) == {promotion.pk}
 
+    @pytest.mark.parametrize(
+        ("seconds_before", "purges"),
+        [
+            # Counted beside the use made after it: at least the most there
+            # were, never less.
+            (30, True),
+            # Its receiver ran long ago: it is no part of the newest count.
+            (120, False),
+        ],
+    )
+    def test_near_the_limit_only_a_cancel_just_before_the_newest_use_counts(
+        self, scheduled, announced, seconds_before, purges
+    ):
+        """Three uses at the most, of a limit of four."""
+        promotion = _promotion(usage_limit_total=4)
+        first = self._used(promotion, 3, minutes_ago=600)
+        self._cancel(first[:1])
+        Order.objects.filter(pk=first[0].pk).update(
+            status_updated_at=timezone.now() - timedelta(seconds=seconds_before)
+        )
+        newest = self._used(promotion, 1)
+        announced.clear()
+
+        self._cancel(newest)
+
+        assert announced == ([promotion.pk] if purges else [])
+
     def test_the_index_is_refreshed_as_before(self, scheduled, announced):
         promotion = _promotion(usage_limit_total=1000)
         orders = self._used(promotion, 1)

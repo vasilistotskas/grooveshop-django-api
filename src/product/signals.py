@@ -27,6 +27,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
 from product.models.translation import ProductTranslation
+from product.news import on_sale
 from tenant.celery import dispatch_on_commit
 from tenant.legal_identity import SELLER_SETTING_KEYS
 from vat.models import Vat
@@ -34,8 +35,8 @@ lazy from product import tasks as product_tasks
 
 logger = logging.getLogger(__name__)
 
-#: What a customer pays for a product went down. Sent by
-#: ``product.pricing.service.signal_lower_price`` when a product is saved.
+#: Shoppers are to be told of a product's lower price. Sent by
+#: ``product.pricing.service.tell_shoppers`` when a product is saved.
 product_price_lowered = django.dispatch.Signal()
 product_back_in_stock = django.dispatch.Signal()
 
@@ -56,15 +57,16 @@ def post_create_historical_record_callback(
     old_stock = prev_record.stock
     new_stock = instance.stock
 
-    # Back-in-stock transition (0 → positive). Emitted before StockLog
+    # Back-in-stock transition (0 → positive) of a product shoppers could
+    # open and still can. One that returns to sale with this save is told by
+    # ``product.pricing.service.tell_shoppers``. Emitted before StockLog
     # writes below so subscribers observe the freshly-restocked product.
-    if old_stock <= 0 and new_stock > 0:
-        product_back_in_stock.send(
-            sender=Product,
-            instance=instance,
-            old_stock=old_stock,
-            new_stock=new_stock,
-        )
+    if (
+        old_stock <= 0 < new_stock
+        and instance.is_purchasable
+        and on_sale(prev_record)
+    ):
+        product_back_in_stock.send(sender=Product, instance=instance)
 
     if old_stock != new_stock:
         # Detect if this is a programmatic stock operation from
@@ -250,6 +252,8 @@ def reindex_product_translations(sender, instance, **kwargs):
     product_price_lowered, dispatch_uid="product.notify_product_price_lowered"
 )
 def notify_product_price_lowered(sender, instance, new_price, **kwargs):
+    """Tell the shoppers who saved the product, and those whose alert waits
+    for the price it reached."""
     reached = {"product_id": instance.id, "new_price": float(new_price)}
     dispatch_on_commit(
         product_tasks.send_price_drop_notifications, kwargs=reached

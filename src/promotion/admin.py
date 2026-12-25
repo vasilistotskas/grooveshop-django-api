@@ -5,6 +5,7 @@ from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
 from django.utils import formats, translation
 from django.utils.translation import gettext_lazy as _
+from parler.forms import TranslatableModelForm
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
 )
@@ -25,6 +26,7 @@ from admin.filters import RelatedDropdownFilter
 from admin.responses import hx_redirect
 from core.cache.invalidation import mark_surface_stale
 from core.utils.codes import random_code
+from promotion.activation import activation_problems, problems_of
 from promotion.enum import BenefitType, TargetScope
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import (
@@ -119,6 +121,32 @@ class GenerateCodesForm(BaseDialogForm):
         return (self.cleaned_data.get("prefix") or "").strip().upper()
 
 
+class PromotionAdminForm(TranslatableModelForm):
+    """Refuses switching on a promotion that lacks what it needs; a draft
+    is saved without it, and one already on is edited whatever it lacks now
+    (``promotion.activation``)."""
+
+    def clean(self):
+        cleaned = super().clean()
+        saved = self.instance.pk is not None
+        # The instance holds what is stored until ``_post_clean``.
+        already_on = saved and self.instance.is_active
+        if cleaned.get("is_active") and not already_on:
+            problems = activation_problems(
+                trigger=cleaned.get("trigger", ""),
+                target_scope=cleaned.get("target_scope", ""),
+                benefit_type=cleaned.get("benefit_type", ""),
+                products=len(cleaned.get("products") or ()),
+                categories=len(cleaned.get("categories") or ()),
+                reward_products=len(cleaned.get("get_products") or ()),
+                has_code=saved
+                and self.instance.codes.filter(is_active=True).exists(),
+            )
+            for field, message in problems.items():
+                self.add_error(field, message)
+        return cleaned
+
+
 class RedemptionsTableSection(TableSection):
     verbose_name = _("Redemptions")
     height = 300
@@ -128,6 +156,7 @@ class RedemptionsTableSection(TableSection):
 
 @admin.register(Promotion)
 class PromotionAdmin(BaseTranslatableAdmin):
+    form = PromotionAdminForm
     list_display = (
         "promotion_name",
         "trigger",
@@ -306,12 +335,29 @@ class PromotionAdmin(BaseTranslatableAdmin):
         description=_("Activate selected promotions"), permissions=["change"]
     )
     def activate_promotions(self, request, queryset):
-        updated = update_each(queryset, is_active=True)
+        incomplete = [
+            promotion.pk
+            for promotion in queryset.filter(is_active=False)
+            if problems_of(promotion)
+        ]
+        updated = update_each(
+            queryset.exclude(pk__in=incomplete), is_active=True
+        )
         self.message_user(
             request,
             _("%(count)d promotions activated.") % {"count": updated},
             messages.SUCCESS,
         )
+        if incomplete:
+            self.message_user(
+                request,
+                _(
+                    "%(count)d promotions lack something and stayed off: open "
+                    "each one to see what."
+                )
+                % {"count": len(incomplete)},
+                messages.WARNING,
+            )
 
     @action(
         description=_("Deactivate selected promotions"), permissions=["change"]

@@ -113,27 +113,44 @@ def messages(language) -> list[str]:
     ]
 
 
-def the_texts(product, new, prior=None) -> dict[str, list[str]]:
-    """The one notification about *new*, naming *prior* if there is one."""
+def the_texts(product, new, prior=None, offer=False) -> dict[str, list[str]]:
+    """The one notification about *new*, naming *prior* if there is one, and
+    saying that a promotion is in it if there is an *offer*."""
+    offer_en = offer_el = ""
+    if offer:
+        offer_en = "The price includes an offer that runs now and can end. "
+        offer_el = (
+            "Η τιμή περιλαμβάνει προσφορά που ισχύει τώρα και μπορεί να λήξει. "
+        )
     name = product.safe_translation_getter("name", any_language=True)
     new_el = f"{new.replace('.', ',')}\xa0€"
     if prior is None:
         return {
-            "en": [f"The price of {name} is now €{new}. Check it out now!"],
-            "el": [f"Η τιμή του {name} είναι τώρα {new_el}. Δείτε το τώρα!"],
+            "en": [
+                (
+                    f"The price of {name} is now €{new}. {offer_en}"
+                    "Check it out now!"
+                )
+            ],
+            "el": [
+                (
+                    f"Η τιμή του {name} είναι τώρα {new_el}. {offer_el}"
+                    "Δείτε το τώρα!"
+                )
+            ],
         }
     prior_el = f"{prior.replace('.', ',')}\xa0€"
     return {
         "en": [
             (
                 f"The price of {name} has dropped from €{prior} to €{new}. "
-                "Check it out now!"
+                f"{offer_en}Check it out now!"
             )
         ],
         "el": [
             (
                 f"Η τιμή του {name} μειώθηκε από {prior_el} σε {new_el}. "
-                "Δείτε το τώρα!"
+                f"{offer_el}Δείτε το τώρα!"
             )
         ],
     }
@@ -228,8 +245,11 @@ def test_a_live_promotion_is_in_the_price(save):
 
     save(product, price=Decimal("7.00"))
 
-    assert told() == the_texts(product, "4.34")
-    assert "New price: €4.34\n" in mail.outbox[0].body
+    assert told() == the_texts(product, "4.34", offer=True)
+    assert (
+        "New price: €4.34\n"
+        "The price includes an offer that runs now and can end.\n"
+    ) in mail.outbox[0].body
     alert.refresh_from_db()
     assert alert.is_active is False
 

@@ -214,12 +214,16 @@ def set_category_active(user: Any, data: dict[str, Any]) -> ProductCategory:
 
 
 def category_to_publish(data: dict[str, Any]) -> list[tuple[str, str]]:
-    """The texts showing a hidden category shows: an AI app may have written
-    them without approval while it was hidden."""
+    """The texts showing a hidden category shows, and its address, made from
+    the first name it had: an AI app may have written them without approval
+    while it was hidden."""
     category = _locked_category(data["category"])
     if not data["active"] or category.active:
         return []
-    return texts_to_publish(category, _CATEGORY_TEXTS)
+    return [
+        *texts_to_publish(category, _CATEGORY_TEXTS),
+        (str(_("Address")), category.slug),
+    ]
 
 
 def _shown_under(category: ProductCategory) -> int:

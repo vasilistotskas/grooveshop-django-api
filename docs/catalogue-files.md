@@ -226,6 +226,9 @@ did in between counts; and Apply touches only the columns that the preview showe
 
 - **Removed, not soft-deleted.** A soft-deleted product keeps its code, so the corrected
   file would be refused for its own products. Its history keeps a last row.
+- **Rows are known by their numbers.** An import keeps the number of what it gave a product
+  (`wrote_by_number`) and what a name it made was like (`made_as`), so a brand renamed
+  since is still the brand it gave, and a category moved since is one that someone changed.
 - **"Uses" is every relation that points at the row** (`uses.used`), but for its own
   parts, which `uses._OWN` lists. A model that gets a foreign key to a product later is a
   use until someone lists it there, so the undo hides rather than removes.
@@ -234,7 +237,9 @@ did in between counts; and Apply touches only the columns that the preview showe
   and the drafts, which are read by the storefront's catalogue. A block the catalogue does
   not explain counts as naming every number in it. Hidden or removed, a product leaves its
   page with an empty block that cannot be published again, so it stays and the row names
-  the pages. While the storefront does not answer, the preview is refused and Apply waits
+  the pages; so does one that the import turned on and the undo would turn off. Apply asks
+  while it holds the documents (`builder.uses.hold_documents`): nothing is saved or
+  published between the answer and the removal. While the storefront does not answer, the preview is refused and Apply waits
   for the next try. Drafts are asked about only when the store has any.
 - **Nobody hears of it.** Rows are saved under `product.news.untold`: a price or a stock
   that goes back sends no price-drop or back-in-stock message.

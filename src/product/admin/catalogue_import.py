@@ -311,6 +311,8 @@ class CatalogueImportPage(admin.ModelAdmin):
                 .count()
                 if this.is_undo
                 else 0,
+                "has_failed": this.failed > 0
+                or (this.is_undo and this.names.all().failed().exists()),
                 "can_be_undone": this.can_be_undone,
                 "undos": CatalogueImport.objects.filter(undoes=this)
                 .select_related("job")

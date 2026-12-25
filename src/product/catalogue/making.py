@@ -12,7 +12,7 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from django.db import IntegrityError, OperationalError, transaction
+from django.db import IntegrityError, OperationalError, models, transaction
 
 from core.utils.i18n import store_language
 from product.catalogue import cells, locks
@@ -36,6 +36,26 @@ logger = logging.getLogger(__name__)
 MAKE_CHUNK = 200
 
 
+MODELS: dict[str, type[models.Model]] = {
+    CatalogueNameKind.BRAND: Brand,
+    CatalogueNameKind.TAG: Tag,
+    CatalogueNameKind.CATEGORY: ProductCategory,
+    CatalogueNameKind.ATTRIBUTE: Attribute,
+    CatalogueNameKind.VALUE: AttributeValue,
+    CatalogueNameKind.GROUP: ProductVariantGroup,
+}
+
+
+def made_as(row: models.Model) -> dict[str, Any]:
+    """What staff can change of *row* beside its texts. Not its place among
+    others, which moves when one of them goes."""
+    return {
+        each.attname: getattr(row, each.attname)
+        for each in row._meta.concrete_fields
+        if each.editable and not each.primary_key and each.name != "sort_order"
+    }
+
+
 class _Missing(Exception):
     """The store does not have the name: (what it would be called, the id of
     the category or the attribute it goes under)."""
@@ -52,6 +72,9 @@ def make_names(this: CatalogueImport) -> bool:
 
     def make(entry: CatalogueImportName) -> None:
         entry.state, entry.made_id = _made(this, entry, known)
+        if entry.state == CatalogueNameState.CREATED:
+            row = MODELS[entry.kind]._base_manager.get(pk=entry.made_id)
+            entry.made_as = made_as(row)
 
     return deal_with_names(this, make)
 
@@ -81,7 +104,9 @@ def deal_with_names(
                     continue
                 locks.limit_waits()
                 deal(entry)
-                entry.save(update_fields=["state", "made_id", "stays"])
+                entry.save(
+                    update_fields=["state", "made_id", "made_as", "stays"]
+                )
         except OperationalError as error:
             if not locks.waited_too_long(error):
                 raise

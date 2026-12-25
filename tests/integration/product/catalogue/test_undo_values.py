@@ -268,6 +268,34 @@ class TestAProductTheImportChanged:
 
         assert now(mug).brand == old
 
+    @pytest.mark.parametrize("column", ["brand", "tags", "category"])
+    def test_what_the_import_gave_renamed_since_is_still_that(
+        self, owner, column
+    ):
+        """The product was not touched: only the name of its brand was."""
+        mug = product("mug", brand=None, category=None, num_tags=0)
+        mug.tags.all().delete()
+        given = {
+            "brand": Brand.objects.create(name="New"),
+            "tags": tag("New"),
+            "category": category("New"),
+        }[column]
+        this = changed(owner, **{column: "New"})
+        if column == "brand":
+            Brand.objects.update(name="Newer")
+        else:
+            named(given, "label" if column == "tags" else "name", el="Newer")
+
+        undo = undone(this, owner)
+
+        assert states(undo) == ["APPLIED"]
+        found = now(mug)
+        assert (found.brand, found.category, found.tags.count()) == (
+            None,
+            None,
+            0,
+        )
+
     @pytest.mark.parametrize("key", ["slug", "external_reference"])
     def test_an_address_another_product_took_since_stays(self, owner, key):
         mug = product("mug", **{key: "mine"})

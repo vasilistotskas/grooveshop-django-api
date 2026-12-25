@@ -41,7 +41,7 @@ page asks for itself again.
                 {% component "unfold/components/text.html" %}
                     {% blocktrans count counter=this.applied trimmed %}{{ counter }} product was changed.{% plural %}{{ counter }} products were changed.{% endblocktrans %}
                     {% if this.deleted %}{% blocktrans count counter=this.deleted trimmed %}{{ counter }} product was removed.{% plural %}{{ counter }} products were removed.{% endblocktrans %}{% endif %}
-                    {% if this.failed %}{% trans "For those that failed, start a new undo from the page of the import." %}{% endif %}
+                    {% if has_failed %}{% trans "For those that failed, start a new undo from the page of the import." %}{% endif %}
                 {% endcomponent %}
             {% endif %}
         </div>
@@ -73,7 +73,7 @@ page asks for itself again.
                                     {% endfor %}
                                 </td>
                                 <td class="px-3 py-2">
-                                    {% if item.entry.stays %}{% trans "Stays." %} {{ item.entry.stays }}{% elif item.entry.state != "WAITING" %}{{ item.entry.get_state_display }}{% elif item.titles %}{% trans "The title goes back" %}{% else %}{% trans "Is removed" %}{% endif %}
+                                    {% if item.entry.stays %}{% trans "Stays." %} {{ item.entry.stays }}{% elif item.entry.state == "LEFT" %}{% trans "Failed" %}{% elif item.entry.state != "WAITING" %}{{ item.entry.get_state_display }}{% elif item.titles %}{% trans "The title goes back" %}{% else %}{% trans "Is removed" %}{% endif %}
                                 </td>
                             </tr>
                         {% endfor %}

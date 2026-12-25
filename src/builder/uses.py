@@ -14,6 +14,7 @@ from collections.abc import Collection, Iterator
 from functools import cached_property
 from typing import Any
 
+from django import db
 from django.db.models import F
 from django.utils.translation import gettext
 
@@ -28,6 +29,7 @@ from builder.models import (
     ScheduleStatus,
     document_label,
 )
+from builder.services.publishing import lock_release_sequence
 from builder.services.review import current_catalogue
 from builder.storefront import Catalogue
 from builder.validation import (
@@ -47,6 +49,17 @@ type Named = frozenset[tuple[str, str]]
 
 class DraftsUnread(ConnectionError):
     """The storefront did not say how to read the drafts: ask again later."""
+
+
+def hold_documents() -> None:
+    """Let no document change what it names until the transaction ends: no
+    draft is saved, no page made and nothing published meanwhile. For who
+    asks ``DocumentUses`` and removes what no document names. The locks are
+    those of a publish, in its order."""
+    lock_release_sequence()
+    with db.connection.cursor() as cursor:
+        table = db.connection.ops.quote_name(BuilderDocument._meta.db_table)
+        cursor.execute(f"LOCK TABLE {table} IN SHARE MODE")
 
 
 class DocumentUses:
@@ -79,20 +92,22 @@ class DocumentUses:
             return {}
         asked = {str(pk): pk for pk in ids}
         found: dict[int, dict[str, str]] = defaultdict(dict)
-        for target, key in BuilderReference.objects.filter(
-            kind=kind, target__in=asked
-        ).values_list("target", "document"):
-            found[asked[target]][key] = document_label(key)
+        # The current release last: a draft that is published meanwhile is
+        # found there, or was found before.
         for text, documents in (
-            (gettext("%(document)s (scheduled)"), self._scheduled()),
             (gettext("%(document)s (not published)"), self._unpublished()),
+            (gettext("%(document)s (scheduled)"), self._scheduled()),
         ):
             for key, named in documents:
                 for target, pk in asked.items():
                     if (kind, target) in named:
-                        found[pk].setdefault(
-                            key, text % {"document": document_label(key)}
-                        )
+                        found[pk][key] = text % {
+                            "document": document_label(key)
+                        }
+        for target, key in BuilderReference.objects.filter(
+            kind=kind, target__in=asked
+        ).values_list("target", "document"):
+            found[asked[target]][key] = document_label(key)
         return {
             pk: ", ".join(label for _key, label in sorted(labels.items()))
             for pk, labels in found.items()
@@ -128,9 +143,15 @@ class DocumentUses:
         ):
             held = self._drafts.get(key)
             if held is None or held[0] != revision:
-                kind, draft, revision = BuilderDocument.objects.values_list(
-                    "kind", "draft", "draft_revision"
-                ).get(key=key)
+                saved = (
+                    BuilderDocument.objects.filter(key=key)
+                    .values_list("kind", "draft", "draft_revision")
+                    .first()
+                )
+                if saved is None:
+                    # Deleted since its key was read.
+                    continue
+                kind, draft, revision = saved
                 held = self._drafts[key] = (
                     revision,
                     _named(DocumentKind(kind), key, draft, self._catalogue),

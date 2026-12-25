@@ -2411,8 +2411,8 @@ msgstr "Μια παραγγελία από αυτό το καλάθι περιμ
 msgid "An undo cannot be undone."
 msgstr "Μια αναίρεση δεν αναιρείται."
 
-msgid "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
-msgstr "Η αναίρεση δίνει πίσω στις ομάδες παραλλαγών τους τίτλους τους και αφαιρεί όσα δημιουργεί η εισαγωγή, εφόσον δεν τα χρησιμοποιεί τίποτα και δεν τα άλλαξε κανείς στο μεταξύ. Ένα προϊόν που έχει παραγγελθεί κρύβεται αντί να αφαιρεθεί."
+msgid "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead, and one that a page of your store shows stays as it is."
+msgstr "Η αναίρεση δίνει πίσω στις ομάδες παραλλαγών τους τίτλους τους και αφαιρεί όσα δημιουργεί η εισαγωγή, εφόσον δεν τα χρησιμοποιεί τίποτα και δεν τα άλλαξε κανείς στο μεταξύ. Ένα προϊόν που έχει παραγγελθεί κρύβεται αντί να αφαιρεθεί, και ένα που το δείχνει σελίδα του καταστήματός σας μένει όπως είναι."
 
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"
@@ -2567,6 +2567,9 @@ msgstr "Έφτασε κατεστραμμένο ή ελαττωματικό"
 
 msgid "As a browser shows it, in px."
 msgstr "Όπως το εμφανίζει ο φυλλομετρητής, σε px."
+
+msgid "As it was made"
+msgstr "Όπως δημιουργήθηκε"
 
 msgid "Ask for a new link"
 msgstr "Ζητήστε νέο σύνδεσμο"
@@ -22886,6 +22889,9 @@ msgstr "Καταχωρεί μια εγγραφή προσαρμογής στο �
 
 msgid "Written"
 msgstr "Γράφτηκαν"
+
+msgid "Written, by number"
+msgstr "Γράφτηκε, με αριθμό"
 
 msgid "Wrong item sent"
 msgstr "Στάλθηκε λάθος προϊόν"

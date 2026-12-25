@@ -742,6 +742,21 @@ class TestUndo:
         assert "Stays. It is in use: Products." in content
         assert content.count("Is removed") == 1
 
+    def test_a_name_that_failed_can_be_tried_again(self, as_admin, owner, mug):
+        this = apply_all(
+            uploaded(owner, csv_file(["sku", "brand"], ["mug", "Acme"])),
+            owner,
+        )
+        with mock.patch.object(Brand, "delete", side_effect=ValueError):
+            undo = undone(this, owner)
+        assert undo.failed == 0
+
+        content = " ".join(as_admin.get(page(undo)).content.decode().split())
+
+        assert "For those that failed, start a new undo" in content
+        assert "Left as it was" not in content
+        assert this.can_be_undone
+
     def test_the_list_shows_it(self, as_admin, owner, applied):
         undo = undone(applied, owner)
 

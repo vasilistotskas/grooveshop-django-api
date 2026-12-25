@@ -4,9 +4,11 @@ time, or a draft."""
 from __future__ import annotations
 
 from typing import Any
+from unittest import mock
 
 import pytest
 import requests
+from django.db import connection, transaction
 from django.db.models import F
 from django.utils import translation
 
@@ -17,8 +19,9 @@ from builder.factories import (
     BuilderVersionFactory,
 )
 from builder.models import BuilderDocument, ReferenceKind
-from builder.uses import DocumentUses, DraftsUnread
+from builder.uses import DocumentUses, DraftsUnread, hold_documents
 from tests.utils.builder import document, hero, section
+from tests.utils.concurrency import in_thread
 
 pytestmark = pytest.mark.django_db
 
@@ -170,3 +173,72 @@ def test_drafts_that_cannot_be_read_are_not_taken_for_empty(store):
 
     with pytest.raises(DraftsUnread):
         DocumentUses().of(PRODUCT, [7])
+
+
+def test_a_draft_that_is_published_while_it_is_asked_about():
+    """It leaves the drafts as it joins the release: found in one of them."""
+    offers = draft("page:offers", hero(productId=7))
+    uses = DocumentUses()
+    real = uses._scheduled
+
+    def published_meanwhile():
+        BuilderReferenceFactory(
+            kind=PRODUCT, target="7", document="page:offers"
+        )
+        BuilderDocument.objects.filter(pk=offers.pk).update(
+            published_revision=F("draft_revision")
+        )
+        return real()
+
+    with mock.patch.object(uses, "_scheduled", published_meanwhile):
+        assert uses.of(PRODUCT, [7]) == {7: "Page: offers"}
+
+    BuilderReferenceFactory._meta.model.objects.all().delete()
+    BuilderDocument.objects.update(published_revision=None)
+    late = DocumentUses()
+
+    def published_first():
+        BuilderReferenceFactory(
+            kind=PRODUCT, target="7", document="page:offers"
+        )
+        BuilderDocument.objects.update(published_revision=F("draft_revision"))
+        return iter(())
+
+    with mock.patch.object(late, "_unpublished", published_first):
+        assert late.of(PRODUCT, [7]) == {7: "Page: offers"}
+
+
+def test_a_page_that_is_deleted_while_the_drafts_are_read():
+    draft("page:a", hero())
+    draft("page:b", hero(productId=7))
+    uses = DocumentUses()
+    found = uses._unpublished()
+    next(found)
+    BuilderDocument.objects.get(key="page:b").delete()
+
+    assert list(found) == []
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("write", ["save", "create"])
+def test_no_document_changes_while_they_are_held(write):
+    offers = draft("page:offers", hero())
+    failures: list[BaseException] = []
+
+    def writes() -> None:
+        if write == "create":
+            draft("page:new", hero(productId=7))
+        else:
+            BuilderDocument.objects.filter(pk=offers.pk).update(
+                draft_revision=9
+            )
+
+    with transaction.atomic():
+        hold_documents()
+        writing = in_thread(writes, failures)
+        assert writing.blocked_within(10)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT count(*) FROM builder_builderdocument")
+            assert cursor.fetchone() == (1,)
+    writing.finish(10)
+    assert failures == []

@@ -38,11 +38,7 @@ class CatalogueImportQuerySet(models.QuerySet):
         product or name of theirs failed, being held by someone."""
         return self.filter(
             job__status=CatalogueJobStatus.DONE, failed=0
-        ).exclude(
-            names__in=CatalogueImportName.objects.filter(
-                state=CatalogueNameState.LEFT, stays=""
-            )
-        )
+        ).exclude(names__in=CatalogueImportName.objects.all().failed())
 
 
 class CatalogueImport(models.Model):
@@ -296,6 +292,11 @@ class CatalogueImportRow(models.Model):
     # The columns of ``changes`` that Apply wrote. One that someone had set
     # to the same value is neither here nor in ``left``.
     wrote = models.JSONField(_("Written"), default=list)
+    # {column: after}, of those Apply wrote that name other rows, by their
+    # numbers.
+    wrote_by_number = models.JSONField(
+        _("Written, by number"), default=dict, db_default={}
+    )
     # The columns of ``changes`` that Apply left as they were.
     left = models.JSONField(_("Left as they were"), default=list)
     # [{"column", "text", "blocks"}], in the language of who uploaded it.
@@ -325,6 +326,11 @@ class CatalogueImportRow(models.Model):
 
 
 class CatalogueImportNameQuerySet(models.QuerySet):
+    def failed(self) -> Self:
+        """The names of an undo that something else held: what stays for good
+        says why."""
+        return self.filter(state=CatalogueNameState.LEFT, stays="")
+
     def waiting(self) -> Self:
         """The names still to be made, each after what it needs."""
         return self.filter(state=CatalogueNameState.WAITING).order_by("pk")
@@ -368,6 +374,9 @@ class CatalogueImportName(models.Model):
     )
     # Not a relation, as ``CatalogueImportRow.product_id``.
     made_id = models.BigIntegerField(_("Number"), null=True)
+    # What the row it made was like then, by column: an undo removes one that
+    # is still so. ``None`` when it made none.
+    made_as = models.JSONField(_("As it was made"), null=True)
     # Of an undo: why the name is not removed.
     stays = models.TextField(
         _("Why it stays"), blank=True, default="", db_default=""

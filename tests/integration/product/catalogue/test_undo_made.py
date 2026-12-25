@@ -4,8 +4,10 @@ django#1253)."""
 from __future__ import annotations
 
 from typing import Any
+from unittest import mock
 
 import pytest
+from django.core.exceptions import ValidationError
 
 from cart.factories import CartItemFactory
 from order.factories.item import OrderItemFactory
@@ -13,6 +15,7 @@ from order.factories.order import OrderFactory
 from order.inventory.stock import StockManager
 from order.models.item import OrderItem
 from order.models.stock_log import StockLog
+from product.catalogue import undoing
 from product.factories.favourite import ProductFavouriteFactory
 from product.factories.image import ProductImageFactory
 from product.factories.review import ProductReviewFactory
@@ -129,6 +132,21 @@ class TestAProductTheImportMade:
 
         assert Product.objects.filter(sku="cup").count() == 1
         assert cup().stock == 5
+
+    def test_the_same_file_is_told_of_while_some_of_it_is_there(self, owner):
+        content = csv_file(HEAD, ["cup", "Φλιτζάνι", 10, 24, 5])
+        this = apply_all(uploaded(owner, content), owner)
+        with mock.patch.object(
+            undoing, "why_not_removed", side_effect=[{}, ValidationError("no")]
+        ):
+            undo = undone(this, owner)
+        assert (undo.job.status, undo.failed) == ("DONE", 1)
+
+        [notice] = uploaded(owner, content).notices
+
+        assert notice["text"] == (
+            f"The same file was applied already, as {this}."
+        )
 
     @pytest.mark.parametrize("shown", [True, False])
     def test_one_that_was_ordered_is_hidden(self, owner, shown):
@@ -353,6 +371,33 @@ class TestANameTheImportMade:
 
         assert self.stay(undo)[name] == CHANGED
 
+    @pytest.mark.parametrize("edit", ["parent", "slug"])
+    def test_a_category_moved_or_given_another_address_stays(self, owner, edit):
+        this = self.imported(owner)
+        kitchen = ProductCategory.objects.get(translations__name="Κουζίνα")
+        if edit == "parent":
+            kitchen.parent = category("Άλλη")
+        else:
+            kitchen.slug = "by-hand"
+        kitchen.save()
+
+        undo = undone(this, owner)
+
+        assert self.stay(undo)["Σπίτι > Κουζίνα"] == CHANGED
+        assert ProductCategory.objects.filter(pk=kitchen.pk).exists()
+
+    def test_a_name_whose_place_moved_is_as_it_was_made(self, owner):
+        """Every one after a name that goes moves up."""
+        content = csv_file(["sku", "tags"], ["mug", "a | b | c"])
+        mug = product("mug", num_tags=0)
+        mug.tags.all().delete()
+        this = apply_all(uploaded(owner, content), owner)
+
+        undo = undone(this, owner)
+
+        assert self.stay(undo) == {}
+        assert names()["tags"] == []
+
     def test_one_that_was_there_is_not_the_imports(self, owner):
         content = csv_file(["sku", "brand"], ["mug", "Μάρκα"])
         product("mug", brand=None)
@@ -425,3 +470,27 @@ class TestANameTheImportMade:
         named(first, el="Με το χέρι")
 
         assert undo_of(this, owner).names.count() == 0
+
+    def test_a_title_given_back_once_is_not_given_back_again(self, owner):
+        """The second undo is for what failed in the first. The new title is
+        what someone chose since."""
+        first = group("Παλιός")
+        product("mug", variant_group=first)
+        product("cup")
+        content = csv_file(
+            ["sku", "variant_group", "variant_group_name_el", "mpn"],
+            ["mug", f"#{first.pk}", "Νέος", ""],
+            ["cup", "", "", "M"],
+        )
+        this = apply_all(uploaded(owner, content), owner)
+        with mock.patch.object(
+            undoing, "save_values", side_effect=ValidationError("no")
+        ):
+            undo = undone(this, owner)
+        assert (undo.failed, undo.names.get().state) == (1, "CHANGED")
+        named(first, el="Νέος")
+
+        rest = undone(this, owner)
+
+        assert (rest.failed, rest.names.count()) == (0, 0)
+        assert first.translations.get(language_code="el").name == "Νέος"

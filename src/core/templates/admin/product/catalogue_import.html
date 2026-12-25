@@ -120,7 +120,7 @@ for itself again.
                 {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
             {% elif may_apply %}
                 {% if this.to_create or named %}
-                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead." %}{% endcomponent %}
+                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead, and one that a page of your store shows stays as it is." %}{% endcomponent %}
                 {% endif %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% trans "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history." %}{% endcomponent %}
                 <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">

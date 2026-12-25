@@ -13,7 +13,6 @@ from django.utils.translation import gettext_lazy as _
 from product.catalogue import checking, reading
 from product.catalogue.files import STORE_ID, STORE_NAME
 from product.catalogue.reading import FileRefused, Table
-from product.enum.catalogue import CatalogueJobStatus
 from product.models.catalogue_import import CatalogueImport
 
 #: The same file applied since is worth a word.
@@ -65,7 +64,7 @@ def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
             job__sha256=this.job.sha256,
             applied_at__gte=timezone.now() - SAME_FILE_WITHIN,
         )
-        .exclude(undos__job__status=CatalogueJobStatus.DONE)
+        .exclude(undos__in=CatalogueImport.objects.all().took_all_back())
         .order_by("-applied_at")
         .first()
     )

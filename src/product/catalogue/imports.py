@@ -634,6 +634,7 @@ def _apply_row(
                 update_fields=[
                     "state",
                     "wrote",
+                    "wrote_by_number",
                     "left",
                     "problems",
                     "product_id",
@@ -682,7 +683,7 @@ def _write_row(
             known=known,
         ).pk
         return CatalogueRowState.APPLIED
-    row.wrote, row.left = save_changes(
+    row.wrote, row.left, row.wrote_by_number = save_changes(
         row.product_id,
         row.changes,
         beside=row.beside,

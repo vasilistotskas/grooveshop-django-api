@@ -28,13 +28,14 @@ from itertools import batched
 from typing import Any
 
 from django.db import models
+from django.db.models import Q
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from simple_history.utils import get_history_model_for_model
 
 from builder.models import ReferenceKind
-from builder.uses import DocumentUses
+from builder.uses import DocumentUses, hold_documents
 from order.enum.stock_log_reason import StockLogReason
 from order.models.stock_log import StockLog
 from product.catalogue import cells, making
@@ -67,7 +68,6 @@ from product.catalogue.undoing_names import (
 from product.catalogue.uses import in_use, used
 from product.enum.catalogue import (
     CatalogueNameKind,
-    CatalogueNameState,
     CatalogueRowAction,
     CatalogueRowState,
 )
@@ -143,10 +143,12 @@ def values_from_before(
     known: Known,
     *,
     job_id: int,
+    shown: Mapping[int, str],
     only: Collection[str] | None = None,
 ) -> Back:
     """What *source*, a row of the import *job_id*, changed on *product* and
-    can go back now. *only* limits it to the columns a person was shown."""
+    can go back now. *shown* has the products that pages show, which
+    are not turned off. *only* limits it to the columns a person was shown."""
     back = Back()
     specs = {**FIELDS, **known.relations}
     keys = [key for key in source.wrote if only is None or key in only]
@@ -155,6 +157,7 @@ def values_from_before(
         if key == STOCK:
             continue
         kept, after = source.changes[key]
+        after = source.wrote_by_number.get(key, after)
         before = (source.by_number or {}).get(key, kept)
         if _is_there(specs[key], before):
             inverted[key] = (after, before)
@@ -171,6 +174,8 @@ def values_from_before(
     }
     back.values, left = to_make(product, inverted, beside, specs)
     back.keep(left, SINCE)
+    if back.values.get(ACTIVE) is False and product.pk in shown:
+        back.keep([ACTIVE], ON_A_PAGE % {"pages": shown[product.pk]})
     _leave_taken(product, back)
     _leave_named(product, back)
     _leave_identifiers(product, back)
@@ -357,7 +362,12 @@ def _planned(
         and (product := products.get(row.product_id))
     ]
     why = why_not_removed(made, source.job_id)
-    shown = pages.of(ReferenceKind.PRODUCT, made)
+    turned_on = [
+        row.product_id
+        for row in chunk
+        if ACTIVE in row.wrote and row.product_id is not None
+    ]
+    shown = pages.of(ReferenceKind.PRODUCT, [*made, *turned_on])
     planned = []
     for old in chunk:
         row = CatalogueImportRow(
@@ -380,7 +390,9 @@ def _planned(
             else:
                 row.action = CatalogueRowAction.DELETE
         else:
-            back = values_from_before(product, old, known, job_id=source.job_id)
+            back = values_from_before(
+                product, old, known, job_id=source.job_id, shown=shown
+            )
             _plan_values(row, product, back, known)
     return planned
 
@@ -427,12 +439,11 @@ def pages_of(this: CatalogueImport) -> DocumentUses:
     undo *this*. Read here if something could go, before a row is locked.
     Raises ``DraftsUnread``."""
     pages = DocumentUses()
-    source = source_of(this)
     if (
-        source.created
-        or source.names.filter(
-            kind=CatalogueNameKind.CATEGORY, state=CatalogueNameState.CREATED
+        this.rows.filter(
+            Q(action=CatalogueRowAction.DELETE) | Q(changes__has_key=ACTIVE)
         ).exists()
+        or this.names.filter(kind=CatalogueNameKind.CATEGORY).exists()
     ):
         pages.prepare()
     return pages
@@ -460,7 +471,12 @@ def take_back(
         if not row.changes.keys().isdisjoint((TAGS, ATTRIBUTES)):
             known.shared.follow([product])
         back = values_from_before(
-            product, old, known, job_id=source.job_id, only=row.changes
+            product,
+            old,
+            known,
+            job_id=source.job_id,
+            shown=_shown(product, pages) if ACTIVE in row.changes else {},
+            only=row.changes,
         )
         row.wrote = list(back.values)
         row.left = sorted(back.stays)
@@ -468,6 +484,12 @@ def take_back(
             _tell(row, key, text)
         _save(this, product, back.values, known)
     return CatalogueRowState.PARTLY if row.left else CatalogueRowState.APPLIED
+
+
+def _shown(product: Product, pages: DocumentUses) -> dict[int, str]:
+    """What shows *product*, held so until the transaction ends."""
+    hold_documents()
+    return pages.of(ReferenceKind.PRODUCT, [product.pk])
 
 
 def _save(
@@ -497,7 +519,7 @@ def _take_away(
     says or when it came into use since. One that a page shows stays as it is:
     hidden or gone, it would leave the page with an empty block that cannot be
     published again."""
-    shown = pages.of(ReferenceKind.PRODUCT, [product.pk])
+    shown = _shown(product, pages)
     if shown:
         _tell(row, "", ON_A_PAGE % {"pages": shown[product.pk]})
         return CatalogueRowState.PARTLY

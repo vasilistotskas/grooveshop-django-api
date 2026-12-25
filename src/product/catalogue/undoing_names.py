@@ -17,7 +17,7 @@ from django.db.models import Q
 from django.utils.translation import gettext
 
 from builder.models import ReferenceKind
-from builder.uses import DocumentUses
+from builder.uses import DocumentUses, hold_documents
 from core.utils.translations import translation_rows
 from product.catalogue import cells, making
 from product.catalogue.relations import (
@@ -109,7 +109,20 @@ def plan_names(
 ) -> None:
     """Write the names that would go, the last one made first, and those that
     would stay."""
-    entries = list(source.names.all().made().order_by("-pk"))
+    # A title given back once is not given back again: what it is now, someone
+    # decided since.
+    done = CatalogueImportName.objects.filter(
+        catalogue_import__undoes=source, state=CatalogueNameState.CHANGED
+    )
+    entries = list(
+        source.names.all()
+        .made()
+        .exclude(
+            state=CatalogueNameState.CHANGED,
+            made_id__in=done.values("made_id"),
+        )
+        .order_by("-pk")
+    )
     going: dict[str, set[int]] = defaultdict(set)
     planned: list[CatalogueImportName] = []
     for kind in reversed(CatalogueNameKind):
@@ -209,20 +222,11 @@ def _why_it_stays(
 
 def _is_as_made(row: Any, entry: CatalogueImportName) -> bool:
     """Whether nobody edited *row* since the import made it."""
-    label = _label(entry)
-    if isinstance(row, Brand):
-        return row.name == label and row.manufacturer_id is None
-    source = entry.catalogue_import
-    as_made = {
-        ProductCategory: {"active": source.publish_new},
-        Attribute: {
-            "active": True,
-            "is_variant": entry.is_variant,
-            "schema_property": "",
-        },
-    }.get(type(row), {"active": True})
-    if any(getattr(row, name) != value for name, value in as_made.items()):
+    if entry.made_as != making.made_as(row):
         return False
+    if isinstance(row, Brand):
+        # Its name is no translation.
+        return True
     texts = [
         (text.language_code, texts_of(text))
         for text in translation_rows(row).all()
@@ -231,7 +235,9 @@ def _is_as_made(row: Any, entry: CatalogueImportName) -> bool:
         return {code: each.get("name", "") for code, each in texts if each} == {
             code: new for code, (_before, new) in entry.titles.items() if new
         }
-    return [each for _code, each in texts] == [{_KINDS[entry.kind].text: label}]
+    return [each for _code, each in texts] == [
+        {_KINDS[entry.kind].text: _label(entry)}
+    ]
 
 
 def _label(entry: CatalogueImportName) -> str:
@@ -317,6 +323,7 @@ def _take_name(
     )
     users = used(type(row), [row.pk])
     if entry.kind == CatalogueNameKind.CATEGORY:
+        hold_documents()
         users |= pages.of(ReferenceKind.CATEGORY, [row.pk])
     entry.stays = _why_it_stays(row, made, users.get(row.pk))
     if entry.stays:

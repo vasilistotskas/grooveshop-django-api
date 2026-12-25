@@ -2405,8 +2405,8 @@ msgstr "An order placed from this cart is already waiting for its payment. Pay f
 msgid "An undo cannot be undone."
 msgstr "An undo cannot be undone."
 
-msgid "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
-msgstr "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
+msgid "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead, and one that a page of your store shows stays as it is."
+msgstr "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead, and one that a page of your store shows stays as it is."
 
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"
@@ -2561,6 +2561,9 @@ msgstr "Arrived damaged or defective"
 
 msgid "As a browser shows it, in px."
 msgstr "As a browser shows it, in px."
+
+msgid "As it was made"
+msgstr "As it was made"
 
 msgid "Ask for a new link"
 msgstr "Ask for a new link"
@@ -22882,6 +22885,9 @@ msgstr "Writes an adjustment row on the customer's points ledger; it cannot be u
 
 msgid "Written"
 msgstr "Written"
+
+msgid "Written, by number"
+msgstr "Written, by number"
 
 msgid "Wrong item sent"
 msgstr "Wrong item sent"

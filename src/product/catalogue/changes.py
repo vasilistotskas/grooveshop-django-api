@@ -36,6 +36,7 @@ from product.catalogue.columns import COLUMNS
 from product.catalogue.relations import (
     ATTRIBUTES,
     HIGHLIGHTS,
+    RELATED,
     TAGS,
     Known,
     Relation,
@@ -69,6 +70,9 @@ class Saved(NamedTuple):
     wrote: list[str]
     #: The columns someone else's edit stood in the way of.
     left: list[str]
+    #: Of what was written, the rows it names by their numbers, by column: one
+    #: can have another name later.
+    numbers: dict[str, Stored]
 
 
 @dataclass(frozen=True)
@@ -429,7 +433,15 @@ def save_changes(
         reason=reason,
         stock_reason=StockLogReason.CATALOGUE_IMPORT,
     )
-    return Saved(wrote=list(values), left=left)
+    return Saved(
+        wrote=list(values),
+        left=left,
+        numbers={
+            key: known.relations[key].numbered(value)
+            for key, value in values.items()
+            if key in RELATED
+        },
+    )
 
 
 def save_values(

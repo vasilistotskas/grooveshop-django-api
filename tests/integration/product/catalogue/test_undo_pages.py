@@ -13,7 +13,10 @@ from builder.models import BuilderDocument
 from builder.storefront import clear_catalogue_cache
 from product.catalogue import imports
 from product.models import CatalogueImport, Product, ProductCategory
-from tests.integration.product.catalogue.test_import_apply import states
+from tests.integration.product.catalogue.test_import_apply import (
+    product,
+    states,
+)
 from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
@@ -161,3 +164,37 @@ def test_a_store_without_drafts_asks_the_storefront_nothing(
     undone(this, owner)
 
     assert storefront.calls == []
+
+
+@pytest.mark.parametrize("since", ["the import", "the preview"])
+def test_a_product_the_import_turned_on_stays_on_a_page(owner, since):
+    """The rest of the row goes back."""
+    cup = product("cup", active=False)
+    this = apply_all(
+        uploaded(owner, csv_file(["sku", "active", "mpn"], ["cup", 1, "M"])),
+        owner,
+    )
+    undo = undo_of(this, owner) if since == "the preview" else None
+    page = show("product", cup.pk, live=True)
+    if undo is None:
+        undo = undo_of(this, owner)
+        assert list(rows_of(undo)[0].changes) == ["mpn"]
+
+    undo = apply_all(undo, owner)
+
+    [(_column, text)] = stays(page)
+    assert told(rows_of(undo)[0]) == [("active", text)]
+    cup.refresh_from_db()
+    assert (cup.active, cup.mpn) == (True, "")
+
+
+def test_one_that_no_page_shows_is_turned_off_again(owner):
+    cup = product("cup", active=False)
+    this = apply_all(
+        uploaded(owner, csv_file(["sku", "active"], ["cup", 1])), owner
+    )
+
+    undone(this, owner)
+
+    cup.refresh_from_db()
+    assert cup.active is False

@@ -54,6 +54,7 @@ from django.utils.deprecation import MiddlewareMixin
 from rest_framework.exceptions import APIException
 from rest_framework.views import APIView
 
+from core.cache_backend import CustomCache
 from core.cart_id import (
     cart_token_from_request,
     cart_uuid_from_request,
@@ -197,6 +198,7 @@ def _claim_budget(request: HttpRequest, owner: str) -> bool:
     cache = caches[CACHE_ALIAS]
     budget_key = _budget_key(owner)
     try:
+        assert isinstance(cache, CustomCache)
         used = cache.count_in_window(budget_key, IDEMPOTENCY_TTL_SECONDS)
     except Exception:
         logger.warning("idempotency budget unavailable", exc_info=True)
@@ -290,7 +292,7 @@ class IdempotencyMiddleware(MiddlewareMixin):
             )
             if not reserved:
                 return _in_flight()
-            request._idempotency_cache_key = key  # type: ignore[attr-defined]
+            vars(request).update(_idempotency_cache_key=key)
             return None
 
         logger.info(

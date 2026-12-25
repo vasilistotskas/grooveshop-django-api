@@ -9,6 +9,7 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 
 from core.models import TimeStampMixinModel, UUIDModel
@@ -110,6 +111,11 @@ class SubscriptionTopic(TranslatableModel, TimeStampMixinModel, UUIDModel):
             "Whether subscription to this topic requires email confirmation"
         ),
     )
+    subscribers: RelatedManager[UserSubscription]
+    #: The texts in the current language, translated fields.
+    name: str
+    description: str
+
     translations = TranslatedFields(
         name=models.CharField(
             _("Name"),

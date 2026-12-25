@@ -5,7 +5,6 @@ from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
-from mptt.fields import TreeForeignKey
 from parler_rest.serializers import TranslatableModelSerializer
 from rest_framework import serializers
 from rest_framework.relations import (
@@ -73,9 +72,7 @@ class BlogCommentSerializer(
     )
     translations = TranslatedFieldsFieldExtend(shared_model=BlogComment)
 
-    def get_content_preview(
-        self, obj: BlogComment | TreeForeignKey
-    ) -> str | None:
+    def get_content_preview(self, obj: BlogComment) -> str | None:
         content = obj.safe_translation_getter("content", any_language=True)
         if content:
             return content[:150] + "..." if len(content) > 150 else content
@@ -309,11 +306,14 @@ class BlogCommentWriteSerializer(
         request = self.context.get("request")
         user = getattr(request, "user", None)
         visible_posts = BlogPost.objects.visible_to(user)
-        self.fields["post"].queryset = visible_posts
+        post_field, parent_field = self.fields["post"], self.fields["parent"]
+        assert isinstance(post_field, PrimaryKeyRelatedField)
+        assert isinstance(parent_field, PrimaryKeyRelatedField)
+        post_field.queryset = visible_posts
         parent_queryset = BlogComment.objects.filter(post__in=visible_posts)
         if not is_store_staff(user):
             parent_queryset = parent_queryset.filter(approved=True)
-        self.fields["parent"].queryset = parent_queryset
+        parent_field.queryset = parent_queryset
 
     def validate(self, attrs):
         # Checked here and not in `validate_parent`, which read the post
@@ -381,6 +381,7 @@ class BlogCommentWriteSerializer(
 
     def _owner_changed_the_comment(self) -> bool:
         comment = self.instance
+        assert comment is not None  # only an update asks
         if not comment.approved:
             return False
         user = self.context["request"].user

@@ -213,15 +213,17 @@ def provision_stripe(
             f"({api_key.secret_redacted})"
         )
 
-        existing = WebhookEndpoint.objects.filter(
-            url__startswith=base_url
-        ).first()
-        if existing is not None and not rotate_endpoint:
+        existing_url = (
+            WebhookEndpoint.objects.filter(url__startswith=base_url)
+            .values_list("url", flat=True)
+            .first()
+        )
+        if existing_url is not None and not rotate_endpoint:
             return {
                 "status": "exists",
                 "detail": (
                     f"{key_note}; webhook endpoint already provisioned "
-                    f"({existing.url}). Use rotate to mint a new one."
+                    f"({existing_url}). Use rotate to mint a new one."
                 ),
             }
 

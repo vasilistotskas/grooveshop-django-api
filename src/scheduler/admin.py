@@ -17,7 +17,7 @@ from unfold.decorators import display
 
 from admin.base import BaseModelAdmin
 from core.celery import celery_app
-from scheduler.models import PeriodicTask
+from scheduler.models import PeriodicTask, PeriodicTaskQuerySet
 
 
 def _declared(task: PeriodicTask) -> dict[str, Any]:
@@ -87,7 +87,7 @@ class PeriodicTaskAdmin(BaseModelAdmin):
 
     @admin.action(description=_("Switch on"), permissions=["operate"])
     def switch_on(
-        self, request: HttpRequest, queryset: QuerySet[PeriodicTask]
+        self, request: HttpRequest, queryset: PeriodicTaskQuerySet
     ) -> None:
         self._log_each(request, queryset, "Switched on")
         count = queryset.switch_on()
@@ -103,7 +103,7 @@ class PeriodicTaskAdmin(BaseModelAdmin):
 
     @admin.action(description=_("Switch off"), permissions=["operate"])
     def switch_off(
-        self, request: HttpRequest, queryset: QuerySet[PeriodicTask]
+        self, request: HttpRequest, queryset: PeriodicTaskQuerySet
     ) -> None:
         self._log_each(request, queryset, "Switched off")
         count = queryset.switch_off()

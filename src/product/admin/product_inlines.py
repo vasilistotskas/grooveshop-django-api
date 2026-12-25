@@ -10,6 +10,7 @@ from admin.base import (
 from admin.displays import (
     format_dt,
 )
+from order.managers.stock import StockReservationQuerySet
 from order.models.stock_reservation import StockReservation
 from product.admin.variants import STOCK_RESERVATION_STATUS_VARIANT
 from product.models.highlight import ProductHighlight
@@ -120,10 +121,10 @@ class StockReservationInline(TabularInline):
 
     def get_queryset(self, request):
         """Only show active (non-expired, non-consumed) reservations."""
+        queryset = super().get_queryset(request)
+        assert isinstance(queryset, StockReservationQuerySet)
         return (
-            super()
-            .get_queryset(request)
-            .active()
+            queryset.active()
             .select_related("reserved_by", "order")
             .order_by("-created_at")
         )

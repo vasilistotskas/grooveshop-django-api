@@ -495,13 +495,15 @@ def _apply_chunk(job_id: int) -> bool:
         # It moved, though not to the end of a chunk.
         _count_applied(this)
         _touch(job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
-    ids = list(this.rows.waiting().values_list("pk", flat=True)[:APPLY_CHUNK])
+    ids = list(
+        this.rows.all().waiting().values_list("pk", flat=True)[:APPLY_CHUNK]
+    )
     with collect_reindex(), translation.override(this.job.language):
         for row_id in ids:
             if not _apply_row(this, row_id):
                 return False
     _count_applied(this)
-    if this.rows.waiting().exists():
+    if this.rows.all().waiting().exists():
         return _touch(job_id, CatalogueJobStatus.APPLYING, done=this.gone_over)
     _finish(this, CatalogueJobStatus.DONE)
     return False
@@ -512,9 +514,9 @@ def _index_what_was_cut(this: CatalogueImport) -> bool:
     it did: the rows gone over since the job last counted them. Returns
     whether there were any."""
     ids = list(
-        this.rows.gone_over().values_list("product_id", flat=True)[
-            this.job.done :
-        ]
+        this.rows.all()
+        .gone_over()
+        .values_list("product_id", flat=True)[this.job.done :]
     )
     if ids:
         product_signals.reindex_products_by_pk(ids)
@@ -541,7 +543,8 @@ def _apply_row(this: CatalogueImport, row_id: int) -> bool:
             if not _goes_on(this):
                 return False
             row = (
-                CatalogueImportRow.objects.waiting()
+                CatalogueImportRow.objects.all()
+                .waiting()
                 .select_for_update()
                 .filter(pk=row_id)
                 .first()
@@ -604,7 +607,8 @@ def _apply_row(this: CatalogueImport, row_id: int) -> bool:
 @transaction.atomic
 def _fail_row(row_id: int, why: str) -> None:
     row = (
-        CatalogueImportRow.objects.waiting()
+        CatalogueImportRow.objects.all()
+        .waiting()
         .select_for_update()
         .filter(pk=row_id)
         .first()

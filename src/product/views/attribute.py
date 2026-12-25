@@ -13,6 +13,7 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.utils.views import cache_methods
 from product.filters.attribute import AttributeFilter
+from product.managers.attribute import AttributeQuerySet
 from product.models.attribute import Attribute
 from product.serializers.attribute import AttributeSerializer
 from tenant.permissions import IsCatalogueEnabled
@@ -66,10 +67,10 @@ class AttributeViewSet(BaseModelViewSet):
         Includes values_count and usage_count annotations for efficient display.
         Uses prefetch_related for translations to minimize database queries.
         """
+        queryset = super().get_queryset()
+        assert isinstance(queryset, AttributeQuerySet)
         return (
-            super()
-            .get_queryset()
-            .with_values_count()
+            queryset.with_values_count()
             .with_usage_count()
             .prefetch_related("translations")
         )

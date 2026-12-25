@@ -273,7 +273,9 @@ class BrainReviewsView(StaffView):
         if raw is None or not raw.strip():
             return None
         code = raw.strip().lower()
-        served = bound_tenant().served_locales
+        tenant = bound_tenant()
+        assert tenant is not None
+        served = tenant.served_locales
         if code not in served:
             raise InvalidReviewSummary(
                 _("locale must be one of: %(served)s.")

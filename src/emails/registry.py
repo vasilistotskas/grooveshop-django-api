@@ -12,6 +12,7 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 from django.template import engines
+from django.template.backends.django import DjangoTemplates
 from django.template.exceptions import TemplateDoesNotExist
 from django.template.loader import get_template
 from django.template.utils import get_app_template_dirs
@@ -29,7 +30,9 @@ class UnknownEmailType(KeyError):
 def _template_files(directory: str) -> set[str]:
     """``directory/<name>`` for every ``.html`` or ``.txt`` file that sits
     directly in the template directory *directory*, in any template root."""
-    engine = engines["django"].engine
+    backend = engines["django"]
+    assert isinstance(backend, DjangoTemplates)
+    engine = backend.engine
     roots = [*engine.dirs, *get_app_template_dirs("templates")]
     return {
         f"{directory}/{path.stem}"

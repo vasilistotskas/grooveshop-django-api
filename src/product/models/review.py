@@ -53,6 +53,9 @@ class ProductReview(
 
     objects: ProductReviewManager = ProductReviewManager()
 
+    #: Translated (parler): read and written in the current language.
+    comment: str | None
+
     class Meta(TypedModelMeta):
         verbose_name = _("Product Review")
         verbose_name_plural = _("Product Reviews")

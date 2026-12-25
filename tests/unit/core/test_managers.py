@@ -197,7 +197,7 @@ class TestMixinComposition:
             def __init__(self):
                 self._exclude = {}
 
-            def annotate(self, **kwargs):
+            def annotate(self, *args, **kwargs):
                 return self
 
             def exclude(self, **kwargs):

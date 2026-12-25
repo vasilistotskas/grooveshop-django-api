@@ -12,6 +12,7 @@ from core.fields.rich_text import RichTextField
 from core.fields.url import WebURLField
 from core.models import TimeStampMixinModel, UUIDModel
 from core.validators.url import WebURLValidator
+lazy from blog.managers.post import BlogPostManager
 
 #: A public profile is a web page: no ``ftp:``, ``mailto:`` or script URL.
 PROFILE_URL_VALIDATOR = WebURLValidator(schemes=["http", "https"])
@@ -54,6 +55,9 @@ class BlogAuthor(TranslatableModel, TimeStampMixinModel, UUIDModel):
     )
 
     objects: BlogAuthorManager = BlogAuthorManager()
+
+    #: The default manager of ``BlogPost``, narrowed to this row's posts.
+    blog_posts: BlogPostManager
 
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Author")

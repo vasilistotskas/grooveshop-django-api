@@ -38,6 +38,7 @@ from datetime import datetime, timedelta
 
 from django import db
 from django.conf import settings
+from django.db import models
 from django.utils import timezone
 from django_stubs_ext import StrOrPromise
 from django_tenants import utils as tenant_utils
@@ -89,7 +90,12 @@ class SuppressedInbox(StoreInbox):
 
 def labels(fields: Sequence[str]) -> list[StrOrPromise]:
     """The store profile's names of these ``Tenant`` fields."""
-    return [Tenant._meta.get_field(field).verbose_name for field in fields]
+    names = []
+    for field in fields:
+        model_field = Tenant._meta.get_field(field)
+        assert isinstance(model_field, models.Field)
+        names.append(model_field.verbose_name)
+    return names
 
 
 def _inboxes(tenant: Tenant) -> dict[str, tuple[str, tuple[str, ...]]]:

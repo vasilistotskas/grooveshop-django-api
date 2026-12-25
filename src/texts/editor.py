@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
+from simple_history.utils import get_history_manager_for_model
 
 from tenant.staff_actors import resolve_staff
 from texts.areas import Area, area_by_code, area_of, component_name
@@ -309,11 +310,13 @@ def history_for(entry: CatalogueEntry) -> list[HistoryItem]:
     the current state, so it has nothing to restore.
     """
     records = list(
-        TextOverride.history.filter(
+        get_history_manager_for_model(TextOverride)
+        .filter(
             surface=TextSurface.STOREFRONT,
             namespace=entry.namespace,
             key=entry.key,
-        ).order_by("-history_date", "-history_id")
+        )
+        .order_by("-history_date", "-history_id")
     )
     staff = resolve_staff(r.history_user_id for r in records)
     by_language: dict[str, list] = {}

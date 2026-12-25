@@ -20,6 +20,7 @@ from builder.serializers import StaffSerializer
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import StaffLoginThrottle
 from tenant.api_tokens import PlatformStaffTokenAuthentication
+from tenant.models import PlatformStaffToken
 
 TAGS = ["Builder"]
 
@@ -112,6 +113,7 @@ class StaffSessionView(APIView):
         staff = staff_session.describe(request.user)
         if staff is None:
             raise PermissionDenied
+        assert isinstance(request.auth, PlatformStaffToken)
         return Response(
             StaffSessionInfoSerializer(
                 {

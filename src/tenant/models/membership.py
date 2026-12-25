@@ -4,6 +4,7 @@ and the last-owner rule every write keeps."""
 from __future__ import annotations
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
 from django.utils.functional import cached_property
@@ -155,9 +156,7 @@ class UserTenantMembership(TimeStampMixinModel):
         from ``self.user`` there names the wrong account.
         """
         with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
-            return self._meta.get_field("user").related_model._base_manager.get(
-                pk=self.user_id
-            )
+            return get_user_model()._base_manager.get(pk=self.user_id)
 
     @classmethod
     def load_members(cls, rows) -> None:
@@ -166,7 +165,7 @@ class UserTenantMembership(TimeStampMixinModel):
         pending = [row for row in rows if "member" not in row.__dict__]
         if not pending:
             return
-        user_model = cls._meta.get_field("user").related_model
+        user_model = get_user_model()
         with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
             members = user_model._base_manager.in_bulk(
                 {row.user_id for row in pending}

@@ -314,11 +314,10 @@ class Command(BaseCommand):
     def _handle_reset(self, options: SeedingOptions) -> None:
         """Handle data reset; a dry run only says what it would reset"""
         if options.dry_run:
-            what = (
-                "all seeded data"
-                if options.reset
-                else f"data for apps: {options.reset_apps.split(',')}"
-            )
+            what = "all seeded data"
+            if not options.reset:
+                assert options.reset_apps is not None
+                what = f"data for apps: {options.reset_apps.split(',')}"
             self.stdout.write(
                 self.style.NOTICE(f"[*] Dry run: would reset {what}")
             )

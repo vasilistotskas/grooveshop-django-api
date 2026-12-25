@@ -322,7 +322,7 @@ class MyAdminSite(
         # so they stay on the control plane rather than being shown to a store
         # that may not have caused them. ``actor_email`` is read instead of the
         # FK for the same reason.
-        recent_logs = CachePurgeLog.objects.visible_here()[:20]
+        recent_logs = CachePurgeLog.objects.all().visible_here()[:20]
         context = {
             **self.each_context(request),
             "form": form,

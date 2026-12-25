@@ -23,9 +23,10 @@ from __future__ import annotations
 from typing import Any, Self
 
 from django.db import transaction
+from django.db.models import Manager, QuerySet
 
 
-class SoftDeleteQuerySetMixin:
+class SoftDeleteQuerySetMixin(QuerySet):
     """Filters on the deletion state, and soft deletes in bulk.
 
     The model has ``is_deleted`` and ``deleted_at`` fields.
@@ -81,7 +82,7 @@ class SoftDeleteQuerySetMixin:
         return super().delete()
 
 
-class SoftDeleteManagerMixin:
+class SoftDeleteManagerMixin(Manager):
     """A manager that hides soft-deleted rows, with the two ways back.
 
     Its queryset class composes :class:`SoftDeleteQuerySetMixin`.
@@ -89,7 +90,9 @@ class SoftDeleteManagerMixin:
 
     def get_queryset(self) -> Any:
         """The rows that are not soft-deleted."""
-        return super().get_queryset().exclude_deleted()
+        queryset = super().get_queryset()
+        assert isinstance(queryset, SoftDeleteQuerySetMixin)
+        return queryset.exclude_deleted()
 
     def all_with_deleted(self) -> Any:
         """Every row, soft-deleted ones included (admin, audit, purge)."""
@@ -97,4 +100,6 @@ class SoftDeleteManagerMixin:
 
     def deleted_only(self) -> Any:
         """Only the soft-deleted rows."""
-        return super().get_queryset().deleted_only()
+        queryset = super().get_queryset()
+        assert isinstance(queryset, SoftDeleteQuerySetMixin)
+        return queryset.deleted_only()

@@ -137,7 +137,7 @@ def write_errors(this: CatalogueImport, uploaded: Path, to: Path) -> None:
 def write_before(this: CatalogueImport, to: IO[bytes]) -> None:
     """Write what the import changed, with the values from before."""
     _write(
-        this.rows.written(),
+        this.rows.all().written(),
         to,
         lambda row: row.wrote,
         value=0,
@@ -148,7 +148,7 @@ def write_not_applied(this: CatalogueImport, to: IO[bytes]) -> None:
     """Write what the import was to change and did not, with the values it
     was to set."""
     _write(
-        this.rows.not_written(),
+        this.rows.all().not_written(),
         to,
         lambda row: (
             row.left

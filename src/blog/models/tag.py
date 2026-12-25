@@ -7,6 +7,7 @@ from parler.models import TranslatableModel, TranslatedFields
 
 from blog.managers.tag import BlogTagManager
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+lazy from blog.managers.post import BlogPostManager
 
 
 class BlogTag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
@@ -22,6 +23,9 @@ class BlogTag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     )
 
     objects: BlogTagManager = BlogTagManager()
+
+    #: The default manager of ``BlogPost``, narrowed to this row's posts.
+    blog_posts: BlogPostManager
 
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Tag")

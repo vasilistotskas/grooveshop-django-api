@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
+from datetime import datetime
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Any
@@ -19,6 +20,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from django_tenants.utils import get_public_schema_name
 from phonenumber_field.modelfields import PhoneNumberField
 lazy from allauth.account.models import EmailAddress
@@ -212,6 +214,11 @@ class UserAccount(
         db_constraint=False,
         verbose_name=_("Loyalty Tier"),
     )
+    subscriptions: RelatedManager[UserSubscription]
+    #: Only on a row the agent's customer list annotates.
+    order_count: int
+    last_order_at: datetime | None
+
     language_code = models.CharField(
         _("Language"),
         max_length=10,

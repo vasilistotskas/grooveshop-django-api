@@ -20,6 +20,7 @@ from core.models import (
 from core.utils.files import UniqueUploadTo
 from core.utils.generators import SlugifyConfig, unique_slugify
 from core.utils.image_paths import image_to_media_path
+lazy from blog.managers.post import BlogPostManager
 
 
 class BlogCategory(
@@ -97,6 +98,9 @@ class BlogCategory(
     )
 
     objects: BlogCategoryManager = BlogCategoryManager()
+
+    #: The default manager of ``BlogPost``, narrowed to this row's posts.
+    blog_posts: BlogPostManager
 
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Category")

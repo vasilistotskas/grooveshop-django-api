@@ -7,6 +7,7 @@ from django.db.models import (
     F,
     Func,
     IntegerField,
+    ManyToManyField,
     Model,
     OuterRef,
     Q,
@@ -45,7 +46,10 @@ def _count(rows: QuerySet) -> Coalesce:
 def _through_rows(model: type[Model], field: str, **extra) -> QuerySet:
     """The rows joining each ``model`` to its ``field`` relation."""
     relation = model._meta.get_field(field)
-    return relation.remote_field.through._default_manager.filter(
+    assert isinstance(relation, ManyToManyField)
+    through = relation.remote_field.through
+    assert through is not None
+    return through._default_manager.filter(
         **{relation.m2m_field_name(): OuterRef("pk")}, **extra
     )
 

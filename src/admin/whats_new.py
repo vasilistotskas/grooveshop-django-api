@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django import urls
+from django.contrib.admin import AdminSite
 from django.contrib.admin.options import IS_POPUP_VAR
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -102,7 +103,7 @@ def _group_by_month(
     for entry in entries:
         local_dt = timezone.localtime(entry.published_at)
         key = (local_dt.year, local_dt.month)
-        group = buckets.get(key)
+        group: dict[str, Any] | None = buckets.get(key)
         if group is None:
             group = {
                 "label": date_format(local_dt, "F Y"),
@@ -123,6 +124,7 @@ class WhatsNewView(UnfoldSiteViewMixin, TemplateView):
     def get_context_data(self, **kwargs: Any) -> dict[str, Any]:
         request = self.request
         user = request.user
+        assert user.is_authenticated
         seen_at = user.whats_new_seen_at
 
         entries = list(
@@ -185,7 +187,7 @@ class WhatsNewView(UnfoldSiteViewMixin, TemplateView):
         return context
 
 
-class AdminWhatsNewMixin:
+class AdminWhatsNewMixin(AdminSite):
     """Header button, unread badge and ``whats-new/`` page for both sites."""
 
     def each_context(self, request):

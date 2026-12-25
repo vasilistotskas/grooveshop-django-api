@@ -62,7 +62,7 @@ class TreeTranslatableQuerySet(TranslatableQuerySet, TreeQuerySet):
         manager._built_with_as_manager = True
         return manager
 
-    as_manager.queryset_only = True
+    vars(as_manager).update(queryset_only=True)
 
     def with_translations(self) -> Self:
         """Prefetch translations for better performance."""

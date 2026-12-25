@@ -8,6 +8,7 @@ from django.db.models import QuerySet
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.request import Request
 from rest_framework.response import Response
+from simple_history.utils import get_history_manager_for_model
 
 from agent.staff_auth import AgentBuilderAccess
 from builder import brand_guide
@@ -90,7 +91,9 @@ class BrandGuideHistoryListView(StaffListView):
     serializer_class = BrandGuideHistoryEntrySerializer
 
     def get_queryset(self) -> QuerySet[Any]:
-        return BrandGuide.history.order_by("-history_date", "-history_id")
+        return get_history_manager_for_model(BrandGuide).order_by(
+            "-history_date", "-history_id"
+        )
 
     @extend_schema(
         tags=TAGS,
@@ -132,7 +135,11 @@ class BrandGuideHistoryDetailView(StaffView):
         ),
     )
     def get(self, request: Request, history_id: int) -> Response:
-        entry = BrandGuide.history.filter(history_id=history_id).first()
+        entry = (
+            get_history_manager_for_model(BrandGuide)
+            .filter(history_id=history_id)
+            .first()
+        )
         if entry is None:
             raise NotFoundError()
         payload = brand_guide.serialize_history_snapshot(entry)

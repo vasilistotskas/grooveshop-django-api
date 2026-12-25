@@ -1,5 +1,6 @@
 import importlib
 
+from django.db import models
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.helpers import lazy_serializer
 from drf_spectacular.utils import extend_schema_field
@@ -17,7 +18,7 @@ from tag.serializers.tag import TagDetailSerializer, TagSerializer
 #: The serializer of each model a generic relation may point at. Product is
 #: the only one, so the field is declared as exactly its serializer: what
 #: ``to_representation`` returns, which a storefront parser can trust.
-CONTENT_OBJECT_SERIALIZERS: dict[type, str] = {
+CONTENT_OBJECT_SERIALIZERS: dict[type[models.Model], str] = {
     Product: "product.serializers.product.ProductSerializer",
 }
 

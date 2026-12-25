@@ -5,6 +5,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 
 from contact.managers import ContactManager, FeedbackManager
 from contact.storage import attachment_upload_to, private_attachment_storage
@@ -48,6 +49,7 @@ class Contact(
     )
 
     objects: ContactManager = ContactManager()
+    attachments: RelatedManager[ContactAttachment]
 
     def __str__(self):
         return f"{self.name} <{self.email}>"

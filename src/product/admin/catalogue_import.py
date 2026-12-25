@@ -10,7 +10,7 @@ from itertools import takewhile
 from typing import IO, Any
 
 from django import urls
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -111,7 +111,7 @@ def _excerpts(before: str, after: str) -> tuple[str, str]:
     return excerpt(before), excerpt(after)
 
 
-class CatalogueImportPage:
+class CatalogueImportPage(admin.ModelAdmin):
     """What ``CatalogueJobAdmin`` shows and does for an import."""
 
     def _import_or_404(self, request: HttpRequest, pk: int) -> CatalogueImport:
@@ -196,7 +196,7 @@ class CatalogueImportPage:
 
     def before_view(self, request: HttpRequest, pk: int) -> HttpResponseBase:
         this = self._to_download(request, pk)
-        if not this.can_give_back or not this.rows.written().exists():
+        if not this.can_give_back or not this.rows.all().written().exists():
             raise Http404
         file = tempfile.TemporaryFile()  # noqa: SIM115
         given_back.write_before(this, file)
@@ -207,7 +207,7 @@ class CatalogueImportPage:
         self, request: HttpRequest, pk: int
     ) -> HttpResponseBase:
         this = self._to_download(request, pk)
-        if not this.can_give_back or not this.rows.not_written().exists():
+        if not this.can_give_back or not this.rows.all().not_written().exists():
             raise Http404
         file = tempfile.TemporaryFile()  # noqa: SIM115
         given_back.write_not_applied(this, file)
@@ -247,7 +247,7 @@ class CatalogueImportPage:
                 and this.to_update > 0
                 and (may_see_cost or not job.with_cost_price),
                 "has_before": this.can_give_back
-                and this.rows.written().exists(),
+                and this.rows.all().written().exists(),
                 "not_applied": this.to_update - this.applied
                 if this.can_give_back
                 else 0,

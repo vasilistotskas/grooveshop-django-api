@@ -86,7 +86,7 @@ class ManufacturerAdmin(BaseModelAdmin):
         identity = legal_identity.merchant_legal_identity()
         return (
             str(Manufacturer(is_store=True)),
-            str(Manufacturer._meta.get_field("is_store").verbose_name),
+            str(Manufacturer.is_store.field.verbose_name),
             str(identity["name"]),
             str(identity["distinctive_title"]),
         )

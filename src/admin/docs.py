@@ -8,7 +8,9 @@ from django.utils import translation
 
 def active_language_code() -> str:
     """Reader's active admin language code (e.g. ``"el"`` or ``"en"``)."""
-    return translation.get_language().split("-")[0]
+    language = translation.get_language()
+    assert language is not None  # an admin page renders in a language
+    return language.split("-")[0]
 
 
 def admin_guide_url(path: str, lang_code: str) -> str:

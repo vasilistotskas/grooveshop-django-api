@@ -44,7 +44,6 @@ from product.catalogue.relations import (
 from product.catalogue.rows import NOTHING_SHARED, Row
 from product.models.product import Product
 from product.models.translation import ProductTranslation
-from product.pricing import service as pricing
 from tenant.staff_actors import StaffRef
 from vat.models import Vat
 
@@ -481,8 +480,5 @@ def save_values(
             ]
         )
         _write_rows(product, others, specs)
-        if "category" in others:
-            # A promotion of one of the two categories can end or begin.
-            pricing.sync_product_prices([product.pk])
     if not returns:
         move_stock()

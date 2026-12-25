@@ -267,7 +267,8 @@ class Product(
         editable=False,
         help_text=_(
             "EU Omnibus reference: the lowest gross price of the 30 days "
-            "before the current reduction started, frozen at its start. "
+            "on sale before the current reduction started, frozen at its "
+            "start. "
             "Empty when no reduction may be announced."
         ),
     )
@@ -511,11 +512,12 @@ class Product(
             stored = service.stored_product(self)
             move = news.sale_move(self, stored, update_fields)
             news.keep_last_seen(self, stored, move)
-            # A return is told at the price recorded with it, so the records
-            # catch up with the promotions running now.
+            # The records say when the product was on sale. A return is told
+            # at the price recorded with it, so they catch up with the
+            # promotions running now.
             plan = (
                 service.plan_for_save(self, stored, update_fields)
-                if prices or move is news.SaleMove.RETURNED
+                if prices or move
                 else None
             )
             if update_fields is not None:

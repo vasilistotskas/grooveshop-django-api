@@ -34,6 +34,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from psycopg.errors import ForeignKeyViolation
 
+from builder.uses import DocumentUses, DraftsUnread
 from core.db.locks import (
     LockTaken,
     LockWaitRanOut,
@@ -297,6 +298,15 @@ def _check(job_id: int) -> bool:
                 CatalogueJobError.REFUSED,
                 refusal=str(refused.why),
             )
+        except DraftsUnread:
+            end(
+                job_id,
+                CatalogueJobError.REFUSED,
+                refusal=gettext(
+                    "The pages of your store could not be checked just now. "
+                    "Try again in a few minutes."
+                ),
+            )
         except MemoryError:
             _end_out_of_memory(
                 job_id,
@@ -558,15 +568,16 @@ def _apply_chunk(job_id: int) -> bool:
         if not this.is_undo and making.make_names(this):
             return _touch(job_id, CatalogueJobStatus.APPLYING, done=0)
         known = Known(new_groups=making.new_groups(this.undoes or this))
+        pages = undoing.pages_of(this) if this.is_undo else None
         ids = list(
             this.rows.all().waiting().values_list("pk", flat=True)[:APPLY_CHUNK]
         )
         for row_id in ids:
-            if not _apply_row(this, row_id, known):
+            if not _apply_row(this, row_id, known, pages):
                 return False
-        if this.is_undo and not ids:
+        if pages is not None and not ids:
             # A name goes once no row needs it any more.
-            take_names(this)
+            take_names(this, pages)
     _count_applied(this)
     if this.rows.all().waiting().exists() or (
         this.is_undo and this.names.all().waiting().exists()
@@ -590,7 +601,12 @@ def _index_what_was_cut(this: CatalogueImport) -> bool:
     return bool(ids)
 
 
-def _apply_row(this: CatalogueImport, row_id: int, known: Known) -> bool:
+def _apply_row(
+    this: CatalogueImport,
+    row_id: int,
+    known: Known,
+    pages: DocumentUses | None,
+) -> bool:
     """Make the product or the changes of one row and say so on it, in one
     transaction. Returns ``False``, nothing done, when the import has
     ended."""
@@ -610,8 +626,8 @@ def _apply_row(this: CatalogueImport, row_id: int, known: Known) -> bool:
                 # Another copy of the task was here.
                 return True
             locks.limit_waits()
-            if this.is_undo:
-                row.state = undoing.take_back(this, row, known)
+            if pages is not None:
+                row.state = undoing.take_back(this, row, known, pages)
             else:
                 row.state = _write_row(this, row, known)
             row.save(

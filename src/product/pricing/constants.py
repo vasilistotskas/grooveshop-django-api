@@ -11,9 +11,10 @@ from __future__ import annotations
 from datetime import timedelta
 
 #: A reduction is announced against the lowest price of this many days
-#: BEFORE it started, and a product on sale for less than this long may
-#: not announce one at all (the stricter Cypriot rule, applied
-#: everywhere so no per-country switch exists).
+#: on sale BEFORE it started, and a product on sale for less than this
+#: long may not announce one at all (the stricter Cypriot rule, applied
+#: everywhere so no per-country switch exists). As long off sale ends a
+#: reduction, since no price was offered in the 30 days before the return.
 REFERENCE_WINDOW = timedelta(days=30)
 
 #: Progressive uninterrupted reductions keep the reference from before

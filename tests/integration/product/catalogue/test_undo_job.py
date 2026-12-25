@@ -169,7 +169,9 @@ class TestInterrupted:
         imports.apply_chunk(undo.job_id)
 
         for row_id in ids:
-            imports._apply_row(undo, row_id, imports.Known())
+            imports._apply_row(
+                undo, row_id, imports.Known(), undoing.pages_of(undo)
+            )
 
         assert stocks() == [8, 8, 1, 1, 1]
 

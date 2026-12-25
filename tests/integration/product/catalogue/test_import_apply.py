@@ -583,7 +583,7 @@ class TestInterrupted:
         imports.apply_chunk(started.job_id)
 
         for row_id in ids:
-            imports._apply_row(started, row_id, Known())
+            imports._apply_row(started, row_id, Known(), None)
 
         assert StockLog.objects.count() == 2
 
@@ -613,7 +613,7 @@ class TestInterrupted:
         """One row applied by a worker that never queued its documents."""
         [first] = this.rows.waiting().values_list("pk", flat=True)[:1]
         with collect_reindex():
-            assert imports._apply_row(this, first, Known()) is True
+            assert imports._apply_row(this, first, Known(), None) is True
             _collector.get().clear()
 
     def test_what_a_killed_worker_applied_is_indexed(self, started, indexed):

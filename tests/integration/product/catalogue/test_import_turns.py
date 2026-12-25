@@ -3,14 +3,17 @@ without a worker, and says so."""
 
 from __future__ import annotations
 
+import signal
+from contextlib import nullcontext
 from datetime import timedelta
 from unittest import mock
 
 import pytest
-from django.db import connection
+from celery.exceptions import SoftTimeLimitExceeded
+from django.db import connection, transaction
 from django.utils import timezone
 
-from core.db.locks import LockTaken, held_if_free
+from core.db.locks import LockTaken, held_across_calls, held_if_free
 from product.catalogue import imports
 from product.models import CatalogueImport, CatalogueImportRow, CatalogueJob
 from product.tasks import check_catalogue_import
@@ -192,3 +195,44 @@ def test_a_lock_that_is_taken_is_not_waited_for():
         pass
     with held_if_free("a key of its own"):
         pass
+
+
+@pytest.mark.parametrize("within", [nullcontext, transaction.atomic])
+def test_a_check_out_of_time_inside_a_query_ends_for_good(
+    job, monkeypatch, within
+):
+    """The signal of the time limit leaves the session in the middle of a
+    statement. Left at work, the check would be tried again and hold the turn
+    of every store as long each time."""
+
+    def out_of_time(*_args) -> None:
+        raise SoftTimeLimitExceeded
+
+    def reads_for_long(_this) -> None:
+        signal.setitimer(signal.ITIMER_REAL, 0.3)
+        with within(), connection.cursor() as cursor:
+            cursor.execute("SELECT pg_sleep(3)")
+
+    before = signal.signal(signal.SIGALRM, out_of_time)
+    monkeypatch.setattr(imports, "_read", reads_for_long)
+    try:
+        with pytest.raises(SoftTimeLimitExceeded):
+            check_catalogue_import.apply(
+                args=[job.pk], headers=STORE, throw=True
+            )
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, before)
+
+    job.refresh_from_db()
+    assert (job.status, job.error_code) == ("FAILED", "UNEXPECTED")
+    assert CatalogueImport.objects.get(job=job).is_busy is False
+    failures: list[BaseException] = []
+
+    def another_store() -> None:
+        # A transaction that is cut ends with its statement.
+        with held_across_calls(imports.CHECK_TURN):
+            pass
+
+    in_thread(another_store, failures).finish(SECONDS)
+    assert failures == []

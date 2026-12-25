@@ -16,6 +16,8 @@ from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext
 
+from builder.models import ReferenceKind
+from builder.uses import DocumentUses
 from core.utils.translations import translation_rows
 from product.catalogue import cells, making
 from product.catalogue.relations import (
@@ -102,7 +104,9 @@ _KINDS: dict[str, _Kind] = {
 }
 
 
-def plan_names(this: CatalogueImport, source: CatalogueImport) -> None:
+def plan_names(
+    this: CatalogueImport, source: CatalogueImport, pages: DocumentUses
+) -> None:
     """Write the names that would go, the last one made first, and those that
     would stay."""
     entries = list(source.names.all().made().order_by("-pk"))
@@ -115,7 +119,7 @@ def plan_names(this: CatalogueImport, source: CatalogueImport) -> None:
             if entry.kind == kind and entry.state == CatalogueNameState.CREATED
         ]
         for some in batched(made, CHUNK):
-            planned += _planned_names(this, some, going)
+            planned += _planned_names(this, some, going, pages)
     planned += [
         name
         for entry in entries
@@ -129,6 +133,7 @@ def _planned_names(
     this: CatalogueImport,
     entries: Sequence[CatalogueImportName],
     going: dict[str, set[int]],
+    pages: DocumentUses,
 ) -> list[CatalogueImportName]:
     """The *entries*, of one kind, as names of the undo. *going* has the ids
     of those that go, by kind, and gets these."""
@@ -154,6 +159,8 @@ def _planned_names(
             its &= Q(content_type=ContentType.objects.get_for_model(Product))
         but[kind.link] = its
     users = used(kind.model, ids, but=but)
+    if kind.model is ProductCategory:
+        users |= pages.of(ReferenceKind.CATEGORY, ids)
     children: dict[int, list[int]] = defaultdict(list)
     if kind.model is ProductCategory:
         for pk, parent_id in ProductCategory.objects.filter(
@@ -270,13 +277,17 @@ def _planned_titles(
     )
 
 
-def take_names(this: CatalogueImport) -> bool:
+def take_names(this: CatalogueImport, pages: DocumentUses) -> bool:
     """Remove the next names of the undo *this*, and give groups their titles
     from before. Returns whether there were any."""
-    return making.deal_with_names(this, lambda entry: _take_name(this, entry))
+    return making.deal_with_names(
+        this, lambda entry: _take_name(this, entry, pages)
+    )
 
 
-def _take_name(this: CatalogueImport, entry: CatalogueImportName) -> None:
+def _take_name(
+    this: CatalogueImport, entry: CatalogueImportName, pages: DocumentUses
+) -> None:
     """Remove what *entry* names, or give the group its title from before,
     unless someone uses or changed it meanwhile, and say so on *entry*. The
     row is locked, so who gives it to a product now waits, and then finds it
@@ -292,6 +303,8 @@ def _take_name(this: CatalogueImport, entry: CatalogueImportName) -> None:
         return
     if entry.titles:
         entry.state = _give_back_titles(row, entry)
+        if entry.state == CatalogueNameState.LEFT:
+            entry.stays = gettext("Someone changed it after the import.")
         return
     made = (
         source_of(this)
@@ -302,9 +315,10 @@ def _take_name(this: CatalogueImport, entry: CatalogueImportName) -> None:
             state=CatalogueNameState.CREATED,
         )
     )
-    entry.stays = _why_it_stays(
-        row, made, used(type(row), [row.pk]).get(row.pk)
-    )
+    users = used(type(row), [row.pk])
+    if entry.kind == CatalogueNameKind.CATEGORY:
+        users |= pages.of(ReferenceKind.CATEGORY, [row.pk])
+    entry.stays = _why_it_stays(row, made, users.get(row.pk))
     if entry.stays:
         entry.state = CatalogueNameState.LEFT
         return

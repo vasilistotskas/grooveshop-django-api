@@ -41,6 +41,7 @@ page asks for itself again.
                 {% component "unfold/components/text.html" %}
                     {% blocktrans count counter=this.applied trimmed %}{{ counter }} product was changed.{% plural %}{{ counter }} products were changed.{% endblocktrans %}
                     {% if this.deleted %}{% blocktrans count counter=this.deleted trimmed %}{{ counter }} product was removed.{% plural %}{{ counter }} products were removed.{% endblocktrans %}{% endif %}
+                    {% if this.failed %}{% trans "For those that failed, start a new undo from the page of the import." %}{% endif %}
                 {% endcomponent %}
             {% endif %}
         </div>

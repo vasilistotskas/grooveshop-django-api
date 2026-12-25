@@ -33,6 +33,8 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from simple_history.utils import get_history_model_for_model
 
+from builder.models import ReferenceKind
+from builder.uses import DocumentUses
 from order.enum.stock_log_reason import StockLogReason
 from order.models.stock_log import StockLog
 from product.catalogue import cells, making
@@ -64,6 +66,8 @@ from product.catalogue.undoing_names import (
 )
 from product.catalogue.uses import in_use, used
 from product.enum.catalogue import (
+    CatalogueNameKind,
+    CatalogueNameState,
     CatalogueRowAction,
     CatalogueRowState,
 )
@@ -93,6 +97,10 @@ OTHER_TEXTS = _(
 )
 SET_SINCE = _("The stock was set again after the import, so it stays.")
 DELETED = _("The product was deleted after the import.")
+ON_A_PAGE = _(
+    "Pages of your store show it, so it stays as it is: %(pages)s. Take it "
+    "off them first, then hide or delete it."
+)
 
 
 #: The history's reason for a stock that ``StockManager.set_stock`` saved: the
@@ -299,6 +307,7 @@ def plan(this: CatalogueImport) -> Iterator[int]:
     after each chunk."""
     source = source_of(this)
     known = Known(new_groups=making.new_groups(source))
+    pages = DocumentUses()
     total = 0
     rows = (
         source.rows.all()
@@ -308,11 +317,11 @@ def plan(this: CatalogueImport) -> Iterator[int]:
     )
     for chunk in batched(rows.iterator(chunk_size=CHUNK), CHUNK):
         CatalogueImportRow.objects.bulk_create(
-            _planned(this, source, chunk, known)
+            _planned(this, source, chunk, known, pages)
         )
         total += len(chunk)
         yield total
-    plan_names(this, source)
+    plan_names(this, source, pages)
 
 
 def _undone(source: CatalogueImport) -> CatalogueImportRowQuerySet:
@@ -328,6 +337,7 @@ def _planned(
     source: CatalogueImport,
     chunk: Sequence[CatalogueImportRow],
     known: Known,
+    pages: DocumentUses,
 ) -> list[CatalogueImportRow]:
     products = (
         Product.objects.select_related("vat")
@@ -340,15 +350,14 @@ def _planned(
         .in_bulk([row.product_id for row in chunk])
     )
     known.shared.follow(list(products.values()))
-    why = why_not_removed(
-        [
-            product.pk
-            for row in chunk
-            if row.action == CatalogueRowAction.CREATE
-            and (product := products.get(row.product_id))
-        ],
-        source.job_id,
-    )
+    made = [
+        product.pk
+        for row in chunk
+        if row.action == CatalogueRowAction.CREATE
+        and (product := products.get(row.product_id))
+    ]
+    why = why_not_removed(made, source.job_id)
+    shown = pages.of(ReferenceKind.PRODUCT, made)
     planned = []
     for old in chunk:
         row = CatalogueImportRow(
@@ -363,7 +372,9 @@ def _planned(
         if product is None or product.is_deleted:
             _tell(row, "", DELETED)
         elif old.action == CatalogueRowAction.CREATE:
-            if stays := why.get(product.pk):
+            if product.pk in shown:
+                _tell(row, "", ON_A_PAGE % {"pages": shown[product.pk]})
+            elif stays := why.get(product.pk):
                 _tell(row, "", stays)
                 _plan_hiding(row, product)
             else:
@@ -411,8 +422,27 @@ def _plan_values(
         ]
 
 
+def pages_of(this: CatalogueImport) -> DocumentUses:
+    """What the pages of the store show, for the rows and the names of the
+    undo *this*. Read here if something could go, before a row is locked.
+    Raises ``DraftsUnread``."""
+    pages = DocumentUses()
+    source = source_of(this)
+    if (
+        source.created
+        or source.names.filter(
+            kind=CatalogueNameKind.CATEGORY, state=CatalogueNameState.CREATED
+        ).exists()
+    ):
+        pages.prepare()
+    return pages
+
+
 def take_back(
-    this: CatalogueImport, row: CatalogueImportRow, known: Known
+    this: CatalogueImport,
+    row: CatalogueImportRow,
+    known: Known,
+    pages: DocumentUses,
 ) -> CatalogueRowState:
     """Do what *row* of the undo *this* says, in the caller's transaction, as
     far as it still can be done, without a word to shoppers: they are told of
@@ -426,7 +456,7 @@ def take_back(
     product = locked(row.product_id)
     with untold():
         if old.action == CatalogueRowAction.CREATE:
-            return _take_away(this, row, product, source.job_id)
+            return _take_away(this, row, product, source.job_id, pages)
         if not row.changes.keys().isdisjoint((TAGS, ATTRIBUTES)):
             known.shared.follow([product])
         back = values_from_before(
@@ -461,9 +491,16 @@ def _take_away(
     row: CatalogueImportRow,
     product: Product,
     job_id: int,
+    pages: DocumentUses,
 ) -> CatalogueRowState:
     """Remove a product the import made, or hide it when that is what the row
-    says or when it came into use since."""
+    says or when it came into use since. One that a page shows stays as it is:
+    hidden or gone, it would leave the page with an empty block that cannot be
+    published again."""
+    shown = pages.of(ReferenceKind.PRODUCT, [product.pk])
+    if shown:
+        _tell(row, "", ON_A_PAGE % {"pages": shown[product.pk]})
+        return CatalogueRowState.PARTLY
     removes = row.action == CatalogueRowAction.DELETE
     why = why_not_removed([product.pk], job_id).get(product.pk)
     if removes and not why:

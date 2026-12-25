@@ -644,7 +644,7 @@ class TestInterrupted:
         ids = list(this.rows.values_list("pk", flat=True))
         self.finish(this)
 
-        imports._apply_row(this, ids[0], imports.Known())
+        imports._apply_row(this, ids[0], imports.Known(), None)
 
         assert Product.objects.count() == 1
 

@@ -32,6 +32,19 @@ def catalogue_report_name(
     return f"catalogue/{catalogue_import.job.uuid}-report.xlsx"
 
 
+class CatalogueImportQuerySet(models.QuerySet):
+    def took_all_back(self) -> Self:
+        """The undos that finished and have nothing left to try again: no
+        product or name of theirs failed, being held by someone."""
+        return self.filter(
+            job__status=CatalogueJobStatus.DONE, failed=0
+        ).exclude(
+            names__in=CatalogueImportName.objects.filter(
+                state=CatalogueNameState.LEFT, stays=""
+            )
+        )
+
+
 class CatalogueImport(models.Model):
     """What an import, or the undo of one, has beside its ``CatalogueJob``.
 
@@ -119,6 +132,7 @@ class CatalogueImport(models.Model):
     applied_by = StaffActor()
     applied_at = models.DateTimeField(_("Applied at"), null=True, blank=True)
 
+    objects = CatalogueImportQuerySet.as_manager()
     #: The default manager of ``CatalogueImportRow``, narrowed to its rows.
     rows: models.Manager[CatalogueImportRow, CatalogueImportRowQuerySet]
     #: The same of ``CatalogueImportName``.
@@ -165,9 +179,9 @@ class CatalogueImport(models.Model):
         return (
             not self.is_undo
             and self.can_give_back
-            and not CatalogueImport.objects.filter(
-                undoes=self, job__status=CatalogueJobStatus.DONE
-            ).exists()
+            and not CatalogueImport.objects.filter(undoes=self)
+            .took_all_back()
+            .exists()
             and (
                 self.rows.all().undoable().exists()
                 or self.names.all().made().exists()

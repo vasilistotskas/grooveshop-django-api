@@ -19,8 +19,9 @@ class ProductPriceSpellSerializer(
 
 
 class ProductPriceHistorySerializer(serializers.Serializer):
-    """Payload for ``GET /product/{id}/price-history``: every spell,
-    oldest first, so a client filters its own ranges."""
+    """Payload for ``GET /product/{id}/price-history``: every spell the
+    product was on sale, oldest first, so a client filters its own ranges.
+    Time off sale is a gap between two spells."""
 
     currency = serializers.CharField(read_only=True)
     spells = ProductPriceSpellSerializer(many=True, read_only=True)

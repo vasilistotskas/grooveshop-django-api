@@ -380,9 +380,13 @@ only what changed, with `Product.save` (so the price records of
 [`product-pricing.md`](product-pricing.md), the history with "catalogue import
 #N" and the alerts are those of an edit by hand; a product that goes back on sale
 gets its stock first, as shoppers are told against what they saw last) and
-`StockManager.set_stock` (one stock log row). A new category also brings the price records in line
-(`sync_product_prices`), since a promotion can cover it. Anything else that changes a
-product by these columns uses it too.
+`StockManager.set_stock` (one stock log row). Hiding or showing a product, a new price
+and a new category are one entry of the price records, however many of them a row has.
+Anything else that changes a product by these columns uses it too.
+
+The preview warns of a discount no earlier price can stand beside yet, on a row that
+changes the price or shows the product again. One that is hidden is judged as if it
+were shown now: a price it had while hidden never counts.
 
 `changes.create_product` makes a new product the same way: hidden unless `active` says
 otherwise, its stock through `set_stock`. A row that fails leaves no product.

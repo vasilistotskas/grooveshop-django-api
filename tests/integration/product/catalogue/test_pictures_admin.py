@@ -122,7 +122,7 @@ def test_which_failed_and_why(as_admin, partly):
 
     assert "Picture 2:" in shown
     assert f"The address answered 404. {B}" in shown
-    assert A not in shown
+    assert "Picture 1:" not in shown
     assert AGAIN in shown
 
 

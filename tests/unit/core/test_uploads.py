@@ -10,7 +10,7 @@ from unittest import mock
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from PIL import ExifTags, Image
+from PIL import ExifTags, Image, ImageFile
 from rest_framework import serializers
 
 from core import uploads
@@ -274,8 +274,12 @@ class TestAJpegOfManyScans:
 
 
 @pytest.mark.parametrize("kind", ["JPEG", "AVIF"])
-def test_a_file_cut_off_past_its_header_is_no_image(kind, settings):
+def test_a_file_cut_off_past_its_header_is_no_image(
+    kind, settings, monkeypatch
+):
     """It opens, and decoding it fails."""
+    # WeasyPrint turns it on for the whole process when it is imported.
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", False)
     settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
     content = io.BytesIO()
     Image.effect_noise((400, 400), 90).convert("RGB").save(content, kind)

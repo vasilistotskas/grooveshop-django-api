@@ -16579,11 +16579,11 @@ msgstr "Sends the gift card's delivery email to its recipient again."
 msgid "Sent"
 msgstr "Sent"
 
-msgid "Sent after sign-up to confirm the address, with a link or a code."
-msgstr "Sent after sign-up to confirm the address, with a link or a code."
-
 msgid "Sent at"
 msgstr "Sent at"
+
+msgid "Sent at sign-up with a code. The account is made when it is entered."
+msgstr "Sent at sign-up with a code. The account is made when it is entered."
 
 msgid "Sent by"
 msgstr "Sent by"
@@ -25802,6 +25802,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Select an email to preview"
 #~ msgstr "Select an email to preview"
+
+#~ msgid "Sent after sign-up to confirm the address, with a link or a code."
+#~ msgstr "Sent after sign-up to confirm the address, with a link or a code."
 
 #~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
 #~ msgstr "Sent once to a signed-in customer who reserved stock and never placed the order."

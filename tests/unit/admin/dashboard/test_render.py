@@ -50,10 +50,11 @@ pytestmark = pytest.mark.django_db
 # rows; 90 cold the same day: the returned parcels to check in myDATA and
 # those with no return receipt are a count each, and the receipts' register
 # and its counter are asked once whether they hold rows, as every page of a
-# feature that is off; 91 cold on 2026-12-24: the gift card withdrawals page
-# is one more such look); re-measure before raising.
+# feature that is off; 92 cold on 2026-12-24: the gift card withdrawals page
+# is one more such look, and the campaigns something paused are one query, in
+# the alerts); re-measure before raising.
 WARM_BUDGET = 41
-COLD_BUDGET = 91
+COLD_BUDGET = 92
 
 
 @pytest.fixture

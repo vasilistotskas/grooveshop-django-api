@@ -1,0 +1,16 @@
+{% load i18n %}{% trans "A newsletter campaign was paused" %}
+{{ SITE_NAME }}
+================================================================================
+
+{% blocktrans %}The campaign {{ campaign }} stopped before all its recipients got it. It does not go on by itself, and nobody who got it will get it again.{% endblocktrans %}
+
+{% trans "Reason" %}: {{ reason }}
+
+{{ what_to_do }}
+
+{% trans "Open the campaign" %}
+--------------------------------------------------------------------------------
+{{ admin_url }}
+
+================================================================================
+{{ SITE_NAME }}

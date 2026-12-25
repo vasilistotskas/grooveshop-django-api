@@ -27,6 +27,8 @@ from builder.models import BuilderScheduledPublish, document_label
 from builder.services.access import PUBLISH_PERMISSION
 from core import store_settings
 from emails import inboxes, setup
+from newsletter.emails import PAUSE_ADVICE
+from newsletter.models import NewsletterCampaign, PauseReason
 from order.accounting.credit_allocation.blockers import (
     beyond_receipt_orders,
     describe_blockers,
@@ -80,9 +82,37 @@ class StoreAlerts(DashboardWidget):
             alerts += self._email_setup()
         if self.request.user.has_perm("emails.view_emailsuppression"):
             alerts += self._suppressed_inboxes()
+        if self.request.user.has_perm("newsletter.send_campaign"):
+            alerts += self._paused_campaigns()
         if self.request.user.has_perm("product.change_product"):
             alerts += self._products_without_manufacturer()
         return {"alerts": alerts}
+
+    def _paused_campaigns(self) -> list[dict[str, Any]]:
+        """The campaigns something other than the store's team paused. The
+        mail about it (``team.campaign_paused``) does not arrive when the
+        provider refuses the store's mail, so it is said here too."""
+        campaigns = changelist_link(
+            self.request,
+            "newsletter.NewsletterCampaign",
+            f"status__exact={NewsletterCampaign.Status.PAUSED}",
+        )
+        if campaigns is None:
+            return []
+        return [
+            alert(
+                "warning",
+                "pause_circle",
+                _("The campaign %(campaign)s is paused")
+                % {"campaign": campaign},
+                f"{campaign.get_pause_reason_display()}. "
+                f"{PAUSE_ADVICE[PauseReason(campaign.pause_reason)]}",
+                link=(campaigns, _("Open the campaigns")),
+            )
+            for campaign in NewsletterCampaign.objects.filter(
+                status=NewsletterCampaign.Status.PAUSED
+            ).exclude(pause_reason=PauseReason.STAFF)
+        ]
 
     def _products_without_manufacturer(self) -> list[dict[str, Any]]:
         """Products on sale whose page cannot say who makes them.

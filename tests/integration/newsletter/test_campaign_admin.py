@@ -18,7 +18,12 @@ from newsletter.models import (
 from product.factories.product import ProductFactory
 from product.models import Product
 from tenant.enum import TenantMembershipRole
-from tests.integration.newsletter.conftest import campaign_of, legal_details
+from tests.integration.newsletter.conftest import (
+    campaign_of,
+    legal_details,
+    started,
+    subscriber,
+)
 from tests.integration.texts.conftest import staff_client
 from tests.utils.store_settings import switch_store_settings
 from user.factories.subscription import UserSubscriptionFactory
@@ -307,3 +312,190 @@ def test_a_message_that_cannot_be_built_leaves_the_page_editable(writer, topic):
     Product.objects.filter(pk=product.pk).update(effective_price=None)
 
     assert "cannot be built" in _problems(client, campaign)
+
+
+class TestSend:
+    """The Send page and the buttons that follow."""
+
+    @pytest.fixture
+    def owner(self, store, sender):
+        return staff_client(store, TenantMembershipRole.OWNER)
+
+    @pytest.fixture
+    def readers(self, topic):
+        return [
+            subscriber(topic, "ada@example.test"),
+            subscriber(topic, "bob@example.test", language="en"),
+        ]
+
+    def _press(self, client, name: str, campaign):
+        """The button's own URL, with its dialog confirmed."""
+        return client.post(url(name, campaign.pk), {"_form_submitted": "on"})
+
+    def test_the_page_says_who_gets_it_and_send_starts_it(
+        self, owner, topic, readers, queued
+    ):
+        client, user = owner
+        campaign = campaign_of(topic, languages=("el",))
+
+        page = client.get(url("send", campaign.pk))
+        assert [
+            (each.name, each.count) for each in page.context["languages"]
+        ] == [("Greek", 2)]
+        assert (page.context["total"], page.context["days"]) == (2, 1)
+        assert page.context["readiness"].blockers == []
+        assert queued == []
+
+        response = client.post(
+            url("send", campaign.pk), {"seen": page.context["seen"]}
+        )
+
+        assert response.url == url("change", campaign.pk)
+        campaign.refresh_from_db()
+        assert (campaign.status, campaign.sent_by_id) == ("SENDING", user.pk)
+        assert queued == [([campaign.pk, 1], 0)]
+
+    def test_a_second_send_from_another_tab_is_told_so(
+        self, owner, topic, readers, queued
+    ):
+        client, _user = owner
+        campaign = campaign_of(topic)
+        sent = {"seen": client.get(url("send", campaign.pk)).context["seen"]}
+        client.post(url("send", campaign.pk), sent)
+
+        second = client.post(url("send", campaign.pk), sent, follow=True)
+
+        assert second.redirect_chain == [(url("change", campaign.pk), 302)]
+        assert [str(each) for each in second.context["messages"]][-1] == (
+            "The campaign has moved on since you opened the page."
+        )
+        assert queued == [([campaign.pk, 1], 0)]
+
+    def test_a_send_of_no_campaign_is_not_found(self, owner):
+        client, _user = owner
+
+        response = client.post(url("send", 999), {"seen": "2026-03-14"})
+
+        assert response.status_code == 404
+
+    def test_the_page_calls_nobody_confirmed_who_was_not_asked_to(
+        self, owner, topic
+    ):
+        client, _user = owner
+        topic.requires_confirmation = False
+        topic.save()
+        subscriber(topic, "ada@example.test", confirmed_at=None)
+
+        page = client.get(url("send", campaign_of(topic).pk))
+
+        text = " ".join(page.content.decode().split())
+        assert "1 subscriber of Weekly news (NEWSLETTER)." in text
+        assert "confirmed" not in text
+
+    def test_an_edit_meanwhile_asks_to_look_again(
+        self, owner, topic, readers, queued
+    ):
+        client, _user = owner
+        campaign = campaign_of(topic)
+        seen = client.get(url("send", campaign.pk)).context["seen"]
+        campaign.save()
+
+        client.post(url("send", campaign.pk), {"seen": seen})
+
+        campaign.refresh_from_db()
+        assert campaign.status == "DRAFT"
+        assert queued == []
+
+    def test_what_is_missing_leaves_no_button(self, owner, topic, readers):
+        client, _user = owner
+        campaign = campaign_of(topic, languages=("en",))
+
+        page = client.get(url("send", campaign.pk))
+
+        assert len(page.context["readiness"].blockers) == 1
+        assert b'name="seen"' not in page.content
+
+    def test_staff_write_and_do_not_send(self, writer, sender, topic, readers):
+        client, _user = writer
+        campaign = campaign_of(topic)
+
+        assert client.get(url("send", campaign.pk)).status_code == 403
+        assert (
+            client.post(
+                url("send", campaign.pk),
+                {"seen": campaign.updated_at.isoformat()},
+            ).status_code
+            == 403
+        )
+        assert client.get(url("change", campaign.pk)).status_code == 200
+
+    def test_a_button_of_no_campaign_is_refused(self, owner, topic):
+        client, _user = owner
+
+        for name in ("open_send", "pause_sending", "cancel_sending"):
+            assert client.get(url(name, "nonsense")).status_code == 403
+
+    def test_pause_continue_and_cancel(self, owner, topic, readers, sender):
+        client, _user = owner
+        campaign = started(topic, sender)
+
+        for name, status in (
+            ("pause_sending", "PAUSED"),
+            ("continue_sending", "SENDING"),
+            ("cancel_sending", "CANCELLED"),
+        ):
+            self._press(client, name, campaign)
+            campaign.refresh_from_db()
+            assert campaign.status == status
+
+    def test_a_sent_campaign_is_read_only_and_can_be_duplicated(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        campaign = started(topic, sender)
+
+        assert (
+            client.post(
+                url("change", campaign.pk) + "?language=el",
+                _form(topic, name="Other"),
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(url("delete", campaign.pk), {"post": "yes"}).status_code
+            == 403
+        )
+        page = client.get(url("change", campaign.pk))
+        assert page.context["progress"].lines == [("Waiting", 2)]
+
+        self._press(client, "duplicate_campaign", campaign)
+
+        copy = NewsletterCampaign.objects.exclude(pk=campaign.pk).get()
+        assert (copy.status, copy.name) == ("DRAFT", "Spring offers")
+        campaign.refresh_from_db()
+        assert campaign.name == "Spring offers"
+
+    def test_a_drafts_translation_can_be_deleted_and_no_others(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        draft, sent = campaign_of(topic), started(topic, sender)
+
+        def delete(pk):
+            return client.post(
+                reverse(
+                    "admin:newsletter_newslettercampaign_delete_translation",
+                    args=[pk, "en"],
+                ),
+                {"post": "yes"},
+            ).status_code
+
+        assert [delete(draft.pk), delete(sent.pk), delete("nonsense")] == [
+            302,
+            403,
+            404,
+        ]
+        assert list(draft.translations.values_list("language_code")) == [
+            ("el",)
+        ]
+        assert sent.translations.count() == 2

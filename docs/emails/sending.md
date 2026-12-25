@@ -42,6 +42,17 @@ not take over business de-duplication. A task that reports sent or not
 maps the `Delivery` list itself (`was_sent`): a skip is a deliberate no-op,
 not a failure.
 
+### Many recipients in one request
+
+`send.send_batch(email_type, messages, key=...)` sends the built mails
+(`send.build_message`) of many recipients in one request of
+`transport.batch_limit()` messages: 100 on Resend (`POST /emails/batch`), 1 over
+SMTP. It does for a list what `deliver_to` does for one: the log rows, the same
+sender, headers and hidden tags. Its caller has asked every recipient's consent,
+names each mail by the uuid of its log row and the request by its idempotency
+key, and reads what a failure means, since the rows stay `queued` then. Only
+`newsletter.delivery` uses it. A batch carries no attachments.
+
 ### Attachments
 
 `attachments` is a sequence of `emails.transport.Attachment(filename,
@@ -75,7 +86,8 @@ email carries Greek
 `From` is `emails.sender.from_address()` read in the schema the
 send runs under, so a platform type is sent as `"{SITE_NAME}"
 <DEFAULT_FROM_EMAIL>` and a store type as the store (its own verified domain,
-else its name on the platform's sender). `Reply-To` (`sender.reply_to(email_type, obj)`) is what the type names
+else its name on the platform's sender). A campaign's is
+`Tenant.newsletter_from_email` when the store set one (`from_address_of`). `Reply-To` (`sender.reply_to(email_type, obj)`) is what the type names
 (`EmailType.reply_to`), else the store's contact
 address for a store type sent to customers, and empty for a platform type
 and for mail to the store's own staff.

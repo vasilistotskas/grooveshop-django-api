@@ -235,6 +235,9 @@ TENANT_SELF_EDITABLE_FIELDS: frozenset[str] = frozenset(
         # mail go out from a domain the relay has no DKIM key for,
         # which would fail DMARC on every message (src/tenant/credentials.py).
         "from_email",
+        # On ``from_email``'s domain only (``Tenant.clean``), so it is as
+        # certified as that one.
+        "newsletter_from_email",
         "default_locale",
         # ``default_currency`` is deliberately NOT merchant-editable.
         #

@@ -94,7 +94,9 @@ class EmailPreviewForm(forms.Form):
         **kwargs,
     ) -> None:
         super().__init__(*args, **kwargs)
-        self.fields["type_key"].choices = [
+        type_key = self.fields["type_key"]
+        assert isinstance(type_key, forms.ChoiceField)
+        type_key.choices = [
             (email_type.key, email_type.key)
             for email_type in registry.types_for(owner)
         ]
@@ -108,7 +110,9 @@ class EmailPreviewForm(forms.Form):
         recent = Order.objects.order_by("-created_at").values_list(
             "pk", "first_name", "last_name"
         )[:RECENT_ORDERS]
-        self.fields["order"].choices = [
+        order = self.fields["order"]
+        assert isinstance(order, forms.ChoiceField)
+        order.choices = [
             ("", _("Sample data")),
             *((pk, f"#{pk} · {first} {last}") for pk, first, last in recent),
         ]

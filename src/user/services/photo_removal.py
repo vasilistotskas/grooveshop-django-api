@@ -26,6 +26,7 @@ from collections.abc import Sequence
 from datetime import timedelta
 
 from django import db
+from django.core.files.storage import FileSystemStorage
 from django.db.models import QuerySet
 from django.utils import timezone
 
@@ -68,7 +69,8 @@ def _storage():
     Raises without its media folder: a volume that is not mounted would
     otherwise read as a store whose files are all gone.
     """
-    storage = UserAccount._meta.get_field("image").storage
+    storage = UserAccount.image.field.storage
+    assert isinstance(storage, FileSystemStorage)
     ensure_mounted(storage)
     return storage
 

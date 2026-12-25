@@ -91,7 +91,7 @@ def record_skip(
         EmailLog(
             type_key=type_key,
             status=status,
-            reason=reason[: EmailLog._meta.get_field("reason").max_length],
+            reason=reason[: EmailLog.reason.field.max_length],
             **_recipient_fields(recipient),
         )
     )

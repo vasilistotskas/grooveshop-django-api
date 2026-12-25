@@ -134,7 +134,7 @@ Tasks are split by domain:
 - `src/cart/tasks.py` — abandoned and old guest cart cleanup, and the purge of checkout visits no reminder can follow
 - `src/user/tasks.py` — account and allauth emails, data export, the inactive-user re-engagement email
 - `src/meili/tasks.py` — document indexing and the daily index sync
-- `src/product/tasks.py` — price drop notifications, price-record reconciliation (`reevaluate_price_episodes`), the catalogue file exports and their cleanup (`docs/catalogue-files.md`)
+- `src/product/tasks.py` — price drop notifications, price-record reconciliation (`reevaluate_price_episodes`), the catalogue file exports and imports and their cleanup (`docs/catalogue-files.md`)
 - `src/search/tasks.py` — search analytics
 - `src/blog/tasks.py` — comment liked notifications
 - `src/videos/tasks.py` — what is known of the YouTube videos the store's texts embed (`docs/youtube-videos.md`)
@@ -252,12 +252,14 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
   reports per-file findings as you edit but never blocks. ty types Django
   models from django-stubs (field types, nullability, forward foreign keys).
   A dependency that ships no types gets a partial stub package (PEP 561) in
-  `typings/` (`djmoney-stubs` types `MoneyField`), found through
-  `extra-paths`; a string foreign-key target needs an explicit annotation.
-  Where a dependency's own stubs miss what this project adds (the tenant
-  wrapper on `django.db.connection`, `UserAccount` as the user model, Celery
-  tasks from `shared_task`, `CustomCache` as Django's and DRF throttles'
-  cache), `typings/` holds a copy of that stub file with only those statements
+  `typings/` (`djmoney-stubs` types `MoneyField`, `phonenumber_field-stubs`
+  types `PhoneNumberField`), found through `extra-paths`; a string foreign-key
+  target needs an explicit annotation. Where a dependency's own stubs miss
+  what this project adds (the tenant wrapper on `django.db.connection`,
+  `UserAccount` as the user model, Celery tasks from `shared_task` and the
+  app's `tasks` registry, `CustomCache` as Django's and DRF throttles' cache),
+  declare something wrongly or leave out a private member the project uses,
+  `typings/` holds a copy of that stub file with only those statements
   changed; `tests/unit/test_typing_stubs.py` fails when a copy and its
   installed original differ in anything else.
 - **Max POSITIONAL args**: 6 (`PLR0917` via ruff). Deliberately not

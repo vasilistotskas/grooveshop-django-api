@@ -435,6 +435,7 @@ def test_every_file_field_is_swept_or_private():
         "order.Expense.attachment",
         "order.Invoice.document_file",
         "order.RetailCredit.document_file",
+        "product.CatalogueImport.report",
         "product.CatalogueJob.file",
     ]
     # django-extra-settings' own folders: no declared setting holds a file.

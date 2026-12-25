@@ -12,6 +12,8 @@ from factory.base import BaseFactory, FactoryMetaClass
 from faker import Faker
 from parler.models import TranslatableModel
 
+from core.utils.translations import parler_options
+
 logger = logging.getLogger(__name__)
 
 fake = Faker()
@@ -110,7 +112,7 @@ class TranslationUtilities:
             return True
 
         available_languages = TranslationUtilities.get_available_languages()
-        translation_model = model_class._parler_meta.root_model
+        translation_model = parler_options(model_class).root_model
 
         existing_languages = set(
             translation_model.objects.filter(master=instance).values_list(
@@ -143,7 +145,7 @@ class TranslationUtilities:
 
         available_languages = cls.get_available_languages()
 
-        translation_model = model_class._parler_meta.root_model
+        translation_model = parler_options(model_class).root_model
 
         for language_code in available_languages:
             translation_fields = (

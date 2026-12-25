@@ -8,6 +8,7 @@ from django.db.models import Count, Max
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.fields import TranslationsForeignKey
 from parler.models import TranslatableModel, TranslatedFieldsModel
 
@@ -33,6 +34,8 @@ from search.transliteration import (
     greeklish_shadow_alt,
     greeklish_variants,
 )
+lazy from blog.managers.comment import BlogCommentManager
+lazy from blog.models.quiz import BlogQuizQuestion
 
 
 class BlogPost(
@@ -127,6 +130,10 @@ class BlogPost(
     )
 
     objects: BlogPostManager = BlogPostManager()
+
+    comments: BlogCommentManager
+    quiz_questions: RelatedManager[BlogQuizQuestion]
+    translations: RelatedManager[BlogPostTranslation]
 
     #: The order read from the row (``place_in_series``); a new post read none.
     _read_position: int | None = None

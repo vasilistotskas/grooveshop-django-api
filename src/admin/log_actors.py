@@ -60,7 +60,7 @@ def bind_public_actors(entries: Iterable[LogEntry]) -> list[LogEntry]:
     :class:`UnknownActor` for the reason documented there.
     """
     entries = list(entries)
-    field = LogEntry._meta.get_field("user")
+    field = LogEntry.user.field
     actor_ids = {e.user_id for e in entries if e.user_id is not None}
     if not actor_ids:
         return entries
@@ -117,5 +117,5 @@ def patch_admin_history_actors() -> None:
             context["action_list"] = bind_public_actors(page)
         return response
 
-    history_view._binds_public_actors = True
+    vars(history_view).update(_binds_public_actors=True)
     ModelAdmin.history_view = history_view

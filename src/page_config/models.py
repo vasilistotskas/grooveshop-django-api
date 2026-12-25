@@ -13,6 +13,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.fields import TranslationsForeignKey
 from parler.models import TranslatableModel, TranslatedFieldsModel
 
@@ -111,6 +112,10 @@ class ContentPage(
     )
 
     objects: ContentPageManager = ContentPageManager()
+    translations: RelatedManager[ContentPageTranslation]
+    #: The texts in the current language, translated fields.
+    title: str
+    body: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Content Page")
@@ -381,8 +386,10 @@ class LegalDocumentVersionManager(models.Manager["LegalDocumentVersion"]):
             )
             .first()
         )
-        text = served_text(translation) if translation is not None else None
-        if text is None or not text.is_text:
+        if (
+            translation is None
+            or not (text := served_text(translation)).is_text
+        ):
             raise LegalDocumentUnavailableError(slug, language_code)
         version, _created = self.get_or_create(
             page=translation.master,

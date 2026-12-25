@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from django import db, forms
 from django.contrib import admin, messages
-from django.db import transaction
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -101,7 +101,9 @@ def _platform_secret_fields() -> tuple[str, ...]:
 
 def _secret_is_set(field_name: str):
     """A read-only "set / not set" column standing in for a secret."""
-    verbose_name = Tenant._meta.get_field(field_name).verbose_name
+    model_field = Tenant._meta.get_field(field_name)
+    assert isinstance(model_field, models.Field)
+    verbose_name = model_field.verbose_name
 
     @admin.display(boolean=True, description=verbose_name)
     def is_set(self, obj):

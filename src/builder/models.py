@@ -29,6 +29,7 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 from simple_history.models import HistoricalRecords
 
@@ -53,6 +54,7 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from user.models.account import UserAccount
 
 
 class DocumentKind(models.TextChoices):
@@ -153,6 +155,8 @@ class BuilderDocument(SoftDeleteModel, TimeStampMixinModel):
     updated_by_staff = StaffActor()
 
     objects = SoftDeleteManager()
+
+    versions: RelatedManager[BuilderVersion]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Builder document")
@@ -460,6 +464,10 @@ class BuilderPreviewLink(TimeStampMixinModel):
         ),
     )
 
+    #: The secret part of the address: set on a link just created, for the
+    #: one answer that shows it.
+    token: str
+
     class Meta(TypedModelMeta):
         verbose_name = _("Preview link")
         verbose_name_plural = _("Preview links")
@@ -498,6 +506,10 @@ class BuilderRewriteRun(_Immutable):
         ),
     )
     created_at = models.DateTimeField(_("Created At"), auto_now_add=True)
+
+    backups: RelatedManager[BuilderRewriteBackup]
+    #: Only on a row read with ``annotate(rows=Count("backups"))``.
+    rows: int
 
     class Meta(TypedModelMeta):
         verbose_name = _("Rewrite run")
@@ -709,6 +721,11 @@ class MediaAsset(TranslatableModel, TimeStampMixinModel):
         )
     )
 
+    #: Translated (parler): read and written in the current language.
+    alt: str
+    #: Set by the upload views on the asset they answer with.
+    duplicate: bool
+
     class Meta(TypedModelMeta):
         verbose_name = _("Media asset")
         verbose_name_plural = _("Media assets")
@@ -799,6 +816,10 @@ class BrandGuide(TimeStampMixinModel):
         history_user_getter=history_user_getter,
         history_user_setter=history_user_setter,
     )
+
+    #: simple_history reads these off the instance a save writes.
+    _history_user: UserAccount
+    _change_reason: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Brand guide")

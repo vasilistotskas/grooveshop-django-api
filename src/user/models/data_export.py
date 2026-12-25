@@ -31,6 +31,21 @@ class UserDataExportQuerySet(models.QuerySet):
         return self.unfinished().filter(updated_at__gte=since)
 
 
+class UserDataExportManager(
+    models.Manager["UserDataExport", UserDataExportQuerySet]
+):
+    _queryset_class = UserDataExportQuerySet
+
+    def unfinished(self) -> UserDataExportQuerySet:
+        return self.get_queryset().unfinished()
+
+    def stuck(self, before: datetime) -> UserDataExportQuerySet:
+        return self.get_queryset().stuck(before)
+
+    def in_flight(self, since: datetime) -> UserDataExportQuerySet:
+        return self.get_queryset().in_flight(since)
+
+
 class UserDataExport(UUIDModel, TimeStampMixinModel):
     """Tracks async generation of a user's GDPR data-export bundle.
 
@@ -82,7 +97,7 @@ class UserDataExport(UUIDModel, TimeStampMixinModel):
         default="",
     )
 
-    objects = UserDataExportQuerySet.as_manager()
+    objects: UserDataExportManager = UserDataExportManager()
 
     class Meta:
         verbose_name = _("User Data Export")

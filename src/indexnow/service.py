@@ -160,6 +160,8 @@ def send_pending() -> Submission:
         post(primary.domain, tenant.indexnow_key, urls)
     except requests.HTTPError as error:
         if is_permanent_http_failure(error):
+            # A failure with no response is retried, never permanent.
+            assert error.response is not None
             _forget(batch, started)
             logger.error(
                 "IndexNow refused the notification and it will not be repeated",

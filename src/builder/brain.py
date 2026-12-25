@@ -29,6 +29,7 @@ from builder.errors import NotFoundError, SearchUnavailable
 from builder.models import BuilderPageText, DocumentKind, ReferenceKind
 from core.retry import SEARCH_TRANSIENT_ERRORS
 from core.utils.redaction import redact, redaction_texts
+from core.utils.translations import parler_options
 from meili._client import client
 from meili.models import IndexMixin
 from page_config.models import ContentPageTranslation
@@ -307,7 +308,7 @@ def review_summary(
     ):
         raise NotFoundError()
 
-    translation_model = ProductReview._parler_meta.root_model
+    translation_model = parler_options(ProductReview).root_model
     base = ProductReview.objects.filter(
         status=ReviewStatus.TRUE,
         is_published=True,

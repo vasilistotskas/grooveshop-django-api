@@ -41,7 +41,7 @@ from core.forms.measurement import MeasurementWidget
 from core.measurement import DistanceUnits, WeightUnits
 from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
-from product.admin.catalogue_export import CatalogueExportMixin
+from product.admin.catalogue_files import CatalogueFilesMixin
 from product.admin.filters import (
     DiscountStatusFilter,
     ManufacturerFilter,
@@ -74,13 +74,13 @@ from tag.admin import TaggedItemInline
 @admin.register(Product)
 class ProductAdmin(
     StockHistoryAdminMixin,
-    CatalogueExportMixin,
+    CatalogueFilesMixin,
     TranslatableAdmin,
     SimpleHistoryAdmin,
     BaseModelAdmin,
 ):
     """Parler owns forms/urls (first in the MRO, matching
-    ``BaseTranslatableAdmin``'s contract). ``CatalogueExportMixin`` only
+    ``BaseTranslatableAdmin``'s contract). ``CatalogueFilesMixin`` only
     adds the export actions (no cooperative-``super()`` methods of its
     own) and ``SimpleHistoryAdmin`` adds the audit-history view without
     redefining unfold's plumbing, so it sits between parler and
@@ -199,7 +199,7 @@ class ProductAdmin(
         "clear_discount",
         "export_selected",
     ]
-    actions_list = ["export_list"]
+    actions_list = ["import_file", "export_list"]
     # Per-row quick action: clone a product into a new draft for the
     # catalog team to riff on without leaving the list page.
     actions_row = ["duplicate_product_row"]
@@ -693,7 +693,7 @@ class ProductAdmin(
                 {
                     **self.admin_site.each_context(request),
                     "title": _("Apply Custom Discount"),
-                    "opts": self.model._meta,
+                    "opts": self.opts,
                     "form": form,
                     "queryset": queryset,
                     "total_count": total_count,

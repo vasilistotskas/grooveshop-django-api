@@ -13,6 +13,7 @@ from django.db.models import Avg
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
@@ -47,6 +48,11 @@ from tenant.staff_actors import (
     history_user_setter,
 )
 lazy from product import news
+lazy from product.managers.highlight import ProductHighlightManager
+lazy from product.managers.review import ProductReviewManager
+lazy from product.models.favourite import ProductFavourite
+lazy from product.models.product_attribute import ProductAttribute
+lazy from product.models.translation import ProductTranslation
 lazy from product.pricing import service
 
 DISCOUNT_PERCENT_MIN = Decimal("0.0")
@@ -416,6 +422,17 @@ class Product(
     objects: ProductManager = ProductManager()
     #: The name in the current language, a translated field.
     name: str
+    images: RelatedManager[ProductImage]
+    product_attributes: RelatedManager[ProductAttribute]
+    favourited_by: RelatedManager[ProductFavourite]
+    reviews: ProductReviewManager
+    highlights: ProductHighlightManager
+    translations: RelatedManager[ProductTranslation]
+    #: Only on a row read with ``with_active_reserved_quantity()``.
+    active_reserved_quantity: int
+    #: The main image, resolved once by a serializer that was handed a row
+    #: without the optimizers' prefetch.
+    _prefetched_main_images: list[ProductImage]
 
     class Meta(MetaDataModel.Meta, TypedModelMeta):
         verbose_name = _("Product")
@@ -598,7 +615,7 @@ class Product(
         carried it; a bare instance resolves itself with one query.
         """
         if "offer_kind_annotation" in self.__dict__:
-            return self.offer_kind_annotation
+            return self.__dict__["offer_kind_annotation"]
         return (
             type(self)
             .objects.filter(pk=self.pk)

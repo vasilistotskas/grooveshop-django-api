@@ -18,6 +18,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.files import File
+from django.core.files.storage import FileSystemStorage
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone, translation
@@ -175,7 +176,9 @@ def _end(job: CatalogueJob, status: CatalogueJobStatus, error: str) -> bool:
     try:
         if job.file:
             # On a volume that is away, deleting it would pass as done.
-            ensure_mounted(CatalogueJob._meta.get_field("file").storage)
+            storage = CatalogueJob.file.field.storage
+            assert isinstance(storage, FileSystemStorage)
+            ensure_mounted(storage)
         _remove_file(job)
     except OSError:
         logger.exception(
@@ -196,7 +199,8 @@ def fail(job_id: int) -> None:
     """Mark an unfinished job FAILED. Nothing to do when another copy of its
     task finished it."""
     job = (
-        CatalogueJob.objects.unfinished()
+        CatalogueJob.objects.all()
+        .unfinished()
         .select_for_update()
         .filter(pk=job_id)
         .first()
@@ -211,15 +215,15 @@ def sweep() -> dict[str, int]:
     jobs whose worker died."""
     expired = [
         _end(job, CatalogueJobStatus.EXPIRED, "")
-        for job in CatalogueJob.objects.past_expiry().select_for_update(
-            skip_locked=True
-        )
+        for job in CatalogueJob.objects.all()
+        .past_expiry()
+        .select_for_update(skip_locked=True)
     ]
     failed = [
         _end(job, CatalogueJobStatus.FAILED, CatalogueJobError.TIMED_OUT)
-        for job in CatalogueJob.objects.stuck(
-            timezone.now() - STUCK_AFTER
-        ).select_for_update(skip_locked=True)
+        for job in CatalogueJob.objects.all()
+        .stuck(timezone.now() - STUCK_AFTER)
+        .select_for_update(skip_locked=True)
     ]
     return {
         "expired": expired.count(True),

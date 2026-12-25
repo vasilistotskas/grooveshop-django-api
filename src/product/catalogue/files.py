@@ -12,13 +12,14 @@ from __future__ import annotations
 import csv
 import logging
 import re
-from collections.abc import Callable, Generator, Iterable, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from decimal import Decimal
 from itertools import zip_longest
 from pathlib import Path
 from typing import Any
 
+from django import db
 from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -36,6 +37,7 @@ from product.catalogue.columns import (
 )
 from product.catalogue.rows import Row, Shared, brand_names, vat_rates
 from product.enum.catalogue import CatalogueFileFormat
+from tenant.credentials import tenant_site_name
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +47,8 @@ XLSX_CELL_LENGTH = 32_767
 
 PRODUCTS_SHEET = "Products"
 META_SHEET = "_meta"
+#: Keys of the ``_meta`` sheet that the import reads.
+VERSION, STORE_ID, STORE_NAME = "contract_version", "store", "store_name"
 
 CSV_DELIMITER = ";"
 
@@ -119,6 +123,9 @@ def write_csv(
 #: ST_Xstring), so a text that has it by itself is written ``_x005F_x0041_``.
 _CODED = re.compile(r"_(?=x[0-9A-Fa-f]{4}_)")
 _WRITTEN_OUT = re.compile(r"_x005F_(?=x[0-9A-Fa-f]{4}_)")
+#: The control characters Excel writes that way, a carriage return in a cell
+#: above all; openpyxl leaves them as they are written.
+_CODED_CONTROL = re.compile(r"(?<!_x005F)_x00([01][0-9A-Fa-f])_")
 
 
 def xlsx_text(value: str) -> str:
@@ -127,17 +134,23 @@ def xlsx_text(value: str) -> str:
 
 
 def read_xlsx_text(cell: str) -> str:
-    return _WRITTEN_OUT.sub("_", cell)
+    shown = _CODED_CONTROL.sub(lambda code: chr(int(code[1], 16)), cell)
+    return _WRITTEN_OUT.sub("_", shown)
 
 
-def _too_long(value: Cell) -> bool:
+def utf16_length(text: str) -> int:
+    """The length of *text* as Excel counts it."""
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
+
+
+def too_long(value: Cell) -> bool:
     return (
         isinstance(value, str)
-        and len(xlsx_text(value).encode("utf-16-le")) // 2 > XLSX_CELL_LENGTH
+        and utf16_length(xlsx_text(value)) > XLSX_CELL_LENGTH
     )
 
 
-def _xlsx_cell(sheet: Any, value: Cell, number_format: str) -> Any:
+def xlsx_cell(sheet: Any, value: Cell, number_format: str) -> Any:
     if isinstance(value, str):
         value = xlsx_text(value)
     cell = WriteOnlyCell(sheet, value=value)
@@ -153,7 +166,7 @@ def _add_sheet(
 ) -> Any:
     sheet = workbook.create_sheet(title)
     for row in rows:
-        sheet.append([_xlsx_cell(sheet, value, "General") for value in row])
+        sheet.append([xlsx_cell(sheet, value, "General") for value in row])
     return sheet
 
 
@@ -208,6 +221,22 @@ def _lists(shared: Shared) -> list[Sequence[Cell]]:
     return [tuple(names), *zip_longest(*names.values())]
 
 
+def our_meta() -> dict[str, Cell]:
+    return {
+        VERSION: CONTRACT_VERSION,
+        "languages": ",".join(code for code, _name in settings.LANGUAGES),
+        # Which store it is from: its codes may exist in another too.
+        STORE_ID: db.connection.schema_name,
+        STORE_NAME: tenant_site_name(),
+        "exported_at": timezone.now().isoformat(timespec="seconds"),
+    }
+
+
+def add_meta(workbook: Workbook, meta: Mapping[str, Cell]) -> None:
+    sheet = _add_sheet(workbook, META_SHEET, meta.items())
+    sheet.sheet_state = "hidden"
+
+
 def _remove_sheet_file(sheet: Any) -> None:
     """Delete the temporary file a write-only *sheet* is still kept in."""
     writer = sheet._writer
@@ -224,7 +253,7 @@ def _remove_sheet_file(sheet: Any) -> None:
 
 
 @contextmanager
-def _write_only_workbook() -> Generator[Workbook]:
+def write_only_workbook() -> Generator[Workbook]:
     """A workbook written sheet by sheet. openpyxl keeps each in a temporary
     file of its own, which only a completed save removes."""
     workbook = Workbook(write_only=True)
@@ -245,7 +274,7 @@ def write_xlsx(
     too long for a cell. openpyxl would cut one and an import would then
     store the cut text, so its cell is empty, which changes nothing."""
     texts_left_out = 0
-    with _write_only_workbook() as workbook:
+    with write_only_workbook() as workbook:
         products = workbook.create_sheet(PRODUCTS_SHEET)
         products.freeze_panes = "B2"
         products.append([column.key for column in columns])
@@ -254,11 +283,11 @@ def write_xlsx(
                 written = []
                 for column in columns:
                     value = column.kind.write(column.value(row))
-                    if _too_long(value):
+                    if too_long(value):
                         texts_left_out += 1
                         value = None
                     written.append(
-                        _xlsx_cell(products, value, column.kind.number_format)
+                        xlsx_cell(products, value, column.kind.number_format)
                     )
                 products.append(written)
         _add_sheet(
@@ -270,23 +299,11 @@ def write_xlsx(
             workbook,
             gettext("Lists"),
             (
-                [None if _too_long(name) else name for name in row]
+                [None if too_long(name) else name for name in row]
                 for row in _lists(shared)
             ),
         )
-        meta = _add_sheet(
-            workbook,
-            META_SHEET,
-            [
-                ("contract_version", CONTRACT_VERSION),
-                (
-                    "languages",
-                    ",".join(code for code, _name in settings.LANGUAGES),
-                ),
-                ("exported_at", timezone.now().isoformat(timespec="seconds")),
-            ],
-        )
-        meta.sheet_state = "hidden"
+        add_meta(workbook, our_meta())
         workbook.save(path)
     return texts_left_out
 

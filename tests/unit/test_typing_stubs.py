@@ -19,6 +19,73 @@ TYPINGS = Path(settings.BASE_DIR) / "typings"
 #: each list in file order. A class is its header, ``class <name>(...):`` over
 #: an ellipsis, then one ``<name>: <statement>`` for each statement of its body.
 COPIES = {
+    "rest_framework-stubs/request.pyi": (
+        "djangorestframework-stubs",
+        [],
+        ["Request: _full_data: Any"],
+    ),
+    "django-stubs/utils/translation/trans_real.pyi": (
+        "django-stubs",
+        [],
+        ["DjangoTranslation: _catalog: TranslationCatalog"],
+    ),
+    "django-stubs/core/cache/backends/redis.pyi": (
+        "django-stubs",
+        [],
+        ["RedisCacheClient: _serializer: RedisSerializer"],
+    ),
+    "django-stubs/contrib/sessions/backends/cached_db.pyi": (
+        "django-stubs",
+        [],
+        [
+            "from django.core.cache.backends.base import BaseCache",
+            "SessionStore: _cache: BaseCache",
+        ],
+    ),
+    "django-stubs/contrib/sessions/backends/db.pyi": (
+        "django-stubs",
+        [],
+        [
+            "SessionStore: def _get_session_from_db(self) -> _SessionT | None:\n    ..."
+        ],
+    ),
+    "django-stubs/db/migrations/executor.pyi": (
+        "django-stubs",
+        [],
+        [
+            "MigrationExecutor: def _create_project_state(self, with_applied_migrations: bool=False) -> ProjectState:\n    ..."
+        ],
+    ),
+    "django-stubs/db/models/fields/related.pyi": (
+        "django-stubs",
+        [],
+        [
+            "ForeignKey: db_constraint: bool",
+            "ManyToManyField: db_table: str | None",
+        ],
+    ),
+    "django-stubs/db/models/query.pyi": (
+        "django-stubs",
+        [],
+        ["QuerySet: _fields: tuple[str, ...] | None"],
+    ),
+    "django-stubs/forms/forms.pyi": (
+        "django-stubs",
+        [],
+        ["BaseForm: def _clean_fields(self) -> None:\n    ..."],
+    ),
+    "rest_framework-stubs/serializers.pyi": (
+        "djangorestframework-stubs",
+        [],
+        ["ListSerializer: max_length: int | None"],
+    ),
+    "django-stubs/forms/models.pyi": (
+        "django-stubs",
+        [],
+        [
+            "ModelForm: def _get_validation_exclusions(self) -> set[str]:\n    ..."
+        ],
+    ),
     "django-stubs/db/__init__.pyi": (
         "django-stubs",
         [
@@ -26,11 +93,14 @@ COPIES = {
             "connection: BaseDatabaseWrapper",
         ],
         [
-            "from django_tenants.postgresql_backend.base import FakeTenant",
+            (
+                "from django_tenants.postgresql_backend.base import"
+                " DatabaseWrapper, FakeTenant"
+            ),
             "from tenant.models import Tenant",
             "connections: TenantConnectionHandler",
             "connection: TenantDatabaseWrapper",
-            "class TenantDatabaseWrapper(BaseDatabaseWrapper):\n    ...",
+            "class TenantDatabaseWrapper(DatabaseWrapper):\n    ...",
             "TenantDatabaseWrapper: schema_name: str",
             "TenantDatabaseWrapper: tenant: Tenant | FakeTenant",
             (
@@ -78,6 +148,42 @@ COPIES = {
         [
             "from core.cache_backend import CustomCache",
             "SimpleRateThrottle: cache: CustomCache",
+        ],
+    ),
+    "django-stubs/middleware/csrf.pyi": (
+        "django-stubs",
+        [],
+        [
+            (
+                "CsrfViewMiddleware: def _origin_verified(self, request:"
+                " HttpRequest) -> bool:\n    ..."
+            )
+        ],
+    ),
+    "django-stubs/db/models/fields/files.pyi": (
+        "django-stubs",
+        [],
+        [
+            "FieldFile: _committed: bool",
+            "ImageField: width_field: str | None",
+            "ImageField: height_field: str | None",
+        ],
+    ),
+    "django-stubs/contrib/admin/utils.pyi": (
+        "django-stubs",
+        ["NestedObjects: model_objs: defaultdict[str, set[Model]]"],
+        ["NestedObjects: model_objs: defaultdict[type[Model], set[Model]]"],
+    ),
+    "celery-stubs/app/base.pyi": (
+        "celery-stubs",
+        [
+            "Celery: def control(self):\n    ...",
+            "Celery: def tasks(self):\n    ...",
+        ],
+        [
+            "from celery.app.control import Control",
+            "Celery: @property\ndef control(self) -> Control:\n    ...",
+            "Celery: @property\ndef tasks(self) -> dict[str, Task]:\n    ...",
         ],
     ),
     "celery-stubs/app/__init__.pyi": (

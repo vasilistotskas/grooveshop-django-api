@@ -40,6 +40,7 @@ import logging
 from typing import Any
 
 from django.conf import settings
+from django.contrib.admin import AdminSite
 from django.contrib.auth.forms import PasswordResetForm, SetPasswordForm
 from django.contrib.auth.views import (
     PasswordResetCompleteView,
@@ -49,9 +50,10 @@ from django.contrib.auth.views import (
 )
 from django.core.cache import cache
 from django.db import connection
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
+from django.views.generic.base import ContextMixin
 from django_tenants.utils import get_public_schema_name, schema_context
 from unfold.widgets import (
     UnfoldAdminEmailInputWidget,
@@ -150,11 +152,12 @@ class StaffSetPasswordForm(SetPasswordForm):
         return user
 
 
-class _SiteContextMixin:
+class _SiteContextMixin(ContextMixin):
     """The admin site's own context (title, branding) on its login-style
     pages, and its URL namespace for ``reverse``."""
 
     admin_site: Any = None
+    request: HttpRequest
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -256,7 +259,7 @@ class StaffPasswordResetCompleteView(
     title = _("Password changed")
 
 
-class StaffPasswordResetMixin:
+class StaffPasswordResetMixin(AdminSite):
     """Mounts the flow on an admin site, ahead of the site's catch-all."""
 
     def get_urls(self):

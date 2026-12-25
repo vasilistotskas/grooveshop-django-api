@@ -26,6 +26,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.utils.i18n import store_language
+from core.utils.translations import parler_options
 from emails.send import is_type_on
 from emails.sender import own_sender
 from newsletter import audience, batches
@@ -336,9 +337,10 @@ def duplicate(
         button_url=campaign.button_url,
     )
     copy.created_by = staff
-    for text in campaign.translations.all():
+    texts = parler_options(campaign).root_model
+    for text in texts.objects.filter(master=campaign):
         copy.set_current_language(text.language_code)
-        for name in campaign._parler_meta.get_translated_fields():
+        for name in parler_options(campaign).get_translated_fields():
             setattr(copy, name, getattr(text, name))
     copy.save()
     for line in campaign.campaign_products.order_by("sort_order", "pk"):

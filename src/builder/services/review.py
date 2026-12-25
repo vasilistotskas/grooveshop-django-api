@@ -63,6 +63,8 @@ def offered_catalogue() -> dict[str, Any]:
         except KeyError:
             return False
 
+    tenant = bound_tenant()
+    assert tenant is not None
     return {
         "catalogue": {
             **catalogue.payload,
@@ -84,7 +86,7 @@ def offered_catalogue() -> dict[str, Any]:
                 available_language_codes()
                 - {settings.PARLER_DEFAULT_LANGUAGE_CODE}
             ),
-            "served": sorted(bound_tenant().served_locales),
+            "served": sorted(tenant.served_locales),
         },
     }
 

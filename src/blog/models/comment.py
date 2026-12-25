@@ -57,6 +57,12 @@ class BlogComment(TranslatableModel, TimeStampMixinModel, UUIDModel, MPTTModel):
 
     objects: BlogCommentManager = BlogCommentManager()
 
+    #: Translated (parler): read and written in the current language.
+    content: str | None
+    #: Added to the model by MPTT's metaclass.
+    level: int
+    tree_id: int
+
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Comment")
         verbose_name_plural = _("Blog Comments")

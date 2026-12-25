@@ -118,7 +118,9 @@ def _restock(alert: ProductAlert, env: RenderEnv) -> dict[str, Any]:
 
 
 def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
-    currency = drop.alert.target_price.currency
+    target = drop.alert.target_price
+    assert target is not None  # ProductAlert.clean requires one for a drop
+    currency = target.currency
     return {
         **_alert_context(drop.alert, env.language),
         "new_price": Money(drop.new_price, currency),
@@ -128,7 +130,7 @@ def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
             else Money(drop.prior_price, currency)
         ),
         "offer": drop.offer,
-        "target_price": drop.alert.target_price,
+        "target_price": target,
     }
 
 

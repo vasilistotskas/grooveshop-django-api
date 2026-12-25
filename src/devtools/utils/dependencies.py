@@ -7,7 +7,6 @@ import logging
 from collections import defaultdict, deque
 from typing import (
     Any,
-    Literal,
     TypeVar,
 )
 
@@ -190,6 +189,8 @@ class DependencyAnalyzer:
         for field in model_class._meta.get_fields():
             if isinstance(field, ForeignKey | OneToOneField):
                 related_model = field.related_model
+                # Django resolves "self" once the apps are ready.
+                assert not isinstance(related_model, str)
 
                 if related_model == model_class:
                     continue
@@ -208,7 +209,7 @@ class DependencyAnalyzer:
     def _should_skip_dependency(
         self,
         field: ForeignKey,
-        related_model: type[models.Model] | Literal["self"],
+        related_model: type[models.Model],
     ) -> bool:
         """Determine if a dependency should be skipped"""
 

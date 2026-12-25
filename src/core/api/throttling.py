@@ -43,7 +43,7 @@ gateway call names is a cart or the order made from one.
 """
 
 import logging
-from typing import ClassVar
+from typing import ClassVar, cast
 
 from rest_framework.throttling import (
     AnonRateThrottle,
@@ -112,7 +112,9 @@ class ResilientThrottleMixin:
         """The budget check itself, which the outage policy above wraps:
         DRF's. A budget that must count requests arriving together
         overrides it (``giftcard.throttles.GiftCardCheckThrottle``)."""
-        return super().allow_request(request, view)  # type: ignore[misc]
+        # A plain mixin, so it does not count as a throttle class of its own;
+        # what follows it in every MRO is one.
+        return cast(SimpleRateThrottle, super()).allow_request(request, view)
 
 
 class UserOrIpRateThrottle(ResilientThrottleMixin, SimpleRateThrottle):

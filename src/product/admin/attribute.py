@@ -16,6 +16,7 @@ from admin.displays import (
     format_dt,
     relative_time,
 )
+from product.managers.attribute_value import AttributeValueQuerySet
 from product.models.attribute import Attribute
 from product.models.attribute_value import AttributeValue
 
@@ -46,7 +47,9 @@ class AttributeValueInline(TabularInline):
         # for 6 values on the Attribute change page. ``AttributeValueAdmin``
         # solves the same problem with the same annotation; the inline
         # was missed.
-        return super().get_queryset(request).with_usage_count()
+        queryset = super().get_queryset(request)
+        assert isinstance(queryset, AttributeValueQuerySet)
+        return queryset.with_usage_count()
 
     @admin.display(description=_("Usage"))
     def usage_count_display(self, obj):

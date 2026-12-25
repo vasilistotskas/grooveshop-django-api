@@ -209,12 +209,14 @@ class AgentMeView(AgentAPIView):
         tags=["Agent"],
     )
     def get(self, request: Request) -> Response:
+        user = request.user
+        assert user.is_authenticated
         serializer = AgentProfileSerializer(
             {
-                "id": request.user.id,
-                "email": request.user.email,
-                "first_name": request.user.first_name or "",
-                "last_name": request.user.last_name or "",
+                "id": user.id,
+                "email": user.email,
+                "first_name": user.first_name or "",
+                "last_name": user.last_name or "",
             }
         )
         return Response(serializer.data)

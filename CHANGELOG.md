@@ -3,6 +3,26 @@
 
 
 
+## v3.361.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(indexnow): a page type is announced only when it is named, at its own address and while its feature is on
+
+What was not listed was announced: a page kept out of search engines, one of a feature that is off, and the blog's categories at an address that only redirects. A page type that comes with a pin now fails a test until someone says which it is. With the tests of the stores' texts and messages. ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+### Features
+
+* feat(builder): the pin for the offers, gift cards, loyalty, texts, messages and 404 pages, and IndexNow names what it announces (#1403) ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+* feat(builder): the pin for the offers, gift cards, loyalty, texts, messages and 404 pages
+
+At the branch of storefront #875 until it is on main. ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+* feat(builder): the pins are at the storefront's main
+
+The lock file alone: the catalogues did not change since the branch of #875. ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
 ## v3.360.0 (2026-12-25)
 
 ### Bug fixes

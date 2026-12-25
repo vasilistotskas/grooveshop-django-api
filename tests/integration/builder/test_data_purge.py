@@ -31,7 +31,7 @@ from product.models.product import Product
 from promotion import offer_sync
 from promotion.admin import _create_codes
 from promotion.factories import PromotionCodeFactory, PromotionFactory
-from promotion.models import PromotionRedemption
+from promotion.models import PromotionCode, PromotionRedemption
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
@@ -304,6 +304,28 @@ class TestAPromotion:
         queued.reset_mock()
         code.delete()
         assert last(queued) == shows_it
+
+    def test_an_offer_deleted_with_its_codes_looks_them_up_once(self, queued):
+        offer = PromotionFactory()
+        index(ReferenceKind.PROMOTION, offer.pk, "page:names-it")
+        PromotionCodeFactory.create_batch(12, promotion=offer)
+
+        with (
+            mock.patch.object(
+                data_purge,
+                "_offer_documents",
+                wraps=data_purge._offer_documents,
+            ) as looked_up,
+            committed_later() as commit,
+        ):
+            PromotionCode.objects.filter(promotion=offer).delete()
+            queued.reset_mock()
+            commit()
+
+        assert looked_up.call_args_list == [mock.call([offer.pk])]
+        assert [call.args[0] for call in queued.call_args_list] == [
+            {"page:names-it"}
+        ]
 
     def test_codes_made_in_bulk_reach_it_too(self, queued):
         offer = PromotionFactory()

@@ -23,8 +23,10 @@ facet of a list, and a facet is matched in the record's old and new values.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Iterable
 
+from django import db
 from django.apps import apps
 from django.conf import settings
 from django.core.cache import cache
@@ -32,6 +34,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import Signal
+from django_tenants import utils as tenant_utils
 
 from builder.data_sources import ANY
 from builder.models import BuilderReference, ReferenceKind
@@ -272,6 +275,29 @@ def _later(compute) -> None:
     transaction.on_commit(lambda: record(compute()))
 
 
+#: The offers whose codes this thread's transaction changed, by store.
+_changed_codes = threading.local()
+
+
+def _offers_of_changed_codes(schema_name: str) -> set[int]:
+    by_schema = vars(_changed_codes).setdefault("offers", {})
+    return by_schema.setdefault(schema_name, set())
+
+
+def _flush_changed_codes(schema_name: str) -> None:
+    """Look the pages of those offers up once. Every changed code registers
+    this and the first to run drains the set, so an offer deleted with its
+    thousands of codes costs one query. A transaction that rolls back leaves
+    its offers to the next one, which then purges what it need not."""
+    offers = _offers_of_changed_codes(schema_name)
+    if not offers:
+        return
+    ids = sorted(offers)
+    offers.clear()
+    with tenant_utils.schema_context(schema_name):
+        record(_offer_documents(ids))
+
+
 def _skip(kwargs: dict) -> bool:
     if kwargs.get("raw"):
         return True
@@ -412,7 +438,9 @@ def connect(*, force: bool = False) -> None:
         # A code moves no price: only what shows the offer changes.
         if _skip(kwargs):
             return
-        _later(lambda: _offer_documents([instance.promotion_id]))
+        schema_name = db.connection.schema_name
+        _offers_of_changed_codes(schema_name).add(instance.promotion_id)
+        transaction.on_commit(lambda: _flush_changed_codes(schema_name))
 
     def promotion_listing_changed(sender, promotion_ids, **kwargs):
         # Nothing was saved: a window opened or closed, or the total usage

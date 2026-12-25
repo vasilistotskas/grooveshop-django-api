@@ -20,7 +20,9 @@ the nightly Meilisearch sync repairs it.
 
 from __future__ import annotations
 
-from django.db.models import Count
+from datetime import timedelta
+
+from django.db.models import Count, Max, Q
 from django.db.models.signals import (
     m2m_changed,
     post_delete,
@@ -83,19 +85,16 @@ for _through in _SCOPE_THROUGHS:
     )
 
 
-def _listing_may_have_changed(promotion_id: int, *, created: bool) -> bool:
-    """Whether a redemption made (*created*) or given back can have moved
-    the promotion across its total limit.
+#: How long after a cancel the receiver of it may still run. A use made in
+#: between must not hide that the limit had been reached.
+_SETTLE = timedelta(minutes=10)
 
-    ``publicly_listable`` stops advertising a promotion once redemptions
-    reach ``usage_limit_total``. A redemption is made under the promotion's
-    row lock, so the one that reaches the limit sees itself do it. Uses are
-    given back (the row deleted, its unpaid order canceled) with no lock,
-    several at once: each may see the others' too, and none the count just
-    below the limit. So any of them that finds the promotion below its
-    limit refreshes it, which changes nothing when it was below already.
-    """
-    row = (
+
+def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
+    """The promotion's total usage limit and the uses it counts, or ``None``
+    without a limit. ``publicly_listable`` stops advertising a promotion once
+    the uses reach the limit."""
+    return (
         Promotion.objects.filter(
             pk=promotion_id, usage_limit_total__isnull=False
         )
@@ -109,15 +108,23 @@ def _listing_may_have_changed(promotion_id: int, *, created: bool) -> bool:
         .values_list("usage_limit_total", "used")
         .first()
     )
-    if row is None:
-        return False
-    limit, used = row
-    return used >= limit if created else used < limit
 
 
-def _listing_changed(promotion_id: int) -> None:
-    queue_refresh(promotion_ids=[promotion_id])
-    announce_listing_change([promotion_id])
+def _had_reached(promotion_id: int, limit: int, used: int) -> bool:
+    """Whether the promotion was at its limit before uses were given back.
+
+    Uses grow only when one is made, and none is made at the limit. So the
+    most there were since is what there was at the newest one: the uses of
+    now and those given back after it. This holds however many orders are
+    canceled at once, and however many were canceled before it.
+    """
+    rows = PromotionRedemption.objects.filter(promotion_id=promotion_id)
+    newest = rows.aggregate(newest=Max("created_at"))["newest"]
+    given_back = rows.filter(closed_unpaid_q("order__")).filter(
+        Q(order__status_updated_at__isnull=True)
+        | Q(order__status_updated_at__gte=newest - _SETTLE)
+    )
+    return used + given_back.count() >= limit
 
 
 @receiver(
@@ -128,8 +135,12 @@ def _listing_changed(promotion_id: int) -> None:
 def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     if raw or not created:
         return
-    if _listing_may_have_changed(instance.promotion_id, created=True):
-        _listing_changed(instance.promotion_id)
+    # Made under the promotion's row lock: the use that reaches the limit
+    # sees itself do it.
+    row = _limit_and_uses(instance.promotion_id)
+    if row is not None and row[1] >= row[0]:
+        queue_refresh(promotion_ids=[instance.promotion_id])
+        announce_listing_change([instance.promotion_id])
 
 
 @receiver(
@@ -138,22 +149,35 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     dispatch_uid="promotion.reindex_offer_on_redemption_delete",
 )
 def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
-    if _listing_may_have_changed(instance.promotion_id, created=False):
-        _listing_changed(instance.promotion_id)
+    """Only staff delete one, by hand. The row is gone, so what the count was
+    is not known: any below the limit is taken for the one that freed it."""
+    row = _limit_and_uses(instance.promotion_id)
+    if row is not None and row[1] < row[0]:
+        queue_refresh(promotion_ids=[instance.promotion_id])
+        announce_listing_change([instance.promotion_id])
 
 
 @receiver(
     order_canceled, dispatch_uid="promotion.reindex_offer_on_order_canceled"
 )
 def reindex_offer_on_order_canceled(sender, order, **kwargs):
-    """An unpaid order gives the uses it took back when it is canceled."""
+    """An unpaid order gives the uses it took back when it is canceled, with
+    no lock and several at once: each may see the others' too, and none the
+    count just below the limit. So any that finds the promotion below its
+    limit refreshes the index, which changes nothing when it was below
+    already. A purge does cost: it is asked for only where the limit had been
+    reached."""
     for promotion_id in (
         PromotionRedemption.objects.filter(order=order)
         .filter(closed_unpaid_q("order__"))
         .values_list("promotion_id", flat=True)
     ):
-        if _listing_may_have_changed(promotion_id, created=False):
-            _listing_changed(promotion_id)
+        row = _limit_and_uses(promotion_id)
+        if row is None or row[1] >= row[0]:
+            continue
+        queue_refresh(promotion_ids=[promotion_id])
+        if _had_reached(promotion_id, *row):
+            announce_listing_change([promotion_id])
 
 
 # Switching promotions off or on moves every promoted price at once, so it

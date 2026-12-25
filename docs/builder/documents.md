@@ -565,8 +565,11 @@ stores the data cache that is about to go. A promotion reaches the pages that
 name it, the offer lists and every page that shows a product. So does one that
 enters or leaves what shoppers are told of with no save: its window opens or
 closes, or its total usage limit is reached or freed
-(`promotion.offer_sync.listing_changed`). A coupon code moves no price: it reaches
-the pages that name its offer and the offer lists. A deleted record's id is read
+(`promotion.offer_sync.listing_changed`). A canceled unpaid order gives its use
+back, and reaches a page only where the limit had been reached
+(`promotion.signals._had_reached`): below it nothing was hidden, and such orders
+are ordinary traffic. A coupon code moves no price: it reaches the pages that name
+its offer and the offer lists, looked up once per transaction. A deleted record's id is read
 before the commit: Django clears it from the instance when the delete returns,
 and the admin's transaction commits later. A write that sends no
 `post_save` (a queryset `update()` of stock, as the demo reset's restore in

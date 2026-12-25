@@ -1,0 +1,171 @@
+{% extends "admin/base_site.html" %}
+{% load i18n unfold %}
+
+{% comment %}
+One import (``CatalogueImportPage.import_page``): how far it is, what the file
+would change, and the buttons that let it. While it is at work the page asks
+for itself again.
+{% endcomment %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+<div id="catalogue-import" class="flex flex-col gap-6"
+     {% if this.is_busy %}hx-get="{{ request.get_full_path }}" hx-trigger="every 3s" hx-select="#catalogue-import" hx-target="#catalogue-import" hx-swap="outerHTML"{% endif %}>
+
+    {% component "unfold/components/card.html" with title=job.get_status_display %}
+        <div role="status">
+            {% if job.status == "PENDING" or job.status == "RUNNING" %}
+                {% component "unfold/components/text.html" %}{% blocktrans with done=job.done trimmed %}The file is being read: {{ done }} rows so far. No product changes.{% endblocktrans %}{% endcomponent %}
+            {% elif job.status == "APPLYING" %}
+                {% blocktrans asvar progress_title with done=job.done total=this.to_update trimmed %}{{ done }} of {{ total }} products{% endblocktrans %}
+                {% component "unfold/components/progress.html" with title=progress_title value=percent %}{% endcomponent %}
+                {% component "unfold/components/text.html" with class="mt-4" %}{% trans "You can leave this page: the import goes on." %}{% endcomponent %}
+            {% elif job.status == "FAILED" %}
+                {% component "unfold/components/text.html" %}{{ job.get_error_code_display }} {{ this.refusal }}{% endcomponent %}
+                {% if this.applied_at %}{% component "unfold/components/text.html" with class="mt-2" %}{% trans "What was applied before stays." %}{% endcomponent %}{% endif %}
+            {% elif job.status == "REVIEW" %}
+                {% if this.to_update %}
+                    {% component "unfold/components/text.html" %}{% blocktrans count counter=this.to_update trimmed %}Nothing has changed yet. The file would change {{ counter }} product.{% plural %}Nothing has changed yet. The file would change {{ counter }} products.{% endblocktrans %}{% endcomponent %}
+                {% else %}
+                    {% component "unfold/components/text.html" %}{% trans "The file changes nothing." %}{% endcomponent %}
+                {% endif %}
+            {% elif job.status == "STOPPED" %}
+                {% component "unfold/components/text.html" %}{% trans "The import was stopped. What was applied before stays." %}{% endcomponent %}
+            {% elif job.status == "EXPIRED" %}
+                {% component "unfold/components/text.html" %}{% trans "The file was not applied within 7 days, so it was deleted. Upload it again." %}{% endcomponent %}
+            {% else %}
+                {% component "unfold/components/text.html" %}{% blocktrans count counter=this.applied trimmed %}{{ counter }} product was changed.{% plural %}{{ counter }} products were changed.{% endblocktrans %}{% endcomponent %}
+            {% endif %}
+        </div>
+    {% endcomponent %}
+
+    {% for notice in this.notices %}
+        <div role="alert" class="px-4 py-3 rounded-default text-sm {% if notice.serious %}bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400{% else %}bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400{% endif %}">{{ notice.text }}</div>
+    {% endfor %}
+
+    {% if this.rows_total %}
+        <div class="gap-4 grid grid-cols-2 lg:grid-cols-4">
+            {% for label, count, tone in counts %}
+                {% component "unfold/components/card.html" with size="md" %}
+                    {% component "unfold/components/text.html" %}{{ label }}{% endcomponent %}
+                    <div class="font-semibold mt-1 text-important text-lg">{{ count }}</div>
+                {% endcomponent %}
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% if job.status == "REVIEW" and this.to_update %}
+        {% trans "Apply the changes" as apply_title %}
+        {% component "unfold/components/card.html" with title=apply_title %}
+            {% if this.may_alert %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.may_alert trimmed %}{{ counter }} product drops in price or is back in stock: customers who asked to hear of it get an email.{% plural %}{{ counter }} products drop in price or are back in stock: customers who asked to hear of it get an email.{% endblocktrans %}{% endcomponent %}
+            {% endif %}
+            {% if needs_owner %}
+                {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
+            {% elif may_apply %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history." %}{% endcomponent %}
+                <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">
+                    {% csrf_token %}
+                    {% if this.with_errors %}
+                        <label class="flex gap-2 items-center text-sm">
+                            <input type="checkbox" name="skip_errors" required>
+                            {% blocktrans count counter=this.with_errors trimmed %}Skip the {{ counter }} row with errors{% plural %}Skip the {{ counter }} rows with errors{% endblocktrans %}
+                        </label>
+                    {% endif %}
+                    {% component "unfold/components/button.html" with submit=1 %}{% blocktrans count counter=this.to_update trimmed %}Change {{ counter }} product{% plural %}Change {{ counter }} products{% endblocktrans %}{% endcomponent %}
+                </form>
+            {% endif %}
+        {% endcomponent %}
+    {% elif job.status == "APPLYING" %}
+        <form method="post" action="{% url 'admin:product_cataloguejob_stop' job.pk %}">
+            {% csrf_token %}
+            {% component "unfold/components/button.html" with submit=1 variant="danger" %}{% trans "Stop" %}{% endcomponent %}
+        </form>
+    {% endif %}
+
+    {% if not needs_owner %}
+        {% if this.has_report or has_before or not_applied %}
+            {% trans "Files" as files_title %}
+            {% component "unfold/components/card.html" with title=files_title %}
+                <div class="flex flex-col gap-6 items-start">
+                    {% if this.has_report %}
+                        <div>
+                            {% url "admin:product_cataloguejob_report" job.pk as report_url %}
+                            {% component "unfold/components/button.html" with href=report_url icon="download" variant="default" %}{% trans "Download the rows with errors" %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% trans "Only those rows, with what is wrong in each. Correct them and import the file: the other rows are not in it." %}{% endcomponent %}
+                        </div>
+                    {% endif %}
+                    {% if not_applied %}
+                        <div>
+                            {% url "admin:product_cataloguejob_not_applied" job.pk as not_applied_url %}
+                            {% component "unfold/components/button.html" with href=not_applied_url icon="download" variant="default" %}{% trans "Download what was not applied" %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans count counter=not_applied trimmed %}{{ counter }} product was not changed, or not in full. Import this file to go on with it.{% plural %}{{ counter }} products were not changed, or not in full. Import this file to go on with them.{% endblocktrans %}{% endcomponent %}
+                        </div>
+                    {% endif %}
+                    {% if has_before %}
+                        <div>
+                            {% url "admin:product_cataloguejob_before" job.pk as before_url %}
+                            {% component "unfold/components/button.html" with href=before_url icon="download" variant="default" %}{% trans "Download the values from before" %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}Import this file to put back what this import changed. You can download it until {{ until }}. First you see every change, as with any file.{% endblocktrans %}{% endcomponent %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endcomponent %}
+        {% endif %}
+    {% endif %}
+
+    {% if rows %}
+        {% component "unfold/components/card.html" %}
+            <nav class="flex flex-wrap gap-2 mb-4" aria-label="{% trans 'Rows' %}">
+                {% for name, tab in tabs.items %}
+                    <a href="?show={{ name }}" {% if name == shown %}aria-current="page"{% endif %} class="font-medium px-3 py-1 rounded-default text-sm {% if name == shown %}bg-primary-600 text-white{% else %}bg-base-100 dark:bg-base-800{% endif %}">{{ tab.0 }} ({{ tab.1 }})</a>
+                {% endfor %}
+            </nav>
+            <div class="overflow-x-auto">
+                <table class="text-left text-sm w-full">
+                    <thead>
+                        <tr class="border-b border-base-200 dark:border-base-800">
+                            <th scope="col" class="px-3 py-2">{% trans "Row" %}</th>
+                            <th scope="col" class="px-3 py-2">{% trans "Product" %}</th>
+                            <th scope="col" class="px-3 py-2">{% trans "Changes" %}</th>
+                            <th scope="col" class="px-3 py-2">{% trans "Problems" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in rows %}
+                            <tr class="align-top border-b border-base-200 dark:border-base-800">
+                                <td class="px-3 py-2">{{ item.row.number }}</td>
+                                <td class="px-3 py-2">
+                                    <div class="font-medium">{{ item.row.code }}</div>
+                                    {% if item.url %}<a href="{{ item.url }}" class="text-primary-600 dark:text-primary-500">{{ item.name|default:item.row.product_id }}</a>{% endif %}
+                                    {% if this.applied_at and item.row.action == "UPDATE" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
+                                </td>
+                                <td class="px-3 py-2">
+                                    {% for change in item.changes %}
+                                        <div class="break-words"><span class="font-medium">{{ change.heading }}:</span>
+                                            {% if change.hidden %}{{ change.hidden }}{% else %}<del>{{ change.before }}</del> → <ins class="no-underline font-semibold">{{ change.after }}</ins>{% endif %}
+                                        </div>
+                                    {% endfor %}
+                                </td>
+                                <td class="px-3 py-2">
+                                    {% for problem in item.problems %}
+                                        <div class="{% if problem.blocks %}text-red-700 dark:text-red-400{% else %}text-orange-700 dark:text-orange-400{% endif %}">{% if problem.column %}<span class="font-medium">{{ problem.column }}:</span> {% endif %}{{ problem.text }}</div>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if page.paginator.num_pages > 1 %}
+                <nav class="flex gap-4 items-center mt-4 text-sm" aria-label="{% trans 'Pages' %}">
+                    {% if page.has_previous %}<a href="?show={{ shown }}&amp;page={{ page.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
+                    <span>{% blocktrans with number=page.number total=page.paginator.num_pages trimmed %}Page {{ number }} of {{ total }}{% endblocktrans %}</span>
+                    {% if page.has_next %}<a href="?show={{ shown }}&amp;page={{ page.next_page_number }}">{% trans "Next" %}</a>{% endif %}
+                </nav>
+            {% endif %}
+        {% endcomponent %}
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,5 +1,6 @@
 """The catalogue files of the store: what was asked for, how far it is, and
-its download."""
+its download. An import has a page of its own
+(``product.admin.catalogue_import``)."""
 
 from __future__ import annotations
 
@@ -18,22 +19,23 @@ from django.utils.translation import gettext_lazy as _
 from unfold.decorators import display
 
 from admin.base import BaseModelAdmin
+from product.admin.catalogue_import import (
+    CONTENT_TYPES,
+    CatalogueImportPage,
+    is_import,
+)
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.models.catalogue_job import CatalogueJob
 from product.models.product import COST_PRICE_PERMISSION
-
-CONTENT_TYPES = {
-    CatalogueFileFormat.XLSX: (
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    ),
-    CatalogueFileFormat.CSV: "text/csv; charset=utf-8",
-}
 
 STATUS_VARIANT: dict[str, str] = {
     CatalogueJobStatus.PENDING: "info",
     CatalogueJobStatus.RUNNING: "info",
     CatalogueJobStatus.READY: "success",
     CatalogueJobStatus.FAILED: "danger",
+    CatalogueJobStatus.REVIEW: "warning",
+    CatalogueJobStatus.APPLYING: "info",
+    CatalogueJobStatus.DONE: "success",
 }
 
 
@@ -44,8 +46,10 @@ def may_download(request: HttpRequest, job: CatalogueJob) -> bool:
 
 
 @admin.register(CatalogueJob)
-class CatalogueJobAdmin(BaseModelAdmin):
-    """Read only: ``product.catalogue.jobs`` writes the rows."""
+class CatalogueJobAdmin(CatalogueImportPage, BaseModelAdmin):
+    """Read only: ``product.catalogue.jobs`` and ``.imports`` write the rows."""
+
+    list_select_related = ("catalogue_import",)
 
     list_display = (
         "file_display",
@@ -119,8 +123,14 @@ class CatalogueJobAdmin(BaseModelAdmin):
             request, context, add, change, form_url, obj
         )
 
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        if is_import(object_id):
+            return self.import_page(request, int(object_id))
+        return super().change_view(request, object_id, form_url, extra_context)
+
     def get_urls(self):
         return [
+            *self.import_urls(),
             urls.path(
                 "<uuid:uuid>/download/",
                 self.admin_site.admin_view(self.download_view),

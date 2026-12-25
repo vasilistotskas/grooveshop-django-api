@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: admin
+feature: null
+el:
+  title: Αλλάξτε πολλά προϊόντα μαζί από ένα αρχείο
+  body: Στα Προϊόντα πατήστε «Εισαγωγή από αρχείο» και ανεβάστε Excel ή CSV με τιμές, απόθεμα, κείμενα ή κωδικούς. Βλέπετε κάθε αλλαγή πριν γίνει, με τα σφάλματα πρώτα. Τίποτα δεν αλλάζει μέχρι να πατήσετε εφαρμογή.
+en:
+  title: Change many products at once from a file
+  body: In Products choose "Import from file" and upload an Excel or CSV file with prices, stock, texts or codes. You see every change before it is made, errors first. Nothing changes until you apply it.

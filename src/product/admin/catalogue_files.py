@@ -1,14 +1,17 @@
-"""The product list's two exports: the selected products, and all the list
-shows. Each starts a background job and opens its page."""
+"""The product list's files: the export of the selected products or of all
+the list shows, and the import. Each starts a background job and opens its
+page."""
 
 from __future__ import annotations
 
 from urllib.parse import urlsplit
 
 from django import forms, urls
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.options import IncorrectLookupParameters
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.http import (
     HttpRequest,
@@ -17,20 +20,27 @@ from django.http import (
     HttpResponseRedirect,
     QueryDict,
 )
+from django.template.defaultfilters import filesizeformat
 from django.template.response import TemplateResponse
 from django.utils.translation import gettext_lazy as _
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action
 from unfold.forms import BaseDialogForm
-from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanSwitchWidget
+from unfold.widgets import (
+    UnfoldAdminFileFieldWidget,
+    UnfoldAdminSelectWidget,
+    UnfoldBooleanSwitchWidget,
+)
 
 from admin.docs import active_language_code
 from admin.responses import hx_redirect
-from product.catalogue import jobs
+from product.catalogue import imports, jobs
+from product.catalogue.reading import FileRefused
 from product.enum.catalogue import CatalogueFileFormat
 from product.managers.product import ProductQuerySet
+from product.models.catalogue_job import IMPORT_PERMISSION
 from product.models.product import COST_PRICE_PERMISSION
-from product.tasks import export_catalogue
+from product.tasks import check_catalogue_import, export_catalogue
 from tenant import celery as tenant_celery
 
 
@@ -58,8 +68,83 @@ class ExportCatalogueForm(BaseDialogForm):
             del self.fields["with_cost_price"]
 
 
-class CatalogueExportMixin(admin.ModelAdmin):
-    """The product admin's exports."""
+class ImportCatalogueForm(forms.Form):
+    file = forms.FileField(
+        label=_("File"),
+        widget=UnfoldAdminFileFieldWidget(attrs={"accept": ".xlsx,.csv"}),
+        help_text=_(
+            "Excel (XLSX) or CSV. The first row names the columns, as in an "
+            "exported file. Leave out what you do not want to change."
+        ),
+    )
+
+    def clean_file(self) -> UploadedFile:
+        upload = self.cleaned_data["file"]
+        if upload.size > settings.CATALOGUE_IMPORT_MAX_BYTES:
+            raise forms.ValidationError(
+                _("The file is larger than %(limit)s."),
+                code="too_large",
+                params={
+                    "limit": filesizeformat(settings.CATALOGUE_IMPORT_MAX_BYTES)
+                },
+            )
+        return upload
+
+
+class CatalogueFilesMixin(admin.ModelAdmin):
+    """The product admin's exports and its import."""
+
+    #: Its page is read with GET; its POST only uploads.
+    read_actions = frozenset({"import_file"})
+
+    def has_import_catalogue_permission(self, request: HttpRequest) -> bool:
+        return request.user.has_perm(IMPORT_PERMISSION)
+
+    @action(
+        description=_("Import from file"),
+        url_path="import-file",
+        icon="upload",
+        # By its name in the database, Unfold's check would look for it there
+        # before the migration that brings it has run, and stop the release.
+        permissions=["import_catalogue"],
+    )
+    def import_file(self, request: HttpRequest) -> HttpResponse:
+        """Upload a file. Its check opens next; it changes nothing by
+        itself."""
+        form = ImportCatalogueForm(request.POST or None, request.FILES or None)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    job = imports.request_import(
+                        request.user,
+                        form.cleaned_data["file"],
+                        may_set_cost=request.user.has_perm(
+                            COST_PRICE_PERMISSION
+                        ),
+                        language=active_language_code(),
+                    )
+                    tenant_celery.dispatch_on_commit(
+                        check_catalogue_import, [job.pk]
+                    )
+            except (FileRefused, imports.NotNow) as refused:
+                form.add_error("file", refused.why)
+            else:
+                return HttpResponseRedirect(
+                    urls.reverse(
+                        "admin:product_cataloguejob_change", args=[job.pk]
+                    )
+                )
+        return TemplateResponse(
+            request,
+            "admin/product/import_catalogue.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": _("Import products from a file"),
+                "opts": self.model._meta,
+                "form": form,
+                "max_rows": settings.CATALOGUE_IMPORT_MAX_ROWS,
+            },
+        )
 
     def _start_export(
         self, request: HttpRequest, products: ProductQuerySet, form

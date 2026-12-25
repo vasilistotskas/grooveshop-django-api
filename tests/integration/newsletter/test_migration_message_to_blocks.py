@@ -150,6 +150,25 @@ def test_one_that_has_left_the_draft_is_still_written_in_each_language(
     assert (has_text(campaign, "el"), has_text(campaign, "en")) == (True, True)
 
 
+@pytest.mark.parametrize("emptied", ["<p></p>", "<p>&nbsp;</p>"])
+def test_a_link_is_no_text_of_its_own(before, topic, emptied):
+    """Whoever reads the emptied English got the Greek mail, and still does."""
+    campaign = _written_before(
+        before,
+        topic,
+        button_url="https://shop.example/offers",
+        texts={"el": ("<p>Γεια</p>", ""), "en": (emptied, "See")},
+    )
+    NewsletterCampaign.objects.filter(pk=campaign.pk).update(status="SCHEDULED")
+
+    migration.to_blocks(before, None)
+
+    campaign = NewsletterCampaign.objects.get(pk=campaign.pk)
+    [block] = campaign.content["blocks"]
+    assert block["texts"]["en"] == {"body": emptied}
+    assert (has_text(campaign, "el"), has_text(campaign, "en")) == (True, False)
+
+
 @pytest.mark.parametrize(
     ("status", "english", "written"),
     [

@@ -17,6 +17,8 @@ words. A draft keeps the block, and its page names what is missing.
 from django.db import migrations
 from django.utils.html import format_html
 
+from core.utils.sanitize import has_visible_content
+
 CONFIRMED = ("SCHEDULED", "SENDING", "PAUSED")
 
 
@@ -53,12 +55,19 @@ def to_blocks(apps, schema_editor):
         blocks = []
         body = _texts(translations, "body", "body")
         label = _texts(translations, "button_label", "label")
+        # A text emptied in the editor (``<p></p>``) was not mailed, and a link
+        # alone must not make it one that is.
+        written = {
+            language
+            for language, texts in body.items()
+            if has_visible_content(texts["body"])
+        }
         if (
             campaign.status in CONFIRMED
             and campaign.button_url
-            and not body.keys() <= label.keys()
+            and not written <= label.keys()
         ):
-            for language in body.keys() & label.keys():
+            for language in written & label.keys():
                 body[language]["body"] += format_html(
                     '<p><a href="{}" rel="noopener noreferrer">{}</a></p>',
                     campaign.button_url,

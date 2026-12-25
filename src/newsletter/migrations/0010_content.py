@@ -1,9 +1,13 @@
 """The message of a campaign as blocks: the column that holds them.
 
-The release still serving deletes and sends campaigns meanwhile, and the next
-one no longer knows ``CampaignProduct``: its rows' foreign keys lose their
-constraints, or deleting a draft that has some would fail until release N+1
-drops the table.
+This release no longer knows ``CampaignProduct``: the foreign keys of its rows
+lose their constraints, or deleting a draft that has some would fail until
+release N+1 drops the table.
+
+The other way round there is no such help. The release still serving does not
+know ``shown_products``, whose rows keep their foreign key, since it protects a
+product from being removed under a campaign: there, deleting a draft that
+shows products is refused, and nothing is lost (``docs/newsletter.md``).
 """
 
 import django.db.models.deletion

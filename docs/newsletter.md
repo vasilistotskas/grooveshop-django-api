@@ -68,8 +68,10 @@ history. Translated: `subject` and `preheader`.
 the migration is lost.
 
 **While the release with the blocks rolls out, and after a rollback past it, send
-nothing.** An older pod reads the old columns: it sends a campaign as it was before its
-last edits, and pauses one made only of blocks. Before either, pause what is being sent and
+nothing and delete no draft.** An older pod reads the old columns: it sends a campaign as it
+was before its last edits, and pauses one made only of blocks. It cannot delete a draft that
+shows products: it does not know their relation, the database refuses, and nothing is lost.
+Before either, pause what is being sent and
 put scheduled campaigns back to draft; go on when every pod knows the blocks. A campaign
 that had left the draft when the migration ran, with no words for its button in one of its
 languages, keeps the button as a link in its text, or that language could not be mailed.

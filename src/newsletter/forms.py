@@ -122,8 +122,6 @@ class CampaignForm(TranslatableModelForm):
     preview_url = ""
     #: What a new campaign starts from (``newsletter.starts``).
     starting_point = ""
-    #: Whether the page only asks what it would look like, and saves nothing.
-    is_preview = False
 
     content_editor = forms.Field(
         label=_("Blocks"), required=False, widget=EditorWidget
@@ -197,8 +195,7 @@ class CampaignForm(TranslatableModelForm):
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or self.cleaned_data
         self._clean_blocks()
-        if not self.is_preview:
-            self._clean_seen()
+        self._clean_seen()
         picked = {
             condition: cleaned.get(name)
             for condition, name in PART_FIELDS.items()

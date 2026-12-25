@@ -98,17 +98,19 @@ def coupon(code="SPRING10", **fields) -> Promotion:
 def _whole(topic, picture) -> NewsletterCampaign:
     """One of each block, products in both layouts."""
     campaign = campaign_of(topic, pk=42)
-    products = [
-        shown_product(campaign, 700_001, reduced_from="30.00"),
-        shown_product(campaign, 700_002),
-        shown_product(campaign, 700_003),
-    ]
+    # The offer first: saving one on the whole order prices every product anew,
+    # which would clear the earlier price written below.
     offer = coupon(
         ends_at=datetime(2026, 12, 31, 22, tzinfo=UTC),
         starts_at=None,
         min_subtotal=Money(50, "EUR"),
         first_order_only=True,
     )
+    products = [
+        shown_product(campaign, 700_001, reduced_from="30.00"),
+        shown_product(campaign, 700_002),
+        shown_product(campaign, 700_003),
+    ]
     campaign.content = {
         "blocks": [
             {**each, "id": f"b{number}"}

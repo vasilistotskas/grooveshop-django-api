@@ -365,7 +365,7 @@ class BlogPostTranslation(
             _likes_count=Count("master__likes", distinct=True)
         )
 
-    class MeiliMeta:
+    class MeiliMeta(IndexMixin.MeiliMeta):
         # Exactly the fields ``search.views.blog`` filters on (equality only;
         # the blog search has no facets and no range filter). Everything
         # else stays a document field through its searchable or

@@ -610,13 +610,12 @@ class IndexQuerySet[T: IndexMixin]:
 
     def _enrich_results(self, results: dict) -> list[dict]:
         """Enrich Meilisearch results with Django ORM objects."""
-        id_field = getattr(self.model.MeiliMeta, "primary_key", "id")
         hits = results.get("hits", [])
 
         if not hits:
             return []
 
-        pk_list = [hit[id_field] for hit in hits]
+        pk_list = [hit["id"] for hit in hits]
 
         # Meilisearch's ranking order, and each hit by the pk of its object:
         # both looked up per result, so keyed once instead of scanned.

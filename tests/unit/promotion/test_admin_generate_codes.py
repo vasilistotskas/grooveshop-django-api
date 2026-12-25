@@ -3,19 +3,22 @@ of every code in the table."""
 
 from __future__ import annotations
 
+from inspect import unwrap
 from itertools import chain, repeat
 from unittest.mock import patch
 
 import pytest
+from django.contrib.admin import site
 from django.db import connection
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 
-from promotion.admin import _create_codes
+from promotion.admin import GenerateCodesForm, PromotionAdmin, _create_codes
 from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import PromotionCode
+from promotion.models import Promotion, PromotionCode
 
 pytestmark = pytest.mark.django_db
 
@@ -64,3 +67,31 @@ def test_the_existing_codes_are_not_loaded():
     for query in queries.captured_queries:
         if 'FROM "promotion_code"' in query["sql"]:
             assert " IN (" in query["sql"], query["sql"]
+
+
+def test_the_dialog_creates_codes_with_the_prefix_typed_in():
+    promotion = PromotionFactory()
+    request = RequestFactory().post("/")
+    form = GenerateCodesForm(
+        request,
+        promotion.pk,
+        {
+            "_form_submitted": "on",
+            "count": 2,
+            "code_prefix": " vip-",
+            "length": 8,
+            "usage_limit": 1,
+        },
+    )
+    assert form.is_valid(), form.errors
+    admin = PromotionAdmin(Promotion, site)
+    with (
+        patch.object(admin, "message_user"),
+        patch("promotion.admin.reverse", return_value="/admin/"),
+    ):
+        unwrap(PromotionAdmin.generate_codes)(
+            admin, request, form, object_id=promotion.pk
+        )
+
+    codes = PromotionCode.objects.filter(promotion=promotion)
+    assert [code.code.startswith("VIP-") for code in codes] == [True, True]

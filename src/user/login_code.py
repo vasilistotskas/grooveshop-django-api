@@ -35,6 +35,7 @@ from allauth.headless.account.views import (
 )
 from allauth.headless.internal.restkit import inputs
 
+from user.code_resend import NewCodeNewTimeMixin
 from user.services import mailbox_proof
 lazy from user.models.account import UserAccount
 
@@ -98,7 +99,7 @@ class StoreConfirmLoginCodeView(ConfirmLoginCodeView):
         }
 
 
-class StoreConfirmLoginCodePage(ConfirmLoginCodePage):
+class StoreConfirmLoginCodePage(NewCodeNewTimeMixin, ConfirmLoginCodePage):
     form_class = StoreConfirmLoginCodeForm
 
     def get_form_kwargs(self) -> dict:

@@ -103,10 +103,25 @@ class TestTheProductSurfaces:
 
         assert marked(stale) & PRODUCT_SURFACES == set()
 
-    def test_a_sale_that_sells_out_costs_the_queries_of_any_other_sale(
-        self, stale
-    ):
-        """The stored stock rides the query that reads the stored category."""
+    def test_a_sale_reads_the_stored_stock_once(self, stale):
+        """With the stored category, for the price record and the caches
+        alike. One that sells out writes the price record too."""
+
+        def reads(sale: CaptureQueriesContext) -> int:
+            return sum(
+                query["sql"].startswith(
+                    'SELECT "product_product"."category_id" AS "category_id", '
+                    '"product_product"."stock" AS "stock" FROM'
+                )
+                for query in sale.captured_queries
+            )
+
+        def records(sale: CaptureQueriesContext) -> int:
+            return sum(
+                "productpricespell" in query["sql"]
+                for query in sale.captured_queries
+            )
+
         selling = product(stock=3)
         sold_out = product(stock=1, sku="P-2")
         selling.stock = 2
@@ -118,7 +133,9 @@ class TestTheProductSurfaces:
         with CaptureQueriesContext(connection) as flipping:
             sold_out.save(update_fields=SALE)
 
-        assert len(flipping) == len(ordinary)
+        assert (reads(ordinary), records(ordinary)) == (1, 0)
+        # The history, the end of the current spell and the new one.
+        assert (reads(flipping), records(flipping)) == (1, 3)
 
     def test_a_full_save_that_sells_out_marks_once(self, stale):
         item = product(stock=1)

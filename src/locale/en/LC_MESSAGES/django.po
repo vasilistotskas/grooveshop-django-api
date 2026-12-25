@@ -5800,8 +5800,8 @@ msgstr "EFFECTS OF WITHDRAWAL"
 msgid "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 msgstr "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 
-msgid "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
-msgstr "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
+msgid "EU Omnibus reference: the lowest gross price of the 30 days on sale before the current reduction started, frozen at its start. Empty when no reduction may be announced."
+msgstr "EU Omnibus reference: the lowest gross price of the 30 days on sale before the current reduction started, frozen at its start. Empty when no reduction may be announced."
 
 msgid "Each attribute with its values: Colour: Red | Blue; Size: M. An import changes only the attributes the cell names. Write \\ before a : ; | or \\ that is part of a name."
 msgstr "Each attribute with its values: Colour: Red | Blue; Size: M. An import changes only the attributes the cell names. Write \\ before a : ; | or \\ that is part of a name."
@@ -11907,6 +11907,9 @@ msgstr "On hold"
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "On pickup list %(no)s"
+
+msgid "On sale"
+msgstr "On sale"
 
 msgid "Once your store is active again, open the campaign and press Continue."
 msgstr "Once your store is active again, open the campaign and press Continue."
@@ -22382,6 +22385,9 @@ msgstr "Whether applying this code to the cart as it stands would succeed. False
 msgid "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 msgstr "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 
+msgid "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
+msgstr "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
+
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Whether subscription to this topic requires email confirmation"
 
@@ -23286,8 +23292,8 @@ msgstr "Your store has too many names for an import: %(count)d categories, brand
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Your store no longer has \"%(name)s\"."
 
-msgid "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
-msgstr "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
+msgid "Your store will show no earlier price beside this discount: the product needs 30 recent days on sale at a higher price."
+msgstr "Your store will show no earlier price beside this discount: the product needs 30 recent days on sale at a higher price."
 
 msgid "Your store's alerts"
 msgstr "Your store's alerts"

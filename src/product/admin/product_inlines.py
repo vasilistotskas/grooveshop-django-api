@@ -82,7 +82,7 @@ class ProductPriceSpellInline(TabularInline):
 
     model = ProductPriceSpell
     extra = 0
-    fields = ("price", "valid_from", "valid_to")
+    fields = ("price", "valid_from", "valid_to", "on_sale")
     readonly_fields = fields
     ordering = ("-valid_from",)
     tab = True

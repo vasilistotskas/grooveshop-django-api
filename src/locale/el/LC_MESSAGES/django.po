@@ -5806,8 +5806,8 @@ msgstr "ΣΥΝΕΠΕΙΕΣ ΤΗΣ ΥΠΑΝΑΧΩΡΗΣΗΣ"
 msgid "EMAIL_TRANSPORT is 'resend' but these stores send from their own verified domain and have no Resend API key: %(stores)s."
 msgstr "Το EMAIL_TRANSPORT είναι 'resend', αλλά αυτά τα καταστήματα στέλνουν από δικό τους επαληθευμένο domain και δεν έχουν κλειδί API του Resend: %(stores)s."
 
-msgid "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
-msgstr "Τιμή αναφοράς Omnibus της ΕΕ: η χαμηλότερη τιμή με ΦΠΑ των 30 ημερών πριν από την έναρξη της τρέχουσας μείωσης, σταθερή από την έναρξή της. Κενή όταν δεν επιτρέπεται να ανακοινωθεί μείωση."
+msgid "EU Omnibus reference: the lowest gross price of the 30 days on sale before the current reduction started, frozen at its start. Empty when no reduction may be announced."
+msgstr "Τιμή αναφοράς Omnibus της ΕΕ: η χαμηλότερη τιμή με ΦΠΑ των 30 ημερών σε πώληση πριν από την έναρξη της τρέχουσας μείωσης, σταθερή από την έναρξή της. Κενή όταν δεν επιτρέπεται να ανακοινωθεί μείωση."
 
 msgid "Each attribute with its values: Colour: Red | Blue; Size: M. An import changes only the attributes the cell names. Write \\ before a : ; | or \\ that is part of a name."
 msgstr "Κάθε χαρακτηριστικό με τις τιμές του: Χρώμα: Κόκκινο | Μπλε; Μέγεθος: M. Μια εισαγωγή αλλάζει μόνο τα χαρακτηριστικά που γράφει το κελί. Γράψτε \\ πριν από : ; | ή \\ που ανήκει σε όνομα."
@@ -11915,6 +11915,9 @@ msgstr "Σε αναμονή"
 #, python-format
 msgid "On pickup list %(no)s"
 msgstr "Στη λίστα παραλαβής %(no)s"
+
+msgid "On sale"
+msgstr "Σε πώληση"
 
 msgid "Once your store is active again, open the campaign and press Continue."
 msgstr "Όταν το κατάστημά σας είναι ξανά ενεργό, ανοίξτε την καμπάνια και πατήστε Συνέχεια."
@@ -22386,6 +22389,9 @@ msgstr "Αν η εφαρμογή αυτού του κωδικού στο καλ�
 msgid "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 msgstr "Αν η εφαρμογή αυτού του κωδικού θα μηδένιζε το κόστος αποστολής. False όταν μια αυτόματη προσφορά το μηδενίζει ήδη — ο κωδικός δεν προσθέτει τίποτα σε αυτή την περίπτωση."
 
+msgid "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
+msgstr "Αν οι πελάτες μπορούσαν να ανοίξουν το προϊόν σε αυτή την τιμή. Τιμή που είχε όσο ήταν εκτός πώλησης δεν αναφέρεται ποτέ ως προγενέστερη."
+
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email"
 
@@ -23290,8 +23296,8 @@ msgstr "Το κατάστημά σας έχει υπερβολικά πολλά 
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Το κατάστημά σας δεν έχει πια «%(name)s»."
 
-msgid "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
-msgstr "Το κατάστημά σας δεν θα δείχνει προηγούμενη τιμή δίπλα σε αυτή την έκπτωση: δεν υπάρχουν καταγεγραμμένες υψηλότερες τιμές 30 ημερών."
+msgid "Your store will show no earlier price beside this discount: the product needs 30 recent days on sale at a higher price."
+msgstr "Το κατάστημά σας δεν θα δείχνει προηγούμενη τιμή δίπλα σε αυτή την έκπτωση: το προϊόν χρειάζεται 30 πρόσφατες ημέρες σε πώληση με υψηλότερη τιμή."
 
 msgid "Your store's alerts"
 msgstr "Ειδοποιήσεις του καταστήματός σας"

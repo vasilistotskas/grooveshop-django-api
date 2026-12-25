@@ -37,7 +37,11 @@ the upload fit (below), then judges what comes out with
 - At most the format's byte cap (`file_too_large`).
 - At most `UPLOAD_IMAGE_MAX_PIXELS` (default 40 megapixels, and never above the
   media service's own limit) (`image_too_large`).
-- Anything else is `invalid_image`.
+- A JPEG of at most `MAX_JPEG_SCANS` (100) scans (`too_many_scans`). A decoder goes over the
+  whole image for each scan, so a small file with very many of them keeps it at work far
+  longer than its size says, the media service's too. A progressive photo has about ten. The
+  scan headers are counted in the file before anything decodes it; Pillow 13.0 has no limit.
+- Anything else is `invalid_image`, a file that opens and cannot be decoded too.
 
 ### A big photo is shrunk, not refused
 
@@ -70,6 +74,7 @@ image that is already stored can still be edited around it.
 | Every model field that is an `ImageAndSvgField` (admin forms, blog, categories, products, avatars, shipping logos, pay way icons, loyalty tiers, country flags) | `core.forms.image.ImageAndSvgField.to_python` (the cleaned file is the shrunk one) |
 | Those same fields through a DRF `ModelSerializer` | `CoreConfig.ready` maps the model field to `core.api.image_field.ServableImageField` |
 | Product images through the API | `ServableImageField(formats=PRODUCT_IMAGE_FORMATS)`: a product shows a still, no GIF or TIFF |
+| The pictures of a product import (`src/product/catalogue/fetching.py`) | `prepare_servable_image(formats=PRODUCT_IMAGE_FORMATS, allow_svg=False)` on what was downloaded; the download is cut off at the largest cap |
 | TinyMCE image upload (`core.views.upload_image`) | `ImageUploadForm` uses `ImageAndSvgField` |
 | The page builder's media library (`src/builder/media_services.py`) | `validate_servable_image(allow_svg=False)` and the import is cut off at the largest cap |
 

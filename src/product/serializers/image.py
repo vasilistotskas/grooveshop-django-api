@@ -9,7 +9,7 @@ from rest_framework.relations import PrimaryKeyRelatedField
 from core.api.image_field import MainImageSizeMixin, ServableImageField
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
-from product.models.image import ProductImage
+from product.models.image import PRODUCT_IMAGE_FORMATS, ProductImage
 from product.models.product import Product
 from product.serializers.product import ProductSerializer
 
@@ -118,10 +118,6 @@ class ProductImageDetailSerializer(ProductImageSerializer):
             else 0,
             "recommended_for": "thumbnail" if obj.is_main else "gallery",
         }
-
-
-#: The formats a product image may be (contract names).
-PRODUCT_IMAGE_FORMATS = ("jpeg", "png", "webp", "avif", "svg")
 
 
 class ProductImageWriteSerializer(

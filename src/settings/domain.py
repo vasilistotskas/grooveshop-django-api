@@ -74,6 +74,29 @@ CATALOGUE_IMPORT_MAX_MEMORY_BYTES = int(
 CATALOGUE_IMPORT_MAX_NEW_NAMES = int(
     getenv("CATALOGUE_IMPORT_MAX_NEW_NAMES", "10000")
 )
+# The pictures an import may fetch: for one row, for one file, and all that it
+# may download for them. Then how many are fetched at once, from one site
+# too: a merchant's supplier is not to be flooded.
+CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW = int(
+    getenv("CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW", "10")
+)
+CATALOGUE_IMPORT_MAX_PICTURES = int(
+    getenv("CATALOGUE_IMPORT_MAX_PICTURES", "20000")
+)
+CATALOGUE_IMPORT_MAX_PICTURES_BYTES = int(
+    getenv("CATALOGUE_IMPORT_MAX_PICTURES_BYTES", str(2 * 1024**3))
+)
+CATALOGUE_IMPORT_PICTURES_AT_ONCE = int(
+    getenv("CATALOGUE_IMPORT_PICTURES_AT_ONCE", "4")
+)
+CATALOGUE_IMPORT_PICTURES_AT_ONCE_OF_SITE = int(
+    getenv("CATALOGUE_IMPORT_PICTURES_AT_ONCE_OF_SITE", "2")
+)
+# Every store's pictures are on one volume. With less of it free than this, in
+# percent, an import stores no more of them.
+CATALOGUE_IMPORT_MIN_FREE_PERCENT = float(
+    getenv("CATALOGUE_IMPORT_MIN_FREE_PERCENT", "15")
+)
 CATALOGUE_IMPORT_MAX_ROWS = int(getenv("CATALOGUE_IMPORT_MAX_ROWS", "20000"))
 CATALOGUE_IMPORT_MAX_COLUMNS = int(
     getenv("CATALOGUE_IMPORT_MAX_COLUMNS", "200")

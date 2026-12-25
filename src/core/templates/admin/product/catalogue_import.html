@@ -19,6 +19,10 @@ for itself again.
                 {% component "unfold/components/text.html" %}{% trans "The file waits for its turn: one file is checked at a time. You can leave this page, the check starts by itself. No product changes." %}{% endcomponent %}
             {% elif job.status == "RUNNING" %}
                 {% component "unfold/components/text.html" %}{% blocktrans with done=job.done trimmed %}The file is being read: {{ done }} rows so far. No product changes.{% endblocktrans %}{% endcomponent %}
+            {% elif pictures.are_next %}
+                {% blocktrans asvar progress_title with done=pictures.done total=this.pictures_total trimmed %}{{ done }} of {{ total }} pictures{% endblocktrans %}
+                {% component "unfold/components/progress.html" with title=progress_title value=pictures.percent %}{% endcomponent %}
+                {% component "unfold/components/text.html" with class="mt-4" %}{% trans "The products are done, and now their pictures come. You can leave this page. One store fetches pictures at a time, so it can wait for its turn." %}{% endcomponent %}
             {% elif job.status == "APPLYING" %}
                 {% blocktrans asvar progress_title with done=job.done total=this.to_apply trimmed %}{{ done }} of {{ total }} products{% endblocktrans %}
                 {% component "unfold/components/progress.html" with title=progress_title value=percent %}{% endcomponent %}
@@ -113,6 +117,9 @@ for itself again.
             {% if sets_stock %}
                 <div role="alert" class="mb-4 px-4 py-3 rounded-default text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400">{% blocktrans count counter=sets_stock trimmed %}The stock of {{ counter }} product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% plural %}The stock of {{ counter }} products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% endblocktrans %}</div>
             {% endif %}
+            {% if this.pictures_total %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.pictures_total trimmed %}{{ counter }} picture is fetched after the products.{% plural %}{{ counter }} pictures are fetched after the products.{% endblocktrans %} {% if this.replace_pictures %}{% trans "The old pictures of a product go once all its new ones are stored." %}{% endif %}{% endcomponent %}
+            {% endif %}
             {% if this.may_alert %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.may_alert trimmed %}{{ counter }} product drops in price or is back in stock: customers who asked to hear of it get an email.{% plural %}{{ counter }} products drop in price or are back in stock: customers who asked to hear of it get an email.{% endblocktrans %}{% endcomponent %}
             {% endif %}
@@ -140,6 +147,17 @@ for itself again.
             {% csrf_token %}
             {% component "unfold/components/button.html" with submit=1 variant="danger" %}{% trans "Stop" %}{% endcomponent %}
         </form>
+    {% endif %}
+
+    {% if pictures.can_go_on %}
+        {% trans "Pictures" as pictures_title %}
+        {% component "unfold/components/card.html" with title=pictures_title %}
+            {% component "unfold/components/text.html" with class="mb-4" %}{% trans "Some pictures did not come. The reason is beside each product." %}{% endcomponent %}
+            <form method="post" action="{% url 'admin:product_cataloguejob_pictures' job.pk %}">
+                {% csrf_token %}
+                {% component "unfold/components/button.html" with submit=1 variant="default" %}{% trans "Try the missing pictures again" %}{% endcomponent %}
+            </form>
+        {% endcomponent %}
     {% endif %}
 
     {% if can_be_undone or undos %}

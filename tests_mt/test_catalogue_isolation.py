@@ -23,7 +23,8 @@ from django_tenants.utils import (
     tenant_context,
 )
 
-from product.catalogue import imports
+from core.db.locks import held_if_free
+from product.catalogue import fetching, imports
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
 from product.models import (
@@ -42,6 +43,12 @@ from tag.models.tag import Tag
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
+from tests.integration.product.catalogue.sites import (
+    A,
+    Sites,
+    file_of,
+    picture,
+)
 from tests.utils.concurrency import in_thread
 from user.models import UserAccount
 from vat.models import Vat
@@ -154,6 +161,8 @@ def test_two_stores_import_the_same_codes(two_stores, staff):
                 publish_new=False,
                 create_names=False,
                 create_structure=False,
+                replace_pictures=False,
+                refetch_pictures=False,
             )
         started.append((tenant, job))
     for task in (check_catalogue_import, apply_catalogue_import):
@@ -192,6 +201,8 @@ def test_one_store_waits_while_another_ones_file_is_checked(
             publish_new=False,
             create_names=False,
             create_structure=False,
+            replace_pictures=False,
+            refetch_pictures=False,
         )
 
     def ask() -> tuple[list, str]:
@@ -255,6 +266,8 @@ def test_two_stores_make_their_own_names(two_stores, staff):
                 publish_new=False,
                 create_names=True,
                 create_structure=True,
+                replace_pictures=False,
+                refetch_pictures=False,
             )
     for tenant in two_stores:
         with tenant_context(tenant):
@@ -308,6 +321,8 @@ def test_an_undo_is_of_its_own_store(two_stores, staff):
                 publish_new=False,
                 create_names=False,
                 create_structure=False,
+                replace_pictures=False,
+                refetch_pictures=False,
             )
         check_catalogue_import.apply(args=[job.pk], headers=headers).get()
         with tenant_context(tenant):
@@ -340,3 +355,78 @@ def test_an_undo_is_of_its_own_store(two_stores, staff):
     assert found == [(8, 1), (20, 0)]
     with tenant_context(second):
         assert CatalogueImport.objects.get(job=jobs[1]).can_be_undone
+
+
+def test_the_pictures_of_two_stores(
+    two_stores, staff, settings, tmp_path, monkeypatch
+):
+    """The same address in two stores: each fetches it and has its own file.
+    One store fetches at a time, and the other's task comes back."""
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    sites = Sites()
+    sites.there = {A: picture()}
+    monkeypatch.setattr(fetching, "safe_fetch", sites)
+    jobs = []
+    for tenant in two_stores:
+        headers = {"_schema_name": tenant.schema_name}
+        with tenant_context(tenant):
+            ProductFactory(sku="mt-export-cup", num_images=0)
+            job = imports.request_import(
+                staff,
+                ContentFile(file_of(A, sku="mt-export-cup")),
+                may_set_cost=False,
+                language="en",
+                publish_new=False,
+                create_names=False,
+                create_structure=False,
+                replace_pictures=False,
+                refetch_pictures=False,
+            )
+        check_catalogue_import.apply(args=[job.pk], headers=headers).get()
+        with tenant_context(tenant):
+            imports.start_applying(
+                job.pk, staff, skip_errors=False, may_set_cost=False
+            )
+        # The rows; the pictures are the next run's.
+        apply_catalogue_import.apply(args=[job.pk], headers=headers).get()
+        jobs.append(job)
+
+    def go_on(number: int) -> str:
+        apply_catalogue_import.apply(
+            args=[jobs[number].pk],
+            headers={"_schema_name": two_stores[number].schema_name},
+        ).get()
+        with tenant_context(two_stores[number]):
+            jobs[number].refresh_from_db()
+        return jobs[number].status
+
+    taken, done = threading.Event(), threading.Event()
+    failures: list[BaseException] = []
+
+    def another_store_fetches() -> None:
+        with held_if_free(fetching.TURN):
+            taken.set()
+            assert done.wait(30)
+
+    other = in_thread(another_store_fetches, failures)
+    assert taken.wait(30), failures
+    waited = [go_on(0), go_on(1)]
+    done.set()
+    other.finish(30)
+
+    assert failures == []
+    assert waited == [CatalogueJobStatus.APPLYING] * 2
+    assert sites.asked == []
+
+    while CatalogueJobStatus.APPLYING in (go_on(0), go_on(1)):
+        pass
+
+    assert sites.asked == [A, A]
+    files = []
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            [image] = Product.objects.get(sku="mt-export-cup").images.all()
+            assert (image.source_url, image.is_main) == (A, True)
+            files.append(image.image.path)
+    assert len(set(files)) == 2
+    assert all(Path(file).is_file() for file in files)

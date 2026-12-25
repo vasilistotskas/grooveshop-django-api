@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from itertools import batched
 
+from django.db.models import Count, Q
 from django.utils.translation import gettext
 
 from product.catalogue import cells, checking, groups, related
@@ -144,3 +145,20 @@ def _write_names(
     # In the file's order within a kind, where a path follows its parents'.
     names.sort(key=lambda each: order.index(CatalogueNameKind(each.kind)))
     CatalogueImportName.objects.bulk_create(names, batch_size=1000)
+
+
+def count_checked(this: CatalogueImport) -> None:
+    warned = ~Q(problems=[]) & ~Q(action=CatalogueRowAction.ERROR)
+    counts = this.rows.aggregate(
+        to_create=Count("pk", filter=Q(action=CatalogueRowAction.CREATE)),
+        to_update=Count("pk", filter=Q(action=CatalogueRowAction.UPDATE)),
+        to_delete=Count("pk", filter=Q(action=CatalogueRowAction.DELETE)),
+        unchanged=Count("pk", filter=Q(action=CatalogueRowAction.UNCHANGED)),
+        with_errors=Count("pk", filter=Q(action=CatalogueRowAction.ERROR)),
+        with_warnings=Count("pk", filter=warned),
+        may_alert=Count(
+            "pk", filter=Q(action=CatalogueRowAction.UPDATE, may_alert=True)
+        ),
+    )
+    for name, count in counts.items():
+        setattr(this, name, count)

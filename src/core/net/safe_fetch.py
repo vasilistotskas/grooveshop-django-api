@@ -27,7 +27,7 @@ download such a URL:
 Failures are typed for the retry rules of ``core.retry``: a refused URL, a
 4xx and an oversize body are permanent (:class:`FetchError`); a refused
 connection, a timeout, a 5xx, 408 and 429 are
-:class:`FetchTemporaryError` / :class:`FetchTimeoutError`, which are a
+:class:`FetchTemporaryError` (429 and 503 a :class:`FetchBusyError`) / :class:`FetchTimeoutError`, which are a
 ``ConnectionError`` / ``TimeoutError`` so ``TRANSIENT_ERRORS`` retries them.
 
 See ``docs/safe-fetch.md``.
@@ -66,16 +66,13 @@ CONNECT_TIMEOUT = 5.0
 READ_TIMEOUT = 15.0
 TOTAL_TIMEOUT = 30.0
 NAT64_WELL_KNOWN = ipaddress.IPv6Network("64:ff9b::/96")
-#: Forms that carry an IPv4 address in the low 32 bits and that
-#: ``ipaddress`` still calls global: the IPv4-compatible ``::/96`` (RFC 4291
-#: 2.5.5.1, deprecated) and the IPv4-translated ``::ffff:0:0:0/96`` (RFC
-#: 2765, obsoleted by RFC 7915). Nothing legitimate is served from either.
-#: The other embeddings (6to4 ``2002::/16``, Teredo ``2001::/32``, the
-#: local-use NAT64 ``64:ff9b:1::/48``) are already not ``is_global``.
-OBSOLETE_EMBEDDINGS = (
-    ipaddress.IPv6Network("::/96"),
-    ipaddress.IPv6Network("::ffff:0:0:0/96"),
-)
+#: All that IANA has given out as global unicast
+#: (https://www.iana.org/assignments/ipv6-address-space). ``ipaddress`` calls
+#: more global: the IPv4-compatible ``::/96``, the IPv4-translated
+#: ``::ffff:0:0:0/96``, the old site-local ``fec0::/10`` and the segment
+#: identifiers ``5f00::/16`` (RFC 9602), all of which can lead inside. What
+#: embeds an IPv4 address within it (6to4, Teredo) is not ``is_global``.
+GLOBAL_UNICAST = ipaddress.IPv6Network("2000::/3")
 CHUNK_BYTES = 64 * 1024
 #: What stays as written in a request target: the reserved characters of
 #: RFC 3986 and ``%`` (an escape already there). Anything else, such as a
@@ -92,8 +89,15 @@ REDIRECT_STATUSES = frozenset(
 )
 
 
+#: The answers that ask who calls to come less often.
+BUSY = frozenset({HTTPStatus.TOO_MANY_REQUESTS, HTTPStatus.SERVICE_UNAVAILABLE})
+
+
 class FetchError(Exception):
     """The URL cannot be fetched and asking again will not change that."""
+
+    #: The bytes of the body that came before it failed.
+    received = 0
 
 
 class UnsafeUrlError(FetchError):
@@ -118,6 +122,10 @@ class FetchStatusError(FetchError):
 
 class FetchTemporaryError(FetchError, ConnectionError):
     """The server could not be reached or asked for another attempt."""
+
+
+class FetchBusyError(FetchTemporaryError):
+    """The server asked for fewer requests (429), or for a pause (503)."""
 
 
 class FetchTimeoutError(FetchError, TimeoutError):
@@ -152,7 +160,7 @@ def is_public_address(address: str) -> bool:
             return is_public_address(
                 str(ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF))
             )
-        if any(ip in network for network in OBSOLETE_EMBEDDINGS):
+        if ip not in GLOBAL_UNICAST:
             return False
     return ip.is_global and not ip.is_multicast
 
@@ -169,7 +177,12 @@ def safe_fetch(url: str, *, max_bytes: int) -> FetchedResponse:
     for _hop in range(MAX_REDIRECTS + 1):
         response, final_url = _request(current, deadline, max_bytes)
         if isinstance(response, str):
-            current = urljoin(final_url, response)
+            try:
+                current = urljoin(final_url, response)
+            except ValueError as exc:
+                raise UnsafeUrlError(
+                    f"Not a valid redirect: {response!r}"
+                ) from exc
             continue
         return response
     raise TooManyRedirectsError(
@@ -206,6 +219,12 @@ def _request(
             last_error = exc
     assert last_error is not None
     raise last_error
+
+
+def check_url(url: str) -> None:
+    """Refuse a URL that :func:`safe_fetch` would refuse for what is written
+    in it, without a lookup. Raises :class:`UnsafeUrlError`."""
+    _validate_url(url)
 
 
 def _validate_url(url: str) -> tuple[SplitResult, str]:
@@ -332,11 +351,19 @@ def _get(
     if parts.port is not None:
         host_header = f"{host_header}:{port}"
     watchdog = _Watchdog()
+    body = bytearray()
+    response: urllib3.BaseHTTPResponse | None = None
+
+    def received() -> int:
+        """What came, with a last piece that was cut off and never given."""
+        return max(len(body), response.tell() if response else 0)
+
     try:
         conn.connect()
         sock = conn.sock
         assert sock is not None
-        sock.settimeout(min(READ_TIMEOUT, _remaining(deadline)))
+        # On the connection: a request sets its timeout on the socket again.
+        conn.timeout = min(READ_TIMEOUT, _remaining(deadline))
         watchdog.start(sock, _remaining(deadline))
         conn.request(
             "GET",
@@ -353,18 +380,21 @@ def _get(
             raise ResponseTooLargeError(
                 f"{hostname} declared a length too long to be a number"
             ) from exc
-        result = _read(response, parts, deadline, max_bytes)
+        result = _read(response, parts, deadline, max_bytes, body)
         if watchdog.fired:
             raise FetchTimeoutError(f"{hostname} took over {TOTAL_TIMEOUT}s")
         return result
-    except FetchError:
+    except FetchError as exc:
+        exc.received = received()
         raise
     except (OSError, HTTPException, HTTPError) as exc:
-        if watchdog.fired or time.monotonic() >= deadline:
-            raise FetchTimeoutError(
-                f"{hostname} took over {TOTAL_TIMEOUT}s"
-            ) from exc
-        raise _classify(exc, hostname) from exc
+        failed = (
+            FetchTimeoutError(f"{hostname} took over {TOTAL_TIMEOUT}s")
+            if watchdog.fired or time.monotonic() >= deadline
+            else _classify(exc, hostname)
+        )
+        failed.received = received()
+        raise failed from exc
     finally:
         watchdog.cancel()
         conn.close()
@@ -402,7 +432,9 @@ def _read(
     parts: SplitResult,
     deadline: float,
     max_bytes: int,
+    body: bytearray,
 ) -> FetchedResponse | str:
+    """The answer, its content put in *body* as it comes."""
     url = parts.geturl()
     status = response.status
     if status in REDIRECT_STATUSES:
@@ -413,11 +445,11 @@ def _read(
     if not HTTPStatus.OK <= status < HTTPStatus.MULTIPLE_CHOICES:
         if is_permanent_http_status(status):
             raise FetchStatusError(status, url)
-        raise FetchTemporaryError(f"{url} answered {status}")
+        failed = FetchBusyError if status in BUSY else FetchTemporaryError
+        raise failed(f"{url} answered {status}")
     declared = parse_size(response.headers.get("Content-Length", ""))
     if declared is not None and declared > max_bytes:
         raise ResponseTooLargeError(f"{url} is {declared} bytes")
-    body = bytearray()
     for chunk in response.stream(CHUNK_BYTES, decode_content=True):
         body += chunk
         if len(body) > max_bytes:

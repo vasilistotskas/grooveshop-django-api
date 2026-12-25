@@ -9,6 +9,7 @@ connection goes to the checked IP and not to the name.
 
 from __future__ import annotations
 
+import logging
 import socket
 import ssl
 import threading
@@ -26,6 +27,7 @@ from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 
 from core.net import safe_fetch as module
 from core.net.safe_fetch import (
+    FetchBusyError,
     FetchError,
     FetchStatusError,
     FetchTemporaryError,
@@ -57,6 +59,7 @@ class _Handler(BaseHTTPRequestHandler):
             "/redirect-metadata": (301, "http://169.254.169.254/x"),
             "/redirect-userinfo": (302, "http://u:p@example.org/"),
             "/redirect-ftp": (302, "ftp://example.org/x"),
+            "/redirect-broken": (302, "http://[::1"),
             "/loop": (302, "/loop"),
         }
         if self.path in redirects:
@@ -86,6 +89,18 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             self.wfile.write(b"x" * 5_000)
+        elif self.path == "/cut-off":
+            # Says more than it sends.
+            self.send_response(200)
+            self.send_header("Content-Length", "900")
+            self.send_header("Connection", "close")
+            self.end_headers()
+            self.wfile.write(b"x" * 600)
+        elif self.path.startswith("/odd-headers"):
+            self._send(200, b"ok", {"Content-Type": "multipart/mixed"})
+        elif self.path == "/slow":
+            time.sleep(0.6)
+            self._send(200, b"image-bytes")
         elif self.path == "/trickle-body":
             # No Content-Length: a cut-off body would look complete.
             self.send_response(200)
@@ -99,6 +114,8 @@ class _Handler(BaseHTTPRequestHandler):
             self._send(404, b"nope")
         elif self.path == "/down":
             self._send(503, b"later")
+        elif self.path == "/broken":
+            self._send(500, b"oops")
         elif self.path == "/limited":
             self._send(429, b"slow down")
         else:
@@ -213,6 +230,9 @@ BLOCKED_ADDRESSES = [
     "::a00:1",
     "::7f00:1",
     "::ffff:0:a00:1",
+    # site-local, and segment identifiers (RFC 9602)
+    "fec0::1",
+    "5f00::1",
     # local-use NAT64, 6to4 and Teredo
     "64:ff9b:1::a00:1",
     "2002:a9fe:a9fe::1",
@@ -365,6 +385,7 @@ def test_a_redirect_is_followed_and_rechecked(server, dns, connections):
         "/redirect-metadata",
         "/redirect-userinfo",
         "/redirect-ftp",
+        "/redirect-broken",
     ],
 )
 def test_a_redirect_to_a_refused_target_is_refused(
@@ -442,6 +463,59 @@ def test_a_5xx_and_a_429_are_retryable(path, server, dns, connections):
         safe_fetch(f"http://{HOST}{path}", max_bytes=MAX_BYTES)
 
     assert isinstance(caught.value, ConnectionError)
+    assert isinstance(caught.value, FetchBusyError)
+
+
+def test_another_5xx_asks_for_no_pause(server, dns, connections):
+    with pytest.raises(FetchTemporaryError) as caught:
+        safe_fetch(f"http://{HOST}/broken", max_bytes=MAX_BYTES)
+
+    assert not isinstance(caught.value, FetchBusyError)
+
+
+@pytest.mark.parametrize(
+    ("path", "received"),
+    [("/streamed-big", 5_000), ("/declared-big", 0), ("/missing", 0)],
+)
+def test_a_failure_says_how_much_came(path, received, server, dns, connections):
+    with pytest.raises(FetchError) as caught:
+        safe_fetch(f"http://{HOST}{path}", max_bytes=MAX_BYTES)
+
+    assert caught.value.received == received
+
+
+def test_a_last_piece_that_was_cut_off_is_counted(server, dns, connections):
+    with pytest.raises(FetchTemporaryError) as caught:
+        safe_fetch(f"http://{HOST}/cut-off", max_bytes=MAX_BYTES)
+
+    assert caught.value.received == 600
+
+
+def test_no_address_in_a_log(server, dns, connections, caplog):
+    """urllib3 warns of headers it cannot parse, with the whole address."""
+    with caplog.at_level(logging.DEBUG):
+        safe_fetch(
+            f"http://{HOST}/odd-headers?token=hunter2", max_bytes=MAX_BYTES
+        )
+
+    assert "hunter2" not in caplog.text
+
+
+def test_a_body_that_was_cut_off_is_counted(server, dns, connections):
+    total, read = _fast_limits()
+
+    with total, read, pytest.raises(FetchTimeoutError) as caught:
+        safe_fetch(f"http://{HOST}/trickle-body", max_bytes=10_000)
+
+    assert 1 <= caught.value.received < 200
+
+
+def test_an_answer_may_take_longer_than_a_connection(server, dns, connections):
+    """The read has its own limit, once the request is sent too."""
+    with patch.object(module, "CONNECT_TIMEOUT", 0.2):
+        result = safe_fetch(f"http://{HOST}/slow", max_bytes=MAX_BYTES)
+
+    assert result.content == b"image-bytes"
 
 
 def test_a_refused_connection_is_retryable(dns):

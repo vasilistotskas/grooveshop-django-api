@@ -189,6 +189,10 @@ msgid "%(count)d more were sold than there were before the import, so the stock 
 msgstr "Πουλήθηκαν %(count)d περισσότερα από όσα υπήρχαν πριν από την εισαγωγή, οπότε το απόθεμα γίνεται 0."
 
 #, python-format
+msgid "%(count)d new pictures have no text (image_alt). It is what a screen reader reads."
+msgstr "%(count)d νέες εικόνες δεν έχουν κείμενο (image_alt). Αυτό διαβάζουν τα προγράμματα ανάγνωσης οθόνης."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
@@ -477,6 +481,12 @@ msgstr[0] "%(counter)s εγγραφή απόδοσης για την ημερο�
 msgstr[1] "%(counter)s εγγραφές απόδοσης για την ημερομηνία πληρωμής αντικαταβολής %(date)s δεν μπόρεσαν να συνδεθούν με παραγγελία:"
 
 #, python-format
+msgid "%(counter)s picture is fetched after the products."
+msgid_plural "%(counter)s pictures are fetched after the products."
+msgstr[0] "Μετά τα προϊόντα θα έρθει %(counter)s εικόνα."
+msgstr[1] "Μετά τα προϊόντα θα έρθουν %(counter)s εικόνες."
+
+#, python-format
 msgid "%(counter)s product drops in price or is back in stock: customers who asked to hear of it get an email."
 msgid_plural "%(counter)s products drop in price or are back in stock: customers who asked to hear of it get an email."
 msgstr[0] "%(counter)s προϊόν πέφτει σε τιμή ή είναι ξανά διαθέσιμο: οι πελάτες που ζήτησαν να το μάθουν παίρνουν email."
@@ -552,6 +562,10 @@ msgstr "%(document)s (μη δημοσιευμένο)"
 #, python-format
 msgid "%(document)s (scheduled)"
 msgstr "%(document)s (προγραμματισμένο)"
+
+#, python-format
+msgid "%(done)s of %(total)s pictures"
+msgstr "%(done)s από %(total)s εικόνες"
 
 #, python-format
 msgid "%(done)s of %(total)s products"
@@ -2093,6 +2107,9 @@ msgstr "Προσθήκη πληροφοριών παρακολούθησης σ�
 msgid "Add tracking information to an order"
 msgstr "Προσθήκη πληροφοριών παρακολούθησης σε παραγγελία"
 
+msgid "Added"
+msgstr "Προστέθηκε"
+
 msgid "Additional Data"
 msgstr "Επιπλέον δεδομένα"
 
@@ -2339,6 +2356,9 @@ msgstr "Εναλλακτικό κείμενο"
 
 msgid "Alt text"
 msgstr "Εναλλακτικό κείμενο"
+
+msgid "Alt text from before"
+msgstr "Εναλλακτικό κείμενο από πριν"
 
 msgid "Alt text is an object of language to text."
 msgstr "Το εναλλακτικό κείμενο είναι αντικείμενο με γλώσσα και κείμενο."
@@ -2736,6 +2756,10 @@ msgstr "Στο locker"
 #, python-format
 msgid "At most %(count)s files."
 msgstr "Έως %(count)s αρχεία."
+
+#, python-format
+msgid "At most %(limit)d new pictures fit in a row."
+msgstr "Μια γραμμή χωράει έως %(limit)d νέες εικόνες."
 
 #, python-format
 msgid "At most %(limit)s blocks fit here."
@@ -4153,8 +4177,8 @@ msgstr "Μεταβολή ποσότητας (θετική για αύξηση, �
 msgid "Change my password"
 msgstr "Αλλαγή του κωδικού μου"
 
-msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations and tags. First you see what the file would do. Nothing changes until you apply it."
-msgstr "Αλλάξτε τα προϊόντα που έχετε και δημιουργήστε νέα: τιμές, απόθεμα, κείμενα, κωδικούς, κατηγορίες, μάρκες, χαρακτηριστικά, παραλλαγές και ετικέτες. Πρώτα βλέπετε τι θα έκανε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
+msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
+msgstr "Αλλάξτε τα προϊόντα που έχετε και δημιουργήστε νέα: τιμές, απόθεμα, κείμενα, κωδικούς, κατηγορίες, μάρκες, χαρακτηριστικά, παραλλαγές, ετικέτες και εικόνες. Πρώτα βλέπετε τι θα έκανε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
 
 msgid "Change the username for a specific user."
 msgstr "Αλλαγή του ονόματος χρήστη για συγκεκριμένο χρήστη."
@@ -5901,6 +5925,9 @@ msgstr "Λήψη όσων δεν εφαρμόστηκαν"
 msgid "Download your export"
 msgstr "Λήψη του export σας"
 
+msgid "Downloaded for the pictures (bytes)"
+msgstr "Λήψεις για τις εικόνες (bytes)"
+
 msgid "Draft"
 msgstr "Πρόχειρο"
 
@@ -6750,6 +6777,9 @@ msgstr "Τροφοδοτεί τον βρόχο εκμάθησης. Μη στέλ
 
 msgid "Fees"
 msgstr "Χρεώσεις"
+
+msgid "Fetch the pictures again"
+msgstr "Να έρθουν ξανά οι εικόνες"
 
 msgid "Fetched at"
 msgstr "Λήφθηκε στις"
@@ -9931,6 +9961,12 @@ msgstr "Η πληρωμή της δεν έχει καταγραφεί ως ει�
 msgid "Its payment is received."
 msgstr "Η πληρωμή της έχει ληφθεί."
 
+msgid "Its row could not be applied."
+msgstr "Η γραμμή της δεν μπόρεσε να εφαρμοστεί."
+
+msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
+msgstr "Ο ιστότοπός της δεν απαντά, ή ζητά λιγότερα αιτήματα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
+
 msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 msgstr "Μετρούν και οι υποκατηγορίες της. Μην επιλέξετε κατηγορία που φανερώνει την υγεία κάποιου, τη σεξουαλική ζωή ή τον γενετήσιο προσανατολισμό του, τη θρησκεία ή τις πεποιθήσεις του, τα πολιτικά του φρονήματα, τη φυλετική ή εθνοτική καταγωγή του, τη συμμετοχή του σε συνδικάτο ή γενετικά και βιομετρικά του δεδομένα: χρειάζεται η ρητή συγκατάθεσή του."
 
@@ -11930,10 +11966,6 @@ msgstr "Δεν αφορά δήλωση υπαναχώρησης"
 msgid "Not found."
 msgstr "Δεν βρέθηκε."
 
-#, python-format
-msgid "Not imported yet: %(columns)s."
-msgstr "Δεν εισάγονται ακόμη: %(columns)s."
-
 msgid "Not in Use"
 msgstr "Δεν χρησιμοποιείται"
 
@@ -12242,8 +12274,15 @@ msgstr "Μία εγγραφή ανά προσφορά που αφαίρεσε χ
 msgid "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 msgstr "Ένα αίτημα voucher που ήταν σε αναμονή στέλνεται στην ACS. Τα υπόλοιπα ακολουθούν μόλις η ACS το απαντήσει."
 
+#, python-format
+msgid "One import downloads at most %(limit)d MB of pictures. Import the rest with another file."
+msgstr "Μια εισαγωγή κατεβάζει έως %(limit)d MB εικόνων. Κάντε εισαγωγή των υπόλοιπων με άλλο αρχείο."
+
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "Ένα από τα αρχεία δεν είναι πλέον διαθέσιμο. Επισυνάψτε το ξανά."
+
+msgid "One of the pictures has no address."
+msgstr "Μία από τις εικόνες δεν έχει διεύθυνση."
 
 msgid "One per line: the old address, a space, the new one. Nothing is saved while any line is wrong."
 msgstr "Μία ανά γραμμή: η παλιά διεύθυνση, ένα κενό, η νέα. Τίποτα δεν αποθηκεύεται όσο υπάρχει λανθασμένη γραμμή."
@@ -13037,6 +13076,9 @@ msgstr "Αλλιώς μια γραμμή που γράφει κάτι που δ�
 msgid "Otherwise new products and categories stay hidden until you show them."
 msgstr "Αλλιώς τα νέα προϊόντα και οι νέες κατηγορίες μένουν κρυφά μέχρι να τα εμφανίσετε."
 
+msgid "Otherwise the pictures of the file are added to those a product has. The old ones go only after all the new ones of the product are stored."
+msgstr "Αλλιώς οι εικόνες του αρχείου προστίθενται σε όσες έχει ένα προϊόν. Οι παλιές φεύγουν μόνο αφού αποθηκευτούν όλες οι νέες του προϊόντος."
+
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Δικό μας αχρησιμοποίητο voucher που η ACS δεν διέγραψε"
 
@@ -13753,8 +13795,47 @@ msgstr "PickupList_No που επιστρέφεται από το ACS_Issue_Pick
 msgid "Picture"
 msgstr "Εικόνα"
 
+#, python-format
+msgid "Picture %(place)d: %(why)s"
+msgstr "Εικόνα %(place)d: %(why)s"
+
+#, python-format
+msgid "Picture %(place)s"
+msgstr "Εικόνα %(place)s"
+
 msgid "Picture file"
 msgstr "Αρχείο εικόνας"
+
+msgid "Picture of a catalogue import"
+msgstr "Εικόνα εισαγωγής καταλόγου"
+
+msgid "Pictures"
+msgstr "Εικόνες"
+
+msgid "Pictures added"
+msgstr "Εικόνες που προστέθηκαν"
+
+#, python-format
+msgid "Pictures are fetched from: %(sites)s."
+msgstr "Οι εικόνες θα έρθουν από: %(sites)s."
+
+msgid "Pictures are named by their web addresses in the column images, with | between them. The first is the main one."
+msgstr "Οι εικόνες γράφονται με τις διευθύνσεις τους στη στήλη images, με | ανάμεσά τους. Η πρώτη είναι η κύρια."
+
+msgid "Pictures at the check"
+msgstr "Εικόνες στον έλεγχο"
+
+msgid "Pictures from before"
+msgstr "Εικόνες από πριν"
+
+msgid "Pictures of a catalogue import"
+msgstr "Εικόνες εισαγωγής καταλόγου"
+
+msgid "Pictures that failed"
+msgstr "Εικόνες που απέτυχαν"
+
+msgid "Pictures to do"
+msgstr "Εικόνες που μένουν"
 
 msgid "Pinterest URL"
 msgstr "URL Pinterest"
@@ -15529,6 +15610,9 @@ msgstr "Αναδιάταξη κατηγοριών"
 msgid "Reorder the items from a past order"
 msgstr "Επανάληψη παραγγελίας των ειδών από προηγούμενη παραγγελία"
 
+msgid "Replace the pictures of a product"
+msgstr "Αντικατάσταση των εικόνων ενός προϊόντος"
+
 msgid "Replace with a portal voucher"
 msgstr "Αντικατάσταση με voucher της πύλης"
 
@@ -17159,6 +17243,9 @@ msgstr "Από %(since)s, επειδή η ACS παρουσιάζει πρόβλ�
 msgid "Single Use (1)"
 msgstr "Μία χρήση (1)"
 
+msgid "Site"
+msgstr "Ιστότοπος"
+
 msgid "Site settings"
 msgstr "Ρυθμίσεις ιστότοπου"
 
@@ -17167,6 +17254,9 @@ msgstr "Sitemap & SEO"
 
 msgid "Sites"
 msgstr "Sites"
+
+msgid "Sites that do not answer"
+msgstr "Ιστότοποι που δεν απαντούν"
 
 msgid "Six"
 msgstr "Έξι"
@@ -17300,6 +17390,9 @@ msgstr "Ορισμένες σελίδες του καταστήματος δεί
 msgid "Some of what these figures need is not recorded: goods sold without a cost price, or card payments whose fee the provider has not reported. They are left out, never counted as free, so the profit shown is higher than the real one until both coverage figures are complete."
 msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά δεν έχουν καταχωριστεί: προϊόντα που πουλήθηκαν χωρίς τιμή κόστους ή πληρωμές με κάρτα των οποίων ο πάροχος δεν έχει αναφέρει προμήθεια. Παραλείπονται, δεν θεωρούνται ποτέ δωρεάν, οπότε το κέρδος που εμφανίζεται είναι μεγαλύτερο από το πραγματικό μέχρι να συμπληρωθούν και τα δύο μεγέθη κάλυψης."
 
+msgid "Some pictures did not come. The reason is beside each product."
+msgstr "Κάποιες εικόνες δεν ήρθαν. Ο λόγος είναι δίπλα σε κάθε προϊόν."
+
 msgid "Some rows have errors. Correct them, or choose to skip them."
 msgstr "Κάποιες γραμμές έχουν σφάλματα. Διορθώστε τες ή επιλέξτε να παραλειφθούν."
 
@@ -17315,6 +17408,9 @@ msgstr "Κάποιος ζήτησε επαναφορά του κωδικού π�
 
 msgid "Someone changed it after the import."
 msgstr "Κάποιος το άλλαξε μετά την εισαγωγή."
+
+msgid "Someone changed the pictures of this product after the check. What they did stays."
+msgstr "Κάποιος άλλαξε τις εικόνες αυτού του προϊόντος μετά τον έλεγχο. Ό,τι έκανε μένει."
 
 msgid "Someone changed this after the check, so it was left as it is."
 msgstr "Κάποιος το άλλαξε μετά τον έλεγχο, οπότε έμεινε όπως είναι."
@@ -17349,6 +17445,9 @@ msgstr "Κάτι πήγε στραβά και η αναίρεση σταμάτη
 
 msgid "Something went wrong while the file was written."
 msgstr "Κάτι πήγε στραβά την ώρα που γραφόταν το αρχείο."
+
+msgid "Something went wrong with this picture."
+msgstr "Κάτι πήγε στραβά με αυτή την εικόνα."
 
 msgid "Something went wrong with this product."
 msgstr "Κάτι πήγε στραβά με αυτό το προϊόν."
@@ -18554,6 +18653,13 @@ msgstr "Η επιβεβαίωση της υπαναχώρησης που απα�
 msgid "The address a guest agreed to be reminded at."
 msgstr "Η διεύθυνση στην οποία ο επισκέπτης συμφώνησε να λάβει υπενθύμιση."
 
+#, python-format
+msgid "The address answered %(status)d."
+msgstr "Η διεύθυνση απάντησε %(status)d."
+
+msgid "The address did not answer. Try again later."
+msgstr "Η διεύθυνση δεν απάντησε. Δοκιμάστε ξανά αργότερα."
+
 msgid "The address has a '%' that is not part of a valid code."
 msgstr "Η διεύθυνση έχει ένα «%» που δεν ανήκει σε έγκυρο κωδικό."
 
@@ -18564,8 +18670,14 @@ msgstr "Η διεύθυνση είναι μπλοκαρισμένη: προηγ�
 msgid "The address is longer than %(limit)d characters."
 msgstr "Η διεύθυνση ξεπερνά τους %(limit)d χαρακτήρες."
 
+msgid "The address leads from one to another without an end."
+msgstr "Η διεύθυνση οδηγεί από τη μία στην άλλη χωρίς τέλος."
+
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "Η διεύθυνση που δόθηκε στη φόρμα newsletter. Είναι ο παραλήπτης μιας εγγραφής επισκέπτη· η εγγραφή ενός λογαριασμού αποστέλλεται στη διεύθυνση του λογαριασμού."
+
+msgid "The address took too long to answer."
+msgstr "Η διεύθυνση άργησε πολύ να απαντήσει."
 
 msgid "The addresses of the pictures, with | between them, main first."
 msgstr "Οι διευθύνσεις των εικόνων, με | ανάμεσά τους, πρώτη η κύρια."
@@ -19066,6 +19178,10 @@ msgid "The file has more than %(limit)d columns."
 msgstr "Το αρχείο έχει περισσότερες από %(limit)d στήλες."
 
 #, python-format
+msgid "The file has more than %(limit)d new pictures. Import it in parts."
+msgstr "Το αρχείο έχει πάνω από %(limit)d νέες εικόνες. Κάντε την εισαγωγή του σε μέρη."
+
+#, python-format
 msgid "The file has more than %(limit)d products. Upload it in parts."
 msgstr "Το αρχείο έχει περισσότερα από %(limit)d προϊόντα. Ανεβάστε το σε μέρη."
 
@@ -19073,7 +19189,7 @@ msgstr "Το αρχείο έχει περισσότερα από %(limit)d πρ�
 msgid "The file has more than one sheet. Only the first is read: %(name)s."
 msgstr "Το αρχείο έχει περισσότερα από ένα φύλλα. Διαβάζεται μόνο το πρώτο: %(name)s."
 
-msgid "The file has no column that can be imported yet."
+msgid "The file has no column that can be imported."
 msgstr "Το αρχείο δεν έχει καμία στήλη που να εισάγεται."
 
 msgid "The file has no products."
@@ -19091,6 +19207,10 @@ msgstr "Το αρχείο διαβάζεται: %(done)s γραμμές μέχρ
 
 msgid "The file is empty."
 msgstr "Το αρχείο είναι κενό."
+
+#, python-format
+msgid "The file is larger than %(limit)d MB."
+msgstr "Το αρχείο είναι μεγαλύτερο από %(limit)d MB."
 
 #, python-format
 msgid "The file is larger than %(limit)s MB."
@@ -19301,6 +19421,12 @@ msgstr "Η εικόνα έχει περισσότερα από %(limit)s megapix
 
 msgid "The image has too many pixels to be resized."
 msgstr "Η εικόνα έχει υπερβολικά πολλά pixel για να αλλάξει μέγεθος."
+
+msgid "The image is saved in too many steps. Save it again as a simple JPEG."
+msgstr "Η εικόνα είναι αποθηκευμένη σε υπερβολικά πολλά βήματα. Αποθηκεύστε την ξανά ως απλό JPEG."
+
+msgid "The import is still ending. Try again in a moment."
+msgstr "Η εισαγωγή ακόμη τελειώνει. Δοκιμάστε ξανά σε λίγο."
 
 msgid "The import was stopped. What was applied before stays."
 msgstr "Η εισαγωγή διακόπηκε. Ό,τι εφαρμόστηκε πριν, μένει."
@@ -19550,6 +19676,9 @@ msgstr "Το αντικείμενο που θα πάρει την ετικέτα
 msgid "The official European Union notice of the legal guarantee is attached to this email."
 msgstr "Η επίσημη ανακοίνωση της Ευρωπαϊκής Ένωσης για τη νόμιμη εγγύηση επισυνάπτεται σε αυτό το email."
 
+msgid "The old pictures of a product go once all its new ones are stored."
+msgstr "Οι παλιές εικόνες ενός προϊόντος φεύγουν μόλις αποθηκευτούν όλες οι νέες του."
+
 #, python-format
 msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
 msgstr "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς %(number)s και τη διεύθυνση email αυτής της επιβεβαίωσης."
@@ -19748,6 +19877,9 @@ msgstr "Το άτομο αρνήθηκε τα email marketing εκεί όπου 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."
 
+msgid "The picture is too large to be worked on."
+msgstr "Η εικόνα είναι πολύ μεγάλη για επεξεργασία."
+
 #, python-format
 msgid "The picture of block %(position)d is gone from the store's files. Upload it again."
 msgstr "Η εικόνα του τμήματος %(position)d δεν υπάρχει πια στα αρχεία του καταστήματος. Ανεβάστε την ξανά."
@@ -19870,6 +20002,9 @@ msgstr "Το προϊόν διαγράφηκε μετά τον έλεγχο."
 msgid "The product was deleted after the import."
 msgstr "Το προϊόν διαγράφηκε μετά την εισαγωγή."
 
+msgid "The product was deleted."
+msgstr "Το προϊόν διαγράφηκε."
+
 msgid "The product was returned or not delivered"
 msgstr "Το προϊόν επιστράφηκε / δεν παραδόθηκε"
 
@@ -19919,6 +20054,9 @@ msgstr "Τα προϊόντα μετά τις προσφορές, συν τα μ
 
 msgid "The products and quantities in your cart, when you were last at the checkout and which reminder was last sent to you. If you shop without an account, also your email address, the language of the page and the proof of your consent: the sentence you agreed to, the date and time, your IP address and the identification of your browser (user agent)."
 msgstr "Τα προϊόντα και οι ποσότητες του καλαθιού σας, πότε ήσασταν τελευταία φορά στην ολοκλήρωση αγοράς και ποια υπενθύμιση σας στάλθηκε τελευταία. Αν αγοράζετε χωρίς λογαριασμό, επίσης η διεύθυνση email σας, η γλώσσα της σελίδας και η απόδειξη της συγκατάθεσής σας: η πρόταση με την οποία συμφωνήσατε, η ημερομηνία και η ώρα, η διεύθυνση IP σας και η ταυτότητα του προγράμματος περιήγησής σας (user agent)."
+
+msgid "The products are done, and now their pictures come. You can leave this page. One store fetches pictures at a time, so it can wait for its turn."
+msgstr "Τα προϊόντα είναι έτοιμα και τώρα έρχονται οι εικόνες τους. Μπορείτε να φύγετε από αυτή τη σελίδα. Ένα κατάστημα τη φορά φέρνει εικόνες, οπότε ίσως περιμένει τη σειρά του."
 
 #, python-format
 msgid "The products of \"%(name)s\" are in different groups now: %(groups)s. Write the number of the one they should share in each of these rows."
@@ -20108,6 +20246,9 @@ msgstr "Η γραμμή δεν έχει ούτε SKU ούτε εξωτερική
 
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "Η εκτέλεση καταγράφεται ως αποτυχία. Διορθώστε το στοιχείο και ελέγξτε την επόμενη προγραμματισμένη εκτέλεση."
+
+msgid "The same address is there twice."
+msgstr "Η ίδια διεύθυνση υπάρχει δύο φορές."
 
 #, python-format
 msgid "The same file was applied already, as %(import)s."
@@ -20553,6 +20694,12 @@ msgstr "Υπήρχε ήδη"
 msgid "There are more ids than a list may name."
 msgstr "Υπάρχουν περισσότερα αναγνωριστικά από όσα επιτρέπει μια λίστα."
 
+msgid "There are more texts than pictures. Keep the column images beside this one."
+msgstr "Τα κείμενα είναι περισσότερα από τις εικόνες. Κρατήστε τη στήλη images δίπλα σε αυτήν."
+
+msgid "There are no pictures to try again."
+msgstr "Δεν υπάρχουν εικόνες για νέα δοκιμή."
+
 msgid "There are no products to export."
 msgstr "Δεν υπάρχουν προϊόντα για εξαγωγή."
 
@@ -20567,6 +20714,12 @@ msgstr "Δεν υπάρχει ακόμη αυτοματοποιημένο καν
 
 msgid "There is no pending refund of this order to retry."
 msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επιστροφή προς επανάληψη."
+
+msgid "There is no picture at this address."
+msgstr "Δεν υπάρχει εικόνα σε αυτή τη διεύθυνση."
+
+msgid "There is no room for more pictures now. Try the missing pictures again later."
+msgstr "Δεν υπάρχει χώρος για άλλες εικόνες τώρα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
 
 msgid "There is no store here."
 msgstr "Δεν υπάρχει κατάστημα εδώ."
@@ -20663,6 +20816,9 @@ msgstr "Αυτήν την εβδομάδα"
 
 msgid "This action is temporarily unavailable. Try again shortly."
 msgstr "Η ενέργεια δεν είναι προσωρινά διαθέσιμη. Δοκιμάστε ξανά σε λίγο."
+
+msgid "This address cannot be opened."
+msgstr "Αυτή η διεύθυνση δεν μπορεί να ανοίξει."
 
 msgid "This address has unsubscribed from these emails, so the alert could not be delivered."
 msgstr "Αυτή η διεύθυνση έχει απεγγραφεί από αυτά τα email, επομένως η ειδοποίηση δεν μπορεί να παραδοθεί."
@@ -20823,6 +20979,9 @@ msgstr "Δεν είναι λίστα τμημάτων."
 
 msgid "This is not a number."
 msgstr "Δεν είναι αριθμός."
+
+msgid "This is not a web address."
+msgstr "Αυτό δεν είναι διεύθυνση ιστού."
 
 msgid "This is not an Excel (XLSX) or a CSV file."
 msgstr "Δεν είναι αρχείο Excel (XLSX) ή CSV."
@@ -21195,6 +21354,9 @@ msgstr "URL προφίλ TikTok. Πρέπει να χρησιμοποιεί http
 msgid "Timeline"
 msgstr "Χρονολόγιο"
 
+msgid "Times the site was busy"
+msgstr "Φορές που ο ιστότοπος ήταν απασχολημένος"
+
 msgid "Timestamp"
 msgstr "Ημερομηνία και ώρα"
 
@@ -21475,6 +21637,9 @@ msgstr "Δοκιμαστικό"
 msgid "Trials"
 msgstr "Δοκιμαστικά"
 
+msgid "Tries"
+msgstr "Προσπάθειες"
+
 msgid "Trigger"
 msgstr "Τρόπος ενεργοποίησης"
 
@@ -21516,6 +21681,9 @@ msgstr "Αληθές όταν η μέθοδος πληρωμής έχει επι
 
 msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
 msgstr "True όταν το κατάστημα έχει προεπιλεγμένο θέμα newsletter, ή το θέμα newsletter που ορίζει το ``topic``, δηλαδή όταν μια υποβολή της φόρμας newsletter μπορεί να εξυπηρετηθεί. Επιστρέφει επίσης το εμφανιζόμενο όνομα του θέματος στη γλώσσα του αιτήματος για τη φράση συγκατάθεσης, ή null όταν δεν είναι διαθέσιμο."
+
+msgid "Try the missing pictures again"
+msgstr "Δοκιμάστε ξανά τις εικόνες που λείπουν"
 
 msgid "Try using a different email address."
 msgstr "Δοκιμάστε μια διαφορετική διεύθυνση email."
@@ -22898,6 +23066,9 @@ msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυ
 msgid "When YouTube last answered about the video."
 msgstr "Πότε απάντησε τελευταία φορά το YouTube για το βίντεο."
 
+msgid "When a picture was changed at its address. Otherwise one that a product has from the same address is not fetched."
+msgstr "Όταν μια εικόνα άλλαξε στη διεύθυνσή της. Αλλιώς, όποια έχει ήδη το προϊόν από την ίδια διεύθυνση δεν έρχεται ξανά."
+
 msgid "When a text was last read that embeds the video."
 msgstr "Πότε διαβάστηκε τελευταία φορά κείμενο που ενσωματώνει το βίντεο."
 
@@ -23230,6 +23401,9 @@ msgstr "Γιατί δεν μπόρεσε να δημοσιευτεί: [{path, co
 
 msgid "Why it did not start"
 msgstr "Γιατί δεν ξεκίνησε"
+
+msgid "Why it failed"
+msgstr "Γιατί απέτυχε"
 
 msgid "Why it is paused"
 msgstr "Γιατί είναι σε παύση"
@@ -24758,6 +24932,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgstr[1] "%(count)d συνδρομητές διαβάζουν τη γλώσσα %(language)s και δεν υπάρχει θέμα και κείμενο σε αυτή."
 
 #, python-format
+#~ msgid "%(count)d subscriber reads %(language)s, and there is no subject and body in it: they get it in %(main)s."
+#~ msgid_plural "%(count)d subscribers read %(language)s, and there is no subject and body in it: they get it in %(main)s."
+#~ msgstr[0] "%(count)d συνδρομητής διαβάζει %(language)s και δεν υπάρχει θέμα και κείμενο σε αυτή τη γλώσσα: θα το λάβει στα %(main)s."
+#~ msgstr[1] "%(count)d συνδρομητές διαβάζουν %(language)s και δεν υπάρχει θέμα και κείμενο σε αυτή τη γλώσσα: θα το λάβουν στα %(main)s."
+
+#, python-format
 #~ msgid "%(count)d subscriptions were activated."
 #~ msgstr "%(count)d συνδρομές ενεργοποιήθηκαν."
 
@@ -24800,6 +24980,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "A document has more than one version."
 #~ msgstr "Ένα έγγραφο έχει περισσότερες από μία εκδόσεις."
+
+#~ msgid "A document was deleted."
+#~ msgstr "Ένα έγγραφο διαγράφηκε."
 
 #~ msgid "A draft was edited."
 #~ msgstr "Ένα προσχέδιο έχει επεξεργαστεί."
@@ -25821,6 +26004,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Oceania Countries"
 #~ msgstr "Χώρες Ωκεανίας"
 
+#~ msgid "Offers"
+#~ msgstr "Προσφορές"
+
 #~ msgid "Offers Preview"
 #~ msgstr "Προεπισκόπηση προσφορών"
 
@@ -26219,9 +26405,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Search Bar"
 #~ msgstr "Γραμμή αναζήτησης"
 
-#~ msgid "Search failed. Please try again later."
-#~ msgstr "Η αναζήτηση απέτυχε. Παρακαλούμε δοκιμάστε ξανά αργότερα."
-
 #~ msgid "Search multiple content types simultaneously using Meilisearch multi_search API with federation mode. Results are weighted and merged with products having weight 1.0 and blog posts having weight 0.7."
 #~ msgstr "Ταυτόχρονη αναζήτηση σε πολλαπλούς τύπους περιεχομένου με χρήση του API multi_search του Meilisearch σε λειτουργία ομοσπονδίας. Τα αποτελέσματα σταθμίζονται και συγχωνεύονται, με τα προϊόντα να έχουν βάρος 1.0 και τα άρθρα βάρος 0.7."
 
@@ -26465,6 +26648,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "The order's notes say why"
 #~ msgstr "Οι σημειώσεις της παραγγελίας γράφουν τον λόγο"
 
+#, python-format
+#~ msgid "The pictures of one import are together at most %(limit)d MB."
+#~ msgstr "Οι εικόνες μιας εισαγωγής είναι όλες μαζί έως %(limit)d MB."
+
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "Η προηγούμενη πληρωμή δεν μπόρεσε να κλείσει."
 
@@ -26503,6 +26690,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "There is no saved subject and body in this language."
 #~ msgstr "Δεν υπάρχει αποθηκευμένο θέμα και κείμενο σε αυτή τη γλώσσα."
+
+#, python-format
+#~ msgid "There is no subject and body in %(language)s, the store's main language."
+#~ msgstr "Δεν υπάρχει θέμα και κείμενο στη γλώσσα %(language)s, την κύρια γλώσσα του καταστήματος."
 
 #, python-format
 #~ msgid "These keys are reserved and cannot be sent: %(keys)s"

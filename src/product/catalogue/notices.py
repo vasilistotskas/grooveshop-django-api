@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import timedelta
 from typing import Any
 
@@ -13,10 +14,13 @@ from django.utils.translation import gettext_lazy as _
 from product.catalogue import checking, reading
 from product.catalogue.files import STORE_ID, STORE_NAME
 from product.catalogue.reading import FileRefused, Table
+from product.enum.catalogue import CataloguePictureState, CatalogueRowAction
 from product.models.catalogue_import import CatalogueImport
 
 #: The same file applied since is worth a word.
 SAME_FILE_WITHIN = timedelta(days=7)
+#: How many of the sites that pictures come from a page names.
+SITES_SHOWN = 10
 
 
 def other_store(table: Table) -> str | None:
@@ -37,7 +41,7 @@ def refuse_useless(table: Table) -> None:
             )
         )
     if not keys.intersection(checking.CHANGING):
-        raise FileRefused(_("The file has no column that can be imported yet."))
+        raise FileRefused(_("The file has no column that can be imported."))
 
 
 def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
@@ -86,14 +90,6 @@ def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
                 )
             )
         )
-    later = [key for key in present if key in reading.KEYS - checking.READ]
-    if later:
-        found.append(
-            notice(
-                gettext("Not imported yet: %(columns)s.")
-                % {"columns": ", ".join(later)}
-            )
-        )
     unknown = [key for key in present if key not in reading.KEYS]
     if unknown:
         found.append(
@@ -103,3 +99,23 @@ def notices_of(this: CatalogueImport, table: Table) -> list[dict[str, Any]]:
             )
         )
     return found
+
+
+def notices_of_pictures(this: CatalogueImport) -> list[dict[str, Any]]:
+    """Count the pictures to store, and say from where they are fetched."""
+    addresses = this.pictures.filter(
+        state=CataloguePictureState.WAITING, image_id=None
+    ).exclude(row__action=CatalogueRowAction.ERROR)
+    sites = Counter(
+        addresses.exclude(site="").values_list("site", flat=True).iterator()
+    )
+    this.pictures_total = addresses.count()
+    if not sites:
+        return []
+    shown = ", ".join(
+        f"{site} ({count})" for site, count in sites.most_common(SITES_SHOWN)
+    )
+    text = gettext("Pictures are fetched from: %(sites)s.") % {
+        "sites": f"{shown}, …" if len(sites) > SITES_SHOWN else shown
+    }
+    return [{"text": text, "serious": False}]

@@ -224,14 +224,6 @@ class ModelSerializer(Serializer[_MT]):
     serializer_choice_field: ClassVar[type[Field]]
     url_field_name: ClassVar[str | None]
 
-    class Meta:
-        model: ClassVar[type[_MT]]  # type: ignore[valid-type]
-        fields: ClassVar[Sequence[str] | Literal["__all__"]]
-        read_only_fields: ClassVar[Sequence[str] | None]
-        exclude: ClassVar[Sequence[str] | None]
-        depth: ClassVar[int | None]
-        extra_kwargs: ClassVar[dict[str, dict[str, Any]]]
-
     def __init__(
         self,
         instance: _MT | Sequence[_MT] | QuerySet[_MT] | Manager[_MT] | None = ...,

@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from string import Formatter
 from typing import Any
+from uuid import UUID
 
 from django.core.exceptions import ImproperlyConfigured
 from django_stubs_ext import StrOrPromise
@@ -143,6 +144,12 @@ class EmailType:
     #: of this type, in the event's transaction: what it means for the
     #: domain's own rows (a campaign's subscription ends).
     on_refusal: Callable[[EmailLog, Status], None] | None = None
+    #: Called with the log row when the provider reports that the recipient's
+    #: server took the mail, in the event's transaction.
+    on_delivered: Callable[[EmailLog], None] | None = None
+    #: Called with the uuid of the mail's log row when its own unsubscribe is
+    #: used, in that transaction (a ``by_topic`` type).
+    on_unsubscribe: Callable[[UUID], None] | None = None
     #: Whether a request with the mail of this ``QUEUED`` log row may have
     #: reached the provider though its answer is not known. An event about it
     #: is then applied (``emails.events.process``). None for a type whose row

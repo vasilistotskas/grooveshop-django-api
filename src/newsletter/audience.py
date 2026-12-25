@@ -144,7 +144,7 @@ def check(
                 address=subscription.recipient_email,
                 language=row.language,
                 subscription=TopicSubscription(
-                    subscription.uuid, subscription.topic_id
+                    subscription.uuid, subscription.topic_id, row.uuid
                 ),
             )
     return checked

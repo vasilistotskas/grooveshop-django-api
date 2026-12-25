@@ -38,6 +38,14 @@ def export_campaigns(
             "sent_at": (
                 each.attempted_at.isoformat() if each.attempted_at else None
             ),
+            "delivered_at": (
+                each.delivered_at.isoformat() if each.delivered_at else None
+            ),
+            "unsubscribed_at": (
+                each.unsubscribed_at.isoformat()
+                if each.unsubscribed_at
+                else None
+            ),
         }
         for each in recipients.select_related("campaign").prefetch_related(
             "campaign__translations"

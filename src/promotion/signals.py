@@ -115,13 +115,12 @@ def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
 def _had_reached(promotion_id: int, limit: int, used: int) -> bool:
     """Whether the promotion was at its limit before uses were given back.
 
-    Uses grow only when one is made, and none is made at the limit. So the
-    most there were since is what there was at the newest one: the uses of
-    now and those given back after it. What is counted is at least the most
-    there were, never less: a use given back up to ``_SETTLE`` before the
-    newest one counts too. So a limit that was reached is never missed,
-    however many orders are canceled at once, and one just below it may be
-    taken for reached.
+    Uses grow only when one is made, so the most there were since the newest
+    one is what there was at it: the uses of now and those given back after
+    it. What is counted is at least that, never less: a use given back up to
+    ``_SETTLE`` before the newest one counts too. So a limit that was reached
+    is never missed, however many orders are canceled at once, and one just
+    below it may be taken for reached.
     """
     rows = PromotionRedemption.objects.filter(promotion_id=promotion_id)
     newest = rows.aggregate(newest=Max("created_at"))["newest"]

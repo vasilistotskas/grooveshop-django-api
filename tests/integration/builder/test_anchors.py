@@ -31,7 +31,7 @@ from builder.models import (
     VersionKind,
 )
 from builder.services import drafts, publishing
-from builder.storefront import clear_catalogue_cache
+from builder.storefront import clear_catalogue_cache, pinned_catalogue
 from tenant.staff_actors import AGENT_CLIENT_ATTR
 from tests.utils.builder import (
     catalogue_reads_at_release_locks,
@@ -465,6 +465,61 @@ class TestSchedules:
         (released,) = BuilderRelease.objects.get().versions.values()
         data = BuilderVersion.objects.get(pk=released).data
         assert data["order"] == ["a", "contact_form"]
+
+
+class TestAPageThatGainsItsAnchorInTheNextStorefront:
+    """Django ships first: its pinned catalogue has the article as a post's
+    anchor while the storefront that serves does not know it, nor sends
+    ``templatesAnchorFirst``."""
+
+    KEY = "template:blog-post"
+
+    @pytest.fixture
+    def post_page(self, admin, catalogue, features_on):
+        """Published with a section and no article, by that storefront."""
+        catalogue.templates.append("blog-post")
+        catalogue.templates_anchor_first = None
+        save(admin, "one", 0, key=self.KEY)
+        publish(admin, self.KEY)
+        return BuilderDocument.objects.get(key=self.KEY)
+
+    def test_the_older_storefront_is_read_and_nothing_is_upgraded_by_it(
+        self, admin, post_page, run
+    ):
+        assert self.KEY.partition(":")[2] in (
+            pinned_catalogue("default").anchors
+        )
+        as_it_was = document(("a", text("one")))
+
+        output = run("persist_block_upgrades")
+        restored = drafts.restore_version(
+            admin,
+            key=self.KEY,
+            number=1,
+            expected_revision=post_page.draft_revision,
+        )
+        discarded = drafts.discard_draft(
+            admin, key=self.KEY, expected_revision=restored.draft_revision
+        )
+
+        assert "upgraded 0 draft(s), 0 version(s): {}" in output
+        assert (restored.draft, discarded.draft) == (as_it_was, as_it_was)
+        assert [v.data for v in post_page.versions.all()] == [as_it_was]
+
+    def test_the_newer_one_puts_the_article_above_the_section(
+        self, catalogue, post_page, run
+    ):
+        catalogue.templates_anchor_first = ["blog-post"]
+        catalogue.gain_anchor("article", "blog-post")
+
+        output = run("persist_block_upgrades")
+
+        assert "{'template:blog-post gained article@1': 2}" in output
+        post_page.refresh_from_db()
+        assert post_page.draft["order"] == ["article", "a"]
+        assert [v.data["order"] for v in post_page.versions.all()] == [
+            ["article", "a"]
+        ]
 
 
 class TestTheStoredUpgrade:

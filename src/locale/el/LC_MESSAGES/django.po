@@ -1113,6 +1113,9 @@ msgstr "Μια καμπάνια που στέλνεται δεν αλλάζει.
 msgid "A campaign your team wrote, sent to the subscribers of its topic."
 msgstr "Μια καμπάνια που έγραψε η ομάδα σας και στέλνεται στους συνδρομητές του θέματός της."
 
+msgid "A category that was deleted"
+msgstr "Κατηγορία που διαγράφηκε"
+
 msgid "A charge that does not match its order: decide it"
 msgstr "Χρέωση που δεν ταιριάζει με την παραγγελία της: αποφασίστε"
 
@@ -1336,6 +1339,9 @@ msgstr "Μια προσφορά για συγκεκριμένα προϊόντα
 #, python-format
 msgid "A publish can be scheduled at most %(days)s days ahead."
 msgstr "Μια δημοσίευση μπορεί να προγραμματιστεί το πολύ %(days)s ημέρες μπροστά."
+
+msgid "A purchase is an order that was paid or delivered, and neither canceled nor returned. Whoever refused emails about similar products, at the checkout for example, is not chosen by their purchases: they are left out, also of those who never bought."
+msgstr "Αγορά είναι μια παραγγελία που πληρώθηκε ή παραδόθηκε, και δεν ακυρώθηκε ούτε επιστράφηκε. Όποιος αρνήθηκε email για παρόμοια προϊόντα, για παράδειγμα στην ολοκλήρωση αγοράς, δεν επιλέγεται από τις αγορές του: μένει έξω, και από όσους δεν έχουν αγοράσει ποτέ."
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "Ένα ρεαλιστικό παράδειγμα αριθμού κινητού σε εθνική μορφή (π.χ. GR «6912345678», CY «96123456»)."
@@ -2271,11 +2277,17 @@ msgstr "Όλα τα email"
 msgid "All emails"
 msgstr "Όλα τα email"
 
+msgid "All of them together"
+msgstr "Όλα μαζί"
+
 msgid "All rights reserved."
 msgstr "Όλα τα δικαιώματα διατηρούνται."
 
 msgid "All rows"
 msgstr "Όλες οι γραμμές"
+
+msgid "All subscribers of the topic"
+msgstr "Όλοι οι συνδρομητές του θέματος"
 
 msgid "All the products the list shows with its present search and filters, on every page."
 msgstr "Όλα τα προϊόντα που δείχνει η λίστα με την τωρινή αναζήτηση και τα φίλτρα της, σε όλες τις σελίδες."
@@ -3249,6 +3261,9 @@ msgstr "Bonus"
 
 msgid "Bonus Points"
 msgstr "Bonus πόντοι"
+
+msgid "Bought from the category"
+msgstr "Έχει αγοράσει από την κατηγορία"
 
 msgid "Bought together"
 msgstr "Αγοράζονται μαζί"
@@ -6449,6 +6464,9 @@ msgstr "Κάθε υποβολή στην ΑΑΔΕ θα αποτυγχάνει μ
 msgid "Every type@version used, for the catalogue usage gate."
 msgstr "Κάθε τύπος@έκδοση που χρησιμοποιείται, για τον έλεγχο χρήσης του καταλόγου."
 
+msgid "Everybody"
+msgstr "Όλοι"
+
 msgid "Everybody reads it on the product page, signed with the store's name. No links, email addresses or phone numbers, and nothing about the customer's order."
 msgstr "Τη διαβάζουν όλοι στη σελίδα του προϊόντος, με το όνομα του καταστήματος. Χωρίς συνδέσμους, διευθύνσεις email ή τηλέφωνα, και τίποτα για την παραγγελία του πελάτη."
 
@@ -8923,6 +8941,19 @@ msgstr "Έχει social media"
 msgid "Has Website"
 msgstr "Έχει ιστότοπο"
 
+msgid "Has bought from a category that was deleted"
+msgstr "Έχει αγοράσει από κατηγορία που διαγράφηκε"
+
+#, python-format
+msgid "Has bought from the category “%(category)s”"
+msgstr "Έχει αγοράσει από την κατηγορία «%(category)s»"
+
+msgid "Has bought from the store"
+msgstr "Έχει αγοράσει από το κατάστημα"
+
+msgid "Has never bought from the store"
+msgstr "Δεν έχει αγοράσει ποτέ από το κατάστημα"
+
 msgid "Hash"
 msgstr "Αποτύπωμα"
 
@@ -9876,6 +9907,9 @@ msgstr "Η γραμμή της δεν μπόρεσε να εφαρμοστεί."
 msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
 msgstr "Ο ιστότοπός της δεν απαντά, ή ζητά λιγότερα αιτήματα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
 
+msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
+msgstr "Μετρούν και οι υποκατηγορίες της. Μην επιλέξετε κατηγορία που φανερώνει την υγεία κάποιου, τη σεξουαλική ζωή ή τον γενετήσιο προσανατολισμό του, τη θρησκεία ή τις πεποιθήσεις του, τα πολιτικά του φρονήματα, τη φυλετική ή εθνοτική καταγωγή του, τη συμμετοχή του σε συνδικάτο ή γενετικά και βιομετρικά του δεδομένα: χρειάζεται η ρητή συγκατάθεσή του."
+
 msgid "Its subscribers receive the campaign."
 msgstr "Την καμπάνια τη λαμβάνουν οι συνδρομητές του."
 
@@ -9968,6 +10002,9 @@ msgstr "Γλώσσα στην οποία αγοράστηκε η κάρτα, γ�
 msgid "Language the subscription was made in; its emails use it."
 msgstr "Η γλώσσα στην οποία έγινε η εγγραφή· τη χρησιμοποιούν τα email της."
 
+msgid "Language they read"
+msgstr "Γλώσσα που διαβάζει"
+
 msgid "Language-independent identifier of the payment method. The storefront resolves its label from this key, so it never depends on which languages the store has translated."
 msgstr "Αναγνωριστικό του τρόπου πληρωμής ανεξάρτητο από τη γλώσσα. Το storefront παίρνει την ετικέτα του από αυτό το κλειδί, ώστε να μην εξαρτάται ποτέ από το ποιες γλώσσες έχει μεταφράσει το κατάστημα."
 
@@ -10026,6 +10063,14 @@ msgstr "Τελευταία προσπάθεια"
 msgid "Last attempt failed at"
 msgstr "Η τελευταία προσπάθεια απέτυχε στις"
 
+#, python-format
+msgid "Last bought before %(day)s"
+msgstr "Τελευταία αγορά πριν από τις %(day)s"
+
+#, python-format
+msgid "Last bought on %(day)s or later"
+msgstr "Τελευταία αγορά στις %(day)s ή μετά"
+
 msgid "Last campaign"
 msgstr "Τελευταία καμπάνια"
 
@@ -10064,6 +10109,12 @@ msgstr "Τελευταία παραγγελία"
 
 msgid "Last polled at"
 msgstr "Τελευταία ανάκτηση"
+
+msgid "Last purchase before"
+msgstr "Τελευταία αγορά πριν από"
+
+msgid "Last purchase on or after"
+msgstr "Τελευταία αγορά από"
 
 msgid "Last reminder at"
 msgstr "Τελευταία υπενθύμιση"
@@ -11758,6 +11809,13 @@ msgstr "Δεν τη λαμβάνει κανείς άλλος μέχρι να π�
 msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
 msgstr "Δεν τη λαμβάνει κανείς άλλος και δεν μπορεί να ξεκινήσει ξανά. Ένα αντίγραφό της θα πήγαινε σε όλους, και σε όσους την έλαβαν."
 
+msgid "Nobody on the topic meets all the conditions together."
+msgstr "Κανένας συνδρομητής του θέματος δεν πληροί όλα τα κριτήρια μαζί."
+
+#, python-format
+msgid "Nobody on the topic meets this condition: %(condition)s."
+msgstr "Κανένας συνδρομητής του θέματος δεν πληροί αυτό το κριτήριο: %(condition)s."
+
 msgid "Node path"
 msgstr "Διαδρομή κόμβου"
 
@@ -12056,6 +12114,12 @@ msgstr "Σε επιστροφή ανά γραμμές, ό,τι είχαν ήδη
 
 msgid "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
 msgstr "Σε επιστροφή ανά γραμμές, η αξία που δέσμευσε όλη η επιστροφή για τη γραμμή, ίδια σε κάθε εγγραφή της: μια επιστροφή που κρατά λιγότερα δεν έχει πληρώσει όλες τις μονάδες της."
+
+#, python-format
+msgid "Of the %(total)s subscriber of the topic, by condition:"
+msgid_plural "Of the %(total)s subscribers of the topic, by condition:"
+msgstr[0] "Από τον %(total)s συνδρομητή του θέματος, ανά κριτήριο:"
+msgstr[1] "Από τους %(total)s συνδρομητές του θέματος, ανά κριτήριο:"
 
 msgid "Of the packed product, in centimetres."
 msgstr "Του συσκευασμένου προϊόντος, σε εκατοστά."
@@ -14753,6 +14817,10 @@ msgstr "Δείτε τη διεύθυνση στις ρυθμίσεις του κ
 
 msgid "Read the guide"
 msgstr "Διαβάστε τον οδηγό"
+
+#, python-format
+msgid "Reads %(language)s"
+msgstr "Διαβάζει %(language)s"
 
 msgid "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
 msgstr "Διαβάζει την κατάσταση μιας παραγγελίας και τις καταστάσεις στις οποίες μπορεί να περάσει από εκεί: σε επεξεργασία, απεσταλμένη, παραδομένη ή ολοκληρωμένη. Ακυρώσεις, επιστροφές προϊόντων και επιστροφές χρημάτων γίνονται στο διαχειριστικό."
@@ -18579,6 +18647,9 @@ msgstr "Η καμπάνια στέλνεται."
 msgid "The campaign is cancelled."
 msgstr "Η καμπάνια ακυρώθηκε."
 
+msgid "The campaign is for whoever bought from a category that was deleted. Choose another category, or none."
+msgstr "Η καμπάνια είναι για όσους αγόρασαν από κατηγορία που διαγράφηκε. Επιλέξτε άλλη κατηγορία ή καμία."
+
 msgid "The campaign is paused."
 msgstr "Η καμπάνια είναι σε παύση."
 
@@ -19035,6 +19106,9 @@ msgstr[1] "Το αρχείο θα δημιουργούσε %(counter)s προϊ�
 #, python-format
 msgid "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
 msgstr "Το αρχείο θα δημιουργούσε πάνω από %(limit)d μάρκες, ετικέτες, κατηγορίες, χαρακτηριστικά και τιμές. Δείτε αν κάθε στήλη έχει αυτό που λέει το όνομά της, ή κάντε την εισαγωγή σε μέρη."
+
+msgid "The first day must be earlier than the second."
+msgstr "Η πρώτη ημέρα πρέπει να είναι πριν από τη δεύτερη."
 
 msgid "The first row must name the columns, and one of them must be sku or external_reference."
 msgstr "Η πρώτη γραμμή πρέπει να έχει τα ονόματα των στηλών, και μία από αυτές πρέπει να είναι sku ή external_reference."
@@ -23101,6 +23175,15 @@ msgstr "Ποιος λαμβάνει το email"
 msgid "Who sees what"
 msgstr "Ποιος βλέπει τι"
 
+msgid "Whoever bought on this day or since."
+msgstr "Όσοι αγόρασαν αυτή την ημέρα ή μετά."
+
+msgid "Whoever has bought, but not since this day."
+msgstr "Όσοι έχουν αγοράσει, αλλά όχι από αυτή την ημέρα και μετά."
+
+msgid "Whoever never bought has no last purchase and no category. Take those off, or change this."
+msgstr "Όποιος δεν έχει αγοράσει ποτέ δεν έχει τελευταία αγορά ούτε κατηγορία. Αφαιρέστε τα ή αλλάξτε αυτό."
+
 msgid "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it."
 msgstr "Όποιος διαγραφεί πριν έρθει η σειρά του δεν τη λαμβάνει. Μόλις αρχίσει η αποστολή, δεν αλλάζει· μπορείτε να την κάνετε παύση ή να την ακυρώσετε."
 
@@ -23196,6 +23279,9 @@ msgstr "Με κόμμα ανάμεσά τους."
 
 msgid "With errors"
 msgstr "Με σφάλματα"
+
+msgid "With nothing chosen, all subscribers of the topic get it. Each choice leaves out whoever does not meet it, so a reader has to meet them all. Nobody outside the topic gets it."
+msgstr "Αν δεν επιλέξετε κάτι, τη λαμβάνουν όλοι οι συνδρομητές του θέματος. Κάθε επιλογή αφήνει έξω όποιον δεν την πληροί, άρα πρέπει να τις πληροί όλες. Σε κανέναν εκτός του θέματος δεν στέλνεται."
 
 msgid "With the cost price"
 msgstr "Με την τιμή κόστους"
@@ -23611,6 +23697,10 @@ msgstr "Είστε ήδη εγγεγραμμένος/η στο {topic_name}"
 #, python-format
 msgid "You're receiving this email because %(user_display)s added your email address to their account on %(SITE_NAME)s."
 msgstr "Λαμβάνετε αυτό το email επειδή ο χρήστης %(user_display)s πρόσθεσε τη διεύθυνση email σας στον λογαριασμό του στο %(SITE_NAME)s."
+
+#, python-format
+msgid "You're receiving this email because somebody is creating an account with your email address on %(SITE_NAME)s. If it was not you, do nothing: without the code no account is made."
+msgstr "Λαμβάνετε αυτό το email επειδή κάποιος δημιουργεί λογαριασμό στο %(SITE_NAME)s με τη διεύθυνση email σας. Αν δεν είστε εσείς, μην κάνετε τίποτα: χωρίς τον κωδικό δεν δημιουργείται λογαριασμός."
 
 msgid "You're receiving this email because you or someone else has requested a password reset for your account. It can be safely ignored if you did not request a password reset."
 msgstr "Λαμβάνετε αυτό το email επειδή εσείς ή κάποιος άλλος ζήτησε επαναφορά του κωδικού πρόσβασης του λογαριασμού σας. Μπορείτε να το αγνοήσετε με ασφάλεια αν δεν ζητήσατε επαναφορά κωδικού πρόσβασης."
@@ -25682,10 +25772,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Not Set"
 #~ msgstr "Δεν έχει οριστεί"
-
-#, python-format
-#~ msgid "Not imported yet: %(columns)s."
-#~ msgstr "Δεν εισάγονται ακόμη: %(columns)s."
 
 #, python-format
 #~ msgid "Nothing has changed yet. The file would change %(counter)s product."

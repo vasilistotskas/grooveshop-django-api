@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from emails import optout
 from emails.events import EmailLogNotFound, process
@@ -360,11 +360,20 @@ def test_the_data_export_lists_the_campaigns(topic, sender):
             "campaign_id": campaign.pk,
             "subject": "Ανοιξιάτικες προσφορές",
             "language": "el",
+            "chosen_by": [],
             "status": "SENT",
             "sent_at": recipient.attempted_at.isoformat(),
             "delivered_at": None,
             "unsubscribed_at": None,
         }
+    ]
+    # In the language of their mail, whatever the export runs in.
+    NewsletterCampaign.objects.update(part={"bought": False, "language": "el"})
+    with translation.override("en"):
+        [listed] = compile_user_data(account)["newsletter_campaigns"]
+    assert listed["chosen_by"] == [
+        "Διαβάζει Ελληνικά",
+        "Δεν έχει αγοράσει ποτέ από το κατάστημα",
     ]
 
 

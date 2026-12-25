@@ -12,7 +12,7 @@ needs the whole width of a phone.
             {% for subject in subjects %}
                 <details class="setting-subject"{% if cl.query or subjects|length == 1 %} open{% endif %}>
                     <summary>
-                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                        <span class="material-symbols-outlined setting-chevron" aria-hidden="true">chevron_right</span>
                         <h2>{{ subject.title }}</h2>
                         <span class="setting-count">{{ subject.settings|length }}</span>
                     </summary>

@@ -82,6 +82,14 @@ def self_service_tenant(request):
     return tenant_membership.get_current_tenant()
 
 
+#: What a store's own team sees in the place of a platform field it needs the
+#: answer of: whether what it typed itself is in use yet.
+_STORE_ANSWERS = {
+    "from_email_verified": "display_from_email_in_use",
+    "google_ads_purchase_conversion_action_id": "display_google_ads_linked",
+}
+
+
 def _store_shows(field: str) -> bool:
     """Whether a store's own team sees *field* on its profile: what it may
     change, and the computed ``display_*`` rows made for it."""
@@ -173,6 +181,8 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         "billing_notice_term",
         "display_ai_month_tokens",
         "display_google_ads_service_account",
+        "display_google_ads_linked",
+        "display_from_email_in_use",
     ]
     inlines = [TenantDomainInline]
 
@@ -244,6 +254,23 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         server can report its purchases (``google_ads_dm``). Without that
         step Google answers 403 for every order."""
         return google_ads_dm_client.service_account_email()
+
+    @admin.display(
+        boolean=True, description=_("Google Ads linked by the platform")
+    )
+    def display_google_ads_linked(self, obj):
+        """Whether the platform has set the account and the conversion the
+        store's purchases go to (``google_ads_dm.services``)."""
+        return bool(
+            obj.google_ads_customer_id
+            and obj.google_ads_purchase_conversion_action_id
+        )
+
+    @admin.display(boolean=True, description=_("Your sender address is in use"))
+    def display_from_email_in_use(self, obj):
+        """``from_email`` is used only once the platform certified its
+        domain (``tenant.credentials``)."""
+        return bool(obj.from_email and obj.from_email_verified)
 
     @display(description=_("Last order"))
     def display_last_activity(self, obj):
@@ -343,11 +370,14 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         )
         fieldsets = []
         for name, options in super().get_fieldsets(request, obj):
+            fields = options["fields"]
+            if own_store:
+                fields = [_STORE_ANSWERS.get(field, field) for field in fields]
             fields = [
                 "ai_api_key_is_set"
                 if field == "ai_api_key" and view_only
                 else field
-                for field in options["fields"]
+                for field in fields
                 if field not in hidden
                 and (not own_store or _store_shows(field))
             ]

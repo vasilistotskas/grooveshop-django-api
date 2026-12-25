@@ -9200,6 +9200,9 @@ msgstr "Αναγνωριστικό μετατροπών Google Ads (AW-XXXXXXXXX
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Το αναγνωριστικό μετατροπών Google Ads πρέπει να είναι 'AW-' ακολουθούμενο από ψηφία (π.χ. 'AW-1234567890')."
 
+msgid "Google Ads linked by the platform"
+msgstr "Σύνδεση Google Ads από την πλατφόρμα"
+
 msgid "Google Analytics 4 Measurement Protocol"
 msgstr "Google Analytics 4 Measurement Protocol"
 
@@ -25410,6 +25413,9 @@ msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επι
 
 msgid "Your role in this store does not allow this action."
 msgstr "Ο ρόλος σας σε αυτό το κατάστημα δεν επιτρέπει αυτή την ενέργεια."
+
+msgid "Your sender address is in use"
+msgstr "Η διεύθυνση αποστολέα σας χρησιμοποιείται"
 
 msgid "Your sign-in code"
 msgstr "Ο κωδικός σύνδεσής σας"

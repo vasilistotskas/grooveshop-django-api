@@ -502,7 +502,7 @@ class TestSend:
             titles = [str(each.name) for each in page.context["adminform"]]
 
         # Though the checks above it built the English mail last.
-        assert "του θέματος Εβδομαδιαία νέα" in send.content.decode()
+        assert "της θεματικής Εβδομαδιαία νέα" in send.content.decode()
         assert ("Αποστολή" in titles, "Στέλνεται" in titles) == (True, False)
 
     def test_a_scheduled_one_says_only_when_it_starts(self, owner, topic):

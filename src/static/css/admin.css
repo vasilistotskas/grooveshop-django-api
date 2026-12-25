@@ -111,11 +111,11 @@
   color: var(--color-font-important-dark);
 }
 
-.setting-subject summary .material-symbols-outlined {
+.setting-subject summary .setting-chevron {
   transition: transform 0.15s;
 }
 
-.setting-subject[open] summary .material-symbols-outlined {
+.setting-subject[open] summary .setting-chevron {
   transform: rotate(90deg);
 }
 

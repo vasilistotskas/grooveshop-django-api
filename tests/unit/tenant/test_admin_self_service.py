@@ -155,7 +155,7 @@ class TestTenantAdminScoping:
         self, tenant, bind_tenant_and_schema, monkeypatch
     ):
         """Every field it may change, none of the platform's (its schema, its
-        UUID, "protected", a platform secret), and the two rows computed for
+        UUID, "protected", a platform secret), and the rows computed for
         it."""
         monkeypatch.setattr(
             google_ads_dm_client,
@@ -174,8 +174,43 @@ class TestTenantAdminScoping:
                 *TENANT_SELF_EDITABLE_FIELDS,
                 "display_ai_month_tokens",
                 "display_google_ads_service_account",
+                "display_google_ads_linked",
+                "display_from_email_in_use",
             }
         )
+
+    @pytest.mark.parametrize(
+        ("address", "verified", "answer"),
+        [
+            ("orders@shop.example", True, True),
+            ("orders@shop.example", False, False),
+            ("", True, False),
+        ],
+    )
+    def test_a_store_reads_whether_its_sender_address_is_in_use(
+        self, address, verified, answer
+    ):
+        store = Tenant(from_email=address, from_email_verified=verified)
+
+        assert self._admin().display_from_email_in_use(store) is answer
+
+    @pytest.mark.parametrize(
+        ("customer", "action", "answer"),
+        [
+            ("1234567890", "987", True),
+            ("1234567890", "", False),
+            ("", "987", False),
+        ],
+    )
+    def test_a_store_reads_whether_the_platform_linked_its_google_ads(
+        self, customer, action, answer
+    ):
+        store = Tenant(
+            google_ads_customer_id=customer,
+            google_ads_purchase_conversion_action_id=action,
+        )
+
+        assert self._admin().display_google_ads_linked(store) is answer
 
     def test_the_platform_operator_keeps_every_field(
         self, tenant, bind_tenant_and_schema

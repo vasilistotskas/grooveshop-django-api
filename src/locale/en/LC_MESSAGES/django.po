@@ -9192,6 +9192,9 @@ msgstr "Google Ads conversion ID (AW-XXXXXXXXXX). Empty → no conversion events
 msgid "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 msgstr "Google Ads conversion ID must be 'AW-' followed by digits (e.g. 'AW-1234567890')."
 
+msgid "Google Ads linked by the platform"
+msgstr "Google Ads linked by the platform"
+
 msgid "Google Analytics 4 Measurement Protocol"
 msgstr "Google Analytics 4 Measurement Protocol"
 
@@ -25406,6 +25409,9 @@ msgstr "Your role in this store does not allow adding a code."
 
 msgid "Your role in this store does not allow this action."
 msgstr "Your role in this store does not allow this action."
+
+msgid "Your sender address is in use"
+msgstr "Your sender address is in use"
 
 msgid "Your sign-in code"
 msgstr "Your sign-in code"

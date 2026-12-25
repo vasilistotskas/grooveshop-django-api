@@ -316,6 +316,7 @@ class FakeCatalogue:
         self.document_kinds = default_document_kinds()
         self.icons = default_icons()
         self.reserved_segments = ["about", "api", "cart", "el", "en", "home"]
+        self.templates = ["home", "about", "contact", "product"]
         self.templates_without_address: list[str] | None = []
         self.hash = HASH
         self.calls: list[dict[str, Any]] = []
@@ -352,7 +353,7 @@ class FakeCatalogue:
             "hash": self.hash,
             "blocks": self.blocks,
             "documentKinds": self.document_kinds,
-            "templates": ["home", "about", "contact", "product"],
+            "templates": self.templates,
             "reservedSegments": self.reserved_segments,
             "pageSlugPattern": PAGE_SLUG_PATTERN,
             "icons": self.icons,

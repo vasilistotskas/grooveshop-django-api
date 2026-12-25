@@ -799,6 +799,10 @@ msgid "%(seen)d/%(total)d seen (%(rate).0f%%)"
 msgstr "%(seen)d/%(total)d ορατά (%(rate).0f%%)"
 
 #, python-format
+msgid "%(slug)s is one of the storefront's own pages. Edit that page instead of making another with its name."
+msgstr "Η σελίδα %(slug)s υπάρχει ήδη στο κατάστημα. Επεξεργαστείτε εκείνη αντί να φτιάξετε άλλη με το όνομά της."
+
+#, python-format
 msgid "%(source)s already leads here and cannot follow: %(reason)s"
 msgstr "Η διεύθυνση %(source)s οδηγεί ήδη εδώ και δεν μπορεί να ακολουθήσει: %(reason)s"
 

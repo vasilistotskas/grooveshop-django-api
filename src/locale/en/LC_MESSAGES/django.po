@@ -793,6 +793,10 @@ msgid "%(seen)d/%(total)d seen (%(rate).0f%%)"
 msgstr "%(seen)d/%(total)d seen (%(rate).0f%%)"
 
 #, python-format
+msgid "%(slug)s is one of the storefront's own pages. Edit that page instead of making another with its name."
+msgstr "%(slug)s is one of the storefront's own pages. Edit that page instead of making another with its name."
+
+#, python-format
 msgid "%(source)s already leads here and cannot follow: %(reason)s"
 msgstr "%(source)s already leads here and cannot follow: %(reason)s"
 

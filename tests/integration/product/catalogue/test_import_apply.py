@@ -9,7 +9,6 @@ from unittest import mock
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
 from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
 from django.db import OperationalError
 from django.utils import timezone
 from djmoney.money import Money
@@ -19,6 +18,7 @@ from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
 from product.catalogue import imports
 from product.catalogue.imports import NotNow
+from product.catalogue.relations import Known
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
 from product.factories.product import ProductFactory
 from product.models import (
@@ -40,6 +40,7 @@ from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
     problems,
+    requested,
     rows_of,
     uploaded,
 )
@@ -415,6 +416,39 @@ class TestARowThatFails:
         )
 
     @pytest.mark.parametrize(
+        "ended",
+        [
+            imports.stop,
+            lambda job_id: imports.end(job_id, CatalogueJobError.TIMED_OUT),
+        ],
+    )
+    def test_one_that_fails_as_the_import_ends_is_left_waiting(
+        self, owner, three, ended
+    ):
+        """What the import counted as it ended stays true."""
+        imports.start_applying(
+            three.job_id, owner, skip_errors=False, may_set_cost=False
+        )
+        real = imports._fail_row
+
+        def ended_first(*args):
+            ended(three.job_id)
+            return real(*args)
+
+        with (
+            mock.patch.object(
+                imports, "save_changes", side_effect=ValidationError("no")
+            ),
+            mock.patch.object(imports, "_fail_row", ended_first),
+        ):
+            assert imports.apply_chunk(three.job_id) is False
+
+        three.refresh_from_db()
+        assert (three.gone_over, three.failed) == (0, 0)
+        assert states(three) == ["WAITING"] * 3
+        assert [each.problems for each in rows_of(three)] == [[]] * 3
+
+    @pytest.mark.parametrize(
         "error", [SoftTimeLimitExceeded, OperationalError, ConnectionError]
     )
     def test_what_is_not_about_the_row_is_not_its_failure(
@@ -447,12 +481,7 @@ class TestWhoMayStart:
             apply_all(this, owner)
 
     def test_one_that_is_still_read(self, owner, mug):
-        job = imports.request_import(
-            owner,
-            ContentFile(file_of(line("mug", mpn="M")), name="x"),
-            may_set_cost=False,
-            language="en",
-        )
+        job = requested(owner, file_of(line("mug", mpn="M")))
 
         with pytest.raises(NotNow, match="is not waiting to be applied"):
             imports.start_applying(
@@ -478,12 +507,7 @@ class TestWhoMayStart:
 
 class TestOneAtATime:
     def upload(self, owner, content: bytes) -> CatalogueJob:
-        return imports.request_import(
-            owner,
-            ContentFile(content, name="x"),
-            may_set_cost=False,
-            language="en",
-        )
+        return requested(owner, content)
 
     def test_a_second_upload_waits_for_the_first(
         self, owner, mug, private_root
@@ -559,7 +583,7 @@ class TestInterrupted:
         imports.apply_chunk(started.job_id)
 
         for row_id in ids:
-            imports._apply_row(started, row_id)
+            imports._apply_row(started, row_id, Known())
 
         assert StockLog.objects.count() == 2
 
@@ -589,7 +613,7 @@ class TestInterrupted:
         """One row applied by a worker that never queued its documents."""
         [first] = this.rows.waiting().values_list("pk", flat=True)[:1]
         with collect_reindex():
-            assert imports._apply_row(this, first) is True
+            assert imports._apply_row(this, first, Known()) is True
             _collector.get().clear()
 
     def test_what_a_killed_worker_applied_is_indexed(self, started, indexed):
@@ -757,11 +781,8 @@ class TestInterrupted:
 
     def test_a_check_that_was_cut_starts_over(self, owner, mug, monkeypatch):
         monkeypatch.setattr(imports, "CHECK_CHUNK", 1)
-        started_job = imports.request_import(
-            owner,
-            ContentFile(file_of(line("mug", mpn="M"), line("nope")), name="x"),
-            may_set_cost=False,
-            language="en",
+        started_job = requested(
+            owner, file_of(line("mug", mpn="M"), line("nope"))
         )
         real, calls = imports._write_rows, []
 
@@ -786,12 +807,7 @@ class TestInterrupted:
 
 
 def test_an_unexpected_error_in_the_check_ends_the_import(owner, mug):
-    job = imports.request_import(
-        owner,
-        ContentFile(file_of(line("mug", mpn="M")), name="x"),
-        may_set_cost=False,
-        language="en",
-    )
+    job = requested(owner, file_of(line("mug", mpn="M")))
 
     with (
         mock.patch.object(imports, "_read", side_effect=RuntimeError("bug")),

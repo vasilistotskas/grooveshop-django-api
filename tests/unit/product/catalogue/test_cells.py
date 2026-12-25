@@ -10,7 +10,7 @@ import pytest
 
 from admin.export import csv_cell
 from product.catalogue import cells
-from product.catalogue.cells import CellError
+from product.catalogue.cells import CellError, Ref
 from product.catalogue.files import csv_text, read_csv_text
 
 
@@ -27,8 +27,15 @@ from product.catalogue.files import csv_text, read_csv_text
         (cells.WHOLE, 0, 0),
         (cells.FLAG, True, 1),
         (cells.FLAG, False, 0),
-        (cells.REFERENCE, 12, "#12"),
-        (cells.REFERENCE, None, None),
+        (cells.NAME_OR_NUMBER, Ref(12), "#12"),
+        (cells.NAME_OR_NUMBER, "#12", r"\#12"),
+        (cells.NAME_OR_NUMBER, r"\#12", r"\\#12"),
+        (cells.NAME_OR_NUMBER, r"A\B | C", r"A\B | C"),
+        (cells.NAME_OR_NUMBER, "", None),
+        (cells.NAMES, [Ref(7), "#7", "a|b", "#7a"], r"#7 | \#7 | a\|b | #7a"),
+        (cells.NAMES, [r"\#7"], r"\\#7"),
+        (cells.PATH, [Ref(4)], "#4"),
+        (cells.ITEMS, ["#1", "b"], "#1 | b"),
         (cells.PATH, ["Σπίτι", "A>B"], r"Σπίτι > A\>B"),
         (cells.PATH, ["A\\", "B"], "A\\\\ > B"),
         (cells.PATH, [], None),
@@ -44,6 +51,11 @@ from product.catalogue.files import csv_text, read_csv_text
             cells.ATTRIBUTES,
             [("a:b;c", ["1|2", "\\"])],
             r"a\:b\;c: 1\|2 | \\",
+        ),
+        (
+            cells.ATTRIBUTES,
+            [(Ref(3), [Ref(4), "#4"]), ("Colour", [])],
+            r"#3: #4 | \#4; Colour: ",
         ),
         (cells.ATTRIBUTES, [], None),
     ],
@@ -93,7 +105,9 @@ def test_what_no_spreadsheet_keeps_is_written_as_it_comes_back():
         (cells.FLAG, None, None),
         (cells.CODE, 5201234567890, "5201234567890"),
         (cells.CODE, 123.0, "123"),
-        (cells.REFERENCE, 12, 12),
+        (cells.NAME_OR_NUMBER, " #12 ", Ref(12)),
+        (cells.NAME_OR_NUMBER, 12, "12"),
+        (cells.ATTRIBUTES, "Colour: Red | ; ", [("Colour", ["Red"])]),
         (cells.PATH, "Home>Kitchen", ["Home", "Kitchen"]),
     ],
 )
@@ -116,7 +130,7 @@ def test_what_a_person_types_is_read(kind, cell, value):
         (cells.WHOLE, "1_0"),
         (cells.WHOLE, "2,5"),
         (cells.FLAG, "2"),
-        (cells.REFERENCE, "#α"),
+        (cells.ATTRIBUTES, ": Red"),
         (cells.ATTRIBUTES, "Χρώμα"),
         (cells.ATTRIBUTES, "a: b: c"),
     ],

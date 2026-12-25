@@ -134,7 +134,7 @@ def test_the_sweep_starts_each_stores_own_campaign(
         ),
     )
     monkeypatch.setattr(
-        "newsletter.sending.blockers_of", lambda campaign, audience: []
+        "newsletter.sending.blockers_of", lambda *args, **options: []
     )
     for tenant in (mt_tenant, mt_tenant_b):
         campaign = _sending(tenant, "ada@example.test")

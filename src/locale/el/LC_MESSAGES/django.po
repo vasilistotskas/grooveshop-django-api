@@ -6011,6 +6011,9 @@ msgstr "Κάθε γλώσσα αυτής της σελίδας έχει ήδη �
 msgid "Every marketing email"
 msgstr "Κάθε email marketing"
 
+msgid "Every newsletter must name its sender: fill in your store's legal details, then press Continue."
+msgstr "Κάθε newsletter πρέπει να αναφέρει τον αποστολέα του: συμπληρώστε τα νομικά στοιχεία του καταστήματός σας και πατήστε Συνέχεια."
+
 msgid "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 msgstr "Κάθε newsletter που στέλνουμε έχει στο κάτω μέρος έναν σύνδεσμο απεγγραφής, αν ποτέ θελήσετε να σταματήσετε να το λαμβάνετε."
 
@@ -18903,6 +18906,9 @@ msgstr "Η γραμμή του καταστήματος στις υπόλοιπ�
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "Το κατάστημα δημιουργήθηκε, αλλά οι παρακάτω προεπιλογές δεν αρχικοποιήθηκαν: %(steps)s. Είναι λειτουργικό, αλλά ελέγξτε το log του server — ένα ευρετήριο Meilisearch που λείπει κάνει ΚΑΘΕ αναζήτηση σε αυτό το κατάστημα να επιστρέφει σφάλμα μέχρι να το επιδιορθώσει ο νυχτερινός συγχρονισμός."
+
+msgid "The store's legal details are incomplete"
+msgstr "Τα νομικά στοιχεία του καταστήματος δεν είναι πλήρη"
 
 #, python-format
 msgid "The store's legal details are incomplete (%(fields)s): every newsletter must name the sender."

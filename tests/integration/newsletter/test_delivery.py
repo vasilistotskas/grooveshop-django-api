@@ -12,7 +12,9 @@ from unittest.mock import patch
 import pytest
 import requests
 from django.core import mail
+from django.db import DatabaseError
 from django.utils import timezone, translation
+from extra_settings.models import Setting
 
 from admin.dashboard.store.alerts import StoreAlerts
 from emails import optout
@@ -413,6 +415,7 @@ def test_who_reported_a_mail_of_unknown_outcome_gets_no_other(
         ("email.delivered", "delivered"),
         ("email.bounced", "bounced"),
         ("email.complained", "complained"),
+        ("email.failed", "failed"),
     ],
 )
 def test_a_report_before_key_used_leaves_a_whole_log_row(
@@ -432,6 +435,116 @@ def test_a_report_before_key_used_leaves_a_whole_log_row(
         "resend",
         datetime(2026, 3, 14, 10, 0, tzinfo=UTC),
     )
+
+
+def test_a_failure_reported_before_the_answer_stands(
+    topic, sender, resend, three, clock
+):
+    campaign = started(topic, sender)
+    resend.during = lambda: _report("email.failed", ADA)
+
+    assert _run(campaign) == "batch sent"
+
+    log = EmailLog.objects.get(recipient_hash=optout.address_hash(ADA))
+    assert (log.status, log.sent_at) == ("failed", clock.now)
+
+
+@pytest.mark.parametrize("answer", ["accepted", "key used"])
+def test_bounces_before_the_answer_pause_the_campaign_once(
+    topic, sender, resend, three, clock, answer
+):
+    for number in range(2):
+        subscriber(topic, f"later-{number}@example.test")
+    with (
+        patch("newsletter.outcomes.BOUNCES_JUDGED_FROM", 3),
+        patch("emails.transport.batch_limit", lambda: 3),
+    ):
+        campaign = started(topic, sender)
+        if answer == "accepted":
+            resend.during = lambda: _report("email.bounced", ADA)
+        else:
+            resend.script = ["lost", ALREADY]
+            assert _run(campaign) == "no answer"
+            _report("email.bounced", ADA)
+            clock.now += timedelta(minutes=1)
+
+        assert _run(campaign) == "paused: BOUNCES"
+
+        assert _state(campaign) == ("PAUSED", "BOUNCES")
+        # Continue accepts them: a batch without a report goes on.
+        resend.during = None
+        sending.resume(campaign.pk)
+        assert _run(campaign) == "batch sent"
+
+
+def test_a_repeat_nobody_answered_does_not_count_who_it_left_out(
+    topic, sender, resend, three, clock
+):
+    campaign = started(topic, sender)
+    # The first request never arrives, the second does, without Bob.
+    resend.script = [(500, "application_error"), "lost"]
+    assert _run(campaign) == "no answer"
+    three[1].unsubscribe()
+    clock.now += timedelta(minutes=1)
+    assert _run(campaign) == "no answer"
+    three[2].unsubscribe()
+    clock.now += timedelta(minutes=1)
+
+    assert _run(campaign) == "batch sent"
+
+    assert resend.mailed == {ADA: 1, CY: 1}
+    assert outcomes(campaign) == {ADA: "SENT", BOB: "UNKNOWN", CY: "SENT"}
+    log = EmailLog.objects.get(recipient_hash=optout.address_hash(BOB))
+    assert log.status == "queued"
+
+
+def test_a_refused_repeat_proves_nothing_about_who_it_left_out(
+    topic, sender, resend, three, clock
+):
+    campaign = started(topic, sender)
+    resend.script = ["lost", (429, "rate_limit_exceeded")]
+    assert _run(campaign) == "no answer"
+    three[1].unsubscribe()
+    clock.now += timedelta(minutes=1)
+    assert _run(campaign) == "provider busy"
+    clock.now += timedelta(minutes=1)
+
+    assert _run(campaign) == "batch sent"
+
+    assert outcomes(campaign) == {ADA: "SENT", BOB: "SENT", CY: "SENT"}
+
+
+def test_no_request_leaves_without_its_log_rows(
+    topic, sender, resend, three, clock
+):
+    campaign = started(topic, sender)
+    with (
+        patch.object(EmailLog, "save", side_effect=DatabaseError),
+        pytest.raises(DatabaseError),
+    ):
+        _run(campaign)
+    assert resend.requests == []
+
+    assert _run(campaign) == "batch sent"
+
+    assert resend.mailed == {ADA: 1, BOB: 1, CY: 1}
+
+
+def test_a_store_that_no_longer_names_itself_is_paused(
+    topic, sender, resend, three
+):
+    campaign = started(topic, sender)
+    vat_id = Setting.objects.filter(name="INVOICE_SELLER_VAT_ID")
+    vat_id.update(value_string="")
+
+    assert _run(campaign) == "paused: LEGAL_DETAILS"
+    with pytest.raises(sending.SendRefused):
+        sending.resume(campaign.pk)
+    assert resend.requests == []
+
+    vat_id.update(value_string="123456789")
+    sending.resume(campaign.pk)
+    assert _run(campaign) == "batch sent"
 
 
 def test_a_report_that_comes_before_the_answer_stands(
@@ -868,16 +981,21 @@ def test_the_store_is_told_why_it_stopped(topic, sender, resend, three, clock):
     resend.script = [(429, "monthly_quota_exceeded")]
     with patch("newsletter.tasks.tell_campaign_paused.apply_async") as told:
         _run(campaign)
-    assert told.call_args.kwargs["args"] == [campaign.pk]
+    campaign.refresh_from_db()
+    notice = told.call_args.kwargs["args"]
+    assert notice == [campaign.pk, campaign.step]
 
     with patch("newsletter.tasks.email_send.send_email") as send:
         send.return_value = []
-        tell_campaign_paused(campaign.pk)
+        tell_campaign_paused(*notice)
         [(key, about)] = [call.args for call in send.call_args_list]
         assert (key, about.pk) == ("team.campaign_paused", campaign.pk)
 
         sending.resume(campaign.pk)
-        assert tell_campaign_paused(campaign.pk) == "no longer paused"
+        assert tell_campaign_paused(*notice) == "no longer paused"
+        # Paused again, by the team: that is not what the notice is about.
+        sending.pause(campaign.pk)
+        assert tell_campaign_paused(*notice) == "no longer paused"
         assert send.call_count == 1
 
 

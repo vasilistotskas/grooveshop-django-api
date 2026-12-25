@@ -39,6 +39,7 @@ from newsletter.models import (
 )
 from newsletter.readiness import readiness
 from tenant import celery as tenant_celery
+from tenant import legal_identity
 from tenant.membership import bound_tenant
 from user.models import SubscriptionTopic
 lazy from newsletter import tasks
@@ -99,6 +100,11 @@ def obstacle(campaign: NewsletterCampaign) -> PauseReason | None:
         # Never from the platform's shared address: one store's complaints
         # would hurt every store's order mail.
         return PauseReason.NO_DOMAIN
+    if legal_identity.missing_disclosure_fields(
+        legal_identity.merchant_legal_identity()
+    ):
+        # The mail names the sender with what they are now.
+        return PauseReason.LEGAL_DETAILS
     topic = campaign.topic
     if (
         not topic.is_active
@@ -119,8 +125,11 @@ def refusals(campaign: NewsletterCampaign) -> list[str]:
     that asks for the second click."""
     found = list(readiness(campaign).blockers)
     reason = obstacle(campaign)
-    if reason is not None and reason != PauseReason.NO_DOMAIN:
-        # A missing domain is among the blockers, with what to do about it.
+    if reason is not None and reason not in (
+        PauseReason.NO_DOMAIN,
+        PauseReason.LEGAL_DETAILS,
+    ):
+        # Those two are among the blockers, with what to do about them.
         found.append(str(reason.label))
     if NewsletterCampaign.objects.filter(status=Status.SENDING).exists():
         found.append(_another_is_sending())
@@ -236,7 +245,9 @@ def pause_for(campaign_id: int, reason: PauseReason) -> bool:
     if campaign.status != Status.SENDING:
         return False
     _pause(campaign, reason)
-    tenant_celery.dispatch_on_commit(tasks.tell_campaign_paused, [campaign.pk])
+    tenant_celery.dispatch_on_commit(
+        tasks.tell_campaign_paused, [campaign.pk, campaign.step]
+    )
     return True
 
 

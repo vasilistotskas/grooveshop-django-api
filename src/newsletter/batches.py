@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max, Min
@@ -81,6 +82,20 @@ class Batch:
     def uncertain(self) -> bool:
         """Whether an earlier request for it may have gone out."""
         return any(row.attempted_at is not None for row in self.rows)
+
+    @property
+    def _last_attempt(self) -> datetime | None:
+        """When the last request that may have been taken left."""
+        return max(
+            (row.attempted_at for row in self.rows if row.attempted_at),
+            default=None,
+        )
+
+    def _in_every_attempt(self) -> list[CampaignRecipient]:
+        """The recipients no request of the batch left out: whichever was
+        taken, it was with them."""
+        last = self._last_attempt
+        return [row for row in self.rows if row.attempted_at == last]
 
     def expired(self, now: datetime) -> bool:
         return any(
@@ -149,12 +164,17 @@ class Batch:
         """Say that a request is about to leave. Saved before it does, so a
         worker that dies meanwhile leaves the batch uncertain. Any request
         may be the one that is taken, so the mail counts on the day of the
-        last; the first one's time stands beside it, for :meth:`expired`."""
+        last it was in; the first one's time stands beside it, for
+        :meth:`expired`. Who is left out of a request falls behind the others
+        for good (:meth:`_in_every_attempt`)."""
         _settle(
             [row.pk for row in self.rows if row.first_attempt_at is None],
             first_attempt_at=now,
         )
-        _settle([row.pk for row in self.rows], attempted_at=now)
+        _settle(
+            [row.pk for row in self._in_every_attempt() if row.pk in self.to],
+            attempted_at=now,
+        )
 
     # What the answer means. ``self.rows`` still holds what was known before
     # this request, so :attr:`uncertain` speaks of the earlier ones only.
@@ -174,15 +194,26 @@ class Batch:
             **NOT_ATTEMPTED,
         )
 
-    def went_out_before(self) -> None:
-        """The provider had taken an earlier request under this key: with
-        everybody it was built for, those left out now included."""
-        _settle([row.pk for row in self.rows], status=Status.SENT)
+    @transaction.atomic
+    def went_out_before(self) -> list[UUID]:
+        """The provider had taken an earlier request under this key, and does
+        not say which. Whoever was in all of them got it, those left out only
+        now included; one an earlier request left out may not have. Returns
+        the uuids of those who got it."""
+        got_it = self._in_every_attempt()
+        _settle([row.pk for row in got_it], status=Status.SENT)
+        self.give_up()
+        return [row.uuid for row in got_it]
 
     def not_taken(self) -> None:
         """The provider refused this request. That says nothing about an
-        earlier one, so an uncertain batch stays as it is."""
-        if not self.uncertain:
+        earlier one, so an uncertain batch is as it was before."""
+        if self.uncertain:
+            _settle(
+                [row.pk for row in self._in_every_attempt()],
+                attempted_at=self._last_attempt,
+            )
+        else:
             _settle(
                 [row.pk for row in self.rows],
                 batch=_last_number(self.campaign.pk) + 1,

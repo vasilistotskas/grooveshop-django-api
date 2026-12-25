@@ -106,8 +106,9 @@ next, so a copy of an earlier one does nothing.
 before its request and is part of the idempotency key. A batch whose answer was
 lost is sent again under the same key only. When the provider takes the repeat,
 the first request never arrived, so whoever was left out of the repeat (they
-unsubscribed meanwhile) got nothing; when it says the key was used, the first
-went out, with them. After 23 hours the provider may have forgotten the key and
+unsubscribed meanwhile) got nothing; when it says the key was used, an earlier
+one went out: whoever was in all of them got it, and one that an earlier repeat
+left out is `UNKNOWN`. After 23 hours the provider may have forgotten the key and
 the batch is `UNKNOWN`. A batch whose every request was refused has reached
 nobody and goes on under a new number and key. A request refused as invalid is split into batches of
 one message, so only the bad one fails.
@@ -115,8 +116,8 @@ one message, so only the bad one fails.
 **One run** (`src/newsletter/delivery.py`, `newsletter.tasks.send_campaign_batch`)
 sends one batch and queues the next, two seconds later. It holds the store's
 sender lock, reads what could stop the campaign (`sending.obstacle`), builds the
-mails, reads the consents again, looks whether somebody pressed Pause or Cancel
-and posts the batch (`emails.send.send_batch`: up to 100 messages in one Resend
+mails, reads the consents again, marks the batch as leaving under the campaign's
+lock (which Pause and Cancel take too) and posts the batch (`emails.send.send_batch`: up to 100 messages in one Resend
 request; over SMTP, on staging, one message for each run). The answer decides:
 
 | Answer | What happens |
@@ -162,7 +163,8 @@ permanent bounce marks the subscription `BOUNCED`, a complaint ends it, also
 when the answer to the request was lost: while the batch is uncertain, after
 Cancel, and once it is `UNKNOWN` (`EmailType.may_have_left`). The
 campaign pauses when over 4% of at least 100 sent mails bounced, or from the
-second complaint on while complaints are over 0.08%: Resend may close an account
+second complaint on while complaints are over 0.08%, judged again when a batch settles
+that was reported on before its answer: Resend may close an account
 above either (https://resend.com/legal/acceptable-use).
 
 **Kept for** `EMAIL_LOG_RETENTION_DAYS` after the campaign ended

@@ -474,3 +474,28 @@ class TestSend:
         assert (copy.status, copy.name) == ("DRAFT", "Spring offers")
         campaign.refresh_from_db()
         assert campaign.name == "Spring offers"
+
+    def test_a_drafts_translation_can_be_deleted_and_no_others(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        draft, sent = campaign_of(topic), started(topic, sender)
+
+        def delete(pk):
+            return client.post(
+                reverse(
+                    "admin:newsletter_newslettercampaign_delete_translation",
+                    args=[pk, "en"],
+                ),
+                {"post": "yes"},
+            ).status_code
+
+        assert [delete(draft.pk), delete(sent.pk), delete("nonsense")] == [
+            302,
+            403,
+            404,
+        ]
+        assert list(draft.translations.values_list("language_code")) == [
+            ("el",)
+        ]
+        assert sent.translations.count() == 2

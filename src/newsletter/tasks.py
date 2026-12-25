@@ -87,11 +87,12 @@ def fanout_queue_due_campaigns():
     retry_backoff=True,
     retry_jitter=True,
 )
-def tell_campaign_paused(campaign_id: int) -> str:
-    """Tell the store that something paused its campaign. Read again first:
-    somebody may have pressed Continue or Cancel since."""
+def tell_campaign_paused(campaign_id: int, step: int) -> str:
+    """Tell the store that something paused its campaign at run *step*. Read
+    again first: somebody may have pressed Cancel since, or Continue, which
+    moves the step, also when it was paused again after that."""
     campaign = NewsletterCampaign.objects.filter(
-        pk=campaign_id, status=Status.PAUSED
+        pk=campaign_id, status=Status.PAUSED, step=step
     ).first()
     if campaign is None:
         return "no longer paused"

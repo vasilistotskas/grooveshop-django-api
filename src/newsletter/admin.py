@@ -24,6 +24,7 @@ from django.utils.decorators import method_decorator
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
+from parler.models import TranslatedFieldsModel
 from unfold.admin import TabularInline
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -55,14 +56,28 @@ Status = NewsletterCampaign.Status
 SEND = "newsletter.send_campaign"
 
 
-def _is_draft(obj: NewsletterCampaign | str | None) -> bool:
+def _is_draft(
+    obj: NewsletterCampaign | TranslatedFieldsModel | str | None,
+) -> bool:
     """Whether the campaign may still be written. Unfold hands a detail
-    action's permission the object's id, and Django none for the list."""
+    action's permission the object's id, Django none for the list, and parler
+    the translation that is deleted."""
     if obj is None:
         return True
+    if isinstance(obj, TranslatedFieldsModel):
+        obj = obj.master
     if isinstance(obj, NewsletterCampaign):
         return obj.status == Status.DRAFT
     return _is_in(obj, Status.DRAFT)
+
+
+def _lock(object_id: str) -> None:
+    """Hold the campaign's row until the transaction ends. An id that names
+    none is the view's to refuse."""
+    if object_id.isdecimal():
+        NewsletterCampaign.objects.select_for_update(no_key=True).filter(
+            pk=object_id
+        ).first()
 
 
 def _is_in(object_id: str | int | None, *statuses: str) -> bool:
@@ -200,6 +215,12 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             obj.created_by = request.user
         super().save_model(request, obj, form, change)
 
+    def delete_translation(self, request, object_id, language_code):
+        # As a save (:meth:`changeform_view`): never beside a Send.
+        with transaction.atomic():
+            _lock(object_id)
+            return super().delete_translation(request, object_id, language_code)
+
     def changeform_view(
         self, request, object_id=None, form_url="", extra_context=None
     ):
@@ -207,9 +228,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             # A Send at the same moment waits for this save, or this save
             # finds a campaign that is no draft any more and is refused.
             with transaction.atomic():
-                NewsletterCampaign.objects.select_for_update(
-                    no_key=True
-                ).filter(pk=object_id).first()
+                _lock(object_id)
                 return super().changeform_view(
                     request, object_id, form_url, extra_context
                 )

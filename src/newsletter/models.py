@@ -39,6 +39,10 @@ class PauseReason(models.TextChoices):
         _("The newsletter, or its email, is switched off"),
     )
     NO_DOMAIN = "NO_DOMAIN", _("The store has no sending domain of its own")
+    LEGAL_DETAILS = (
+        "LEGAL_DETAILS",
+        _("The store's legal details are incomplete"),
+    )
     TOPIC_CLOSED = "TOPIC_CLOSED", _("Its topic no longer takes campaigns")
     SENDER_REFUSED = (
         "SENDER_REFUSED",

@@ -141,6 +141,10 @@ PAUSE_ADVICE = {
         "A newsletter is sent only from a domain of your own. Contact us to "
         "set it up, then press Continue."
     ),
+    PauseReason.LEGAL_DETAILS: _(
+        "Every newsletter must name its sender: fill in your store's legal "
+        "details, then press Continue."
+    ),
     PauseReason.TOPIC_CLOSED: _(
         "Make the topic active again, with a newsletter or marketing "
         "category, then press Continue."

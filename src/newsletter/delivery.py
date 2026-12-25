@@ -20,6 +20,7 @@ from http import HTTPStatus
 
 import requests
 from django import db
+from django.db import transaction
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut, held_across_calls
@@ -35,7 +36,7 @@ from emails.recipients import Recipient
 from emails.resend import ResendNotConfigured
 from emails.send import build_message, send_batch
 from emails.transport import Message
-from newsletter import batches, daily, sending
+from newsletter import batches, daily, outcomes, sending
 from newsletter.batches import Batch
 from newsletter.emails import CAMPAIGN
 from newsletter.models import (
@@ -216,7 +217,7 @@ def _run(campaign: NewsletterCampaign, now: datetime) -> str:
         if uncertain:
             batch.give_up()
         return _go_on(campaign, now, "nobody left in the batch")
-    if not _still_sending(campaign):
+    if not _reserve(campaign, batch):
         return "stopped meanwhile"
     return _post(campaign, batch, built)
 
@@ -227,11 +228,21 @@ def _anybody_waits(campaign: NewsletterCampaign) -> bool:
     ).exists()
 
 
-def _still_sending(campaign: NewsletterCampaign) -> bool:
-    """Whether nobody pressed Pause or Cancel while the mails were built."""
-    return NewsletterCampaign.objects.filter(
-        pk=campaign.pk, status=Status.SENDING, step=campaign.step
-    ).exists()
+@transaction.atomic
+def _reserve(campaign: NewsletterCampaign, batch: Batch) -> bool:
+    """Say that the batch's request leaves now, unless somebody pressed Pause
+    or Cancel while the mails were built. Under the campaign's lock, which
+    those take too: once one of them said that it stopped, no request that it
+    did not find on its way follows."""
+    if (
+        NewsletterCampaign.objects.select_for_update(no_key=True)
+        .filter(pk=campaign.pk, status=Status.SENDING, step=campaign.step)
+        .first()
+        is None
+    ):
+        return False
+    batch.attempt(timezone.now())
+    return True
 
 
 def _build(batch: Batch, built: dict[int, tuple[Recipient, Message]]) -> None:
@@ -254,7 +265,6 @@ def _post(
     messages: dict[uuid.UUID, tuple[Recipient, Message]] = {
         refs[pk]: built[pk] for pk in batch.to
     }
-    batch.attempt(timezone.now())
     try:
         sent = send_batch(CAMPAIGN, messages, key=batch.key)
     except Exception as error:
@@ -274,8 +284,9 @@ def _post(
     if sent:
         batch.taken(now)
     else:
-        batch.went_out_before()
-        log.mark_taken(refs.values(), EmailProvider.RESEND)
+        log.mark_taken(batch.went_out_before(), EmailProvider.RESEND)
+    if reason := outcomes.judge_batch(campaign.pk, batch.number):
+        return f"paused: {reason}"
     return _go_on(campaign, now + PAUSE, "batch sent")
 
 

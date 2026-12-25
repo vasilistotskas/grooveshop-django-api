@@ -6005,6 +6005,9 @@ msgstr "Every language of this page already has the platform's new text. Select 
 msgid "Every marketing email"
 msgstr "Every marketing email"
 
+msgid "Every newsletter must name its sender: fill in your store's legal details, then press Continue."
+msgstr "Every newsletter must name its sender: fill in your store's legal details, then press Continue."
+
 msgid "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 msgstr "Every newsletter we send has an unsubscribe link at the bottom, if you ever want to stop receiving it."
 
@@ -18899,6 +18902,9 @@ msgstr "The store line in the storefront's other languages, keyed by locale, e.g
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
+
+msgid "The store's legal details are incomplete"
+msgstr "The store's legal details are incomplete"
 
 #, python-format
 msgid "The store's legal details are incomplete (%(fields)s): every newsletter must name the sender."

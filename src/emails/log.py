@@ -147,17 +147,33 @@ def claim(
 ) -> EmailLog:
     """The row of one message of a batch about to be sent, QUEUED, under the
     uuid the caller names it by. An earlier attempt's row is taken over, with
-    the address and the subject this one has. The caller sees to it that one
-    copy of it runs."""
-    return _claim(
-        EmailLog(
-            uuid=ref,
-            type_key=type_key,
-            status=Status.QUEUED,
-            subject=subject,
-            **_recipient_fields(recipient),
+    the address and the subject this one has, unless the provider reported on
+    it already: that stands. The caller sees to it that one copy of it runs.
+
+    Unlike a single send's row (``_write``), one that cannot be written
+    raises, before anything is sent: a bounce or a complaint finds its
+    recipient only through it, and must end their subscription.
+    """
+    fields = {
+        "type_key": type_key,
+        "status": Status.QUEUED,
+        "error": "",
+        "subject": subject,
+        **_recipient_fields(recipient),
+    }
+    with transaction.atomic():
+        row, created = EmailLog.objects.select_for_update().get_or_create(
+            uuid=ref, defaults=fields
         )
-    )
+        if (
+            not created
+            and row.status in NOT_SENT
+            and row.provider_message_id is None
+        ):
+            for field, value in fields.items():
+                setattr(row, field, value)
+            row.save(update_fields=[*fields, "updated_at"])
+    return row
 
 
 def mark_taken(refs: Iterable[uuid.UUID], provider: EmailProvider) -> None:
@@ -166,7 +182,7 @@ def mark_taken(refs: Iterable[uuid.UUID], provider: EmailProvider) -> None:
     try:
         with transaction.atomic():
             EmailLog.objects.filter(
-                uuid__in=list(refs), status__in=NOT_SENT
+                uuid__in=list(refs), status=Status.QUEUED
             ).update(
                 status=Status.SENT, provider=provider, sent_at=timezone.now()
             )
@@ -252,7 +268,7 @@ def mark_sent(
     # An event can come before the answer is written here (a batch's mail,
     # ``EmailType.may_have_left``): what it reported stands.
     log.status = Case(
-        When(status__in=NOT_SENT, then=Value(Status.SENT)),
+        When(status=Status.QUEUED, then=Value(Status.SENT)),
         default=F("status"),
     )
     log.provider = provider

@@ -111,7 +111,7 @@
             display: inline-block;
             padding: 14px 28px;
             background-color: {{ THEME.primary }};
-            color: #ffffff !important;
+            color: {{ THEME.on_primary }} !important;
             text-decoration: none;
             border-radius: 8px;
             font-weight: 600;
@@ -127,10 +127,11 @@
 
         .email-button-secondary {
             background-color: {{ THEME.secondary }};
+            color: {{ THEME.on_secondary }} !important;
         }
 
         .email-button-secondary:hover {
-            background-color: #059669;
+            background-color: {{ THEME.secondary_dark }};
         }
 
         /* Tables */
@@ -174,7 +175,7 @@
         }
 
         .email-footer a {
-            color: {{ THEME.primary }};
+            color: {{ THEME.link }};
             text-decoration: none;
         }
 
@@ -327,6 +328,10 @@
                 color: #d1d5db;
             }
 
+            .email-footer a {
+                color: {{ THEME.link_on_dark }};
+            }
+
             .social-links a {
                 color: #d1d5db;
             }
@@ -346,7 +351,7 @@
                 empty for an unbranded tenant — which gets a text
                 wordmark instead of another store's brand.
                 {% endcomment %}
-                {% if SITE_LOGO_URL %}<img src="{{ SITE_LOGO_URL }}" alt="{{ SITE_NAME }}" class="email-logo">{% else %}<span class="email-logo" style="font-size: 22px; font-weight: 700;">{{ SITE_NAME }}</span>{% endif %}
+                {% if SITE_LOGO_URL %}<img src="{{ SITE_LOGO_URL }}" alt="{{ SITE_NAME }}" class="email-logo">{% else %}<span class="email-logo" style="font-size: 22px; font-weight: 700; color: {{ THEME.on_header }};">{{ SITE_NAME }}</span>{% endif %}
                 {% endblock %}
             </div>
 

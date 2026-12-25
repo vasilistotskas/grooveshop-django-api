@@ -201,7 +201,7 @@ CONTAINS filtering may be slower than exact match or prefix matching, especially
 
 1. **Use searchCutoffMs**: Set a timeout to prevent long-running queries
    ```python
-   class MeiliMeta:
+   class MeiliMeta(IndexMixin.MeiliMeta):
        search_cutoff_ms = 1500  # 1.5 second timeout
    ```
 
@@ -343,7 +343,7 @@ Always configure searchCutoffMs to prevent long-running queries:
 
 ```python
 class ProductTranslation(models.Model):
-    class MeiliMeta:
+    class MeiliMeta(IndexMixin.MeiliMeta):
         search_cutoff_ms = 1500  # 1.5 second timeout
         # ... other settings
 ```

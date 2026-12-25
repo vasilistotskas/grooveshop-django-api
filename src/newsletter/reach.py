@@ -44,7 +44,7 @@ class Progress:
     #: How many recipients are in each state, by its name.
     lines: list[tuple[StrOrPromise, int]]
     total: int
-    #: When it goes on, if today's mails are used up.
+    #: When it goes on, if the store's limit or the provider's was reached.
     waits_until: datetime | None
 
 

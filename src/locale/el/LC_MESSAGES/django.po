@@ -18410,6 +18410,10 @@ msgstr "Ο πελάτης στον οποίο ανήκει ο κωδικός."
 msgid "The customer wrote: %(comment)s"
 msgstr "Ο πελάτης έγραψε: %(comment)s"
 
+#, python-format
+msgid "The daily limit of emails was reached. This campaign goes on after %(when)s."
+msgstr "Συμπληρώθηκε το ημερήσιο όριο των email. Η καμπάνια συνεχίζει μετά τις %(when)s."
+
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "Η ημέρα στην οποία ανήκει το κόστος (η ημερομηνία του τιμολογίου), που καθορίζει τον μήνα της αναφοράς κέρδους όπου μετράει."
 
@@ -19680,10 +19684,6 @@ msgstr "Το κατάστημα δεν έχει δικό του domain αποσ�
 
 msgid "The store has no sending domain of its own yet. You can write and test the campaign; to send it, ask us to set up your domain."
 msgstr "Το κατάστημα δεν έχει ακόμη δικό του domain αποστολής. Μπορείτε να γράψετε και να δοκιμάσετε την καμπάνια· για να τη στείλετε, ζητήστε μας να ρυθμίσουμε το domain σας."
-
-#, python-format
-msgid "The store has sent all the newsletter emails it may send today. This campaign goes on after %(when)s."
-msgstr "Το κατάστημα έστειλε σήμερα όσα email newsletter επιτρέπεται. Η καμπάνια συνεχίζει μετά τις %(when)s."
 
 msgid "The store in the platform admin"
 msgstr "Το κατάστημα στο admin της πλατφόρμας"

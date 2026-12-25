@@ -3,6 +3,88 @@
 
 
 
+## v3.350.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): no character spoils an exported XLSX, and what a CSV loses is said
+
+U+FFFE and U+FFFF made a file nothing opens, and a text such as _x0041_ was read
+as another character. The multi-tenant lane ends every test in the default
+language: a page opened in English left it active for the tests after it. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): keep a zero cost price and clean up after a failed catalogue export
+
+A recorded cost of zero was written as a blank cell, which reads as unknown.
+A file the sweep deleted between the check and the open answers as past its
+week. A long run of apostrophes is matched once, not from each of them.
+openpyxl's temporary sheet files are removed when an export fails. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): an import guesses no cell, gives back what it changed and fits in the worker's memory ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): the import reaches the search through its module ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): keep a catalogue export's names, count and rows right when the store changes meanwhile
+
+A category, attribute value or tag added while the file is written is in it,
+and an empty name in the store's language gives way to another language's.
+The count of a ready file is that of the copy that wrote it. A retry leaves a
+job the sweep gave up on, and a file whose volume is away keeps its row until
+it can be deleted. The What's New title no longer promises every detail. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): an uploaded file cannot fill the worker's memory with formats or empty cells
+
+A part that is parsed whole can be 1 MB, a row has a limit on its elements, the
+texts of the cells one on their number, and a file with formulas no longer
+holds its formats twice. The file with the values from before names those an
+import would not take, and the page says that an earlier price may not come
+back. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): of an uploaded sheet only the row being read is held, under a ceiling for the whole check
+
+openpyxl keeps the height of every row, the links, the merged cells and the
+shared formulas until a sheet ends. The rows are parsed one at a time and all
+else in the sheet is dropped, a part with a DTD is refused, a CSV is read line
+by line and long texts are checked fewer at a time. Whatever is left to find
+ends in a refusal at 400 MB and not in a killed worker. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): a file that went through Google Sheets is read, with the empty rows it adds ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): what an import compares, gives back and keeps
+
+- the price, its discount and its VAT are compared as one with what the
+  preview showed, also those the row does not change
+- a VAT rate the store does not have is an error of its row before a price
+  with VAT is divided by it
+- the values from before hold only what the import wrote
+- one copy of the task applies an import at a time, and one that ran out of
+  time goes on where it was
+- the purge and Apply take the same lock, and no file is given back after
+  its week
+- blank lines above the headings, a cell past the last column, the problem
+  column of a full file and a coded text in _meta are read as they are ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+### Features
+
+* feat(product): update products from a file, with a preview before anything changes (#1335) ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* feat(product): export the catalogue to XLSX or CSV, in the background
+
+Two actions of the product list export the selected products, or all the list
+shows, as a CatalogueJob: a page with the progress, an email and a download for
+seven days. One list of columns writes the file and can read it back. The cost
+price is in it only when an owner asks, and then only an owner downloads it.
+They replace the CSV and XML actions there, which wrote at most 10,000 rows
+inside the request. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* feat(product): update products from a file, with a preview before anything changes ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+### Testing
+
+* test(product): what an import tells shoppers follows the rule of a sale ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* test(product): the races of an import are a file of their own ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
 ## v3.349.1 (2026-12-25)
 
 ### Bug fixes

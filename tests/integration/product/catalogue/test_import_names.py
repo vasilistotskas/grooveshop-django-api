@@ -279,14 +279,16 @@ class TestWhatThePageSays:
         assert f"#{other.pk} (Άσχετα)</ins>" in page
         assert f"#{nameless.pk}</ins>" in page
 
-    def test_a_new_title_of_a_group_stays(self, owner):
+    def test_a_new_title_of_a_group_can_be_undone(self, owner):
         held = group("Κούπες")
         product("cup", variant_group=held)
         this = uploaded(
             owner, csv_file(["sku", "variant_group_name_el"], ["cup", "Άλλο"])
         )
 
-        assert "and the new titles of variant groups." in shown(owner, this)
+        assert "An undo gives variant groups their titles back" in shown(
+            owner, this
+        )
 
 
 class TestAPathInTwoLanguages:

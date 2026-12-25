@@ -93,6 +93,8 @@ class CatalogueJobAdmin(CatalogueImportPage, BaseModelAdmin):
 
     @display(description=_("File"), ordering="pk")
     def file_display(self, obj: CatalogueJob) -> str:
+        if not obj.file_format:
+            return str(obj)
         return f"{obj} ({obj.get_file_format_display()})"
 
     @display(description=_("Status"), ordering="status", label=STATUS_VARIANT)

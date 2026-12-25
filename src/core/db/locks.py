@@ -18,14 +18,19 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Generator
-from contextlib import AbstractContextManager, contextmanager
+from contextlib import AbstractContextManager, contextmanager, suppress
 from typing import NamedTuple
 
+import psycopg
 from django.db import Error, OperationalError, connection
 from django.db.backends.base.base import BaseDatabaseWrapper
 from psycopg.errors import LockNotAvailable, QueryCanceled
 
 logger = logging.getLogger(__name__)
+
+
+#: How long the server may take to answer that a statement is canceled.
+CANCEL_SECONDS = 5.0
 
 
 class LockWaitRanOut(OperationalError):
@@ -81,6 +86,16 @@ def _take(session: BaseDatabaseWrapper, sql: str, key: str | int) -> None:
         raise
 
 
+def _end(session: BaseDatabaseWrapper) -> None:
+    """End a session that cannot be used any more; the next query opens
+    another. What it was at is canceled, or it would hold its locks until
+    that is done."""
+    if session.connection is not None:
+        with suppress(psycopg.Error):
+            session.connection.cancel_safe(timeout=CANCEL_SECONDS)
+    session.close()
+
+
 @contextmanager
 def _held(
     session: BaseDatabaseWrapper, statements: _Statements, key: str | int
@@ -88,7 +103,9 @@ def _held(
     """Hold the lock on *key* for the block. Inside a transaction it is
     the transaction's and ends with it, so it is never left on a pooled
     connection, nor behind a statement that failed in the block. An unlock
-    that fails means the session broke, and the lock went with it."""
+    that fails means the session broke, or that a signal (a task's time
+    limit) cut a statement of the block in the middle, and it answers nothing
+    more: it is ended, and the lock goes with it."""
     if session.in_atomic_block:
         _take(session, statements.in_transaction, key)
         yield
@@ -105,6 +122,7 @@ def _held(
                 "The session holding the lock %s broke; the lock went with it",
                 key,
             )
+            _end(session)
 
 
 def held_across_calls(key: str) -> AbstractContextManager[None]:

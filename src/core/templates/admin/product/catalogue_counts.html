@@ -1,0 +1,12 @@
+{% load i18n unfold %}
+{% comment %}The figures of an import or an undo.{% endcomment %}
+{% if this.rows_total %}
+    <div class="gap-4 grid grid-cols-2 lg:grid-cols-4">
+        {% for label, count, tone in counts %}
+            {% component "unfold/components/card.html" with size="md" %}
+                {% component "unfold/components/text.html" %}{{ label }}{% endcomponent %}
+                <div class="font-semibold mt-1 text-important text-lg">{{ count }}</div>
+            {% endcomponent %}
+        {% endfor %}
+    </div>
+{% endif %}

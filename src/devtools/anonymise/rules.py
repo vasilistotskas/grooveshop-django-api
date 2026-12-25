@@ -480,6 +480,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
         },
     ),
     "giftcard.GiftCardTransaction": _scrub_all(description=Kind.TEXT),
+    "giftcard.GiftCardDispute": _scrub_all(close_reason=Kind.FREE_TEXT),
     "giftcard.GiftCardWithdrawal": _scrub_all(
         full_name=Kind.FULL_NAME,
         email=Kind.EMAIL,

@@ -1,28 +1,39 @@
 """Decide whether a price reduction may be announced, and against what.
 
-Pure: no ORM, no clock, no settings. ``product.pricing.service`` loads the
-spells and persists the verdict; this module only holds the rule, so it
-can be tested against every case in the statute without a database.
+Pure: no ORM and no clock. ``product.pricing.service`` loads the spells and
+persists the verdict; this module only holds the rule, so it can be tested
+against every case in the statute without a database. Days are the store's
+(``settings.TIME_ZONE``).
 
 The rule (Omnibus, as transposed in Greece and Cyprus, strictest of both):
 
 * a reduction is announced against the lowest price of the 30 days BEFORE
   it started, fixed at its start (never rolling);
 * the announced percentage is computed from that prior price;
-* a product on sale for less than 30 days announces nothing;
+* a price counts only while the product was on sale: nobody was offered
+  the others. The 30 days are then 30 days ON SALE, counted back over any
+  time off sale, and the reference is the lowest price of all of them,
+  from the start of the first of those days: a price that ended that
+  morning counts, whatever the hour the reduction starts at;
+* a product on sale for less than 30 days in all, or at no moment of the
+  30 days before the reduction, announces nothing;
+* a reduction starts when shoppers can buy at it, never off sale;
 * a further drop inside an uninterrupted reduction keeps the original
   reference, but only within 60 days of the reduction's start;
-* any price increase, or the reduction stopping, ends the episode, and
-  the next reduction is new with a new reference.
+* a reduction survives less than 30 days off sale at an unchanged price;
+* any price increase, a lower price after time off sale, or the reduction
+  stopping, ends the episode, and the next reduction is new with a new
+  reference.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
-from itertools import pairwise
+
+from django.utils import timezone
 
 from product.pricing.constants import (
     PROGRESSIVE_REDUCTION_WINDOW,
@@ -34,7 +45,8 @@ ONE_HUNDRED = Decimal(100)
 
 @dataclass(frozen=True, slots=True)
 class PriceSpell:
-    """A period the consumer gross unit price was constant.
+    """A period the consumer gross unit price was constant, and the
+    product on sale or not all through it.
 
     ``valid_to`` is ``None`` for the current spell.
     """
@@ -42,6 +54,7 @@ class PriceSpell:
     price: Decimal
     valid_from: datetime
     valid_to: datetime | None
+    on_sale: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +62,7 @@ class ReductionEpisode:
     """A reduction in force, frozen at its start.
 
     ``prior_price`` is ``None`` when the reduction exists but nothing may
-    be announced (the product has been on sale for less than 30 days).
+    be announced (it was not on sale long enough before the reduction).
     """
 
     started_at: datetime
@@ -75,68 +88,119 @@ def announced_discount_percent(
 def evaluate_reduction(
     *,
     spells: Sequence[PriceSpell],
-    first_offered_at: datetime,
     is_reduction: bool,
     episode: ReductionEpisode | None,
     now: datetime,
 ) -> ReductionEpisode | None:
     """The reduction episode in force at ``now``, or ``None``.
 
-    ``spells`` are chronological, the last one is current and began at
-    or before ``now``; they must reach back far enough to cover the 30
-    days before ``now`` and the episode's own start. ``first_offered_at``
-    is the start of the product's very first spell, which the list may
-    have been trimmed past. ``is_reduction`` says the current price is a
-    markdown or an unconditional promotion. ``episode`` is the state this
-    function returned last time.
+    ``spells`` are the product's whole record, chronological; the last one
+    is current and began at or before ``now``. ``is_reduction`` says the
+    current price is a markdown or an unconditional promotion. ``episode``
+    is the state this function returned last time.
 
     The caller records a spell with ``valid_from == now`` whenever the
-    price changes, so a reduction that starts now is anchored against
-    history that does not yet contain its own price.
+    price changes or the product goes on or off sale, so a reduction that
+    starts now is anchored against history that does not yet contain its
+    own price.
     """
-    if not is_reduction or not spells:
+    if not spells:
         return None
-    if episode is not None and _chain_holds(episode, spells):
+    on_sale = spells[-1].on_sale
+    if (
+        episode is not None
+        and (is_reduction or not on_sale)
+        and _chain_holds(episode, spells, now)
+    ):
         return episode
-    return _anchor(spells, first_offered_at, now)
+    return _anchor(spells, now) if is_reduction and on_sale else None
 
 
 def _chain_holds(
-    episode: ReductionEpisode, spells: Sequence[PriceSpell]
+    episode: ReductionEpisode, spells: Sequence[PriceSpell], now: datetime
 ) -> bool:
-    """Whether every price change since the episode began is a legal drop."""
+    """Whether the reduction shoppers saw begin is still the same one.
+
+    Only the prices they were offered are compared. A price the product had
+    off sale changes nothing: the one it returns at decides.
+    """
     current = spells[-1]
-    if episode.prior_price is not None and current.price >= episode.prior_price:
+    if (
+        current.on_sale
+        and episode.prior_price is not None
+        and current.price >= episode.prior_price
+    ):
         return False
-    for previous, spell in pairwise(spells):
-        if spell.valid_from <= episode.started_at:
+    seen: PriceSpell | None = None
+    off_sale_since: datetime | None = None
+    for spell in spells:
+        until = spell.valid_to or now
+        if spell.valid_to is not None and until <= episode.started_at:
             continue
-        if spell.price > previous.price:
+        if not spell.on_sale:
+            off_sale_since = off_sale_since or spell.valid_from
+            if until - off_sale_since >= REFERENCE_WINDOW:
+                return False
+            continue
+        if seen is not None and spell.price > seen.price:
             return False
-        if spell.valid_from - episode.started_at > PROGRESSIVE_REDUCTION_WINDOW:
-            return False
+        if seen is not None and spell.price < seen.price:
+            since_start = spell.valid_from - episode.started_at
+            if off_sale_since or since_start > PROGRESSIVE_REDUCTION_WINDOW:
+                return False
+        seen, off_sale_since = spell, None
     return True
 
 
 def _anchor(
-    spells: Sequence[PriceSpell], first_offered_at: datetime, start: datetime
+    spells: Sequence[PriceSpell], start: datetime
 ) -> ReductionEpisode | None:
     """Begin a new episode at ``start`` and fix its reference."""
-    if start - first_offered_at < REFERENCE_WINDOW:
+    offered = _offered_before(spells, start)
+    if offered is None:
         return ReductionEpisode(started_at=start, prior_price=None)
-    window_start = start - REFERENCE_WINDOW
-    in_window = [
-        spell.price
-        for spell in spells
-        if spell.valid_from < start
-        and (spell.valid_to is None or spell.valid_to > window_start)
-    ]
-    if not in_window:
-        return ReductionEpisode(started_at=start, prior_price=None)
-    reference = min(in_window)
+    reference = min(offered)
     if spells[-1].price >= reference:
-        # The price is not below anything it was in the last 30 days:
+        # The price is not below anything it was in the reference period:
         # there is no reduction to announce, and a later drop starts
         # afresh instead of inheriting this one.
         return None
     return ReductionEpisode(started_at=start, prior_price=reference)
+
+
+def _offered_before(
+    spells: Sequence[PriceSpell], start: datetime
+) -> list[Decimal] | None:
+    """The prices of the reference period of a reduction starting at
+    ``start``: the shortest one before it that holds 30 days on sale, from
+    the start of its first day.
+
+    ``None`` when there is none, or when the product was not on sale at
+    any moment of the 30 days before ``start``: a price from before them
+    is not "the lowest price of the 30 days before", as every surface
+    calls the reference.
+    """
+    prices: list[Decimal] = []
+    on_sale = timedelta(0)
+    period_start: datetime | None = None
+    for spell in reversed(spells):
+        if not spell.on_sale or spell.valid_from >= start:
+            continue
+        until = min(spell.valid_to or start, start)
+        if not prices and until <= start - REFERENCE_WINDOW:
+            return None
+        if period_start is not None and until <= period_start:
+            break
+        prices.append(spell.price)
+        on_sale += until - spell.valid_from
+        if period_start is None and on_sale >= REFERENCE_WINDOW:
+            period_start = _day_start(
+                spell.valid_from + (on_sale - REFERENCE_WINDOW)
+            )
+    return prices if period_start is not None else None
+
+
+def _day_start(moment: datetime) -> datetime:
+    return timezone.localtime(moment).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )

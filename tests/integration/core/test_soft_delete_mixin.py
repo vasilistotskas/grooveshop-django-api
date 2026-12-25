@@ -12,7 +12,11 @@ from django.utils import timezone
 from builder.factories import BuilderDocumentFactory
 from order.factories.order import OrderFactory
 from product.factories.product import ProductFactory
-from product.models.product import OFF_SALE_FIELDS, Product
+from product.models.product import (
+    OFF_SALE_FIELDS,
+    PRICING_DERIVED_FIELDS,
+    Product,
+)
 
 
 @pytest.mark.django_db
@@ -163,7 +167,8 @@ class TestBulkDeleteIsSoftForEverySoftDeleteModel:
         have sent no signal and left the search index serving them.
 
         A product on sale also saves what shoppers saw last, for its
-        restore (``product.news``); one already off sale keeps what it has,
+        restore (``product.news``), and its price records, which say when it
+        left the sale; one already off sale keeps what it has,
         and every other model saves the two columns of the deletion and
         what its own ``save`` adds to any partial one."""
         deletion = {"deleted_at", "is_deleted"}
@@ -171,6 +176,7 @@ class TestBulkDeleteIsSoftForEverySoftDeleteModel:
             ProductFactory(num_images=0, num_reviews=0, active=True): {
                 *deletion,
                 *OFF_SALE_FIELDS,
+                *PRICING_DERIVED_FIELDS,
             },
             ProductFactory(num_images=0, num_reviews=0, active=False): deletion,
             OrderFactory(num_order_items=0): {*deletion, "updated_at"},

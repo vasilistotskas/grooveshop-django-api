@@ -69,6 +69,8 @@ it was for, the message and when. A gift card's code is not in it.
 `giftcard.privacy.erase_gift_cards` never touches a card's value or code. It
 locks the same purchases first, so a payment landing meanwhile is waited for.
 
+- **What staff wrote when they closed a payment dispute**
+  (`GiftCardDispute.close_reason`) is emptied; the dispute itself stays.
 - **A paid or canceled purchase** loses the buyer's address and name, the
   recipient and the message. A minted card holds its own copy.
 - **A pending or failed purchase** can still be paid. It loses the buyer's

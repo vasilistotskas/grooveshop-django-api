@@ -17,7 +17,7 @@ Example:
         name = models.CharField(max_length=255)
         price = models.DecimalField(...)
 
-        class MeiliMeta:
+        class MeiliMeta(IndexMixin.MeiliMeta):
             filterable_fields = ("name", "price", "category")
             searchable_fields = ("name", "description")
             sortable_fields = ("price", "created_at")

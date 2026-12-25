@@ -65,6 +65,31 @@ def _complain(recipient) -> None:
     _reported(recipient, "email.complained")
 
 
+@pytest.mark.parametrize(
+    ("kind", "data"),
+    [
+        (
+            "email.suppressed",
+            {"suppressed": {"type": "OnAccountSuppressionList"}},
+        ),
+        ("email.failed", {"failed": {"reason": "reached_daily_quota"}}),
+    ],
+)
+def test_a_report_that_is_no_bounce_ends_no_subscription(
+    topic, sender, kind, data
+):
+    """Nobody complained and nothing bounced."""
+    subscription = subscriber(topic, ADA)
+    campaign = started(topic, sender)
+    [recipient] = _sent(campaign)
+
+    _reported(recipient, kind, **data)
+
+    recipient.refresh_from_db()
+    subscription.refresh_from_db()
+    assert (recipient.status, subscription.status) == ("SENT", "ACTIVE")
+
+
 def test_a_permanent_bounce_marks_every_row_of_the_mailbox(topic, sender):
     guest = subscriber(topic, ADA)
     own = subscriber(topic, "", user=UserAccountFactory(email=ADA))

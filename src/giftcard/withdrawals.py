@@ -82,6 +82,11 @@ class Facts:
     #: The provider's refunds made after the standing statement was sent.
     refunded_since_statement: Decimal
 
+    @property
+    def used(self) -> Decimal:
+        """What orders used of the card and have not given back."""
+        return self.spent - self.returned
+
 
 def owed_amount(facts: Facts) -> Decimal:
     """What of a withdrawn purchase is still to be paid to the buyer.
@@ -91,11 +96,10 @@ def owed_amount(facts: Facts) -> Decimal:
     money (staff take off the card what they refunded), so the larger of the
     two counts, not their sum. Money paid back after the statement is paid for
     it, and counts beside the removal (``docs/order/withdrawal.md`` §7.6)."""
-    used = facts.spent - facts.returned
     since = facts.refunded_since_statement + facts.paid_by_staff
     before = facts.refunded - facts.refunded_since_statement
     given = max(facts.removed, before) + since
-    return max(ZERO, facts.value - used - given)
+    return max(ZERO, facts.value - facts.used - given)
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,7 +205,7 @@ class GiftCardWithdrawalService:
         ):
             return ZERO
         facts = cls.facts(purchase)
-        return facts.spent - facts.returned + facts.paid_by_staff
+        return facts.used + facts.paid_by_staff
 
     @classmethod
     def awaited(cls, purchase: GiftCardPurchase) -> Decimal:
@@ -439,19 +443,25 @@ class GiftCardWithdrawalService:
 
     # ── internals ──────────────────────────────────────────────────
 
-    @staticmethod
+    @classmethod
     def _lock(
+        cls,
         purchase_id: int,
     ) -> tuple[GiftCardPurchase, list[GiftCard]]:
         purchase = GiftCardPurchase.objects.select_for_update().get(
             pk=purchase_id
         )
-        cards = list(
+        return purchase, cls.lock_cards(purchase)
+
+    @staticmethod
+    def lock_cards(purchase: GiftCardPurchase) -> list[GiftCard]:
+        """The purchase's cards, locked. The caller holds the purchase's own
+        lock, or has just written its row, which is the same."""
+        return list(
             GiftCard.objects.select_for_update()
             .filter(purchase=purchase)
             .order_by("pk")
         )
-        return purchase, cards
 
     @staticmethod
     def _submitted(withdrawal: GiftCardWithdrawal) -> GiftCardWithdrawal:

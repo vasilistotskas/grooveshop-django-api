@@ -10,6 +10,7 @@ import pytest
 from django.utils import timezone
 from djmoney.money import Money
 
+from giftcard import disputes
 from giftcard.enum import (
     GiftCardPurchaseStatus,
     GiftCardStatus,
@@ -39,7 +40,7 @@ class TestPurchaseReversal:
     def test_pending_purchase_is_cancelled(self, enable_gift_cards):
         purchase = GiftCardPurchaseFactory()
 
-        outcome = GiftCardService.lose_dispute(purchase, "dp_1")
+        outcome = disputes.lose_dispute(purchase, "dp_1")
 
         purchase.refresh_from_db()
         assert outcome == "processed"
@@ -49,7 +50,7 @@ class TestPurchaseReversal:
         purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
         card = GiftCardService.complete_purchase(purchase, "txn_1")
 
-        outcome = GiftCardService.lose_dispute(purchase, "dp_1")
+        outcome = disputes.lose_dispute(purchase, "dp_1")
 
         purchase.refresh_from_db()
         card.refresh_from_db()
@@ -70,7 +71,7 @@ class TestPurchaseReversal:
         )
 
         with patch("emails.send.send_email") as alert:
-            GiftCardService.lose_dispute(purchase, "dp_1")
+            disputes.lose_dispute(purchase, "dp_1")
 
         card.refresh_from_db()
         purchase.refresh_from_db()

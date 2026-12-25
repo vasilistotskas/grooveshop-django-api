@@ -584,6 +584,35 @@ def test_the_passkey_signup_options_are_creation_options(document, settings):
     assert body["data"]["creation_options"]["publicKey"]
 
 
+def test_a_passkey_signup_finished_with_none_pending_is_a_conflict(document):
+    """allauth built the form first, which needs the pending sign-up's user:
+    a 500 for anyone."""
+    response = _call(
+        Client(), "put", "/auth/webauthn/signup", {"credential": {}}
+    )
+
+    assert response.status_code == status.HTTP_409_CONFLICT
+    assert_documented(document, "/auth/webauthn/signup", "put", response)
+
+
+def test_a_pending_passkey_signup_still_reads_its_credential(
+    document, settings
+):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "none"
+    token = _call(
+        Client(),
+        "post",
+        "/auth/webauthn/signup",
+        {"email": "passkey@example.com"},
+    ).json()["meta"]["session_token"]
+
+    response = _call(Client(), "put", "/auth/webauthn/signup", {}, token=token)
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    body = assert_documented(document, "/auth/webauthn/signup", "put", response)
+    assert [error["param"] for error in body["errors"]] == ["credential"]
+
+
 def test_resending_a_login_code_carries_the_session_token(document, user):
     pending = _call(
         Client(), "post", "/auth/code/request", {"email": user.email}

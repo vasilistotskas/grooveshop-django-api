@@ -94,7 +94,9 @@ def make_product(vat, category, *, price="100.00", discount="0", **kwargs):
 
 def spells_of(product):
     return list(
-        ProductPriceSpell.objects.filter(product=product).order_by("valid_from")
+        ProductPriceSpell.objects.filter(product=product).order_by(
+            "valid_from", "id"
+        )
     )
 
 
@@ -210,7 +212,12 @@ class TestProductSave:
 
         fresh = Product.objects.get(pk=product.pk)
         assert fresh.effective_price == Decimal("106.00")
-        assert len(spells_of(product)) == 2
+        assert [(s.price.amount, s.on_sale) for s in spells_of(product)] == [
+            (Decimal("124.00"), True),
+            (Decimal("124.00"), False),
+            (Decimal("106.00"), False),
+            (Decimal("106.00"), True),
+        ]
 
     def test_there_is_one_current_spell_per_product(self, clock, vat, category):
         product = make_product(vat, category)

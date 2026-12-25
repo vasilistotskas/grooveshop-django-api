@@ -529,7 +529,7 @@ dispute is an event of its own).
 
 A gift-card purchase is not an order, so the order lookups above do not
 find it. Each reversal of its payment reaches
-`GiftCardService.record_provider_refunds` or `lose_dispute`: a Viva refund (once the refunds
+`GiftCardService.record_provider_refunds` or `giftcard.disputes.lose_dispute`: a Viva refund (once the refunds
 reach the purchase amount) or refund claim (types 13 / 46 / 83 / 90, whatever
 amount it names), a Viva 2054 whose sale reads `ML`, a Stripe `charge.refunded`
 (cumulative; voids once it reaches the purchase amount) and a lost
@@ -538,11 +538,11 @@ issued whether or not the card was touched, disables it, and records what
 orders used of it and staff paid the buyer in
 `GiftCardPurchase.unrecovered_amount` with an ERROR log and a
 `gift_card_reversal` ops alert. An OPENED dispute (Viva `M`/`MA`/`MI`, Stripe
-`charge.dispute.created`) only alerts: the money is still the merchant's to
-defend. `GiftCardPurchase.dispute_status` keeps how the dispute stands, because
+`charge.dispute.created`) voids nothing, because the money is still the
+merchant's to defend: it alerts, and puts the purchase's cards on hold until no
+dispute is open. `GiftCardPurchase.dispute_status` keeps how the dispute stands, because
 a refund that fails while it is open or after it was lost must not be paid
-again: `open_dispute`, `lose_dispute` and `win_dispute` of the same service
-write it ([§7.6](withdrawal.md), "A dispute"). The Viva dispute path finds the purchase by `provider_transaction_id`
+again: `src/giftcard/disputes.py` writes it, with a row per dispute ([§7.6](withdrawal.md), "A dispute"). The Viva dispute path finds the purchase by `provider_transaction_id`
 (the TransactionId the 1796 completed it with; a purchase completed before
 `giftcard 0008` has none and is not found).
 

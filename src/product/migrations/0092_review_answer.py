@@ -9,7 +9,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('product', '0089_catalogue_import_new_products'),
+        ('product', '0091_spells_off_sale'),
     ]
 
     operations = [

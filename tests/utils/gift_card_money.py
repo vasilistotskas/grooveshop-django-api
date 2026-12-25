@@ -131,7 +131,8 @@ class Money:
 
     def expires(self) -> None:
         self.expired = True
-        self.balance = 0
+        if self.dispute != "OPEN":  # on hold, nothing is taken off it
+            self.balance = 0
 
     def withdraw(self) -> None:
         self.mails.append(("buyer", self.owed))
@@ -196,7 +197,9 @@ class Money:
 
     def possible(self) -> list[Event]:
         events: list[Event] = ["dispute_opened"]
-        spendable = not self.blocked and not self.expired
+        spendable = (
+            not self.blocked and not self.expired and self.dispute != "OPEN"
+        )
         if spendable:
             events += [("spend", a) for a in AMOUNTS if a <= self.balance]
         if self.returnable:

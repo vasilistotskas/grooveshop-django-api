@@ -541,6 +541,14 @@ msgid "%(dispute)s, your payment provider says: %(state)s"
 msgstr "%(dispute)s, your payment provider says: %(state)s"
 
 #, python-format
+msgid "%(document)s (not published)"
+msgstr "%(document)s (not published)"
+
+#, python-format
+msgid "%(document)s (scheduled)"
+msgstr "%(document)s (scheduled)"
+
+#, python-format
 msgid "%(done)s of %(total)s products"
 msgstr "%(done)s of %(total)s products"
 
@@ -7912,6 +7920,9 @@ msgstr "For the online feature, sign in to the account you bought the card with,
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
 
+msgid "For those that failed, start a new undo from the page of the import."
+msgstr "For those that failed, start a new undo from the page of the import."
+
 msgid "For withdrawal statement"
 msgstr "For withdrawal statement"
 
@@ -12839,6 +12850,10 @@ msgstr "Page number (pageNumber pagination strategy)"
 
 msgid "Pages"
 msgstr "Pages"
+
+#, python-format
+msgid "Pages of your store show it, so it stays as it is: %(pages)s. Take it off them first, then hide or delete it."
+msgstr "Pages of your store show it, so it stays as it is: %(pages)s. Take it off them first, then hide or delete it."
 
 msgid "Pages showing changed records"
 msgstr "Pages showing changed records"
@@ -19169,6 +19184,9 @@ msgstr "The page shows the first %(rows)s. The total is of all of them, and the 
 
 msgid "The page's contentHashes entry for the order's language, as served with the text shown."
 msgstr "The page's contentHashes entry for the order's language, as served with the text shown."
+
+msgid "The pages of your store could not be checked just now. Try again in a few minutes."
+msgstr "The pages of your store could not be checked just now. Try again in a few minutes."
 
 msgid "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
 msgstr "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."

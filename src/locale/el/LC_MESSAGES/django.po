@@ -546,6 +546,14 @@ msgid "%(dispute)s, your payment provider says: %(state)s"
 msgstr "%(dispute)s, ο πάροχος πληρωμών λέει: %(state)s"
 
 #, python-format
+msgid "%(document)s (not published)"
+msgstr "%(document)s (μη δημοσιευμένο)"
+
+#, python-format
+msgid "%(document)s (scheduled)"
+msgstr "%(document)s (προγραμματισμένο)"
+
+#, python-format
 msgid "%(done)s of %(total)s products"
 msgstr "%(done)s από %(total)s προϊόντα"
 
@@ -7918,6 +7926,9 @@ msgstr "Για την ηλεκτρονική λειτουργία, συνδεθ�
 msgid "For the store's staff only; never shown to the customer."
 msgstr "Μόνο για το προσωπικό του καταστήματος· δεν εμφανίζεται ποτέ στον πελάτη."
 
+msgid "For those that failed, start a new undo from the page of the import."
+msgstr "Για όσα απέτυχαν, ξεκινήστε νέα αναίρεση από τη σελίδα της εισαγωγής."
+
 msgid "For withdrawal statement"
 msgstr "Για δήλωση υπαναχώρησης"
 
@@ -12849,6 +12860,10 @@ msgstr "Αριθμός σελίδας (στρατηγική σελιδοποίη
 
 msgid "Pages"
 msgstr "Σελίδες"
+
+#, python-format
+msgid "Pages of your store show it, so it stays as it is: %(pages)s. Take it off them first, then hide or delete it."
+msgstr "Το δείχνουν σελίδες του καταστήματός σας, οπότε μένει όπως είναι: %(pages)s. Αφαιρέστε το πρώτα από αυτές και μετά κρύψτε το ή διαγράψτε το."
 
 msgid "Pages showing changed records"
 msgstr "Σελίδες που εμφανίζουν αλλαγμένες εγγραφές"
@@ -19173,6 +19188,9 @@ msgstr "Η σελίδα δείχνει τα πρώτα %(rows)s. Το σύνολ
 
 msgid "The page's contentHashes entry for the order's language, as served with the text shown."
 msgstr "Η τιμή contentHashes της σελίδας για τη γλώσσα της παραγγελίας, όπως σερβιρίστηκε μαζί με το κείμενο που εμφανίστηκε."
+
+msgid "The pages of your store could not be checked just now. Try again in a few minutes."
+msgstr "Οι σελίδες του καταστήματός σας δεν μπόρεσαν να ελεγχθούν αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγα λεπτά."
 
 msgid "The pages, theme and sections a store published with the page builder, and every page rendered with them. Purges itself when a release is published or rolled back; saving a draft purges nothing."
 msgstr "Οι σελίδες, το θέμα και οι ενότητες που δημοσίευσε ένα κατάστημα με το Page Builder, και κάθε σελίδα που εμφανίζεται με αυτά. Καθαρίζει μόνη της όταν δημοσιεύεται ή επαναφέρεται μια έκδοση· η αποθήκευση πρόχειρου δεν καθαρίζει τίποτα."

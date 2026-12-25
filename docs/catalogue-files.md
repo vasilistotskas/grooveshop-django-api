@@ -208,7 +208,8 @@ file, so it takes no turn with the checks.
 
 It can be asked for while the import's own rows are there, also when the import was
 stopped or failed half way, and once: not after an undo that finished, and an undo has
-none. After one that was stopped, a new one does what is left. While an undo is at work
+none. After one that was stopped, or that finished with rows or names that failed
+(something else held them), a new one does what is left. While an undo is at work
 the purge leaves the rows of its import.
 
 The preview and Apply ask the same functions, Apply with the row locked, so what someone
@@ -219,7 +220,7 @@ did in between counts; and Apply touches only the columns that the preview showe
 | changed a column | gives the value back while the product still has what the import wrote; else leaves it and says so. The price, its discount and its VAT stand or fall together, and so do the highlights of every language |
 | changed the stock | takes away what the import added (`quantity_delta` of its stock log row), so sales since stay counted; never below 0. A stock that someone set since (a stock log row with a reason code: an edit by hand, another import, an AI app) stays, unless what set it was an import that was itself undone |
 | gave a name in a language the product did not have | deletes the translation, unless other texts are in it by now |
-| made a product | removes it for good when nothing points at it and nobody saved it or moved its stock since; else hides it |
+| made a product | removes it for good when nothing points at it and nobody saved it or moved its stock since; else hides it. One that a page shows stays as it is |
 | made a brand, tag, category, attribute, value or group | removes it, after the rows, when nothing uses it any more and nobody edited it; else leaves it and says why |
 | gave a group of the store a new title | gives the old one back while it still has the new one |
 
@@ -228,6 +229,13 @@ did in between counts; and Apply touches only the columns that the preview showe
 - **"Uses" is every relation that points at the row** (`uses.used`), but for its own
   parts, which `uses._OWN` lists. A model that gets a foreign key to a product later is a
   use until someone lists it there, so the undo hides rather than removes.
+- **What the pages show is no relation**, so `builder.uses.DocumentUses` is asked too, for
+  products and categories: the current release (`BuilderReference`), what is scheduled,
+  and the drafts, which are read by the storefront's catalogue. A block the catalogue does
+  not explain counts as naming every number in it. Hidden or removed, a product leaves its
+  page with an empty block that cannot be published again, so it stays and the row names
+  the pages. While the storefront does not answer, the preview is refused and Apply waits
+  for the next try. Drafts are asked about only when the store has any.
 - **Nobody hears of it.** Rows are saved under `product.news.untold`: a price or a stock
   that goes back sends no price-drop or back-in-stock message.
 - **Prices go through `Product.save`** as from now on. The days of the import's price stay
@@ -275,7 +283,8 @@ The limit is one process's, and a pod runs four beside each other, so **one file
 checked at a time, whichever store's it is**: `_check` runs while its session holds the
 advisory lock `imports.CHECK_TURN`, whose name has no store in it. The lock ends with the
 session, so a worker that dies leaves it free, and the task's soft time limit is the
-longest a check can hold it. Who waits is served in no order: the first to ask once it is
+longest a check can hold it: it ends the check for good, also in the middle of a
+statement (`core.db.locks` then ends the session). Who waits is served in no order: the first to ask once it is
 free. A waiting import counts as moving, so `resume_catalogue_imports` never gives up on
 it. Apply does not take a turn: it reads no file, and only a store with very many names
 comes near the ceiling. A queue with a worker of its own would hold its memory all day,

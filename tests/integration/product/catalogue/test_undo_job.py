@@ -8,8 +8,9 @@ from unittest import mock
 
 import pytest
 from celery.exceptions import SoftTimeLimitExceeded
-from django.db import IntegrityError, connection
+from django.db import IntegrityError, OperationalError, connection
 from django.utils import timezone
+from psycopg.errors import LockNotAvailable
 
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
@@ -108,6 +109,44 @@ class TestWhatCanBeUndone:
         for this in (applied, undo):
             with pytest.raises(NotNow, match=NO_MORE):
                 ask(this, owner)
+
+    def test_again_for_a_row_that_failed(self, owner, applied):
+        """Another session held its product for too long: the next undo does
+        that one alone, and then there is none."""
+        real = undoing.save_values
+
+        def held(product, *args, **kwargs):
+            if product.sku == "p1":
+                raise OperationalError from LockNotAvailable()
+            real(product, *args, **kwargs)
+
+        with mock.patch.object(undoing, "save_values", held):
+            undo = undone(applied, owner)
+        assert (undo.job.status, undo.failed) == ("DONE", 1)
+        assert stocks() == [8, 1, 8, 8, 8]
+
+        rest = undo_of(applied, owner)
+        assert [row.code for row in rows_of(rest)] == ["p1"]
+        apply_all(rest, owner)
+
+        assert stocks() == [8] * 5
+        assert applied.can_be_undone is False
+
+    def test_again_for_a_name_that_failed(self, owner):
+        product("p0", brand=None)
+        this = apply_all(uploaded(owner, b"sku;brand\np0;One\n"), owner)
+
+        def held(brand):
+            raise OperationalError from LockNotAvailable()
+
+        with mock.patch.object(Brand, "delete", held):
+            undo = undone(this, owner)
+        assert undo.job.status == "DONE"
+
+        undone(this, owner)
+
+        assert not Brand.objects.filter(name="One").exists()
+        assert this.can_be_undone is False
 
     def test_not_after_its_week(self, owner, applied):
         CatalogueJob.objects.update(

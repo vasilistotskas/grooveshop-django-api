@@ -30,7 +30,7 @@ def claim_guest_orders(user: UserAccount, email: str) -> int:
 
     The orders of the current store only: the table is per store.
     Soft-deleted orders are attached too, as the data export and the
-    erasure read them (``user.services.gdpr._subject_orders``): ownership
+    erasure read them (``user.services.subject_records.subject_orders``): ownership
     follows the address, not whether staff hid the order.
 
     A link, nothing more. One ``UPDATE`` runs no ``save()`` and so sends no

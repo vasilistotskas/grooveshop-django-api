@@ -267,9 +267,9 @@ class TestAStockWithoutTheOneAtTheExport:
 
     WARNING = (
         "The stock of 2 products will be set to the number in the file, "
-        "whatever was sold since the file was made. To keep those sales, the "
-        "file needs the column stock_exported beside stock, as an exported "
-        "file has it."
+        "whatever was sold since the file was made. With the column "
+        "stock_exported, as in an exported file, a stock you leave as it was "
+        "keeps those sales. One you change is still set to your number."
     )
 
     @pytest.fixture
@@ -296,9 +296,11 @@ class TestAStockWithoutTheOneAtTheExport:
 
         before_apply = shown.split(page(this, "apply"))[0]
         assert self.WARNING in before_apply
-        assert shown.count("Stock today:") == 2
-        assert "Stock today: 7" in shown
-        assert "Stock today: 8" in shown
+        red = '<div class="text-red-700 dark:text-red-400">Stock today: '
+        assert shown.count("Stock today:") == 3
+        assert shown.count(f"{red}7</div>") == 1
+        assert shown.count(f"{red}8</div>") == 1
+        assert shown.count("<div>Stock today: 8</div>") == 1
         assert this.with_errors == 0
 
     def test_one_product(self, as_admin, owner, three):
@@ -314,15 +316,23 @@ class TestAStockWithoutTheOneAtTheExport:
 
         assert (
             "Το απόθεμα 2 προϊόντων θα γίνει ο αριθμός του αρχείου, ό,τι κι "
-            "αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο."
+            "αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο. Με τη στήλη "
+            "stock_exported, όπως σε ένα αρχείο εξαγωγής, όποιο απόθεμα "
+            "αφήσετε όπως ήταν κρατά αυτές τις πωλήσεις. Όποιο αλλάξετε "
+            "γίνεται και πάλι ο αριθμός που γράψατε."
         ) in shown
         assert "Απόθεμα σήμερα: 8" in shown
 
-    def test_not_for_a_file_that_says_it(self, as_admin, owner, three):
-        shown = text(as_admin.get(page(self.file(owner, ["mug", 20, 8]))))
+    def test_a_file_that_says_it_shows_the_stock_of_today_alone(
+        self, as_admin, owner, three
+    ):
+        this = self.file(owner, ["mug", 20, 8], ["cup", 8, 8])
+
+        shown = text(as_admin.get(page(this)))
 
         assert "whatever was sold" not in shown
-        assert "Stock today:" not in shown
+        # Not of the one the file leaves as it was.
+        assert shown.count("Stock today:") == 1
 
     @pytest.mark.parametrize(
         ("column", "cells"),
@@ -365,8 +375,10 @@ class TestAStockWithoutTheOneAtTheExport:
 
     def test_the_upload_page_says_they_go_together(self, as_admin):
         assert (
-            "The columns stock and stock_exported go together. Keep both and "
-            "the sales since the export stay counted, or leave out both."
+            "Keep the columns stock and stock_exported together, or leave out "
+            "both. A stock you leave as it was keeps the sales since the "
+            "export. One you change is set to your number, whatever was sold "
+            "since."
         ) in text(as_admin.get(upload_page()))
 
 

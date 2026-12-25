@@ -9638,6 +9638,9 @@ msgstr "Its subscribers receive the campaign."
 msgid "Its topic no longer takes campaigns"
 msgstr "Its topic no longer takes campaigns"
 
+msgid "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since."
+msgstr "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since."
+
 msgid "Kept from the assistant"
 msgstr "Kept from the assistant"
 
@@ -18203,9 +18206,6 @@ msgstr "The colour pair “%(label)s” has a contrast of %(ratio)s:1, below the
 msgid "The column price is without VAT, and price_gross is with VAT. Change one of them."
 msgstr "The column price is without VAT, and price_gross is with VAT. Change one of them."
 
-msgid "The columns stock and stock_exported go together. Keep both and the sales since the export stay counted, or leave out both."
-msgstr "The columns stock and stock_exported go together. Keep both and the sales since the export stay counted, or leave out both."
-
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 
@@ -19506,17 +19506,17 @@ msgid "The stock at which you are told that it runs low. 0 for never."
 msgstr "The stock at which you are told that it runs low. 0 for never."
 
 #, python-format
-msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
-msgid_plural "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
-msgstr[0] "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
-msgstr[1] "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it."
+msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
+msgid_plural "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
+msgstr[0] "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
+msgstr[1] "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
 
 #, python-format
 msgid "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 msgstr "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 
-msgid "The stock when this file was made. Keep it beside the stock and do not change it: with it, the products sold since then stay counted."
-msgstr "The stock when this file was made. Keep it beside the stock and do not change it: with it, the products sold since then stay counted."
+msgid "The stock when this file was made. Leave this column as it is. A stock you do not change keeps the sales since then. One you change is set to your number, whatever was sold since."
+msgstr "The stock when this file was made. Leave this column as it is. A stock you do not change keeps the sales since then. One you change is set to your number, whatever was sold since."
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."

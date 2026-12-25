@@ -118,7 +118,7 @@ for itself again.
                 {% component "unfold/components/text.html" with class="mb-4" %}{% if this.publish_new %}{% trans "New products and categories appear in the store at once." %}{% else %}{% trans "New products and categories stay hidden until you show them." %}{% endif %}{% endcomponent %}
             {% endif %}
             {% if sets_stock %}
-                <div role="alert" class="mb-4 px-4 py-3 rounded-default text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400">{% blocktrans count counter=sets_stock trimmed %}The stock of {{ counter }} product will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it.{% plural %}The stock of {{ counter }} products will be set to the number in the file, whatever was sold since the file was made. To keep those sales, the file needs the column stock_exported beside stock, as an exported file has it.{% endblocktrans %}</div>
+                <div role="alert" class="mb-4 px-4 py-3 rounded-default text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400">{% blocktrans count counter=sets_stock trimmed %}The stock of {{ counter }} product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% plural %}The stock of {{ counter }} products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% endblocktrans %}</div>
             {% endif %}
             {% if this.may_alert %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.may_alert trimmed %}{{ counter }} product drops in price or is back in stock: customers who asked to hear of it get an email.{% plural %}{{ counter }} products drop in price or are back in stock: customers who asked to hear of it get an email.{% endblocktrans %}{% endcomponent %}
@@ -210,7 +210,7 @@ for itself again.
                                     {% for change in item.changes %}
                                         <div class="break-words"><span class="font-medium">{{ change.heading }}:</span>
                                             {% if change.hidden %}{{ change.hidden }}{% else %}{% if not change.is_new %}<del>{{ change.before }}</del> → {% endif %}<ins class="no-underline font-semibold">{{ change.after }}</ins>{% endif %}
-                                            {% if change.stock_today is not None %}<div class="text-red-700 dark:text-red-400">{% blocktrans with now=change.stock_today trimmed %}Stock today: {{ now }}{% endblocktrans %}</div>{% endif %}
+                                            {% if change.stock_today is not None %}<div{% if item.row.sets_stock %} class="text-red-700 dark:text-red-400"{% endif %}>{% blocktrans with now=change.stock_today trimmed %}Stock today: {{ now }}{% endblocktrans %}</div>{% endif %}
                                         </div>
                                     {% endfor %}
                                 </td>

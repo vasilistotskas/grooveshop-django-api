@@ -427,7 +427,6 @@ class CatalogueImportPage(admin.ModelAdmin):
                         if product
                         and key == STOCK
                         and row.action == CatalogueRowAction.UPDATE
-                        and row.sets_stock
                         and not is_over
                         else None,
                     }

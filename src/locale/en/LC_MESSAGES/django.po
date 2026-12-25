@@ -20341,9 +20341,6 @@ msgstr "The row has no SKU and no external reference."
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 
-msgid "The same address is there twice."
-msgstr "The same address is there twice."
-
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
 msgstr "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."

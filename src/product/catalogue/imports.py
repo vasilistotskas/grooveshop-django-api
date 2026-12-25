@@ -299,7 +299,9 @@ def _check(job_id: int) -> bool:
             )
         except MemoryError:
             _end_out_of_memory(
-                job_id, CatalogueJobError.REFUSED, reading.TOO_LARGE
+                job_id,
+                CatalogueJobError.REFUSED,
+                "" if this.is_undo else reading.TOO_LARGE,
             )
     return True
 

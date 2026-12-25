@@ -371,9 +371,7 @@ class TestAtTheSameMoment:
         product that silently lost the brand it was given."""
         product("mug", brand=None)
         other = product("other", brand=None)
-        this = apply_all(
-            uploaded(owner, b"sku;brand\nmug;New\n"), owner
-        )
+        this = apply_all(uploaded(owner, b"sku;brand\nmug;New\n"), owner)
         undo = undo_of(this, owner)
         start(undo, owner)
         brand = Brand.objects.get(name="New")
